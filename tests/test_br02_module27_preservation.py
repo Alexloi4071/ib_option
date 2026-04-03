@@ -723,3 +723,40 @@ if __name__ == '__main__':
     print("✅ Baseline behavior captured successfully")
     print("✅ These tests will validate functional equivalence after fix")
     print("\nNext step: Implement BR-02 fix (Task 7)")
+
+
+def test_module27_mark_price_is_used_as_premium_fallback():
+    analyzer = MultiExpiryAnalyzer()
+
+    result = analyzer.analyze_expirations(
+        ticker='TEST',
+        current_price=100.0,
+        expiration_data=[
+            {
+                'expiration': '2026-06-18',
+                'days': 30,
+                'atm_call': {
+                    'strike': 100.0,
+                    'lastPrice': 0.0,
+                    'bid': 0.0,
+                    'ask': 0.0,
+                    'markPrice': 4.25,
+                    'impliedVolatility': 0.25,
+                    'delta': 0.52,
+                    'theta': -0.05,
+                },
+                'atm_put': {
+                    'strike': 100.0,
+                    'lastPrice': 4.5,
+                    'impliedVolatility': 0.22,
+                    'delta': -0.48,
+                    'theta': -0.04,
+                },
+            }
+        ],
+        strategy_type='long_call'
+    )
+
+    detail = result['expiration_details'][0]
+    assert detail['premium'] == 4.25
+    assert detail['total_cost'] == 425.0

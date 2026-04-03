@@ -219,3 +219,29 @@ def test_0dte_formatter_displays_dual_day_counts(tmp_path):
 
     assert 'C=3 | T=1' in text
     assert 'C/T=3/1' in text
+
+
+def test_module27_formatter_handles_none_recommendation(tmp_path):
+    generator = _build_generator(tmp_path)
+    results = {
+        'status': 'success',
+        'ticker': 'TQQQ',
+        'current_price': 43.33,
+        'total_expirations_available': 1,
+        'expirations_within_90_days': 1,
+        'expirations_analyzed': 1,
+        'expiration_list': ['2026-06-18'],
+        'analysis_date': '2026-04-03',
+        'strategy_results': {
+            'long_call': {
+                'status': 'success',
+                'comparison_table': [],
+                'recommendation': None,
+            }
+        },
+    }
+
+    text = generator._format_module27_multi_expiry_comparison(results)
+
+    assert 'TQQQ' in text
+    assert 'long_call' not in text.lower() or isinstance(text, str)

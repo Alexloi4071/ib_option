@@ -384,11 +384,11 @@ class IBKRClient:
         try:
             if self.ib and self.ib.isConnected():
                 self._connection_verified = True
-                logger.info(f"✓ IBKR Gateway connection verified on port {self.port}")
+                logger.info(f"[OK] IBKR Gateway connection verified on port {self.port}")
                 return True
             else:
                 self._connection_verified = False
-                logger.warning(f"✗ IBKR Gateway not connected on port {self.port}")
+                logger.warning(f"[ERR] IBKR Gateway not connected on port {self.port}")
                 return False
         except Exception as e:
             self._connection_verified = False
@@ -724,7 +724,7 @@ class IBKRClient:
                     
                     last_greeks = current_greeks
             
-            time.sleep(0.5)
+            self.ib.sleep(0.5)
         
         # 超時返回部分數據
         elapsed = time.time() - start_time
@@ -859,14 +859,14 @@ class IBKRClient:
             
             if all_expirations:
                 result = sorted(list(all_expirations))
-                logger.info(f"✓ 成功獲取 {ticker} 的 {len(result)} 個到期日期 (IBKR)")
+                logger.info(f"[OK] Fetched {len(result)} IBKR expirations for {ticker}")
                 return result
             else:
                 logger.warning(f"! {ticker} IBKR 返回的到期日列表為空")
                 return None
                 
         except Exception as e:
-            logger.error(f"✗ IBKR 獲取期權到期日失敗: {e}")
+            logger.error(f"[ERR] Failed to fetch IBKR option expirations: {e}")
             return None
     
     def get_historical_data(self, ticker: str, period: str = '1mo', interval: str = '1d') -> Optional['pd.DataFrame']:
@@ -976,11 +976,11 @@ class IBKRClient:
                 logger.warning(f"! IBKR 歷史數據轉換後為空 ({ticker})")
                 return None
             
-            logger.info(f"✓ 成功獲取 {ticker} 的 {len(df)} 條歷史記錄 (IBKR, {bar_size})")
+            logger.info(f"[OK] Fetched {len(df)} IBKR historical bars for {ticker} ({bar_size})")
             return df
             
         except Exception as e:
-            logger.error(f"✗ IBKR 獲取歷史數據失敗: {e}")
+            logger.error(f"[ERR] Failed to fetch IBKR historical data: {e}")
             return None
     
     def get_intraday_bars(self, ticker: str, bar_size: str = '1 min', duration: str = '1 D') -> Optional['pd.DataFrame']:
@@ -1275,11 +1275,28 @@ class IBKRClient:
             
             # Add warning for frozen data
             if self._current_market_data_type == MARKET_DATA_TYPE_FROZEN:
-                result['warnings'].append('⚠️ Warning: Data is from previous trading session (Frozen data)')
+                result['warnings'].append('Warning: Data is from previous trading session (Frozen data)')
                 result['metadata']['frozen_data_warning'] = True
             
             # 等待 Greeks 收斂
             convergence_result = self._wait_for_greeks_convergence(option, GREEKS_INITIAL_TIMEOUT)
+
+
+            # Quote fields can arrive before modelGreeks fully converges. Capture them
+            # here so the local fallback still has a usable market price.
+            ticker_data = self.ib.ticker(option)
+            if ticker_data:
+                if ticker_data.bid is not None and self._is_valid_price(ticker_data.bid):
+                    result['bid'] = float(ticker_data.bid)
+                if ticker_data.ask is not None and self._is_valid_price(ticker_data.ask):
+                    result['ask'] = float(ticker_data.ask)
+                if ticker_data.last is not None and self._is_valid_price(ticker_data.last):
+                    result['last'] = float(ticker_data.last)
+                mark_price = getattr(ticker_data, 'markPrice', None)
+                if mark_price is not None and self._is_valid_price(mark_price):
+                    result['mid'] = float(mark_price)
+                elif 'bid' in result and 'ask' in result:
+                    result['mid'] = (result['bid'] + result['ask']) / 2
             
             if convergence_result['greeks']:
                 greeks = convergence_result['greeks']
@@ -1365,15 +1382,14 @@ class IBKRClient:
                         logger.warning("  Cannot get stock price for local Greeks calculation")
                         result['warnings'].append('IBKR Greeks timeout, local calculator unavailable (no stock price)')
                     else:
-                        # Calculate time to expiration
-                        from datetime import datetime
+                        # Model expiration at market close instead of local midnight.
                         if '-' in expiration:
-                            exp_date = datetime.strptime(expiration, '%Y-%m-%d')
+                            exp_date = datetime.strptime(expiration, '%Y-%m-%d').date()
                         else:
-                            exp_date = datetime.strptime(expiration, '%Y%m%d')
-                        today = datetime.now()
-                        days_to_exp = (exp_date - today).days
-                        time_to_exp = days_to_exp / 365.0
+                            exp_date = datetime.strptime(expiration, '%Y%m%d').date()
+                        expiration_close = datetime.combine(exp_date, dt_time(16, 0))
+                        remaining_seconds = max((expiration_close - datetime.now()).total_seconds(), 0.0)
+                        time_to_exp = remaining_seconds / (365.0 * 24.0 * 60.0 * 60.0)
                         
                         if time_to_exp <= 0:
                             logger.warning("  Option expired, cannot calculate Greeks")
@@ -1383,7 +1399,7 @@ class IBKRClient:
                             risk_free_rate = 0.05
                             
                             # Get IV from option price if available
-                            option_price = result.get('mid') or result.get('last')
+                            option_price = result.get('mid') or result.get('last') or result.get('optPrice')
                             
                             if option_price and option_price > 0:
                                 # Calculate Greeks using local calculator
@@ -1427,7 +1443,7 @@ class IBKRClient:
                                     result['greeks_source'] = 'local_calculator_fallback'
                                     result['greeks_converged'] = True
                                     
-                                    logger.info(f"  ✓ Local Black-Scholes calculator fallback successful")
+                                    logger.info("  [OK] Local Black-Scholes calculator fallback successful")
                                     result['warnings'].append('Using local Black-Scholes calculator (IBKR timeout)')
                                 else:
                                     logger.warning("  Cannot calculate IV for local Greeks")
@@ -1563,7 +1579,7 @@ class IBKRClient:
             # 等待數據（增加等待時間以確保數據完整）
             ticker_data = None
             for i in range(10):  # 最多等待 10 秒
-                time.sleep(1)
+                self.ib.sleep(1)
                 ticker_data = self.ib.ticker(option)
                 if ticker_data:
                     has_bid = self._is_valid_price(ticker_data.bid)
@@ -1700,7 +1716,7 @@ class IBKRClient:
             option = Option(ticker, exp_formatted, strike, option_type, 'SMART')
             self.ib.qualifyContracts(option)
             self.ib.reqMktData(option, self._generic_tick_list, False, False)
-            time.sleep(1)
+            self.ib.sleep(1)
             
             ticker_data = self.ib.ticker(option)
             if ticker_data and ticker_data.bid and ticker_data.ask:
@@ -1718,7 +1734,7 @@ class IBKRClient:
         """獲取單個期權合約的市場數據"""
         try:
             self.ib.reqMktData(contract, getattr(self, '_generic_tick_list', ''), False, False)
-            time.sleep(0.5)  # 等待數據
+            self.ib.sleep(0.5)  # 等待數據
             
             ticker_data = self.ib.ticker(contract)
             if not ticker_data:
@@ -2129,7 +2145,7 @@ class IBKRClient:
             # 等待數據（最多 8 秒，確保 Tick 104/456 到達）
             ticker_data = None
             for i in range(8):
-                time.sleep(1)
+                self.ib.sleep(1)
                 ticker_data = self.ib.ticker(stock)
                 if ticker_data:
                     # 等到至少有 price 和 hv

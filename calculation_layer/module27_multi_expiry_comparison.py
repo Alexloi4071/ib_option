@@ -44,7 +44,7 @@ class MultiExpiryAnalyzer:
 
     @classmethod
     def _extract_premium(cls, option_data: Dict[str, Any]) -> Optional[float]:
-        for key in ('lastPrice', 'last'):
+        for key in ('lastPrice', 'last', 'markPrice', 'mark_price'):
             premium = cls._coerce_optional_float(option_data.get(key))
             if premium is not None and premium > 0:
                 return premium

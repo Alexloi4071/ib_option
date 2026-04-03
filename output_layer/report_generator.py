@@ -4263,7 +4263,7 @@ class ReportGenerator:
                 report += "│\n"
         
         # 交易建議
-        rec = long_call.get('recommendation', {}) if long_call.get('status') == 'success' else {}
+        rec = long_call.get('recommendation') or {} if long_call.get('status') == 'success' else {}
         if rec:
             report += "│ 💡 交易建議:\n"
             for r in rec.get('recommendations', []):
@@ -4327,7 +4327,7 @@ class ReportGenerator:
             
             # ????
             comparison = strategy_data.get('comparison_table', [])
-            rec = strategy_data.get('recommendation', {})
+            rec = strategy_data.get('recommendation') or {}
             if comparison:
                 report += "? ???????????????????????????????????????????????????????????\n"
                 report += "? ? ???       ? T/C?? ? ??? ? IV%   ? Theta ? ??  ?\n"
@@ -4367,7 +4367,7 @@ class ReportGenerator:
         for strategy_type in ['long_call', 'long_put', 'short_call', 'short_put']:
             strategy_data = strategy_results.get(strategy_type, {})
             if strategy_data.get('status') == 'success':
-                rec = strategy_data.get('recommendation', {})
+                rec = strategy_data.get('recommendation') or {}
                 if rec.get('best_expiration'):
                     best_picks.append({
                         'strategy': strategy_type,

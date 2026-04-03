@@ -3232,7 +3232,7 @@ class OptionsAnalysisSystem:
                             all_strategy_results[strategy] = result
                             
                             if result.get('status') == 'success':
-                                rec = result.get('recommendation', {})
+                                rec = result.get('recommendation') or {}
                                 if rec.get('best_expiration'):
                                     logger.info(f"    {strategy}: 最佳 {rec.get('best_expiration')} ({rec.get('best_days')}天) 評分 {rec.get('best_score')} ({rec.get('best_grade')})")
                         
@@ -3286,8 +3286,13 @@ class OptionsAnalysisSystem:
                 # 獲取 ATM 期權權利金
                 atm_premium = None
                 if atm_call:
-                    atm_premium = atm_call.get('lastPrice') or atm_call.get('last') or \
-                                  ((atm_call.get('bid', 0) + atm_call.get('ask', 0)) / 2)
+                    atm_premium = (
+                        atm_call.get('lastPrice')
+                        or atm_call.get('last')
+                        or atm_call.get('markPrice')
+                        or atm_call.get('mark_price')
+                        or ((atm_call.get('bid', 0) + atm_call.get('ask', 0)) / 2)
+                    )
                 
                 if atm_premium and atm_premium > 0:
                     # 計算倉位
