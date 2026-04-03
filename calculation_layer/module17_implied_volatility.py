@@ -1,4 +1,4 @@
-﻿# calculation_layer/module17_implied_volatility.py
+# calculation_layer/module17_implied_volatility.py
 """
 模塊17: 隱含波動率計算器 (Implied Volatility Calculator)
 書籍來源: 金融工程標準模型
@@ -209,6 +209,8 @@ class ImpliedVolatilityCalculator:
         risk_free_rate: float,
         time_to_expiration: float,
         option_type: str = 'call',
+        dividend_yield: float = 0.0,
+        discrete_dividends: Optional[List[tuple]] = None,
         initial_guess: Optional[float] = None,
         calculation_date: Optional[str] = None
     ) -> IVResult:
@@ -297,7 +299,9 @@ class ImpliedVolatilityCalculator:
                     risk_free_rate=risk_free_rate,
                     time_to_expiration=time_to_expiration,
                     volatility=volatility,
-                    option_type=option_type
+                    option_type=option_type,
+                    dividend_yield=dividend_yield,
+                    discrete_dividends=discrete_dividends
                 )
                 
                 bs_price = bs_result.option_price
@@ -329,6 +333,8 @@ class ImpliedVolatilityCalculator:
                     time_to_expiration=time_to_expiration,
                     volatility=volatility,
                     option_type=option_type,
+                    dividend_yield=dividend_yield,
+                    discrete_dividends=discrete_dividends,
                     is_american=False
                 )
                 vega = vega_per_percent * 100.0
@@ -424,7 +430,9 @@ class ImpliedVolatilityCalculator:
                 risk_free_rate=risk_free_rate,
                 time_to_expiration=time_to_expiration,
                 volatility=volatility,
-                option_type=option_type
+                option_type=option_type,
+                dividend_yield=dividend_yield,
+                discrete_dividends=discrete_dividends
             )
             
             final_price_diff = final_bs_result.option_price - market_price
@@ -469,6 +477,8 @@ class ImpliedVolatilityCalculator:
         risk_free_rate: float,
         time_to_expiration: float,
         option_type: str = 'call',
+        dividend_yield: float = 0.0,
+        discrete_dividends: Optional[List[tuple]] = None,
         calculation_date: Optional[str] = None
     ) -> Dict:
         """
@@ -550,6 +560,8 @@ class ImpliedVolatilityCalculator:
                         risk_free_rate=risk_free_rate,
                         time_to_expiration=time_to_expiration,
                         option_type=option_type,
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
                         initial_guess=guess,
                         calculation_date=calculation_date
                     )

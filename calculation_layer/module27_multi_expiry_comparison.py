@@ -24,6 +24,40 @@ class MultiExpiryAnalyzer:
     def __init__(self):
         self.analysis_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     
+
+    @staticmethod
+    def _coerce_optional_float(value: Any) -> Optional[float]:
+        try:
+            numeric_value = float(value)
+        except (TypeError, ValueError):
+            return None
+        if math.isnan(numeric_value) or math.isinf(numeric_value):
+            return None
+        return numeric_value
+
+    @classmethod
+    def _has_valid_number(cls, value: Any, allow_zero: bool = True) -> bool:
+        numeric_value = cls._coerce_optional_float(value)
+        if numeric_value is None:
+            return False
+        return allow_zero or numeric_value != 0.0
+
+    @classmethod
+    def _extract_premium(cls, option_data: Dict[str, Any]) -> Optional[float]:
+        for key in ('lastPrice', 'last'):
+            premium = cls._coerce_optional_float(option_data.get(key))
+            if premium is not None and premium > 0:
+                return premium
+
+        bid = cls._coerce_optional_float(option_data.get('bid'))
+        ask = cls._coerce_optional_float(option_data.get('ask'))
+        if bid is not None and ask is not None and bid >= 0 and ask >= 0:
+            mid_price = (bid + ask) / 2
+            if mid_price > 0:
+                return mid_price
+
+        return None
+
     def analyze_expirations(
         self,
         ticker: str,
@@ -93,7 +127,9 @@ class MultiExpiryAnalyzer:
                         result['expiration_details'].append(exp_analysis)
                         result['comparison_table'].append({
                             'expiration': exp_data.get('expiration'),
-                            'days': exp_data.get('days'),
+                            'days': exp_analysis.get('days'),
+                            'trading_days': exp_analysis.get('trading_days'),
+                            'calendar_days': exp_analysis.get('calendar_days'),
                             'premium': exp_analysis.get('premium'),
                             'iv': exp_analysis.get('iv'),
                             'theta_daily': exp_analysis.get('theta_daily'),
@@ -140,7 +176,9 @@ class MultiExpiryAnalyzer:
         """分析單個到期日"""
         try:
             expiration = exp_data.get('expiration')
-            days = exp_data.get('days', 0)
+            trading_days = exp_data.get('trading_days', exp_data.get('days', 0))
+            calendar_days = exp_data.get('calendar_days', trading_days)
+            days = trading_days
             
             if days <= 0:
                 return None
@@ -155,24 +193,33 @@ class MultiExpiryAnalyzer:
                 return None
             
             # 提取數據
-            premium = option_data.get('lastPrice') or option_data.get('last') or \
-                      ((option_data.get('bid', 0) + option_data.get('ask', 0)) / 2)
-            strike = option_data.get('strike', current_price)
-            iv = option_data.get('impliedVolatility', None)  # Use None instead of 0
-            
+            premium = self._extract_premium(option_data)
+            if premium is None or premium <= 0:
+                return None
+
+            strike = self._coerce_optional_float(option_data.get('strike'))
+            if strike is None:
+                strike = current_price
+
+            iv = self._coerce_optional_float(option_data.get('impliedVolatility'))
+            if iv is None:
+                iv = self._coerce_optional_float(option_data.get('implied_volatility'))
+
             # Check IV validity and standardize format
             if iv is None or iv == 0:
-                logger.warning(f"到期日 {expiration} 的 IV 數據缺失或為零")
+                logger.warning(f"??? {expiration} ? IV ???????")
                 # Continue processing but mark IV as unavailable
                 iv = None
             elif iv < 1:  # Only check if iv is not None - decimal format, convert to percentage
                 iv = iv * 100
-            
-            theta = option_data.get('theta', 0)
-            delta = option_data.get('delta', 0.5)
-            
-            if not premium or premium <= 0:
-                return None
+
+            theta = self._coerce_optional_float(option_data.get('theta'))
+            if theta is None:
+                theta = 0.0
+
+            delta = self._coerce_optional_float(option_data.get('delta'))
+            if delta is None:
+                delta = 0.5
             
             # 計算指標
             # Theta 每日衰減百分比
@@ -194,10 +241,12 @@ class MultiExpiryAnalyzer:
             return {
                 'expiration': expiration,
                 'days': days,
+                'trading_days': trading_days,
+                'calendar_days': calendar_days,
                 'strike': strike,
                 'premium': round(premium, 2),
                 'iv': round(iv, 2) if iv is not None else None,
-                'iv_available': iv is not None,  # Add flag to track IV availability
+                'iv_available': self._has_valid_number(iv, allow_zero=False),
                 'delta': round(abs(delta), 4),
                 'theta': round(theta, 4),
                 'theta_daily': round(theta_daily, 4),
@@ -338,7 +387,10 @@ class MultiExpiryAnalyzer:
             return {'best': None, 'reason': '無可用數據'}
         
         # Check data completeness - count missing IV data
-        missing_iv_count = sum(1 for exp in comparison_table if exp.get('iv') is None)
+        missing_iv_count = sum(
+            1 for exp in comparison_table
+            if not self._has_valid_number(exp.get('iv'), allow_zero=False)
+        )
         
         if missing_iv_count > 0:
             logger.warning(f"{missing_iv_count}/{len(comparison_table)} 個到期日缺少 IV 數據")
@@ -381,6 +433,8 @@ class MultiExpiryAnalyzer:
         result = {
             'best_expiration': best.get('expiration'),
             'best_days': best.get('days'),
+            'best_trading_days': best.get('trading_days', best.get('days')),
+            'best_calendar_days': best.get('calendar_days', best.get('days')),
             'best_score': best.get('score'),
             'best_grade': best.get('grade'),
             'best_premium': best.get('premium'),

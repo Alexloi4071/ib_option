@@ -62,7 +62,8 @@ def _calculate_greeks_cached(
     rate: float,
     time: float,
     vol: float,
-    option_type: str
+    option_type: str,
+    dividend_yield: float = 0.0
 ) -> tuple:
     """
     緩存的 Greeks 計算（模塊級函數，支持 LRU cache）
@@ -97,7 +98,8 @@ def _calculate_greeks_cached(
             time_to_expiration=time,
             risk_free_rate=rate,
             volatility=vol,
-            option_type=option_type
+            option_type=option_type,
+            dividend_yield=dividend_yield
         )
 
         # 返回 tuple（hashable）
@@ -299,7 +301,8 @@ class OptimalStrikeCalculator:
         rate: float,
         time: float,
         vol: float,
-        option_type: str
+        option_type: str,
+        dividend_yield: float = 0.0
     ) -> tuple:
         """
         緩存 Greeks 計算結果（使用 LRU cache）
@@ -324,6 +327,7 @@ class OptimalStrikeCalculator:
         rate_rounded = round(rate, 4)
         time_rounded = round(time, 4)
         vol_rounded = round(vol, 4)
+        dividend_yield_rounded = round(dividend_yield, 4)
         
         # 檢查緩存（通過 LRU cache 的 cache_info）
         cache_info_before = _calculate_greeks_cached.cache_info()
@@ -336,7 +340,8 @@ class OptimalStrikeCalculator:
             rate_rounded,
             time_rounded,
             vol_rounded,
-            option_type
+            option_type,
+            dividend_yield_rounded
         )
         
         # 更新緩存統計
@@ -481,7 +486,9 @@ class OptimalStrikeCalculator:
         strike: float,
         option_type: str,
         time_to_expiration: float,
-        risk_free_rate: float = 0.045
+        risk_free_rate: float = 0.045,
+        dividend_yield: float = 0.0,
+        discrete_dividends: Optional[List[tuple]] = None
     ) -> tuple:
         """
         獲取校正後的 IV
@@ -539,7 +546,9 @@ class OptimalStrikeCalculator:
                     strike_price=strike,
                     risk_free_rate=risk_free_rate,
                     time_to_expiration=time_to_expiration,
-                    option_type=option_type
+                    option_type=option_type,
+                    dividend_yield=dividend_yield,
+                    discrete_dividends=discrete_dividends
                 )
                 
                 if iv_result.converged:
@@ -572,7 +581,10 @@ class OptimalStrikeCalculator:
         iv_rank: Optional[float] = None,
         target_price: Optional[float] = None,
         support_resistance_data: Optional[Dict] = None,
-        enable_max_profit_analysis: bool = False
+        enable_max_profit_analysis: bool = False,
+        risk_free_rate: float = 0.045,
+        dividend_yield: float = 0.0,
+        discrete_dividends: Optional[List[tuple]] = None
     ) -> Dict[str, Any]:
         """Analyze strikes and compute composite scores."""
         try:
@@ -699,6 +711,7 @@ class OptimalStrikeCalculator:
                     analysis = self._analyze_single_strike(
                         ticker, option, option_type, current_price, strategy_type,
                         days_to_expiration, iv_rank, target_price,
+                        risk_free_rate, dividend_yield, discrete_dividends,
                         uoa_signals.get((strike, option_type), [])  # 傳入對應的異動信號
                     )
                     
@@ -912,6 +925,9 @@ class OptimalStrikeCalculator:
         days_to_expiration: int,
         iv_rank: Optional[float],
         target_price: Optional[float],
+        risk_free_rate: float = 0.045,
+        dividend_yield: float = 0.0,
+        discrete_dividends: Optional[List[tuple]] = None,
         uoa_signals: List[Any] = None
     ) -> Optional[StrikeAnalysis]:
         """Analyze one strike."""
@@ -944,8 +960,6 @@ class OptimalStrikeCalculator:
                 time_to_expiry = 1 / 365.0  # 至少 1 天
             
             # 獲取無風險利率（默認 4.5%）
-            risk_free_rate = 0.045
-            
             # 使用新的 IV 處理邏輯獲取校正後的 IV
             corrected_iv, iv_source = self._get_corrected_iv(
                 option=option,
@@ -953,7 +967,9 @@ class OptimalStrikeCalculator:
                 strike=strike,
                 option_type=option_type,
                 time_to_expiration=time_to_expiry,
-                risk_free_rate=risk_free_rate
+                risk_free_rate=risk_free_rate,
+                dividend_yield=dividend_yield,
+                discrete_dividends=discrete_dividends
             )
             
             # IV 已經是小數形式，轉換為百分比用於顯示
@@ -988,7 +1004,8 @@ class OptimalStrikeCalculator:
                         rate=risk_free_rate,
                         time=time_to_expiry,
                         vol=volatility,
-                        option_type='call' if option_type == 'call' else 'put'
+                        option_type='call' if option_type == 'call' else 'put',
+                        dividend_yield=dividend_yield
                     )
                     
                     delta = abs(delta_cached)

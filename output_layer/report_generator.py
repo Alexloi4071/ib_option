@@ -800,7 +800,7 @@ class ReportGenerator:
         strike_info = self._get_recommended_strike(recommended_strategy, calculation_results)
         risk_info = self._get_risk_analysis(recommended_strategy, calculation_results, raw_data)
         trade_recommendation, trade_reason = self._get_trade_recommendation(
-            direction, direction_confidence, iv_env, calculation_results
+            direction, direction_confidence, iv_env, calculation_results, recommended_strategy
         )
 
         summary = {
@@ -818,6 +818,9 @@ class ReportGenerator:
             'current_price': raw_data.get('current_price'),
             'implied_volatility': raw_data.get('implied_volatility'),
             'days_to_expiration': raw_data.get('days_to_expiration') or module1.get('days_to_expiration', 'N/A'),
+            'trading_days_to_expiration': raw_data.get('trading_days_to_expiration') or raw_data.get('days_to_expiration'),
+            'calendar_days_to_expiration': raw_data.get('calendar_days_to_expiration') or raw_data.get('days_to_expiration'),
+            'day_count_basis': raw_data.get('day_count_basis', 'unknown'),
             'reference_range_68': reference_range,
         }
         summary['consistency_checks'] = self._evaluate_report_consistency(summary, calculation_results)
@@ -935,7 +938,10 @@ class ReportGenerator:
             ref_range = summary.get('reference_range_68')
             if ref_range and ref_range.get('support') is not None and ref_range.get('resistance') is not None:
                 report += f"  68% Range: ${ref_range['support']:.2f} - ${ref_range['resistance']:.2f}\n"
-            report += f"  Days to Expiration: {summary.get('days_to_expiration', 'N/A')}\n\n"
+            trading_days = summary.get('trading_days_to_expiration', summary.get('days_to_expiration', 'N/A'))
+            calendar_days = summary.get('calendar_days_to_expiration', summary.get('days_to_expiration', 'N/A'))
+            basis = summary.get('day_count_basis', 'unknown')
+            report += f"  Days to Expiration: T={trading_days} | C={calendar_days} | basis={basis}\n\n"
         except Exception as e:
             logger.warning(f"! Decision summary generation failed: {e}")
             report += f"Unable to build full decision summary: {str(e)}\n\n"
@@ -1097,8 +1103,13 @@ class ReportGenerator:
         return result
 
     def _get_trade_recommendation(self, direction: str, confidence: str,
-                                   iv_env: str, calculation_results: dict) -> tuple:
+                                   iv_env: str, calculation_results: dict,
+                                   recommended_strategy: str = None) -> tuple:
         """Return ('TRADE'/'NO_TRADE'/'CAUTION', reason)."""
+        strategy_name = str(recommended_strategy or '').upper()
+        if any(keyword in strategy_name for keyword in ('OBSERVE', 'WAIT')):
+            return 'NO_TRADE', 'Recommended strategy is observe/wait; no immediate trade should be placed'
+
         reasons_no_trade = []
         reasons_caution = []
         if confidence == 'Low' and direction == 'Neutral':
@@ -1145,8 +1156,10 @@ class ReportGenerator:
         else:
             report += f"│ 隱含波動率: {iv_value:.1f}%\n"
         
-        report += f"│ 到期天數: {results['days_to_expiration']}個交易日\n"
-        report += "│\n"
+        trading_days = results.get('trading_days_to_expiration', results.get('days_to_expiration', 'N/A'))
+        calendar_days = results.get('calendar_days_to_expiration', results.get('days_to_expiration', 'N/A'))
+        basis = results.get('day_count_basis', 'unknown')
+        report += f"? ????: T={trading_days} | C={calendar_days} | basis={basis}\n"
         report += "│ 信心度 | Z值  | 波動幅度  | 支持位    | 阻力位    | 波動%\n"
         report += "│ ───────┼──────┼──────────┼──────────┼──────────┼──────\n"
         
@@ -4312,36 +4325,37 @@ class ReportGenerator:
             report += f"│ {strategy_name}\n"
             report += "│ ─────────────────────────────────────────────\n"
             
-            # 比較表格
+            # ????
             comparison = strategy_data.get('comparison_table', [])
+            rec = strategy_data.get('recommendation', {})
             if comparison:
-                report += "│ ┌──────────────┬──────┬────────┬───────┬───────┬───────┐\n"
-                report += "│ │ 到期日       │ 天數 │ 權利金 │ IV%   │ Theta │ 評分  │\n"
-                report += "│ ├──────────────┼──────┼────────┼───────┼───────┼───────┤\n"
-                
-                for exp in comparison[:5]:  # 最多顯示5個
+                report += "? ???????????????????????????????????????????????????????????\n"
+                report += "? ? ???       ? T/C?? ? ??? ? IV%   ? Theta ? ??  ?\n"
+                report += "? ???????????????????????????????????????????????????????????\n"
+                for exp in comparison[:5]:  # ????5?
                     expiry = str(exp.get('expiration', 'N/A'))[:10]
-                    days = exp.get('days', 0) or 0
+                    trading_days = exp.get('trading_days', exp.get('days', 0) or 0)
+                    calendar_days = exp.get('calendar_days', exp.get('days', 0) or 0)
+                    days_display = f"{trading_days:>2}/{calendar_days:<2}"
                     premium = exp.get('premium', 0) or 0.0
-                    iv = exp.get('iv', 0) or 0.0
+                    iv = exp.get('iv')
                     theta_pct = exp.get('theta_pct', 0) or 0.0
                     score = exp.get('score', 0) or 0
                     grade = exp.get('grade', '-') or '-'
-                    
-                    report += f"│ │ {expiry:12} │ {days:4} │ ${premium:5.2f} │ {iv:5.1f} │ {theta_pct:5.2f} │ {score:3}({grade}) │\n"
-                
-                report += "│ └──────────────┴──────┴────────┴───────┴───────┴───────┘\n"
-            
-            # 推薦
-            rec = strategy_data.get('recommendation', {})
+                    iv_display = '  N/A' if iv is None else f"{iv:5.1f}"
+
+                    report += f"? ? {expiry:12} ? {days_display:7} ? ${premium:5.2f} ? {iv_display} ? {theta_pct:5.2f} ? {score:3}({grade}) ?\n"
+                report += "? ???????????????????????????????????????????????????????????\n"
             if rec and rec.get('best_expiration'):
-                report += f"│ 🎯 最佳: {rec.get('best_expiration')} ({rec.get('best_days')}天)\n"
-                report += f"│    評分: {rec.get('best_score')} ({rec.get('best_grade')}) | 權利金: ${rec.get('best_premium', 0):.2f}\n"
-                
-                # 推薦理由（簡化）
-                reasons = rec.get('reasons', [])
+                report += f"? ?? ??: {rec.get('best_expiration')} ({rec.get('best_days')}?)\n"
+                best_trading_days = rec.get('best_trading_days', rec.get('best_days'))
+                best_calendar_days = rec.get('best_calendar_days', rec.get('best_days'))
+                report += f"?    T/C ??: {best_trading_days}/{best_calendar_days}\n"
+                report += f"?    ??: {rec.get('best_score')} ({rec.get('best_grade')}) | ???: ${rec.get('best_premium', 0):.2f}\n"
+
+                reasons = rec.get('reasons') or []
                 if reasons:
-                    report += f"│    理由: {reasons[0]}\n"
+                    report += f"?    ??: {reasons[0]}\n"
             
             report += "│\n"
         
@@ -4359,6 +4373,8 @@ class ReportGenerator:
                         'strategy': strategy_type,
                         'expiration': rec.get('best_expiration'),
                         'days': rec.get('best_days'),
+                        'trading_days': rec.get('best_trading_days', rec.get('best_days')),
+                        'calendar_days': rec.get('best_calendar_days', rec.get('best_days')),
                         'score': rec.get('best_score'),
                         'grade': rec.get('best_grade')
                     })
@@ -4374,14 +4390,12 @@ class ReportGenerator:
                 'short_call': 'Short Call',
                 'short_put': 'Short Put'
             }
-            
-            report += f"│   最高評分策略: {strategy_display.get(top_pick['strategy'], top_pick['strategy'])}\n"
-            report += f"│   最佳到期日: {top_pick['expiration']} ({top_pick['days']}天)\n"
-            report += f"│   評分: {top_pick['score']} ({top_pick['grade']})\n"
-        
-        report += "│\n"
-        report += f"│ 📌 分析時間: {results.get('analysis_date', 'N/A')}\n"
-        report += "└────────────────────────────────────────────────┘\n"
+            report += f"?   ??????: {strategy_display.get(top_pick['strategy'], top_pick['strategy'])}\n"
+            report += f"?   ?????: {top_pick['expiration']} ({top_pick['days']}?)\n"
+            report += f"?   T/C ??: {top_pick['trading_days']}/{top_pick['calendar_days']}\n"
+            report += f"?   ??: {top_pick['score']} ({top_pick['grade']})\n"
+        report += "?\n"
+        report += f"? ?? ????: {results.get('analysis_date', 'N/A')}\n"
         return report
     
     def _format_module28_position_calculator(self, results: dict) -> str:
@@ -5805,37 +5819,60 @@ class ReportGenerator:
             if data.get('status') in ['skipped', 'error']:
                 return f"\n⚠️ Module 30 (異動期權分析): {data.get('reason', 'N/A')}\n"
             
-            report = "\n┌─ Module 30: 異動期權分析 ───────────────────┐\n│\n"
+            report = "\n?? Module 30: ?????? ????????????????????\n?\n"
             
             calls = data.get('calls', [])
             puts = data.get('puts', [])
             total = data.get('total_signals', 0)
+            history_timestamp = data.get('history_timestamp')
             
-            report += f"│ 📊 異動信號總數: {total}\n│\n"
+            report += f"? ?? ??????: {total}\n"
+            if history_timestamp:
+                report += f"? ?? OI ????: {history_timestamp}\n"
+            report += "?\n"
             
             if calls:
-                report += "│ 📈 Call 異動:\n"
-                for c in calls[:5]:  # 只顯示前5個
+                report += "? ?? Call ??:\n"
+                for c in calls[:5]:
                     strike = c.get('strike', 'N/A')
                     signal_type = c.get('signal_type', 'N/A')
-                    volume = c.get('volume', 'N/A')
-                    oi = c.get('open_interest', 'N/A')
-                    report += f"│   • ${strike}: {signal_type} (Vol: {volume}, OI: {oi})\n"
+                    metrics = c.get('metrics', {}) or {}
+                    volume = metrics.get('volume', 'N/A')
+                    oi = metrics.get('open_interest', 'N/A')
+                    extra = []
+                    if metrics.get('oi_change') is not None:
+                        extra.append(f"dOI={metrics.get('oi_change'):.0f}")
+                    if metrics.get('ratio') is not None:
+                        extra.append(f"Vol/OI={metrics.get('ratio'):.2f}x")
+                    report += f"?   ? ${strike}: {signal_type} (Vol: {volume}, OI: {oi}"
+                    if extra:
+                        report += ", " + ", ".join(extra)
+                    report += ")\n"
                 if len(calls) > 5:
-                    report += f"│   ... 及其他 {len(calls)-5} 個信號\n"
-                report += "│\n"
+                    report += f"?   ... ??? {len(calls)-5} ???\n"
+                report += "?\n"
             
             if puts:
-                report += "│ 📉 Put 異動:\n"
+                report += "? ?? Put ??:\n"
                 for p in puts[:5]:
                     strike = p.get('strike', 'N/A')
                     signal_type = p.get('signal_type', 'N/A')
-                    volume = p.get('volume', 'N/A')
-                    oi = p.get('open_interest', 'N/A')
-                    report += f"│   • ${strike}: {signal_type} (Vol: {volume}, OI: {oi})\n"
+                    metrics = p.get('metrics', {}) or {}
+                    volume = metrics.get('volume', 'N/A')
+                    oi = metrics.get('open_interest', 'N/A')
+                    extra = []
+                    if metrics.get('oi_change') is not None:
+                        extra.append(f"dOI={metrics.get('oi_change'):.0f}")
+                    if metrics.get('ratio') is not None:
+                        extra.append(f"Vol/OI={metrics.get('ratio'):.2f}x")
+                    report += f"?   ? ${strike}: {signal_type} (Vol: {volume}, OI: {oi}"
+                    if extra:
+                        report += ", " + ", ".join(extra)
+                    report += ")\n"
                 if len(puts) > 5:
-                    report += f"│   ... 及其他 {len(puts)-5} 個信號\n"
-                report += "│\n"
+                    report += f"?   ... ??? {len(puts)-5} ???\n"
+                report += "?\n"
+            
             
             if not calls and not puts:
                 report += "│ ℹ️ 未發現顯著異動\n│\n"
@@ -6094,8 +6131,10 @@ class ReportGenerator:
             
             report += "📊 收益率分析:\n"
             report += "-" * 70 + "\n"
-            report += f"年化收益率 (純期權):  {annualized_return:>10.2f}%\n"
-            report += f"年化收益率 (含股票):  {annualized_return_with_stock:>10.2f}%\n"
+            trading_days = results.get('trading_days_to_expiration', days_to_expiration)
+            calendar_days = results.get('calendar_days_to_expiration', days_to_expiration)
+            basis = results.get('day_count_basis', 'unknown')
+            report += f"????:            T={trading_days} | C={calendar_days} | basis={basis}\n"
             report += "\n"
             
             report += "🎯 風險分析:\n"
@@ -6245,8 +6284,9 @@ class ReportGenerator:
 
         report = "\n┌─ 0DTE/1DTE 到期日篩選 ──────────────────────────┐\n"
         report += "│\n"
-        report += f"│ 📅 推薦到期日: {data.get('recommended_expiry', 'N/A')}\n"
-        report += f"│ 📊 DTE: {data.get('recommended_dte', 'N/A')} 天\n"
+        recommended_calendar_dte = data.get('recommended_calendar_dte', data.get('recommended_dte', 'N/A'))
+        recommended_trading_dte = data.get('recommended_trading_dte', data.get('recommended_dte', 'N/A'))
+        report += f"? ?? DTE: C={recommended_calendar_dte} | T={recommended_trading_dte}\n"
         report += f"│ 💡 原因: {data.get('recommendation_reason', 'N/A')}\n"
         report += "│\n"
 
@@ -6254,7 +6294,7 @@ class ReportGenerator:
         report += f"│ 📝 時段建議: {data.get('time_note', 'N/A')}\n"
         report += "│\n"
 
-        combined = data.get('combined_signal', 'neutral')
+        combined = data.get('combined_signal', data.get('signals', {}).get('combined', 'neutral'))
         signal_emoji = {'bullish': '📈 看漲', 'bearish': '📉 看跌', 'neutral': '➖ 中性'}
         report += f"│ 🎯 綜合信號: {signal_emoji.get(combined, combined)}\n"
         if data.get('vwap_signal'):
@@ -6264,14 +6304,15 @@ class ReportGenerator:
         report += "│\n"
 
         # 到期日評估列表
-        expirations = data.get('expirations_assessed', [])
+        expirations = data.get('expirations_assessed') or data.get('expirations', [])
         if expirations:
             report += f"│ 📋 已評估到期日 ({len(expirations)} 個):\n"
             for exp in expirations[:5]:  # 最多顯示5個
-                dte = exp.get('dte', '?')
+                calendar_dte = exp.get('calendar_dte', exp.get('dte', '?'))
+                trading_dte = exp.get('trading_dte', exp.get('dte', '?'))
                 suit = exp.get('suitability', 'N/A')
                 theta = exp.get('theta_risk', 'N/A')
-                report += f"│   {exp.get('expiration', 'N/A')} (DTE={dte}) - {suit} | Theta: {theta}\n"
+                report += f"?   {exp.get('expiration', 'N/A')} (C/T={calendar_dte}/{trading_dte}) - {suit} | Theta: {theta}\n"
 
         report += "└────────────────────────────────────────────────┘\n"
         return report

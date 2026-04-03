@@ -1,65 +1,40 @@
-# calculation_layer/module_0dte_filter.py
-"""
-模塊: 0DTE / 1DTE 期權篩選與分析器
-Fix 12 長期升級 - 新增日內核心模塊
-
-功能:
-- 識別 0DTE / 1DTE 期權（到期日篩選）
-- 評估 0DTE/1DTE 期權的適用性（流動性、Theta 衰減風險）
-- 與 VWAP / ORB 信號結合，給出最優到期日建議
-- 計算日內盈虧平衡和最大虧損時間
-
-0DTE 特性:
-  - Theta 衰減極快（每小時都有顯著衰減）
-  - Gamma 極高（對股價移動非常敏感）
-  - 適合明確方向且有觸發點的日內交易
-  - 不適合持有過夜
-
-到期日選擇邏輯:
-  - 0DTE: 今日有 Gap/ORB/重大事件，確定性高
-  - 1DTE: 有明確趨勢但需要過一夜確認
-  - 本週到期: 中短期趨勢，有 FOMC/財報等催化劑
-  - 2-4週到期: 標準波段交易
-
-參考:
-  - Sinclair, E. (2013). Volatility Trading
-  - CBOE 0DTE 研究報告 (2023)
-"""
+﻿from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple
-from datetime import datetime, date, timedelta
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass
 class ExpiryAssessment:
-    """單個到期日評估結果"""
-    expiration: str          # YYYY-MM-DD
-    dte: int                 # 距到期天數
+    expiration: str
+    dte: int
+    calendar_dte: int
+    trading_dte: int
     is_0dte: bool
     is_1dte: bool
     is_this_week: bool
     is_monthly: bool
-
-    # 風險評估
-    theta_risk: str          # 'extreme' | 'high' | 'medium' | 'low'
-    gamma_risk: str          # 'extreme' | 'high' | 'medium' | 'low'
-    liquidity_note: str      # 流動性說明
-
-    # 建議
-    suitability: str         # 'ideal' | 'suitable' | 'caution' | 'avoid'
+    theta_risk: str
+    gamma_risk: str
+    liquidity_note: str
+    suitability: str
     suitability_reason: str
 
     def to_dict(self) -> Dict:
         return {
             'expiration': self.expiration,
             'dte': self.dte,
+            'calendar_dte': self.calendar_dte,
+            'trading_dte': self.trading_dte,
+            'day_count_basis': 'calendar_days',
             'is_0dte': self.is_0dte,
             'is_1dte': self.is_1dte,
             'is_this_week': self.is_this_week,
+            'is_monthly': self.is_monthly,
             'theta_risk': self.theta_risk,
             'gamma_risk': self.gamma_risk,
             'liquidity_note': self.liquidity_note,
@@ -70,37 +45,40 @@ class ExpiryAssessment:
 
 @dataclass
 class ZeroDTEResult:
-    """0DTE / 1DTE 分析完整結果"""
     ticker: str
     current_price: float
     analysis_date: str
-
-    # 可用到期日評估
     expirations_assessed: List[ExpiryAssessment]
-
-    # 最佳推薦
     recommended_expiry: str
     recommended_dte: int
+    recommended_calendar_dte: int
+    recommended_trading_dte: int
     recommendation_reason: str
-
-    # 日內時間分析
-    current_hour_et: int       # 當前美東時間（小時）
-    time_period: str           # 'morning' | 'midday' | 'afternoon'
-    time_note: str             # 基於時間的建議
-
-    # 結合外部信號
-    vwap_signal: Optional[str] = None   # 結合 VWAP 信號
-    orb_signal: Optional[str] = None    # 結合 ORB 信號
+    current_hour_et: int
+    time_period: str
+    time_note: str
+    vwap_signal: Optional[str] = None
+    orb_signal: Optional[str] = None
     combined_signal: str = 'neutral'
 
     def to_dict(self) -> Dict:
+        expiration_dicts = [e.to_dict() for e in self.expirations_assessed]
         return {
             'ticker': self.ticker,
             'current_price': round(self.current_price, 4),
             'analysis_date': self.analysis_date,
             'recommended_expiry': self.recommended_expiry,
             'recommended_dte': self.recommended_dte,
+            'recommended_calendar_dte': self.recommended_calendar_dte,
+            'recommended_trading_dte': self.recommended_trading_dte,
+            'day_count_basis': 'calendar_days',
             'recommendation_reason': self.recommendation_reason,
+            'current_hour_et': self.current_hour_et,
+            'time_period': self.time_period,
+            'time_note': self.time_note,
+            'vwap_signal': self.vwap_signal,
+            'orb_signal': self.orb_signal,
+            'combined_signal': self.combined_signal,
             'time_analysis': {
                 'current_hour_et': self.current_hour_et,
                 'time_period': self.time_period,
@@ -111,34 +89,14 @@ class ZeroDTEResult:
                 'orb': self.orb_signal,
                 'combined': self.combined_signal,
             },
-            'expirations': [e.to_dict() for e in self.expirations_assessed],
+            'expirations_assessed': expiration_dicts,
+            'expirations': expiration_dicts,
         }
 
 
 class ZeroDTEFilter:
-    """
-    0DTE / 1DTE 期權分析與篩選器
-
-    適用場景:
-    - 日內期權到期日選擇
-    - 與 VWAP + ORB 信號整合
-    - 評估 0DTE 風險（Theta/Gamma）
-
-    使用示例:
-    >>> analyzer = ZeroDTEFilter()
-    >>> result = analyzer.analyze(
-    ...     ticker='VZ', current_price=41.80,
-    ...     available_expirations=['2026-03-02', '2026-03-03', '2026-03-07', '2026-03-27'],
-    ...     vwap_signal='bullish', orb_signal='long_call'
-    ... )
-    >>> print(f"推薦到期日: {result.recommended_expiry} ({result.recommended_dte} DTE)")
-    """
-
-    # 日內時間段定義（美東時間）
-    MORNING_END   = 11    # 上午: 09:30-11:00
-    MIDDAY_START  = 11    # 午市: 11:00-14:00
-    MIDDAY_END    = 14
-    AFTERNOON_END = 16    # 下午: 14:00-16:00
+    MORNING_END = 11
+    MIDDAY_END = 14
 
     def analyze(
         self,
@@ -148,159 +106,106 @@ class ZeroDTEFilter:
         vwap_signal: Optional[str] = None,
         orb_signal: Optional[str] = None,
         current_hour_et: Optional[int] = None,
+        trading_days_calculator=None,
     ) -> ZeroDTEResult:
-        """
-        分析可用到期日並給出建議
+        logger.info(f'Analyzing 0DTE/1DTE expirations for {ticker}')
 
-        參數:
-            ticker: 股票代碼
-            current_price: 當前股價
-            available_expirations: 可用到期日列表 (YYYY-MM-DD)
-            vwap_signal: VWAP 信號（'bullish' | 'bearish' | 'neutral'）
-            orb_signal: ORB 信號（'long_call' | 'long_put' | 'wait'）
-            current_hour_et: 當前美東時間（小時），None 則自動判斷
+        today = date.today()
+        analysis_date = today.strftime('%Y-%m-%d')
 
-        返回:
-            ZeroDTEResult: 完整分析結果
-        """
-        try:
-            logger.info(f"開始分析 {ticker} 0DTE/1DTE 到期日...")
-
-            today = date.today()
-            analysis_date = today.strftime('%Y-%m-%d')
-
-            # ── 時間分析 ───────────────────────────────────────
+        if current_hour_et is None:
             import pytz
-            if current_hour_et is None:
-                et_tz = pytz.timezone('America/New_York')
-                current_hour_et = datetime.now(et_tz).hour
+            et_tz = pytz.timezone('America/New_York')
+            current_hour_et = datetime.now(et_tz).hour
 
-            if current_hour_et < self.MORNING_END:
-                time_period = 'morning'
-                time_note = ('開市初期（09:30-11:00）: 震盪較大，ORB 突破是最佳入場機會；'
-                             '0DTE 可考慮，需確認 ORB 方向後再入場')
-            elif current_hour_et < self.MIDDAY_END:
-                time_period = 'midday'
-                time_note = ('午市整固期（11:00-14:00）: 方向性較低，0DTE Theta 衰減明顯；'
-                             '建議使用 1DTE 或本週到期，避免 0DTE 的時間損耗')
-            else:
-                time_period = 'afternoon'
-                time_note = ('下午強勢期（14:00-16:00）: 15-30 分鐘前的動量往往持續至收盤；'
-                             '0DTE 收盤 Gamma 極高，謹慎使用，建議小倉')
+        time_period, time_note = self._classify_time_period(current_hour_et)
+        assessments = [
+            self._assess_expiration(exp_str, today, time_period, trading_days_calculator)
+            for exp_str in sorted(available_expirations)
+        ]
 
-            # ── 評估各到期日 ───────────────────────────────────
-            assessments: List[ExpiryAssessment] = []
-            for exp_str in sorted(available_expirations):
-                assessment = self._assess_expiration(exp_str, today, time_period)
-                assessments.append(assessment)
+        recommended_expiry, recommended_dte, recommended_trading_dte, recommendation_reason = (
+            self._select_best_expiry(assessments, time_period, vwap_signal, orb_signal)
+        )
+        combined = self._combine_signals(vwap_signal, orb_signal)
 
-            # ── 選擇最佳到期日 ────────────────────────────────
-            recommended_expiry, recommended_dte, recommendation_reason = \
-                self._select_best_expiry(
-                    assessments, time_period, vwap_signal, orb_signal
-                )
+        logger.info(
+            'Recommended expiry %s (calendar=%s, trading=%s)',
+            recommended_expiry,
+            recommended_dte,
+            recommended_trading_dte,
+        )
 
-            # ── 整合外部信號 ───────────────────────────────────
-            combined = self._combine_signals(vwap_signal, orb_signal)
+        return ZeroDTEResult(
+            ticker=ticker,
+            current_price=current_price,
+            analysis_date=analysis_date,
+            expirations_assessed=assessments,
+            recommended_expiry=recommended_expiry,
+            recommended_dte=recommended_dte,
+            recommended_calendar_dte=recommended_dte,
+            recommended_trading_dte=recommended_trading_dte,
+            recommendation_reason=recommendation_reason,
+            current_hour_et=current_hour_et,
+            time_period=time_period,
+            time_note=time_note,
+            vwap_signal=vwap_signal,
+            orb_signal=orb_signal,
+            combined_signal=combined,
+        )
 
-            logger.info(f"  推薦到期日: {recommended_expiry} ({recommended_dte} DTE)")
-            logger.info(f"  整合信號: {combined}")
-
-            return ZeroDTEResult(
-                ticker=ticker,
-                current_price=current_price,
-                analysis_date=analysis_date,
-                expirations_assessed=assessments,
-                recommended_expiry=recommended_expiry,
-                recommended_dte=recommended_dte,
-                recommendation_reason=recommendation_reason,
-                current_hour_et=current_hour_et,
-                time_period=time_period,
-                time_note=time_note,
-                vwap_signal=vwap_signal,
-                orb_signal=orb_signal,
-                combined_signal=combined,
+    def _classify_time_period(self, current_hour_et: int) -> Tuple[str, str]:
+        if current_hour_et < self.MORNING_END:
+            return (
+                'morning',
+                '開盤時段 (9:30-11:00): 若 ORB/VWAP 方向明確，可優先觀察 0DTE；若信號不明確，避免追價。',
             )
-
-        except Exception as e:
-            logger.error(f"x 0DTE 分析失敗: {e}")
-            raise
+        if current_hour_et < self.MIDDAY_END:
+            return (
+                'midday',
+                '中午時段 (11:00-14:00): 0DTE Theta 流失加快；若沒有強信號，優先考慮 1DTE。',
+            )
+        return (
+            'afternoon',
+            '尾盤時段 (14:00-16:00): 若接近收盤且信號強，可考慮 0DTE；否則優先選擇 1DTE。',
+        )
 
     def _assess_expiration(
         self,
         exp_str: str,
         today: date,
-        time_period: str
+        time_period: str,
+        trading_days_calculator=None,
     ) -> ExpiryAssessment:
-        """評估單個到期日"""
         try:
             exp_date = datetime.strptime(exp_str, '%Y-%m-%d').date()
         except ValueError:
             exp_date = today
 
-        dte = (exp_date - today).days
-        is_0dte = (dte == 0)
-        is_1dte = (dte == 1)
+        calendar_dte = max(0, (exp_date - today).days)
+        trading_dte = calendar_dte
+        if trading_days_calculator is not None:
+            try:
+                trading_dte = int(trading_days_calculator.calculate_trading_days(today, exp_date))
+            except Exception:
+                trading_dte = calendar_dte
 
-        # 本週到期（週五）
-        days_to_week_end = 4 - today.weekday()  # 0=Mon, 4=Fri
-        if days_to_week_end < 0:
-            days_to_week_end += 7
-        is_this_week = (0 <= dte <= days_to_week_end)
+        is_0dte = calendar_dte == 0
+        is_1dte = calendar_dte == 1
+        week_end = today + timedelta(days=max(0, 4 - today.weekday()))
+        is_this_week = today <= exp_date <= week_end
+        is_monthly = self._is_third_friday(exp_date)
 
-        # 月度合約判斷（第 3 個週五 ≈ 15-21 日）
-        is_monthly = (exp_date.day >= 15 and exp_date.day <= 21 and
-                      exp_date.weekday() == 4)
-
-        # Theta 風險
-        if dte == 0:
-            theta_risk = 'extreme'
-            gamma_risk = 'extreme'
-            liquidity_note = '0DTE: 流動性通常良好（SPY/QQQ/大市值股票），小市值股需謹慎'
-        elif dte == 1:
-            theta_risk = 'high'
-            gamma_risk = 'high'
-            liquidity_note = '1DTE: 流動性較好，Theta 衰減明顯但可接受'
-        elif dte <= 7:
-            theta_risk = 'medium'
-            gamma_risk = 'medium'
-            liquidity_note = '本週到期: 流動性好，適合短線波段'
-        elif dte <= 30:
-            theta_risk = 'low'
-            gamma_risk = 'low'
-            liquidity_note = '月度到期: 流動性最好，適合方向性交易'
-        else:
-            theta_risk = 'low'
-            gamma_risk = 'low'
-            liquidity_note = '遠期合約: 流動性可能較低，價差可能較大'
-
-        # 適用性評估
-        if dte == 0:
-            if time_period == 'morning':
-                suitability = 'ideal'
-                reason = '0DTE 在開市初期 ORB 突破後最有效，快進快出'
-            elif time_period == 'midday':
-                suitability = 'caution'
-                reason = '0DTE 午市 Theta 衰減快，僅在有強烈方向信號下使用'
-            else:
-                suitability = 'caution'
-                reason = '0DTE 下午 Gamma 急速增加，位置大小需謹慎'
-        elif dte == 1:
-            suitability = 'suitable'
-            reason = '1DTE Theta/Gamma 平衡，適合持有至明日或日內交易'
-        elif dte <= 7:
-            suitability = 'suitable'
-            reason = '本週到期適合有明確催化劑的短線交易'
-        elif dte <= 21:
-            suitability = 'suitable'
-            reason = '標準波段交易的最佳選擇'
-        else:
-            suitability = 'avoid' if dte > 45 else 'caution'
-            reason = f'DTE={dte}天，Gamma 偏低，日內效率不佳'
+        theta_risk = self._theta_risk(calendar_dte)
+        gamma_risk = self._gamma_risk(calendar_dte)
+        liquidity_note = self._liquidity_note(is_monthly, is_this_week)
+        suitability, reason = self._suitability(time_period, calendar_dte, trading_dte, is_this_week)
 
         return ExpiryAssessment(
             expiration=exp_str,
-            dte=dte,
+            dte=calendar_dte,
+            calendar_dte=calendar_dte,
+            trading_dte=trading_dte,
             is_0dte=is_0dte,
             is_1dte=is_1dte,
             is_this_week=is_this_week,
@@ -318,121 +223,123 @@ class ZeroDTEFilter:
         time_period: str,
         vwap_signal: Optional[str],
         orb_signal: Optional[str],
-    ) -> Tuple[str, int, str]:
-        """選擇最佳到期日"""
+    ) -> Tuple[str, int, int, str]:
         if not assessments:
             today_str = date.today().strftime('%Y-%m-%d')
-            return today_str, 0, '無可用到期日，使用今日'
+            return today_str, 0, 0, '沒有可評估的到期日，回退到今天'
 
-        # 信號確定性評分（強信號 → 可用 0DTE，弱信號 → 傾向 1DTE/本週）
         has_strong_signal = (
-            (vwap_signal in ('bullish', 'bearish')) and
-            (orb_signal in ('long_call', 'long_put'))
+            vwap_signal in ('bullish', 'bearish')
+            and orb_signal in ('long_call', 'long_put')
         )
-
-        # 優先順序邏輯
         priority_map = {
-            'morning':   ['0dte', '1dte', 'this_week'],
-            'midday':    ['1dte', 'this_week', '0dte'],
-            'afternoon': ['0dte', '1dte', 'this_week'] if has_strong_signal
-                         else ['1dte', 'this_week'],
+            'morning': ['0dte', '1dte', 'this_week'],
+            'midday': ['1dte', 'this_week', '0dte'],
+            'afternoon': ['0dte', '1dte', 'this_week'] if has_strong_signal else ['1dte', 'this_week'],
         }
-        priority = priority_map.get(time_period, ['1dte', 'this_week'])
 
-        # 按優先順序找最匹配到期日
-        for pref in priority:
-            for a in assessments:
-                if pref == '0dte' and a.is_0dte:
-                    reason = (f'0DTE ({time_period} + '
-                              f'{"強信號" if has_strong_signal else "一般信號"}): '
-                              f'{a.suitability_reason}')
-                    return a.expiration, a.dte, reason
-                if pref == '1dte' and a.is_1dte:
-                    reason = f'1DTE [{time_period}]: {a.suitability_reason}'
-                    return a.expiration, a.dte, reason
-                if pref == 'this_week' and a.is_this_week and not a.is_0dte and not a.is_1dte:
-                    reason = f'本週到期 ({a.dte} DTE): {a.suitability_reason}'
-                    return a.expiration, a.dte, reason
+        for pref in priority_map.get(time_period, ['1dte', 'this_week']):
+            for assessment in assessments:
+                if pref == '0dte' and assessment.is_0dte and assessment.suitability != 'avoid':
+                    signal_text = '強信號' if has_strong_signal else '一般信號'
+                    reason = f'0DTE ({time_period} + {signal_text}): {assessment.suitability_reason}'
+                    return assessment.expiration, assessment.calendar_dte, assessment.trading_dte, reason
+                if pref == '1dte' and assessment.is_1dte and assessment.suitability != 'avoid':
+                    reason = f'1DTE [{time_period}]: {assessment.suitability_reason}'
+                    return assessment.expiration, assessment.calendar_dte, assessment.trading_dte, reason
+                if pref == 'this_week' and assessment.is_this_week and not assessment.is_0dte and not assessment.is_1dte and assessment.suitability != 'avoid':
+                    reason = f'本週到期 ({assessment.calendar_dte} DTE): {assessment.suitability_reason}'
+                    return assessment.expiration, assessment.calendar_dte, assessment.trading_dte, reason
 
-        # 降級：使用最近的 "suitable" 到期日
         suitable = [a for a in assessments if a.suitability in ('ideal', 'suitable')]
         if suitable:
-            best = min(suitable, key=lambda a: a.dte)
-            return best.expiration, best.dte, f'降級選擇 ({best.dte} DTE): {best.suitability_reason}'
+            best = min(suitable, key=lambda a: a.calendar_dte)
+            return best.expiration, best.calendar_dte, best.trading_dte, f'降級推薦 ({best.calendar_dte} DTE): {best.suitability_reason}'
 
-        # 最後降級：最近到期日
-        nearest = min(assessments, key=lambda a: a.dte)
-        return nearest.expiration, nearest.dte, f'無理想選擇，使用最近到期 ({nearest.dte} DTE)'
+        nearest = min(assessments, key=lambda a: a.calendar_dte)
+        return nearest.expiration, nearest.calendar_dte, nearest.trading_dte, f'沒有理想到期日，使用最近到期日 ({nearest.calendar_dte} DTE)'
 
-    def _combine_signals(
-        self,
-        vwap_signal: Optional[str],
-        orb_signal: Optional[str]
-    ) -> str:
-        """整合 VWAP 和 ORB 信號"""
-        bullish_signals = 0
-        bearish_signals = 0
+    def _combine_signals(self, vwap_signal: Optional[str], orb_signal: Optional[str]) -> str:
+        bullish = 0
+        bearish = 0
 
         if vwap_signal == 'bullish':
-            bullish_signals += 1
+            bullish += 1
         elif vwap_signal == 'bearish':
-            bearish_signals += 1
+            bearish += 1
 
         if orb_signal == 'long_call':
-            bullish_signals += 1
+            bullish += 1
         elif orb_signal == 'long_put':
-            bearish_signals += 1
+            bearish += 1
 
-        if bullish_signals == 2:
+        if bullish == 2:
             return 'strong_bullish'
-        elif bullish_signals == 1 and bearish_signals == 0:
+        if bullish == 1 and bearish == 0:
             return 'bullish'
-        elif bearish_signals == 2:
+        if bearish == 2:
             return 'strong_bearish'
-        elif bearish_signals == 1 and bullish_signals == 0:
+        if bearish == 1 and bullish == 0:
             return 'bearish'
-        elif bullish_signals > 0 and bearish_signals > 0:
+        if bullish and bearish:
             return 'conflicting'
+        return 'neutral'
+
+    @staticmethod
+    def _theta_risk(calendar_dte: int) -> str:
+        if calendar_dte == 0:
+            return 'extreme'
+        if calendar_dte == 1:
+            return 'high'
+        if calendar_dte <= 4:
+            return 'medium'
+        return 'low'
+
+    @staticmethod
+    def _gamma_risk(calendar_dte: int) -> str:
+        if calendar_dte == 0:
+            return 'extreme'
+        if calendar_dte <= 1:
+            return 'high'
+        if calendar_dte <= 4:
+            return 'medium'
+        return 'low'
+
+    @staticmethod
+    def _liquidity_note(is_monthly: bool, is_this_week: bool) -> str:
+        if is_monthly:
+            return '月度合約通常流動性較佳'
+        if is_this_week:
+            return '本週合約流動性通常可接受，但需留意價差'
+        return '較遠到期日通常較穩定，但未必適合超短線'
+
+    @staticmethod
+    def _suitability(
+        time_period: str,
+        calendar_dte: int,
+        trading_dte: int,
+        is_this_week: bool,
+    ) -> Tuple[str, str]:
+        if time_period == 'morning':
+            if calendar_dte == 0:
+                return 'ideal', '開盤時段可利用 0DTE 的方向性與流動性，但必須嚴格控風險'
+            if calendar_dte == 1:
+                return 'suitable', '1DTE 提供較低 Theta 壓力，適合作為 0DTE 替代'
+        elif time_period == 'midday':
+            if calendar_dte == 1:
+                return 'ideal', '中午時段 1DTE 比 0DTE 更能控制 Theta/Gamma 風險'
+            if calendar_dte == 0:
+                return 'caution', '中午時段 0DTE Theta 流失快，除非信號非常明確'
         else:
-            return 'neutral'
+            if calendar_dte == 0:
+                return 'caution', '尾盤可做 0DTE，但需接受 Gamma 與流動性風險快速放大'
+            if calendar_dte == 1:
+                return 'ideal', '尾盤若無強信號，1DTE 是更穩定的選擇'
 
+        if is_this_week:
+            return 'suitable', f'本週到期仍可作為候選，calendar={calendar_dte}, trading={trading_dte}'
+        return 'avoid', f'距離到期較遠，不適合作為超短線 DTE 選擇，calendar={calendar_dte}, trading={trading_dte}'
 
-# ── 模塊單獨測試 ──────────────────────────────────────────
-if __name__ == '__main__':
-    import logging
-    logging.basicConfig(level=logging.INFO)
-
-    analyzer = ZeroDTEFilter()
-    result = analyzer.analyze(
-        ticker='VZ',
-        current_price=41.80,
-        available_expirations=[
-            '2026-03-02',   # 0DTE (假設今日是 3/2)
-            '2026-03-03',   # 1DTE
-            '2026-03-06',   # 本週
-            '2026-03-27',   # 目標到期日
-            '2026-04-17',   # 次月
-        ],
-        vwap_signal='bullish',
-        orb_signal='long_call',
-        current_hour_et=10,   # 模擬早上 10 點
-    )
-
-    print("\n" + "="*60)
-    print("0DTE 篩選器測試 (VZ)")
-    print("="*60)
-    r = result.to_dict()
-    print(f"  分析日期:    {r['analysis_date']}")
-    print(f"  時間段:      {r['time_analysis']['time_period']}")
-    print(f"  VWAP 信號:   {r['signals']['vwap']}")
-    print(f"  ORB 信號:    {r['signals']['orb']}")
-    print(f"  整合信號:    {r['signals']['combined']}")
-    print(f"\n  推薦到期日:  {r['recommended_expiry']} ({r['recommended_dte']} DTE)")
-    print(f"  推薦原因:    {r['recommendation_reason']}")
-    print(f"\n  時間建議: {r['time_analysis']['note']}")
-    print("\n  各到期日評估:")
-    for exp in r['expirations']:
-        smiley = '✅' if exp['suitability'] in ('ideal','suitable') else '⚠️'
-        print(f"    {smiley} {exp['expiration']} ({exp['dte']} DTE) - "
-              f"{exp['suitability']} | Theta: {exp['theta_risk']} | Gamma: {exp['gamma_risk']}")
-    print("="*60)
+    @staticmethod
+    def _is_third_friday(exp_date: date) -> bool:
+        return exp_date.weekday() == 4 and 15 <= exp_date.day <= 21

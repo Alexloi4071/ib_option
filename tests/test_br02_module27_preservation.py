@@ -172,6 +172,77 @@ def test_module27_atm_call_selection_concrete():
     print(f"   Distance: ${abs(actual_atm_strike - current_price):.2f}")
 
 
+
+
+def test_module27_nan_iv_is_treated_as_missing():
+    analyzer = MultiExpiryAnalyzer()
+
+    result = analyzer.analyze_expirations(
+        ticker='TEST',
+        current_price=100.0,
+        expiration_data=[
+            {
+                'expiration': '2026-06-18',
+                'days': 30,
+                'atm_call': {
+                    'strike': 100.0,
+                    'lastPrice': 5.0,
+                    'impliedVolatility': float('nan'),
+                    'delta': 0.52,
+                    'theta': -0.05,
+                },
+                'atm_put': {
+                    'strike': 100.0,
+                    'lastPrice': 4.5,
+                    'impliedVolatility': float('nan'),
+                    'delta': -0.48,
+                    'theta': -0.04,
+                },
+            }
+        ],
+        strategy_type='long_call'
+    )
+
+    detail = result['expiration_details'][0]
+    assert detail['iv'] is None
+    assert detail['iv_available'] is False
+
+
+def test_module27_nan_last_price_falls_back_to_mid_price():
+    analyzer = MultiExpiryAnalyzer()
+
+    result = analyzer.analyze_expirations(
+        ticker='TEST',
+        current_price=100.0,
+        expiration_data=[
+            {
+                'expiration': '2026-06-18',
+                'days': 30,
+                'atm_call': {
+                    'strike': 100.0,
+                    'lastPrice': float('nan'),
+                    'bid': 2.0,
+                    'ask': 4.0,
+                    'impliedVolatility': 0.25,
+                    'delta': 0.52,
+                    'theta': -0.05,
+                },
+                'atm_put': {
+                    'strike': 100.0,
+                    'lastPrice': 4.5,
+                    'impliedVolatility': 0.22,
+                    'delta': -0.48,
+                    'theta': -0.04,
+                },
+            }
+        ],
+        strategy_type='long_call'
+    )
+
+    detail = result['expiration_details'][0]
+    assert detail['premium'] == 3.0
+    assert detail['total_cost'] == 300.0
+
 @pytest.mark.property_based_test
 def test_module27_atm_put_selection_concrete():
     """

@@ -186,7 +186,7 @@ class AnalysisController:
         vol_surface = None
         if calculation_data and 'option_chain' in calculation_data:
             try:
-                from calculation_layer.module24_volatility_surface import VolatilitySurface
+                from calculation_layer.module41_volatility_surface import VolatilitySurface
                 import pandas as pd
                 option_chain = calculation_data['option_chain']
                 calls_df = option_chain.get('calls')

@@ -1,6 +1,6 @@
 import pandas as pd
 import numpy as np
-from calculation_layer.module24_volatility_surface import VolatilitySurface
+from calculation_layer.module41_volatility_surface import VolatilitySurface
 
 def test_volatility_surface():
     print("=== Testing Volatility Surface Interpolation ===")

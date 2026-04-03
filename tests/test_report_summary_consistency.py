@@ -12,7 +12,7 @@ def _build_generator(tmp_path):
     generator._get_iv_environment = lambda calculation_results: ('NORMAL', 'wait for clearer volatility signal')
     generator._get_recommended_strike = lambda strategy, calculation_results: None
     generator._get_risk_analysis = lambda strategy, calculation_results, raw_data: None
-    generator._get_trade_recommendation = lambda direction, confidence, iv_env, calculation_results: ('NO_TRADE', 'conditions are not actionable')
+    generator._get_trade_recommendation = lambda direction, confidence, iv_env, calculation_results, recommended_strategy=None: ('NO_TRADE', 'conditions are not actionable')
     generator._format_consolidated_recommendation = lambda calculation_results: 'Consolidated recommendation\n'
     generator._format_module1_multi_confidence = lambda ticker, results: 'Module 1 multi confidence\n'
     generator._format_data_source_summary = lambda raw_data, calculation_results, api_status: 'Data source summary\n'
@@ -145,3 +145,77 @@ def test_text_report_delta_section_uses_clean_labels_and_na_for_missing_iv_rank(
     assert 'IV Rank Change: N/A -> N/A (delta N/A)' in text
     assert 'Strategy Change: Long Call -> Observe / Wait' in text
     assert '?▽' not in text
+
+
+def test_module27_formatter_displays_dual_day_counts(tmp_path):
+    generator = _build_generator(tmp_path)
+    results = {
+        'status': 'success',
+        'ticker': 'QQQ',
+        'current_price': 500.0,
+        'total_expirations_available': 3,
+        'expirations_within_90_days': 3,
+        'expirations_analyzed': 3,
+        'expiration_list': ['2026-03-31'],
+        'analysis_date': '2026-03-17',
+        'strategy_results': {
+            'long_call': {
+                'status': 'success',
+                'comparison_table': [
+                    {
+                        'expiration': '2026-03-31',
+                        'days': 11,
+                        'trading_days': 11,
+                        'calendar_days': 14,
+                        'premium': 5.5,
+                        'iv': 24.5,
+                        'theta_pct': 1.25,
+                        'score': 88,
+                        'grade': 'A',
+                    }
+                ],
+                'recommendation': {
+                    'best_expiration': '2026-03-31',
+                    'best_days': 11,
+                    'best_trading_days': 11,
+                    'best_calendar_days': 14,
+                    'best_score': 88,
+                    'best_grade': 'A',
+                    'best_premium': 5.5,
+                    'reasons': ['time decay remains manageable'],
+                },
+            }
+        },
+    }
+
+    text = generator._format_module27_multi_expiry_comparison(results)
+
+    assert 'T/C' in text
+    assert '11/14' in text
+
+
+def test_0dte_formatter_displays_dual_day_counts(tmp_path):
+    generator = _build_generator(tmp_path)
+    data = {
+        'status': 'success',
+        'recommended_calendar_dte': 3,
+        'recommended_trading_dte': 1,
+        'recommendation_reason': 'test reason',
+        'time_period': 'morning',
+        'time_note': 'test note',
+        'combined_signal': 'bullish',
+        'expirations_assessed': [
+            {
+                'expiration': '2026-03-20',
+                'calendar_dte': 3,
+                'trading_dte': 1,
+                'suitability': 'suitable',
+                'theta_risk': 'medium',
+            }
+        ],
+    }
+
+    text = generator._format_module_0dte(data)
+
+    assert 'C=3 | T=1' in text
+    assert 'C/T=3/1' in text

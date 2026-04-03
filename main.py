@@ -1586,6 +1586,8 @@ class OptionsAnalysisSystem:
                             time_to_expiration=time_to_expiration_years,
                             volatility=volatility_estimate,
                             option_type='call',
+                            dividend_yield=dividend_yield,
+                            discrete_dividends=discrete_dividends,
                             is_american=(not is_index)
                         )
                         
@@ -1597,6 +1599,8 @@ class OptionsAnalysisSystem:
                             time_to_expiration=time_to_expiration_years,
                             volatility=volatility_estimate,
                             option_type='put',
+                            dividend_yield=dividend_yield,
+                            discrete_dividends=discrete_dividends,
                             is_american=(not is_index)
                         )
                         
@@ -1716,7 +1720,9 @@ class OptionsAnalysisSystem:
                                 strike_price=strike_price,
                                 risk_free_rate=risk_free_rate,
                                 time_to_expiration=time_to_expiration_years,
-                                option_type='call'
+                                option_type='call',
+                                dividend_yield=dividend_yield,
+                                discrete_dividends=discrete_dividends
                             )
                             
                             iv_results['call'] = call_iv_result.to_dict()
@@ -1729,7 +1735,9 @@ class OptionsAnalysisSystem:
                                     strike_price=strike_price,
                                     risk_free_rate=risk_free_rate,
                                     time_to_expiration=time_to_expiration_years,
-                                    option_type='put'
+                                    option_type='put',
+                                    dividend_yield=dividend_yield,
+                                    discrete_dividends=discrete_dividends
                                 )
                                 iv_results['put'] = put_iv_result.to_dict()
                                 iv_results['put']['source'] = '自行計算 (Newton-Raphson)'
@@ -1872,6 +1880,8 @@ class OptionsAnalysisSystem:
                                 time_to_expiration=time_to_expiration_years,
                                 volatility=atm_iv,  # 使用 ATM IV
                                 option_type='call',
+                                dividend_yield=dividend_yield,
+                                discrete_dividends=discrete_dividends,
                                 is_american=(not is_index)
                             )
                             
@@ -1883,6 +1893,8 @@ class OptionsAnalysisSystem:
                                 time_to_expiration=time_to_expiration_years,
                                 volatility=atm_iv,  # 使用 ATM IV
                                 option_type='put',
+                                dividend_yield=dividend_yield,
+                                discrete_dividends=discrete_dividends,
                                 is_american=(not is_index)
                             )
                             
@@ -2775,7 +2787,10 @@ class OptionsAnalysisSystem:
                                 days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
                                 iv_rank=iv_rank_value,
                                 support_resistance_data=support_resistance_data,  # 新增: 支持阻力位數據
-                                enable_max_profit_analysis=True  # 新增: 啟用 Long/Short 策略增強
+                                enable_max_profit_analysis=True,  # Enable Long/Short strategy enhancement
+                                risk_free_rate=risk_free_rate,
+                                dividend_yield=dividend_yield,
+                                discrete_dividends=discrete_dividends
                             )
                             
                             # 整合 Module 23 IV 環境信息
@@ -3259,7 +3274,7 @@ class OptionsAnalysisSystem:
                 }
             
             # Module 28: 資金倉位計算器（使用用戶資金 13萬 HKD）
-            report_progress(29, "計算資金倉位...", "Module 28: 資金倉位")
+            report_progress(28, "計算資金倉位...", "Module 28: 資金倉位")
             logger.info("\n→ 運行 Module 28: 資金倉位計算器...")
             try:
                 # 默認資金設定（可通過參數覆蓋）
@@ -4866,3 +4881,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
