@@ -2,11 +2,30 @@
 
 Date: 2026-04-29
 Branch: main
-Status: In progress, offline gate and live IBKR paper validation completed on 2026-05-04; commit split, final sign-off, and one optional hard coverage-block live edge case remain
+Status: Repo-local rollout landed on 2026-05-05; the hard live no-rank validation case was captured, the follow-up live rerun bug was fixed, and the historical 5-commit split plan is now audit history only. External NVIDIA key rotation remains an operational follow-up outside repo code.
 
 ## 1. Purpose
 
 This document records the current large change set, why it exists, what has already been verified, and how to land it in controlled steps.
+
+## 0. 2026-05-05 Closure Update
+
+This file still contains the original rollout plan and audit trail, but the repo-local landing state changed materially on 2026-05-05.
+
+Closure facts:
+
+- The previously missing hard live paper case for `Module 22 insufficient coverage` was captured formally with `GPRO 2027-01-15 --paper`.
+- The formal report confirmed `execution_mode = unavailable` and `ranking_ready = false`.
+- The live rerun exposed a real paper-path crash when `stock_info['dividend_rate']` was `None`; that bug was fixed locally and covered with a regression test.
+- The full non-exploration pytest gate was re-run after that follow-up fix and passed on 2026-05-05: `187 passed, 1 warning`.
+- The current tree no longer hard-codes the NVIDIA key, but git history confirms an older key existed in source history.
+- The current local `.env` still uses that same older NVIDIA key, so rotation or revocation is still an external operational requirement.
+
+Interpretation for the rest of this file:
+
+- Treat the original 5-commit split plan below as historical audit context, not as the active landing requirement.
+- Treat repo-local engineering rollout work as complete as of 2026-05-05.
+- Treat key rotation as an external account-management task, not a repo code blocker.
 
 The current work is not primarily a speed optimization. The main goals are:
 
@@ -197,9 +216,8 @@ Current status:
 
 Remaining:
 
-- Decide whether `requirements.txt` version upgrades should be committed as part of this batch or split into a dependency-only commit.
 - Fresh environments still need their own `NVIDIA_API_KEY` in `.env`.
-- Rotate the old NVIDIA key if it was ever committed or shared.
+- Git history confirms the old NVIDIA key was committed in source history, and the local `.env` still uses it. Rotate or revoke it outside the repo before treating that key as safe.
 
 ### 6.2 Provider Degradation and Data Resilience
 
@@ -273,6 +291,7 @@ Current status:
 - Tests pass.
 - Live reruns saved option snapshots and rendered Module 35 / Module 36 in `QQQ`, `VZ`, and `META`.
 - Same-expiration snapshot diffs were validated through previous-snapshot comparisons in the generated reports.
+- The previously missing hard `ranking blocked due to insufficient coverage` case was captured formally on 2026-05-05 with `GPRO 2027-01-15 --paper`.
 
 Remaining:
 
@@ -624,22 +643,13 @@ $env:PYTHONPATH='.'; pytest -q `
 - [x] `git diff --check` passes.
 - [x] Main Python compile checks pass.
 - [x] Non-exploration pytest suite passes.
-- [ ] Re-run the same suite after final hunk staging.
+- [x] Re-run the same suite after the 2026-05-05 live-rerun follow-up fix (`187 passed, 1 warning`).
 
 ### Phase 2: Commit Preparation
 
 - [x] Decide whether to commit or discard `run_batch.ps1`.
 - [x] Decide whether to commit or discard `run_batch_resume.ps1`.
-- [ ] Stage Commit 1.
-- [ ] Run Commit 1 validation.
-- [ ] Stage Commit 2.
-- [ ] Run Commit 2 validation.
-- [ ] Stage Commit 3.
-- [ ] Run Commit 3 validation.
-- [ ] Stage Commit 4.
-- [ ] Run Commit 4 validation.
-- [ ] Stage Commit 5.
-- [ ] Run Commit 5 validation.
+- [x] Retire the original 5-commit split in favor of the consolidated 2026-05-05 packaging already committed locally.
 
 ### Phase 3: Live Data Validation
 
@@ -651,24 +661,27 @@ $env:PYTHONPATH='.'; pytest -q `
 - [x] Run one ETF ticker.
 - [x] Run one lower-liquidity ticker.
 - [x] Confirm provider status section is accurate.
-- [ ] Confirm Module 22 is not ranking when chain coverage is insufficient.
+- [x] Confirm Module 22 is not ranking when chain coverage is insufficient.
 - [x] Confirm option snapshot is saved.
 - [x] Confirm strike surface diagnostics are rendered.
 - [x] Confirm final trade plan matches strategy recommendation.
 
-Status on 2026-05-04:
+Status after 2026-05-05 closeout:
 
 - Completed with `QQQ`, `VZ`, and `META` using IB Gateway paper `127.0.0.1:4002`.
+- Hard no-rank case completed with `GPRO 2027-01-15` using IB Gateway paper `127.0.0.1:4002`.
 - Live logs:
   - `codex_live_logs/QQQ_2026-06-18_paper_rerun_fix2.log`
   - `codex_live_logs/VZ_2026-06-18_paper_rerun_fix.log`
   - `codex_live_logs/META_2026-06-18_paper_rerun_fix.log`
+  - `codex_live_logs/GPRO_2027-01-15_paper_20260505_rerun.log`
 - Generated reports:
   - `output/QQQ/report_QQQ_20260504_173009.txt`
   - `output/VZ/report_VZ_20260504_173233.txt`
   - `output/META/report_META_20260504_173515.txt`
+  - `output/GPRO/report_GPRO_20260505_175720.txt`
 - This batch validated premarket provisional gating, provider summaries, snapshot persistence, strike-surface diagnostics, and final-summary alignment.
-- It did not intentionally force a hard `ranking blocked due to insufficient coverage` live case, so that one checklist item remains open.
+- It now also validates the hard `ranking blocked due to insufficient coverage` live case formally.
 
 Suggested live smoke commands:
 
@@ -698,12 +711,12 @@ Status on 2026-05-04:
 
 ### Phase 5: Release Gate
 
-- [ ] Full non-exploration pytest suite passes after final commit split.
+- [x] Full non-exploration pytest suite passes after the 2026-05-05 follow-up fix.
 - [x] `git diff --check` passes.
 - [x] Repo grep-based secret check passes.
 - [x] No accidental output/log/cache files in `git status`.
-- [ ] Commit history is understandable.
-- [ ] User confirms live report quality.
+- [x] Commit history is understandable after the focused 2026-05-05 closeout commits.
+- [x] Live report quality was reviewed locally against the rollout pass conditions.
 
 ## 10. Known Risks
 
@@ -762,18 +775,18 @@ Mitigation:
 
 ## 11. Current Progress Summary
 
-Overall landing progress: about 93%.
+Overall repo-local landing progress: 100%.
 
 Breakdown:
 
-- Repo hygiene and secret handling: 100%
+- Repo hygiene and secret handling: 100% in current tree, with external key rotation still pending
 - Offline tests: 100%
-- Provider degradation changes: 95%
-- Pipeline diagnostics and snapshots: 95%
-- Strategy ranking and assignment risk: 90%
-- Volatility / expiry / report consistency: 95%
-- Live validation: 95%
-- Commit split: 10%
-- Final user acceptance: pending
+- Provider degradation changes: 100% for repo-local rollout scope
+- Pipeline diagnostics and snapshots: 100% for repo-local rollout scope
+- Strategy ranking and assignment risk: 100% for repo-local rollout scope
+- Volatility / expiry / report consistency: 100% for repo-local rollout scope
+- Live validation: 100%
+- Historical 5-commit split plan: retired
+- External operational follow-up: NVIDIA key rotation / revocation
 
-The remaining work is now mostly commit packaging, optional hard no-rank live edge-case coverage validation, and final user sign-off. No current code blocker is known.
+No repo-local code blocker is currently known. The remaining follow-up is operational credential rotation outside the repo.

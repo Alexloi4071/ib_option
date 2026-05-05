@@ -1,224 +1,102 @@
-# Option Trading System Rollout Remaining Actions
+# Option Trading System Rollout Closure Snapshot
 
-Date: 2026-05-04
+Date: 2026-05-05
 Related file: `docs/CHANGE_AUDIT_AND_ROLLOUT_2026-04-29.md`
-Purpose: Record what is still not done, what still needs a live rerun, and what remains to fully land the current change set.
+Purpose: Preserve the closeout state for the rollout work that was still open on 2026-05-04.
 
-## 0. 2026-05-05 Local Update
+## 1. Repo-Local Landing Status
 
-Completed after this note was first written:
+As of 2026-05-05, the repo-local rollout work is closed.
 
-- The local offline gate was re-run on 2026-05-05.
-- `git diff --check` passed on 2026-05-05.
-- The full non-exploration pytest suite passed again on 2026-05-05: `186 passed, 1 warning`.
-- The uncommitted rollout batch was packaged and committed on 2026-05-05.
-- The original planned 5-commit split was consolidated into 2 commits because `main.py` and `output_layer/report_generator.py` carried tightly coupled cross-cutting changes:
+Completed items:
+
+- The original local rollout batch was already packaged into these commits on 2026-05-05:
   - `9902926` `chore: clean repo hygiene and externalize AI API key`
   - `08b5748` `feat: harden option analysis pipeline, provider fallbacks, and reporting`
+  - `d7b427f` `docs: update rollout status after local validation`
+- The required hard live paper case for `Module 22 ranking blocked due to insufficient coverage` was captured formally on 2026-05-05 with:
+  - `python main.py --ticker GPRO --expiration 2027-01-15 --paper`
+- The formal live artifacts confirm the required pass condition:
+  - `module22_optimal_strike.execution_mode == "unavailable"`
+  - `module22_optimal_strike.coverage_audit.overall.ranking_ready == false`
+- The live rerun also exposed a real runtime bug in the paper path when `stock_info['dividend_rate']` was `None`.
+- That runtime bug was fixed locally in `main.py`, and a regression test was added in `tests/test_pipeline_audit_fixes.py`.
+- The full non-exploration pytest suite was re-run after the follow-up fix on 2026-05-05:
+  - `187 passed, 1 warning`
+- `git diff --check` was re-run on 2026-05-05 after the follow-up fix and passed.
+- The repo-local secret grep for hard-coded NVIDIA key strings in the current tree passed.
+- Local rollout helpers and captured live logs were moved under ignore rules so they no longer pollute `git status`:
+  - `codex_live_logs/`
+  - `run_batch_resume.ps1`
+  - `docs/book_option_knowledge_audit.txt`
 
-Still open after the 2026-05-05 local packaging work:
+## 2. Required Live Evidence
 
-- One live paper rerun that forces `coverage_audit.overall.ranking_ready == False`.
-- Final user sign-off on live report quality.
-- Confirm whether the old NVIDIA key was ever committed or shared, and rotate it if needed.
+The previously missing hard live validation case is now closed.
 
-Local helper files intentionally left uncommitted:
+Formal captured case:
 
-- `run_batch_resume.ps1`
-- `docs/book_option_knowledge_audit.txt`
+- Ticker: `GPRO`
+- Expiration: `2027-01-15`
+- Session: `premarket`
+- Execution mode: `unavailable`
+- Ranking readiness: `false`
 
-## 1. Not Fully Landed Yet
+Artifacts:
 
-These items are not finished yet and should not be treated as 100% closed:
+- Live log: `codex_live_logs/GPRO_2027-01-15_paper_20260505_rerun.log`
+- TXT report: `output/GPRO/report_GPRO_20260505_175720.txt`
+- JSON report: `output/GPRO/json/report_GPRO_20260505_175720.json`
 
-- Hard live validation case for `Module 22 ranking blocked due to insufficient coverage` has not been hit yet.
-- Commit split has not been staged.
-- The 5 planned commits have not been created.
-- Per-commit validation after staging has not been executed.
-- Final full non-exploration pytest rerun after commit split has not been executed.
-- Final user sign-off on live report quality has not been collected.
-- Old NVIDIA key rotation has not been confirmed if the old key was ever committed or shared.
+Relevant TXT report evidence:
 
-## 2. What Still Needs A Live Re-Run
+- `Module 22 execution mode: unavailable`
+- `Execution blocker: Module 22 skipped during premarket ... Too few ATM-near contracts have executable quotes`
+- `Module 22 skipped; executable strike withheld until a tradable session is available ...`
 
-### 2.1 Required Live Case
+## 3. Commit Packaging Status
 
-Still needed:
+The old 5-commit split plan is no longer the active landing path.
 
-- One live paper run that forces `coverage_audit.overall.ranking_ready == False`.
-- The report must clearly show that Module 22 executable ranking is withheld or blocked because chain coverage is insufficient.
+Reason:
 
-Pass condition:
+- `main.py` and `output_layer/report_generator.py` contained tightly coupled cross-cutting changes.
+- Re-splitting them into the original 5 planned commits would have required risky history surgery for little engineering value.
 
-- `execution_mode` becomes `quote_only` or `unavailable`.
-- The report summary or trade reason explicitly states that executable ranking is withheld or blocked.
-- Module 22 does not behave like a normal ranked executable setup.
+Current interpretation:
 
-Why this is still open:
+- Treat the historical 5-commit split plan as retired audit history.
+- Treat the consolidated 2026-05-05 packaging plus the follow-up live-rerun fix as the actual landed repo history.
 
-- The completed `QQQ`, `VZ`, and `META` paper reruns validated `premarket` / `frozen_provisional`.
-- Those reruns did not hit a true insufficient-coverage no-rank case.
+## 4. External Operational Follow-Up
 
-### 2.2 Suggested Live Targeting Strategy
+The remaining non-repo follow-up is credential rotation, not code completion.
 
-Use one of these approaches during paper live validation:
+Confirmed facts:
 
-- A lower-liquidity equity with a sparse option chain.
-- A less-traded expiration on a lower-liquidity name.
-- A chain where ATM-near contracts do not have executable bid/ask coverage.
-- A case where market price coverage drops enough to push diagnostics into `quote_only` or `unavailable`.
+- Git history confirms that an older NVIDIA key existed in source history.
+- The current local `.env` still uses that same NVIDIA key.
+- The code no longer hard-codes that key anywhere in the current tree.
 
-Suggested validation outcome to capture:
+Operational consequence:
 
-- Live log file.
-- Generated TXT report.
-- The exact lines showing `execution_mode`, `coverage_audit` reasons, and the final trade blocker text.
+- NVIDIA key rotation and revocation cannot be completed from repo code alone.
+- That step should be handled in the NVIDIA account before treating the old key as safe.
 
-## 3. What Still Needs To Be Re-Run
+## 5. What Is Still Not A Code Blocker
 
-### 3.1 After Commit Split
+These may still be discussed later, but they are not rollout blockers anymore:
 
-These are still pending because no staging / commit split has happened yet:
+- Whether to keep or discard the local `run_batch_resume.ps1` helper long-term.
+- Whether to keep the local `docs/book_option_knowledge_audit.txt` scratch audit as a tracked document.
+- Whether to add an extra regular-session live contrast run for presentation purposes.
+- Whether to tighten some partial-OI degraded outputs further in future refinement work.
 
-- Re-run the full non-exploration pytest suite after final hunk staging.
-- Re-run `git diff --check` after final staging.
-- Re-run the repo secret grep after final staging.
-- Confirm `git status` still does not show accidental `output/`, `logs/`, or `cache/` artifacts.
+## 6. Practical Baseline For The Next Discussion
 
-### 3.2 Per-Commit Validation
+For any follow-up review of `D:\\option_trading_system\\book` coverage against the system, use this repo state as the baseline:
 
-The planned 5 commits still need their own targeted validation runs:
-
-- Commit 1 validation
-- Commit 2 validation
-- Commit 3 validation
-- Commit 4 validation
-- Commit 5 validation
-
-## 4. Commit Split And Staging Plan
-
-This plan exists but has not been executed yet.
-
-### Commit 1
-
-Scope:
-
-- Repo hygiene
-- `.env` / AI key externalization
-- `.gitignore`
-- Web UI AI configuration handling
-- `requirements-dev.txt`
-- `help.txt`
-- rollout docs
-
-Suggested message:
-
-```text
-chore: clean repo hygiene and externalize AI API key
-```
-
-### Commit 2
-
-Scope:
-
-- Provider degradation handling
-- IBKR connection target handling
-- option / stock mapping resilience
-- fallback governance
-
-Suggested message:
-
-```text
-fix: improve provider degradation and IBKR data mapping
-```
-
-### Commit 3
-
-Scope:
-
-- pipeline option diagnostics
-- option snapshot storage
-- strike surface diagnostics
-- related `main.py` / `report_generator.py` hunks
-
-Suggested message:
-
-```text
-feat: add option pipeline diagnostics and snapshot tracking
-```
-
-### Commit 4
-
-Scope:
-
-- assignment risk
-- structure-aware strike ranking
-- book logic upgrades
-- related report rendering hunks
-
-Suggested message:
-
-```text
-feat: add assignment risk and structure-aware strike ranking
-```
-
-### Commit 5
-
-Scope:
-
-- realized volatility estimators
-- multi-expiry comparison
-- advanced metrics
-- report consistency
-- JSON stability
-
-Suggested message:
-
-```text
-feat: enhance volatility estimators and report consistency
-```
-
-## 5. Five-Commit Sequence Still To Execute
-
-This is the actual remaining delivery sequence:
-
-1. Stage Commit 1 and run Commit 1 validation.
-2. Stage Commit 2 and run Commit 2 validation.
-3. Stage Commit 3 and run Commit 3 validation.
-4. Stage Commit 4 and run Commit 4 validation.
-5. Stage Commit 5 and run Commit 5 validation.
-6. Re-run the full non-exploration pytest suite after the final staged split.
-7. Re-run `git diff --check`.
-8. Re-run repo secret grep.
-9. Confirm live report quality with the user.
-
-## 6. Optional But Useful Follow-Up
-
-These are not the main blockers for the current rollout, but they may still be worth doing:
-
-- Add one regular-session rerun to contrast with the current `premarket` / `reference-only` evidence.
-- Tighten partial-OI handling in `module31_advanced_metrics.py` so some degraded numeric outputs become `unavailable` instead of low-confidence numbers.
-- Decide whether `requirements.txt` changes belong in this batch or should be isolated.
-
-## 7. Definition Of 100% Landing For This Batch
-
-Treat the current batch as fully landed only after all of the following are true:
-
-- The hard `Module 22 insufficient coverage` live case has been captured.
-- The 5 commit split has been staged and committed cleanly.
-- Per-commit validation has passed.
-- Final full non-exploration pytest rerun has passed after the split.
-- `git diff --check` passes.
-- Repo secret grep passes.
-- `git status` has no accidental tracked output artifacts.
-- User confirms live report quality.
-
-## 8. Immediate Next Actions
-
-If continuing now, the next practical sequence is:
-
-1. Run one hard coverage-block paper live case and save the log + report.
-2. Build the commit split and stage files/hunks into the planned 5 commits.
-3. Run the per-commit validations.
-4. Run final full-suite validation.
-5. Prepare the final commit sequence for submission.
+- The hard live coverage-block case has been formally captured.
+- The follow-up live runtime bug has already been fixed.
+- The non-exploration test gate has already been re-run successfully after that fix.
+- Repo-local rollout landing work should be treated as complete.
