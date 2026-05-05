@@ -1,29 +1,23 @@
 """
-Module 27: 多到期日比較分析
-比較不同到期日的期權，找出最佳「到期日 + 行使價」組合
-
-功能：
-1. 列出所有可用到期日
-2. 每個到期日的 ATM 權利金、IV、Theta
-3. 計算年化收益率比較
-4. 推薦最佳到期日（性價比最高）
-5. Theta 衰減曲線分析
+Module 27: multi-expiry comparison and expiry selection.
 """
 
+from __future__ import annotations
+
 import logging
-from typing import Dict, Any, Optional, List
-from datetime import datetime, timedelta
 import math
+import statistics
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
 
 class MultiExpiryAnalyzer:
-    """多到期日比較分析器"""
-    
-    def __init__(self):
+    """Compare expirations for long and short option strategies."""
+
+    def __init__(self) -> None:
         self.analysis_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    
 
     @staticmethod
     def _coerce_optional_float(value: Any) -> Optional[float]:
@@ -42,241 +36,582 @@ class MultiExpiryAnalyzer:
             return False
         return allow_zero or numeric_value != 0.0
 
+    @staticmethod
+    def _clamp_score(value: float) -> int:
+        return int(max(0, min(100, round(value))))
+
+    @staticmethod
+    def _grade_from_score(score: float) -> str:
+        if score >= 80:
+            return "A"
+        if score >= 65:
+            return "B"
+        if score >= 50:
+            return "C"
+        if score >= 35:
+            return "D"
+        return "F"
+
+    def _normalize_volatility_context(
+        self,
+        volatility_context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        volatility_context = volatility_context or {}
+        historical_volatility = self._coerce_optional_float(
+            volatility_context.get("historical_volatility")
+        )
+        if historical_volatility is None:
+            historical_volatility_percent = self._coerce_optional_float(
+                volatility_context.get("historical_volatility_percent")
+            )
+            if historical_volatility_percent is not None:
+                historical_volatility = historical_volatility_percent / 100.0
+        elif historical_volatility > 1:
+            historical_volatility = historical_volatility / 100.0
+
+        return {
+            "historical_volatility": (
+                historical_volatility
+                if historical_volatility is not None and historical_volatility > 0
+                else None
+            ),
+            "iv_hv_ratio": self._coerce_optional_float(volatility_context.get("iv_hv_ratio")),
+            "iv_rank": self._coerce_optional_float(volatility_context.get("iv_rank")),
+            "iv_percentile": self._coerce_optional_float(volatility_context.get("iv_percentile")),
+        }
+
+    def _classify_variance_premium(
+        self,
+        ratio: Optional[float],
+        strategy_type: str,
+    ) -> Tuple[str, int, str]:
+        if ratio is None or ratio <= 0:
+            return (
+                "unavailable",
+                0,
+                "Historical volatility context is unavailable for this expiry.",
+            )
+
+        is_long = strategy_type.startswith("long")
+        if is_long:
+            if ratio <= 0.85:
+                return (
+                    "cheap_vs_realized",
+                    8,
+                    f"IV/HV {ratio:.2f} keeps implied volatility cheap versus realized volatility.",
+                )
+            if ratio <= 1.00:
+                return (
+                    "slightly_cheap_vs_realized",
+                    4,
+                    f"IV/HV {ratio:.2f} is near or slightly below realized volatility.",
+                )
+            if ratio >= 1.35:
+                return (
+                    "very_rich_vs_realized",
+                    -10,
+                    f"IV/HV {ratio:.2f} makes long premium materially rich versus realized volatility.",
+                )
+            if ratio >= 1.15:
+                return (
+                    "rich_vs_realized",
+                    -6,
+                    f"IV/HV {ratio:.2f} makes long premium expensive versus realized volatility.",
+                )
+            return (
+                "near_realized",
+                0,
+                f"IV/HV {ratio:.2f} is near fair value versus realized volatility.",
+            )
+
+        if ratio >= 1.35:
+            return (
+                "very_rich_vs_realized",
+                10,
+                f"IV/HV {ratio:.2f} keeps variance premium strongly in favor of short premium.",
+            )
+        if ratio >= 1.15:
+            return (
+                "rich_vs_realized",
+                6,
+                f"IV/HV {ratio:.2f} keeps variance premium supportive for short premium.",
+            )
+        if ratio <= 0.85:
+            return (
+                "cheap_vs_realized",
+                -10,
+                f"IV/HV {ratio:.2f} leaves little realized-volatility cushion for selling premium.",
+            )
+        if ratio <= 1.00:
+            return (
+                "slightly_cheap_vs_realized",
+                -4,
+                f"IV/HV {ratio:.2f} is only near realized volatility for a short-premium trade.",
+            )
+        return (
+            "near_realized",
+            0,
+            f"IV/HV {ratio:.2f} is near fair value versus realized volatility.",
+        )
+
+    def _classify_term_structure_edge(
+        self,
+        gap_percent_points: Optional[float],
+        strategy_type: str,
+    ) -> Tuple[str, int, str]:
+        if gap_percent_points is None:
+            return (
+                "unavailable",
+                0,
+                "Term-structure comparison is unavailable for this expiry.",
+            )
+
+        is_long = strategy_type.startswith("long")
+        if is_long:
+            if gap_percent_points <= -4.0:
+                return (
+                    "cheap_vs_curve",
+                    6,
+                    f"This expiry screens {abs(gap_percent_points):.1f} IV points cheaper than the curve median.",
+                )
+            if gap_percent_points <= -2.0:
+                return (
+                    "slightly_cheap_vs_curve",
+                    3,
+                    "This expiry screens modestly cheaper than the curve median.",
+                )
+            if gap_percent_points >= 4.0:
+                return (
+                    "rich_vs_curve",
+                    -6,
+                    f"This expiry screens {abs(gap_percent_points):.1f} IV points richer than the curve median.",
+                )
+            if gap_percent_points >= 2.0:
+                return (
+                    "slightly_rich_vs_curve",
+                    -3,
+                    "This expiry screens modestly richer than the curve median.",
+                )
+            return ("neutral_vs_curve", 0, "This expiry is near the curve median.")
+
+        if gap_percent_points >= 4.0:
+            return (
+                "rich_vs_curve",
+                6,
+                f"This expiry screens {abs(gap_percent_points):.1f} IV points richer than the curve median.",
+            )
+        if gap_percent_points >= 2.0:
+            return (
+                "slightly_rich_vs_curve",
+                3,
+                "This expiry screens modestly richer than the curve median.",
+            )
+        if gap_percent_points <= -4.0:
+            return (
+                "cheap_vs_curve",
+                -6,
+                f"This expiry screens {abs(gap_percent_points):.1f} IV points cheaper than the curve median.",
+            )
+        if gap_percent_points <= -2.0:
+            return (
+                "slightly_cheap_vs_curve",
+                -3,
+                "This expiry screens modestly cheaper than the curve median.",
+            )
+        return ("neutral_vs_curve", 0, "This expiry is near the curve median.")
+
+    @staticmethod
+    def _curve_regime_from_slope(slope_percent_points: Optional[float]) -> str:
+        if slope_percent_points is None:
+            return "unavailable"
+        if slope_percent_points >= 3.0:
+            return "upward_sloping"
+        if slope_percent_points <= -3.0:
+            return "inverted"
+        return "flat"
+
+    def _build_curve_note(
+        self,
+        regime: str,
+        slope_percent_points: Optional[float],
+    ) -> str:
+        magnitude = abs(slope_percent_points or 0.0)
+        if regime == "upward_sloping":
+            return f"Back expiries are about {magnitude:.1f} IV points richer than front expiries."
+        if regime == "inverted":
+            return f"Front expiries are about {magnitude:.1f} IV points richer than back expiries."
+        if regime == "flat":
+            return "The IV term structure is relatively flat across analyzed expiries."
+        return "The IV term structure could not be estimated from the analyzed expiries."
+
+    def _enrich_volatility_context(
+        self,
+        comparison_table: List[Dict[str, Any]],
+        strategy_type: str,
+        volatility_context: Optional[Dict[str, Any]],
+    ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        normalized_context = self._normalize_volatility_context(volatility_context)
+        iv_points = [
+            self._coerce_optional_float(item.get("iv"))
+            for item in comparison_table
+            if self._has_valid_number(item.get("iv"), allow_zero=False)
+        ]
+        iv_points = [value for value in iv_points if value is not None and value > 0]
+        median_iv = statistics.median(iv_points) if iv_points else None
+
+        rows_with_iv = [
+            item for item in comparison_table
+            if self._has_valid_number(item.get("iv"), allow_zero=False)
+        ]
+        rows_with_iv = sorted(rows_with_iv, key=lambda item: item.get("days", 0) or 0)
+        front_iv = self._coerce_optional_float(rows_with_iv[0].get("iv")) if rows_with_iv else None
+        back_iv = self._coerce_optional_float(rows_with_iv[-1].get("iv")) if rows_with_iv else None
+        slope_percent_points = None
+        if front_iv is not None and back_iv is not None:
+            slope_percent_points = back_iv - front_iv
+        curve_regime = self._curve_regime_from_slope(slope_percent_points)
+
+        enriched_table: List[Dict[str, Any]] = []
+        historical_volatility = normalized_context.get("historical_volatility")
+        for item in comparison_table:
+            row = dict(item)
+            base_score = float(row.get("score", 0) or 0)
+            row_iv = self._coerce_optional_float(row.get("iv"))
+
+            iv_hv_ratio = None
+            variance_gap = None
+            variance_label = "unavailable"
+            variance_adjustment = 0
+            variance_note = "Historical volatility context is unavailable for this expiry."
+            if historical_volatility is not None and historical_volatility > 0 and row_iv is not None:
+                iv_decimal = row_iv / 100.0
+                iv_hv_ratio = iv_decimal / historical_volatility
+                variance_gap = row_iv - (historical_volatility * 100.0)
+                (
+                    variance_label,
+                    variance_adjustment,
+                    variance_note,
+                ) = self._classify_variance_premium(iv_hv_ratio, strategy_type)
+
+            curve_gap = None
+            curve_label = "unavailable"
+            curve_adjustment = 0
+            curve_note = "Term-structure comparison is unavailable for this expiry."
+            if median_iv is not None and row_iv is not None:
+                curve_gap = row_iv - median_iv
+                (
+                    curve_label,
+                    curve_adjustment,
+                    curve_note,
+                ) = self._classify_term_structure_edge(curve_gap, strategy_type)
+
+            final_score = self._clamp_score(base_score + variance_adjustment + curve_adjustment)
+            row["base_score"] = round(base_score, 2)
+            row["score"] = final_score
+            row["grade"] = self._grade_from_score(final_score)
+            row["iv_hv_ratio"] = round(iv_hv_ratio, 4) if iv_hv_ratio is not None else None
+            row["variance_premium_percent_points"] = (
+                round(variance_gap, 2) if variance_gap is not None else None
+            )
+            row["variance_premium_label"] = variance_label
+            row["variance_premium_note"] = variance_note
+            row["variance_premium_score_adjustment"] = variance_adjustment
+            row["term_structure_iv_gap_percent_points"] = (
+                round(curve_gap, 2) if curve_gap is not None else None
+            )
+            row["term_structure_label"] = curve_label
+            row["term_structure_note"] = curve_note
+            row["term_structure_score_adjustment"] = curve_adjustment
+            row["score_components"] = {
+                "base_score": round(base_score, 2),
+                "variance_premium_adjustment": variance_adjustment,
+                "term_structure_adjustment": curve_adjustment,
+                "final_score": final_score,
+            }
+            enriched_table.append(row)
+
+        curve_context = {
+            "historical_volatility": round(historical_volatility, 6)
+            if historical_volatility is not None
+            else None,
+            "historical_volatility_percent": round(historical_volatility * 100.0, 2)
+            if historical_volatility is not None
+            else None,
+            "iv_rank": normalized_context.get("iv_rank"),
+            "iv_percentile": normalized_context.get("iv_percentile"),
+            "median_iv_percent": round(median_iv, 2) if median_iv is not None else None,
+            "front_iv_percent": round(front_iv, 2) if front_iv is not None else None,
+            "back_iv_percent": round(back_iv, 2) if back_iv is not None else None,
+            "slope_percent_points": round(slope_percent_points, 2)
+            if slope_percent_points is not None
+            else None,
+            "curve_regime": curve_regime,
+            "curve_note": self._build_curve_note(curve_regime, slope_percent_points),
+            "available_iv_points": len(iv_points),
+        }
+
+        return enriched_table, curve_context
+
     @classmethod
-    def _extract_premium(cls, option_data: Dict[str, Any]) -> Optional[float]:
-        for key in ('lastPrice', 'last', 'markPrice', 'mark_price'):
+    def _resolve_premium_details(
+        cls,
+        option_data: Dict[str, Any],
+    ) -> Tuple[Optional[float], Optional[str]]:
+        explicit_entry_price = cls._coerce_optional_float(
+            option_data.get("entry_price", option_data.get("entryPrice"))
+        )
+        if explicit_entry_price is not None and explicit_entry_price > 0:
+            basis = (
+                option_data.get("entry_price_basis")
+                or option_data.get("premium_basis")
+                or option_data.get("quote_source")
+                or "entry_price"
+            )
+            return explicit_entry_price, str(basis)
+
+        for key, basis in (
+            ("lastPrice", "last"),
+            ("last", "last"),
+            ("markPrice", "mark"),
+            ("mark_price", "mark"),
+        ):
             premium = cls._coerce_optional_float(option_data.get(key))
             if premium is not None and premium > 0:
-                return premium
+                return premium, basis
 
-        bid = cls._coerce_optional_float(option_data.get('bid'))
-        ask = cls._coerce_optional_float(option_data.get('ask'))
+        bid = cls._coerce_optional_float(option_data.get("bid"))
+        ask = cls._coerce_optional_float(option_data.get("ask"))
         if bid is not None and ask is not None and bid >= 0 and ask >= 0:
             mid_price = (bid + ask) / 2
             if mid_price > 0:
-                return mid_price
+                return mid_price, "mid"
 
-        return None
+        return None, None
+
+    @classmethod
+    def _extract_premium(cls, option_data: Dict[str, Any]) -> Optional[float]:
+        premium, _ = cls._resolve_premium_details(option_data)
+        return premium
 
     def analyze_expirations(
         self,
         ticker: str,
         current_price: float,
         expiration_data: List[Dict[str, Any]],
-        strategy_type: str = 'long_call',  # long_call, long_put, short_put, short_call
-        max_expirations: int = 10  # 最多分析 10 個最近的到期日
+        strategy_type: str = "long_call",
+        max_expirations: int = 10,
+        volatility_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """
-        分析多個到期日的期權數據
-        
-        Args:
-            ticker: 股票代碼
-            current_price: 當前股價
-            expiration_data: 各到期日的期權數據列表
-                [{'expiration': '2026-01-17', 'days': 5, 'atm_call': {...}, 'atm_put': {...}}, ...]
-            strategy_type: 策略類型
-            max_expirations: 最多分析的到期日數量（默認 10）
-        
-        Returns:
-            Dict: 多到期日比較分析結果
-        """
+        """Analyze expirations and rank the best candidate for the strategy."""
         try:
             if not expiration_data:
                 return {
-                    'status': 'error',
-                    'reason': '無可用到期日數據'
+                    "status": "error",
+                    "reason": "No expiration data provided.",
                 }
-            
-            # 限制到期日數量：按日期排序，選擇最近的 max_expirations 個
+
             if len(expiration_data) > max_expirations:
-                logger.info(f"  到期日限制: 從 {len(expiration_data)} 個到期日中選擇最近的 {max_expirations} 個")
-                # 按 days 排序（最近的在前）
-                sorted_data = sorted(expiration_data, key=lambda x: x.get('days', 999))
-                expiration_data = sorted_data[:max_expirations]
-                logger.info(f"  選擇的到期日範圍: {expiration_data[0].get('days')} - {expiration_data[-1].get('days')} 天")
-            
+                expiration_data = sorted(
+                    expiration_data,
+                    key=lambda item: item.get("days", 999),
+                )[:max_expirations]
+
             result = {
-                'status': 'success',
-                'ticker': ticker,
-                'current_price': current_price,
-                'strategy_type': strategy_type,
-                'analysis_date': self.analysis_date,
-                'expirations_analyzed': len(expiration_data),
-                'expiration_details': [],
-                'comparison_table': [],
-                'recommendation': None
+                "status": "success",
+                "ticker": ticker,
+                "current_price": current_price,
+                "strategy_type": strategy_type,
+                "analysis_date": self.analysis_date,
+                "expirations_analyzed": len(expiration_data),
+                "expiration_details": [],
+                "comparison_table": [],
+                "recommendation": None,
+                "volatility_curve_context": self._normalize_volatility_context(volatility_context),
             }
-            
-            # 分析每個到期日（使用批處理以優化內存）
-            batch_size = 5  # 每批處理 5 個到期日
+
+            batch_size = 5
             total_expirations = len(expiration_data)
-            
-            logger.info(f"  開始批處理分析: 總共 {total_expirations} 個到期日，每批 {batch_size} 個")
-            
             for batch_start in range(0, total_expirations, batch_size):
                 batch_end = min(batch_start + batch_size, total_expirations)
                 batch_data = expiration_data[batch_start:batch_end]
-                
-                logger.info(f"  處理批次 {batch_start//batch_size + 1}/{(total_expirations + batch_size - 1)//batch_size}: 到期日 {batch_start+1}-{batch_end}")
-                
+
                 for exp_data in batch_data:
                     exp_analysis = self._analyze_single_expiration(
-                        exp_data, current_price, strategy_type
+                        exp_data,
+                        current_price,
+                        strategy_type,
                     )
-                    if exp_analysis:
-                        result['expiration_details'].append(exp_analysis)
-                        result['comparison_table'].append({
-                            'expiration': exp_data.get('expiration'),
-                            'days': exp_analysis.get('days'),
-                            'trading_days': exp_analysis.get('trading_days'),
-                            'calendar_days': exp_analysis.get('calendar_days'),
-                            'premium': exp_analysis.get('premium'),
-                            'iv': exp_analysis.get('iv'),
-                            'theta_daily': exp_analysis.get('theta_daily'),
-                            'theta_pct': exp_analysis.get('theta_pct'),
-                            'annualized_return': exp_analysis.get('annualized_return'),
-                            'score': exp_analysis.get('score'),
-                            'grade': exp_analysis.get('grade')
-                        })
-                
-                # 批處理後清理內存
-                del batch_data
-                import gc
-                gc.collect()
-            
-            # 找出最佳到期日
-            if result['comparison_table']:
-                result['recommendation'] = self._find_best_expiration(
-                    result['comparison_table'], strategy_type
+                    if not exp_analysis:
+                        continue
+
+                    result["expiration_details"].append(exp_analysis)
+                    result["comparison_table"].append(
+                        {
+                            "expiration": exp_data.get("expiration"),
+                            "days": exp_analysis.get("days"),
+                            "trading_days": exp_analysis.get("trading_days"),
+                            "calendar_days": exp_analysis.get("calendar_days"),
+                            "premium": exp_analysis.get("premium"),
+                            "premium_basis": exp_analysis.get("premium_basis"),
+                            "iv": exp_analysis.get("iv"),
+                            "theta_daily": exp_analysis.get("theta_daily"),
+                            "theta_pct": exp_analysis.get("theta_pct"),
+                            "annualized_return": exp_analysis.get("annualized_return"),
+                            "score": exp_analysis.get("score"),
+                            "grade": exp_analysis.get("grade"),
+                            "selection_source": exp_analysis.get("selection_source"),
+                        }
+                    )
+
+            if result["comparison_table"]:
+                enriched_table, curve_context = self._enrich_volatility_context(
+                    result["comparison_table"],
+                    strategy_type,
+                    volatility_context,
                 )
-            
-            # 生成 Theta 衰減分析
-            result['theta_analysis'] = self._analyze_theta_curve(result['comparison_table'])
-            
-            # 清理大型中間數據結構
-            del expiration_data
-            import gc
-            gc.collect()
-            
+                result["comparison_table"] = enriched_table
+                result["volatility_curve_context"] = curve_context
+
+                by_expiration = {
+                    str(item.get("expiration") or ""): item for item in enriched_table
+                }
+                for detail in result["expiration_details"]:
+                    match = by_expiration.get(str(detail.get("expiration") or ""))
+                    if not match:
+                        continue
+                    for key in (
+                        "base_score",
+                        "score",
+                        "grade",
+                        "iv_hv_ratio",
+                        "variance_premium_percent_points",
+                        "variance_premium_label",
+                        "variance_premium_note",
+                        "variance_premium_score_adjustment",
+                        "term_structure_iv_gap_percent_points",
+                        "term_structure_label",
+                        "term_structure_note",
+                        "term_structure_score_adjustment",
+                        "score_components",
+                    ):
+                        detail[key] = match.get(key)
+
+                result["recommendation"] = self._find_best_expiration(
+                    result["comparison_table"],
+                    strategy_type,
+                    curve_context=result.get("volatility_curve_context"),
+                )
+
+            result["theta_analysis"] = self._analyze_theta_curve(result["comparison_table"])
             return result
-            
-        except Exception as e:
-            logger.error(f"多到期日分析錯誤: {e}")
+        except Exception as exc:
+            logger.error("Expiration analysis failed: %s", exc)
             return {
-                'status': 'error',
-                'reason': str(e)
+                "status": "error",
+                "reason": str(exc),
             }
-    
+
     def _analyze_single_expiration(
         self,
-        exp_data: Dict,
+        exp_data: Dict[str, Any],
         current_price: float,
-        strategy_type: str
+        strategy_type: str,
     ) -> Optional[Dict[str, Any]]:
-        """分析單個到期日"""
         try:
-            expiration = exp_data.get('expiration')
-            trading_days = exp_data.get('trading_days', exp_data.get('days', 0))
-            calendar_days = exp_data.get('calendar_days', trading_days)
+            expiration = exp_data.get("expiration")
+            trading_days = exp_data.get("trading_days", exp_data.get("days", 0))
+            calendar_days = exp_data.get("calendar_days", exp_data.get("days", trading_days))
             days = trading_days
-            
+
             if days <= 0:
                 return None
-            
-            # 根據策略類型選擇期權數據
-            if strategy_type in ['long_call', 'short_call']:
-                option_data = exp_data.get('atm_call', {})
+
+            if strategy_type in ("long_call", "short_call"):
+                option_data = exp_data.get("atm_call", {}) or {}
             else:
-                option_data = exp_data.get('atm_put', {})
-            
+                option_data = exp_data.get("atm_put", {}) or {}
+
             if not option_data:
                 return None
-            
-            # 提取數據
-            premium = self._extract_premium(option_data)
+
+            premium, premium_basis = self._resolve_premium_details(option_data)
             if premium is None or premium <= 0:
                 return None
 
-            strike = self._coerce_optional_float(option_data.get('strike'))
+            strike = self._coerce_optional_float(option_data.get("strike"))
             if strike is None:
                 strike = current_price
 
-            iv = self._coerce_optional_float(option_data.get('impliedVolatility'))
+            iv = self._coerce_optional_float(option_data.get("impliedVolatility"))
             if iv is None:
-                iv = self._coerce_optional_float(option_data.get('implied_volatility'))
-
-            # Check IV validity and standardize format
-            if iv is None or iv == 0:
-                logger.warning(f"??? {expiration} ? IV ???????")
-                # Continue processing but mark IV as unavailable
+                iv = self._coerce_optional_float(option_data.get("implied_volatility"))
+            if iv is not None and iv < 1:
+                iv = iv * 100.0
+            if iv is not None and iv <= 0:
                 iv = None
-            elif iv < 1:  # Only check if iv is not None - decimal format, convert to percentage
-                iv = iv * 100
 
-            theta = self._coerce_optional_float(option_data.get('theta'))
+            theta = self._coerce_optional_float(option_data.get("theta"))
             if theta is None:
                 theta = 0.0
 
-            delta = self._coerce_optional_float(option_data.get('delta'))
+            delta = self._coerce_optional_float(option_data.get("delta"))
             if delta is None:
                 delta = 0.5
-            
-            # 計算指標
-            # Theta 每日衰減百分比
-            theta_daily = abs(theta) if theta else 0
-            theta_pct = (theta_daily / premium) * 100 if premium > 0 else 0
-            
-            # 年化收益率（對於 Short 策略）
-            if strategy_type.startswith('short'):
-                annualized_return = (premium / strike) * (365 / days) * 100
+
+            theta_daily = abs(theta)
+            theta_pct = (theta_daily / premium) * 100 if premium > 0 else 0.0
+            if strategy_type.startswith("short"):
+                annualized_return = (premium / strike) * (365 / days) * 100 if strike > 0 else 0.0
             else:
-                # Long 策略：計算槓桿效益
-                annualized_return = (abs(delta) * current_price / premium) * 100 if premium > 0 else 0
-            
-            # 評分
+                annualized_return = (abs(delta) * current_price / premium) * 100 if premium > 0 else 0.0
+
             score, grade = self._calculate_expiry_score(
-                days, premium, iv, theta_pct, annualized_return, strategy_type
+                days,
+                premium,
+                iv,
+                theta_pct,
+                annualized_return,
+                strategy_type,
             )
-            
+
             return {
-                'expiration': expiration,
-                'days': days,
-                'trading_days': trading_days,
-                'calendar_days': calendar_days,
-                'strike': strike,
-                'premium': round(premium, 2),
-                'iv': round(iv, 2) if iv is not None else None,
-                'iv_available': self._has_valid_number(iv, allow_zero=False),
-                'delta': round(abs(delta), 4),
-                'theta': round(theta, 4),
-                'theta_daily': round(theta_daily, 4),
-                'theta_pct': round(theta_pct, 2),
-                'annualized_return': round(annualized_return, 2),
-                'total_cost': round(premium * 100, 2),
-                'score': score,
-                'grade': grade,
-                'category': self._categorize_expiry(days)
+                "expiration": expiration,
+                "days": days,
+                "trading_days": trading_days,
+                "calendar_days": calendar_days,
+                "strike": strike,
+                "premium": round(premium, 2),
+                "premium_basis": premium_basis,
+                "iv": round(iv, 2) if iv is not None else None,
+                "iv_available": self._has_valid_number(iv, allow_zero=False),
+                "delta": round(abs(delta), 4),
+                "theta": round(theta, 4),
+                "theta_daily": round(theta_daily, 4),
+                "theta_pct": round(theta_pct, 2),
+                "annualized_return": round(annualized_return, 2),
+                "total_cost": round(premium * 100, 2),
+                "score": score,
+                "grade": grade,
+                "category": self._categorize_expiry(days),
+                "selection_source": option_data.get("selection_source") or exp_data.get("selection_source"),
             }
-            
-        except Exception as e:
-            logger.warning(f"分析到期日 {exp_data.get('expiration')} 失敗: {e}")
+        except Exception as exc:
+            logger.warning("Failed to analyze expiration %s: %s", exp_data.get("expiration"), exc)
             return None
-    
+
     def _categorize_expiry(self, days: int) -> str:
-        """分類到期日"""
         if days <= 7:
-            return "極短期 (<7天)"
-        elif days <= 14:
-            return "短期 (7-14天)"
-        elif days <= 30:
-            return "中短期 (14-30天)"
-        elif days <= 60:
-            return "中期 (30-60天)"
-        elif days <= 90:
-            return "中長期 (60-90天)"
-        else:
-            return "長期 (>90天)"
-    
+            return "very_short"
+        if days <= 14:
+            return "short"
+        if days <= 30:
+            return "swing"
+        if days <= 60:
+            return "optimal"
+        if days <= 90:
+            return "extended"
+        return "long_dated"
+
     def _calculate_expiry_score(
         self,
         days: int,
@@ -284,14 +619,11 @@ class MultiExpiryAnalyzer:
         iv: Optional[float],
         theta_pct: float,
         annualized_return: float,
-        strategy_type: str
-    ) -> tuple:
-        """計算到期日評分"""
-        score = 50  # 基礎分
-        
-        if strategy_type.startswith('long'):
-            # Long 策略評分邏輯
-            # 1. 到期天數 (30-60天最佳)
+        strategy_type: str,
+    ) -> Tuple[int, str]:
+        score = 50.0
+
+        if strategy_type.startswith("long"):
             if 30 <= days <= 60:
                 score += 25
             elif 14 <= days < 30 or 60 < days <= 90:
@@ -302,8 +634,7 @@ class MultiExpiryAnalyzer:
                 score -= 15
             else:
                 score += 10
-            
-            # 2. Theta 衰減 (越低越好)
+
             if theta_pct < 1:
                 score += 15
             elif theta_pct < 2:
@@ -312,8 +643,7 @@ class MultiExpiryAnalyzer:
                 score += 5
             elif theta_pct > 5:
                 score -= 10
-            
-            # 3. IV 水平 (Long 策略偏好低 IV) - Add None check
+
             if iv is not None:
                 if iv < 25:
                     score += 10
@@ -321,13 +651,7 @@ class MultiExpiryAnalyzer:
                     score += 5
                 elif iv > 50:
                     score -= 10
-            else:
-                # IV 數據缺失，不調整分數但記錄警告
-                logger.warning("IV 數據缺失，評分可能不準確")
-            
         else:
-            # Short 策略評分邏輯
-            # 1. 到期天數 (30-45天最佳)
             if 30 <= days <= 45:
                 score += 25
             elif 21 <= days < 30 or 45 < days <= 60:
@@ -338,16 +662,14 @@ class MultiExpiryAnalyzer:
                 score -= 5
             else:
                 score += 5
-            
-            # 2. 年化收益率
+
             if annualized_return > 50:
                 score += 15
             elif annualized_return > 30:
                 score += 10
             elif annualized_return > 20:
                 score += 5
-            
-            # 3. IV 水平 (Short 策略偏好高 IV) - Add None check
+
             if iv is not None:
                 if iv > 50:
                     score += 10
@@ -355,237 +677,302 @@ class MultiExpiryAnalyzer:
                     score += 5
                 elif iv < 20:
                     score -= 10
-            else:
-                # IV 數據缺失，不調整分數但記錄警告
-                logger.warning("IV 數據缺失，評分可能不準確")
-        
-        # 確保分數在 0-100 範圍內
-        score = max(0, min(100, score))
-        
-        # 評級
-        if score >= 80:
-            grade = 'A'
-        elif score >= 65:
-            grade = 'B'
-        elif score >= 50:
-            grade = 'C'
-        elif score >= 35:
-            grade = 'D'
-        else:
-            grade = 'F'
-        
-        return score, grade
 
-    
+        final_score = self._clamp_score(score)
+        return final_score, self._grade_from_score(final_score)
+
     def _find_best_expiration(
         self,
-        comparison_table: List[Dict],
-        strategy_type: str
+        comparison_table: List[Dict[str, Any]],
+        strategy_type: str,
+        curve_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """找出最佳到期日"""
         if not comparison_table:
-            return {'best': None, 'reason': '無可用數據'}
-        
-        # Check data completeness - count missing IV data
+            return {
+                "best": None,
+                "reason": "No expiration candidates available.",
+            }
+
         missing_iv_count = sum(
-            1 for exp in comparison_table
-            if not self._has_valid_number(exp.get('iv'), allow_zero=False)
+            1
+            for exp in comparison_table
+            if not self._has_valid_number(exp.get("iv"), allow_zero=False)
         )
-        
         if missing_iv_count > 0:
-            logger.warning(f"{missing_iv_count}/{len(comparison_table)} 個到期日缺少 IV 數據")
-        
-        # 按評分排序
-        sorted_exps = sorted(comparison_table, key=lambda x: x.get('score', 0), reverse=True)
+            logger.warning(
+                "%s/%s expiration candidates are missing IV data.",
+                missing_iv_count,
+                len(comparison_table),
+            )
+
+        sorted_exps = sorted(
+            comparison_table,
+            key=lambda item: item.get("score", 0),
+            reverse=True,
+        )
         best = sorted_exps[0]
-        
-        # 生成推薦理由
-        reasons = []
-        
-        if best['grade'] in ['A', 'B']:
-            reasons.append(f"評分 {best['score']} ({best['grade']}) 為最高")
-        
-        days = best.get('days', 0)
-        if strategy_type.startswith('long'):
+        reasons: List[str] = []
+
+        if best.get("grade") in ("A", "B"):
+            reasons.append(
+                f"Score {best.get('score')} ({best.get('grade')}) is the strongest expiry candidate."
+            )
+
+        days = best.get("days", 0) or 0
+        if strategy_type.startswith("long"):
             if 30 <= days <= 60:
-                reasons.append(f"{days} 天到期，時間充裕且 Theta 衰減適中")
+                reasons.append(
+                    f"{days} trading days keeps the contract in the core long-option holding window."
+                )
             elif days < 14:
-                reasons.append(f"⚠️ {days} 天到期較短，注意 Theta 加速衰減")
-        else:
-            if 30 <= days <= 45:
-                reasons.append(f"{days} 天到期，Theta 衰減最佳收益期")
-        
-        theta_pct = best.get('theta_pct', 0)
+                reasons.append(
+                    f"{days} trading days is short-dated and will accelerate theta risk."
+                )
+        elif 30 <= days <= 45:
+            reasons.append(
+                f"{days} trading days sits in the preferred short-premium harvest window."
+            )
+
+        theta_pct = self._coerce_optional_float(best.get("theta_pct")) or 0.0
         if theta_pct < 2:
-            reasons.append(f"Theta 衰減 {theta_pct:.1f}%/天，時間價值流失可控")
-        
-        # 次優選擇
+            reasons.append(
+                f"Theta drag stays contained at about {theta_pct:.1f}% of premium per day."
+            )
+
+        variance_ratio = self._coerce_optional_float(best.get("iv_hv_ratio"))
+        variance_note = str(best.get("variance_premium_note") or "").strip()
+        if variance_ratio is not None:
+            if strategy_type.startswith("short") and variance_ratio >= 1.15:
+                reasons.append(
+                    f"IV/HV {variance_ratio:.2f} keeps variance premium favorable for short premium."
+                )
+            elif strategy_type.startswith("long") and variance_ratio <= 1.00:
+                reasons.append(
+                    f"IV/HV {variance_ratio:.2f} keeps implied volatility near or below realized volatility."
+                )
+            elif variance_note:
+                reasons.append(variance_note)
+
+        curve_gap = self._coerce_optional_float(best.get("term_structure_iv_gap_percent_points"))
+        curve_label = str(best.get("term_structure_label") or "")
+        curve_note = str(best.get("term_structure_note") or "").strip()
+        if curve_gap is not None and curve_label not in ("neutral_vs_curve", "unavailable", ""):
+            if "cheap" in curve_label:
+                reasons.append(
+                    f"This expiry screens {abs(curve_gap):.1f} IV points cheaper than the curve median."
+                )
+            elif "rich" in curve_label:
+                reasons.append(
+                    f"This expiry screens {abs(curve_gap):.1f} IV points richer than the curve median."
+                )
+        elif curve_note and curve_note not in reasons:
+            reasons.append(curve_note)
+
+        curve_regime = None
+        curve_regime_note = None
+        if isinstance(curve_context, dict):
+            curve_regime = curve_context.get("curve_regime")
+            curve_regime_note = str(curve_context.get("curve_note") or "").strip()
+        if curve_regime not in (None, "unavailable") and curve_regime_note:
+            reasons.append(curve_regime_note)
+
+        if not reasons:
+            reasons.append("The highest composite score came from the best balance of time, theta, and volatility.")
+
         alternatives = []
-        for exp in sorted_exps[1:3]:  # 取第2、3名
-            if exp.get('score', 0) >= 50:
-                alternatives.append({
-                    'expiration': exp.get('expiration'),
-                    'days': exp.get('days'),
-                    'score': exp.get('score'),
-                    'grade': exp.get('grade')
-                })
-        
+        for exp in sorted_exps[1:3]:
+            if exp.get("score", 0) >= 50:
+                alternatives.append(
+                    {
+                        "expiration": exp.get("expiration"),
+                        "days": exp.get("days"),
+                        "score": exp.get("score"),
+                        "grade": exp.get("grade"),
+                    }
+                )
+
         result = {
-            'best_expiration': best.get('expiration'),
-            'best_days': best.get('days'),
-            'best_trading_days': best.get('trading_days', best.get('days')),
-            'best_calendar_days': best.get('calendar_days', best.get('days')),
-            'best_score': best.get('score'),
-            'best_grade': best.get('grade'),
-            'best_premium': best.get('premium'),
-            'best_category': self._categorize_expiry(best.get('days', 0)),
-            'reasons': reasons,
-            'alternatives': alternatives,
-            'strategy_type': strategy_type
+            "best_expiration": best.get("expiration"),
+            "best_days": best.get("days"),
+            "best_trading_days": best.get("trading_days", best.get("days")),
+            "best_calendar_days": best.get("calendar_days", best.get("days")),
+            "best_score": best.get("score"),
+            "best_grade": best.get("grade"),
+            "best_premium": best.get("premium"),
+            "best_category": self._categorize_expiry(days),
+            "reasons": reasons,
+            "alternatives": alternatives,
+            "strategy_type": strategy_type,
+            "best_selection_source": best.get("selection_source"),
+            "variance_premium_context": {
+                "iv_hv_ratio": round(float(variance_ratio), 4) if variance_ratio is not None else None,
+                "label": best.get("variance_premium_label"),
+                "score_adjustment": best.get("variance_premium_score_adjustment"),
+                "note": best.get("variance_premium_note"),
+            },
+            "term_structure_context": {
+                "label": best.get("term_structure_label"),
+                "iv_gap_percent_points": round(float(curve_gap), 2) if curve_gap is not None else None,
+                "score_adjustment": best.get("term_structure_score_adjustment"),
+                "note": best.get("term_structure_note"),
+                "curve_regime": curve_regime,
+                "curve_note": curve_regime_note,
+            },
+            "expiry_choice_context": {
+                "preferred_holding_window": (
+                    "30-60 trading days"
+                    if strategy_type.startswith("long")
+                    else "30-45 trading days"
+                ),
+                "premium_basis": best.get("premium_basis"),
+            },
         }
-        
-        # Add data quality warning if IV data is missing
+
         if missing_iv_count > 0:
-            result['data_quality_warning'] = f"{missing_iv_count} 個到期日缺少 IV 數據"
-        
+            result["data_quality_warning"] = (
+                f"{missing_iv_count} expiration candidates are missing IV data."
+            )
+
         return result
-    
-    def _analyze_theta_curve(self, comparison_table: List[Dict]) -> Dict[str, Any]:
-        """分析 Theta 衰減曲線"""
+
+    def _analyze_theta_curve(self, comparison_table: List[Dict[str, Any]]) -> Dict[str, Any]:
         if not comparison_table:
-            return {'status': 'no_data'}
-        
-        # 按天數排序
-        sorted_by_days = sorted(comparison_table, key=lambda x: x.get('days', 0))
-        
-        theta_curve = []
-        for exp in sorted_by_days:
-            theta_curve.append({
-                'days': exp.get('days'),
-                'theta_pct': exp.get('theta_pct'),
-                'premium': exp.get('premium')
-            })
-        
-        # 找出 Theta 衰減加速點
+            return {"status": "no_data"}
+
+        sorted_by_days = sorted(comparison_table, key=lambda item: item.get("days", 0))
+        theta_curve = [
+            {
+                "days": exp.get("days"),
+                "theta_pct": exp.get("theta_pct"),
+                "premium": exp.get("premium"),
+            }
+            for exp in sorted_by_days
+        ]
+
         acceleration_point = None
-        for i, exp in enumerate(sorted_by_days):
-            if exp.get('theta_pct', 0) > 3:  # Theta > 3%/天 視為加速
-                acceleration_point = exp.get('days')
+        for exp in sorted_by_days:
+            theta_pct = self._coerce_optional_float(exp.get("theta_pct")) or 0.0
+            if theta_pct > 3:
+                acceleration_point = exp.get("days")
                 break
-        
-        # 計算平均 Theta
-        avg_theta = sum(e.get('theta_pct', 0) for e in sorted_by_days) / len(sorted_by_days) if sorted_by_days else 0
-        
+
+        avg_theta = (
+            sum((self._coerce_optional_float(exp.get("theta_pct")) or 0.0) for exp in sorted_by_days)
+            / len(sorted_by_days)
+        )
+
         return {
-            'theta_curve': theta_curve,
-            'acceleration_point': acceleration_point,
-            'avg_theta_pct': round(avg_theta, 2),
-            'warning': f"⚠️ {acceleration_point} 天後 Theta 加速衰減" if acceleration_point else None,
-            'suggestion': self._theta_suggestion(acceleration_point)
+            "theta_curve": theta_curve,
+            "acceleration_point": acceleration_point,
+            "avg_theta_pct": round(avg_theta, 2),
+            "warning": (
+                f"Theta decay starts accelerating inside {acceleration_point} trading days."
+                if acceleration_point is not None
+                else None
+            ),
+            "suggestion": self._theta_suggestion(acceleration_point),
         }
-    
+
     def _theta_suggestion(self, acceleration_point: Optional[int]) -> str:
-        """根據 Theta 加速點給出建議"""
         if acceleration_point is None:
-            return "Theta 衰減平穩，可根據其他因素選擇到期日"
-        elif acceleration_point <= 7:
-            return "極短期期權 Theta 衰減劇烈，Long 策略應避免"
-        elif acceleration_point <= 14:
-            return "短期期權 Theta 開始加速，建議選擇 30 天以上到期日"
-        else:
-            return f"建議選擇 {acceleration_point + 7} 天以上到期日以避免 Theta 加速衰減"
-    
+            return "Theta decay stays manageable across the analyzed expiries."
+        if acceleration_point <= 7:
+            return "Avoid very short-dated contracts unless the setup is explicitly tactical."
+        if acceleration_point <= 14:
+            return "Prefer expiries beyond 30 trading days to keep theta decay under control."
+        return (
+            f"Use expiries beyond roughly {acceleration_point + 7} trading days"
+            " if you want more time before theta accelerates."
+        )
+
     def compare_for_long_strategy(
         self,
         ticker: str,
         current_price: float,
-        expiration_data: List[Dict],
-        direction: str = 'bullish'  # bullish or bearish
+        expiration_data: List[Dict[str, Any]],
+        direction: str = "bullish",
     ) -> Dict[str, Any]:
-        """
-        專為 Long 策略比較到期日
-        
-        Args:
-            ticker: 股票代碼
-            current_price: 當前股價
-            expiration_data: 各到期日數據
-            direction: 方向判斷 (bullish/bearish)
-        """
-        strategy_type = 'long_call' if direction == 'bullish' else 'long_put'
-        
+        strategy_type = "long_call" if direction == "bullish" else "long_put"
         result = self.analyze_expirations(
             ticker=ticker,
             current_price=current_price,
             expiration_data=expiration_data,
-            strategy_type=strategy_type
+            strategy_type=strategy_type,
         )
-        
-        if result.get('status') == 'success':
-            # 添加 Long 策略專用建議
-            result['long_strategy_advice'] = self._generate_long_advice(
-                result.get('recommendation', {}),
-                result.get('theta_analysis', {}),
-                direction
+
+        if result.get("status") == "success":
+            result["long_strategy_advice"] = self._generate_long_advice(
+                result.get("recommendation", {}) or {},
+                result.get("theta_analysis", {}) or {},
+                direction,
             )
-        
+
         return result
-    
+
     def _generate_long_advice(
         self,
-        recommendation: Dict,
-        theta_analysis: Dict,
-        direction: str
+        recommendation: Dict[str, Any],
+        theta_analysis: Dict[str, Any],
+        direction: str,
     ) -> Dict[str, Any]:
-        """生成 Long 策略專用建議"""
         advice = {
-            'direction': direction,
-            'recommended_expiry_range': '30-60 天',
-            'avoid_expiry_range': '<14 天',
-            'key_points': []
+            "direction": direction,
+            "recommended_expiry_range": "30-60 trading days",
+            "avoid_expiry_range": "<14 trading days",
+            "key_points": [],
         }
-        
-        best_days = recommendation.get('best_days', 0)
-        
+
+        best_days = recommendation.get("best_days", 0) or 0
         if best_days:
             if best_days < 14:
-                advice['key_points'].append("⚠️ 推薦到期日較短，Theta 風險高")
-                advice['key_points'].append("建議考慮更長到期日或減少倉位")
+                advice["key_points"].append("Current best expiry is short-dated and carries fast theta decay.")
             elif 14 <= best_days < 30:
-                advice['key_points'].append("🟡 中短期到期日，注意時間價值流失")
+                advice["key_points"].append("Current best expiry is workable, but still shorter than the core long window.")
             elif 30 <= best_days <= 60:
-                advice['key_points'].append("✅ 最佳到期日範圍，時間充裕")
+                advice["key_points"].append("Best expiry sits in the preferred long-option holding window.")
             else:
-                advice['key_points'].append("🟢 長期到期日，Theta 影響小但權利金較高")
-        
-        # Theta 建議
-        if theta_analysis.get('warning'):
-            advice['key_points'].append(theta_analysis['warning'])
-        
-        advice['key_points'].append(f"方向: {'看漲 Long Call' if direction == 'bullish' else '看跌 Long Put'}")
-        
+                advice["key_points"].append("Best expiry gives more time, but premium outlay may be higher.")
+
+        if theta_analysis.get("warning"):
+            advice["key_points"].append(theta_analysis["warning"])
+
+        advice["key_points"].append(
+            f"Directional expression: {'Long Call' if direction == 'bullish' else 'Long Put'}."
+        )
         return advice
 
 
-# 測試代碼
 if __name__ == "__main__":
     analyzer = MultiExpiryAnalyzer()
-    
-    # 模擬數據
-    test_data = [
-        {'expiration': '2026-01-17', 'days': 5, 'atm_call': {'strike': 200, 'lastPrice': 3.5, 'impliedVolatility': 0.55, 'theta': -0.8, 'delta': 0.5}},
-        {'expiration': '2026-01-24', 'days': 12, 'atm_call': {'strike': 200, 'lastPrice': 5.2, 'impliedVolatility': 0.52, 'theta': -0.5, 'delta': 0.52}},
-        {'expiration': '2026-02-21', 'days': 40, 'atm_call': {'strike': 200, 'lastPrice': 9.8, 'impliedVolatility': 0.48, 'theta': -0.25, 'delta': 0.55}},
+    sample = [
+        {
+            "expiration": "2026-01-17",
+            "days": 5,
+            "atm_call": {
+                "strike": 200,
+                "lastPrice": 3.5,
+                "impliedVolatility": 0.55,
+                "theta": -0.8,
+                "delta": 0.5,
+            },
+        },
+        {
+            "expiration": "2026-02-21",
+            "days": 40,
+            "atm_call": {
+                "strike": 200,
+                "lastPrice": 9.8,
+                "impliedVolatility": 0.48,
+                "theta": -0.25,
+                "delta": 0.55,
+            },
+        },
     ]
-    
-    result = analyzer.analyze_expirations(
-        ticker='TEST',
-        current_price=200,
-        expiration_data=test_data,
-        strategy_type='long_call'
+    print(
+        analyzer.analyze_expirations(
+            ticker="TEST",
+            current_price=200,
+            expiration_data=sample,
+            strategy_type="long_call",
+        )
     )
-    
-    print("=== 多到期日比較 ===")
-    if result.get('recommendation'):
-        rec = result['recommendation']
-        print(f"最佳到期日: {rec.get('best_expiration')} ({rec.get('best_days')}天)")
-        print(f"評分: {rec.get('best_score')} ({rec.get('best_grade')})")

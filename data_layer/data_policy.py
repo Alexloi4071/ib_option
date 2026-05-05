@@ -72,14 +72,14 @@ IV_ABNORMAL_LOW = 5.0     # 異常低 IV 閾值: 5%
 
 # 股票報價欄位權責
 STOCK_QUOTE_AUTHORITY: Dict[str, List[str]] = {
-    'current_price': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.YFINANCE],
-    'open': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.YFINANCE],
-    'intraday_high': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.YFINANCE],
-    'intraday_low': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.YFINANCE],
-    'previous_close': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.YFINANCE],
-    'volume': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.YFINANCE],
-    'change': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.YFINANCE],
-    'change_percent': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.YFINANCE],
+    'current_price': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
+    'open': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
+    'intraday_high': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
+    'intraday_low': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
+    'previous_close': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
+    'volume': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
+    'change': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
+    'change_percent': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
 }
 
 # 股票基本面欄位權責

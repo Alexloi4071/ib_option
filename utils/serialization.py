@@ -1,49 +1,59 @@
 import json
 import math
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
 import numpy as np
 import pandas as pd
-from datetime import datetime, date
-from typing import Any
+
+
+def _sanitize_string(value: str) -> str:
+    """Normalize strings so UTF-8 export will not fail on lone surrogates."""
+    if not isinstance(value, str):
+        value = str(value)
+    return value.encode("utf-8", "replace").decode("utf-8")
+
+
+def _is_missing_scalar(obj: Any) -> bool:
+    if obj is pd.NA or obj is pd.NaT:
+        return True
+    try:
+        result = pd.isna(obj)
+    except Exception:
+        return False
+    return isinstance(result, (bool, np.bool_)) and bool(result)
 
 
 def _convert_key(key: Any) -> str:
-    """
-    將字典鍵轉換為字符串格式（JSON 只支持字符串鍵）
-    """
-    if isinstance(key, pd.Timestamp):
-        return key.isoformat()
-    elif isinstance(key, (datetime, date)):
-        return key.isoformat()
-    elif isinstance(key, (np.integer, np.int64, np.int32)):
-        return str(int(key))
-    elif isinstance(key, (np.floating, np.float64, np.float32)):
-        return str(float(key))
-    elif key is None:
+    """Convert non-string dictionary keys into JSON-safe strings."""
+    if key is None:
         return "null"
-    else:
-        return str(key)
+    converted = convert_to_serializable(key)
+    if isinstance(converted, (dict, list)):
+        return json.dumps(converted, ensure_ascii=False, sort_keys=True)
+    return _sanitize_string(converted)
 
 
 def convert_to_serializable(obj: Any) -> Any:
-    """
-    遞歸將對象轉換為 JSON 可序列化的格式。
-    處理:
-    - datetime, date, pd.Timestamp -> ISO format string
-    - numpy types -> python native types (int, float, bool)
-    - pandas types -> dict/list
-    - dict, list -> recursive conversion
-    - nan, inf -> None
-    - dict keys -> string (JSON requirement)
-    """
+    """Recursively convert values into strict JSON-safe objects."""
     if isinstance(obj, dict):
-        # 轉換鍵和值（JSON 要求鍵必須是字符串）
         return {_convert_key(k): convert_to_serializable(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
+    elif isinstance(obj, (list, tuple, set)):
         return [convert_to_serializable(v) for v in obj]
+    elif isinstance(obj, bytes):
+        return obj.decode("utf-8", "replace")
+    elif isinstance(obj, str):
+        return _sanitize_string(obj)
     elif isinstance(obj, pd.Timestamp):
         return obj.isoformat()
     elif isinstance(obj, (datetime, date)):
         return obj.isoformat()
+    elif isinstance(obj, Path):
+        return str(obj)
+    elif isinstance(obj, Decimal):
+        return None if not obj.is_finite() else float(obj)
     elif isinstance(obj, (np.integer, np.int64, np.int32)):
         return int(obj)
     elif isinstance(obj, (np.floating, np.float64, np.float32)):
@@ -59,46 +69,28 @@ def convert_to_serializable(obj: Any) -> Any:
     elif isinstance(obj, np.ndarray):
         return convert_to_serializable(obj.tolist())
     elif isinstance(obj, pd.DataFrame):
-        return convert_to_serializable(obj.to_dict(orient='records'))
+        return convert_to_serializable(obj.to_dict(orient="records"))
     elif isinstance(obj, pd.Series):
         return convert_to_serializable(obj.to_dict())
+    elif _is_missing_scalar(obj):
+        return None
     elif obj is None:
         return None
     else:
         return obj
 
+
 class CustomJSONEncoder(json.JSONEncoder):
-    """
-    自定義 JSON Encoder，用於 json.dump
-    處理 pandas Timestamp、numpy 類型、NaN/Inf 等特殊值
-    """
+    """JSON encoder that sanitizes objects before dump()/dumps()."""
+
     def default(self, obj):
-        if isinstance(obj, pd.Timestamp):
-            return obj.isoformat()
-        elif isinstance(obj, (datetime, date)):
-            return obj.isoformat()
-        elif isinstance(obj, (np.integer, np.int64, np.int32)):
-            return int(obj)
-        elif isinstance(obj, (np.floating, np.float64, np.float32)):
-            if np.isnan(obj) or np.isinf(obj):
-                return None
-            return float(obj)
-        elif isinstance(obj, float):
-            if math.isnan(obj) or math.isinf(obj):
-                return None
-            return obj
-        elif isinstance(obj, (np.bool_, bool)):
-            return bool(obj)
-        elif isinstance(obj, np.ndarray):
-            return obj.tolist()
-        elif isinstance(obj, pd.DataFrame):
-            return obj.to_dict(orient='records')
-        elif isinstance(obj, pd.Series):
-            return obj.to_dict()
+        converted = convert_to_serializable(obj)
+        if converted is not obj:
+            return converted
         return super().default(obj)
-    
+
     def encode(self, obj):
-        """
-        重寫 encode 方法，先預處理數據（轉換字典鍵）
-        """
         return super().encode(convert_to_serializable(obj))
+
+    def iterencode(self, obj, _one_shot=False):
+        return super().iterencode(convert_to_serializable(obj), _one_shot)

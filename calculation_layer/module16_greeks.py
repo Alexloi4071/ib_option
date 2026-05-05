@@ -81,6 +81,7 @@ class GreeksResult:
     rho: float
     calculation_date: str
     data_source: str = "Self-Calculated"
+    model: str = "Black-Scholes Greeks"
     
     def to_dict(self) -> Dict:
         """轉換為字典"""
@@ -98,7 +99,7 @@ class GreeksResult:
             'rho': round(self.rho, 6),
             'calculation_date': self.calculation_date,
             'data_source': self.data_source,
-            'model': 'Black-Scholes Greeks'
+            'model': self.model
         }
 
 
@@ -850,7 +851,8 @@ class GreeksCalculator:
                 theta=theta,
                 vega=vega,
                 rho=rho,
-                calculation_date=calculation_date
+                calculation_date=calculation_date,
+                model='American Greeks (binomial approximation)' if is_american else 'Black-Scholes Greeks'
             )
             
             logger.info(f"  Greeks 計算完成")

@@ -17,6 +17,7 @@ Module 22: 最佳行使價分析
 """
 
 import logging
+import math
 import pandas as pd
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
@@ -122,64 +123,90 @@ class StrikeAnalysis:
     """單個行使價的分析結果"""
     strike: float
     option_type: str  # 'call' or 'put'
-    
+
     # 價格數據
     bid: float = 0.0
     ask: float = 0.0
     last_price: float = 0.0
     mark_price: float = 0.0  # 🔧 BUG-22-07 Fix: 添加 mark_price 欄位
     theoretical_price: float = 0.0
-    
+
     # Greeks
     delta: float = 0.0
     gamma: float = 0.0
     theta: float = 0.0
     vega: float = 0.0
-    
+
     # 流動性指標
     volume: int = 0
     open_interest: int = 0
     bid_ask_spread_pct: float = 0.0
-    
+
     # IV 指標
     iv: float = 0.0
     iv_rank: Optional[float] = None
     iv_skew: float = 0.0  # 相對於ATM的IV差異
     iv_source: str = 'unknown'  # IV 來源: 'module17', 'yahoo', 'default'
     iv_score_note: str = ''
-    
+    skew_context: str = ''
+
     # 評分
     liquidity_score: float = 0.0
     greeks_score: float = 0.0
     iv_score: float = 0.0
     risk_reward_score: float = 0.0
     composite_score: float = 0.0
-    
+    delta_band_fit_score: float = 50.0
+    expected_move_fit_score: float = 50.0
+
     # 策略適用性
     strategy_suitability: Dict[str, float] = field(default_factory=dict)
-    
+
     # 風險回報指標
     max_loss: float = 0.0
     breakeven: float = 0.0
     potential_profit: float = 0.0
-    
+    win_probability_method: str = 'delta_proxy'
+    safety_probability_method: str = 'delta_proxy'
+    expected_return_method: str = 'single_target_proxy'
+    heuristic_notes: List[str] = field(
+        default_factory=lambda: [
+            'Win probability uses option delta as a proxy, not a calibrated forecast.',
+            'Safety probability is derived from 1 - abs(delta) and should be treated as a rough screen only.',
+            'Expected return assumes one target-price path and is intended for ranking, not trade sizing.',
+        ]
+    )
+
     # 增強風險回報指標 (Requirements 3.1)
     win_probability: float = 0.0  # 勝率估算（基於 Delta）
     expected_return: float = 0.0  # 預期收益
     theta_adjusted_return: float = 0.0  # Theta 調整後的預期收益
-    
+
     # Put-Call Parity 驗證字段 (Requirements 4.4)
     parity_valid: Optional[bool] = None  # Parity 驗證是否通過
     parity_deviation_pct: Optional[float] = None  # Parity 偏離百分比
-    
+
     # Short Put 安全概率 (Requirements 2.5)
     safety_probability: float = 0.0  # 安全概率 (1 - |Delta|)
-    
+
     # 異動偵測字段 (Module 30)
     unusual_activity_score: float = 0.0  # 異動強度 (0-100)
     unusual_activity_signals: List[str] = field(default_factory=list)  # 具體信號描述
     bonus_score: float = 0.0  # 額外加分 (用於綜合評分)
-    
+
+    # Assignment / early exercise risk (Priority A1)
+    assignment_risk: Dict[str, Any] = field(default_factory=dict)
+    assignment_risk_level: str = ''
+    assignment_risk_score: float = 0.0
+    assignment_penalty: float = 0.0
+    ex_dividend_risk: str = 'not_applicable'
+    deep_itm_early_exercise_risk: str = 'not_applicable'
+    carry_vs_exercise_note: str = ''
+    moneyness_bucket: str = ''
+    delta_band_fit: str = ''
+    expected_move_fit: str = ''
+    event_risk_penalty: float = 0.0
+
     def to_dict(self) -> Dict:
         return {
             'strike': self.strike,
@@ -202,11 +229,14 @@ class StrikeAnalysis:
             'iv_skew': round(self.iv_skew, 2),
             'iv_source': self.iv_source,
             'iv_score_note': self.iv_score_note,
+            'skew_context': self.skew_context,
             'liquidity_score': round(self.liquidity_score, 2),
             'greeks_score': round(self.greeks_score, 2),
             'iv_score': round(self.iv_score, 2),
             'risk_reward_score': round(self.risk_reward_score, 2),
             'composite_score': round(self.composite_score, 2),
+            'delta_band_fit_score': round(self.delta_band_fit_score, 2),
+            'expected_move_fit_score': round(self.expected_move_fit_score, 2),
             'strategy_suitability': self.strategy_suitability,
             'max_loss': round(self.max_loss, 2),
             'breakeven': round(self.breakeven, 2),
@@ -214,85 +244,199 @@ class StrikeAnalysis:
             'win_probability': round(self.win_probability, 4),
             'expected_return': round(self.expected_return, 2),
             'theta_adjusted_return': round(self.theta_adjusted_return, 2),
+            'win_probability_method': self.win_probability_method,
+            'safety_probability_method': self.safety_probability_method,
+            'expected_return_method': self.expected_return_method,
+            'heuristic_notes': self.heuristic_notes,
             'parity_valid': self.parity_valid,
             'parity_deviation_pct': round(self.parity_deviation_pct, 2) if self.parity_deviation_pct is not None else None,
-            'safety_probability': round(self.safety_probability, 4)  # Requirements 2.5
+            'safety_probability': round(self.safety_probability, 4),  # Requirements 2.5
+            'assignment_risk': self.assignment_risk,
+            'assignment_risk_level': self.assignment_risk_level,
+            'assignment_risk_score': round(self.assignment_risk_score, 2),
+            'assignment_penalty': round(self.assignment_penalty, 2),
+            'ex_dividend_risk': self.ex_dividend_risk,
+            'deep_itm_early_exercise_risk': self.deep_itm_early_exercise_risk,
+            'carry_vs_exercise_note': self.carry_vs_exercise_note,
+            'moneyness_bucket': self.moneyness_bucket,
+            'delta_band_fit': self.delta_band_fit,
+            'expected_move_fit': self.expected_move_fit,
+            'event_risk_penalty': round(self.event_risk_penalty, 2),
         }
 
 
 class OptimalStrikeCalculator:
     """
     最佳行使價計算器
-    
+
     基於金曹《期權制勝》三不買原則，整合美股期權市場最佳實踐，
     為 Long Call/Put, Short Call/Put 策略推薦最佳行使價。
-    
+
     評分權重:
     - 流動性分數: 30% (Volume, OI, Bid-Ask Spread)
     - Greeks分數: 30% (Delta, Theta, Vega)
     - IV分數: 20% (IV Rank, IV Percentile, IV Skew)
     - 風險回報分數: 20% (Max Loss, Breakeven, Potential Profit)
     """
-    
+
     # 評分權重
     WEIGHT_LIQUIDITY = 0.30
     WEIGHT_GREEKS = 0.30
     WEIGHT_IV = 0.20
     WEIGHT_RISK_REWARD = 0.20
-    
+
     # 流動性閾值（金曹三不買原則）- 修改為 OR 邏輯
     MIN_VOLUME = 10
     MIN_OPEN_INTEREST = 100
     MAX_BID_ASK_SPREAD_PCT = 10.0
-    
+    HARD_GATE_MAX_BID_ASK_SPREAD_PCT = 60.0
+
     # 推薦閾值
     RECOMMENDED_VOLUME = 100
     RECOMMENDED_OPEN_INTEREST = 500
     RECOMMENDED_BID_ASK_SPREAD_PCT = 5.0
-    
+
     # IV 默認值
     DEFAULT_IV = 0.30
-    
+
     # 行使價數量限制（ATM 上下各取最多 20 個）
     MAX_STRIKES_EACH_SIDE = 20
-    
+
     def __init__(self):
         logger.info("* 最佳行使價計算器已初始化")
         self._iv_calculator = None
         self._greeks_calculator = None  # 添加 Greeks 計算器
         self._uoa_analyzer = None       # 添加異動偵測器
+        self._short_option_analyzer = None
         self._cache_hits = 0  # 緩存命中計數
         self._cache_misses = 0  # 緩存未命中計數
-    
+
     def _get_uoa_analyzer(self):
         """延遲初始化異動偵測器"""
         if self._uoa_analyzer is None and UnusualActivityAnalyzer:
             self._uoa_analyzer = UnusualActivityAnalyzer()
         return self._uoa_analyzer
-        
+
     def _get_advanced_metrics_analyzer(self):
         """延遲初始化高級指標分析器"""
         if not hasattr(self, '_advanced_metrics_analyzer'):
             self._advanced_metrics_analyzer = None
-            
+
         if self._advanced_metrics_analyzer is None and AdvancedMetricsAnalyzer:
             self._advanced_metrics_analyzer = AdvancedMetricsAnalyzer()
         return self._advanced_metrics_analyzer
-    
+
+    def _chain_is_quote_only_snapshot(self, options: List[Dict[str, Any]]) -> bool:
+        """Detect chains that only have frozen/snapshot quotes and no live liquidity stats."""
+        executable_quotes = []
+        for option in options or []:
+            bid = float(option.get('bid', 0) or 0)
+            ask = float(option.get('ask', 0) or 0)
+            mark_price = float(option.get('markPrice') or option.get('mark_price') or 0)
+            has_mark_only_quote = mark_price > 0 and bid <= 0 and ask <= 0
+            has_two_sided_quote = bid > 0 and ask > 0
+            if has_mark_only_quote or has_two_sided_quote:
+                executable_quotes.append(option)
+
+        if not executable_quotes:
+            return False
+
+        return all(
+            int(option.get('volume', 0) or 0) < self.MIN_VOLUME
+            and int(option.get('openInterest', option.get('open_interest', 0)) or 0) < self.MIN_OPEN_INTEREST
+            for option in executable_quotes
+        )
+
+    def _passes_liquidity_hard_gate(
+        self,
+        option: Dict[str, Any],
+        allow_quote_only_low_liquidity: bool = False,
+    ) -> tuple[bool, str]:
+        """Reject quotes that are visible but still not practically tradable."""
+        volume = int(option.get('volume', 0) or 0)
+        open_interest = int(option.get('openInterest', option.get('open_interest', 0)) or 0)
+        bid = float(option.get('bid', 0) or 0)
+        ask = float(option.get('ask', 0) or 0)
+        mark_price = float(option.get('markPrice') or option.get('mark_price') or 0)
+
+        has_mark_only_quote = mark_price > 0 and bid <= 0 and ask <= 0
+        has_two_sided_quote = bid > 0 and ask > 0
+        has_executable_quote = mark_price > 0 or has_two_sided_quote
+        if not has_executable_quote:
+            return False, 'missing executable quote'
+
+        if volume < self.MIN_VOLUME and open_interest < self.MIN_OPEN_INTEREST:
+            # Snapshot/frozen chains can still be ranked heuristically when the
+            # whole selected chain lacks live liquidity fields but still carries
+            # executable quotes.
+            if not allow_quote_only_low_liquidity:
+                return False, (
+                    f'volume {volume} and open interest {open_interest} are both below '
+                    f'minimum thresholds ({self.MIN_VOLUME}/{self.MIN_OPEN_INTEREST})'
+                )
+
+        if has_two_sided_quote:
+            mid_price = (bid + ask) / 2.0
+            if mid_price > 0:
+                spread_pct = ((ask - bid) / mid_price) * 100.0
+                if spread_pct > self.HARD_GATE_MAX_BID_ASK_SPREAD_PCT:
+                    return False, (
+                        f'bid/ask spread {spread_pct:.2f}% exceeds hard gate '
+                        f'{self.HARD_GATE_MAX_BID_ASK_SPREAD_PCT:.2f}%'
+                    )
+
+        return True, ''
+
     def _get_iv_calculator(self):
         """延遲初始化 IV 計算器"""
         if self._iv_calculator is None:
             from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
             self._iv_calculator = ImpliedVolatilityCalculator()
         return self._iv_calculator
-    
+
     def _get_greeks_calculator(self):
         """延遲初始化 Greeks 計算器"""
         if self._greeks_calculator is None:
             from calculation_layer.module16_greeks import GreeksCalculator
             self._greeks_calculator = GreeksCalculator()
         return self._greeks_calculator
-    
+
+    def _get_short_option_analyzer(self):
+        """Lazy-load Module 29 assignment-risk analyzer for short strategies."""
+        if self._short_option_analyzer is None:
+            from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
+            self._short_option_analyzer = ShortOptionAnalyzer()
+        return self._short_option_analyzer
+
+    @staticmethod
+    def _parse_optional_date(value: Optional[str]) -> Optional[datetime]:
+        if not value:
+            return None
+
+        text = str(value).strip().replace('/', '-')
+        if not text:
+            return None
+
+        candidates = [text]
+        if 'T' in text:
+            candidates.append(text.split('T', 1)[0])
+        if ' ' in text:
+            candidates.append(text.split(' ', 1)[0])
+        if len(text) >= 10:
+            candidates.append(text[:10])
+
+        seen = set()
+        for candidate in candidates:
+            candidate = candidate.strip()
+            if not candidate or candidate in seen:
+                continue
+            seen.add(candidate)
+            try:
+                return datetime.strptime(candidate, '%Y-%m-%d')
+            except ValueError:
+                continue
+        return None
+
     def _cached_greeks(
         self,
         ticker: str,
@@ -306,9 +450,9 @@ class OptimalStrikeCalculator:
     ) -> tuple:
         """
         緩存 Greeks 計算結果（使用 LRU cache）
-        
+
         此方法是模塊級 LRU 緩存函數的包裝器，同時維護緩存統計。
-        
+
         參數:
             ticker: 股票代碼
             stock_price: 當前股價
@@ -317,7 +461,7 @@ class OptimalStrikeCalculator:
             time: 到期時間（年）
             vol: 波動率（小數形式）
             option_type: 期權類型 ('call' 或 'put')
-        
+
         返回:
             tuple: (delta, gamma, theta, vega, rho)
         """
@@ -328,10 +472,10 @@ class OptimalStrikeCalculator:
         time_rounded = round(time, 4)
         vol_rounded = round(vol, 4)
         dividend_yield_rounded = round(dividend_yield, 4)
-        
+
         # 檢查緩存（通過 LRU cache 的 cache_info）
         cache_info_before = _calculate_greeks_cached.cache_info()
-        
+
         # 調用 LRU 緩存函數（包含 ticker 參數以避免跨股票緩存碰撞）
         result = _calculate_greeks_cached(
             ticker,
@@ -343,29 +487,29 @@ class OptimalStrikeCalculator:
             option_type,
             dividend_yield_rounded
         )
-        
+
         # 更新緩存統計
         cache_info_after = _calculate_greeks_cached.cache_info()
-        
+
         if cache_info_after.hits > cache_info_before.hits:
             self._cache_hits += 1
             logger.debug(f"  緩存命中 (命中率: {self._get_cache_hit_rate():.1f}%)")
         else:
             self._cache_misses += 1
-        
+
         return result
-    
+
     def _get_cache_hit_rate(self) -> float:
         """計算緩存命中率"""
         total = self._cache_hits + self._cache_misses
         if total == 0:
             return 0.0
         return (self._cache_hits / total) * 100
-    
+
     def get_cache_stats(self) -> Dict[str, int]:
         """
         獲取緩存統計信息（包含 LRU cache 信息）
-        
+
         返回:
             {
                 'hits': int,  # 本實例的緩存命中次數
@@ -379,7 +523,7 @@ class OptimalStrikeCalculator:
         """
         # 獲取 LRU cache 統計
         cache_info = _calculate_greeks_cached.cache_info()
-        
+
         return {
             'hits': self._cache_hits,
             'misses': self._cache_misses,
@@ -389,28 +533,28 @@ class OptimalStrikeCalculator:
             'lru_size': cache_info.currsize,
             'lru_maxsize': cache_info.maxsize
         }
-    
+
     def _normalize_iv(self, raw_iv: float) -> float:
         """
         標準化 IV 為小數形式
-        
+
         規則:
         - 0.05 <= raw_iv <= 3.0: 視為小數形式
         - 5 <= raw_iv <= 300: 視為百分比形式，除以 100
         - 其他: 使用默認值 0.30
-        
+
         返回:
             float: 標準化後的 IV，範圍 [0.01, 5.0]
-        
+
         Requirements: 1.4, 1.5, 2.1, 2.2, 2.3, 2.5
         """
         original_iv = raw_iv
-        
+
         # 處理無效值
         if raw_iv is None or raw_iv <= 0:
             logger.debug(f"  IV 無效 ({raw_iv})，使用默認值 {self.DEFAULT_IV}")
             return self.DEFAULT_IV
-        
+
         # 檢測格式並轉換
         # 🔧 BUG-22-04 Fix: 修改條件順序，正確處理 3.0-5.0 範圍
         if 0.05 <= raw_iv <= 5.0:
@@ -429,13 +573,13 @@ class OptimalStrikeCalculator:
             # raw_iv < 0.05: 非常低的值或無法識別
             logger.warning(f"  IV 格式無法識別 ({raw_iv})，使用默認值 {self.DEFAULT_IV}")
             return self.DEFAULT_IV
-        
+
         # 限制在合理範圍內 [0.01, 5.0]
         clamped_iv = max(0.01, min(5.0, normalized_iv))
-        
+
         if clamped_iv != normalized_iv:
             logger.debug(f"  IV 被限制: {normalized_iv:.4f} -> {clamped_iv:.4f}")
-        
+
         return clamped_iv
     def _normalize_greeks(
         self,
@@ -478,7 +622,7 @@ class OptimalStrikeCalculator:
 
         return normalized_theta, normalized_vega
 
-    
+
     def _get_corrected_iv(
         self,
         option: Dict,
@@ -492,13 +636,13 @@ class OptimalStrikeCalculator:
     ) -> tuple:
         """
         獲取校正後的 IV
-        
+
         策略優先級:
         0. IBKR IV（如果可用且有效）
         1. Module 17 從市場價格反推（最準確）
         2. Yahoo Finance IV（需驗證）
         3. 默認值 0.30
-        
+
         參數:
             option: 期權數據字典
             current_price: 當前股價
@@ -506,12 +650,12 @@ class OptimalStrikeCalculator:
             option_type: 期權類型 ('call' 或 'put')
             time_to_expiration: 到期時間（年）
             risk_free_rate: 無風險利率
-        
+
         返回:
             tuple: (iv: float, source: str)
                 - iv: 小數形式的 IV（如 0.35 表示 35%）
                 - source: IV 來源 ('ibkr', 'module17', 'yahoo', 'default')
-        
+
         Requirements: 1.1, 1.2, 1.3, 1.6
         """
         # 策略 0: 優先使用 IBKR IV（避免不必要的 module17 計算）
@@ -523,19 +667,19 @@ class OptimalStrikeCalculator:
             corrected_iv = self._normalize_iv(ibkr_iv)
             logger.debug(f"  使用 IBKR IV: {ibkr_iv} -> {corrected_iv:.4f} (跳過 module17 計算)")
             return (corrected_iv, 'ibkr')
-        
+
         # 獲取市場價格 (Fix 11: 優先使用 IBKR markPrice)
         market_price = option.get('lastPrice', 0) or 0
         if market_price <= 0:
             # 優先使用 IBKR Tick 232 Mark Price
-            mark_price = option.get('markPrice')
+            mark_price = option.get('markPrice') or option.get('mark_price')
             if mark_price and mark_price > 0:
                 market_price = mark_price
             else:
                 bid = option.get('bid', 0) or 0
                 ask = option.get('ask', 0) or 0
                 market_price = (bid + ask) / 2 if (bid + ask) > 0 else 0
-        
+
         # 策略 1: 使用 Module 17 從市場價格反推 IV
         if market_price > 0 and time_to_expiration > 0:
             try:
@@ -550,7 +694,7 @@ class OptimalStrikeCalculator:
                     dividend_yield=dividend_yield,
                     discrete_dividends=discrete_dividends
                 )
-                
+
                 if iv_result.converged:
                     # Module 17 返回的 IV 已經是小數形式
                     corrected_iv = self._normalize_iv(iv_result.implied_volatility)
@@ -560,14 +704,14 @@ class OptimalStrikeCalculator:
                     logger.debug(f"  Module 17 IV 計算未收斂，嘗試 Yahoo Finance IV")
             except Exception as e:
                 logger.debug(f"  Module 17 IV 計算失敗: {e}，嘗試 Yahoo Finance IV")
-        
+
         # 策略 2: 使用 Yahoo Finance IV（需驗證和標準化）
         raw_yahoo_iv = option.get('impliedVolatility', 0) or 0
         if raw_yahoo_iv > 0:
             corrected_iv = self._normalize_iv(raw_yahoo_iv)
             logger.debug(f"  使用 Yahoo Finance IV: {raw_yahoo_iv} -> {corrected_iv:.4f}")
             return (corrected_iv, 'yahoo')
-        
+
         # 策略 3: 使用默認值
         logger.warning(f"  IV 數據無效或缺失，使用默認值 {self.DEFAULT_IV}")
         return (self.DEFAULT_IV, 'default')
@@ -584,7 +728,12 @@ class OptimalStrikeCalculator:
         enable_max_profit_analysis: bool = False,
         risk_free_rate: float = 0.045,
         dividend_yield: float = 0.0,
-        discrete_dividends: Optional[List[tuple]] = None
+        discrete_dividends: Optional[List[tuple]] = None,
+        option_style: str = 'american',
+        underlying_type: str = 'equity',
+        ex_dividend_date: Optional[str] = None,
+        valuation_date: Optional[str] = None,
+        earnings_date: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Analyze strikes and compute composite scores."""
         try:
@@ -613,11 +762,11 @@ class OptimalStrikeCalculator:
             else:
                 option_type = 'put'
                 options_data = option_chain.get('puts', [])
-            
+
             if not options_data:
                 logger.warning("! 期權鏈數據為空")
                 return self._create_empty_result("期權鏈數據為空")
-            
+
             # --- 異動偵測 (Module 30) ---
             # 在過濾行使價之前進行全鏈分析，以免漏掉遠價外的大單
             uoa_signals = {}
@@ -627,26 +776,26 @@ class OptimalStrikeCalculator:
                     # 構建 DataFrame 用於分析
                     calls_df = pd.DataFrame(option_chain.get('calls', []))
                     puts_df = pd.DataFrame(option_chain.get('puts', []))
-                    
+
                     uoa_results = uoa_analyzer.analyze_chain(calls_df, puts_df)
-                    
+
                     # 建立索引：(strike, option_type) -> [signals]
                     for signal in uoa_results.get('calls', []):
                         key = (signal.strike, 'call')
                         if key not in uoa_signals: uoa_signals[key] = []
                         uoa_signals[key].append(signal)
-                        
+
                     for signal in uoa_results.get('puts', []):
                         key = (signal.strike, 'put')
                         if key not in uoa_signals: uoa_signals[key] = []
                         uoa_signals[key].append(signal)
             except Exception as e:
                 logger.warning(f"! 異動偵測失敗: {e}")
-            
+
             # 新邏輯：從 ATM 行使價向上和向下各取最多 20 個行使價
             # 1. 先按行使價排序所有期權
             sorted_options = sorted(options_data, key=lambda x: x.get('strike', 0))
-            
+
             # 2. 找到最接近 ATM 的行使價索引
             atm_index = 0
             min_distance = float('inf')
@@ -656,16 +805,16 @@ class OptimalStrikeCalculator:
                 if distance < min_distance:
                     min_distance = distance
                     atm_index = i
-            
+
             # 3. 從 ATM 向下取最多 20 個（價內 for call，價外 for put）
             lower_options = sorted_options[max(0, atm_index - self.MAX_STRIKES_EACH_SIDE):atm_index]
-            
+
             # 4. 從 ATM 向上取最多 20 個（價外 for call，價內 for put）
             upper_options = sorted_options[atm_index:min(len(sorted_options), atm_index + self.MAX_STRIKES_EACH_SIDE + 1)]
-            
+
             # 5. 合併選中的行使價
             selected_options = lower_options + upper_options
-            
+
             # 計算實際選取的範圍
             if selected_options:
                 min_strike = min(opt.get('strike', 0) for opt in selected_options)
@@ -673,84 +822,102 @@ class OptimalStrikeCalculator:
             else:
                 min_strike = current_price * 0.8
                 max_strike = current_price * 1.2
-            
+
             logger.info(f"  行使價選取: ATM 上下各最多 {self.MAX_STRIKES_EACH_SIDE} 個")
             logger.info(f"  實際選取範圍: ${min_strike:.2f} - ${max_strike:.2f}")
             logger.info(f"  選取數量: {len(selected_options)} 個")
-            
+
             # 第一輪：收集所有符合條件的行使價並計算 ATM IV
+            quote_only_snapshot_mode = self._chain_is_quote_only_snapshot(selected_options)
             analyzed_strikes = []
             atm_iv = None
             atm_strike = None
             min_atm_distance = float('inf')
-            
+
             # 批處理配置（用於內存優化）
             batch_size = 20  # 每批處理 20 個行使價
             total_options = len(selected_options)
-            
+
             logger.info(f"  開始批處理分析: 總共 {total_options} 個行使價，每批 {batch_size} 個")
-            
+
             for batch_start in range(0, total_options, batch_size):
                 batch_end = min(batch_start + batch_size, total_options)
                 batch_options = selected_options[batch_start:batch_end]
-                
+
                 logger.info(f"  處理批次 {batch_start//batch_size + 1}/{(total_options + batch_size - 1)//batch_size}: 行使價 {batch_start+1}-{batch_end}")
-                
+
                 for option in batch_options:
                     strike = option.get('strike', 0)
-                    
-                    # 過濾流動性不足的行使價（金曹三不買原則）- 改為 OR 邏輯
-                    volume = option.get('volume', 0) or 0
-                    oi = option.get('openInterest', 0) or 0
-                    
-                    # 修復：使用 OR 邏輯，只要 Volume 或 OI 其中一個達標即可
-                    if volume < self.MIN_VOLUME and oi < self.MIN_OPEN_INTEREST:
+
+                    passes_hard_gate, hard_gate_reason = self._passes_liquidity_hard_gate(
+                        option,
+                        allow_quote_only_low_liquidity=quote_only_snapshot_mode,
+                    )
+                    if not passes_hard_gate:
+                        logger.debug(
+                            "  Skip strike %.2f due to liquidity hard gate: %s",
+                            float(strike or 0),
+                            hard_gate_reason,
+                        )
                         continue
-                    
+
                     # 創建分析對象
                     analysis = self._analyze_single_strike(
                         ticker, option, option_type, current_price, strategy_type,
                         days_to_expiration, iv_rank, target_price,
                         risk_free_rate, dividend_yield, discrete_dividends,
-                        uoa_signals.get((strike, option_type), [])  # 傳入對應的異動信號
+                        uoa_signals.get((strike, option_type), []),  # 傳入對應的異動信號
+                        option_style=option_style,
+                        underlying_type=underlying_type,
+                        ex_dividend_date=ex_dividend_date,
+                        valuation_date=valuation_date,
                     )
-                    
+
                     if analysis:
                         analyzed_strikes.append(analysis)
-                        
+
                         # 找到最接近 ATM 的行使價
                         distance = abs(strike - current_price)
                         if distance < min_atm_distance:
                             min_atm_distance = distance
                             atm_iv = analysis.iv
                             atm_strike = strike
-                
+
                 # 批處理後清理內存
                 del batch_options
                 import gc
                 gc.collect()
-            
+
             if not analyzed_strikes:
                 logger.warning("! 沒有符合條件的行使價")
-                return self._create_empty_result("沒有符合流動性條件的行使價")
-            
+                return self._create_empty_result("沒有行使價通過流動性硬門檻")
+
             # 第二輪：計算 IV Skew（在評分之前）
             if atm_iv:
                 logger.debug(f"  ATM IV: {atm_iv:.2f}% (行使價: ${atm_strike:.2f})")
                 for analysis in analyzed_strikes:
                     analysis.iv_skew = analysis.iv - atm_iv
-            
-            # 第三輪：重新計算 IV 評分（現在 IV Skew 已經有值了）
+
+            # 第三輪：補上 Priority A3 結構欄位，並重新計算 IV 評分（現在 IV Skew 已經有值了）
             for analysis in analyzed_strikes:
+                self._apply_priority_a3_context(
+                    analysis,
+                    current_price=current_price,
+                    strategy_type=strategy_type,
+                    days_to_expiration=days_to_expiration,
+                    earnings_date=earnings_date,
+                    valuation_date=valuation_date,
+                    underlying_type=underlying_type,
+                )
                 analysis.iv_score = self._calculate_iv_score(analysis, strategy_type)
-            
+
             # 計算綜合評分
             for analysis in analyzed_strikes:
                 analysis.composite_score = self.calculate_composite_score(analysis, strategy_type)
-            
+
             # 排序並獲取推薦
             analyzed_strikes.sort(key=lambda x: x.composite_score, reverse=True)
-            
+
             top_recommendations = [
                 {
                     'rank': i + 1,
@@ -760,6 +927,20 @@ class OptimalStrikeCalculator:
                     'greeks_score': round(s.greeks_score, 2),
                     'iv_score': round(s.iv_score, 2),
                     'risk_reward_score': round(s.risk_reward_score, 2),
+                    'moneyness_bucket': s.moneyness_bucket,
+                    'delta_band_fit': s.delta_band_fit,
+                    'delta_band_fit_score': round(s.delta_band_fit_score, 2),
+                    'expected_move_fit': s.expected_move_fit,
+                    'expected_move_fit_score': round(s.expected_move_fit_score, 2),
+                    'skew_context': s.skew_context,
+                    'assignment_risk_level': s.assignment_risk_level,
+                    'assignment_risk_score': round(s.assignment_risk_score, 2),
+                    'assignment_penalty': round(s.assignment_penalty, 2),
+                    'event_risk_penalty': round(s.event_risk_penalty, 2),
+                    'ex_dividend_risk': s.ex_dividend_risk,
+                    'deep_itm_early_exercise_risk': s.deep_itm_early_exercise_risk,
+                    'carry_vs_exercise_note': s.carry_vs_exercise_note,
+                    'assignment_risk': s.assignment_risk,
                     'delta': round(s.delta, 4),
                     'gamma': round(s.gamma, 4),
                     'theta': round(s.theta, 4),
@@ -769,14 +950,21 @@ class OptimalStrikeCalculator:
                     'iv': round(s.iv, 2),
                     'iv_skew': round(s.iv_skew, 2),
                     'bid_ask_spread_pct': round(s.bid_ask_spread_pct, 2),
+                    'win_probability': round(s.win_probability, 4),
+                    'expected_return': round(s.expected_return, 2),
+                    'theta_adjusted_return': round(s.theta_adjusted_return, 2),
+                    'win_probability_method': s.win_probability_method,
+                    'safety_probability_method': s.safety_probability_method,
+                    'expected_return_method': s.expected_return_method,
+                    'heuristic_notes': s.heuristic_notes,
                     'safety_probability': round(s.safety_probability, 4),  # Requirements 2.5
                     'reason': self._generate_recommendation_reason(s, strategy_type)
                 }
                 for i, s in enumerate(analyzed_strikes[:3])
             ]
-            
+
             best_strike = analyzed_strikes[0].strike if analyzed_strikes else 0
-            
+
             # 執行 Put-Call Parity 驗證
             # Requirements 4.1, 4.2, 4.3, 4.4
             time_to_expiry = days_to_expiration / 365.0
@@ -786,14 +974,14 @@ class OptimalStrikeCalculator:
                 time_to_expiration=time_to_expiry,
                 risk_free_rate=0.045
             )
-            
+
             # 如果 Parity 驗證成功，將結果添加到每個分析的行使價
             # Requirements 4.4: 在報告中顯示 Parity 驗證狀態和偏離百分比
             if parity_validation is not None:
                 for analysis in analyzed_strikes:
                     analysis.parity_valid = parity_validation['valid']
                     analysis.parity_deviation_pct = parity_validation['deviation_pct']
-            
+
             # 執行波動率微笑分析
             # Requirements 5.6: 在分析流程中整合波動率微笑分析
             volatility_smile_result = self._analyze_volatility_smile(
@@ -802,7 +990,7 @@ class OptimalStrikeCalculator:
                 time_to_expiration=time_to_expiry,
                 risk_free_rate=0.045
             )
-            
+
             # --- 高級指標分析 (Module 31) ---
             # Requirements: 6.1 (Advanced Metrics)
             advanced_metrics = None
@@ -812,17 +1000,27 @@ class OptimalStrikeCalculator:
                     # 使用完整數據計算鏈級指標
                     calls_df = pd.DataFrame(option_chain.get('calls', []))
                     puts_df = pd.DataFrame(option_chain.get('puts', []))
-                    
+
                     if not calls_df.empty and not puts_df.empty:
                         advanced_metrics = am_analyzer.calculate_metrics(calls_df, puts_df, current_price)
             except Exception as e:
                 logger.warning(f"! 高級指標計算失敗: {e}")
-            
+
             result = {
                 'analyzed_strikes': [s.to_dict() for s in analyzed_strikes],
                 'top_recommendations': top_recommendations,
                 'best_strike': best_strike,
                 'total_analyzed': len(analyzed_strikes),
+                'analysis_mode': 'heuristic_ranking',
+                'probability_model': 'delta_proxy',
+                'expected_return_model': 'single_target_proxy',
+                'ranking_notes': [
+                    'Module 22 ranks strikes heuristically; it is not a canonical pricing proof.',
+                    'Win/safety probability fields are delta-based proxies.',
+                    'Expected return is a single-target scenario used for relative ranking only.',
+                    'Expected-move fit uses a one-sigma IV heuristic rather than a calibrated path model.',
+                    'Event risk penalty uses earnings-date proximity when a forward earnings date is available.',
+                ],
                 'strategy_type': strategy_type,
                 'current_price': current_price,
                 'strike_range': {
@@ -841,15 +1039,15 @@ class OptimalStrikeCalculator:
                 'volatility_smile': volatility_smile_result,
                 'advanced_metrics': advanced_metrics.to_dict() if advanced_metrics else None  # 新增字段
             }
-            
+
             logger.info(f"* 最佳行使價分析完成")
             logger.info(f"  分析了 {len(analyzed_strikes)} 個行使價")
             logger.info(f"  最佳行使價: ${best_strike:.2f}")
-            
+
             # 輸出緩存統計
             cache_stats = self.get_cache_stats()
             logger.info(f"  緩存統計: 命中 {cache_stats['hits']}, 未命中 {cache_stats['misses']}, 命中率 {cache_stats['hit_rate']:.1f}%")
-            
+
             # 清理大型中間數據結構以釋放內存
             del selected_options
             del analyzed_strikes
@@ -859,31 +1057,31 @@ class OptimalStrikeCalculator:
                 del puts_df
             import gc
             gc.collect()
-            
+
             return result
-            
+
         except Exception as e:
             logger.error(f"x 最佳行使價分析失敗: {e}")
             return self._create_empty_result(str(e))
 
-    
+
     def _filter_short_put(self, strike: float, current_price: float, delta: float) -> tuple:
         """
         Short Put 安全過濾
-        
+
         過濾條件:
         1. ITM Put（行使價 >= 當前股價）
         2. 高 Delta Put（|Delta| > 0.35）
         3. 距離過近的 Put（距離 < 3%）
-        
+
         參數:
             strike: 行使價
             current_price: 當前股價
             delta: Delta 值（Put 的 Delta 是負數）
-        
+
         返回:
             tuple: (是否通過過濾, 跳過原因)
-        
+
         Requirements: 2.1, 2.2, 2.3, 2.4
         """
         try:
@@ -893,7 +1091,7 @@ class OptimalStrikeCalculator:
                 reason = f"ITM Put: ${strike:.2f} >= ${current_price:.2f}"
                 logger.debug(f"  跳過 {reason}")
                 return (False, reason)
-            
+
             # 過濾高 Delta Put（|Delta| > 0.35）
             # Requirements 2.2
             abs_delta = abs(delta)
@@ -901,7 +1099,7 @@ class OptimalStrikeCalculator:
                 reason = f"高 Delta: |Δ|={abs_delta:.2f} > 0.35"
                 logger.debug(f"  跳過 {reason}")
                 return (False, reason)
-            
+
             # 確保距離 >= 3%
             # Requirements 2.3
             distance_pct = (current_price - strike) / current_price
@@ -909,12 +1107,201 @@ class OptimalStrikeCalculator:
                 reason = f"距離過近: {distance_pct*100:.1f}% < 3%"
                 logger.debug(f"  跳過 {reason}")
                 return (False, reason)
-            
+
             return (True, "")
         except Exception as e:
             logger.error(f"Short Put ????: {e}")
             return (False, f"????: {e}")
-    
+
+    def _classify_moneyness_bucket(self, analysis: StrikeAnalysis, current_price: float) -> str:
+        if current_price <= 0:
+            return 'unknown'
+
+        if analysis.option_type == 'call':
+            intrinsic_value = current_price - analysis.strike
+        else:
+            intrinsic_value = analysis.strike - current_price
+
+        intrinsic_pct = (intrinsic_value / current_price) * 100.0
+        if intrinsic_pct >= 5.0:
+            return 'deep_itm'
+        if intrinsic_pct >= 1.0:
+            return 'itm'
+        if intrinsic_pct > -1.0:
+            return 'atm'
+        if intrinsic_pct > -5.0:
+            return 'otm'
+        return 'deep_otm'
+
+    def _evaluate_delta_band_fit(self, analysis: StrikeAnalysis, strategy_type: str) -> tuple[str, float]:
+        delta = abs(analysis.delta)
+        if strategy_type in ['long_call', 'long_put']:
+            if 0.45 <= delta <= 0.65:
+                return ('ideal_band', 100.0)
+            if 0.35 <= delta <= 0.75:
+                return ('workable_band', 78.0)
+            if 0.25 <= delta <= 0.85:
+                return ('stretched_band', 50.0)
+            return ('outside_band', 20.0)
+
+        if 0.12 <= delta <= 0.28:
+            return ('ideal_band', 100.0)
+        if 0.08 <= delta <= 0.35:
+            return ('workable_band', 76.0)
+        if 0.05 <= delta <= 0.45:
+            return ('stretched_band', 48.0)
+        return ('outside_band', 20.0)
+
+    def _evaluate_expected_move_fit(
+        self,
+        analysis: StrikeAnalysis,
+        current_price: float,
+        strategy_type: str,
+        days_to_expiration: int,
+    ) -> tuple[str, float]:
+        if current_price <= 0 or analysis.iv <= 0:
+            return ('unknown', 50.0)
+
+        expected_move = current_price * max(analysis.iv / 100.0, 0.01) * math.sqrt(max(days_to_expiration, 1) / 365.0)
+        if expected_move <= 0:
+            return ('unknown', 50.0)
+
+        if strategy_type == 'long_call':
+            required_move = max(0.0, analysis.breakeven - current_price)
+            ratio = required_move / expected_move
+            if ratio <= 0.60:
+                return ('within_expected_move', 96.0)
+            if ratio <= 1.00:
+                return ('near_expected_move_limit', 82.0)
+            if ratio <= 1.25:
+                return ('slightly_beyond_expected_move', 62.0)
+            if ratio <= 1.50:
+                return ('far_beyond_expected_move', 38.0)
+            return ('outside_expected_move', 20.0)
+
+        if strategy_type == 'long_put':
+            required_move = max(0.0, current_price - analysis.breakeven)
+            ratio = required_move / expected_move
+            if ratio <= 0.60:
+                return ('within_expected_move', 96.0)
+            if ratio <= 1.00:
+                return ('near_expected_move_limit', 82.0)
+            if ratio <= 1.25:
+                return ('slightly_beyond_expected_move', 62.0)
+            if ratio <= 1.50:
+                return ('far_beyond_expected_move', 38.0)
+            return ('outside_expected_move', 20.0)
+
+        if strategy_type == 'short_put':
+            buffer = max(0.0, current_price - analysis.strike)
+        else:
+            buffer = max(0.0, analysis.strike - current_price)
+        ratio = buffer / expected_move
+
+        if ratio < 0.60:
+            return ('inside_expected_move_risk_zone', 20.0)
+        if ratio < 0.90:
+            return ('near_expected_move_boundary', 56.0)
+        if ratio <= 1.40:
+            return ('outside_expected_move', 86.0)
+        if ratio <= 1.90:
+            return ('far_outside_expected_move', 72.0)
+        return ('too_far_outside_expected_move', 52.0)
+
+    def _classify_skew_context(self, analysis: StrikeAnalysis, strategy_type: str) -> str:
+        skew = analysis.iv_skew
+        if strategy_type in ['long_call', 'long_put']:
+            if skew <= -5.0:
+                return 'favorable_discount_vs_atm'
+            if skew <= -1.0:
+                return 'mild_discount_vs_atm'
+            if skew < 1.0:
+                return 'near_atm_fair'
+            if skew < 5.0:
+                return 'mild_richness_vs_atm'
+            return 'rich_vs_atm_headwind'
+
+        if skew >= 5.0:
+            return 'rich_premium_vs_atm'
+        if skew >= 1.0:
+            return 'mildly_rich_vs_atm'
+        if skew > -1.0:
+            return 'near_atm_fair'
+        if skew > -5.0:
+            return 'thin_premium_vs_atm'
+        return 'discounted_premium_vs_atm'
+
+    def _calculate_event_risk_penalty(
+        self,
+        analysis: StrikeAnalysis,
+        strategy_type: str,
+        days_to_expiration: int,
+        earnings_date: Optional[str],
+        valuation_date: Optional[str],
+        underlying_type: str,
+    ) -> float:
+        if underlying_type != 'equity' or not earnings_date:
+            return 0.0
+
+        earnings_dt = self._parse_optional_date(earnings_date)
+        valuation_dt = self._parse_optional_date(valuation_date) or datetime.now()
+        if not earnings_dt:
+            return 0.0
+
+        event_days = (earnings_dt.date() - valuation_dt.date()).days
+        if event_days < 0 or event_days > max(days_to_expiration, 0):
+            return 0.0
+
+        if event_days <= 3:
+            base_penalty = 8.0
+        elif event_days <= 7:
+            base_penalty = 6.0
+        elif event_days <= 14:
+            base_penalty = 4.0
+        else:
+            base_penalty = 2.0
+
+        delta = abs(analysis.delta)
+        if strategy_type in ['short_call', 'short_put']:
+            delta_factor = min(1.0, delta / 0.25) if delta > 0 else 0.4
+            penalty = base_penalty * (0.6 + 0.4 * delta_factor)
+        else:
+            delta_factor = 1.0 - min(1.0, delta / 0.50)
+            penalty = base_penalty * (0.2 + 0.3 * delta_factor)
+
+        return round(penalty, 2)
+
+    def _apply_priority_a3_context(
+        self,
+        analysis: StrikeAnalysis,
+        current_price: float,
+        strategy_type: str,
+        days_to_expiration: int,
+        earnings_date: Optional[str],
+        valuation_date: Optional[str],
+        underlying_type: str,
+    ) -> None:
+        analysis.moneyness_bucket = self._classify_moneyness_bucket(analysis, current_price)
+        analysis.delta_band_fit, analysis.delta_band_fit_score = self._evaluate_delta_band_fit(
+            analysis,
+            strategy_type,
+        )
+        analysis.expected_move_fit, analysis.expected_move_fit_score = self._evaluate_expected_move_fit(
+            analysis,
+            current_price,
+            strategy_type,
+            days_to_expiration,
+        )
+        analysis.skew_context = self._classify_skew_context(analysis, strategy_type)
+        analysis.event_risk_penalty = self._calculate_event_risk_penalty(
+            analysis,
+            strategy_type,
+            days_to_expiration,
+            earnings_date,
+            valuation_date,
+            underlying_type,
+        )
+
     def _analyze_single_strike(
         self,
         ticker: str,
@@ -928,37 +1315,45 @@ class OptimalStrikeCalculator:
         risk_free_rate: float = 0.045,
         dividend_yield: float = 0.0,
         discrete_dividends: Optional[List[tuple]] = None,
-        uoa_signals: List[Any] = None
+        uoa_signals: List[Any] = None,
+        option_style: str = 'american',
+        underlying_type: str = 'equity',
+        ex_dividend_date: Optional[str] = None,
+        valuation_date: Optional[str] = None,
     ) -> Optional[StrikeAnalysis]:
         """Analyze one strike."""
         try:
             strike = option.get('strike', 0)
             bid = option.get('bid', 0) or 0
             ask = option.get('ask', 0) or 0
-            last_price = option.get('lastPrice', 0) or 0
+            last_price = option.get('lastPrice', option.get('last_price', 0)) or 0
+            mark_price = option.get('markPrice') or option.get('mark_price') or 0
+            if last_price <= 0 and mark_price and mark_price > 0:
+                last_price = mark_price
             volume = option.get('volume', 0) or 0
-            oi = option.get('openInterest', 0) or 0
+            oi = option.get('openInterest', option.get('open_interest', 0)) or 0
 
             is_long_strategy = strategy_type in ['long_call', 'long_put']
             is_short_strategy = strategy_type in ['short_call', 'short_put']
-            
-            if bid == 0 and ask == 0:
-                logger.debug(f"  跳過行使價 ${strike:.2f}: Bid 和 Ask 都為 0")
+            has_pricing_data = any(value and value > 0 for value in (bid, ask, last_price, mark_price))
+
+            if not has_pricing_data:
+                logger.debug(f"  ????? ${strike:.2f}: ??????")
                 return None
-            
-            if bid == 0 and is_short_strategy:
-                logger.debug(f"  跳過行使價 ${strike:.2f}: Short 策略需要 Bid 價格，但 Bid = 0")
+
+            if bid == 0 and is_short_strategy and not (mark_price and mark_price > 0):
+                logger.debug(f"  ????? ${strike:.2f}: Short ?????? bid/mark ??")
                 return None
-            
-            if ask == 0 and is_long_strategy:
-                logger.debug(f"  跳過行使價 ${strike:.2f}: Long 策略需要 Ask 價格，但 Ask = 0")
+
+            if ask == 0 and is_long_strategy and not (mark_price and mark_price > 0):
+                logger.debug(f"  ????? ${strike:.2f}: Long ?????? ask/mark ??")
                 return None
-            
+
             # 計算時間（年）
             time_to_expiry = days_to_expiration / 365.0
             if time_to_expiry <= 0:
                 time_to_expiry = 1 / 365.0  # 至少 1 天
-            
+
             # 獲取無風險利率（默認 4.5%）
             # 使用新的 IV 處理邏輯獲取校正後的 IV
             corrected_iv, iv_source = self._get_corrected_iv(
@@ -971,31 +1366,31 @@ class OptimalStrikeCalculator:
                 dividend_yield=dividend_yield,
                 discrete_dividends=discrete_dividends
             )
-            
+
             # IV 已經是小數形式，轉換為百分比用於顯示
             iv_display = corrected_iv * 100
-            
+
             # 嘗試從期權數據獲取 Greeks，如果沒有則自行計算
             delta = option.get('delta')
             gamma = option.get('gamma')
             theta = option.get('theta')
             vega = option.get('vega')
             greeks_source = option.get('greeks_source', '')
-            
+
             # 區分 delta=0.0（有效的深度 OTM）和數據缺失
             # 如果 delta=0.0 且來源是 IBKR，則視為有效的深度 OTM 數據
             # 只有當 delta 真正缺失（None）或來自不可靠來源的 0.0 時，才重新計算
             should_recalculate_greeks = (
-                delta is None or 
+                delta is None or
                 (delta == 0.0 and greeks_source != 'ibkr_model' and greeks_source != 'ibkr_snapshot')
             )
-            
+
             # 如果沒有 Greeks 數據或數據不可靠，使用 Black-Scholes 計算（帶緩存）
             if should_recalculate_greeks:
                 try:
                     # 使用校正後的 IV（已經是小數形式）計算 Greeks
                     volatility = corrected_iv
-                    
+
                     # 使用緩存的 Greeks 計算
                     delta_cached, gamma_cached, theta_cached, vega_cached, rho_cached = self._cached_greeks(
                         ticker=ticker,
@@ -1007,13 +1402,13 @@ class OptimalStrikeCalculator:
                         option_type='call' if option_type == 'call' else 'put',
                         dividend_yield=dividend_yield
                     )
-                    
+
                     delta = abs(delta_cached)
                     gamma = gamma_cached
                     theta = theta_cached
                     vega = vega_cached
                     logger.debug(f"  計算 Greeks: Δ={delta:.4f}, Γ={gamma:.4f}, Θ={theta:.4f}, ν={vega:.4f}")
-                    
+
                 except Exception as e:
                     logger.debug(f"  計算 Greeks 失敗: {e}，使用默認值")
                     delta = 0.5
@@ -1025,11 +1420,11 @@ class OptimalStrikeCalculator:
                 gamma = gamma or 0
                 theta = theta or 0
                 vega = vega or 0
-                
+
                 # 🔧 BUG-22-02 Fix: 統一 IBKR Greeks 單位
                 if greeks_source and 'ibkr' in greeks_source.lower():
                     theta, vega = self._normalize_greeks(theta, vega, source='IBKR')
-            
+
             # Short Put 安全過濾
             # Requirements: 2.1, 2.2, 2.3, 2.4
             if strategy_type == 'short_put':
@@ -1037,15 +1432,20 @@ class OptimalStrikeCalculator:
                 if not passed:
                     logger.debug(f"  Short Put 過濾: 跳過行使價 ${strike:.2f} - {skip_reason}")
                     return None
-            
+
             # 計算 Bid-Ask Spread 百分比 (Fix 11: 優先使用 IBKR markPrice)
             mark_price = option.get('markPrice')
             if mark_price and mark_price > 0:
                 mid_price = mark_price
             else:
                 mid_price = (bid + ask) / 2 if (bid + ask) > 0 else last_price
-            bid_ask_spread_pct = ((ask - bid) / mid_price * 100) if mid_price > 0 else 0
-            
+            if bid > 0 or ask > 0:
+                bid_ask_spread_pct = ((ask - bid) / mid_price * 100) if mid_price > 0 else 0
+            elif mid_price > 0:
+                bid_ask_spread_pct = self.MAX_BID_ASK_SPREAD_PCT
+            else:
+                bid_ask_spread_pct = 0
+
             # 創建分析對象
             analysis = StrikeAnalysis(
                 strike=strike,
@@ -1065,7 +1465,31 @@ class OptimalStrikeCalculator:
                 iv_rank=iv_rank,
                 iv_source=iv_source  # 記錄 IV 來源
             )
-            
+
+            if is_short_strategy:
+                assignment_risk = self._get_short_option_analyzer().assess_assignment_risk(
+                    stock_price=current_price,
+                    strike_price=strike,
+                    premium=mid_price,
+                    days_to_expiration=days_to_expiration,
+                    option_type=option_type,
+                    option_style=option_style,
+                    underlying_type=underlying_type,
+                    ex_dividend_date=ex_dividend_date,
+                    valuation_date=valuation_date,
+                )
+                analysis.assignment_risk = assignment_risk
+                analysis.assignment_risk_level = str(
+                    assignment_risk.get('assignment_risk_level') or assignment_risk.get('level') or ''
+                )
+                analysis.assignment_risk_score = float(assignment_risk.get('assignment_risk_score') or 0.0)
+                analysis.assignment_penalty = float(assignment_risk.get('assignment_penalty') or 0.0)
+                analysis.ex_dividend_risk = str(assignment_risk.get('ex_dividend_risk') or 'not_applicable')
+                analysis.deep_itm_early_exercise_risk = str(
+                    assignment_risk.get('deep_itm_early_exercise_risk') or 'not_applicable'
+                )
+                analysis.carry_vs_exercise_note = str(assignment_risk.get('carry_vs_exercise_note') or '')
+
             # --- 處理異動信號 ---
             if uoa_signals:
                 max_strength = 0.0
@@ -1073,18 +1497,18 @@ class OptimalStrikeCalculator:
                 for signal in uoa_signals:
                     max_strength = max(max_strength, signal.strength)
                     descriptions.append(f"[{signal.signal_type}] {signal.description}")
-                
+
                 analysis.unusual_activity_score = max_strength
                 analysis.unusual_activity_signals = descriptions
-                
+
                 # 計算 Bonus Score (最多 20 分)
                 # 強度 100 -> 20 分
                 # 強度 50  -> 10 分
                 analysis.bonus_score = min(20.0, max_strength * 0.2)
-                
+
                 if analysis.bonus_score > 0:
                     logger.debug(f"  行使價 ${strike:.2f} 獲得異動加分: +{analysis.bonus_score:.1f} (強度: {max_strength:.1f})")
-            
+
             # 計算各項評分
             analysis.liquidity_score = self._calculate_liquidity_score(analysis)
             analysis.greeks_score = self._calculate_greeks_score(analysis, strategy_type)
@@ -1092,31 +1516,31 @@ class OptimalStrikeCalculator:
             # 使用增強的風險回報評分 v2（包含勝率和 Theta 調整）
             # Requirements: 3.1
             analysis.risk_reward_score = self._calculate_risk_reward_score_v2(
-                analysis, current_price, strategy_type, target_price, 
+                analysis, current_price, strategy_type, target_price,
                 holding_days=days_to_expiration
             )
-            
+
             # 計算安全概率 (1 - |Delta|)
             # Requirements: 2.5
-            analysis.safety_probability = 1.0 - abs(analysis.delta)
-            
+            analysis.safety_probability = max(0.0, min(1.0, 1.0 - abs(analysis.delta)))
+
             return analysis
-            
+
         except Exception as e:
             logger.debug(f"  分析行使價 {option.get('strike', 'N/A')} 失敗: {e}")
             return None
-    
+
     def _calculate_liquidity_score(self, analysis: StrikeAnalysis) -> float:
         """
         計算流動性評分 (0-100)
-        
+
         基於金曹三不買原則，增加更細緻的分數區間:
         - Volume: 推薦 ≥ 100, 優秀 ≥ 500, 最低 ≥ 10
         - Open Interest: 推薦 ≥ 500, 優秀 ≥ 2000, 最低 ≥ 100
         - Bid-Ask Spread: 推薦 < 5%, 優秀 < 2%, 最高 < 10%
         """
         score = 0.0
-        
+
         # Volume 評分 (35%) - 增加更細緻的區間
         EXCELLENT_VOLUME = 500
         if analysis.volume >= EXCELLENT_VOLUME:
@@ -1130,7 +1554,7 @@ class OptimalStrikeCalculator:
         else:
             volume_score = 0.0
         score += volume_score
-        
+
         # Open Interest 評分 (35%) - 增加更細緻的區間
         EXCELLENT_OI = 2000
         if analysis.open_interest >= EXCELLENT_OI:
@@ -1144,7 +1568,7 @@ class OptimalStrikeCalculator:
         else:
             oi_score = 0.0
         score += oi_score
-        
+
         # Bid-Ask Spread 評分 (30%) - 增加更細緻的區間
         EXCELLENT_SPREAD = 2.0
         if analysis.bid_ask_spread_pct <= EXCELLENT_SPREAD:
@@ -1158,9 +1582,9 @@ class OptimalStrikeCalculator:
         else:
             spread_score = 0.0
         score += spread_score
-        
+
         return min(100.0, max(0.0, score))
-    
+
     def _calculate_greeks_score(self, analysis: StrikeAnalysis, strategy_type: str) -> float:
         """Calculate Greeks score (0-100)."""
         delta = abs(analysis.delta)
@@ -1238,6 +1662,7 @@ class OptimalStrikeCalculator:
         score = 0.0
         premium = analysis.last_price if analysis.last_price > 0 else (analysis.bid + analysis.ask) / 2
         strike = analysis.strike
+        self._populate_heuristic_metadata(analysis)
 
         if target_price is None:
             if strategy_type in ['long_call', 'short_put']:
@@ -1285,6 +1710,24 @@ class OptimalStrikeCalculator:
 
         return min(100.0, max(0.0, score))
 
+    def _populate_heuristic_metadata(self, analysis: StrikeAnalysis) -> None:
+        """Document the non-canonical assumptions used by Module 22 ranking."""
+        analysis.win_probability_method = 'delta_proxy'
+        analysis.safety_probability_method = 'delta_proxy'
+        analysis.expected_return_method = 'single_target_proxy'
+        analysis.heuristic_notes = [
+            'Win probability uses option delta as a proxy, not a calibrated forecast.',
+            'Safety probability is derived from 1 - abs(delta) and should be treated as a rough screen only.',
+            'Expected return assumes one target-price path and is intended for ranking, not trade sizing.',
+        ]
+
+    def _delta_probability_proxy(self, analysis: StrikeAnalysis, strategy_type: str) -> float:
+        """Map delta into a bounded ranking proxy."""
+        delta = max(0.0, min(1.0, abs(analysis.delta)))
+        if strategy_type == 'short_put':
+            return max(0.0, min(1.0, 1.0 - delta))
+        return delta
+
     def _calculate_risk_reward_score_v2(
         self,
         analysis: StrikeAnalysis,
@@ -1295,59 +1738,59 @@ class OptimalStrikeCalculator:
     ) -> float:
         """
         增強的風險回報評分 (0-100)
-        
+
         新增考慮因素:
         - 勝率估算（基於 Delta）
         - 時間衰減影響（基於 Theta）
         - 預期收益計算
-        
+
         公式:
         win_probability = Delta (for bullish) or |Delta| (for bearish)
         expected_return = potential_profit × win_probability - max_loss × (1 - win_probability)
         theta_loss = |Theta| × holding_days (only for Long strategies)
         adjusted_return = expected_return - theta_loss
-        
+
         Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6
-        
+
         返回:
             float: 評分 0-100
         """
         # 首先調用原始方法計算基本的 max_loss, breakeven, potential_profit
         premium = analysis.last_price if analysis.last_price > 0 else (analysis.bid + analysis.ask) / 2
         strike = analysis.strike
-        
+
         # 設定目標價格（如果未提供，使用 ±10% 作為目標）
         if target_price is None:
             if strategy_type in ['long_call', 'short_put']:
                 target_price = current_price * 1.10  # 看漲目標
             else:
                 target_price = current_price * 0.90  # 看跌目標
-        
+
         # 計算基本風險回報指標
         if strategy_type == 'long_call':
             analysis.max_loss = premium
             analysis.breakeven = strike + premium
             analysis.potential_profit = max(0, target_price - strike - premium)
-            
+
         elif strategy_type == 'long_put':
             analysis.max_loss = premium
             analysis.breakeven = strike - premium
             analysis.potential_profit = max(0, strike - target_price - premium)
-            
+
         elif strategy_type == 'short_call':
             analysis.max_loss = float('inf')  # 理論上無限
             analysis.breakeven = strike + premium
             analysis.potential_profit = premium
-            
+
         elif strategy_type == 'short_put':
             analysis.max_loss = strike - premium  # 最大損失是股票跌到0
             analysis.breakeven = strike - premium
             analysis.potential_profit = premium
-        
+
         # 計算勝率（基於 Delta）
         # Requirements 3.1: 使用 Delta 估算勝率
         delta = abs(analysis.delta)
-        
+
         # 🔧 BUG-22-06 Fix: 修正 Short Put 的勝率計算
         # Long Call: Delta 直接代表勝率（股價上漲超過行使價的概率）
         # Short Put: 勝率是「不被行使的概率」= 股價保持在行使價之上
@@ -1356,31 +1799,31 @@ class OptimalStrikeCalculator:
         # Long Put/Short Call: abs(delta) 代表價內概率
         if strategy_type == 'long_call':
             # Long Call: Delta 直接代表勝率
-            analysis.win_probability = delta
+            analysis.win_probability = self._delta_probability_proxy(analysis, strategy_type)
             logger.debug(f"  {strategy_type} 勝率計算: delta={delta:.4f}, win_probability={analysis.win_probability:.4f}")
         elif strategy_type == 'short_put':
             # Short Put: 勝率是「不被行使的概率」= 1 - abs(delta)
-            analysis.win_probability = 1.0 - delta
+            analysis.win_probability = self._delta_probability_proxy(analysis, strategy_type)
             logger.debug(f"  {strategy_type} 勝率計算: delta={delta:.4f}, win_probability={analysis.win_probability:.4f} (1-delta)")
         else:
             # Long Put/Short Call: abs(delta) 代表價內概率
-            analysis.win_probability = delta
+            analysis.win_probability = self._delta_probability_proxy(analysis, strategy_type)
             logger.debug(f"  {strategy_type} 勝率計算: delta={delta:.4f}, win_probability={analysis.win_probability:.4f}")
-        
+
         # 計算預期收益
         # Requirements 3.3: expected_return = potential_profit × win_probability - max_loss × (1 - win_probability)
         max_loss_for_calc = analysis.max_loss
-        
+
         # 對於 Short Call，max_loss 是無限的，使用一個合理的估計值
         if max_loss_for_calc == float('inf'):
             # 使用 2 倍當前股價作為最大損失估計
             max_loss_for_calc = current_price * 2
-        
+
         analysis.expected_return = (
-            analysis.potential_profit * analysis.win_probability - 
+            analysis.potential_profit * analysis.win_probability -
             max_loss_for_calc * (1 - analysis.win_probability)
         )
-        
+
         # 計算 Theta 調整
         # Requirements 3.2, 3.6: Long 策略需要扣除 Theta 損失，Short 策略不扣除
         theta_loss = 0.0
@@ -1395,11 +1838,11 @@ class OptimalStrikeCalculator:
             # Requirements 3.6: Short 策略不扣除 Theta 損失
             analysis.theta_adjusted_return = analysis.expected_return
             logger.debug(f"  Short 策略: 預期收益 {analysis.expected_return:.2f} (Theta 有利，不扣除)")
-        
+
         # 計算評分
         # Requirements 3.4, 3.5: 根據調整後的預期收益計算評分
         adjusted_return = analysis.theta_adjusted_return
-        
+
         if adjusted_return <= 0:
             # Requirements 3.5: 調整後預期收益為負，評分為 20.0
             score = 20.0
@@ -1409,7 +1852,7 @@ class OptimalStrikeCalculator:
             # 收益率 = 調整後預期收益 / 最大損失
             if max_loss_for_calc > 0:
                 return_rate = adjusted_return / max_loss_for_calc
-                
+
                 # 評分範圍 [40, 100]，基於收益率
                 # 收益率 >= 100% -> 100 分
                 # 收益率 0% -> 40 分
@@ -1418,13 +1861,13 @@ class OptimalStrikeCalculator:
                 logger.debug(f"  收益率 {return_rate:.2%}，評分 {score:.1f}")
             else:
                 score = 40.0
-        
+
         return min(100.0, max(0.0, score))
-    
+
     def calculate_composite_score(self, analysis: StrikeAnalysis, strategy_type: str) -> float:
         """
         計算綜合評分 (0-100)
-        
+
         權重:
         - 流動性分數: 30%
         - Greeks分數: 30%
@@ -1437,49 +1880,72 @@ class OptimalStrikeCalculator:
             analysis.iv_score * self.WEIGHT_IV +
             analysis.risk_reward_score * self.WEIGHT_RISK_REWARD
         )
-        
+
         # 添加 Bonus Score (如 UOA 加分)
         composite_score = weighted_score + analysis.bonus_score
-        
+        delta_band_adjustment = (analysis.delta_band_fit_score - 50.0) * 0.10
+        expected_move_adjustment = (analysis.expected_move_fit_score - 50.0) * 0.08
+        composite_score += delta_band_adjustment + expected_move_adjustment
+        if strategy_type in ['short_call', 'short_put'] and analysis.assignment_penalty > 0:
+            composite_score -= analysis.assignment_penalty
+            logger.debug(
+                "  Applied assignment penalty %.2f to %s strike %.2f",
+                analysis.assignment_penalty,
+                strategy_type,
+                analysis.strike,
+            )
+        if analysis.event_risk_penalty > 0:
+            composite_score -= analysis.event_risk_penalty
+            logger.debug(
+                "  Applied event risk penalty %.2f to %s strike %.2f",
+                analysis.event_risk_penalty,
+                strategy_type,
+                analysis.strike,
+            )
+
         # 🔧 BUG-22-05 Fix: 限制總分不超過 100
-        capped_score = min(100.0, composite_score)
-        
+        capped_score = min(100.0, max(0.0, composite_score))
+
         if capped_score < composite_score:
             logger.debug(f"  Composite score 被限制: {composite_score:.2f} -> {capped_score:.2f}")
-        
+
         return round(capped_score, 2)
-    
+
     def _generate_recommendation_reason(self, analysis: StrikeAnalysis, strategy_type: str) -> str:
         """
         生成推薦理由
-        
+
         根據評分最高的維度生成推薦理由
         Requirements: 2.5 - 在推薦理由中顯示安全概率
         """
         reasons = []
-        
+
         # 1. 異動信號 (最高優先級)
         if analysis.unusual_activity_score > 50:
             if analysis.unusual_activity_signals:
                 # 取第一個異動信號的關鍵詞 (e.g., "成交量爆炸")
                 signal_desc = analysis.unusual_activity_signals[0].split(':')[0]
                 reasons.append(f"🔥 {signal_desc}")
-        
+
         # Short Put 安全概率顯示
         # Requirements: 2.5
         if strategy_type == 'short_put':
             safety_pct = analysis.safety_probability * 100
             reasons.append(f"安全概率 {safety_pct:.1f}%")
-        
+
         # 流動性評分
         if analysis.liquidity_score >= 80:
             reasons.append("流動性優秀")
         elif analysis.liquidity_score >= 60:
             reasons.append("流動性良好")
-        
+
         # Delta 評分
         delta = abs(analysis.delta)
-        if strategy_type in ['long_call', 'long_put']:
+        if analysis.delta_band_fit == 'ideal_band':
+            reasons.append("Delta band fit 佳")
+        elif analysis.delta_band_fit == 'workable_band':
+            reasons.append("Delta band 可接受")
+        elif strategy_type in ['long_call', 'long_put']:
             if 0.4 <= delta <= 0.6:
                 reasons.append("Delta 接近 ATM")
             elif 0.3 <= delta <= 0.7:
@@ -1487,26 +1953,33 @@ class OptimalStrikeCalculator:
         else:
             if 0.1 <= delta <= 0.3:
                 reasons.append("Delta 適合 Short 策略")
-        
+
+        if analysis.expected_move_fit == 'within_expected_move':
+            reasons.append("打和價在預期波幅內")
+        elif analysis.expected_move_fit == 'outside_expected_move':
+            reasons.append("行使價在預期波幅外")
+
         # IV Skew 評分
-        if analysis.iv_skew < -3:
+        if analysis.skew_context in {'favorable_discount_vs_atm', 'rich_premium_vs_atm'}:
+            reasons.append("Skew 有利")
+        elif analysis.iv_skew < -3:
             reasons.append("IV 低於 ATM")
         elif analysis.iv_skew > 3:
             reasons.append("IV 高於 ATM")
-        
+
         # Theta 評分
         if strategy_type in ['short_call', 'short_put'] and analysis.theta < -0.5:
             reasons.append("Theta 收益高")
-        
+
         # 風險回報
         if analysis.risk_reward_score >= 70:
             reasons.append("風險回報比佳")
-        
+
         if not reasons:
             reasons.append("綜合評分最高")
-        
+
         return "、".join(reasons[:3])  # 最多顯示 3 個理由
-    
+
     def _generate_summary(self, best: StrikeAnalysis, strategy_type: str) -> str:
         """生成分析摘要"""
         strategy_names = {
@@ -1515,14 +1988,14 @@ class OptimalStrikeCalculator:
             'short_call': '賣出認購期權 (Short Call)',
             'short_put': '賣出認沽期權 (Short Put)'
         }
-        
+
         return (
             f"推薦 {strategy_names.get(strategy_type, strategy_type)} 行使價 ${best.strike:.2f}, "
             f"綜合評分 {best.composite_score:.1f}/100, "
             f"Delta {best.delta:.2f}, "
             f"流動性評分 {best.liquidity_score:.1f}"
         )
-    
+
     def _create_empty_result(self, reason: str) -> Dict[str, Any]:
         """創建空結果"""
         return {
@@ -1530,6 +2003,14 @@ class OptimalStrikeCalculator:
             'top_recommendations': [],
             'best_strike': 0,
             'total_analyzed': 0,
+            'analysis_mode': 'heuristic_ranking',
+            'probability_model': 'delta_proxy',
+            'expected_return_model': 'single_target_proxy',
+            'ranking_notes': [
+                'Module 22 ranks strikes heuristically; it is not a canonical pricing proof.',
+                'Win/safety probability fields are delta-based proxies.',
+                'Expected return is a single-target scenario used for relative ranking only.',
+            ],
             'strategy_type': '',
             'current_price': 0,
             'strike_range': {
@@ -1544,7 +2025,7 @@ class OptimalStrikeCalculator:
             'parity_validation': None,  # Put-Call Parity 驗證結果
             'volatility_smile': None  # 波動率微笑分析結果 (Requirements 5.6)
         }
-    
+
     def _validate_parity_for_atm(
         self,
         option_chain: Dict[str, Any],
@@ -1554,13 +2035,13 @@ class OptimalStrikeCalculator:
     ) -> Optional[Dict]:
         """
         驗證 ATM 期權的 Put-Call Parity
-        
+
         參數:
             option_chain: 期權鏈數據 {'calls': [...], 'puts': [...]}
             current_price: 當前股價
             time_to_expiration: 到期時間（年）
             risk_free_rate: 無風險利率
-        
+
         返回:
             Dict: {
                 'valid': bool,
@@ -1572,50 +2053,50 @@ class OptimalStrikeCalculator:
                 'put_price': float
             }
             或 None（如果驗證失敗）
-        
+
         Requirements: 4.1, 4.5
         """
         try:
             logger.info("開始驗證 ATM 期權的 Put-Call Parity...")
-            
+
             calls = option_chain.get('calls', [])
             puts = option_chain.get('puts', [])
-            
+
             if not calls or not puts:
                 logger.warning("! 期權鏈數據不完整，跳過 Parity 驗證")
                 return None
-            
+
             # 找到最接近 ATM 的行使價
             atm_strike = None
             min_distance = float('inf')
-            
+
             # 從 calls 中找到所有行使價
             call_strikes = {opt.get('strike', 0): opt for opt in calls if opt.get('strike', 0) > 0}
             put_strikes = {opt.get('strike', 0): opt for opt in puts if opt.get('strike', 0) > 0}
-            
+
             # 找到同時存在於 calls 和 puts 的行使價中最接近 ATM 的
             common_strikes = set(call_strikes.keys()) & set(put_strikes.keys())
-            
+
             if not common_strikes:
                 logger.warning("! 沒有找到同時存在 Call 和 Put 的行使價")
                 return None
-            
+
             for strike in common_strikes:
                 distance = abs(strike - current_price)
                 if distance < min_distance:
                     min_distance = distance
                     atm_strike = strike
-            
+
             if atm_strike is None:
                 logger.warning("! 無法找到 ATM 行使價")
                 return None
-            
+
             logger.info(f"  ATM 行使價: ${atm_strike:.2f} (股價: ${current_price:.2f})")
-            
+
             # 獲取 ATM Call 和 Put 的價格
             atm_call = call_strikes[atm_strike]
             atm_put = put_strikes[atm_strike]
-            
+
             # 獲取價格（優先使用 lastPrice，其次 markPrice，否則使用 mid price）
             call_price = atm_call.get('lastPrice', 0) or 0
             if call_price <= 0:
@@ -1624,7 +2105,7 @@ class OptimalStrikeCalculator:
                 bid = atm_call.get('bid', 0) or 0
                 ask = atm_call.get('ask', 0) or 0
                 call_price = (bid + ask) / 2 if (bid + ask) > 0 else 0
-            
+
             put_price = atm_put.get('lastPrice', 0) or 0
             if put_price <= 0:
                 put_price = atm_put.get('markPrice') or 0
@@ -1632,18 +2113,18 @@ class OptimalStrikeCalculator:
                 bid = atm_put.get('bid', 0) or 0
                 ask = atm_put.get('ask', 0) or 0
                 put_price = (bid + ask) / 2 if (bid + ask) > 0 else 0
-            
+
             # 驗證價格有效性
             if call_price <= 0 or put_price <= 0:
                 logger.warning(f"! ATM 期權價格無效: Call=${call_price}, Put=${put_price}")
                 return None
-            
+
             logger.info(f"  ATM Call 價格: ${call_price:.4f}")
             logger.info(f"  ATM Put 價格: ${put_price:.4f}")
-            
+
             # 調用 Module 19 進行 Parity 驗證
             from calculation_layer.module19_put_call_parity import PutCallParityValidator
-            
+
             parity_validator = PutCallParityValidator()
             parity_result = parity_validator.validate_parity(
                 call_price=call_price,
@@ -1653,12 +2134,12 @@ class OptimalStrikeCalculator:
                 risk_free_rate=risk_free_rate,
                 time_to_expiration=time_to_expiration
             )
-            
+
             # 判斷是否超過 2% 偏離閾值
             # Requirements 4.2: 偏離超過 2% 時標記為可能定價錯誤
             deviation_pct = abs(parity_result.deviation_percentage)
             is_valid = deviation_pct <= 2.0
-            
+
             result = {
                 'valid': is_valid,
                 'deviation_pct': parity_result.deviation_percentage,
@@ -1671,18 +2152,18 @@ class OptimalStrikeCalculator:
                 'actual_difference': parity_result.actual_difference,
                 'theoretical_profit': parity_result.theoretical_profit
             }
-            
+
             if not is_valid:
                 logger.warning(f"! Put-Call Parity 偏離超過 2%: {deviation_pct:.2f}%")
             else:
                 logger.info(f"* Put-Call Parity 驗證通過，偏離: {deviation_pct:.2f}%")
-            
+
             return result
-            
+
         except Exception as e:
             logger.error(f"x Put-Call Parity 驗證失敗: {e}")
             return None
-    
+
     def _analyze_volatility_smile(
         self,
         option_chain: Dict[str, Any],
@@ -1692,27 +2173,27 @@ class OptimalStrikeCalculator:
     ) -> Optional[Dict]:
         """
         執行波動率微笑分析
-        
+
         參數:
             option_chain: 期權鏈數據 {'calls': [...], 'puts': [...]}
             current_price: 當前股價
             time_to_expiration: 到期時間（年）
             risk_free_rate: 無風險利率
-        
+
         返回:
             Dict: 波動率微笑分析結果（包含可視化數據）
             或 None（如果分析失敗）
-        
+
         Requirements: 5.6
         """
         try:
             logger.info("開始波動率微笑分析...")
-            
+
             # 創建 VolatilitySmileAnalyzer 實例
             from calculation_layer.module25_volatility_smile import VolatilitySmileAnalyzer
-            
+
             smile_analyzer = VolatilitySmileAnalyzer()
-            
+
             # 調用 analyze_smile 方法
             smile_result = smile_analyzer.analyze_smile(
                 option_chain=option_chain,
@@ -1720,10 +2201,10 @@ class OptimalStrikeCalculator:
                 time_to_expiration=time_to_expiration,
                 risk_free_rate=risk_free_rate
             )
-            
+
             # 轉換為字典格式，包含可視化數據
             result_dict = smile_result.to_dict()
-            
+
             # 添加可視化數據用於圖表繪製
             # Requirements 5.6: 包含可視化數據用於圖表
             result_dict['visualization'] = {
@@ -1748,14 +2229,24 @@ class OptimalStrikeCalculator:
                     'skew_25delta': result_dict['skew_25delta']
                 }
             }
-            
+
             logger.info(f"* 波動率微笑分析完成")
-            logger.info(f"  ATM IV: {result_dict['atm_iv']:.2f}%")
-            logger.info(f"  Skew: {result_dict['skew']:.2f}%")
+            atm_iv = result_dict.get('atm_iv')
+            skew = result_dict.get('skew')
+            logger.info(
+                f"  ATM IV: {atm_iv:.2f}%"
+                if isinstance(atm_iv, (int, float))
+                else "  ATM IV: unavailable"
+            )
+            logger.info(
+                f"  Skew: {skew:.2f}%"
+                if isinstance(skew, (int, float))
+                else "  Skew: unavailable"
+            )
             logger.info(f"  形狀: {result_dict['smile_shape']}")
-            
+
             return result_dict
-            
+
         except Exception as e:
             logger.error(f"x 波動率微笑分析失敗: {e}")
             return None

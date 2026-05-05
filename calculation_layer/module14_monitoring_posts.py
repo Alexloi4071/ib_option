@@ -185,11 +185,13 @@ class MonitoringPostsCalculator:
             delta_target_min = 0.10
             delta_target_max = 0.15
             delta_otm_threshold = 0.20  # 深度價外閾值（三不買原則）
+            post4_note = f'Delta 建議區間為 {delta_target_min}-{delta_target_max}'
             
             # 檢查Delta範圍
             if delta > delta_target_max or delta < delta_target_min:
                 alerts += 1
                 post4_status = "! 警報"
+                post4_note = f'Delta 不在建議區間 {delta_target_min}-{delta_target_max}'
                 logger.warning(f"! 崗位4警報: Delta不在目標範圍 ({delta:.4f})")
             else:
                 post4_status = "OK 正常"
@@ -198,6 +200,7 @@ class MonitoringPostsCalculator:
             if delta < delta_otm_threshold:
                 alerts += 1
                 post4_status = "! 警報 - 深度價外"
+                post4_note = f'Delta < {delta_otm_threshold:.2f} 為深度價外，不建議交易（三不買原則）'
                 logger.warning(f"! 崗位4警報: Delta < {delta_otm_threshold} - 深度價外期權，勝率低（三不買原則）")
             
             post_details['post4'] = {
@@ -206,7 +209,7 @@ class MonitoringPostsCalculator:
                 'threshold': f'{delta_target_min}-{delta_target_max}',
                 'otm_threshold': delta_otm_threshold,
                 'status': post4_status,
-                'note': 'Delta < 0.20 為深度價外，不建議交易（三不買原則）'
+                'note': post4_note
             }
             
             # ========== 崗位5: 未平倉合約監察（三不買原則）==========

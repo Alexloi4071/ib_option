@@ -14,9 +14,15 @@ Module 32: 高級組合策略分析 (Complex Strategies)
 """
 
 import logging
+import math
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Tuple
 import pandas as pd
+
+try:
+    from calculation_layer.module16_greeks import GreeksCalculator
+except ImportError:
+    GreeksCalculator = None
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +33,7 @@ class OptionLeg:
     option_type: str  # 'call' or 'put'
     action: str       # 'buy' or 'sell'
     quantity: int = 1
-    
+
     # 市場數據
     premium: float = 0.0  # 單價
     delta: float = 0.0
@@ -35,7 +41,7 @@ class OptionLeg:
     theta: float = 0.0
     vega: float = 0.0
     iv: float = 0.0
-    
+
     def __post_init__(self):
         # 統一 action 格式
         self.action = self.action.lower()
@@ -54,13 +60,17 @@ class StrategyResult:
     priority_score: float = 0.0  # 推薦分數
     risk_reward_ratio: float = 0.0
     win_probability: float = 0.0
-    
+
     # 組合 Greeks
     net_delta: float = 0.0
     net_gamma: float = 0.0
     net_theta: float = 0.0
     net_vega: float = 0.0
-    
+
+    # Assignment / early exercise risk (Priority A1)
+    assignment_risk_level: str = ''
+    assignment_risk_summary: Dict[str, object] = field(default_factory=dict)
+
     def to_dict(self) -> Dict:
         return {
             'name': self.name,
@@ -77,9 +87,11 @@ class StrategyResult:
                 'theta': float(round(self.net_theta, 4)),
                 'vega': float(round(self.net_vega, 4))
             },
-            'score': float(round(self.priority_score, 1))
+            'score': float(round(self.priority_score, 1)),
+            'assignment_risk_level': self.assignment_risk_level,
+            'assignment_risk_summary': self.assignment_risk_summary,
         }
-    
+
     def _get_description(self) -> str:
         legs_desc = []
         for leg in self.legs:
@@ -92,9 +104,232 @@ class ComplexStrategyAnalyzer:
     """
     高級組合策略分析器
     """
-    
+
     def __init__(self):
+        self.greeks_calculator = GreeksCalculator() if GreeksCalculator else None
+        self._short_option_analyzer = None
         logger.info("* 高級組合策略分析器 (Complex Strategy) 已初始化")
+
+    @staticmethod
+    def _safe_numeric(value) -> Optional[float]:
+        try:
+            if value is None or pd.isna(value):
+                return None
+            numeric_value = float(value)
+            if math.isnan(numeric_value) or math.isinf(numeric_value):
+                return None
+            return numeric_value
+        except (TypeError, ValueError):
+            return None
+
+    def _get_short_option_analyzer(self):
+        if self._short_option_analyzer is None:
+            from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
+            self._short_option_analyzer = ShortOptionAnalyzer()
+        return self._short_option_analyzer
+
+    @staticmethod
+    def _assignment_level_rank(level: Optional[str]) -> int:
+        ranks = {
+            'high': 3,
+            'medium': 2,
+            'low': 1,
+            'unknown': 0,
+            'not_applicable': 0,
+        }
+        return ranks.get(str(level or '').strip().lower(), 0)
+
+    def _attach_strategy_assignment_risk(
+        self,
+        strategy: StrategyResult,
+        current_price: float,
+        days_to_expiration: int,
+        option_style: str = 'american',
+        underlying_type: str = 'equity',
+        ex_dividend_date: Optional[str] = None,
+        valuation_date: Optional[str] = None,
+    ) -> None:
+        short_legs = []
+        analyzer = self._get_short_option_analyzer()
+
+        for leg_index, leg in enumerate(strategy.legs, start=1):
+            if leg.action != 'sell':
+                continue
+
+            risk = analyzer.assess_assignment_risk(
+                stock_price=current_price,
+                strike_price=leg.strike,
+                premium=abs(float(leg.premium or 0.0)),
+                days_to_expiration=days_to_expiration,
+                option_type=leg.option_type,
+                option_style=option_style,
+                underlying_type=underlying_type,
+                ex_dividend_date=ex_dividend_date,
+                valuation_date=valuation_date,
+            )
+            short_legs.append({
+                'leg_index': leg_index,
+                'action': leg.action,
+                'option_type': leg.option_type,
+                'strike': float(round(leg.strike, 2)),
+                'premium': float(round(abs(float(leg.premium or 0.0)), 2)),
+                **risk,
+            })
+
+        if not short_legs:
+            strategy.assignment_risk_level = 'not_applicable'
+            strategy.assignment_risk_summary = {
+                'status': 'not_applicable',
+                'short_legs': [],
+            }
+            return
+
+        highest_risk = max(
+            short_legs,
+            key=lambda item: (
+                self._assignment_level_rank(item.get('assignment_risk_level') or item.get('level')),
+                float(item.get('assignment_risk_score') or 0.0),
+            ),
+        )
+        carry_notes = []
+        for item in short_legs:
+            note = str(item.get('carry_vs_exercise_note') or '').strip()
+            if note and note not in carry_notes:
+                carry_notes.append(note)
+
+        strategy.assignment_risk_level = str(
+            highest_risk.get('assignment_risk_level') or highest_risk.get('level') or ''
+        )
+        strategy.assignment_risk_summary = {
+            'status': 'ok',
+            'short_legs': short_legs,
+            'highest_risk_level': strategy.assignment_risk_level,
+            'highest_risk_score': float(round(float(highest_risk.get('assignment_risk_score') or 0.0), 2)),
+            'carry_vs_exercise_notes': carry_notes,
+        }
+
+    def _resolve_leg_iv(self, leg: pd.Series, fallback_iv: Optional[float] = None) -> Optional[float]:
+        for field in ('impliedVolatility', 'implied_volatility', 'iv'):
+            iv_value = self._safe_numeric(leg.get(field))
+            if iv_value is None or iv_value <= 0:
+                continue
+            return iv_value / 100.0 if iv_value > 1.0 else iv_value
+
+        if fallback_iv is not None and fallback_iv > 0:
+            return fallback_iv
+
+        return None
+
+    def _resolve_chain_fallback_iv(self, *dfs: pd.DataFrame) -> Optional[float]:
+        iv_values: List[float] = []
+
+        for df in dfs:
+            if df is None or df.empty:
+                continue
+
+            for field in ('impliedVolatility', 'implied_volatility', 'iv'):
+                if field not in df.columns:
+                    continue
+
+                for raw_value in df[field].tolist():
+                    iv_value = self._safe_numeric(raw_value)
+                    if iv_value is None or iv_value <= 0:
+                        continue
+                    iv_values.append(iv_value / 100.0 if iv_value > 1.0 else iv_value)
+
+        if not iv_values:
+            return None
+
+        iv_values.sort()
+        return iv_values[len(iv_values) // 2]
+
+    def _resolve_leg_greeks(
+        self,
+        leg: pd.Series,
+        option_type: str,
+        current_price: float,
+        days_to_expiration: int,
+        risk_free_rate: float,
+        dividend_yield: float = 0.0,
+        fallback_iv: Optional[float] = None,
+    ) -> Dict[str, float]:
+        greek_values = {
+            'delta': self._safe_numeric(leg.get('delta')),
+            'gamma': self._safe_numeric(leg.get('gamma')),
+            'theta': self._safe_numeric(leg.get('theta')),
+            'vega': self._safe_numeric(leg.get('vega')),
+        }
+
+        missing_fields = [name for name, value in greek_values.items() if value is None]
+        if not missing_fields:
+            return {name: float(value) for name, value in greek_values.items()}
+
+        strike_price = self._safe_numeric(leg.get('strike'))
+        implied_volatility = self._resolve_leg_iv(leg, fallback_iv=fallback_iv)
+        time_to_expiration = max(days_to_expiration, 1) / 365.0 if days_to_expiration else 0.0
+
+        if (
+            missing_fields and self.greeks_calculator and
+            strike_price is not None and strike_price > 0 and
+            current_price > 0 and
+            implied_volatility is not None and implied_volatility > 0 and
+            time_to_expiration > 0
+        ):
+            try:
+                estimated = self.greeks_calculator.calculate_all_greeks(
+                    stock_price=current_price,
+                    strike_price=strike_price,
+                    risk_free_rate=risk_free_rate,
+                    time_to_expiration=time_to_expiration,
+                    volatility=implied_volatility,
+                    option_type=option_type,
+                    dividend_yield=dividend_yield,
+                    is_american=True,
+                )
+                for greek_name in missing_fields:
+                    greek_values[greek_name] = float(getattr(estimated, greek_name))
+            except Exception as exc:
+                logger.debug("Greeks fallback failed for %s %.2f: %s", option_type, strike_price, exc)
+
+        return {
+            name: float(value) if value is not None else 0.0
+            for name, value in greek_values.items()
+        }
+
+    def _build_option_leg(
+        self,
+        leg: pd.Series,
+        option_type: str,
+        action: str,
+        current_price: float,
+        days_to_expiration: int,
+        risk_free_rate: float,
+        dividend_yield: float = 0.0,
+        fallback_iv: Optional[float] = None,
+    ) -> OptionLeg:
+        greeks = self._resolve_leg_greeks(
+            leg=leg,
+            option_type=option_type,
+            current_price=current_price,
+            days_to_expiration=days_to_expiration,
+            risk_free_rate=risk_free_rate,
+            dividend_yield=dividend_yield,
+            fallback_iv=fallback_iv,
+        )
+        resolved_iv = self._resolve_leg_iv(leg, fallback_iv=fallback_iv)
+
+        return OptionLeg(
+            strike=float(leg['strike']),
+            option_type=option_type,
+            action=action,
+            quantity=1,
+            premium=self._resolve_option_price(leg),
+            delta=greeks['delta'],
+            gamma=greeks['gamma'],
+            theta=greeks['theta'],
+            vega=greeks['vega'],
+            iv=(resolved_iv * 100.0) if resolved_iv is not None else 0.0,
+        )
 
     @staticmethod
     def _resolve_option_price(leg: pd.Series) -> float:
@@ -115,104 +350,145 @@ class ComplexStrategyAnalyzer:
                 return float(value)
 
         return 0.0
-        
-    def analyze_vertical_spreads(self, 
-                               calls_df: pd.DataFrame, 
-                               puts_df: pd.DataFrame, 
-                               current_price: float) -> Dict[str, List[StrategyResult]]:
+
+    def analyze_vertical_spreads(self,
+                               calls_df: pd.DataFrame,
+                               puts_df: pd.DataFrame,
+                               current_price: float,
+                               days_to_expiration: int = 30,
+                               risk_free_rate: float = 0.05,
+                               dividend_yield: float = 0.0,
+                               option_style: str = 'american',
+                               underlying_type: str = 'equity',
+                               ex_dividend_date: Optional[str] = None,
+                               valuation_date: Optional[str] = None) -> Dict[str, List[StrategyResult]]:
         """
         分析垂直價差策略 (Credit Spreads)
-        
+
         策略:
         1. Bull Put Spread (賣出 OTM Put Credit Spread) - 看漲/中性
         2. Bear Call Spread (賣出 OTM Call Credit Spread) - 看跌/中性
         """
         results = {'bull_put': [], 'bear_call': []}
-        
+
         # 簡單篩選邏輯 (示例)
         # 尋找 Delta ~0.20 (Short) 和 Delta ~0.10 (Long) 的組合
         try:
             # 1. Bull Put Spread Logic
             # Short Put (Strike A, 高 Delta) + Long Put (Strike B, 低 Delta), A > B
             results['bull_put'] = self._find_spreads(
-                puts_df, 'put', 'bull_put', current_price, 
-                short_delta_target=0.20, width_pct=0.05
+                puts_df, 'put', 'bull_put', current_price,
+                short_delta_target=0.20, width_pct=0.05,
+                days_to_expiration=days_to_expiration,
+                risk_free_rate=risk_free_rate,
+                dividend_yield=dividend_yield,
+                option_style=option_style,
+                underlying_type=underlying_type,
+                ex_dividend_date=ex_dividend_date,
+                valuation_date=valuation_date,
             )
-            
+
             # 2. Bear Call Spread Logic
             # Short Call (Strike A, 高 Delta) + Long Call (Strike B, 低 Delta), A < B
             results['bear_call'] = self._find_spreads(
                 calls_df, 'call', 'bear_call', current_price,
-                short_delta_target=0.20, width_pct=0.05
+                short_delta_target=0.20, width_pct=0.05,
+                days_to_expiration=days_to_expiration,
+                risk_free_rate=risk_free_rate,
+                dividend_yield=dividend_yield,
+                option_style=option_style,
+                underlying_type=underlying_type,
+                ex_dividend_date=ex_dividend_date,
+                valuation_date=valuation_date,
             )
-            
+
             return results
-            
+
         except Exception as e:
             logger.error(f"垂直價差分析失敗: {e}")
             return results
 
-    def _find_spreads(self, df: pd.DataFrame, option_type: str, strategy_name: str, 
-                     current_price: float, short_delta_target: float, width_pct: float) -> List[StrategyResult]:
+    def _find_spreads(self, df: pd.DataFrame, option_type: str, strategy_name: str,
+                     current_price: float, short_delta_target: float, width_pct: float,
+                     days_to_expiration: int = 30,
+                     risk_free_rate: float = 0.05,
+                     dividend_yield: float = 0.0,
+                     option_style: str = 'american',
+                     underlying_type: str = 'equity',
+                     ex_dividend_date: Optional[str] = None,
+                     valuation_date: Optional[str] = None) -> List[StrategyResult]:
         """通用價差搜尋邏輯"""
         strategies = []
-        
+
         if df.empty:
             return strategies
-            
+
         # 確保有 delta
         if 'delta' not in df.columns:
             return strategies
-            
+
         # Create working copy to avoid mutating shared DataFrame
         df_work = df.copy()
-            
+        chain_fallback_iv = self._resolve_chain_fallback_iv(df_work)
+
         # 1. 尋找 Short Leg 候選者 (Delta 接近 target)
         # 對於 Put, delta 是負數，取絕對值比較
         df_work['abs_delta'] = df_work['delta'].abs()
         short_candidates = df_work[
-            (df_work['abs_delta'] >= short_delta_target - 0.05) & 
+            (df_work['abs_delta'] >= short_delta_target - 0.05) &
             (df_work['abs_delta'] <= short_delta_target + 0.05)
         ]
-        
+
         for _, short_leg in short_candidates.iterrows():
             short_strike = short_leg['strike']
             short_price = self._resolve_option_price(short_leg)
-            
+
             # 2. 尋找 Long Leg (Strike 距離約 5%)
             # Bull Put: Long Strike < Short Strike
             # Bear Call: Long Strike > Short Strike
-            
+
             target_long_strike = short_strike * (1 - width_pct) if option_type == 'put' else short_strike * (1 + width_pct)
-            
+
             # 在 DataFrame 中找最接近的 strike
             # 簡單起見，這裡只找一個
             long_candidates = df_work.iloc[(df_work['strike'] - target_long_strike).abs().argsort()[:1]]
-            
+
             if not long_candidates.empty:
                 long_leg = long_candidates.iloc[0]
                 long_strike = long_leg['strike']
                 long_price = self._resolve_option_price(long_leg)
-                
+
                 # 構建策略對象
-                leg1 = OptionLeg(short_strike, option_type, 'sell', 1, 
-                               premium=short_price, delta=short_leg.get('delta', 0), 
-                               gamma=short_leg.get('gamma', 0), theta=short_leg.get('theta', 0), 
-                               vega=short_leg.get('vega', 0))
-                               
-                leg2 = OptionLeg(long_strike, option_type, 'buy', 1,
-                               premium=long_price, delta=long_leg.get('delta', 0),
-                               gamma=long_leg.get('gamma', 0), theta=long_leg.get('theta', 0),
-                               vega=long_leg.get('vega', 0))
-                
+                leg1 = self._build_option_leg(
+                    leg=short_leg,
+                    option_type=option_type,
+                    action='sell',
+                    current_price=current_price,
+                    days_to_expiration=days_to_expiration,
+                    risk_free_rate=risk_free_rate,
+                    dividend_yield=dividend_yield,
+                    fallback_iv=chain_fallback_iv,
+                )
+
+                leg2 = self._build_option_leg(
+                    leg=long_leg,
+                    option_type=option_type,
+                    action='buy',
+                    current_price=current_price,
+                    days_to_expiration=days_to_expiration,
+                    risk_free_rate=risk_free_rate,
+                    dividend_yield=dividend_yield,
+                    fallback_iv=chain_fallback_iv,
+                )
+
                 # 計算策略指標
                 net_premium = (short_price - long_price) * 100
                 width = abs(short_strike - long_strike)
                 max_loss = (width * 100) - net_premium
-                
+
                 # 簡單評分: 權利金 / 最大損失 (回報率)
                 roi = net_premium / max_loss if max_loss > 0 else 0
-                
+
                 strat = StrategyResult(
                     name=strategy_name,
                     legs=[leg1, leg2],
@@ -228,69 +504,103 @@ class ComplexStrategyAnalyzer:
                     # 修正: Sell leg contributes negative Greeks (for Long Gamma/Vega assets)
                     # Sell delta = -1 * leg.delta
                     # Sell gamma = -1 * leg.gamma
-                    net_theta= (-1 * leg1.theta * 1) + (leg2.theta * 1) 
+                    net_theta= (-1 * leg1.theta * 1) + (leg2.theta * 1)
                 )
-                
+
                 # 重新精確計算 Greeks
                 # Sell action: quantity = -1
                 strat.net_delta = (-1 * leg1.delta) + (1 * leg2.delta)
                 strat.net_gamma = (-1 * leg1.gamma) + (1 * leg2.gamma)
                 strat.net_theta = (-1 * leg1.theta) + (1 * leg2.theta)
                 strat.net_vega  = (-1 * leg1.vega)  + (1 * leg2.vega)
-                
+                self._attach_strategy_assignment_risk(
+                    strategy=strat,
+                    current_price=current_price,
+                    days_to_expiration=days_to_expiration,
+                    option_style=option_style,
+                    underlying_type=underlying_type,
+                    ex_dividend_date=ex_dividend_date,
+                    valuation_date=valuation_date,
+                )
+
                 strategies.append(strat)
-                
+
         # 按分數排序
         strategies.sort(key=lambda x: x.priority_score, reverse=True)
         return strategies[:3] # 返回前3名
 
-    def analyze_iron_condor(self, 
-                          calls_df: pd.DataFrame, 
-                          puts_df: pd.DataFrame, 
-                          current_price: float) -> List[StrategyResult]:
+    def analyze_iron_condor(self,
+                          calls_df: pd.DataFrame,
+                          puts_df: pd.DataFrame,
+                          current_price: float,
+                          days_to_expiration: int = 30,
+                          risk_free_rate: float = 0.05,
+                          dividend_yield: float = 0.0,
+                          option_style: str = 'american',
+                          underlying_type: str = 'equity',
+                          ex_dividend_date: Optional[str] = None,
+                          valuation_date: Optional[str] = None) -> List[StrategyResult]:
         """
         分析鐵兀鷹策略 (Iron Condor)
-        
+
         結構:
         - Bull Put Spread (賣 OTM Put Spread)
         - Bear Call Spread (賣 OTM Call Spread)
-        
+
         適用:
         - 高 IV 環境
         - 預期橫盤震盪 (Range Bound)
         """
         strategies = []
-        
+
         # 1. 獲取單邊 Spread 候選
         # 寬一點的 Condor: Short Delta ~0.15 - 0.20
-        put_spreads = self._find_spreads(puts_df, 'put', 'bull_put', current_price, 
-                                       short_delta_target=0.15, width_pct=0.05)
-        call_spreads = self._find_spreads(calls_df, 'call', 'bear_call', current_price,
-                                        short_delta_target=0.15, width_pct=0.05)
-        
+        put_spreads = self._find_spreads(
+            puts_df, 'put', 'bull_put', current_price,
+            short_delta_target=0.15, width_pct=0.05,
+            days_to_expiration=days_to_expiration,
+            risk_free_rate=risk_free_rate,
+            dividend_yield=dividend_yield,
+            option_style=option_style,
+            underlying_type=underlying_type,
+            ex_dividend_date=ex_dividend_date,
+            valuation_date=valuation_date,
+        )
+        call_spreads = self._find_spreads(
+            calls_df, 'call', 'bear_call', current_price,
+            short_delta_target=0.15, width_pct=0.05,
+            days_to_expiration=days_to_expiration,
+            risk_free_rate=risk_free_rate,
+            dividend_yield=dividend_yield,
+            option_style=option_style,
+            underlying_type=underlying_type,
+            ex_dividend_date=ex_dividend_date,
+            valuation_date=valuation_date,
+        )
+
         if not put_spreads or not call_spreads:
             return strategies
-            
+
         # 2. 組合 Condor (取最佳 Put Spread 和最佳 Call Spread)
         best_put_spread = put_spreads[0]
         best_call_spread = call_spreads[0]
-        
+
         # 檢查 Strike 是否衝突 (Short Call Stirke 必須 > Short Put Strike)
         # Put Spread Legs: [Short Put, Long Put] -> Short Put Strike is Leg1
         short_put_strike = best_put_spread.legs[0].strike
         short_call_strike = best_call_spread.legs[0].strike
-        
+
         if short_call_strike > short_put_strike:
             # 合併數據
             net_premium = best_put_spread.net_premium + best_call_spread.net_premium
-            
+
             # Iron Condor 最大損失 = 較寬一邊的 Spread Width * 100 - Net Premium
             put_width = best_put_spread.max_loss + best_put_spread.net_premium
             call_width = best_call_spread.max_loss + best_call_spread.net_premium
             max_risk_width = max(put_width, call_width)
-            
+
             max_loss = max_risk_width - net_premium
-            
+
             condor = StrategyResult(
                 name='iron_condor',
                 legs=best_put_spread.legs + best_call_spread.legs,
@@ -298,7 +608,7 @@ class ComplexStrategyAnalyzer:
                 max_profit=net_premium,
                 max_loss=max_loss,
                 breakevens=[
-                    short_put_strike - (net_premium / 100), 
+                    short_put_strike - (net_premium / 100),
                     short_call_strike + (net_premium / 100)
                 ],
                 risk_reward_ratio=net_premium / max_loss if max_loss > 0 else 0,
@@ -310,47 +620,78 @@ class ComplexStrategyAnalyzer:
                 net_theta=best_put_spread.net_theta + best_call_spread.net_theta,
                 net_vega=best_put_spread.net_vega + best_call_spread.net_vega
             )
+            self._attach_strategy_assignment_risk(
+                strategy=condor,
+                current_price=current_price,
+                days_to_expiration=days_to_expiration,
+                option_style=option_style,
+                underlying_type=underlying_type,
+                ex_dividend_date=ex_dividend_date,
+                valuation_date=valuation_date,
+            )
             strategies.append(condor)
-            
+
         return strategies
 
     def analyze_straddle_strangle(self,
                                 calls_df: pd.DataFrame,
-                                puts_df: pd.DataFrame, 
-                                current_price: float) -> Dict[str, List[StrategyResult]]:
+                                puts_df: pd.DataFrame,
+                                current_price: float,
+                                days_to_expiration: int = 30,
+                                risk_free_rate: float = 0.05,
+                                dividend_yield: float = 0.0,
+                                option_style: str = 'american',
+                                underlying_type: str = 'equity',
+                                ex_dividend_date: Optional[str] = None,
+                                valuation_date: Optional[str] = None) -> Dict[str, List[StrategyResult]]:
         """
         分析跨式 (Straddle) 與寬跨式 (Strangle) 策略
-        
+
         策略:
         1. Long Straddle: 買入 ATM Call + Put (波動率爆發)
         2. Long Strangle: 買入 OTM Call + Put (波動率爆發，成本較低)
         3. Short Straddle/Strangle: 賣出 (高 IV 收斂)
         """
         results = {'straddle': [], 'strangle': []}
-        
+
         try:
+            chain_fallback_iv = self._resolve_chain_fallback_iv(calls_df, puts_df)
             # 1. Long Straddle (尋找 ATM)
             # 找最接近 ATM 的 Call 和 Put
             atm_call = calls_df.iloc[(calls_df['strike'] - current_price).abs().argsort()[:1]]
             atm_put = puts_df.iloc[(puts_df['strike'] - current_price).abs().argsort()[:1]]
-            
+
             if not atm_call.empty and not atm_put.empty:
                 call_leg = atm_call.iloc[0]
                 put_leg = atm_put.iloc[0]
-                
+
                 # 行使價必須相同
                 if call_leg['strike'] == put_leg['strike']:
                     call_price = self._resolve_option_price(call_leg)
                     put_price = self._resolve_option_price(put_leg)
                     total_premium = (call_price + put_price) * 100
-                    
-                    leg1 = OptionLeg(call_leg['strike'], 'call', 'buy', 1, premium=call_price, 
-                                   delta=call_leg.get('delta', 0), gamma=call_leg.get('gamma', 0),
-                                   theta=call_leg.get('theta', 0), vega=call_leg.get('vega', 0))
-                    leg2 = OptionLeg(put_leg['strike'], 'put', 'buy', 1, premium=put_price,
-                                   delta=put_leg.get('delta', 0), gamma=put_leg.get('gamma', 0),
-                                   theta=put_leg.get('theta', 0), vega=put_leg.get('vega', 0))
-                                   
+
+                    leg1 = self._build_option_leg(
+                        leg=call_leg,
+                        option_type='call',
+                        action='buy',
+                        current_price=current_price,
+                        days_to_expiration=days_to_expiration,
+                        risk_free_rate=risk_free_rate,
+                        dividend_yield=dividend_yield,
+                        fallback_iv=chain_fallback_iv,
+                    )
+                    leg2 = self._build_option_leg(
+                        leg=put_leg,
+                        option_type='put',
+                        action='buy',
+                        current_price=current_price,
+                        days_to_expiration=days_to_expiration,
+                        risk_free_rate=risk_free_rate,
+                        dividend_yield=dividend_yield,
+                        fallback_iv=chain_fallback_iv,
+                    )
+
                     straddle = StrategyResult(
                         name='long_straddle',
                         legs=[leg1, leg2],
@@ -370,46 +711,60 @@ class ComplexStrategyAnalyzer:
                         net_vega=leg1.vega + leg2.vega
                     )
                     results['straddle'].append(straddle)
-            
+
             # 2. Long Strangle (尋找 OTM, Delta ~0.25)
             # Call Strike > Price, Put Strike < Price
             # 檢查 delta 列是否存在
             if 'delta' in calls_df.columns and 'delta' in puts_df.columns:
                 otm_calls = calls_df[
-                    (calls_df['strike'] > current_price) & 
+                    (calls_df['strike'] > current_price) &
                     (calls_df['delta'] >= 0.20) & (calls_df['delta'] <= 0.30)
                 ].sort_values('delta', key=lambda x: (x - 0.25).abs())
-                
+
                 otm_puts = puts_df[
-                    (puts_df['strike'] < current_price) & 
+                    (puts_df['strike'] < current_price) &
                     (puts_df['delta'].abs() >= 0.20) & (puts_df['delta'].abs() <= 0.30)
                 ].sort_values('delta', key=lambda x: (x.abs() - 0.25).abs())
             else:
                 # 如果沒有 delta 列，使用價外程度作為替代篩選
                 otm_calls = calls_df[
-                    (calls_df['strike'] > current_price) & 
+                    (calls_df['strike'] > current_price) &
                     (calls_df['strike'] <= current_price * 1.1)  # OTM 10% 以內
                 ].head(3)
                 otm_puts = puts_df[
-                    (puts_df['strike'] < current_price) & 
+                    (puts_df['strike'] < current_price) &
                     (puts_df['strike'] >= current_price * 0.9)  # OTM 10% 以內
                 ].head(3)
-            
+
             if not otm_calls.empty and not otm_puts.empty:
                 call_leg = otm_calls.iloc[0]
                 put_leg = otm_puts.iloc[0]
-                
+
                 call_price = self._resolve_option_price(call_leg)
                 put_price = self._resolve_option_price(put_leg)
                 total_premium = (call_price + put_price) * 100
-                
-                leg1 = OptionLeg(call_leg['strike'], 'call', 'buy', 1, premium=call_price,
-                               delta=call_leg.get('delta', 0), gamma=call_leg.get('gamma', 0),
-                               theta=call_leg.get('theta', 0), vega=call_leg.get('vega', 0))
-                leg2 = OptionLeg(put_leg['strike'], 'put', 'buy', 1, premium=put_price,
-                               delta=put_leg.get('delta', 0), gamma=put_leg.get('gamma', 0),
-                               theta=put_leg.get('theta', 0), vega=put_leg.get('vega', 0))
-                               
+
+                leg1 = self._build_option_leg(
+                    leg=call_leg,
+                    option_type='call',
+                    action='buy',
+                    current_price=current_price,
+                    days_to_expiration=days_to_expiration,
+                    risk_free_rate=risk_free_rate,
+                    dividend_yield=dividend_yield,
+                    fallback_iv=chain_fallback_iv,
+                )
+                leg2 = self._build_option_leg(
+                    leg=put_leg,
+                    option_type='put',
+                    action='buy',
+                    current_price=current_price,
+                    days_to_expiration=days_to_expiration,
+                    risk_free_rate=risk_free_rate,
+                    dividend_yield=dividend_yield,
+                    fallback_iv=chain_fallback_iv,
+                )
+
                 strangle = StrategyResult(
                     name='long_strangle',
                     legs=[leg1, leg2],
@@ -429,9 +784,9 @@ class ComplexStrategyAnalyzer:
                     net_vega=leg1.vega + leg2.vega
                 )
                 results['strangle'].append(strangle)
-                
+
             return results
-            
+
         except Exception as e:
             logger.error(f"Straddle/Strangle 分析失敗: {e}")
             return results

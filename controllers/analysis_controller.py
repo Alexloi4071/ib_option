@@ -149,6 +149,7 @@ class AnalysisController:
                 ibkr_stock_data = self.ibkr.get_stock_full_data(ticker) or {}
                 dividend_yield = ibkr_stock_data.get('dividend_yield', 0.0)
                 historical_volatility_30d = ibkr_stock_data.get('historical_volatility_30d')  # Fix OPRA Review 1.4
+                historical_volatility = historical_volatility_30d
                 mark_price = ibkr_stock_data.get('mark_price')
 
                 if dividend_yield > 0:
@@ -198,7 +199,6 @@ class AnalysisController:
                     
                     # Ensure 'dte' exists (Days To Expiration)
                     if 'dte' not in df.columns:
-                        from datetime import datetime
                         exp_dt = datetime.strptime(expiry, '%Y-%m-%d')
                         dte = max((exp_dt - datetime.now()).days, 1)
                         df['dte'] = dte

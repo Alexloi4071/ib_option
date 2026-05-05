@@ -40,7 +40,7 @@ def get_session_type(dt: Optional[datetime] = None) -> SessionType:
     Parameters
     ----------
     dt : datetime, optional
-        UTC-aware or naive datetime. Defaults to ``datetime.utcnow()`` (UTC).
+        UTC-aware or naive datetime. Defaults to the current UTC time.
 
     Returns
     -------
@@ -48,7 +48,7 @@ def get_session_type(dt: Optional[datetime] = None) -> SessionType:
         One of "primary", "premarket", "overnight", or "closed".
     """
     if dt is None:
-        dt = datetime.utcnow().replace(tzinfo=pytz.utc)
+        dt = datetime.now(pytz.utc)
 
     # Make timezone-aware if naive (assume UTC)
     if dt.tzinfo is None:

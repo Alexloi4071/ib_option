@@ -1,0 +1,96 @@
+from types import SimpleNamespace
+
+import pytest
+
+from data_layer.ibkr_client import IBKRClient
+
+
+class _FakeIB:
+    def __init__(self, ticker_data):
+        self._ticker_data = ticker_data
+        self.errorEvent = None
+
+    def isConnected(self):
+        return True
+
+    def qualifyContracts(self, contract):
+        contract.localSymbol = getattr(contract, 'localSymbol', None) or 'META  260618C00640000'
+        contract.conId = getattr(contract, 'conId', None) or 675911313
+        return [contract]
+
+    def reqMktData(self, contract, *args, **kwargs):
+        return self._ticker_data
+
+    def ticker(self, contract):
+        return self._ticker_data
+
+    def sleep(self, seconds):
+        return None
+
+    def cancelMktData(self, contract):
+        return None
+
+    def reqMarketDataType(self, data_type):
+        return None
+
+
+def _build_client(ticker_data):
+    return IBKRClient(mode='paper', ib_instance=_FakeIB(ticker_data))
+
+
+def test_get_option_quote_exposes_pv_dividend():
+    ticker_data = SimpleNamespace(
+        bid=31.65,
+        ask=32.15,
+        last=None,
+        volume=0,
+        openInterest=None,
+        modelGreeks=SimpleNamespace(
+            impliedVol=0.3851941740663478,
+            delta=0.4494917383652419,
+            gamma=0.003822889471179788,
+            theta=-0.31607724239497514,
+            vega=1.059273000377189,
+            undPrice=612.3900146484375,
+            optPrice=31.95735000051305,
+            pvDividend=0.5208445310253463,
+        ),
+    )
+
+    result = _build_client(ticker_data).get_option_quote('META', 640, '2026/6/18', 'C')
+
+    assert result is not None
+    assert result['pvDividend'] == pytest.approx(0.5208445310253463)
+    assert result['impliedVolatility'] == pytest.approx(38.51941740663478)
+
+
+def test_get_option_greeks_exposes_pv_dividend():
+    ticker_data = SimpleNamespace(
+        bid=31.65,
+        ask=32.15,
+        last=31.9,
+        markPrice=31.95,
+        volume=0,
+    )
+    client = _build_client(ticker_data)
+    client._wait_for_greeks_convergence = lambda option, timeout: {
+        'greeks': {
+            'delta': 0.4494917383652419,
+            'gamma': 0.003822889471179788,
+            'theta': -0.31607724239497514,
+            'vega': 1.059273000377189,
+            'rho': None,
+            'impliedVol': 0.3851941740663478,
+            'undPrice': 612.3900146484375,
+            'optPrice': 31.95735000051305,
+            'pvDividend': 0.5208445310253463,
+        },
+        'converged': True,
+        'convergence_time': 1.2,
+    }
+
+    result = client.get_option_greeks('META', 640, '2026/6/18', 'C')
+
+    assert result is not None
+    assert result['pvDividend'] == pytest.approx(0.5208445310253463)
+    assert result['impliedVol'] == pytest.approx(38.51941740663478)

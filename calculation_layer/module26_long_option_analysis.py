@@ -519,29 +519,95 @@ class LongOptionAnalyzer:
         
         # 確保分數在 0-100 範圍內
         score = max(0, min(100, score))
-        
-        # 評級
-        if score >= 80:
-            grade = 'A'
-            grade_desc = '優秀 - 強烈推薦'
-        elif score >= 65:
-            grade = 'B'
-            grade_desc = '良好 - 可以考慮'
-        elif score >= 50:
-            grade = 'C'
-            grade_desc = '中等 - 謹慎操作'
-        elif score >= 35:
-            grade = 'D'
-            grade_desc = '較差 - 不建議'
-        else:
-            grade = 'F'
-            grade_desc = '差 - 避免交易'
+        grade, grade_desc = self._grade_from_score(score)
         
         return {
             'total_score': score,
             'grade': grade,
             'grade_description': grade_desc,
             'factors': factors
+        }
+
+    @staticmethod
+    def _grade_from_score(score: int) -> tuple[str, str]:
+        if score >= 80:
+            return 'A', '優秀 - 強烈推薦'
+        if score >= 65:
+            return 'B', '良好 - 可以考慮'
+        if score >= 50:
+            return 'C', '中等 - 謹慎操作'
+        if score >= 35:
+            return 'D', '較差 - 不建議'
+        return 'F', '差 - 避免交易'
+
+    @staticmethod
+    def _normalize_direction_bias(direction_bias: Optional[str]) -> Optional[str]:
+        if not direction_bias:
+            return None
+
+        mapping = {
+            'bullish': 'bullish',
+            'up': 'bullish',
+            'call': 'bullish',
+            'long_call': 'bullish',
+            'bearish': 'bearish',
+            'down': 'bearish',
+            'put': 'bearish',
+            'long_put': 'bearish',
+            'neutral': 'neutral',
+            'sideways': 'neutral',
+            'wait': 'neutral',
+        }
+        return mapping.get(str(direction_bias).strip().lower())
+
+    def _apply_directional_bias(
+        self,
+        call_result: Dict[str, Any],
+        put_result: Dict[str, Any],
+        direction_bias: Optional[str],
+        direction_confidence: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        normalized_bias = self._normalize_direction_bias(direction_bias)
+        normalized_confidence = str(direction_confidence or 'medium').strip().lower()
+        bias_strength = {'high': 15, 'medium': 10, 'low': 5}.get(normalized_confidence, 10)
+
+        call_adjustment = 0
+        put_adjustment = 0
+
+        if normalized_bias == 'bullish':
+            call_adjustment = bias_strength
+            put_adjustment = -bias_strength
+        elif normalized_bias == 'bearish':
+            call_adjustment = -bias_strength
+            put_adjustment = bias_strength
+
+        def apply_adjustment(result: Dict[str, Any], adjustment: int, preferred_side: str):
+            score_block = result.get('score', {})
+            base_score = int(score_block.get('total_score', 0) or 0)
+            adjusted_score = max(0, min(100, base_score + adjustment))
+            score_block['base_score'] = base_score
+            score_block['directional_adjustment'] = adjustment
+            score_block['direction_bias'] = normalized_bias
+            score_block['direction_confidence'] = direction_confidence
+            score_block['total_score'] = adjusted_score
+            grade, grade_desc = self._grade_from_score(adjusted_score)
+            score_block['grade'] = grade
+            score_block['grade_description'] = grade_desc
+
+            if adjustment != 0:
+                bias_text = '與主方向一致' if adjustment > 0 else '與主方向相反'
+                score_block.setdefault('factors', []).append(
+                    ('方向一致性', f'{adjustment:+d}', f'{preferred_side} {bias_text}')
+                )
+
+        apply_adjustment(call_result, call_adjustment, 'Long Call')
+        apply_adjustment(put_result, put_adjustment, 'Long Put')
+
+        return {
+            'direction_bias': normalized_bias,
+            'direction_confidence': direction_confidence,
+            'call_adjustment': call_adjustment,
+            'put_adjustment': put_adjustment,
         }
     
     def _generate_recommendation(self, result: Dict, option_type: str) -> Dict[str, Any]:
@@ -625,7 +691,9 @@ class LongOptionAnalyzer:
         put_delta: float = -0.5,
         call_theta: float = 0.0,
         put_theta: float = 0.0,
-        iv: float = 0.0
+        iv: float = 0.0,
+        direction_bias: Optional[str] = None,
+        direction_confidence: Optional[str] = None
     ) -> Dict[str, Any]:
         """同時分析 Long Call 和 Long Put，比較哪個更適合"""
         
@@ -647,6 +715,13 @@ class LongOptionAnalyzer:
             delta=put_delta,
             theta=put_theta,
             iv=iv
+        )
+
+        direction_overlay = self._apply_directional_bias(
+            call_result=call_result,
+            put_result=put_result,
+            direction_bias=direction_bias,
+            direction_confidence=direction_confidence,
         )
         
         # 比較兩者
@@ -670,7 +745,11 @@ class LongOptionAnalyzer:
                 'call_score': call_score,
                 'put_score': put_score,
                 'better_choice': better_choice,
-                'reason': reason
+                'reason': reason,
+                'direction_bias': direction_overlay.get('direction_bias'),
+                'direction_confidence': direction_overlay.get('direction_confidence'),
+                'call_directional_adjustment': direction_overlay.get('call_adjustment', 0),
+                'put_directional_adjustment': direction_overlay.get('put_adjustment', 0)
             },
             'analysis_time': self.analysis_date
         }

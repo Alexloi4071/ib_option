@@ -7,8 +7,10 @@ import os
 # Prevent Fortran runtime error (MKL library conflict)
 os.environ['KMP_DUPLICATE_LIB_OK'] = 'TRUE'
 
+import copy
 import logging
 import argparse
+import math
 from datetime import datetime, timedelta
 import sys
 import os
@@ -38,17 +40,8 @@ logging.basicConfig(
         logging.StreamHandler(sys.stdout)
     ]
 )
-
-# 設置 StreamHandler 使用 UTF-8（Windows 兼容）
-for handler in logging.root.handlers:
-    if isinstance(handler, logging.StreamHandler) and handler.stream == sys.stdout:
-        try:
-            # Windows 需要重新配置 stdout 為 UTF-8
-            handler.stream = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1, errors='replace')
-        except Exception as e:
-            # 如果失敗，使用 errors='replace' 避免崩潰
-            handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
-            pass
+logging.getLogger('numexpr').setLevel(logging.WARNING)
+logging.getLogger('numexpr.utils').setLevel(logging.WARNING)
 
 # Windows 終端 UTF-8 支持
 if sys.platform == 'win32':
@@ -66,6 +59,7 @@ logger = logging.getLogger(__name__)
 from config.settings import settings
 from data_layer.data_fetcher import DataFetcher
 from data_layer.data_validator import DataValidator
+from data_layer.ibkr_client import normalize_ibkr_expiration, resolve_ibkr_connection_target
 from calculation_layer.module1_support_resistance import SupportResistanceCalculator
 from calculation_layer.module2_fair_value import FairValueCalculator
 from calculation_layer.module3_arbitrage_spread import ArbitrageSpreadCalculator
@@ -110,6 +104,7 @@ from calculation_layer.module30_unusual_activity import UnusualActivityAnalyzer
 from calculation_layer.module31_advanced_metrics import AdvancedMetricsAnalyzer
 # Module 32: 高級組合策略
 from calculation_layer.module32_complex_strategies import ComplexStrategyAnalyzer
+from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
 # 新增: 策略推薦
 from calculation_layer.strategy_recommendation import StrategyRecommender
 # Workflow configuration (BR-01 fix: unified progress total)
@@ -123,6 +118,8 @@ from output_layer.output_manager import OutputPathManager
 from output_layer.history_manager import HistoryManager
 from output_layer.delta_analyzer import DeltaAnalyzer
 from output_layer.strategy_scenario_generator import StrategyScenarioGenerator
+from output_layer.strike_surface_analyzer import StrikeSurfaceAnalyzer
+from output_layer.option_snapshot_store import OptionSnapshotStore
 
 
 class OptionsAnalysisSystem:
@@ -161,6 +158,7 @@ class OptionsAnalysisSystem:
         
         # 初始化歷史管理器和差異分析器
         self.history_manager = HistoryManager(self.output_manager)
+        self.option_snapshot_store = OptionSnapshotStore(self.output_manager)
         self.delta_analyzer = DeltaAnalyzer()
         self.analysis_results = {}
     
@@ -192,6 +190,821 @@ class OptionsAnalysisSystem:
             'missing_fields': missing_fields,
             'error_message': error_message
         }
+
+    @staticmethod
+    def _count_intraday_bars(intraday_df) -> int:
+        """Return a safe row count for intraday data containers."""
+        if intraday_df is None:
+            return 0
+        try:
+            return int(len(intraday_df))
+        except TypeError:
+            return 0
+
+    @classmethod
+    def _classify_intraday_phase8_availability(cls, intraday_df, orb_minutes: int = 15) -> dict:
+        """Differentiate partial intraday coverage for VWAP versus ORB gating."""
+        bar_count = cls._count_intraday_bars(intraday_df)
+        return {
+            'bar_count': bar_count,
+            'has_any_data': bar_count > 0,
+            'has_vwap_data': bar_count >= 2,
+            'has_orb_data': bar_count >= max(orb_minutes, 2),
+        }
+
+    @staticmethod
+    def _normalize_expiration_text(expiration: str) -> str:
+        """Normalize supported expiration inputs into canonical YYYY-MM-DD text."""
+        text = str(expiration or '').strip()
+        if not text:
+            return text
+        try:
+            return normalize_ibkr_expiration(text)['canonical']
+        except ValueError:
+            return text
+
+    @classmethod
+    def _merge_option_contract_metrics(
+        cls,
+        option_payload: dict,
+        greeks_payload: dict = None,
+        iv_payload: dict = None,
+    ) -> dict:
+        """Backfill ATM option payloads with later-computed Greeks/IV."""
+        if not isinstance(option_payload, dict):
+            return option_payload
+
+        normalized_expiration = cls._normalize_expiration_text(option_payload.get('expiration'))
+        if normalized_expiration:
+            option_payload['expiration'] = normalized_expiration
+
+        if isinstance(greeks_payload, dict):
+            option_strike = cls._safe_float(option_payload.get('strike'))
+            greeks_strike = cls._safe_float(
+                greeks_payload.get('strike_price', greeks_payload.get('strike'))
+            )
+            if (
+                option_strike is not None
+                and greeks_strike is not None
+                and abs(option_strike - greeks_strike) > 0.01
+            ):
+                notes = option_payload.setdefault('metric_alignment_notes', [])
+                notes.append(
+                    f"Skipped Greeks merge because contract strike {option_strike:.2f} "
+                    f"does not match Greeks strike {greeks_strike:.2f}"
+                )
+                greeks_payload = None
+
+        if isinstance(greeks_payload, dict):
+            for key in ('delta', 'gamma', 'theta', 'vega', 'rho', 'pvDividend', 'optPrice', 'undPrice'):
+                value = greeks_payload.get(key)
+                if value is not None:
+                    option_payload[key] = value
+
+            if greeks_payload.get('pvDividend') is not None:
+                option_payload['pv_dividend'] = greeks_payload['pvDividend']
+
+            greeks_source = greeks_payload.get('data_source')
+            if greeks_source:
+                option_payload['greeks_source'] = greeks_source
+
+        if isinstance(iv_payload, dict):
+            option_strike = cls._safe_float(option_payload.get('strike'))
+            iv_strike = cls._safe_float(iv_payload.get('strike_price', iv_payload.get('strike')))
+            if (
+                option_strike is not None
+                and iv_strike is not None
+                and abs(option_strike - iv_strike) > 0.01
+            ):
+                notes = option_payload.setdefault('metric_alignment_notes', [])
+                notes.append(
+                    f"Skipped IV merge because contract strike {option_strike:.2f} "
+                    f"does not match IV strike {iv_strike:.2f}"
+                )
+                iv_payload = None
+
+        if isinstance(iv_payload, dict):
+            raw_iv = iv_payload.get('implied_volatility')
+            if raw_iv is None:
+                raw_iv = iv_payload.get('impliedVolatility')
+            if raw_iv is None:
+                raw_iv = iv_payload.get('impliedVol')
+
+            if raw_iv is not None:
+                try:
+                    iv_value = float(raw_iv)
+                except (TypeError, ValueError):
+                    iv_value = None
+
+                if iv_value is not None:
+                    iv_percentage = iv_value * 100 if iv_value < 1 else iv_value
+                    option_payload['impliedVolatility'] = iv_percentage
+                    option_payload['implied_volatility'] = iv_percentage
+
+            iv_source = iv_payload.get('source') or iv_payload.get('iv_source')
+            if iv_source:
+                option_payload['iv_source'] = iv_source
+
+        return option_payload
+
+    @staticmethod
+    def _safe_float(value):
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        if math.isnan(number) or math.isinf(number):
+            return None
+        return number
+
+    @classmethod
+    def _normalize_contract_snapshot(
+        cls,
+        contract_payload: dict,
+        option_type: str = None,
+    ) -> dict | None:
+        if not isinstance(contract_payload, dict):
+            return None
+
+        normalized = copy.deepcopy(contract_payload)
+        if option_type:
+            normalized['option_type'] = option_type
+
+        expiration = cls._normalize_expiration_text(normalized.get('expiration'))
+        if expiration:
+            normalized['expiration'] = expiration
+
+        strike = cls._safe_float(normalized.get('strike'))
+        if strike is not None:
+            normalized['strike'] = strike
+
+        bid = cls._safe_float(normalized.get('bid'))
+        ask = cls._safe_float(normalized.get('ask'))
+        last_price = cls._safe_float(
+            normalized.get('lastPrice', normalized.get('last_price', normalized.get('last')))
+        )
+        mark_price = cls._safe_float(
+            normalized.get('markPrice', normalized.get('mark_price'))
+        )
+
+        if bid is not None:
+            normalized['bid'] = bid
+        if ask is not None:
+            normalized['ask'] = ask
+        if last_price is not None:
+            normalized['lastPrice'] = last_price
+            normalized['last_price'] = last_price
+        if mark_price is not None:
+            normalized['markPrice'] = mark_price
+            normalized['mark_price'] = mark_price
+
+        if bid is not None and ask is not None and bid >= 0 and ask >= 0:
+            normalized['mid_price'] = (bid + ask) / 2.0
+
+        open_interest = normalized.get('openInterest', normalized.get('open_interest'))
+        if open_interest is not None:
+            normalized['openInterest'] = int(open_interest or 0)
+            normalized['open_interest'] = int(open_interest or 0)
+
+        volume = normalized.get('volume')
+        if volume is not None:
+            normalized['volume'] = int(volume or 0)
+
+        return normalized
+
+    @classmethod
+    def _find_contract_by_strike(
+        cls,
+        contracts: list,
+        preferred_strike: float = None,
+        current_price: float = None,
+    ) -> dict | None:
+        if not isinstance(contracts, list) or not contracts:
+            return None
+
+        normalized_contracts = []
+        for row in contracts:
+            normalized = cls._normalize_contract_snapshot(row)
+            if isinstance(normalized, dict) and normalized.get('strike') is not None:
+                normalized_contracts.append(normalized)
+
+        if not normalized_contracts:
+            return None
+
+        strike_value = cls._safe_float(preferred_strike)
+        if strike_value is not None:
+            exact_match = next(
+                (
+                    row for row in normalized_contracts
+                    if abs(float(row.get('strike')) - strike_value) < 0.01
+                ),
+                None,
+            )
+            if exact_match:
+                return exact_match
+            return min(
+                normalized_contracts,
+                key=lambda row: abs(float(row.get('strike')) - strike_value),
+            )
+
+        current_value = cls._safe_float(current_price)
+        if current_value is not None:
+            return min(
+                normalized_contracts,
+                key=lambda row: abs(float(row.get('strike')) - current_value),
+            )
+
+        return normalized_contracts[0]
+
+    @classmethod
+    def _resolve_entry_quote_from_contract(
+        cls,
+        contract_payload: dict,
+        entry_side: str = 'buy',
+    ) -> tuple[float | None, str | None]:
+        normalized = cls._normalize_contract_snapshot(contract_payload)
+        if not isinstance(normalized, dict):
+            return None, None
+
+        bid = cls._safe_float(normalized.get('bid'))
+        ask = cls._safe_float(normalized.get('ask'))
+        mark_price = cls._safe_float(normalized.get('markPrice', normalized.get('mark_price')))
+        mid_price = cls._safe_float(normalized.get('mid_price'))
+        last_price = cls._safe_float(normalized.get('lastPrice', normalized.get('last_price')))
+
+        if entry_side == 'sell':
+            candidates = (
+                ('bid', bid),
+                ('mark', mark_price),
+                ('mid', mid_price),
+                ('last', last_price),
+                ('ask', ask),
+            )
+        else:
+            candidates = (
+                ('ask', ask),
+                ('mark', mark_price),
+                ('mid', mid_price),
+                ('last', last_price),
+                ('bid', bid),
+            )
+
+        for basis, value in candidates:
+            if value is not None and value > 0:
+                return float(value), basis
+        return None, None
+
+    def _build_canonical_contract_context(self, option_chain: dict | None) -> dict:
+        module22_results = self.analysis_results.get('module22_optimal_strike', {}) or {}
+        option_chain = option_chain or {}
+        contexts = {}
+
+        strategy_mapping = {
+            'long_call': ('calls', 'call', 'buy'),
+            'long_put': ('puts', 'put', 'buy'),
+            'short_call': ('calls', 'call', 'sell'),
+            'short_put': ('puts', 'put', 'sell'),
+        }
+
+        for strategy_key, (side_key, option_type, entry_side) in strategy_mapping.items():
+            strategy_results = module22_results.get(strategy_key, {}) or {}
+            preferred_strike = self._resolve_module22_recommendation_strike(
+                strategy_key,
+                strategy_results,
+            )
+            contract = self._find_contract_by_strike(
+                option_chain.get(side_key, []),
+                preferred_strike=preferred_strike,
+            )
+            if not isinstance(contract, dict):
+                continue
+
+            contract = self._normalize_contract_snapshot(contract, option_type=option_type) or {}
+            top_recommendations = strategy_results.get('top_recommendations') or []
+            best_recommendation = top_recommendations[0] if top_recommendations else {}
+
+            for greek_field in ('delta', 'gamma', 'theta', 'vega', 'rho'):
+                metric_value = self._safe_float(best_recommendation.get(greek_field))
+                if metric_value is not None:
+                    contract[greek_field] = metric_value
+
+            iv_value = self._safe_float(best_recommendation.get('iv'))
+            if iv_value is not None:
+                contract['impliedVolatility'] = iv_value
+                contract['implied_volatility'] = iv_value
+                contract['iv_source'] = 'module22_derived'
+
+            if best_recommendation.get('reason'):
+                contract['module22_reason'] = best_recommendation.get('reason')
+
+            if best_recommendation.get('composite_score') is not None:
+                contract['module22_score'] = best_recommendation.get('composite_score')
+
+            for liquidity_field in ('volume', 'open_interest', 'openInterest'):
+                metric_value = best_recommendation.get(liquidity_field)
+                if metric_value is None:
+                    continue
+                if liquidity_field.startswith('open'):
+                    contract['openInterest'] = int(metric_value or 0)
+                    contract['open_interest'] = int(metric_value or 0)
+                else:
+                    contract['volume'] = int(metric_value or 0)
+
+            entry_price, premium_basis = self._resolve_entry_quote_from_contract(
+                contract,
+                entry_side=entry_side,
+            )
+            if entry_price is None or entry_price <= 0:
+                continue
+
+            contexts[strategy_key] = {
+                'strategy_key': strategy_key,
+                'option_type': option_type,
+                'entry_side': entry_side,
+                'selection_source': 'module22_best_strike',
+                'strike': contract.get('strike'),
+                'expiration': contract.get('expiration'),
+                'premium_per_share': round(float(entry_price), 6),
+                'premium_basis': premium_basis,
+                'bid': self._safe_float(contract.get('bid')),
+                'ask': self._safe_float(contract.get('ask')),
+                'last_price': self._safe_float(contract.get('lastPrice', contract.get('last_price'))),
+                'mark_price': self._safe_float(contract.get('markPrice', contract.get('mark_price'))),
+                'open_interest': int(contract.get('openInterest', 0) or 0),
+                'volume': int(contract.get('volume', 0) or 0),
+                'module22_score': best_recommendation.get('composite_score'),
+                'module22_reason': best_recommendation.get('reason'),
+                'contract': contract,
+            }
+
+        return contexts
+
+    def _build_strategy_expiration_entry(
+        self,
+        expiration_payload: dict,
+        strategy_key: str,
+        preferred_strike: float,
+        current_price: float,
+    ) -> dict | None:
+        if not isinstance(expiration_payload, dict):
+            return None
+
+        option_type = 'call' if strategy_key in ('long_call', 'short_call') else 'put'
+        side_key = 'calls' if option_type == 'call' else 'puts'
+        entry_side = 'sell' if strategy_key.startswith('short') else 'buy'
+        contracts = expiration_payload.get(side_key) or []
+        selected_contract = self._find_contract_by_strike(
+            contracts,
+            preferred_strike=preferred_strike,
+            current_price=current_price,
+        )
+        if not isinstance(selected_contract, dict):
+            return None
+
+        selected_contract = self._normalize_contract_snapshot(
+            selected_contract,
+            option_type=option_type,
+        ) or {}
+
+        requested_strike = self._safe_float(preferred_strike)
+        actual_strike = self._safe_float(selected_contract.get('strike'))
+        if requested_strike is not None and actual_strike is not None:
+            if abs(requested_strike - actual_strike) < 0.01:
+                selection_source = 'preferred_strike'
+            else:
+                selection_source = 'nearest_preferred_strike'
+        else:
+            selection_source = 'atm_fallback'
+
+        entry_price, premium_basis = self._resolve_entry_quote_from_contract(
+            selected_contract,
+            entry_side=entry_side,
+        )
+        if entry_price is not None:
+            selected_contract['entry_price'] = entry_price
+            selected_contract['entry_price_basis'] = premium_basis
+        selected_contract['selection_source'] = selection_source
+        if requested_strike is not None:
+            selected_contract['requested_strike'] = requested_strike
+
+        entry = {
+            'expiration': self._normalize_expiration_text(expiration_payload.get('expiration')),
+            'days': expiration_payload.get('days'),
+            'trading_days': expiration_payload.get('trading_days', expiration_payload.get('days')),
+            'calendar_days': expiration_payload.get('calendar_days', expiration_payload.get('days')),
+            'selection_source': selection_source,
+        }
+        if option_type == 'call':
+            entry['atm_call'] = selected_contract
+            entry['atm_put'] = expiration_payload.get('atm_put') or {}
+        else:
+            entry['atm_put'] = selected_contract
+            entry['atm_call'] = expiration_payload.get('atm_call') or {}
+        return entry
+
+    def _refresh_single_leg_directional_modules(
+        self,
+        current_price: float,
+        analysis_date_str: str,
+        default_num_contracts: int,
+        contract_contexts: dict,
+    ) -> None:
+        long_call_context = (contract_contexts or {}).get('long_call') or {}
+        if long_call_context.get('strike') and long_call_context.get('premium_per_share'):
+            try:
+                long_call_calc = LongCallCalculator()
+                call_strike = float(long_call_context['strike'])
+                call_premium = float(long_call_context['premium_per_share'])
+                long_call_scenarios = StrategyScenarioGenerator.get_scenario_prices('long_call', current_price)
+                long_call_results = [
+                    long_call_calc.calculate(
+                        strike_price=call_strike,
+                        option_premium=call_premium,
+                        stock_price_at_expiry=price,
+                        calculation_date=analysis_date_str,
+                    ).to_dict()
+                    for price in long_call_scenarios
+                ]
+                long_call_multi = long_call_calc.calculate_with_contracts(
+                    strike_price=call_strike,
+                    option_premium=call_premium,
+                    stock_price_at_expiry=current_price,
+                    num_contracts=default_num_contracts,
+                    calculation_date=analysis_date_str,
+                )
+                long_call_current_pnl = long_call_calc.calculate_current_pnl(
+                    strike_price=call_strike,
+                    option_premium=call_premium,
+                    current_stock_price=current_price,
+                    current_option_price=call_premium,
+                    num_contracts=default_num_contracts,
+                    calculation_date=analysis_date_str,
+                )
+                self.analysis_results['module7_long_call'] = {
+                    'scenarios': long_call_results,
+                    'multi_contract': long_call_multi,
+                    'current_pnl': long_call_current_pnl,
+                    'contract_context': copy.deepcopy(long_call_context),
+                }
+            except Exception as exc:
+                logger.warning("  Module 7 canonical refresh failed: %s", exc)
+
+        long_put_context = (contract_contexts or {}).get('long_put') or {}
+        if long_put_context.get('strike') and long_put_context.get('premium_per_share'):
+            try:
+                long_put_calc = LongPutCalculator()
+                put_strike = float(long_put_context['strike'])
+                put_premium = float(long_put_context['premium_per_share'])
+                long_put_scenarios = StrategyScenarioGenerator.get_scenario_prices('long_put', current_price)
+                long_put_results = [
+                    long_put_calc.calculate(
+                        strike_price=put_strike,
+                        option_premium=put_premium,
+                        stock_price_at_expiry=price,
+                        calculation_date=analysis_date_str,
+                    ).to_dict()
+                    for price in long_put_scenarios
+                ]
+                long_put_multi = long_put_calc.calculate_with_contracts(
+                    strike_price=put_strike,
+                    option_premium=put_premium,
+                    stock_price_at_expiry=current_price,
+                    num_contracts=default_num_contracts,
+                    calculation_date=analysis_date_str,
+                )
+                long_put_current_pnl = long_put_calc.calculate_current_pnl(
+                    strike_price=put_strike,
+                    option_premium=put_premium,
+                    current_stock_price=current_price,
+                    current_option_price=put_premium,
+                    num_contracts=default_num_contracts,
+                    calculation_date=analysis_date_str,
+                )
+                self.analysis_results['module8_long_put'] = {
+                    'scenarios': long_put_results,
+                    'multi_contract': long_put_multi,
+                    'current_pnl': long_put_current_pnl,
+                    'contract_context': copy.deepcopy(long_put_context),
+                }
+            except Exception as exc:
+                logger.warning("  Module 8 canonical refresh failed: %s", exc)
+
+    def _refresh_monitoring_posts_from_context(
+        self,
+        analysis_data: dict,
+        current_price: float,
+        analysis_date_str: str,
+        contract_contexts: dict,
+    ) -> None:
+        long_call_context = (contract_contexts or {}).get('long_call') or {}
+        contract = long_call_context.get('contract') or {}
+        premium = self._safe_float(long_call_context.get('premium_per_share'))
+        strike = self._safe_float(long_call_context.get('strike'))
+        if not contract or premium is None or premium <= 0 or strike is None:
+            return
+
+        try:
+            vix_value = analysis_data.get('vix')
+            if vix_value is None:
+                vix_value = 20.0
+
+            atr_value = analysis_data.get('atr')
+            if not atr_value or atr_value <= 0:
+                stock_high = analysis_data.get('stock_high')
+                stock_low = analysis_data.get('stock_low')
+                if stock_high is not None and stock_low is not None:
+                    atr_value = max(0.0, float(stock_high) - float(stock_low))
+                else:
+                    atr_value = current_price * 0.02
+
+            bid = self._safe_float(contract.get('bid')) or 0.0
+            ask = self._safe_float(contract.get('ask')) or 0.0
+            bid_ask_spread = max(0.0, ask - bid)
+
+            iv_value = self._safe_float(
+                contract.get('impliedVolatility', contract.get('implied_volatility'))
+            )
+            if iv_value is None:
+                iv_value = analysis_data.get('implied_volatility')
+
+            delta_value = self._safe_float(contract.get('delta'))
+            if delta_value is None:
+                delta_value = 0.5
+
+            monitoring_result = MonitoringPostsCalculator().calculate(
+                stock_price=current_price,
+                option_premium=premium,
+                iv=iv_value,
+                delta=delta_value,
+                open_interest=int(long_call_context.get('open_interest', 0) or 0),
+                volume=int(long_call_context.get('volume', 0) or 0),
+                bid_ask_spread=bid_ask_spread,
+                atr=atr_value,
+                vix=vix_value,
+                dividend_date=analysis_data.get('ex_dividend_date', ''),
+                earnings_date=analysis_data.get('next_earnings_date', ''),
+                expiration_date=analysis_data.get('expiration_date', ''),
+                calculation_date=analysis_date_str,
+            )
+            result_dict = monitoring_result.to_dict()
+            result_dict['contract_context'] = {
+                'strategy_key': 'long_call',
+                'strike': strike,
+                'premium_basis': long_call_context.get('premium_basis'),
+                'selection_source': long_call_context.get('selection_source'),
+                'open_interest': long_call_context.get('open_interest'),
+                'volume': long_call_context.get('volume'),
+                'bid': long_call_context.get('bid'),
+                'ask': long_call_context.get('ask'),
+                'mark_price': long_call_context.get('mark_price'),
+                'last_price': long_call_context.get('last_price'),
+            }
+            self.analysis_results['module14_monitoring_posts'] = result_dict
+        except Exception as exc:
+            logger.warning("  Module 14 canonical refresh failed: %s", exc)
+
+    def _sync_canonical_context_dependents(
+        self,
+        option_chain: dict | None,
+        analysis_data: dict,
+        current_price: float,
+        analysis_date_str: str,
+        default_num_contracts: int,
+    ) -> dict:
+        canonical_option_context = self._build_canonical_contract_context(option_chain)
+        self.analysis_results['canonical_option_context'] = canonical_option_context
+        self._refresh_single_leg_directional_modules(
+            current_price=current_price,
+            analysis_date_str=analysis_date_str,
+            default_num_contracts=default_num_contracts,
+            contract_contexts=canonical_option_context,
+        )
+        self._refresh_monitoring_posts_from_context(
+            analysis_data=analysis_data,
+            current_price=current_price,
+            analysis_date_str=analysis_date_str,
+            contract_contexts=canonical_option_context,
+        )
+        return canonical_option_context
+
+    @staticmethod
+    def _attach_day_count_context(result_payload: dict, analysis_data: dict) -> dict:
+        """Attach trading/calendar day-count metadata to result payloads."""
+        if not isinstance(result_payload, dict):
+            return result_payload
+
+        if isinstance(analysis_data, dict):
+            trading_days = analysis_data.get('trading_days_to_expiration')
+            calendar_days = analysis_data.get('calendar_days_to_expiration')
+            day_count_basis = analysis_data.get('day_count_basis')
+
+            if trading_days is not None:
+                result_payload['trading_days_to_expiration'] = trading_days
+            if calendar_days is not None:
+                result_payload['calendar_days_to_expiration'] = calendar_days
+            if day_count_basis:
+                result_payload['day_count_basis'] = day_count_basis
+
+        return result_payload
+
+    def _prepare_analysis_data(self, ticker: str, expiration: str = None,
+                               normalized_selected_expirations: list = None,
+                               prefetched_analysis_data: dict = None,
+                               include_dark_pool: bool = False) -> dict:
+        """Prepare analysis payload and preserve prefetch-compatible behavior."""
+        if prefetched_analysis_data is not None:
+            analysis_data = copy.deepcopy(prefetched_analysis_data)
+        else:
+            analysis_data = self.fetcher.get_complete_analysis_data(
+                ticker,
+                expiration,
+                include_dark_pool=include_dark_pool
+            )
+
+        if analysis_data is None:
+            return None
+
+        requested_expiration = expiration or analysis_data.get('expiration_date')
+        actual_expiration = analysis_data.get('expiration_date')
+        normalized_requested_expiration = self._normalize_expiration_text(requested_expiration)
+        normalized_actual_expiration = self._normalize_expiration_text(actual_expiration)
+
+        if (
+            normalized_requested_expiration
+            and normalized_actual_expiration
+            and normalized_requested_expiration != normalized_actual_expiration
+        ):
+            raise ValueError(
+                f"Prepared analysis payload expiration mismatch: requested {normalized_requested_expiration}, "
+                f"received {normalized_actual_expiration}"
+            )
+
+        selected_expirations = []
+        for item in normalized_selected_expirations or []:
+            text = self._normalize_expiration_text(item)
+            if text and text not in selected_expirations:
+                selected_expirations.append(text)
+
+        if (
+            normalized_requested_expiration
+            and normalized_requested_expiration not in selected_expirations
+        ):
+            selected_expirations.insert(0, normalized_requested_expiration)
+
+        analysis_data['expiration_date'] = normalized_actual_expiration or normalized_requested_expiration
+        analysis_data['requested_expiration'] = normalized_requested_expiration
+        analysis_data['selected_expirations'] = selected_expirations
+        return analysis_data
+
+    def _resolve_previous_surface_report(self, ticker: str, expiration: str = None):
+        """Load the latest historical report when it matches the requested expiration."""
+        previous_report = self.history_manager.get_last_run(ticker)
+        if not isinstance(previous_report, dict):
+            return None
+
+        previous_raw = previous_report.get('raw_data', {}) or {}
+        previous_expiration = self._normalize_expiration_text(
+            previous_raw.get('expiration_date') or previous_raw.get('requested_expiration')
+        )
+        requested_expiration = self._normalize_expiration_text(expiration)
+        if previous_expiration and requested_expiration and previous_expiration != requested_expiration:
+            return None
+        return previous_report
+
+    def _build_surface_report_payload(self, ticker: str, analysis_data: dict, option_chain_converted: dict) -> dict:
+        """Build a report-like payload for strike surface diagnostics before serialization."""
+        raw_data = copy.deepcopy(analysis_data or {})
+        raw_data['ticker'] = raw_data.get('ticker') or ticker
+        raw_data['option_chain'] = copy.deepcopy(option_chain_converted or {'calls': [], 'puts': []})
+        return {
+            'metadata': {
+                'ticker': ticker,
+                'generated_at': datetime.now().isoformat(),
+            },
+            'raw_data': raw_data,
+        }
+
+    def _build_option_snapshot_payload(
+        self,
+        ticker: str,
+        analysis_data: dict,
+        report_timestamp: str,
+        report_paths: dict | None = None,
+    ) -> dict:
+        snapshot_store = getattr(self, 'option_snapshot_store', None)
+        if snapshot_store is None:
+            output_manager = getattr(self, 'output_manager', None) or OutputPathManager(settings.OUTPUT_DIR)
+            self.output_manager = output_manager
+            snapshot_store = OptionSnapshotStore(output_manager)
+            self.option_snapshot_store = snapshot_store
+
+        return snapshot_store.build_snapshot_payload(
+            ticker=ticker,
+            raw_data=analysis_data,
+            calculation_results=self.analysis_results,
+            report_timestamp=report_timestamp,
+            report_reference=report_paths or {},
+        )
+
+    def _prepare_option_snapshot_tracking(
+        self,
+        ticker: str,
+        analysis_data: dict,
+        report_timestamp: str,
+        report_paths: dict | None = None,
+    ) -> tuple[dict, dict]:
+        snapshot_store = getattr(self, 'option_snapshot_store', None)
+        if snapshot_store is None:
+            output_manager = getattr(self, 'output_manager', None) or OutputPathManager(settings.OUTPUT_DIR)
+            self.output_manager = output_manager
+            snapshot_store = OptionSnapshotStore(output_manager)
+            self.option_snapshot_store = snapshot_store
+
+        snapshot_payload = self._build_option_snapshot_payload(
+            ticker=ticker,
+            analysis_data=analysis_data,
+            report_timestamp=report_timestamp,
+            report_paths=report_paths,
+        )
+        previous_snapshot = snapshot_store.get_last_snapshot(
+            ticker=ticker,
+            expiration=analysis_data.get('expiration_date'),
+            before_timestamp=report_timestamp,
+        )
+        recommendation_drift = snapshot_store.build_recommendation_drift(
+            snapshot_payload,
+            previous_snapshot,
+        )
+
+        tracking = {
+            'status': 'ready_to_save',
+            'ticker': ticker,
+            'expiration_date': (snapshot_payload.get('market_context', {}) or {}).get('expiration_date'),
+            'snapshot_file': snapshot_store.get_snapshot_path(ticker, report_timestamp),
+            'index_file': snapshot_store.get_index_path(ticker),
+            'report_json_file': (report_paths or {}).get('json_file'),
+            'comparison_available': recommendation_drift.get('comparison_available', False),
+            'current_snapshot_generated_at': (snapshot_payload.get('metadata', {}) or {}).get('generated_at'),
+            'previous_snapshot_generated_at': recommendation_drift.get('previous_generated_at'),
+            'recommendation_drift': recommendation_drift,
+        }
+        return snapshot_payload, tracking
+
+    def _attach_quote_based_payoff_to_recommendations(self, recommendations: list, quote_based_payoff: dict) -> list:
+        """Enrich strategy recommendations with quote-based payoff fields when available."""
+        if not recommendations:
+            return []
+
+        strategy_mapping = {
+            'Long Call': 'long_call',
+            'Long Put': 'long_put',
+            'Bull Put Spread': 'bull_put_spread',
+            'Bear Call Spread': 'bear_call_spread',
+        }
+        payoff_lookup = (quote_based_payoff or {}).get('strategies') or {}
+        enriched_recommendations = [copy.deepcopy(rec) for rec in recommendations]
+
+        for rec in enriched_recommendations:
+            if not isinstance(rec, dict):
+                continue
+
+            strategy_name = str(rec.get('strategy_name', ''))
+            payoff_key = None
+            for label, candidate in strategy_mapping.items():
+                if label in strategy_name:
+                    payoff_key = candidate
+                    break
+            if not payoff_key:
+                continue
+
+            payoff = payoff_lookup.get(payoff_key) or {}
+            if payoff.get('status') != 'priced':
+                continue
+
+            rec['quote_based_payoff'] = payoff
+            rec['risk_model'] = 'quote_based_live_contracts'
+            rec['pricing_requirements'] = 'satisfied_from_current_option_chain'
+            if payoff.get('max_profit') not in (None, ''):
+                rec['max_profit'] = payoff.get('max_profit')
+            if payoff.get('max_loss') not in (None, ''):
+                rec['max_loss'] = payoff.get('max_loss')
+
+            max_profit = payoff.get('max_profit')
+            max_loss = payoff.get('max_loss')
+            if isinstance(max_profit, (int, float)) and isinstance(max_loss, (int, float)) and max_loss > 0:
+                rec['risk_reward_ratio'] = round(max_profit / max_loss, 4)
+
+            reasoning = rec.get('reasoning')
+            if not isinstance(reasoning, list):
+                reasoning = [str(reasoning)] if reasoning else []
+            pricing_note = (
+                f"Quote-based payoff verified via {payoff.get('quote_source') or payoff.get('selection_source') or 'current chain'}"
+            )
+            if pricing_note not in reasoning:
+                reasoning.append(pricing_note)
+            rec['reasoning'] = reasoning
+
+        return enriched_recommendations
     
     def run_complete_analysis(self, ticker: str, expiration: str = None, 
                              confidence: float = 1.0, use_ibkr: bool = None,
@@ -201,7 +1014,8 @@ class OptionsAnalysisSystem:
                              theta: float = None, vega: float = None, rho: float = None,
                              risk_free_rate: float = None,
                              progress_callback=None, monthly_only: bool = False,
-                             include_dark_pool: bool = False, is_existing_position: bool = False):
+                             include_dark_pool: bool = False, is_existing_position: bool = False,
+                             shares_owned: int = 0, share_cost_basis: float = None):
         """
         運行完整分析
         
@@ -246,9 +1060,16 @@ class OptionsAnalysisSystem:
             logger.info(f"\n開始分析 {ticker}")
             # 清空上一輪結果
             self.analysis_results = {}
+            if hasattr(self, 'fetcher') and self.fetcher:
+                self.fetcher.reset_runtime_caches()
             
             # 保存用戶選擇的多個到期日（用於 Module 27）
-            self.selected_expirations = selected_expirations
+            normalized_selected_expirations = []
+            for item in selected_expirations or []:
+                text = self._normalize_expiration_text(item)
+                if text and text not in normalized_selected_expirations:
+                    normalized_selected_expirations.append(text)
+            self.selected_expirations = normalized_selected_expirations
             
             # 報告初始進度
             report_progress(0, "初始化分析系統...", "初始化")
@@ -296,7 +1117,21 @@ class OptionsAnalysisSystem:
             # 第1步: 獲取數據
             report_progress(1, "獲取市場數據...", "數據獲取")
             logger.info("→ 第1步: 獲取市場數據...")
-            analysis_data = self.fetcher.get_complete_analysis_data(ticker, expiration)
+            analysis_data = self._prepare_analysis_data(
+                ticker=ticker,
+                expiration=expiration,
+                normalized_selected_expirations=normalized_selected_expirations,
+                include_dark_pool=include_dark_pool,
+            )
+            shareholder_context = {}
+            if shares_owned and int(shares_owned) > 0:
+                shareholder_context = {
+                    'shares_owned': int(shares_owned),
+                    'share_cost_basis': self._safe_float(share_cost_basis),
+                    'covered_call_contracts': int(shares_owned) // 100,
+                }
+                analysis_data['shareholder_context'] = shareholder_context
+                self.analysis_results['shareholder_context'] = shareholder_context
             
             # 如果啟用 monthly_only，過濾到標準月度到期日（第三個星期五）
             if monthly_only and analysis_data:
@@ -526,7 +1361,10 @@ class OptionsAnalysisSystem:
             )
             
             # 保存多信心度結果
-            self.analysis_results['module1_support_resistance_multi'] = sr_results_multi
+            self.analysis_results['module1_support_resistance_multi'] = self._attach_day_count_context(
+                sr_results_multi,
+                analysis_data,
+            )
             
             # 兼容性: 保留單一信心度計算 (使用90%作為默認)
             # 新增: is_calendar_days 參數，自動將日曆日轉換為交易日
@@ -537,7 +1375,10 @@ class OptionsAnalysisSystem:
                 z_score=1.645,  # 90%信心度
                 is_calendar_days=is_calendar_days  # 新增: 日曆日/交易日標識
             )
-            self.analysis_results['module1_support_resistance'] = sr_result_single.to_dict()
+            self.analysis_results['module1_support_resistance'] = self._attach_day_count_context(
+                sr_result_single.to_dict(),
+                analysis_data,
+            )
             
             logger.info(f"* 模塊1完成: 多信心度計算 + 單一信心度 (90%), 日曆日模式: {is_calendar_days}")
             
@@ -1272,25 +2113,49 @@ class OptionsAnalysisSystem:
                         else:
                             result_dict['short_note'] = "✓ 做空比例低（<5%）"
                     
-                    # 修復 (2025-12-07): 使用股票成交量與平均成交量比較
-                    # 原問題: call_volume 是期權成交量，avg_volume 是股票平均成交量，不應直接比較
-                    stock_volume = analysis_data.get('volume')  # 當日股票成交量
-                    if avg_volume and stock_volume and avg_volume > 0:
-                        volume_ratio = stock_volume / avg_volume
-                        result_dict['volume_vs_avg'] = round(volume_ratio, 2)
-                        if volume_ratio > 2.0:
-                            result_dict['volume_note'] = "⚠️ 成交量異常放大（>2倍平均）"
-                        elif volume_ratio > 1.5:
-                            result_dict['volume_note'] = "成交量放大（1.5-2倍平均）"
-                        elif volume_ratio < 0.5:
-                            result_dict['volume_note'] = "⚠️ 成交量萎縮（<0.5倍平均）"
+                    # 拆分股票量比與期權活躍度，避免把不同維度的成交量混成同一個指標
+                    stock_volume = analysis_data.get('volume')
+                    stock_volume_ratio = None
+                    if avg_volume and avg_volume > 0:
+                        if stock_volume is not None:
+                            stock_volume_ratio = stock_volume / avg_volume
+                            result_dict['stock_volume_vs_avg'] = round(stock_volume_ratio, 2)
+                            if stock_volume == 0:
+                                result_dict['stock_volume_note'] = "股票成交量為 0，可能為非交易時段或資料未更新"
+                            elif stock_volume_ratio > 2.0:
+                                result_dict['stock_volume_note'] = "⚠️ 股票成交量異常放大（>2倍平均）"
+                            elif stock_volume_ratio > 1.5:
+                                result_dict['stock_volume_note'] = "股票成交量放大（1.5-2倍平均）"
+                            elif stock_volume_ratio < 0.5:
+                                result_dict['stock_volume_note'] = "⚠️ 股票成交量萎縮（<0.5倍平均）"
+                            else:
+                                result_dict['stock_volume_note'] = "✓ 股票成交量正常"
                         else:
-                            result_dict['volume_note'] = "✓ 成交量正常"
-                    elif call_volume and call_open_interest and call_open_interest > 0:
-                        # 降級: 如果沒有股票成交量，使用期權成交量/未平倉量比率
-                        vol_oi_ratio = call_volume / call_open_interest
-                        result_dict['volume_vs_avg'] = round(vol_oi_ratio, 2)
-                        result_dict['volume_note'] = f"期權成交量/未平倉量比: {vol_oi_ratio:.2f}x"
+                            result_dict['stock_volume_note'] = "股票成交量數據不可用"
+                    else:
+                        result_dict['stock_volume_note'] = "缺少股票平均成交量，無法計算股票量比"
+
+                    option_volume_ratio = None
+                    if total_open_interest > 0:
+                        option_volume_ratio = total_volume / total_open_interest
+                        result_dict['option_volume_vs_oi'] = round(option_volume_ratio, 2)
+                        if total_volume == 0:
+                            result_dict['option_volume_note'] = "期權成交量為 0，可能為非交易時段或流動性偏低"
+                        elif option_volume_ratio >= 1.0:
+                            result_dict['option_volume_note'] = "⚠️ 期權成交量接近或超過未平倉量，可能有大量新倉或換倉"
+                        elif option_volume_ratio >= 0.5:
+                            result_dict['option_volume_note'] = "期權成交活躍度偏高"
+                        else:
+                            result_dict['option_volume_note'] = "✓ 期權成交活躍度正常"
+                    elif total_volume > 0:
+                        result_dict['option_volume_note'] = "缺少期權未平倉量，無法判斷活躍度"
+                    else:
+                        result_dict['option_volume_note'] = "期權成交量/未平倉量數據不可用"
+
+                    # 向後兼容保留舊欄位，但明確只代表股票量比
+                    if stock_volume_ratio is not None:
+                        result_dict['volume_vs_avg'] = round(stock_volume_ratio, 2)
+                        result_dict['volume_note'] = result_dict.get('stock_volume_note')
                     
                     self.analysis_results['module13_position_analysis'] = result_dict
                     logger.info("✓ 模塊13完成: 倉位分析（含所有權結構）")
@@ -1951,8 +2816,14 @@ class OptionsAnalysisSystem:
                                 )
                                 
                                 # 更新 Module 1 結果
-                                self.analysis_results['module1_support_resistance_multi'] = sr_results_multi_atm
-                                self.analysis_results['module1_support_resistance'] = sr_result_single_atm.to_dict()
+                                self.analysis_results['module1_support_resistance_multi'] = self._attach_day_count_context(
+                                    sr_results_multi_atm,
+                                    analysis_data,
+                                )
+                                self.analysis_results['module1_support_resistance'] = self._attach_day_count_context(
+                                    sr_result_single_atm.to_dict(),
+                                    analysis_data,
+                                )
                                 
                                 # 添加 IV 來源標記
                                 self.analysis_results['module1_support_resistance']['iv_source'] = 'ATM IV (Module 17)'
@@ -1991,6 +2862,66 @@ class OptionsAnalysisSystem:
                     self.analysis_results['module16_greeks']['iv_used'] = round(volatility_estimate, 6)
                     self.analysis_results['module16_greeks']['iv_used_pct'] = round(volatility_estimate * 100, 2)
             
+            module16_greeks = self.analysis_results.get('module16_greeks', {})
+            module17_iv = self.analysis_results.get('module17_implied_volatility', {})
+            if isinstance(atm_call, dict):
+                self._merge_option_contract_metrics(
+                    atm_call,
+                    module16_greeks.get('call'),
+                    module17_iv.get('call'),
+                )
+            if isinstance(atm_put, dict):
+                self._merge_option_contract_metrics(
+                    atm_put,
+                    module16_greeks.get('put'),
+                    module17_iv.get('put'),
+                )
+
+            analysis_data['expiration_date'] = self._normalize_expiration_text(
+                analysis_data.get('expiration_date')
+            )
+            if volatility_estimate:
+                analysis_data['implied_volatility'] = volatility_estimate * 100
+
+            if isinstance(self.analysis_results.get('module14_monitoring_posts'), dict):
+                try:
+                    refreshed_vix = analysis_data.get('vix')
+                    if refreshed_vix is None:
+                        refreshed_vix = 20.0
+
+                    refreshed_atr = analysis_data.get('atr')
+                    if not refreshed_atr or refreshed_atr <= 0:
+                        stock_high = analysis_data.get('stock_high')
+                        stock_low = analysis_data.get('stock_low')
+                        if stock_high is not None and stock_low is not None:
+                            refreshed_atr = max(0.0, float(stock_high) - float(stock_low))
+                        else:
+                            refreshed_atr = current_price * 0.02
+
+                    refreshed_delta = atm_call.get('delta') if isinstance(atm_call, dict) else None
+                    if refreshed_delta is None:
+                        refreshed_delta = call_delta if call_delta is not None else 0.5
+
+                    monitoring_result = MonitoringPostsCalculator().calculate(
+                        stock_price=current_price,
+                        option_premium=call_last_price,
+                        iv=analysis_data.get('implied_volatility'),
+                        delta=refreshed_delta,
+                        open_interest=call_open_interest,
+                        volume=call_volume,
+                        bid_ask_spread=bid_ask_spread,
+                        atr=refreshed_atr,
+                        vix=refreshed_vix,
+                        dividend_date=analysis_data.get('ex_dividend_date', ''),
+                        earnings_date=analysis_data.get('next_earnings_date', ''),
+                        expiration_date=analysis_data.get('expiration_date', ''),
+                        calculation_date=analysis_date_str,
+                    )
+                    self.analysis_results['module14_monitoring_posts'] = monitoring_result.to_dict()
+                    logger.info("  Module 14 refreshed with Module 16/17 Delta/IV")
+                except Exception as exc:
+                    logger.warning("  Module 14 refresh failed: %s", exc)
+
             # 模塊18: 歷史波動率計算 + IV Rank/Percentile（增強版）
             try:
                 # 嘗試獲取歷史價格數據
@@ -2000,7 +2931,7 @@ class OptionsAnalysisSystem:
                     
                     # 計算多個窗口期的歷史波動率
                     hv_results = hv_calc.calculate_multiple_windows(
-                        historical_data['Close'],
+                        historical_data,
                         windows=[10, 20, 30]
                     )
                     
@@ -2081,7 +3012,10 @@ class OptionsAnalysisSystem:
                                                         days_to_expiration=int(days),
                                                         confidence_levels=['68%', '80%', '90%', '95%', '99%']
                                                     )
-                                                    self.analysis_results['module1_support_resistance_multi'] = sr_results_multi
+                                                    self.analysis_results['module1_support_resistance_multi'] = self._attach_day_count_context(
+                                                        sr_results_multi,
+                                                        analysis_data,
+                                                    )
                                                     
                                                     # 單一信心度 (90%)
                                                     is_cal = not getattr(self.fetcher, 'trading_days_calc', None)
@@ -2092,7 +3026,10 @@ class OptionsAnalysisSystem:
                                                         z_score=1.645,
                                                         is_calendar_days=is_cal
                                                     )
-                                                    self.analysis_results['module1_support_resistance'] = sr_result_single.to_dict()
+                                                    self.analysis_results['module1_support_resistance'] = self._attach_day_count_context(
+                                                        sr_result_single.to_dict(),
+                                                        analysis_data,
+                                                    )
                                                     logger.info("  ✓ Module 1 重跑完成 (使用更新後的 IV)")
                                                 except Exception as re_err:
                                                     logger.warning(f"  ! Module 1 重跑失敗: {re_err}")
@@ -2298,12 +3235,11 @@ class OptionsAnalysisSystem:
                     market_parity = parity_data.get('market_prices', {})
                     
                     # Task 3.1.1: 檢測套利機會
-                    if market_parity.get('arbitrage_opportunity', False):
-                        logger.info("\n→ US-3: 檢測到 Put-Call Parity 失效，觸發合成正股分析...")
-                        logger.info(f"  偏離: ${market_parity.get('deviation', 0):.4f}")
-                        logger.info(f"  理論利潤: ${market_parity.get('theoretical_profit', 0):.4f}")
-                        
-                        # Task 3.1.2-3.1.3: 自動觸發 Module 11
+                    if isinstance(market_parity, dict) and market_parity:
+                        logger.info("\n→ US-3: 使用 Module 19 的 parity 結果對齊 Module 11 顯示...")
+                        logger.info(f"  Parity deviation: ${market_parity.get('deviation', 0):.4f}")
+                        logger.info(f"  Theoretical profit: ${market_parity.get('theoretical_profit', 0):.4f}")
+
                         synthetic_result = self._run_module11_with_parity_context(
                             parity_result=market_parity,
                             stock_price=current_price,
@@ -2314,27 +3250,31 @@ class OptionsAnalysisSystem:
                             time_to_expiration=time_to_expiration_years,
                             dividend_yield=dividend_yield
                         )
-                        
-                        # Task 3.1.4: 合併結果並添加標識
+
                         if synthetic_result:
-                            # Task 3.2: 生成套利策略
-                            arbitrage_strategy = self._generate_arbitrage_strategy(
-                                parity_result=market_parity,
-                                synthetic_result=synthetic_result,
-                                stock_price=current_price,
-                                strike_price=strike_price
+                            arbitrage_strategy = (
+                                self._generate_arbitrage_strategy(
+                                    parity_result=market_parity,
+                                    synthetic_result=synthetic_result,
+                                    stock_price=current_price,
+                                    strike_price=strike_price
+                                )
+                                if market_parity.get('arbitrage_opportunity', False)
+                                else {}
                             )
-                            
-                            self.analysis_results['module11_synthetic'] = {
+
+                            parity_aligned_result = {
                                 **synthetic_result,
                                 'triggered_by_parity': True,
                                 'parity_deviation': market_parity.get('deviation'),
-                                'arbitrage_strategy': arbitrage_strategy
+                                'arbitrage_strategy': arbitrage_strategy,
                             }
-                            
-                            logger.info("* US-3: Module 11 & 19 綁定完成")
-                            logger.info(f"  策略類型: {arbitrage_strategy.get('strategy_type')}")
-                            logger.info(f"  理論利潤: ${arbitrage_strategy.get('theoretical_profit', 0):.4f}")
+                            self.analysis_results['module11_synthetic'] = parity_aligned_result
+                            self.analysis_results['module11_synthetic_stock'] = copy.deepcopy(parity_aligned_result)
+
+                            logger.info("* US-3: Module 11 aligned to Module 19")
+                            logger.info(f"  Arbitrage flag: {market_parity.get('arbitrage_opportunity', False)}")
+                            logger.info(f"  Theoretical profit: ${market_parity.get('theoretical_profit', 0):.4f}")
             except Exception as exc:
                 logger.warning(f"! US-3: Module 11 & 19 綁定失敗: {exc}")
             
@@ -2727,7 +3667,8 @@ class OptionsAnalysisSystem:
                 try:
                     # 獲取期權鏈數據
                     option_chain_raw = analysis_data.get('option_chain', {})
-                    iv_rank_value = self.analysis_results.get('module18_historical_volatility', {}).get('iv_rank', 50.0)
+                    volatility_context = self._get_strategy_volatility_context()
+                    iv_rank_value = volatility_context.get('iv_rank')
                     
                     # 轉換 DataFrame 為 list of dicts（Module 22 期望的格式）
                     option_chain_converted = {'calls': [], 'puts': []}
@@ -2766,6 +3707,12 @@ class OptionsAnalysisSystem:
                         # 分析四種策略的最佳行使價
                         strategies = ['long_call', 'long_put', 'short_call', 'short_put']
                         optimal_results = {}
+                        is_index_underlying = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
+                        option_underlying_type = 'index' if is_index_underlying else 'equity'
+                        option_style = 'european' if is_index_underlying else 'american'
+                        valuation_date = analysis_data.get('analysis_date') or analysis_date_str
+                        ex_dividend_date = analysis_data.get('ex_dividend_date')
+                        earnings_date = analysis_data.get('next_earnings_date')
                         
                         # Task 14.1: 獲取 Module 1 支持阻力位數據用於 Long/Short 策略增強
                         sr_data = self.analysis_results.get('module1_support_resistance', {})
@@ -2790,7 +3737,12 @@ class OptionsAnalysisSystem:
                                 enable_max_profit_analysis=True,  # Enable Long/Short strategy enhancement
                                 risk_free_rate=risk_free_rate,
                                 dividend_yield=dividend_yield,
-                                discrete_dividends=discrete_dividends
+                                discrete_dividends=discrete_dividends,
+                                option_style=option_style,
+                                underlying_type=option_underlying_type,
+                                ex_dividend_date=ex_dividend_date,
+                                valuation_date=valuation_date,
+                                earnings_date=earnings_date,
                             )
                             
                             # 整合 Module 23 IV 環境信息
@@ -2821,6 +3773,13 @@ class OptionsAnalysisSystem:
                                     logger.info(f"  {strategy}: 最佳行使價 ${result['best_strike']:.2f}, 評分 {composite_score:.1f}, 安全概率 {safe_prob*100:.0f}%, 年化 {annualized:.0f}%")
                         
                         self.analysis_results['module22_optimal_strike'] = optimal_results
+                        self._sync_canonical_context_dependents(
+                            option_chain=option_chain_converted,
+                            analysis_data=analysis_data,
+                            current_price=current_price,
+                            analysis_date_str=analysis_date_str,
+                            default_num_contracts=default_num_contracts,
+                        )
                         logger.info("* 模塊22完成: 最佳行使價分析")
                         logger.info(f"  IV環境整合: {iv_environment}")
                     else:
@@ -2829,12 +3788,14 @@ class OptionsAnalysisSystem:
                             'status': 'skipped',
                             'reason': '期權鏈數據不足'
                         }
+                        self.analysis_results['canonical_option_context'] = {}
                 except Exception as exc:
                     logger.warning(f"! 模塊22執行失敗: {exc}")
                     self.analysis_results['module22_optimal_strike'] = {
                         'status': 'error',
                         'reason': str(exc)
                     }
+                    self.analysis_results['canonical_option_context'] = {}
             
             # ========== Module 32: 高級組合策略 (Complex Strategies) ==========
             # Phase 3 Item: 位於 Module 22 之後，利用 IV 和預處理過的數據
@@ -2847,7 +3808,140 @@ class OptionsAnalysisSystem:
                 # 準備 DataFrames (從 option_chain_converted 重建)
                 calls_df_complex = None
                 puts_df_complex = None
-                
+
+                try:
+                    pipeline_diagnostics = OptionPipelineDiagnostics()
+                    option_chain_raw = analysis_data.get('option_chain', {})
+                    option_chain_converted = pipeline_diagnostics.normalize_option_chain(option_chain_raw)
+                    coverage_audit = pipeline_diagnostics.assess_chain_completeness(
+                        option_chain=option_chain_raw,
+                        current_price=current_price,
+                        session_type=_current_session,
+                        nearby_count=6,
+                    )
+
+                    module22_overlay = self.analysis_results.get('module22_optimal_strike', {}) or {}
+                    if not isinstance(module22_overlay, dict):
+                        module22_overlay = {}
+                    module22_overlay['session_type'] = _current_session
+                    module22_overlay['execution_mode'] = coverage_audit.get('execution_mode', 'unavailable')
+                    module22_overlay['coverage_audit'] = coverage_audit
+
+                    try:
+                        strike_surface_analyzer = StrikeSurfaceAnalyzer()
+                        current_surface_report = self._build_surface_report_payload(
+                            ticker=ticker,
+                            analysis_data=analysis_data,
+                            option_chain_converted=option_chain_converted,
+                        )
+                        previous_surface_report = self._resolve_previous_surface_report(
+                            ticker=ticker,
+                            expiration=analysis_data.get('expiration_date'),
+                        )
+                        self.analysis_results['strike_surface_diagnostics'] = strike_surface_analyzer.analyze_report(
+                            current_report=current_surface_report,
+                            previous_report=previous_surface_report,
+                            nearby_strikes=2,
+                            top_oi=3,
+                        )
+                    except Exception as exc:
+                        logger.warning(f"! Strike surface diagnostics failed: {exc}")
+                        self.analysis_results['strike_surface_diagnostics'] = {
+                            'status': 'error',
+                            'reason': str(exc),
+                        }
+
+                    needs_rerun = (
+                        _current_session in ('overnight', 'premarket')
+                        or module22_overlay.get('status') in ('skipped', 'error')
+                    )
+
+                    if not option_chain_converted['calls'] and not option_chain_converted['puts']:
+                        module22_overlay['status'] = 'skipped'
+                        module22_overlay['reason'] = 'Option chain is empty'
+                    elif coverage_audit.get('execution_mode') in ('unavailable', 'quote_only'):
+                        module22_overlay['status'] = 'skipped'
+                        module22_overlay['reason'] = '; '.join(coverage_audit.get('reasons') or []) or (
+                            'Quote coverage is insufficient for executable strike ranking'
+                        )
+                    elif needs_rerun:
+                        volatility_context = self._get_strategy_volatility_context()
+                        iv_rank_value = volatility_context.get('iv_rank')
+                        optimal_strike_calc = OptimalStrikeCalculator()
+                        strategies = ['long_call', 'long_put', 'short_call', 'short_put']
+                        optimal_results = {}
+                        is_index_underlying = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
+                        option_underlying_type = 'index' if is_index_underlying else 'equity'
+                        option_style = 'european' if is_index_underlying else 'american'
+                        valuation_date = analysis_data.get('analysis_date') or analysis_date_str
+                        ex_dividend_date = analysis_data.get('ex_dividend_date')
+                        earnings_date = analysis_data.get('next_earnings_date')
+                        sr_data = self.analysis_results.get('module1_support_resistance', {})
+                        support_resistance_data = None
+                        if sr_data:
+                            support_resistance_data = {
+                                'support_level': sr_data.get('support_level'),
+                                'resistance_level': sr_data.get('resistance_level'),
+                            }
+
+                        for strategy in strategies:
+                            result = optimal_strike_calc.analyze_strikes(
+                                ticker=ticker,
+                                current_price=current_price,
+                                option_chain=option_chain_converted,
+                                strategy_type=strategy,
+                                days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                                iv_rank=iv_rank_value,
+                                support_resistance_data=support_resistance_data,
+                                enable_max_profit_analysis=True,
+                                risk_free_rate=risk_free_rate,
+                                dividend_yield=dividend_yield,
+                                discrete_dividends=discrete_dividends,
+                                option_style=option_style,
+                                underlying_type=option_underlying_type,
+                                ex_dividend_date=ex_dividend_date,
+                                valuation_date=valuation_date,
+                                earnings_date=earnings_date,
+                            )
+                            result['iv_environment'] = iv_environment
+                            result['iv_trading_suggestion'] = iv_trading_suggestion
+                            optimal_results[strategy] = result
+
+                        module22_overlay.update(optimal_results)
+                        has_ranked_recommendations = any(
+                            (optimal_results.get(strategy, {}).get('top_recommendations') or [])
+                            for strategy in strategies
+                        )
+                        has_analyzed_strikes = any(
+                            (optimal_results.get(strategy, {}).get('total_analyzed') or 0) > 0
+                            for strategy in strategies
+                        )
+                        if has_ranked_recommendations or has_analyzed_strikes:
+                            module22_overlay['status'] = 'success'
+                            module22_overlay.pop('reason', None)
+                        else:
+                            module22_overlay['status'] = 'skipped'
+                            module22_overlay['reason'] = (
+                                'Module 22 produced no provisional strikes after frozen-session rerun'
+                            )
+                        logger.info(
+                            "Module 22 overlay recomputed strike ranking in %s mode",
+                            module22_overlay.get('execution_mode'),
+                        )
+
+                    module22_overlay['ranking_stability'] = pipeline_diagnostics.build_ranking_stability(module22_overlay)
+                    self.analysis_results['module22_optimal_strike'] = module22_overlay
+                    self._sync_canonical_context_dependents(
+                        option_chain=option_chain_converted,
+                        analysis_data=analysis_data,
+                        current_price=current_price,
+                        analysis_date_str=analysis_date_str,
+                        default_num_contracts=default_num_contracts,
+                    )
+
+                except Exception as exc:
+                    logger.warning(f"! Module 22 coverage overlay failed: {exc}")
+
                 if option_chain_converted.get('calls'):
                     calls_df_complex = pd.DataFrame(option_chain_converted['calls'])
                 if option_chain_converted.get('puts'):
@@ -2855,24 +3949,55 @@ class OptionsAnalysisSystem:
                     
                 if calls_df_complex is not None and not calls_df_complex.empty and \
                    puts_df_complex is not None and not puts_df_complex.empty:
+                    is_index_underlying = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
+                    option_underlying_type = 'index' if is_index_underlying else 'equity'
+                    option_style = 'european' if is_index_underlying else 'american'
+                    valuation_date = analysis_data.get('analysis_date') or analysis_date_str
+                    ex_dividend_date = analysis_data.get('ex_dividend_date')
                     
                     # 1. 垂直價差
                     vertical_results = complex_analyzer.analyze_vertical_spreads(
-                        calls_df_complex, puts_df_complex, current_price
+                        calls_df_complex, puts_df_complex, current_price,
+                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                        risk_free_rate=risk_free_rate,
+                        dividend_yield=dividend_yield,
+                        option_style=option_style,
+                        underlying_type=option_underlying_type,
+                        ex_dividend_date=ex_dividend_date,
+                        valuation_date=valuation_date,
                     )
                     
                     # 2. 鐵兀鷹
                     condor_results = complex_analyzer.analyze_iron_condor(
-                        calls_df_complex, puts_df_complex, current_price
+                        calls_df_complex, puts_df_complex, current_price,
+                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                        risk_free_rate=risk_free_rate,
+                        dividend_yield=dividend_yield,
+                        option_style=option_style,
+                        underlying_type=option_underlying_type,
+                        ex_dividend_date=ex_dividend_date,
+                        valuation_date=valuation_date,
                     )
                     
                     # 3. 跨式/寬跨式
                     straddle_results = complex_analyzer.analyze_straddle_strangle(
-                        calls_df_complex, puts_df_complex, current_price
+                        calls_df_complex, puts_df_complex, current_price,
+                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                        risk_free_rate=risk_free_rate,
+                        dividend_yield=dividend_yield,
+                        option_style=option_style,
+                        underlying_type=option_underlying_type,
+                        ex_dividend_date=ex_dividend_date,
+                        valuation_date=valuation_date,
                     )
                     
                     self.analysis_results['module32_complex_strategies'] = {
+                        'status': 'success',
                         'vertical': {
+                            'bull_put': [s.to_dict() for s in vertical_results.get('bull_put', [])],
+                            'bear_call': [s.to_dict() for s in vertical_results.get('bear_call', [])]
+                        },
+                        'vertical_spreads': {
                             'bull_put': [s.to_dict() for s in vertical_results.get('bull_put', [])],
                             'bear_call': [s.to_dict() for s in vertical_results.get('bear_call', [])]
                         },
@@ -2882,6 +4007,12 @@ class OptionsAnalysisSystem:
                             'strangle': [s.to_dict() for s in straddle_results.get('strangle', [])]
                         }
                     }
+                    self.analysis_results['quote_based_payoff'] = pipeline_diagnostics.build_quote_based_payoffs(
+                        option_chain=option_chain_converted,
+                        current_price=current_price,
+                        module22_results=self.analysis_results.get('module22_optimal_strike', {}),
+                        vertical_results=vertical_results,
+                    )
                     
                     logger.info(f"* 模塊32完成: 高級組合策略")
                     logger.info(f"  Bull Put: {len(vertical_results.get('bull_put', []))} | Bear Call: {len(vertical_results.get('bear_call', []))}")
@@ -2891,12 +4022,27 @@ class OptionsAnalysisSystem:
                 else:
                     logger.warning("! 模塊32跳過: 數據不足 (DataFrame 為空)")
                     self.analysis_results['module32_complex_strategies'] = {'status': 'skipped', 'reason': 'Data unavailable'}
+                    self.analysis_results['quote_based_payoff'] = pipeline_diagnostics.build_quote_based_payoffs(
+                        option_chain=option_chain_converted,
+                        current_price=current_price,
+                        module22_results=self.analysis_results.get('module22_optimal_strike', {}),
+                        vertical_results={},
+                    )
                     
             except Exception as exc:
                 logger.warning(f"! 模塊32執行失敗: {exc}")
                 import traceback
                 traceback.print_exc()
                 self.analysis_results['module32_complex_strategies'] = {'status': 'error', 'reason': str(exc)}
+                try:
+                    self.analysis_results['quote_based_payoff'] = pipeline_diagnostics.build_quote_based_payoffs(
+                        option_chain=option_chain_converted,
+                        current_price=current_price,
+                        module22_results=self.analysis_results.get('module22_optimal_strike', {}),
+                        vertical_results={},
+                    )
+                except Exception:
+                    self.analysis_results['quote_based_payoff'] = {'status': 'error', 'reason': str(exc)}
 
             # ========== 模塊24: 技術方向分析 ==========
             report_progress(25, "分析技術方向...", "Module 24: 技術方向")
@@ -2999,10 +4145,13 @@ class OptionsAnalysisSystem:
                 # 優先使用用戶指定的行使價，否則使用 ATM
                 target_strike = strike if strike and strike > 0 else atm_strike
                 
-                target_call = None
-                target_put = None
+                contract_contexts = self.analysis_results.get('canonical_option_context', {}) or {}
+                call_context = copy.deepcopy((contract_contexts.get('long_call') or {}))
+                put_context = copy.deepcopy((contract_contexts.get('long_put') or {}))
+                target_call = copy.deepcopy(call_context.get('contract')) if call_context else None
+                target_put = copy.deepcopy(put_context.get('contract')) if put_context else None
                 
-                if option_chain and 'calls' in option_chain and 'puts' in option_chain:
+                if (not target_call or not target_put) and option_chain and 'calls' in option_chain and 'puts' in option_chain:
                     calls_df = option_chain['calls']
                     puts_df = option_chain['puts']
                     
@@ -3024,21 +4173,64 @@ class OptionsAnalysisSystem:
                                   (" (用戶指定)" if strike and strike > 0 else " (ATM)"))
                 
                 if target_call and target_put:
-                    # 獲取權利金（優先使用 lastPrice，否則用 mid price）
-                    call_premium = target_call.get('lastPrice') or target_call.get('last') or \
-                                   ((target_call.get('bid', 0) + target_call.get('ask', 0)) / 2)
-                    put_premium = target_put.get('lastPrice') or target_put.get('last') or \
-                                  ((target_put.get('bid', 0) + target_put.get('ask', 0)) / 2)
+                    self._merge_option_contract_metrics(
+                        target_call,
+                        self.analysis_results.get('module16_greeks', {}).get('call'),
+                        self.analysis_results.get('module17_implied_volatility', {}).get('call'),
+                    )
+                    self._merge_option_contract_metrics(
+                        target_put,
+                        self.analysis_results.get('module16_greeks', {}).get('put'),
+                        self.analysis_results.get('module17_implied_volatility', {}).get('put'),
+                    )
+
+                    call_premium = self._safe_float(call_context.get('premium_per_share'))
+                    call_premium_basis = call_context.get('premium_basis')
+                    if call_premium is None or call_premium <= 0:
+                        call_premium, call_premium_basis = self._resolve_entry_quote_from_contract(
+                            target_call,
+                            entry_side='buy',
+                        )
+
+                    put_premium = self._safe_float(put_context.get('premium_per_share'))
+                    put_premium_basis = put_context.get('premium_basis')
+                    if put_premium is None or put_premium <= 0:
+                        put_premium, put_premium_basis = self._resolve_entry_quote_from_contract(
+                            target_put,
+                            entry_side='buy',
+                        )
                     
                     # 獲取 Greeks
-                    call_delta = target_call.get('delta', 0.5)
-                    put_delta = target_put.get('delta', -0.5)
-                    call_theta = target_call.get('theta', 0)
-                    put_theta = target_put.get('theta', 0)
+                    call_delta = self._safe_float(target_call.get('delta'))
+                    if call_delta is None:
+                        call_delta = 0.5
+                    put_delta = self._safe_float(target_put.get('delta'))
+                    if put_delta is None:
+                        put_delta = -0.5
+                    call_theta = self._safe_float(target_call.get('theta'))
+                    if call_theta is None:
+                        call_theta = 0.0
+                    put_theta = self._safe_float(target_put.get('theta'))
+                    if put_theta is None:
+                        put_theta = 0.0
                     
                     # 獲取 IV (轉換為小數格式)
-                    iv = analysis_data.get('implied_volatility', 30)
+                    iv = (
+                        self._safe_float(target_call.get('impliedVolatility', target_call.get('implied_volatility')))
+                        or self._safe_float(target_put.get('impliedVolatility', target_put.get('implied_volatility')))
+                        or analysis_data.get('implied_volatility')
+                        or (volatility_estimate * 100 if volatility_estimate else 30)
+                    )
                     iv_decimal = iv / 100.0  # 轉換: 28.0% → 0.28
+                    direction_bias = None
+                    direction_confidence = None
+                    if technical_direction:
+                        direction_bias = getattr(technical_direction, 'combined_direction', None)
+                        direction_confidence = getattr(technical_direction, 'confidence', None)
+                    elif self.analysis_results.get('module24_technical_direction'):
+                        direction_data = self.analysis_results.get('module24_technical_direction', {})
+                        direction_bias = direction_data.get('combined_direction')
+                        direction_confidence = direction_data.get('confidence')
                     
                     # 分析 Long Call 和 Long Put
                     module26_result = long_analyzer.analyze_both(
@@ -3048,12 +4240,43 @@ class OptionsAnalysisSystem:
                         put_strike=target_put.get('strike', target_strike),
                         put_premium=put_premium if put_premium else 1.0,
                         days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
-                        call_delta=call_delta if call_delta else 0.5,
-                        put_delta=put_delta if put_delta else -0.5,
-                        call_theta=call_theta if call_theta else 0,
-                        put_theta=put_theta if put_theta else 0,
-                        iv=iv_decimal  # 使用小數格式
+                        call_delta=call_delta if call_delta is not None else 0.5,
+                        put_delta=put_delta if put_delta is not None else -0.5,
+                        call_theta=call_theta if call_theta is not None else 0,
+                        put_theta=put_theta if put_theta is not None else 0,
+                        iv=iv_decimal,  # 使用小數格式
+                        direction_bias=direction_bias,
+                        direction_confidence=direction_confidence
                     )
+
+                    module26_result.setdefault('contract_context', {})
+                    module26_result['contract_context']['long_call'] = {
+                        **copy.deepcopy(call_context),
+                        'premium_per_share': call_premium,
+                        'premium_basis': call_premium_basis,
+                    }
+                    module26_result['contract_context']['long_put'] = {
+                        **copy.deepcopy(put_context),
+                        'premium_per_share': put_premium,
+                        'premium_basis': put_premium_basis,
+                    }
+
+                    for strategy_key, context, premium_basis in (
+                        ('long_call', call_context, call_premium_basis),
+                        ('long_put', put_context, put_premium_basis),
+                    ):
+                        strategy_result = module26_result.get(strategy_key) or {}
+                        input_payload = strategy_result.get('input') or {}
+                        input_payload['selection_source'] = context.get('selection_source')
+                        input_payload['premium_basis'] = premium_basis
+                        input_payload['contract_expiration'] = context.get('expiration')
+                        input_payload['contract_open_interest'] = context.get('open_interest')
+                        input_payload['contract_volume'] = context.get('volume')
+                        input_payload['contract_bid'] = context.get('bid')
+                        input_payload['contract_ask'] = context.get('ask')
+                        input_payload['contract_last_price'] = context.get('last_price')
+                        input_payload['contract_mark_price'] = context.get('mark_price')
+                        strategy_result['input'] = input_payload
                     
                     self.analysis_results['module26_long_option_analysis'] = module26_result
                     
@@ -3123,7 +4346,8 @@ class OptionsAnalysisSystem:
                 
                 # 按天數排序
                 valid_expirations.sort(key=lambda x: x[1])
-                logger.info(f"  過濾後 ≤{max_days} 天的到期日: {len(valid_expirations)} 個")
+                market_expirations_within_90_days = len(valid_expirations)
+                logger.info(f"  過濾後 ≤{max_days} 天的到期日: {market_expirations_within_90_days} 個")
                 
                 # 如果用戶選擇了特定到期日，優先使用
                 if user_selected and len(user_selected) > 0:
@@ -3133,10 +4357,13 @@ class OptionsAnalysisSystem:
                     if user_valid:
                         valid_expirations = user_valid
                         logger.info(f"  使用用戶選擇的 {len(valid_expirations)} 個到期日")
+
+                expirations_selected_for_analysis = len(valid_expirations)
                 
                 if valid_expirations:
                     # 收集每個到期日的期權數據
                     expiration_data = []
+                    contract_contexts = self.analysis_results.get('canonical_option_context', {}) or {}
                     
                     # 首先檢查是否已有當前到期日的數據（避免重複請求）
                     current_exp = analysis_data.get('expiration_date')
@@ -3148,8 +4375,12 @@ class OptionsAnalysisSystem:
                                 expiration_data.append({
                                     'expiration': current_exp,
                                     'days': current_days,
-                                    'atm_call': atm_call,
-                                    'atm_put': atm_put
+                                    'trading_days': current_days,
+                                    'calendar_days': current_days,
+                                    'calls': copy.deepcopy(option_chain_converted.get('calls', [])),
+                                    'puts': copy.deepcopy(option_chain_converted.get('puts', [])),
+                                    'atm_call': copy.deepcopy(atm_call),
+                                    'atm_put': copy.deepcopy(atm_put),
                                 })
                                 logger.info(f"    ✓ {current_exp} ({current_days}天): 使用已有數據")
                     
@@ -3173,7 +4404,12 @@ class OptionsAnalysisSystem:
                             time_module.sleep(1.5)
                             
                             # 獲取該到期日的期權鏈
-                            exp_chain = self.fetcher.get_option_chain(ticker, exp_str)
+                            exp_chain = self.fetcher.get_option_chain(
+                                ticker,
+                                exp_str,
+                                allow_fallback_to_secondary=False,
+                                current_price=current_price,
+                            )
                             if not exp_chain:
                                 continue
                             
@@ -3197,8 +4433,12 @@ class OptionsAnalysisSystem:
                             exp_data = {
                                 'expiration': exp_str,
                                 'days': days_diff,
+                                'trading_days': days_diff,
+                                'calendar_days': days_diff,
+                                'calls': calls_df.to_dict('records'),
+                                'puts': puts_df.to_dict('records'),
                                 'atm_call': atm_call_row.to_dict(),
-                                'atm_put': atm_put_row.to_dict()
+                                'atm_put': atm_put_row.to_dict(),
                             }
                             expiration_data.append(exp_data)
                             additional_count += 1
@@ -3222,12 +4462,41 @@ class OptionsAnalysisSystem:
                         strategy_types = ['long_call', 'long_put', 'short_call', 'short_put']
                         all_strategy_results = {}
                         
+                        volatility_context = self._get_strategy_volatility_context()
+                        module18 = self.analysis_results.get('module18_historical_volatility', {}) or {}
+                        hv_results = module18.get('hv_results', {}) or {}
+                        hv30 = hv_results.get(30) or hv_results.get('30') or {}
+                        if isinstance(hv30, dict):
+                            hv30_value = self._safe_float(hv30.get('historical_volatility'))
+                            hv30_percent = self._safe_float(hv30.get('historical_volatility_percent'))
+                            if hv30_value is not None:
+                                volatility_context['historical_volatility'] = hv30_value
+                            if hv30_percent is not None:
+                                volatility_context['historical_volatility_percent'] = hv30_percent
+
                         for strategy in strategy_types:
+                            preferred_strike = self._safe_float(
+                                (contract_contexts.get(strategy) or {}).get('strike')
+                            )
+                            strategy_expiration_data = [
+                                self._build_strategy_expiration_entry(
+                                    expiration_payload=exp_payload,
+                                    strategy_key=strategy,
+                                    preferred_strike=preferred_strike,
+                                    current_price=current_price,
+                                )
+                                for exp_payload in expiration_data
+                            ]
+                            strategy_expiration_data = [
+                                exp_payload for exp_payload in strategy_expiration_data
+                                if isinstance(exp_payload, dict)
+                            ]
                             result = multi_expiry_analyzer.analyze_expirations(
                                 ticker=ticker,
                                 current_price=current_price,
-                                expiration_data=expiration_data,
-                                strategy_type=strategy
+                                expiration_data=strategy_expiration_data,
+                                strategy_type=strategy,
+                                volatility_context=volatility_context,
                             )
                             all_strategy_results[strategy] = result
                             
@@ -3243,7 +4512,9 @@ class OptionsAnalysisSystem:
                             'current_price': current_price,
                             'analysis_date': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                             'total_expirations_available': len(all_expirations),
-                            'expirations_within_90_days': len(valid_expirations),
+                            'expirations_within_90_days': market_expirations_within_90_days,
+                            'expirations_within_90_days_market': market_expirations_within_90_days,
+                            'expirations_selected_for_analysis': expirations_selected_for_analysis,
                             'expirations_analyzed': len(expiration_data),
                             'strategies_analyzed': strategy_types,
                             'strategy_results': all_strategy_results,
@@ -3283,27 +4554,40 @@ class OptionsAnalysisSystem:
                 
                 position_calc = PositionCalculator(total_capital=total_capital, currency=currency)
                 
-                # 獲取 ATM 期權權利金
-                atm_premium = None
-                if atm_call:
-                    atm_premium = (
-                        atm_call.get('lastPrice')
-                        or atm_call.get('last')
-                        or atm_call.get('markPrice')
-                        or atm_call.get('mark_price')
-                        or ((atm_call.get('bid', 0) + atm_call.get('ask', 0)) / 2)
+                position_context = (
+                    self.analysis_results.get('canonical_option_context', {}) or {}
+                ).get('long_call') or {}
+                position_premium = self._safe_float(position_context.get('premium_per_share'))
+                if position_premium is None or position_premium <= 0:
+                    position_premium, premium_basis = self._resolve_entry_quote_from_contract(
+                        atm_call,
+                        entry_side='buy',
                     )
-                
-                if atm_premium and atm_premium > 0:
+                    position_context = {
+                        'strategy_key': 'long_call',
+                        'strike': self._safe_float((atm_call or {}).get('strike')),
+                        'premium_basis': premium_basis,
+                        'selection_source': 'atm_fallback',
+                    }
+
+                if position_premium and position_premium > 0:
                     # 計算倉位
                     position_result = position_calc.calculate_position(
-                        option_premium=atm_premium,
+                        option_premium=position_premium,
                         risk_level='moderate',
                         strategy_type='long'
                     )
                     
                     # 添加資金概況
                     position_result['capital_summary'] = position_calc.get_position_summary()
+                    position_result['contract_context'] = {
+                        'strategy_key': position_context.get('strategy_key', 'long_call'),
+                        'strike': position_context.get('strike'),
+                        'premium_basis': position_context.get('premium_basis'),
+                        'selection_source': position_context.get('selection_source'),
+                        'open_interest': position_context.get('open_interest'),
+                        'volume': position_context.get('volume'),
+                    }
                     
                     self.analysis_results['module28_position_calculator'] = position_result
                     
@@ -3398,24 +4682,49 @@ class OptionsAnalysisSystem:
                             result_dict = adv_result
                         
                         self.analysis_results['module31_advanced_metrics'] = {
-                            'status': 'success',
-                            'put_call_ratio': {
-                                'oi_ratio': result_dict.get('pcr_oi', 0),
-                                'volume_ratio': result_dict.get('pcr_volume', 0),
-                                'sentiment': 'Bearish' if result_dict.get('pcr_oi', 0) > 1 else 'Bullish' if result_dict.get('pcr_oi', 0) < 0.7 else 'Neutral'
-                            },
+                            'status': result_dict.get('status', 'success'),
+                            'warnings': result_dict.get('warnings', []),
+                            'session_type': (self.analysis_results.get('module22_optimal_strike', {}) or {}).get('session_type'),
+                            'execution_mode': (self.analysis_results.get('module22_optimal_strike', {}) or {}).get('execution_mode'),
+                            'option_chain_session_type': analysis_data.get('option_chain_session_type'),
+                            'put_call_ratio': self._build_module31_put_call_ratio_payload(result_dict),
                             'max_pain': {
-                                'max_pain_strike': result_dict.get('max_pain', 0),
-                                'total_pain': 0  # 簡化
+                                'status': result_dict.get('max_pain_status', 'available'),
+                                'reason': result_dict.get('max_pain_reason'),
+                                'max_pain_strike': result_dict.get('max_pain'),
+                                'total_pain': result_dict.get('total_pain'),
                             },
                             'gamma_exposure': {
-                                'net_gex': result_dict.get('total_gex', 0),
-                                'zero_gamma_point': None  # 需額外計算
+                                'status': result_dict.get('gex_status', 'available'),
+                                'reason': result_dict.get('gex_reason'),
+                                'net_gex': result_dict.get('total_gex'),
+                                'profile': result_dict.get('gex_profile', {}),
+                                'zero_gamma_point': None,
                             }
                         }
-                        
-                        logger.info(f"  Put/Call Ratio (OI): {result_dict.get('pcr_oi', 'N/A')}")
-                        logger.info(f"  Max Pain: ${result_dict.get('max_pain', 'N/A')}")
+                        self.analysis_results['module31_advanced_metrics']['put_call_ratio']['oi_ratio_status'] = result_dict.get(
+                            'pcr_oi_status', 'unavailable'
+                        )
+                        self.analysis_results['module31_advanced_metrics']['put_call_ratio']['oi_ratio_reason'] = result_dict.get(
+                            'pcr_oi_reason'
+                        )
+                        self.analysis_results['module31_advanced_metrics']['put_call_ratio']['volume_ratio_status'] = result_dict.get(
+                            'pcr_volume_status', 'unavailable'
+                        )
+                        self.analysis_results['module31_advanced_metrics']['put_call_ratio']['volume_ratio_reason'] = result_dict.get(
+                            'pcr_volume_reason'
+                        )
+
+                        logger.info(
+                            f"  Put/Call Ratio (OI): {result_dict.get('pcr_oi')}"
+                            if result_dict.get('pcr_oi') is not None
+                            else f"  Put/Call Ratio (OI): Unavailable ({result_dict.get('pcr_oi_reason', 'missing open interest data')})"
+                        )
+                        logger.info(
+                            f"  Max Pain: ${result_dict.get('max_pain')}"
+                            if result_dict.get('max_pain') is not None
+                            else f"  Max Pain: Unavailable ({result_dict.get('max_pain_reason', 'missing open interest data')})"
+                        )
                         logger.info("* 模塊31完成: 高級市場指標")
                     else:
                         logger.warning("! 模塊31跳過: 期權鏈數據為空")
@@ -3437,15 +4746,53 @@ class OptionsAnalysisSystem:
                     
                     if not calls_df_pd.empty and not puts_df_pd.empty:
                         complex_analyzer = ComplexStrategyAnalyzer()
+                        is_index_underlying = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
+                        option_underlying_type = 'index' if is_index_underlying else 'equity'
+                        option_style = 'european' if is_index_underlying else 'american'
+                        valuation_date = analysis_data.get('analysis_date') or analysis_date_str
+                        ex_dividend_date = analysis_data.get('ex_dividend_date')
                         
                         # 分析垂直價差
-                        vertical_spreads = complex_analyzer.analyze_vertical_spreads(calls_df_pd, puts_df_pd, current_price)
+                        vertical_spreads = complex_analyzer.analyze_vertical_spreads(
+                            calls_df_pd,
+                            puts_df_pd,
+                            current_price,
+                            days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                            risk_free_rate=risk_free_rate,
+                            dividend_yield=dividend_yield,
+                            option_style=option_style,
+                            underlying_type=option_underlying_type,
+                            ex_dividend_date=ex_dividend_date,
+                            valuation_date=valuation_date,
+                        )
                         
                         # 分析鐵兀鷹
-                        iron_condors = complex_analyzer.analyze_iron_condor(calls_df_pd, puts_df_pd, current_price)
+                        iron_condors = complex_analyzer.analyze_iron_condor(
+                            calls_df_pd,
+                            puts_df_pd,
+                            current_price,
+                            days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                            risk_free_rate=risk_free_rate,
+                            dividend_yield=dividend_yield,
+                            option_style=option_style,
+                            underlying_type=option_underlying_type,
+                            ex_dividend_date=ex_dividend_date,
+                            valuation_date=valuation_date,
+                        )
                         
                         # 分析跨式/寬跨式
-                        straddles = complex_analyzer.analyze_straddle_strangle(calls_df_pd, puts_df_pd, current_price)
+                        straddles = complex_analyzer.analyze_straddle_strangle(
+                            calls_df_pd,
+                            puts_df_pd,
+                            current_price,
+                            days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                            risk_free_rate=risk_free_rate,
+                            dividend_yield=dividend_yield,
+                            option_style=option_style,
+                            underlying_type=option_underlying_type,
+                            ex_dividend_date=ex_dividend_date,
+                            valuation_date=valuation_date,
+                        )
                         
                         self.analysis_results['module32_complex_strategies'] = {
                             'status': 'success',
@@ -3518,27 +4865,26 @@ class OptionsAnalysisSystem:
                     elif '高估' in peg_val: valuation = 'Overvalued'
                 
                 # 3. 波動率分析 - 使用真實 IV Rank 和 IV/HV 比率
-                hv_data = self.analysis_results.get('module18_historical_volatility')
-                iv_hv_ratio = 1.0
-                iv_rank_value = 50.0  # 默認中位數
-                iv_percentile_value = 50.0
-                
-                if hv_data:
-                    # 獲取 IV/HV 比率
-                    if 'iv_hv_comparison' in hv_data:
-                        iv_hv_ratio = hv_data['iv_hv_comparison'].get('ratio', 1.0)
-                    # 獲取真實 IV Rank
-                    if 'iv_rank' in hv_data:
-                        iv_rank_value = hv_data.get('iv_rank', 50.0)
-                    # 獲取 IV Percentile
-                    if 'iv_percentile' in hv_data:
-                        iv_percentile_value = hv_data.get('iv_percentile', 50.0)
-                
-                logger.info(f"  IV Rank: {iv_rank_value:.1f}%, IV/HV: {iv_hv_ratio:.2f}, 估值: {valuation}")
-                logger.info(f"  支持位: ${support:.2f}, 阻力位: ${resistance:.2f}")
-                
-                # 執行推薦
+                volatility_context = self._get_strategy_volatility_context()
+                iv_hv_ratio = volatility_context.get('iv_hv_ratio', 1.0)
+                iv_rank_value = volatility_context.get('iv_rank')
+                iv_percentile_value = volatility_context.get('iv_percentile')
+                iv_rank_display = f"{iv_rank_value:.1f}%" if iv_rank_value is not None else "N/A"
+                iv_percentile_display = (
+                    f"{iv_percentile_value:.1f}%"
+                    if iv_percentile_value is not None
+                    else "N/A"
+                )
+
+                logger.info(
+                    f"  IV Rank: {iv_rank_display}, IV Percentile: {iv_percentile_display}, "
+                    f"IV/HV: {iv_hv_ratio:.2f}, ???? {valuation}"
+                )
+                logger.info(f"  ????? ${support:.2f}, ????? ${resistance:.2f}")
+
+                # ??????
                 recommender = StrategyRecommender()
+                shareholder_context = analysis_data.get('shareholder_context', {}) or {}
                 recommendations = recommender.recommend(
                     current_price=current_price,
                     iv_rank=iv_rank_value,
@@ -3548,10 +4894,46 @@ class OptionsAnalysisSystem:
                     resistance_level=resistance,
                     trend=trend,
                     valuation=valuation,
-                    days_to_expiry=int(days_to_expiration) if days_to_expiration else 30
+                    days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                    module22_results=self.analysis_results.get('module22_optimal_strike', {}),
+                    shareholder_context=shareholder_context,
                 )
+                self.analysis_results['bullish_structure_comparator'] = recommender.compare_bullish_structures(
+                    current_price=current_price,
+                    iv_rank=iv_rank_value,
+                    iv_percentile=iv_percentile_value,
+                    iv_hv_ratio=iv_hv_ratio,
+                    support_level=support,
+                    resistance_level=resistance,
+                    trend=trend,
+                    valuation=valuation,
+                    days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                    module22_results=self.analysis_results.get('module22_optimal_strike', {}),
+                )
+                if int(shareholder_context.get('shares_owned') or 0) >= 100:
+                    self.analysis_results['shareholder_structure_comparator'] = recommender.compare_shareholder_structures(
+                        current_price=current_price,
+                        iv_rank=iv_rank_value,
+                        iv_percentile=iv_percentile_value,
+                        iv_hv_ratio=iv_hv_ratio,
+                        support_level=support,
+                        resistance_level=resistance,
+                        trend=trend,
+                        valuation=valuation,
+                        days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                        shares_owned=int(shareholder_context.get('shares_owned') or 0),
+                        share_cost_basis=self._safe_float(shareholder_context.get('share_cost_basis')),
+                        module22_results=self.analysis_results.get('module22_optimal_strike', {}),
+                    )
                 
-                self.analysis_results['strategy_recommendations'] = [r.to_dict() for r in recommendations]
+                sanitized_recommendations = self._synchronize_strategy_recommendation_strikes(
+                    [r.to_dict() for r in recommendations]
+                )
+                sanitized_recommendations = self._attach_quote_based_payoff_to_recommendations(
+                    sanitized_recommendations,
+                    self.analysis_results.get('quote_based_payoff', {}),
+                )
+                self.analysis_results['strategy_recommendations'] = sanitized_recommendations
                 logger.info(f"* 策略推薦完成: 生成 {len(recommendations)} 個建議")
                 
             except Exception as exc:
@@ -3568,61 +4950,95 @@ class OptionsAnalysisSystem:
                 else:
                     logger.info("  * IBKR 未連接，跳過日內分析")
                 
-                if intraday_df is not None and len(intraday_df) >= 10:
-                    current_price = analysis_data.get('current_price', 0)
-                    logger.info(f"  * 獲取 {len(intraday_df)} 條 1 分鐘 K 線，開始日內分析...")
-                    
-                    # ── VWAP 分析 ──
+                current_price = analysis_data.get('current_price', 0)
+                orb_minutes = 15
+                intraday_gate = self._classify_intraday_phase8_availability(
+                    intraday_df,
+                    orb_minutes=orb_minutes,
+                )
+                intraday_bar_count = intraday_gate['bar_count']
+
+                if intraday_gate['has_any_data']:
+                    logger.info(
+                        f"  * 獲取 {intraday_bar_count} 條 1 分鐘 K 線，按模組成熟度執行日內分析..."
+                    )
+                else:
+                    logger.info("  * 無可用 1 分鐘 K 線數據，僅執行不依賴盤中 bars 的模組")
+
+                vwap_result = None
+                orb_result = None
+
+                # ── VWAP 分析 ──
+                if intraday_gate['has_vwap_data']:
                     try:
                         vwap_analyzer = VWAPIntradayAnalyzer()
                         vwap_result = vwap_analyzer.calculate(ticker, intraday_df, current_price)
                         self.analysis_results['module_vwap'] = vwap_result.to_dict()
-                        logger.info(f"  * VWAP: ${vwap_result.vwap:.2f} | 信號: {vwap_result.signal} ({vwap_result.signal_strength})")
+                        logger.info(
+                            f"  * VWAP: ${vwap_result.vwap:.2f} | 信號: {vwap_result.signal} ({vwap_result.signal_strength})"
+                        )
                     except Exception as e:
                         logger.warning(f"  ! VWAP 分析失敗: {e}")
-                        vwap_result = None
-                    
-                    # ── ORB 分析 ──
+                        self.analysis_results['module_vwap'] = {'status': 'error', 'reason': str(e)}
+                else:
+                    self.analysis_results['module_vwap'] = {
+                        'status': 'skipped',
+                        'reason': f'VWAP 至少需要 2 條 1 分鐘 K 線，當前僅有 {intraday_bar_count} 條',
+                    }
+
+                # ── ORB 分析 ──
+                if intraday_gate['has_orb_data']:
                     try:
-                        orb_analyzer = ORBAnalyzer(orb_minutes=15)
+                        orb_analyzer = ORBAnalyzer(orb_minutes=orb_minutes)
                         orb_result = orb_analyzer.calculate(ticker, intraday_df, current_price)
                         self.analysis_results['module_orb'] = orb_result.to_dict()
-                        logger.info(f"  * ORB: {orb_result.breakout_direction} | 信號: {orb_result.signal} ({orb_result.confidence})")
+                        logger.info(
+                            f"  * ORB: {orb_result.breakout_direction} | 信號: {orb_result.signal} ({orb_result.confidence})"
+                        )
                     except Exception as e:
                         logger.warning(f"  ! ORB 分析失敗: {e}")
-                        orb_result = None
-                    
-                    # ── 0DTE 篩選（整合 VWAP / ORB 信號）──
-                    try:
-                        dte_filter = ZeroDTEFilter()
-                        # 從 fetcher 取得可用到期日
-                        all_expirations = []
-                        try:
-                            all_expirations = self.fetcher.get_option_expirations(ticker) or []
-                        except Exception:
-                            pass
-                        
-                        if all_expirations:
-                            dte_result = dte_filter.analyze(
-                                ticker=ticker,
-                                current_price=current_price,
-                                available_expirations=all_expirations,
-                                vwap_signal=vwap_result.signal if vwap_result else None,
-                                orb_signal=orb_result.signal if orb_result else None,
-                            )
-                            self.analysis_results['module_0dte'] = dte_result.to_dict()
-                            logger.info(f"  * 0DTE: 推薦到期日 {dte_result.recommended_expiry} | 綜合信號: {dte_result.combined_signal}")
-                        else:
-                            logger.info("  * 跳過 0DTE 分析: 無可用到期日")
-                    except Exception as e:
-                        logger.warning(f"  ! 0DTE 分析失敗: {e}")
-                    
-                    logger.info("* Phase 8 日內分析完成")
+                        self.analysis_results['module_orb'] = {'status': 'error', 'reason': str(e)}
                 else:
-                    logger.info("  * 跳過日內分析: 無 1 分鐘 K 線數據（可能非盤中時段）")
-                    self.analysis_results['module_vwap'] = {'status': 'skipped', 'reason': '非盤中時段或數據不足'}
-                    self.analysis_results['module_orb'] = {'status': 'skipped', 'reason': '非盤中時段或數據不足'}
-                    self.analysis_results['module_0dte'] = {'status': 'skipped', 'reason': '非盤中時段或數據不足'}
+                    self.analysis_results['module_orb'] = {
+                        'status': 'skipped',
+                        'reason': (
+                            f'ORB({orb_minutes}m) 開盤區間尚未完成，至少需要 {orb_minutes} 條 '
+                            f'1 分鐘 K 線，當前僅有 {intraday_bar_count} 條'
+                        ),
+                    }
+
+                # ── 0DTE 篩選（整合 VWAP / ORB 信號）──
+                try:
+                    dte_filter = ZeroDTEFilter()
+                    all_expirations = []
+                    try:
+                        all_expirations = self.fetcher.get_option_expirations(ticker) or []
+                    except Exception:
+                        pass
+
+                    if all_expirations:
+                        dte_result = dte_filter.analyze(
+                            ticker=ticker,
+                            current_price=current_price,
+                            available_expirations=all_expirations,
+                            vwap_signal=vwap_result.signal if vwap_result else None,
+                            orb_signal=orb_result.signal if orb_result else None,
+                        )
+                        self.analysis_results['module_0dte'] = dte_result.to_dict()
+                        logger.info(
+                            f"  * 0DTE: 推薦到期日 {dte_result.recommended_expiry} | 綜合信號: {dte_result.combined_signal}"
+                        )
+                    else:
+                        logger.info("  * 跳過 0DTE 分析: 無可用到期日")
+                        self.analysis_results['module_0dte'] = {
+                            'status': 'skipped',
+                            'reason': '無可用到期日',
+                        }
+                except Exception as e:
+                    logger.warning(f"  ! 0DTE 分析失敗: {e}")
+                    self.analysis_results['module_0dte'] = {'status': 'error', 'reason': str(e)}
+
+                logger.info("* Phase 8 日內分析完成")
             except Exception as e:
                 logger.warning(f"! Phase 8 日內分析整體失敗: {e}")
 
@@ -3692,6 +5108,42 @@ class OptionsAnalysisSystem:
                 except Exception as e:
                     logger.error(f"  x Position Tracker 執行失敗: {e}")
 
+            report_timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            planned_report_paths = {
+                'json_file': self.output_manager.get_output_path(
+                    ticker, 'json', f"report_{ticker}_{report_timestamp}.json"
+                ),
+                'csv_file': self.output_manager.get_output_path(
+                    ticker, 'csv', f"report_{ticker}_{report_timestamp}.csv"
+                ),
+                'text_file': self.output_manager.get_output_path(
+                    ticker, 'txt', f"report_{ticker}_{report_timestamp}.txt"
+                ),
+            }
+
+            try:
+                snapshot_payload, snapshot_tracking = self._prepare_option_snapshot_tracking(
+                    ticker=ticker,
+                    analysis_data=analysis_data,
+                    report_timestamp=report_timestamp,
+                    report_paths=planned_report_paths,
+                )
+                snapshot_path = self.option_snapshot_store.save_snapshot(
+                    ticker=ticker,
+                    timestamp=report_timestamp,
+                    payload=snapshot_payload,
+                )
+                snapshot_tracking['status'] = 'saved'
+                snapshot_tracking['snapshot_file'] = snapshot_path
+                self.analysis_results['option_snapshot_tracking'] = snapshot_tracking
+                logger.info(f"* Option snapshot saved: {snapshot_path}")
+            except Exception as e:
+                logger.warning(f"Option snapshot persistence failed: {e}")
+                self.analysis_results['option_snapshot_tracking'] = {
+                    'status': 'error',
+                    'reason': str(e),
+                }
+
             # 生成報告
             report_progress(30, 'Generating report...', 'Report Generation')
             report = self.report_generator.generate(
@@ -3700,7 +5152,8 @@ class OptionsAnalysisSystem:
                 raw_data=analysis_data,
                 calculation_results=self.analysis_results,
                 data_fetcher=self.fetcher,
-                delta_report=delta_report  # 傳遞差異報告
+                delta_report=delta_report,  # 傳遞差異報告
+                timestamp=report_timestamp,
             )
             
             # 保存本次運行記錄
@@ -3742,6 +5195,183 @@ class OptionsAnalysisSystem:
                 'message': str(e)
             }
     
+    def _get_strategy_volatility_context(self) -> dict:
+        hv_data = self.analysis_results.get('module18_historical_volatility') or {}
+        iv_hv_comparison = hv_data.get('iv_hv_comparison') or {}
+
+        iv_hv_ratio = iv_hv_comparison.get('iv_hv_ratio')
+        if iv_hv_ratio is None:
+            iv_hv_ratio = iv_hv_comparison.get('ratio')
+
+        try:
+            iv_hv_ratio = float(iv_hv_ratio) if iv_hv_ratio is not None else 1.0
+        except (TypeError, ValueError):
+            iv_hv_ratio = 1.0
+
+        def _coerce_optional_float(value):
+            if value is None:
+                return None
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return None
+
+        return {
+            'iv_hv_ratio': iv_hv_ratio,
+            'iv_rank': _coerce_optional_float(hv_data.get('iv_rank')),
+            'iv_percentile': _coerce_optional_float(hv_data.get('iv_percentile')),
+        }
+
+    def _classify_put_call_sentiment(
+        self,
+        ratio: float,
+        basis: str,
+        status: str = 'available',
+        reason: str = None
+    ) -> dict:
+        if ratio is None or status not in ('available', 'degraded'):
+            return {
+                'sentiment': 'Unavailable',
+                'sentiment_basis': None,
+                'sentiment_reason': reason or f'Put/Call sentiment unavailable: {basis} ratio is not available',
+            }
+
+        if ratio > 1:
+            sentiment = 'Bearish'
+        elif ratio < 0.7:
+            sentiment = 'Bullish'
+        else:
+            sentiment = 'Neutral'
+
+        return {
+            'sentiment': sentiment,
+            'sentiment_basis': basis,
+            'sentiment_reason': reason if status != 'available' else None,
+        }
+
+    def _build_module31_put_call_ratio_payload(self, result_dict: dict) -> dict:
+        oi_ratio = result_dict.get('pcr_oi')
+        oi_status = result_dict.get('pcr_oi_status', 'available')
+        oi_reason = result_dict.get('pcr_oi_reason')
+        volume_ratio = result_dict.get('pcr_volume')
+        volume_status = result_dict.get('pcr_volume_status', 'available')
+        volume_reason = result_dict.get('pcr_volume_reason')
+
+        if oi_ratio is not None and oi_status in ('available', 'degraded'):
+            sentiment_payload = self._classify_put_call_sentiment(
+                oi_ratio,
+                'open_interest',
+                oi_status,
+                oi_reason,
+            )
+        elif volume_ratio is not None and volume_status in ('available', 'degraded'):
+            sentiment_payload = self._classify_put_call_sentiment(
+                volume_ratio,
+                'volume',
+                volume_status,
+                volume_reason,
+            )
+        else:
+            sentiment_payload = {
+                'sentiment': 'Unavailable',
+                'sentiment_basis': None,
+                'sentiment_reason': (
+                    oi_reason
+                    or volume_reason
+                    or 'Put/Call sentiment unavailable: no valid OI or volume ratio is available'
+                ),
+            }
+
+        return {
+            'oi_ratio': oi_ratio,
+            'oi_ratio_status': oi_status,
+            'oi_ratio_reason': oi_reason,
+            'volume_ratio': volume_ratio,
+            'volume_ratio_status': volume_status,
+            'volume_ratio_reason': volume_reason,
+            **sentiment_payload,
+        }
+
+    def _resolve_module22_recommendation_strike(self, strategy_key: str, strategy_results: dict):
+        if not strategy_key or not isinstance(strategy_results, dict):
+            return None
+
+        top_recommendations = strategy_results.get('top_recommendations') or []
+        best_recommendation = top_recommendations[0] if top_recommendations else {}
+        resolved_strike = (
+            best_recommendation.get('strike')
+            if isinstance(best_recommendation, dict) else None
+        )
+        if resolved_strike in (None, '', 0):
+            resolved_strike = strategy_results.get('best_strike')
+        if resolved_strike in (None, '', 0):
+            return None
+        try:
+            return float(resolved_strike)
+        except (TypeError, ValueError):
+            return None
+
+    def _synchronize_strategy_recommendation_strikes(self, recommendations: list) -> list:
+        if not recommendations:
+            return []
+
+        strategy_mapping = {
+            'Long Call': 'long_call',
+            'Bull Call Spread': 'long_call',
+            'Covered Call': 'short_call',
+            'Long Put': 'long_put',
+            'Bear Put Spread': 'long_put',
+            'Short Put': 'short_put',
+            'Bull Put Spread': 'short_put',
+            'Short Call': 'short_call',
+            'Bear Call Spread': 'short_call',
+        }
+        sanitized_recommendations = [copy.deepcopy(rec) for rec in recommendations]
+        module22_results = self.analysis_results.get('module22_optimal_strike', {}) or {}
+        module22_status = module22_results.get('status') if isinstance(module22_results, dict) else None
+        module22_reason = module22_results.get('reason') if isinstance(module22_results, dict) else None
+
+        if not isinstance(module22_results, dict) or not module22_results or module22_status in ('skipped', 'error'):
+            note = 'Module 22 skipped; executable strike withheld until a tradable session is available'
+            if module22_reason:
+                note = f'{note} ({module22_reason})'
+            for rec in sanitized_recommendations:
+                if not isinstance(rec, dict):
+                    continue
+                rec['suggested_strike'] = None
+                reasoning = rec.get('reasoning')
+                if not isinstance(reasoning, list):
+                    reasoning = [str(reasoning)] if reasoning else []
+                if note not in reasoning:
+                    reasoning.append(note)
+                rec['reasoning'] = reasoning
+            return sanitized_recommendations
+
+        for rec in sanitized_recommendations:
+            if not isinstance(rec, dict):
+                continue
+            strategy_name = str(rec.get('strategy_name', ''))
+            strategy_key = None
+            for label, candidate_key in strategy_mapping.items():
+                if label in strategy_name:
+                    strategy_key = candidate_key
+                    break
+            resolved_strike = self._resolve_module22_recommendation_strike(
+                strategy_key,
+                module22_results.get(strategy_key, {}) if strategy_key else {},
+            )
+            rec['suggested_strike'] = resolved_strike
+            if resolved_strike is None and strategy_key:
+                note = 'Module 22 did not produce an executable strike for this strategy'
+                reasoning = rec.get('reasoning')
+                if not isinstance(reasoning, list):
+                    reasoning = [str(reasoning)] if reasoning else []
+                if note not in reasoning:
+                    reasoning.append(note)
+                rec['reasoning'] = reasoning
+
+        return sanitized_recommendations
+
     def _run_module11_with_parity_context(
         self,
         parity_result: dict,
@@ -3753,32 +5383,15 @@ class OptionsAnalysisSystem:
         time_to_expiration: float,
         dividend_yield: float = 0.0
     ) -> dict:
-        """
-        Task 3.1.3: 在 Parity 失效時運行 Module 11 合成正股分析
-        
-        參數:
-            parity_result: Module 19 的 Parity 驗證結果
-            stock_price: 當前股價
-            strike_price: 行使價
-            call_premium: Call 期權金
-            put_premium: Put 期權金
-            risk_free_rate: 無風險利率
-            time_to_expiration: 到期時間（年）
-            dividend_yield: 股息率
-        
-        返回:
-            dict: Module 11 計算結果
-        """
+        """Align Module 11 display fields to the Module 19 parity result."""
         try:
-            logger.info("  運行 Module 11: 合成正股分析...")
-            
+            logger.info("  Running Module 11 with parity-aligned display context...")
+
             synthetic_calc = SyntheticStockCalculator()
-            
-            # 計算預期股息（如果有）
             expected_dividend = 0.0
             if dividend_yield > 0:
                 expected_dividend = stock_price * dividend_yield * time_to_expiration
-            
+
             synthetic_result = synthetic_calc.calculate(
                 strike_price=strike_price,
                 call_premium=call_premium,
@@ -3789,17 +5402,43 @@ class OptionsAnalysisSystem:
                 expected_dividend=expected_dividend,
                 dividend_time=time_to_expiration / 2.0 if expected_dividend > 0 else None
             )
-            
-            logger.info(f"  * Module 11 完成")
-            logger.info(f"    合成價格: ${synthetic_result.synthetic_price:.2f}")
-            logger.info(f"    差異: ${synthetic_result.difference:.2f}")
-            
-            return synthetic_result.to_dict()
-            
+
+            result_dict = synthetic_result.to_dict()
+            raw_synthetic_price = result_dict.get('synthetic_price')
+            raw_difference = result_dict.get('difference')
+            parity_deviation_raw = parity_result.get('deviation', 0) if isinstance(parity_result, dict) else 0
+            try:
+                parity_deviation = float(parity_deviation_raw or 0.0)
+            except (TypeError, ValueError):
+                parity_deviation = 0.0
+
+            aligned_synthetic_price = round(float(stock_price) + parity_deviation, 4)
+            aligned_difference = round(float(stock_price) - aligned_synthetic_price, 4)
+
+            result_dict.update({
+                'synthetic_price': aligned_synthetic_price,
+                'difference': aligned_difference,
+                'arbitrage_opportunity': bool(parity_result.get('arbitrage_opportunity', False)) if isinstance(parity_result, dict) else False,
+                'strategy': (
+                    parity_result.get('strategy')
+                    if isinstance(parity_result, dict) and parity_result.get('strategy')
+                    else result_dict.get('strategy')
+                ),
+                'triggered_by_parity': True,
+                'parity_deviation': parity_result.get('deviation') if isinstance(parity_result, dict) else None,
+                'raw_synthetic_price': raw_synthetic_price,
+                'raw_difference': raw_difference,
+            })
+
+            logger.info("  * Module 11 display aligned to Module 19")
+            logger.info(f"    Display synthetic price: ${aligned_synthetic_price:.2f}")
+            logger.info(f"    Display difference: ${aligned_difference:.2f}")
+            return result_dict
+
         except Exception as e:
-            logger.error(f"  x Module 11 執行失敗: {e}")
+            logger.error(f"  x Module 11 parity alignment failed: {e}")
             return None
-    
+
     def _generate_arbitrage_strategy(
         self,
         parity_result: dict,
@@ -4586,6 +6225,8 @@ class OptionsAnalysisSystem:
 
 def main():
     """主函數"""
+    paper_target = resolve_ibkr_connection_target(mode='paper', host=settings.IBKR_HOST)
+    live_target = resolve_ibkr_connection_target(mode='live', host=settings.IBKR_HOST)
     parser = argparse.ArgumentParser(
         description='美股期權分析系統 - 基於《期權制勝》書籍'
     )
@@ -4607,9 +6248,9 @@ def main():
     
     # IBKR 模式選擇
     parser.add_argument('--live', action='store_true', default=False,
-                       help='使用 IBKR Live 賬戶 (端口 7496)')
+                       help=f"使用 IBKR Live 賬戶 ({live_target['mode_label']} via {live_target['platform']} {live_target['host']}:{live_target['port']})")
     parser.add_argument('--paper', action='store_true', default=False,
-                       help='使用 IBKR Paper Trading 賬戶 (端口 7497)')
+                       help=f"使用 IBKR Paper Trading 賬戶 ({paper_target['mode_label']} via {paper_target['platform']} {paper_target['host']}:{paper_target['port']})")
     
     # 到期日過濾
     parser.add_argument('--monthly-only', action='store_true', default=False,
@@ -4620,6 +6261,10 @@ def main():
                        help='[Phase 5] 自動攔截 IBKR Dark Pool Ticks (約需60秒) 以獲取機構建倉數據')
     parser.add_argument('--position', type=str, default=None,
                        help='[Phase 5] 輸入特定持倉 (例: "VZ 2026-06-18 49.5 P") 以獲取 Hold/Roll/Close 建議')
+    parser.add_argument('--shares-owned', type=int, default=0,
+                       help='現有正股股數；>=100 時會啟用 covered-call / 持股管理比較')
+    parser.add_argument('--share-cost-basis', type=float, default=None,
+                       help='現有正股持倉成本（每股）')
     
     # 手動輸入模式參數（繞過 API）
     parser.add_argument('--manual', action='store_true', default=False,
@@ -4692,13 +6337,21 @@ def main():
         settings.IBKR_USE_PAPER = False
         if args.use_ibkr is None:
             args.use_ibkr = True  # 自動啟用 IBKR
-        logger.info("IBKR 模式: Live (端口 7496)")
+        live_target = resolve_ibkr_connection_target(mode='live', host=settings.IBKR_HOST)
+        logger.info(
+            f"IBKR 模式: {live_target['mode_label']} via {live_target['platform']} "
+            f"({live_target['host']}:{live_target['port']})"
+        )
     elif args.paper:
         # 使用 Paper 賬戶
         settings.IBKR_USE_PAPER = True
         if args.use_ibkr is None:
             args.use_ibkr = True  # 自動啟用 IBKR
-        logger.info("IBKR 模式: Paper Trading (端口 7497)")
+        paper_target = resolve_ibkr_connection_target(mode='paper', host=settings.IBKR_HOST)
+        logger.info(
+            f"IBKR 模式: {paper_target['mode_label']} via {paper_target['platform']} "
+            f"({paper_target['host']}:{paper_target['port']})"
+        )
     
     # 構建用戶覆蓋數據（適用於所有模式）
     user_overrides = {
@@ -4811,7 +6464,9 @@ def main():
             option_type=args.type,
             monthly_only=args.monthly_only,
             include_dark_pool=args.dark_pool,
-            is_existing_position=is_existing_position
+            is_existing_position=is_existing_position,
+            shares_owned=args.shares_owned,
+            share_cost_basis=args.share_cost_basis,
         )
     
     # 輸出結果

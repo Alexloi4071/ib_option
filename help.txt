@@ -1,0 +1,57 @@
+usage: main.py [-h] --ticker TICKER [--expiration EXPIRATION]
+               [--confidence {1.0,1.28,1.645,2.0}] [--strike STRIKE]
+               [--premium PREMIUM] [--type {C,P,c,p}] [--use-ibkr] [--live]
+               [--paper] [--monthly-only] [--dark-pool] [--position POSITION]
+               [--shares-owned SHARES_OWNED]
+               [--share-cost-basis SHARE_COST_BASIS] [--manual] [--hybrid]
+               [--stock-price STOCK_PRICE] [--iv IV] [--bid BID] [--ask ASK]
+               [--delta DELTA] [--gamma GAMMA] [--theta THETA] [--vega VEGA]
+               [--rho RHO] [--open-interest OPEN_INTEREST] [--volume VOLUME]
+               [--eps EPS] [--pe PE] [--dividend DIVIDEND]
+               [--risk-free-rate RISK_FREE_RATE]
+
+美股期權分析系統 - 基於《期權制勝》書籍
+
+options:
+  -h, --help            show this help message and exit
+  --ticker TICKER       股票代碼 (例: AAPL, MSFT)
+  --expiration EXPIRATION
+                        期權到期日期 (格式: YYYY-MM-DD, 可選)
+  --confidence {1.0,1.28,1.645,2.0}
+                        IV 信心度 Z 值 (1.0=68%, 1.28=80%, 1.645=90%, 2.0=95%)
+  --strike STRIKE       期權行使價 (美元, 可選)
+  --premium PREMIUM     期權價格 (美元, 可選)
+  --type {C,P,c,p}      期權類型: C (Call) 或 P (Put)
+  --use-ibkr            使用 IBKR 數據源 (需要 TWS/Gateway 運行)
+  --live                使用 IBKR Live 賬戶 (Live Trading via IB Gateway
+                        127.0.0.1:4001)
+  --paper               使用 IBKR Paper Trading 賬戶 (Paper Trading via IB Gateway
+                        127.0.0.1:4002)
+  --monthly-only        只顯示標準月度期權到期日（每月第三個星期五）
+  --dark-pool           [Phase 5] 自動攔截 IBKR Dark Pool Ticks (約需60秒) 以獲取機構建倉數據
+  --position POSITION   [Phase 5] 輸入特定持倉 (例: "VZ 2026-06-18 49.5 P") 以獲取
+                        Hold/Roll/Close 建議
+  --shares-owned SHARES_OWNED
+                        現有正股股數；>=100 時會啟用 covered-call / 持股管理比較
+  --share-cost-basis SHARE_COST_BASIS
+                        現有正股持倉成本（每股）
+  --manual              完全手動模式，繞過所有 API
+  --hybrid              混合模式：API 獲取股票數據 + 手動輸入期權數據
+  --stock-price STOCK_PRICE
+                        當前股價 (手動模式必填，混合模式可選)
+  --iv IV               隱含波動率 % (例: 68.6 表示 68.6%)
+  --bid BID             期權買價 Bid
+  --ask ASK             期權賣價 Ask
+  --delta DELTA         Delta 值
+  --gamma GAMMA         Gamma 值
+  --theta THETA         Theta 值
+  --vega VEGA           Vega 值
+  --rho RHO             Rho 值
+  --open-interest OPEN_INTEREST
+                        未平倉合約數
+  --volume VOLUME       成交量
+  --eps EPS             每股盈利 EPS
+  --pe PE               市盈率 P/E
+  --dividend DIVIDEND   年度股息
+  --risk-free-rate RISK_FREE_RATE
+                        無風險利率 % (默認 4.5)

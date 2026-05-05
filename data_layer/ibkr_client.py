@@ -15,8 +15,9 @@ Interactive Brokers (IBKR) API 客戶端
 import logging
 import time
 import os
+import re
 from typing import Dict, Optional, Any, List, TypedDict
-from datetime import datetime, time as dt_time
+from datetime import datetime, date as dt_date, time as dt_time
 import pytz
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ class OptionGreeksData(TypedDict, total=False):
     impliedVol: Optional[float]
     undPrice: Optional[float]
     optPrice: Optional[float]
+    pvDividend: Optional[float]
     
     # Quote data
     bid: Optional[float]
@@ -108,6 +110,7 @@ class OptionQuoteData(TypedDict, total=False):
     impliedVolatility: Optional[float]
     undPrice: Optional[float]
     optPrice: Optional[float]
+    pvDividend: Optional[float]
     greeks_source: Optional[str]
     
     # Metadata
@@ -229,6 +232,176 @@ def build_generic_tick_list(categories: List[str] = None, contract_type: str = '
     # 按數字排序並去重
     return ','.join(sorted(set(tags), key=int))
 
+
+def resolve_ibkr_connection_target(mode: str = 'paper', host: str = None, port: int = None) -> Dict[str, Any]:
+    """Resolve the effective IBKR connection target."""
+    normalized_mode = str(mode or 'paper').strip().lower()
+    if normalized_mode not in {'paper', 'live'}:
+        normalized_mode = 'paper'
+
+    resolved_host = host or os.getenv('IBKR_HOST', '127.0.0.1')
+    if port is None:
+        env_key = 'IBKR_PORT_LIVE' if normalized_mode == 'live' else 'IBKR_PORT_PAPER'
+        default_port = 4001 if normalized_mode == 'live' else 4002
+        resolved_port = int(os.getenv(env_key, default_port))
+    else:
+        resolved_port = int(port)
+
+    platform = 'TWS' if resolved_port in {7496, 7497} else 'IB Gateway'
+    mode_label = 'Live Trading' if normalized_mode == 'live' else 'Paper Trading'
+
+    return {
+        'host': resolved_host,
+        'port': resolved_port,
+        'mode': normalized_mode,
+        'mode_label': mode_label,
+        'platform': platform,
+        'descriptor': f"{mode_label} via {platform} ({resolved_host}:{resolved_port})",
+    }
+
+
+def normalize_ibkr_expiration(expiration: Any) -> Dict[str, str]:
+    """Normalize supported expiration inputs into canonical and IBKR formats."""
+    if isinstance(expiration, datetime):
+        exp_date = expiration.date()
+    elif isinstance(expiration, dt_date):
+        exp_date = expiration
+    else:
+        raw_value = str(expiration or '').strip()
+        if not raw_value:
+            raise ValueError('Expiration is required')
+
+        cleaned_value = re.sub(r'\s+', '', raw_value)
+        exp_date = None
+
+        for fmt in ('%Y-%m-%d', '%Y/%m/%d', '%Y%m%d'):
+            try:
+                exp_date = datetime.strptime(cleaned_value, fmt).date()
+                break
+            except ValueError:
+                continue
+
+        if exp_date is None:
+            digits_only = re.sub(r'\D', '', cleaned_value)
+            if len(digits_only) != 8:
+                raise ValueError(f'Unsupported expiration format: {expiration}')
+            exp_date = datetime.strptime(digits_only, '%Y%m%d').date()
+
+    return {
+        'canonical': exp_date.strftime('%Y-%m-%d'),
+        'ibkr': exp_date.strftime('%Y%m%d'),
+    }
+
+
+def is_ibkr_client_id_conflict(error_message: str = '', error_code: Optional[int] = None) -> bool:
+    """Return True when the failure indicates an IBKR client-id collision."""
+    if error_code == 326:
+        return True
+
+    normalized_message = str(error_message or '').strip().lower()
+    if not normalized_message:
+        return False
+
+    return (
+        'error 326' in normalized_message
+        or (
+            'already in use' in normalized_message
+            and ('clientid' in normalized_message or 'client id' in normalized_message)
+        )
+    )
+
+
+def extract_ibkr_dividend_fields(div_info: Any) -> Dict[str, Any]:
+    """Extract dividend fields from ib_insync Dividends objects or legacy CSV strings."""
+    if not div_info:
+        return {}
+
+    annual_dividend = None
+    next_annual_dividend = None
+    next_dividend_date = None
+    next_dividend_amount = None
+
+    if any(hasattr(div_info, attr) for attr in ('past12Months', 'next12Months', 'nextDate', 'nextAmount')):
+        annual_dividend = getattr(div_info, 'past12Months', None)
+        next_annual_dividend = getattr(div_info, 'next12Months', None)
+        next_dividend_date = getattr(div_info, 'nextDate', None)
+        next_dividend_amount = getattr(div_info, 'nextAmount', None)
+    else:
+        parts = [part.strip() for part in str(div_info).split(',')]
+        if len(parts) >= 1 and parts[0]:
+            annual_dividend = parts[0]
+        if len(parts) >= 2 and parts[1]:
+            next_annual_dividend = parts[1]
+        if len(parts) >= 3 and parts[2]:
+            next_dividend_date = parts[2]
+        if len(parts) >= 4 and parts[3]:
+            next_dividend_amount = parts[3]
+
+    def _to_float(value: Any) -> Optional[float]:
+        if value in (None, ''):
+            return None
+        try:
+            numeric_value = float(value)
+        except (TypeError, ValueError):
+            return None
+        if numeric_value != numeric_value:
+            return None
+        return numeric_value
+
+    def _to_iso_date(value: Any) -> Optional[str]:
+        if value in (None, ''):
+            return None
+        if isinstance(value, datetime):
+            return value.date().isoformat()
+        if isinstance(value, dt_date):
+            return value.isoformat()
+
+        text = str(value).strip()
+        for fmt in ('%Y%m%d', '%Y-%m-%d', '%Y/%m/%d'):
+            try:
+                return datetime.strptime(text, fmt).date().isoformat()
+            except ValueError:
+                continue
+        return text or None
+
+    extracted = {}
+    annual_dividend_value = _to_float(annual_dividend)
+    if annual_dividend_value is not None:
+        extracted['annual_dividend'] = annual_dividend_value
+
+    next_annual_dividend_value = _to_float(next_annual_dividend)
+    if next_annual_dividend_value is not None:
+        extracted['next_annual_dividend'] = next_annual_dividend_value
+
+    next_dividend_amount_value = _to_float(next_dividend_amount)
+    if next_dividend_amount_value is not None:
+        extracted['next_dividend_amount'] = next_dividend_amount_value
+
+    next_dividend_date_value = _to_iso_date(next_dividend_date)
+    if next_dividend_date_value:
+        extracted['next_dividend_date'] = next_dividend_date_value
+
+    return extracted
+
+
+def normalize_ibkr_percentage_value(value: Any) -> Optional[float]:
+    """Normalize IBKR volatility-style values to 0-100 percentage format."""
+    if value in (None, ''):
+        return None
+
+    try:
+        numeric_value = float(value)
+    except (TypeError, ValueError):
+        return None
+
+    if numeric_value != numeric_value or numeric_value < 0:
+        return None
+
+    if 0 < numeric_value < 1:
+        return numeric_value * 100.0
+
+    return numeric_value
+
 # 嘗試導入 ib_insync（IBKR Python API）
 try:
     from ib_insync import IB, Stock, Option, Contract, util
@@ -317,10 +490,9 @@ class IBKRClient:
         if not IB_INSYNC_AVAILABLE:
             raise ImportError("ib_insync 未安裝，無法使用 IBKR 功能")
         
-        self.host = host
-        # Fix Bug 1.9: Read port from environment variable instead of hardcoded default
-        if port is None:
-            port = int(os.getenv('IBKR_PORT_PAPER', 4002))
+        connection_target = resolve_ibkr_connection_target(mode=mode, host=host, port=port)
+        self.host = connection_target['host']
+        port = connection_target['port']
         
         # 驗證端口配置
         common_ports = [4001, 4002, 7496, 7497]
@@ -333,7 +505,10 @@ class IBKRClient:
             logger.warning("    7496 - TWS Live Trading")
         
         self.port = port
-        logger.info(f"Connecting to IBKR Gateway on port {port}")
+        logger.info(
+            f"Connecting to {connection_target['platform']} on "
+            f"{self.host}:{port} ({connection_target['mode_label']})"
+        )
         
         # 驗證 Client ID 範圍
         if client_id < 0 or client_id > 9999:
@@ -350,6 +525,13 @@ class IBKRClient:
         self.last_error = None
         self.connection_attempts = 0
         self.max_connection_attempts = 3
+        self._last_ib_error_code: Optional[int] = None
+        self._last_ib_error_message: str = ''
+        self._last_connect_error_code: Optional[int] = None
+        self._last_connect_error_message: str = ''
+
+        if getattr(self.ib, 'errorEvent', None):
+            self.ib.errorEvent += self._handle_ib_error
         
         # 新增: Market Data Type 管理
         self._market_data_type_override = market_data_type
@@ -371,9 +553,18 @@ class IBKRClient:
         # Fix Bug 1.9: Add connection status flag (renamed to avoid conflict with is_connected() method)
         self._connection_verified = False
         
-        logger.info(f"IBKR 客戶端初始化: {host}:{port} (mode={mode}, client_id={client_id})")
+        logger.info(f"IBKR 客戶端初始化: {self.host}:{port} (mode={mode}, client_id={client_id})")
         logger.info(f"  Generic Tick Tags (期權): {self._generic_tick_list}")
     
+    def _handle_ib_error(self, req_id: int, error_code: int, error_msg: str, contract=None):
+        """Capture the latest IBKR error so connect retries can classify failures."""
+        self._last_ib_error_code = error_code
+        self._last_ib_error_message = str(error_msg or '')
+
+        if error_code == 326:
+            self._last_connect_error_code = error_code
+            self._last_connect_error_message = self._last_ib_error_message
+
     def _test_connection(self) -> bool:
         """
         Test IBKR connection after initialization
@@ -427,6 +618,11 @@ class IBKRClient:
         
         while self.connection_attempts < self.max_connection_attempts:
             try:
+                self._last_connect_error_code = None
+                self._last_connect_error_message = ''
+                self._last_ib_error_code = None
+                self._last_ib_error_message = ''
+
                 # 計算當前嘗試的 Client ID
                 current_client_id = original_client_id + client_id_offset
                 
@@ -448,6 +644,7 @@ class IBKRClient:
                 
                 if self.ib.isConnected():
                     self.connected = True
+                    self.last_error = None
                     self._connection_verified = True  # Fix Bug 1.9: Set connection verified flag
                     self.connection_attempts = 0
                     
@@ -470,16 +667,22 @@ class IBKRClient:
                     self.connection_attempts += 1
                     
             except Exception as e:
-                error_msg = str(e)
+                error_code = self._last_connect_error_code or self._last_ib_error_code or 0
+                error_msg = str(e).strip() or self._last_connect_error_message or self._last_ib_error_message or type(e).__name__
                 self.last_error = error_msg
-                self._record_error(0, error_msg, 'connect')
+                self._record_error(error_code, error_msg, 'connect')
                 
                 # 檢查是否是 Client ID 衝突錯誤
-                is_client_id_conflict = (
-                    'clientId' in error_msg.lower() and 'already in use' in error_msg.lower()
-                ) or (
-                    'Error 326' in error_msg  # IBKR Error Code 326: Client ID already in use
+                is_client_id_conflict = is_ibkr_client_id_conflict(
+                    error_message=error_msg,
+                    error_code=error_code,
                 )
+
+                try:
+                    if self.ib.isConnected():
+                        self.ib.disconnect()
+                except Exception:
+                    pass
                 
                 if is_client_id_conflict and client_id_offset < max_client_id_attempts:
                     # Client ID 衝突，嘗試下一個 ID
@@ -700,6 +903,7 @@ class IBKRClient:
                     'impliedVol': ticker_data.modelGreeks.impliedVol,
                     'undPrice': ticker_data.modelGreeks.undPrice,
                     'optPrice': ticker_data.modelGreeks.optPrice,
+                    'pvDividend': getattr(ticker_data.modelGreeks, 'pvDividend', None),
                 }
                 
                 # 檢查核心值是否有效
@@ -1047,6 +1251,8 @@ class IBKRClient:
             logger.info(f"開始獲取 {ticker} {expiration} 期權鏈 (IBKR - 僅合約信息)...")
             
             # 創建股票合約
+            expiration_info = normalize_ibkr_expiration(expiration)
+            expiration = expiration_info['canonical']
             stock = Stock(ticker, 'SMART', 'USD')
             self.ib.qualifyContracts(stock)
             
@@ -1063,7 +1269,7 @@ class IBKRClient:
                 return None
             
             # 找到匹配的到期日
-            target_exp_str = expiration.replace('-', '')  # 轉換為 'YYYYMMDD' 格式
+            target_exp_str = expiration_info['ibkr']
             matching_chain = None
             available_expirations = []
             
@@ -1093,7 +1299,7 @@ class IBKRClient:
             puts = []
             
             # 轉換日期格式: YYYY-MM-DD -> YYYYMMDD
-            exp_formatted = expiration.replace('-', '')
+            exp_formatted = expiration_info['ibkr']
             
             # 使用傳入的股價或默認範圍
             current_price = stock_price if stock_price > 0 else 0
@@ -1228,8 +1434,11 @@ class IBKRClient:
             # 刷新 Market Data Type（確保使用正確的類型）
             self.refresh_market_data_type()
             
+            expiration_info = normalize_ibkr_expiration(expiration)
+            expiration = expiration_info['canonical']
+
             # 轉換日期格式: YYYY-MM-DD -> YYYYMMDD
-            exp_formatted = expiration.replace('-', '')
+            exp_formatted = expiration_info['ibkr']
             
             # 創建期權合約
             option = Option(
@@ -1333,6 +1542,7 @@ class IBKRClient:
                 
                 result['undPrice'] = greeks.get('undPrice')
                 result['optPrice'] = greeks.get('optPrice')
+                result['pvDividend'] = greeks.get('pvDividend')
                 result['greeks_converged'] = convergence_result['converged']
                 result['convergence_time'] = convergence_result['convergence_time']
                 result['greeks_source'] = 'ibkr_model'
@@ -1383,10 +1593,7 @@ class IBKRClient:
                         result['warnings'].append('IBKR Greeks timeout, local calculator unavailable (no stock price)')
                     else:
                         # Model expiration at market close instead of local midnight.
-                        if '-' in expiration:
-                            exp_date = datetime.strptime(expiration, '%Y-%m-%d').date()
-                        else:
-                            exp_date = datetime.strptime(expiration, '%Y%m%d').date()
+                        exp_date = datetime.strptime(expiration, '%Y-%m-%d').date()
                         expiration_close = datetime.combine(exp_date, dt_time(16, 0))
                         remaining_seconds = max((expiration_close - datetime.now()).total_seconds(), 0.0)
                         time_to_exp = remaining_seconds / (365.0 * 24.0 * 60.0 * 60.0)
@@ -1409,8 +1616,8 @@ class IBKRClient:
                                 from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
                                 iv_calc = ImpliedVolatilityCalculator()
                                 
-                                calculated_iv = iv_calc.calculate_iv(
-                                    option_price=option_price,
+                                calculated_iv = iv_calc.calculate_implied_volatility(
+                                    market_price=option_price,
                                     stock_price=stock_price,
                                     strike_price=strike,
                                     time_to_expiration=time_to_exp,
@@ -1422,13 +1629,14 @@ class IBKRClient:
                                     volatility = calculated_iv.implied_volatility
                                     
                                     # Calculate Greeks
-                                    local_greeks = greeks_calc.calculate_greeks(
+                                    local_greeks = greeks_calc.calculate_all_greeks(
                                         stock_price=stock_price,
                                         strike_price=strike,
                                         time_to_expiration=time_to_exp,
                                         risk_free_rate=risk_free_rate,
                                         volatility=volatility,
-                                        option_type='call' if option_type == 'C' else 'put'
+                                        option_type='call' if option_type == 'C' else 'put',
+                                        is_american=False,
                                     )
                                     
                                     # Fill in Greeks from local calculator
@@ -1551,8 +1759,11 @@ class IBKRClient:
             # 刷新 Market Data Type
             self.refresh_market_data_type()
             
+            expiration_info = normalize_ibkr_expiration(expiration)
+            expiration = expiration_info['canonical']
+
             # 轉換日期格式
-            exp_formatted = expiration.replace('-', '')
+            exp_formatted = expiration_info['ibkr']
             
             # 創建期權合約
             option = Option(
@@ -1630,6 +1841,7 @@ class IBKRClient:
                     result['gamma'] = ticker_data.modelGreeks.gamma
                     result['theta'] = ticker_data.modelGreeks.theta
                     result['vega'] = ticker_data.modelGreeks.vega
+                    result['pvDividend'] = getattr(ticker_data.modelGreeks, 'pvDividend', None)
                     
                     # Task 17.3: Apply IV normalization to IBKR data
                     raw_iv = ticker_data.modelGreeks.impliedVol
@@ -1710,8 +1922,10 @@ class IBKRClient:
                 return None
         
         try:
+            expiration_info = normalize_ibkr_expiration(expiration)
+
             # 轉換日期格式: YYYY-MM-DD -> YYYYMMDD
-            exp_formatted = expiration.replace('-', '')
+            exp_formatted = expiration_info['ibkr']
             
             option = Option(ticker, exp_formatted, strike, option_type, 'SMART')
             self.ib.qualifyContracts(option)
@@ -1853,13 +2067,15 @@ class IBKRClient:
         from data_layer.data_policy import DataSource
             
         try:
+            expiration_info = normalize_ibkr_expiration(expiration)
+            expiration = expiration_info['canonical']
             logger.info(f"正在獲取 {ticker} {expiration} 期權鏈快照（統一 Schema）...")
             
             # 1. 獲取鏈結構
             self.refresh_market_data_type()
             
             # 格式化日期
-            exp_formatted = expiration.replace('-', '')
+            exp_formatted = expiration_info['ibkr']
             
             # 查找合約
             chain_structure = self.get_option_chain(ticker, expiration, stock_price=center_strike if center_strike else 0)
@@ -2057,6 +2273,7 @@ class IBKRClient:
             'theta': safe_float(t.modelGreeks.theta if t.modelGreeks else None),
             'vega': safe_float(t.modelGreeks.vega if t.modelGreeks else None),
             'rho': safe_float(getattr(t.modelGreeks, 'rho', None) if t.modelGreeks else None),
+            'pv_dividend': safe_float(getattr(t.modelGreeks, 'pvDividend', None) if t.modelGreeks else None),
             
             # 波動率（統一為百分比格式 0-100，使用 snake_case）
             'implied_volatility': normalized_iv,
@@ -2107,8 +2324,8 @@ class IBKRClient:
         """
         獲取股票 IBKR 獨有的 advanced 欄位
         
-        此函數只返回 IBKR 特有的高級數據，不返回主要股價欄位（price, bid, ask, volume）
-        主要股價欄位應由 Finnhub 或 yfinance 提供
+        以 IBKR advanced tick 為主，但也會補回實際已到達的基礎價量欄位，
+        供舊調用端兼容使用（例如 price / last_price / previous_close / volume）。
         
         Tick 104 (Historical Volatility 30-day) → 直接使用，替代 Yahoo Finance 重算
         Tick 456 (IB Dividends / Dividend Yield) → 直接使用，傳入 module16 Greeks
@@ -2117,6 +2334,12 @@ class IBKRClient:
         
         返回:
             dict: {
+                'price': float,               # 相容鍵，優先 last，再退回 mark/close
+                'last_price': float,
+                'previous_close': float,
+                'bid': float,
+                'ask': float,
+                'volume': int,
                 'mark_price': float,          # Tick 232 (IBKR 理論中間價)
                 'historical_volatility_30d': float, # Tick 104 (IBKR HV-30)
                 'implied_volatility_30d': float, # Tick 106 (IBKR IV-30)
@@ -2169,6 +2392,90 @@ class IBKRClient:
 
             import math
 
+            last_price = getattr(ticker_data, 'last', None)
+            close_price = getattr(ticker_data, 'close', None)
+            bid_price = getattr(ticker_data, 'bid', None)
+            ask_price = getattr(ticker_data, 'ask', None)
+            volume = getattr(ticker_data, 'volume', None)
+
+            def _valid_float(value: Any) -> Optional[float]:
+                if value in (None, ''):
+                    return None
+                try:
+                    numeric_value = float(value)
+                except (TypeError, ValueError):
+                    return None
+                if math.isnan(numeric_value):
+                    return None
+                return numeric_value
+
+            def _valid_int(value: Any) -> Optional[int]:
+                numeric_value = _valid_float(value)
+                if numeric_value is None or numeric_value < 0:
+                    return None
+                return int(numeric_value)
+
+            if self._is_valid_price(last_price):
+                result['last_price'] = float(last_price)
+
+            if self._is_valid_price(close_price):
+                result['previous_close'] = float(close_price)
+                result['close_price'] = float(close_price)
+
+            if self._is_valid_price(bid_price):
+                result['bid'] = float(bid_price)
+
+            if self._is_valid_price(ask_price):
+                result['ask'] = float(ask_price)
+
+            if volume is not None:
+                try:
+                    if float(volume) >= 0:
+                        result['volume'] = int(volume)
+                except (TypeError, ValueError):
+                    pass
+
+            trade_count = _valid_int(getattr(ticker_data, 'tradeCount', None))
+            if trade_count is not None:
+                result['trade_count'] = trade_count
+
+            trade_rate = _valid_float(getattr(ticker_data, 'tradeRate', None))
+            if trade_rate is not None:
+                result['trade_rate'] = trade_rate
+
+            volume_rate = _valid_float(getattr(ticker_data, 'volumeRate', None))
+            if volume_rate is not None:
+                result['volume_rate'] = volume_rate
+
+            average_option_volume = _valid_int(getattr(ticker_data, 'avOptionVolume', None))
+            if average_option_volume is not None:
+                result['average_option_volume'] = average_option_volume
+
+            shortable = _valid_float(getattr(ticker_data, 'shortable', None))
+            if shortable is not None:
+                result['shortable'] = shortable
+
+            shortable_shares = _valid_int(getattr(ticker_data, 'shortableShares', None))
+            if shortable_shares is not None:
+                result['shortable_shares'] = shortable_shares
+
+            real_time_trade_volume = _valid_int(getattr(ticker_data, 'rtTradeVolume', None))
+            if real_time_trade_volume is not None:
+                result['real_time_trade_volume'] = real_time_trade_volume
+
+            vwap = _valid_float(getattr(ticker_data, 'vwap', None))
+            if vwap is not None:
+                result['vwap'] = vwap
+
+            for exchange_attr, result_key in (
+                ('bidExchange', 'bid_exchange'),
+                ('askExchange', 'ask_exchange'),
+                ('lastExchange', 'last_exchange'),
+            ):
+                exchange_value = str(getattr(ticker_data, exchange_attr, '') or '').strip()
+                if exchange_value:
+                    result[result_key] = exchange_value
+
             # ── Tick 232: Mark Price（比 mid 更準） ─────────
             # IBKR 的 markPrice 是理論計算的中間價，而非簡單 (bid+ask)/2
             mark_price = getattr(ticker_data, 'markPrice', None)
@@ -2190,53 +2497,60 @@ class IBKRClient:
                 hv = getattr(ticker_data, 'historicalVolatility', None)
             if hv is not None:
                 try:
-                    hv_val = float(hv)
-                    if not math.isnan(hv_val) and hv_val > 0:
-                        result['historical_volatility_30d'] = hv_val  # 保持 percentage 格式 (25.0 = 25%)
+                    hv_val = normalize_ibkr_percentage_value(hv)
+                    if hv_val is not None and hv_val > 0:
+                        result['historical_volatility_30d'] = hv_val
+                        result['historical_volatility'] = hv_val
                         logger.info(f"  Tick 104 HV-30: {hv_val:.2f}%  ← 直接使用 IBKR 數據")
                 except (TypeError, ValueError):
                     pass
 
             # ── Tick 106: Implied Volatility 30d ────────────
             # Fix OPRA Review 1.3: 保持 percentage 格式
+            rt_hv = normalize_ibkr_percentage_value(getattr(ticker_data, 'rtHistVolatility', None))
+            if rt_hv is not None and rt_hv > 0:
+                result['real_time_historical_volatility'] = rt_hv
+
             iv_30 = getattr(ticker_data, 'impliedVolatility', None)
             if iv_30 is not None:
                 try:
-                    iv_val = float(iv_30)
-                    if not math.isnan(iv_val) and iv_val > 0:
-                        result['implied_volatility_30d'] = iv_val  # 保持 percentage 格式 (25.0 = 25%)
+                    iv_val = normalize_ibkr_percentage_value(iv_30)
+                    if iv_val is not None and iv_val > 0:
+                        result['implied_volatility_30d'] = iv_val
+                        result['implied_volatility'] = iv_val
                         logger.info(f"  Tick 106 IV-30:  {iv_val:.2f}%")
                 except (TypeError, ValueError):
                     pass
 
             # ── Tick 456: IB Dividends / Dividend Yield ─────
             # Fix 11: 直接從 IBKR 獲取股息率，傳入 module16 Greeks
-            # ib_insync 中 Tick 456 對應 dividends 屬性（格式: "past12,next12,nextDate,nextAmount"）
+            # ib_insync 中 Tick 456 可能回傳 Dividends 物件或舊版 CSV 字串。
             div_info = getattr(ticker_data, 'dividends', None)
             if div_info:
                 try:
-                    # 格式: "0.6600,0.7800,20250610,0.1950"
-                    # past12, next12, nextDate, nextAmount
-                    parts = str(div_info).split(',')
-                    if len(parts) >= 1 and parts[0]:
-                        annual_div = float(parts[0])  # past 12 months dividends
-                        # Get current price from ticker_data for dividend yield calculation
-                        last = getattr(ticker_data, 'last', None)
-                        close = getattr(ticker_data, 'close', None)
-                        price = None
-                        if self._is_valid_price(last):
-                            price = float(last)
-                        elif self._is_valid_price(close):
-                            price = float(close)
-                        
-                        if price and price > 0 and annual_div > 0:
-                            div_yield = annual_div / price
-                            result['dividend_yield'] = div_yield
-                            result['annual_dividend'] = annual_div
-                            logger.info(f"  Tick 456 Div: ${annual_div:.4f}/年 → "
-                                        f"Yield {div_yield*100:.2f}%  ← 直接使用 IBKR 數據")
-                except (ValueError, IndexError):
+                    dividend_fields = extract_ibkr_dividend_fields(div_info)
+                    result.update(dividend_fields)
+
+                    price_for_yield = (
+                        result.get('last_price')
+                        or result.get('mark_price')
+                        or result.get('previous_close')
+                    )
+                    annual_div = dividend_fields.get('annual_dividend')
+
+                    if price_for_yield and price_for_yield > 0 and annual_div and annual_div > 0:
+                        div_yield = annual_div / price_for_yield
+                        result['dividend_yield'] = div_yield
+                        logger.info(f"  Tick 456 Div: ${annual_div:.4f}/年 → "
+                                    f"Yield {div_yield*100:.2f}%  ← 直接使用 IBKR 數據")
+                except (ValueError, IndexError, TypeError):
                     pass
+
+            result['price'] = (
+                result.get('last_price')
+                or result.get('mark_price')
+                or result.get('previous_close')
+            )
 
             # 取消訂閱
             try:
@@ -2245,7 +2559,8 @@ class IBKRClient:
                 pass
 
             logger.info(f"* Fix 11: {ticker} 完整數據獲取成功 "
-                        f"(HV={'有' if 'historical_volatility' in result else '無'}, "
+                        f"(Price={'有' if 'price' in result else '無'}, "
+                        f"HV={'有' if 'historical_volatility_30d' in result else '無'}, "
                         f"DivYield={'有' if 'dividend_yield' in result else '無'})")
             return result
 
@@ -2537,7 +2852,7 @@ class IBKRClient:
         """上下文管理器出口"""
         self.disconnect()
 
-    def get_discrete_dividends(self, ticker: str) -> list:
+    def _legacy_get_discrete_dividends(self, ticker: str) -> list:
         """
         獲取未來離散股息時間表 (Discrete Dividends Schedule)
         使用 IBKR reqMktData 的 TickType 59 (IB Dividends).

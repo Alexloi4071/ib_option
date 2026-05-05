@@ -57,6 +57,31 @@ class ShortOptionAnalyzer:
             delta, theta, iv, 'put', margin_requirement
         )
 
+    def assess_assignment_risk(
+        self,
+        stock_price: float,
+        strike_price: float,
+        premium: float,
+        days_to_expiration: int,
+        option_type: str,
+        option_style: str = 'american',
+        underlying_type: str = 'equity',
+        ex_dividend_date: Optional[str] = None,
+        valuation_date: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Public wrapper so downstream report layers can reuse assignment-risk logic."""
+        return self._assess_assignment_risk(
+            stock_price=stock_price,
+            strike_price=strike_price,
+            premium=premium,
+            days_to_expiration=days_to_expiration,
+            option_type=option_type,
+            option_style=option_style,
+            underlying_type=underlying_type,
+            ex_dividend_date=ex_dividend_date,
+            valuation_date=valuation_date,
+        )
+
     def _analyze_short(
         self,
         stock_price: float,
@@ -103,6 +128,15 @@ class ShortOptionAnalyzer:
             # 4. Theta 收益 (每日)
             daily_theta_income = abs(theta) * contract_size
 
+            # 4.1 American-style early exercise / assignment risk
+            assignment_risk = self._assess_assignment_risk(
+                stock_price=stock_price,
+                strike_price=strike_price,
+                premium=premium,
+                days_to_expiration=days_to_expiration,
+                option_type=option_type,
+            )
+
             # 5. 評分
             score_result = self._calculate_score(pop, annualized_roc, iv, safety_cushion_pct)
 
@@ -121,7 +155,8 @@ class ShortOptionAnalyzer:
                     'safety_cushion_pct': round(safety_cushion_pct, 2),
                     'pop_pct': round(pop, 1),
                     'delta': delta,
-                    'theta_income_day': round(daily_theta_income, 2)
+                    'theta_income_day': round(daily_theta_income, 2),
+                    'assignment_risk': assignment_risk,
                 },
                 'score': score_result,
                 'analysis_time': self.analysis_date
@@ -183,3 +218,301 @@ class ShortOptionAnalyzer:
             'grade': 'A' if score >= 80 else ('B' if score >= 65 else 'C'),
             'factors': factors
         }
+
+    def _assess_assignment_risk(
+        self,
+        stock_price: float,
+        strike_price: float,
+        premium: float,
+        days_to_expiration: int,
+        option_type: str,
+        option_style: str = 'american',
+        underlying_type: str = 'equity',
+        ex_dividend_date: Optional[str] = None,
+        valuation_date: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        option_kind = str(option_type or 'call').strip().lower() or 'call'
+        style = str(option_style or 'american').strip().lower()
+        underlying = str(underlying_type or 'equity').strip().lower()
+        early_exercise_relevant = style == 'american' and underlying != 'index'
+        warnings: List[str] = []
+        data_confidence = 'high'
+        intrinsic_value = (
+            max(0.0, stock_price - strike_price)
+            if option_kind == 'call'
+            else max(0.0, strike_price - stock_price)
+        )
+        time_value = max(0.0, premium - intrinsic_value)
+        moneyness_pct = (
+            ((stock_price - strike_price) / stock_price) * 100.0
+            if option_kind == 'call'
+            else ((strike_price - stock_price) / stock_price) * 100.0
+        ) if stock_price > 0 else 0.0
+        assignment_risk_score = 0.0
+        assignment_penalty = 0.0
+        ex_dividend_risk: Any = 'not_applicable'
+        deep_itm_score = 0.0
+        deep_itm_early_exercise_risk = 'not_applicable'
+        carry_vs_exercise_note = self._build_carry_vs_exercise_note(
+            option_type=option_kind,
+            early_exercise_relevant=early_exercise_relevant,
+            intrinsic_value=intrinsic_value,
+            time_value=time_value,
+            ex_dividend_risk=ex_dividend_risk,
+            deep_itm_risk='Low',
+        )
+
+        if not early_exercise_relevant:
+            return {
+                'status': 'not_applicable',
+                'level': 'Low',
+                'assignment_risk_level': 'Low',
+                'assignment_risk_score': round(assignment_risk_score, 2),
+                'assignment_penalty': round(assignment_penalty, 2),
+                'ex_dividend_risk': ex_dividend_risk,
+                'deep_itm_early_exercise_risk': deep_itm_early_exercise_risk,
+                'carry_vs_exercise_note': carry_vs_exercise_note,
+                'intrinsic_value': round(intrinsic_value, 4),
+                'time_value': round(time_value, 4),
+                'moneyness_pct': round(moneyness_pct, 2),
+                'days_to_expiration': days_to_expiration,
+                'early_exercise_relevant': False,
+                'option_style': style,
+                'underlying_type': underlying,
+                'ex_dividend_date': ex_dividend_date or '',
+                'ex_dividend_days': None,
+                'data_confidence': data_confidence,
+                'warnings': warnings,
+                'rationale': (
+                    'Early exercise is generally not the primary concern for non-American '
+                    'or index-style contracts before expiration.'
+                ),
+            }
+
+        ex_dividend_days = None
+        money_abs_pct = abs(moneyness_pct)
+        ex_dividend_score: Optional[float] = 0.0 if option_kind == 'call' else None
+
+        if intrinsic_value <= 0:
+            level = 'Low'
+            rationale = 'Option is out-of-the-money; early exercise risk is usually limited.'
+            deep_itm_early_exercise_risk = 'Low'
+            if option_kind == 'call':
+                ex_dividend_risk = 'Low'
+        else:
+            risk_points = 0
+            reasons: List[str] = ['Option is in-the-money.']
+
+            if days_to_expiration <= 21:
+                risk_points += 1
+                assignment_risk_score += 10.0
+                reasons.append('Expiration is close.')
+            if days_to_expiration <= 7:
+                risk_points += 1
+                assignment_risk_score += 10.0
+                reasons.append('Very short-dated contract.')
+
+            if time_value <= 0.10:
+                risk_points += 2
+                assignment_risk_score += 25.0
+                deep_itm_score += 20.0
+                reasons.append('Very little remaining time value.')
+            elif premium > 0 and time_value / premium <= 0.10:
+                risk_points += 1
+                assignment_risk_score += 15.0
+                deep_itm_score += 10.0
+                reasons.append('Time value is a small fraction of premium.')
+
+            if money_abs_pct >= 10.0:
+                risk_points += 2
+                assignment_risk_score += 25.0
+                deep_itm_score += 25.0
+                reasons.append('Contract is deep in-the-money.')
+            elif money_abs_pct >= 5.0:
+                risk_points += 1
+                assignment_risk_score += 15.0
+                deep_itm_score += 15.0
+                reasons.append('Contract is solidly in-the-money.')
+            elif money_abs_pct >= 3.0:
+                risk_points += 1
+                assignment_risk_score += 8.0
+                deep_itm_score += 8.0
+                reasons.append('Contract is meaningfully in-the-money.')
+
+            deep_itm_early_exercise_risk = self._score_to_level(
+                deep_itm_score,
+                medium_threshold=20.0,
+                high_threshold=40.0,
+            )
+
+            if option_kind == 'call':
+                valuation_dt = self._parse_optional_date(valuation_date) or datetime.now()
+                ex_dividend_dt = self._parse_optional_date(ex_dividend_date)
+                if ex_dividend_dt is not None:
+                    ex_dividend_days = (ex_dividend_dt.date() - valuation_dt.date()).days
+                    if 0 <= ex_dividend_days <= max(days_to_expiration, 0):
+                        risk_points += 1
+                        ex_dividend_score = 25.0 if ex_dividend_days <= 2 else 15.0
+                        reasons.append('Ex-dividend date occurs before expiration.')
+                        if time_value <= 0.25 or (premium > 0 and time_value / premium <= 0.15):
+                            risk_points += 1
+                            ex_dividend_score += 15.0
+                            reasons.append('Low remaining time value into ex-dividend raises early exercise risk.')
+                        assignment_risk_score += ex_dividend_score
+                    else:
+                        ex_dividend_score = 0.0
+                else:
+                    ex_dividend_score = None
+                    ex_dividend_risk = 'unknown'
+                    data_confidence = 'medium'
+                    warnings.append(
+                        'Ex-dividend date unavailable; American short call early exercise risk may be understated.'
+                    )
+                reasons.append('For American short calls, ex-dividend dates can further increase early exercise risk.')
+                if ex_dividend_score is not None:
+                    ex_dividend_risk = self._score_to_level(
+                        ex_dividend_score,
+                        medium_threshold=15.0,
+                        high_threshold=30.0,
+                    )
+            else:
+                ex_dividend_risk = 'not_applicable'
+
+            assignment_risk_score = min(100.0, assignment_risk_score)
+            if risk_points >= 4:
+                level = 'High'
+            elif risk_points >= 2:
+                level = 'Medium'
+            else:
+                level = self._score_to_level(assignment_risk_score)
+            assignment_penalty = min(20.0, assignment_risk_score * 0.20)
+            carry_vs_exercise_note = self._build_carry_vs_exercise_note(
+                option_type=option_kind,
+                early_exercise_relevant=early_exercise_relevant,
+                intrinsic_value=intrinsic_value,
+                time_value=time_value,
+                ex_dividend_risk=ex_dividend_risk,
+                deep_itm_risk=deep_itm_early_exercise_risk,
+            )
+            rationale = ' '.join(reasons)
+
+        return {
+            'status': 'ok',
+            'level': level,
+            'assignment_risk_level': level,
+            'assignment_risk_score': round(min(100.0, assignment_risk_score), 2),
+            'assignment_penalty': round(assignment_penalty, 2),
+            'ex_dividend_risk': ex_dividend_risk,
+            'deep_itm_early_exercise_risk': deep_itm_early_exercise_risk,
+            'carry_vs_exercise_note': carry_vs_exercise_note,
+            'intrinsic_value': round(intrinsic_value, 4),
+            'time_value': round(time_value, 4),
+            'moneyness_pct': round(moneyness_pct, 2),
+            'days_to_expiration': days_to_expiration,
+            'early_exercise_relevant': True,
+            'option_style': style,
+            'underlying_type': underlying,
+            'ex_dividend_date': ex_dividend_date or '',
+            'ex_dividend_days': ex_dividend_days,
+            'data_confidence': data_confidence,
+            'warnings': warnings,
+            'rationale': rationale,
+        }
+
+    @staticmethod
+    def _score_to_level(
+        score: Optional[float],
+        medium_threshold: float = 35.0,
+        high_threshold: float = 70.0,
+    ) -> str:
+        numeric_score = float(score or 0.0)
+        if numeric_score >= high_threshold:
+            return 'High'
+        if numeric_score >= medium_threshold:
+            return 'Medium'
+        return 'Low'
+
+    @staticmethod
+    def _build_carry_vs_exercise_note(
+        option_type: str,
+        early_exercise_relevant: bool,
+        intrinsic_value: float,
+        time_value: float,
+        ex_dividend_risk: Any,
+        deep_itm_risk: str,
+    ) -> str:
+        if not early_exercise_relevant:
+            return (
+                'Carry-vs-exercise trade-offs are not the primary pre-expiry risk for '
+                'non-American or index-style contracts.'
+            )
+
+        if intrinsic_value <= 0:
+            return (
+                'No intrinsic value is available to harvest, so exercising early would '
+                'usually destroy remaining option value.'
+            )
+
+        if option_type == 'call':
+            if str(ex_dividend_risk).lower() == 'high':
+                return (
+                    'Dividend capture plus thin remaining time value can make exercise '
+                    'more attractive than carrying the call.'
+                )
+            if deep_itm_risk == 'High' and time_value <= 0.10:
+                return (
+                    'Deep ITM exposure with very little time value leaves limited carry '
+                    'benefit, so early exercise economics become competitive.'
+                )
+            if time_value >= 0.50:
+                return (
+                    'Remaining time value still favors carrying the option over immediate '
+                    'exercise.'
+                )
+            return (
+                'Carry and exercise economics are close; monitor time value decay and '
+                'the ex-dividend calendar.'
+            )
+
+        if deep_itm_risk == 'High' and time_value <= 0.10:
+            return (
+                'Deep ITM put exposure with very little time value can make late-cycle '
+                'exercise economically competitive.'
+            )
+        if time_value >= 0.50:
+            return (
+                'Remaining time value still provides enough carry value to temper early '
+                'exercise incentives.'
+            )
+        return (
+            'Carry value is narrowing; reassess exercise economics as expiry gets closer.'
+        )
+
+    @staticmethod
+    def _parse_optional_date(value: Optional[str]) -> Optional[datetime]:
+        if not value:
+            return None
+
+        text = str(value).strip().replace('/', '-')
+        if not text:
+            return None
+
+        candidates = [text]
+        if 'T' in text:
+            candidates.append(text.split('T', 1)[0])
+        if ' ' in text:
+            candidates.append(text.split(' ', 1)[0])
+        if len(text) >= 10:
+            candidates.append(text[:10])
+
+        seen = set()
+        for candidate in candidates:
+            candidate = candidate.strip()
+            if not candidate or candidate in seen:
+                continue
+            seen.add(candidate)
+            try:
+                return datetime.strptime(candidate, '%Y-%m-%d')
+            except ValueError:
+                continue
+        return None

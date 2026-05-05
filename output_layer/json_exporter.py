@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 import traceback
-from utils.serialization import CustomJSONEncoder
+from utils.serialization import CustomJSONEncoder, convert_to_serializable
 
 logger = logging.getLogger(__name__)
 
@@ -84,13 +84,14 @@ class JSONExporter:
                 logger.debug(f"  已添加元數據")
             
             export_data['data'] = results
+            export_data = convert_to_serializable(export_data)
             
             # 寫入JSON
             with open(filepath, 'w', encoding='utf-8') as f:
                 if pretty:
-                    json.dump(export_data, f, ensure_ascii=False, indent=2, cls=CustomJSONEncoder)
+                    json.dump(export_data, f, ensure_ascii=False, indent=2, cls=CustomJSONEncoder, allow_nan=False)
                 else:
-                    json.dump(export_data, f, ensure_ascii=False, cls=CustomJSONEncoder)
+                    json.dump(export_data, f, ensure_ascii=False, cls=CustomJSONEncoder, allow_nan=False)
             
             logger.info(f"* JSON導出成功: {filepath}")
             return True

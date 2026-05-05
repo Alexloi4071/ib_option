@@ -256,6 +256,7 @@ class VolatilitySmileAnalyzer:
                 current_price=current_price,
                 calculation_date=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             )
+            result.valid_data_points = total_valid_points
             
             # 5. 計算 IV Skew
             logger.info("  計算 IV Skew...")

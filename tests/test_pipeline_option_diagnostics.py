@@ -1,0 +1,455 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
+from main import OptionsAnalysisSystem
+from output_layer.report_generator import ReportGenerator
+from output_layer.strike_surface_analyzer import StrikeSurfaceAnalyzer
+
+
+def _option_row(
+    strike: float,
+    *,
+    bid: float,
+    ask: float,
+    mark: float,
+    last: float | None = None,
+    open_interest: int = 100,
+    volume: int = 25,
+    iv: float = 0.25,
+) -> dict:
+    return {
+        'strike': strike,
+        'bid': bid,
+        'ask': ask,
+        'markPrice': mark,
+        'lastPrice': mark if last is None else last,
+        'openInterest': open_interest,
+        'volume': volume,
+        'impliedVolatility': iv,
+    }
+
+
+def _well_quoted_chain() -> dict:
+    calls = [
+        _option_row(95.0, bid=6.8, ask=7.2, mark=7.0, open_interest=320, volume=65),
+        _option_row(100.0, bid=3.8, ask=4.2, mark=4.0, open_interest=480, volume=85),
+        _option_row(105.0, bid=1.8, ask=2.2, mark=2.0, open_interest=290, volume=55),
+    ]
+    puts = [
+        _option_row(95.0, bid=1.7, ask=2.1, mark=1.9, open_interest=305, volume=52),
+        _option_row(100.0, bid=3.6, ask=4.0, mark=3.8, open_interest=510, volume=88),
+        _option_row(105.0, bid=6.4, ask=6.8, mark=6.6, open_interest=330, volume=60),
+    ]
+    return {'calls': calls, 'puts': puts}
+
+
+def test_chain_completeness_allows_frozen_provisional_ranking_when_quotes_are_complete():
+    diagnostics = OptionPipelineDiagnostics()
+
+    audit = diagnostics.assess_chain_completeness(
+        option_chain=_well_quoted_chain(),
+        current_price=100.0,
+        session_type='premarket',
+        nearby_count=3,
+    )
+
+    assert audit['status'] == 'usable'
+    assert audit['execution_mode'] == 'frozen_provisional'
+    assert audit['overall']['quote_only_diagnostic_ready'] is True
+    assert audit['overall']['ranking_ready'] is True
+    assert audit['overall']['avg_bid_ask_coverage_pct'] == 100.0
+    assert audit['overall']['atm_executable_count'] >= 2
+
+
+def test_chain_completeness_downgrades_to_quote_only_when_only_mark_prices_exist():
+    diagnostics = OptionPipelineDiagnostics()
+    option_chain = {
+        'calls': [
+            _option_row(95.0, bid=0.0, ask=0.0, mark=7.0, open_interest=320, volume=0),
+            _option_row(100.0, bid=0.0, ask=0.0, mark=4.0, open_interest=480, volume=0),
+            _option_row(105.0, bid=0.0, ask=0.0, mark=2.0, open_interest=290, volume=0),
+        ],
+        'puts': [
+            _option_row(95.0, bid=0.0, ask=0.0, mark=1.9, open_interest=305, volume=0),
+            _option_row(100.0, bid=0.0, ask=0.0, mark=3.8, open_interest=510, volume=0),
+            _option_row(105.0, bid=0.0, ask=0.0, mark=6.6, open_interest=330, volume=0),
+        ],
+    }
+
+    audit = diagnostics.assess_chain_completeness(
+        option_chain=option_chain,
+        current_price=100.0,
+        session_type='overnight',
+        nearby_count=3,
+    )
+
+    assert audit['status'] == 'diagnostic_only'
+    assert audit['execution_mode'] == 'quote_only'
+    assert audit['overall']['quote_only_diagnostic_ready'] is True
+    assert audit['overall']['ranking_ready'] is False
+    assert audit['overall']['avg_market_price_coverage_pct'] == 100.0
+    assert audit['overall']['avg_bid_ask_coverage_pct'] == 0.0
+
+
+def test_quote_based_payoff_prices_single_legs_and_verticals_from_current_chain():
+    diagnostics = OptionPipelineDiagnostics()
+    option_chain = _well_quoted_chain()
+    module22_results = {
+        'long_call': {'top_recommendations': [{'strike': 100.0}]},
+        'long_put': {'top_recommendations': [{'strike': 100.0}]},
+        'short_put': {'top_recommendations': [{'strike': 100.0}]},
+        'short_call': {'top_recommendations': [{'strike': 100.0}]},
+    }
+    vertical_results = {
+        'bull_put': [
+            SimpleNamespace(
+                legs=[
+                    SimpleNamespace(action='sell', strike=100.0, premium=2.4),
+                    SimpleNamespace(action='buy', strike=95.0, premium=1.0),
+                ],
+                net_premium=140.0,
+                max_profit=140.0,
+                max_loss=360.0,
+                breakevens=[98.6],
+            )
+        ],
+        'bear_call': [
+            SimpleNamespace(
+                legs=[
+                    SimpleNamespace(action='sell', strike=100.0, premium=2.5),
+                    SimpleNamespace(action='buy', strike=105.0, premium=1.1),
+                ],
+                net_premium=140.0,
+                max_profit=140.0,
+                max_loss=360.0,
+                breakevens=[101.4],
+            )
+        ],
+    }
+
+    payoff = diagnostics.build_quote_based_payoffs(
+        option_chain=option_chain,
+        current_price=100.0,
+        module22_results=module22_results,
+        vertical_results=vertical_results,
+    )
+
+    long_call = payoff['strategies']['long_call']
+    bull_put = payoff['strategies']['bull_put_spread']
+    bear_call = payoff['strategies']['bear_call_spread']
+
+    assert long_call['status'] == 'priced'
+    assert long_call['strike'] == 100.0
+    assert long_call['quote_source'] == 'ask'
+    assert long_call['premium_per_contract'] == 420.0
+    assert long_call['breakeven'] == 104.2
+
+    assert bull_put['status'] == 'priced'
+    assert bull_put['selection_source'] == 'matched_module22_short_strike'
+    assert bull_put['max_profit'] == 140.0
+    assert bull_put['max_loss'] == 360.0
+    assert bull_put['breakeven'] == 98.6
+
+    assert bear_call['status'] == 'priced'
+    assert bear_call['credit_or_debit'] == 'credit'
+    assert bear_call['breakeven'] == 101.4
+
+
+def test_ranking_stability_flags_liquidity_dominance_and_tight_rankings():
+    diagnostics = OptionPipelineDiagnostics()
+    module22_results = {
+        'long_call': {
+            'top_recommendations': [
+                {
+                    'strike': 100.0,
+                    'composite_score': 82.0,
+                    'liquidity_score': 90.0,
+                    'greeks_score': 60.0,
+                    'iv_score': 52.0,
+                    'risk_reward_score': 54.0,
+                },
+                {'strike': 105.0, 'composite_score': 80.5},
+            ]
+        },
+        'long_put': {
+            'top_recommendations': [
+                {
+                    'strike': 100.0,
+                    'composite_score': 79.0,
+                    'liquidity_score': 88.0,
+                    'greeks_score': 63.0,
+                    'iv_score': 55.0,
+                    'risk_reward_score': 57.0,
+                },
+                {'strike': 95.0, 'composite_score': 77.5},
+            ]
+        },
+    }
+
+    ranking = diagnostics.build_ranking_stability(module22_results)
+
+    assert ranking['status'] == 'success'
+    assert ranking['dominant_factor_counts']['liquidity'] == 2
+    assert 'liquidity_overweights_multiple_strategies' in ranking['overall_flags']
+    assert 'multiple_rankings_are_tight' in ranking['overall_flags']
+    assert 'liquidity_dominant' in ranking['strategies']['long_call']['flags']
+    assert ranking['strategies']['long_call']['score_gap_to_second'] == 1.5
+
+
+def test_report_summary_prefers_quote_based_payoff_for_risk_analysis(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    generator._get_direction_judgment = lambda calculation_results: (
+        'Bullish',
+        'High',
+        'trend and momentum align',
+    )
+    generator._get_iv_environment = lambda calculation_results: (
+        'LOW',
+        'volatility is supportive for debit structures',
+    )
+    generator._get_recommended_strategy = lambda direction, confidence, iv_env, calculation_results: (
+        'Long Call',
+        'directional setup remains valid',
+    )
+    generator._get_recommended_strike = lambda strategy, calculation_results: {
+        'strike': 100.0,
+        'score': 87.0,
+        'reason': 'best live contract',
+    }
+    generator.consistency_checker.check_consistency = lambda calculation_results: SimpleNamespace(
+        conflicts=[],
+        consolidated_direction='Bullish',
+        confidence='High',
+        adopted_modules=[],
+        adoption_reason='ok',
+    )
+
+    summary = generator._build_report_summary(
+        raw_data={
+            'current_price': 100.0,
+            'implied_volatility': 25.0,
+            'days_to_expiration': 30,
+        },
+        calculation_results={
+            'quote_based_payoff': {
+                'strategies': {
+                    'long_call': {
+                        'status': 'priced',
+                        'quote_source': 'ask',
+                        'selection_source': 'module22_best_strike',
+                        'credit_or_debit': 'debit',
+                        'premium_per_contract': 420.0,
+                        'max_profit': 'Unlimited',
+                        'max_loss': 420.0,
+                        'breakeven': 104.2,
+                    }
+                }
+            },
+            'module22_optimal_strike': {
+                'execution_mode': 'live_ready',
+                'long_call': {
+                    'top_recommendations': [
+                        {'strike': 100.0, 'safety_probability': 0.58}
+                    ]
+                },
+            },
+        },
+    )
+
+    assert summary['risk_analysis']['source'] == 'quote_based_current_chain'
+    assert summary['risk_analysis']['quote_source'] == 'ask'
+    assert summary['risk_analysis']['entry_cost'] == '$420.00'
+    assert summary['risk_analysis']['max_loss'] == '$420.00'
+    assert summary['risk_analysis']['probability'] == '58.0% delta-proxy screen (not a win rate)'
+
+
+def test_main_helpers_attach_quote_based_payoff_and_build_surface_payload():
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+
+    recommendations = [
+        {
+            'strategy_name': 'Bull Put Spread',
+            'reasoning': ['base recommendation'],
+        }
+    ]
+    enriched = system._attach_quote_based_payoff_to_recommendations(
+        recommendations,
+        {
+            'strategies': {
+                'bull_put_spread': {
+                    'status': 'priced',
+                    'quote_source': 'module32_vertical',
+                    'selection_source': 'matched_module22_short_strike',
+                    'max_profit': 140.0,
+                    'max_loss': 360.0,
+                    'breakeven': 98.6,
+                }
+            }
+        },
+    )
+
+    assert enriched[0]['risk_model'] == 'quote_based_live_contracts'
+    assert enriched[0]['pricing_requirements'] == 'satisfied_from_current_option_chain'
+    assert enriched[0]['risk_reward_ratio'] == pytest.approx(140.0 / 360.0, rel=1e-4)
+    assert any('Quote-based payoff verified' in item for item in enriched[0]['reasoning'])
+
+    payload = system._build_surface_report_payload(
+        ticker='AAPL',
+        analysis_data={
+            'current_price': 100.0,
+            'expiration_date': '2026-06-18',
+            'trading_days_to_expiration': 48,
+            'calendar_days_to_expiration': 66,
+            'day_count_basis': 'trading',
+            'implied_volatility': 25.0,
+            'risk_free_rate': 4.3,
+        },
+        option_chain_converted=_well_quoted_chain(),
+    )
+
+    audit = StrikeSurfaceAnalyzer().analyze_report(payload, nearby_strikes=1, top_oi=1)
+
+    assert audit['ticker'] == 'AAPL'
+    assert audit['expiration_date'] == '2026-06-18'
+    assert audit['sides']['call']['total_rows'] == 3
+    assert audit['sides']['put']['total_rows'] == 3
+
+
+def test_main_builds_canonical_contract_context_from_module22_best_strike():
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    system.analysis_results = {
+        'module22_optimal_strike': {
+            'long_call': {
+                'top_recommendations': [
+                    {
+                        'strike': 45.0,
+                        'delta': 0.5688,
+                        'theta': -0.0289,
+                        'gamma': 0.0808,
+                        'vega': 0.0626,
+                        'iv': 30.5,
+                        'composite_score': 56.37,
+                        'reason': 'best-ranked contract',
+                    }
+                ]
+            }
+        }
+    }
+
+    context = system._build_canonical_contract_context(
+        {
+            'calls': [
+                {
+                    'strike': 45.0,
+                    'bid': 2.16,
+                    'ask': 2.47,
+                    'lastPrice': 2.23,
+                    'openInterest': 13287,
+                    'volume': 9,
+                },
+                {
+                    'strike': 46.0,
+                    'bid': 1.55,
+                    'ask': 1.81,
+                    'lastPrice': 1.68,
+                    'openInterest': 0,
+                    'volume': 0,
+                },
+            ],
+            'puts': [],
+        }
+    )
+
+    long_call = context['long_call']
+    assert long_call['strike'] == 45.0
+    assert long_call['premium_per_share'] == 2.47
+    assert long_call['premium_basis'] == 'ask'
+    assert long_call['open_interest'] == 13287
+    assert long_call['volume'] == 9
+    assert long_call['contract']['delta'] == pytest.approx(0.5688, rel=1e-4)
+    assert long_call['contract']['impliedVolatility'] == pytest.approx(30.5, rel=1e-4)
+
+
+def test_main_syncs_canonical_dependents_from_latest_module22_results():
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    system.analysis_results = {
+        'module22_optimal_strike': {
+            'long_call': {
+                'top_recommendations': [
+                    {
+                        'strike': 47.0,
+                        'delta': 0.4899,
+                        'theta': -0.0199,
+                        'gamma': 0.0738,
+                        'vega': 0.0644,
+                        'iv': 24.34,
+                        'composite_score': 48.35,
+                        'reason': 'best-ranked frozen-session contract',
+                    }
+                ]
+            }
+        }
+    }
+
+    system._sync_canonical_context_dependents(
+        option_chain={
+            'calls': [
+                {
+                    'strike': 47.0,
+                    'expiration': '2026-06-18',
+                    'bid': 1.95,
+                    'ask': 2.05,
+                    'lastPrice': 0.0,
+                    'markPrice': 0.0,
+                    'openInterest': 0,
+                    'volume': 0,
+                }
+            ],
+            'puts': [],
+        },
+        analysis_data={
+            'expiration_date': '2026-06-18',
+            'implied_volatility': 24.34,
+            'atr': 1.06,
+            'vix': 18.18,
+        },
+        current_price=46.78,
+        analysis_date_str='2026-04-17',
+        default_num_contracts=1,
+    )
+
+    long_call_context = system.analysis_results['canonical_option_context']['long_call']
+    assert long_call_context['selection_source'] == 'module22_best_strike'
+    assert long_call_context['strike'] == 47.0
+    assert long_call_context['premium_per_share'] == pytest.approx(2.05, rel=1e-6)
+    assert long_call_context['premium_basis'] == 'ask'
+
+    module7_context = system.analysis_results['module7_long_call']['contract_context']
+    assert module7_context['strike'] == 47.0
+    assert module7_context['premium_basis'] == 'ask'
+
+    module14_context = system.analysis_results['module14_monitoring_posts']['contract_context']
+    assert module14_context['selection_source'] == 'module22_best_strike'
+    assert module14_context['strike'] == 47.0
+    assert module14_context['premium_basis'] == 'ask'
+    assert module14_context['bid'] == pytest.approx(1.95, rel=1e-6)
+    assert module14_context['ask'] == pytest.approx(2.05, rel=1e-6)
+
+
+def test_merge_option_contract_metrics_skips_strike_mismatches():
+    payload = {'strike': 45.0}
+
+    merged = OptionsAnalysisSystem._merge_option_contract_metrics(
+        payload,
+        greeks_payload={'strike_price': 46.0, 'delta': 0.41},
+        iv_payload={'strike_price': 46.0, 'implied_volatility': 0.32},
+    )
+
+    assert 'delta' not in merged
+    assert 'impliedVolatility' not in merged
+    assert any('Skipped Greeks merge' in note for note in merged['metric_alignment_notes'])
+    assert any('Skipped IV merge' in note for note in merged['metric_alignment_notes'])

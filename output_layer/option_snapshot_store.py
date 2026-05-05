@@ -1,0 +1,646 @@
+from __future__ import annotations
+
+import copy
+import json
+import logging
+import math
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from output_layer.output_manager import OutputPathManager
+
+logger = logging.getLogger(__name__)
+
+
+class OptionSnapshotStore:
+    """Persist normalized option snapshots and compare recommendation drift."""
+
+    SNAPSHOT_VERSION = 1
+    INDEX_FILENAME = "option_snapshot_index.json"
+
+    STRATEGY_KEY_MAPPING = {
+        "Long Call": "long_call",
+        "Long Put": "long_put",
+        "Covered Call": "short_call",
+        "Short Call": "short_call",
+        "Short Put": "short_put",
+        "Bull Put Spread": "bull_put_spread",
+        "Bear Call Spread": "bear_call_spread",
+        "Iron Condor": "iron_condor",
+        "Calendar Spread": "calendar_spread",
+    }
+
+    def __init__(self, output_manager: OutputPathManager):
+        self.output_manager = output_manager
+
+    def get_index_path(self, ticker: str) -> str:
+        return self.output_manager.get_output_path(ticker, "json", self.INDEX_FILENAME)
+
+    def get_snapshot_path(self, ticker: str, timestamp: str) -> str:
+        safe_ticker = self.output_manager.sanitize_ticker(ticker)
+        filename = f"option_snapshot_{safe_ticker}_{timestamp}.json"
+        return self.output_manager.get_output_path(ticker, "json", filename)
+
+    def load_index(self, ticker: str) -> List[Dict[str, Any]]:
+        path = Path(self.get_index_path(ticker))
+        if not path.exists():
+            return []
+
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            logger.warning("Failed to load option snapshot index for %s: %s", ticker, exc)
+            return []
+
+        return payload if isinstance(payload, list) else []
+
+    def load_snapshot(self, file_path: str | Path) -> Optional[Dict[str, Any]]:
+        if not file_path:
+            return None
+
+        path = Path(file_path)
+        if not path.exists():
+            return None
+
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            logger.warning("Failed to load option snapshot from %s: %s", path, exc)
+            return None
+
+        return payload if isinstance(payload, dict) else None
+
+    def get_last_snapshot(
+        self,
+        ticker: str,
+        expiration: str | None = None,
+        before_timestamp: str | None = None,
+    ) -> Optional[Dict[str, Any]]:
+        expected_expiration = self._normalize_expiration_text(expiration)
+        expected_before = str(before_timestamp or "").strip()
+
+        candidates = []
+        for record in self.load_index(ticker):
+            record_timestamp = str(record.get("timestamp") or "")
+            if expected_before and record_timestamp >= expected_before:
+                continue
+
+            if expected_expiration:
+                record_expiration = self._normalize_expiration_text(record.get("expiration"))
+                if record_expiration != expected_expiration:
+                    continue
+
+            candidates.append(record)
+
+        candidates.sort(key=lambda item: str(item.get("timestamp") or ""))
+        for record in reversed(candidates):
+            snapshot = self.load_snapshot(record.get("file_path"))
+            if snapshot:
+                return snapshot
+        return None
+
+    def save_snapshot(self, ticker: str, timestamp: str, payload: Dict[str, Any]) -> str:
+        snapshot_path = self.get_snapshot_path(ticker, timestamp)
+        self._write_json(snapshot_path, payload)
+
+        market_context = payload.get("market_context", {}) or {}
+        metadata = payload.get("metadata", {}) or {}
+        report_reference = payload.get("report_reference", {}) or {}
+
+        index = [
+            item
+            for item in self.load_index(ticker)
+            if str(item.get("timestamp") or "") != str(timestamp)
+        ]
+        index.append(
+            {
+                "timestamp": timestamp,
+                "generated_at": metadata.get("generated_at"),
+                "expiration": self._normalize_expiration_text(
+                    market_context.get("expiration_date") or market_context.get("requested_expiration")
+                ),
+                "file_path": snapshot_path,
+                "report_json_file": report_reference.get("json_file"),
+            }
+        )
+        index.sort(key=lambda item: str(item.get("timestamp") or ""))
+        self._write_json(self.get_index_path(ticker), index)
+
+        return snapshot_path
+
+    def build_snapshot_payload(
+        self,
+        ticker: str,
+        raw_data: Dict[str, Any] | None,
+        calculation_results: Dict[str, Any] | None,
+        *,
+        report_timestamp: str | None = None,
+        report_reference: Dict[str, Any] | None = None,
+        generated_at: str | None = None,
+    ) -> Dict[str, Any]:
+        raw_data = copy.deepcopy(raw_data or {})
+        calculation_results = calculation_results or {}
+        module18 = calculation_results.get("module18_historical_volatility", {}) or {}
+        module22 = calculation_results.get("module22_optimal_strike", {}) or {}
+        surface = calculation_results.get("strike_surface_diagnostics", {}) or {}
+
+        payload = {
+            "metadata": {
+                "ticker": raw_data.get("ticker") or ticker,
+                "generated_at": generated_at or datetime.now().isoformat(),
+                "report_timestamp": report_timestamp,
+                "snapshot_version": self.SNAPSHOT_VERSION,
+            },
+            "market_context": {
+                "ticker": raw_data.get("ticker") or ticker,
+                "expiration_date": self._normalize_expiration_text(
+                    raw_data.get("expiration_date") or raw_data.get("requested_expiration")
+                ),
+                "requested_expiration": self._normalize_expiration_text(raw_data.get("requested_expiration")),
+                "current_price": self._safe_float(raw_data.get("current_price")),
+                "session_type": module22.get("session_type") or raw_data.get("session_type"),
+                "option_chain_source": raw_data.get("option_chain_source") or raw_data.get("data_source"),
+                "day_count_basis": raw_data.get("day_count_basis"),
+                "days_to_expiration": self._safe_float(raw_data.get("days_to_expiration")),
+                "trading_days_to_expiration": self._safe_float(raw_data.get("trading_days_to_expiration")),
+                "calendar_days_to_expiration": self._safe_float(raw_data.get("calendar_days_to_expiration")),
+                "implied_volatility": self._normalize_ratio(raw_data.get("implied_volatility")),
+                "historical_iv_mode": module18.get("historical_iv_mode"),
+                "historical_iv_source": module18.get("historical_iv_source"),
+                "dividend_yield": self._normalize_ratio(
+                    raw_data.get("dividend_yield", raw_data.get("dividend_rate"))
+                ),
+                "annual_dividend": self._safe_float(raw_data.get("annual_dividend")),
+                "ex_dividend_date": raw_data.get("ex_dividend_date") or raw_data.get("next_dividend_date"),
+            },
+            "top_recommendation": self._extract_top_recommendation(calculation_results),
+            "strategy_recommendations": self._summarize_recommendations(
+                calculation_results.get("strategy_recommendations")
+            ),
+            "module22_summary": {
+                "status": module22.get("status"),
+                "reason": module22.get("reason"),
+                "execution_mode": module22.get("execution_mode"),
+                "session_type": module22.get("session_type"),
+                "coverage_audit": copy.deepcopy(module22.get("coverage_audit", {})),
+                "best_strikes": self._extract_module22_best_strikes(module22),
+            },
+            "canonical_option_context": copy.deepcopy(
+                calculation_results.get("canonical_option_context", {}) or {}
+            ),
+            "quote_based_payoff": copy.deepcopy(
+                (calculation_results.get("quote_based_payoff", {}) or {}).get("strategies", {}) or {}
+            ),
+            "strike_surface_summary": self._summarize_surface(surface),
+            "contracts": self._flatten_option_chain(
+                raw_data.get("option_chain", {}) or {},
+                default_expiration=self._normalize_expiration_text(raw_data.get("expiration_date")),
+            ),
+            "report_reference": copy.deepcopy(report_reference or {}),
+        }
+        return payload
+
+    def build_recommendation_drift(
+        self,
+        current_snapshot: Dict[str, Any],
+        previous_snapshot: Dict[str, Any] | None,
+    ) -> Dict[str, Any]:
+        current_state = self._extract_primary_state(current_snapshot)
+
+        if not isinstance(previous_snapshot, dict):
+            return {
+                "status": "no_prior_snapshot",
+                "comparison_available": False,
+                "current_generated_at": (current_snapshot.get("metadata", {}) or {}).get("generated_at"),
+                "previous_generated_at": None,
+                "current_strategy_name": current_state.get("strategy_name"),
+                "previous_strategy_name": None,
+                "strategy_changed": False,
+                "current_selected_reference": current_state.get("selected_reference"),
+                "previous_selected_reference": None,
+                "selected_reference_changed": False,
+                "current_execution_mode": current_state.get("execution_mode"),
+                "previous_execution_mode": None,
+                "execution_mode_changed": False,
+                "current_premium_per_share": current_state.get("premium_per_share"),
+                "previous_premium_per_share": None,
+                "premium_change": None,
+                "current_breakeven": current_state.get("breakeven"),
+                "previous_breakeven": None,
+                "breakeven_change": None,
+                "notes": ["No previous option snapshot is available for the same expiration."],
+            }
+
+        previous_state = self._extract_primary_state(previous_snapshot)
+        strategy_changed = (
+            bool(current_state.get("strategy_name"))
+            and bool(previous_state.get("strategy_name"))
+            and current_state.get("strategy_name") != previous_state.get("strategy_name")
+        )
+        selected_reference_changed = (
+            bool(current_state.get("selected_reference"))
+            and bool(previous_state.get("selected_reference"))
+            and current_state.get("selected_reference") != previous_state.get("selected_reference")
+        )
+        execution_mode_changed = (
+            bool(current_state.get("execution_mode"))
+            and bool(previous_state.get("execution_mode"))
+            and current_state.get("execution_mode") != previous_state.get("execution_mode")
+        )
+
+        premium_change = self._compute_change(
+            current_state.get("premium_per_share"),
+            previous_state.get("premium_per_share"),
+        )
+        breakeven_change = self._compute_change(
+            current_state.get("breakeven"),
+            previous_state.get("breakeven"),
+        )
+
+        notes: List[str] = []
+        if strategy_changed:
+            notes.append(
+                f"Primary recommendation changed from {previous_state.get('strategy_name')} "
+                f"to {current_state.get('strategy_name')}."
+            )
+        if selected_reference_changed:
+            notes.append(
+                f"Selected contract reference moved from {previous_state.get('selected_reference')} "
+                f"to {current_state.get('selected_reference')}."
+            )
+        if premium_change is not None and abs(premium_change) >= 0.01:
+            notes.append(
+                f"Entry premium changed by {premium_change:+.2f} per share "
+                f"({previous_state.get('premium_per_share'):.2f} -> {current_state.get('premium_per_share'):.2f})."
+            )
+        if breakeven_change is not None and abs(breakeven_change) >= 0.01:
+            notes.append(
+                f"Breakeven changed by {breakeven_change:+.2f} "
+                f"({previous_state.get('breakeven'):.2f} -> {current_state.get('breakeven'):.2f})."
+            )
+        if execution_mode_changed:
+            notes.append(
+                f"Execution mode changed from {previous_state.get('execution_mode')} "
+                f"to {current_state.get('execution_mode')}."
+            )
+        if not notes:
+            notes.append(
+                "Primary strategy, contract reference, and execution mode are unchanged versus the previous snapshot."
+            )
+
+        return {
+            "status": "available",
+            "comparison_available": True,
+            "current_generated_at": (current_snapshot.get("metadata", {}) or {}).get("generated_at"),
+            "previous_generated_at": (previous_snapshot.get("metadata", {}) or {}).get("generated_at"),
+            "current_strategy_name": current_state.get("strategy_name"),
+            "previous_strategy_name": previous_state.get("strategy_name"),
+            "strategy_changed": strategy_changed,
+            "current_selected_reference": current_state.get("selected_reference"),
+            "previous_selected_reference": previous_state.get("selected_reference"),
+            "selected_reference_changed": selected_reference_changed,
+            "current_execution_mode": current_state.get("execution_mode"),
+            "previous_execution_mode": previous_state.get("execution_mode"),
+            "execution_mode_changed": execution_mode_changed,
+            "current_premium_per_share": current_state.get("premium_per_share"),
+            "previous_premium_per_share": previous_state.get("premium_per_share"),
+            "premium_change": premium_change,
+            "current_breakeven": current_state.get("breakeven"),
+            "previous_breakeven": previous_state.get("breakeven"),
+            "breakeven_change": breakeven_change,
+            "notes": notes,
+        }
+
+    def _write_json(self, path_text: str, payload: Any) -> None:
+        path = Path(path_text)
+        self.output_manager.ensure_directory_exists(str(path.parent))
+        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def _extract_top_recommendation(self, calculation_results: Dict[str, Any]) -> Dict[str, Any]:
+        recommendations = calculation_results.get("strategy_recommendations") or []
+        if not isinstance(recommendations, list) or not recommendations:
+            return {}
+
+        first = recommendations[0] if isinstance(recommendations[0], dict) else {}
+        strategy_name = first.get("strategy_name")
+        strategy_key = self._strategy_key_from_name(strategy_name)
+        quote_payload = {}
+        canonical_payload = {}
+        if strategy_key:
+            quote_payload = (
+                ((calculation_results.get("quote_based_payoff") or {}).get("strategies") or {}).get(strategy_key)
+                or {}
+            )
+            canonical_payload = (
+                (calculation_results.get("canonical_option_context") or {}).get(strategy_key)
+                or {}
+            )
+
+        return {
+            "strategy_name": strategy_name,
+            "strategy_key": strategy_key,
+            "confidence": first.get("confidence"),
+            "suggested_strike": self._safe_float(
+                first.get("suggested_strike", first.get("strike"))
+            ),
+            "thesis_type": first.get("thesis_type"),
+            "trade_intent": first.get("trade_intent"),
+            "selected_reference": self._build_selected_reference(first, canonical_payload, quote_payload),
+            "premium_per_share": self._safe_float(
+                canonical_payload.get("premium_per_share", quote_payload.get("premium_per_share"))
+            ),
+            "premium_basis": canonical_payload.get("premium_basis") or quote_payload.get("quote_source"),
+            "breakeven": self._safe_float(quote_payload.get("breakeven")),
+        }
+
+    def _summarize_recommendations(self, recommendations: Any) -> List[Dict[str, Any]]:
+        if not isinstance(recommendations, list):
+            return []
+
+        summary = []
+        for item in recommendations[:5]:
+            if not isinstance(item, dict):
+                continue
+            reasoning = item.get("reasoning")
+            if isinstance(reasoning, list):
+                reasoning_summary = reasoning[:5]
+            elif reasoning:
+                reasoning_summary = [str(reasoning)]
+            else:
+                reasoning_summary = []
+
+            summary.append(
+                {
+                    "strategy_name": item.get("strategy_name"),
+                    "confidence": item.get("confidence"),
+                    "suggested_strike": self._safe_float(
+                        item.get("suggested_strike", item.get("strike"))
+                    ),
+                    "risk_model": item.get("risk_model"),
+                    "pricing_requirements": item.get("pricing_requirements"),
+                    "thesis_type": item.get("thesis_type"),
+                    "trade_intent": item.get("trade_intent"),
+                    "max_profit": item.get("max_profit"),
+                    "max_loss": item.get("max_loss"),
+                    "reasoning": reasoning_summary,
+                }
+            )
+        return summary
+
+    def _extract_module22_best_strikes(self, module22: Dict[str, Any]) -> Dict[str, Any]:
+        best_strikes: Dict[str, Any] = {}
+        for key, payload in module22.items():
+            if not isinstance(payload, dict):
+                continue
+            if key in {"coverage_audit"}:
+                continue
+
+            top_recommendations = payload.get("top_recommendations") or []
+            top = top_recommendations[0] if top_recommendations and isinstance(top_recommendations[0], dict) else {}
+            strike = self._safe_float(top.get("strike", payload.get("best_strike")))
+            if strike is None:
+                continue
+
+            best_strikes[key] = {
+                "strike": strike,
+                "score": self._safe_float(top.get("composite_score")),
+                "reason": top.get("reason"),
+            }
+        return best_strikes
+
+    def _summarize_surface(self, surface: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(surface, dict):
+            return {}
+
+        sides = surface.get("sides", {}) or {}
+        return {
+            "comparison_available": bool(surface.get("comparison_available")),
+            "current_report_generated_at": surface.get("current_report_generated_at"),
+            "previous_report_generated_at": surface.get("previous_report_generated_at"),
+            "call_top_changes": list((sides.get("call", {}) or {}).get("top_changes") or [])[:3],
+            "put_top_changes": list((sides.get("put", {}) or {}).get("top_changes") or [])[:3],
+            "unusual_activity_signals": copy.deepcopy(surface.get("unusual_activity_signals", {}) or {}),
+        }
+
+    def _flatten_option_chain(
+        self,
+        option_chain: Dict[str, Any],
+        *,
+        default_expiration: str | None = None,
+    ) -> List[Dict[str, Any]]:
+        flattened: List[Dict[str, Any]] = []
+        for side_key, option_type in (("calls", "call"), ("puts", "put")):
+            rows = option_chain.get(side_key)
+            if rows is None:
+                continue
+            if hasattr(rows, "to_dict") and hasattr(rows, "empty"):
+                if rows.empty:
+                    continue
+                rows = rows.to_dict("records")
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                normalized = self._normalize_contract(
+                    row,
+                    option_type=option_type,
+                    default_expiration=default_expiration,
+                )
+                if normalized:
+                    flattened.append(normalized)
+
+        flattened.sort(
+            key=lambda item: (
+                item.get("expiration") or "",
+                item.get("option_type") or "",
+                float(item.get("strike") or 0.0),
+            )
+        )
+        return flattened
+
+    def _normalize_contract(
+        self,
+        row: Dict[str, Any],
+        *,
+        option_type: str,
+        default_expiration: str | None = None,
+    ) -> Optional[Dict[str, Any]]:
+        if not isinstance(row, dict):
+            return None
+
+        strike = self._safe_float(row.get("strike"))
+        if strike is None:
+            return None
+
+        bid = self._safe_float(row.get("bid"))
+        ask = self._safe_float(row.get("ask"))
+        mark_price = self._safe_float(row.get("markPrice", row.get("mark_price")))
+        last_price = self._safe_float(row.get("lastPrice", row.get("last_price", row.get("last"))))
+        mid_price = self._compute_mid_price(bid, ask)
+        market_price = self._pick_market_price(mark_price, mid_price, last_price)
+
+        expiration = self._normalize_expiration_text(row.get("expiration")) or default_expiration
+
+        return {
+            "contract_key": f"{expiration or 'unknown'}::{option_type}::{strike:.4f}",
+            "contract_symbol": row.get("contractSymbol", row.get("contract_symbol")),
+            "expiration": expiration,
+            "option_type": option_type,
+            "strike": strike,
+            "bid": bid,
+            "ask": ask,
+            "mid_price": mid_price,
+            "mark_price": mark_price,
+            "last_price": last_price,
+            "market_price": market_price,
+            "open_interest": self._safe_int(row.get("openInterest", row.get("open_interest"))),
+            "volume": self._safe_int(row.get("volume")),
+            "implied_volatility": self._normalize_ratio(
+                row.get("impliedVolatility", row.get("implied_volatility"))
+            ),
+            "delta": self._safe_float(row.get("delta")),
+            "gamma": self._safe_float(row.get("gamma")),
+            "theta": self._safe_float(row.get("theta")),
+            "vega": self._safe_float(row.get("vega")),
+            "rho": self._safe_float(row.get("rho")),
+        }
+
+    def _extract_primary_state(self, snapshot: Dict[str, Any]) -> Dict[str, Any]:
+        top_recommendation = snapshot.get("top_recommendation", {}) or {}
+        strategy_name = top_recommendation.get("strategy_name")
+        strategy_key = top_recommendation.get("strategy_key") or self._strategy_key_from_name(strategy_name)
+        canonical_context = (
+            (snapshot.get("canonical_option_context", {}) or {}).get(strategy_key, {})
+            if strategy_key
+            else {}
+        )
+        quote_payload = (
+            (snapshot.get("quote_based_payoff", {}) or {}).get(strategy_key, {})
+            if strategy_key
+            else {}
+        )
+        premium_per_share = self._safe_float(top_recommendation.get("premium_per_share"))
+        if premium_per_share is None:
+            premium_per_share = self._safe_float(canonical_context.get("premium_per_share"))
+        if premium_per_share is None:
+            premium_per_share = self._safe_float(quote_payload.get("premium_per_share"))
+
+        breakeven = self._safe_float(top_recommendation.get("breakeven"))
+        if breakeven is None:
+            breakeven = self._safe_float(quote_payload.get("breakeven"))
+
+        return {
+            "strategy_name": strategy_name,
+            "strategy_key": strategy_key,
+            "selected_reference": self._build_selected_reference(
+                top_recommendation,
+                canonical_context,
+                quote_payload,
+            ),
+            "premium_per_share": premium_per_share,
+            "breakeven": breakeven,
+            "execution_mode": ((snapshot.get("module22_summary", {}) or {}).get("execution_mode")),
+        }
+
+    def _build_selected_reference(
+        self,
+        recommendation: Dict[str, Any],
+        canonical_payload: Dict[str, Any],
+        quote_payload: Dict[str, Any],
+    ) -> Optional[str]:
+        short_strike = self._safe_float(quote_payload.get("short_strike"))
+        long_strike = self._safe_float(quote_payload.get("long_strike"))
+        if short_strike is not None and long_strike is not None:
+            return f"short ${short_strike:.2f} / long ${long_strike:.2f}"
+
+        strike = self._safe_float(canonical_payload.get("strike"))
+        if strike is None:
+            strike = self._safe_float(recommendation.get("suggested_strike", recommendation.get("strike")))
+        if strike is None:
+            strike = self._safe_float(quote_payload.get("strike"))
+        if strike is not None:
+            return f"${strike:.2f}"
+        return None
+
+    def _strategy_key_from_name(self, strategy_name: Any) -> Optional[str]:
+        if not strategy_name:
+            return None
+
+        text = str(strategy_name)
+        for label, key in self.STRATEGY_KEY_MAPPING.items():
+            if label.lower() in text.lower():
+                return key
+
+        normalized = text.strip().lower().replace(" ", "_")
+        if normalized in self.STRATEGY_KEY_MAPPING.values():
+            return normalized
+        return None
+
+    @staticmethod
+    def _normalize_expiration_text(value: Any) -> Optional[str]:
+        if value in (None, ""):
+            return None
+
+        text = str(value).strip()
+        if not text:
+            return None
+
+        text = text.replace("/", "-")
+        if len(text) == 8 and text.isdigit():
+            return f"{text[0:4]}-{text[4:6]}-{text[6:8]}"
+        return text
+
+    @staticmethod
+    def _compute_mid_price(bid: Optional[float], ask: Optional[float]) -> Optional[float]:
+        if bid is None or ask is None:
+            return None
+        if bid < 0 or ask < 0:
+            return None
+        return (bid + ask) / 2.0
+
+    @staticmethod
+    def _pick_market_price(
+        mark_price: Optional[float],
+        mid_price: Optional[float],
+        last_price: Optional[float],
+    ) -> Optional[float]:
+        for value in (mark_price, mid_price, last_price):
+            if value is not None and value > 0:
+                return value
+        return None
+
+    @staticmethod
+    def _safe_float(value: Any) -> Optional[float]:
+        if value is None:
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        if math.isnan(number) or math.isinf(number):
+            return None
+        return number
+
+    @staticmethod
+    def _safe_int(value: Any) -> Optional[int]:
+        numeric = OptionSnapshotStore._safe_float(value)
+        if numeric is None:
+            return None
+        return int(numeric)
+
+    @staticmethod
+    def _normalize_ratio(value: Any) -> Optional[float]:
+        numeric = OptionSnapshotStore._safe_float(value)
+        if numeric is None:
+            return None
+        if abs(numeric) > 1.0:
+            return numeric / 100.0
+        return numeric
+
+    @staticmethod
+    def _compute_change(current_value: Any, previous_value: Any) -> Optional[float]:
+        current_number = OptionSnapshotStore._safe_float(current_value)
+        previous_number = OptionSnapshotStore._safe_float(previous_value)
+        if current_number is None or previous_number is None:
+            return None
+        return round(current_number - previous_number, 4)

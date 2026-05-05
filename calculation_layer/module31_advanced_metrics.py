@@ -10,8 +10,8 @@ Features:
 """
 
 import logging
-from dataclasses import dataclass
-from typing import Dict
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
@@ -22,19 +22,45 @@ logger = logging.getLogger(__name__)
 class MarketMetrics:
     """Container for advanced market metrics."""
 
-    pcr_volume: float = 0.0
-    pcr_oi: float = 0.0
-    max_pain: float = 0.0
-    total_gex: float = 0.0
-    gex_profile: Dict[float, float] = None
+    pcr_volume: Optional[float] = None
+    pcr_volume_status: str = 'available'
+    pcr_volume_reason: Optional[str] = None
+    pcr_oi: Optional[float] = None
+    pcr_oi_status: str = 'available'
+    pcr_oi_reason: Optional[str] = None
+    max_pain: Optional[float] = None
+    max_pain_status: str = 'available'
+    max_pain_reason: Optional[str] = None
+    total_gex: Optional[float] = None
+    gex_profile: Dict[float, float] = field(default_factory=dict)
+    gex_status: str = 'available'
+    gex_reason: Optional[str] = None
+    status: str = 'success'
+    warnings: List[str] = field(default_factory=list)
+
+    @staticmethod
+    def _round_or_none(value: Optional[float], digits: int) -> Optional[float]:
+        if value is None:
+            return None
+        return round(float(value), digits)
 
     def to_dict(self) -> Dict:
         return {
-            'pcr_volume': round(self.pcr_volume, 2),
-            'pcr_oi': round(self.pcr_oi, 2),
-            'max_pain': round(self.max_pain, 2),
-            'total_gex': round(self.total_gex, 0),
-            'gex_profile': self.gex_profile,
+            'status': self.status,
+            'warnings': list(self.warnings),
+            'pcr_volume': self._round_or_none(self.pcr_volume, 2),
+            'pcr_volume_status': self.pcr_volume_status,
+            'pcr_volume_reason': self.pcr_volume_reason,
+            'pcr_oi': self._round_or_none(self.pcr_oi, 2),
+            'pcr_oi_status': self.pcr_oi_status,
+            'pcr_oi_reason': self.pcr_oi_reason,
+            'max_pain': self._round_or_none(self.max_pain, 2),
+            'max_pain_status': self.max_pain_status,
+            'max_pain_reason': self.max_pain_reason,
+            'total_gex': self._round_or_none(self.total_gex, 0),
+            'gex_profile': {float(strike): round(float(value), 2) for strike, value in self.gex_profile.items()},
+            'gex_status': self.gex_status,
+            'gex_reason': self.gex_reason,
         }
 
 
@@ -52,68 +78,202 @@ class AdvancedMetricsAnalyzer:
     ) -> MarketMetrics:
         """Calculate advanced option market metrics."""
         try:
+            calls_df = self._normalize_option_chain(calls_df)
+            puts_df = self._normalize_option_chain(puts_df)
+            volume_support = self._summarize_metric_support(calls_df, puts_df, 'volume')
+            oi_support = self._summarize_metric_support(calls_df, puts_df, 'openInterest')
+
             metrics = MarketMetrics()
-
-            metrics.pcr_volume = self._calculate_pcr(calls_df, puts_df, metric='volume')
-            metrics.pcr_oi = self._calculate_pcr(calls_df, puts_df, metric='openInterest')
-            metrics.max_pain = self._calculate_max_pain(calls_df, puts_df)
-            metrics.total_gex, metrics.gex_profile = self._calculate_gex(
-                calls_df, puts_df, current_price
+            metrics.pcr_volume, metrics.pcr_volume_status, metrics.pcr_volume_reason = self._calculate_volume_pcr(
+                calls_df, puts_df, volume_support
             )
+            metrics.pcr_oi, metrics.pcr_oi_status, metrics.pcr_oi_reason = self._calculate_oi_pcr(
+                calls_df, puts_df, oi_support
+            )
+            metrics.max_pain, metrics.max_pain_status, metrics.max_pain_reason = self._calculate_max_pain(
+                calls_df, puts_df, oi_support
+            )
+            (
+                metrics.total_gex,
+                metrics.gex_profile,
+                metrics.gex_status,
+                metrics.gex_reason,
+            ) = self._calculate_gex(calls_df, puts_df, current_price, oi_support)
 
+            for status, reason in (
+                (metrics.pcr_volume_status, metrics.pcr_volume_reason),
+                (metrics.pcr_oi_status, metrics.pcr_oi_reason),
+                (metrics.max_pain_status, metrics.max_pain_reason),
+                (metrics.gex_status, metrics.gex_reason),
+            ):
+                if status != 'available':
+                    metrics.status = 'degraded'
+                    if reason and reason not in metrics.warnings:
+                        metrics.warnings.append(reason)
+
+            pcr_volume_display = f"{metrics.pcr_volume:.2f}" if metrics.pcr_volume is not None else 'Unavailable'
+            max_pain_display = f"${metrics.max_pain:.2f}" if metrics.max_pain is not None else 'Unavailable'
+            total_gex_display = (
+                f"${metrics.total_gex / 1e6:.1f}M" if metrics.total_gex is not None else 'Unavailable'
+            )
             logger.info(
-                "Advanced metrics calculated: PCR(Vol)=%.2f, Max Pain=$%.2f, Total GEX=$%.1fM",
-                metrics.pcr_volume,
-                metrics.max_pain,
-                metrics.total_gex / 1e6,
+                "Advanced metrics calculated: PCR(Vol)=%s, Max Pain=%s, Total GEX=%s",
+                pcr_volume_display,
+                max_pain_display,
+                total_gex_display,
             )
+            if metrics.warnings:
+                logger.info("Advanced metrics degraded: %s", '; '.join(metrics.warnings))
             return metrics
 
         except Exception as e:
             logger.error(f"Advanced metrics calculation failed: {e}")
-            return MarketMetrics()
+            return MarketMetrics(
+                status='error',
+                pcr_volume_status='unavailable',
+                pcr_volume_reason=str(e),
+                pcr_oi_status='unavailable',
+                pcr_oi_reason=str(e),
+                max_pain_status='unavailable',
+                max_pain_reason=str(e),
+                gex_status='unavailable',
+                gex_reason=str(e),
+                warnings=[str(e)],
+            )
 
-    def _calculate_pcr(self, calls: pd.DataFrame, puts: pd.DataFrame, metric: str = 'volume') -> float:
-        """Calculate Put/Call Ratio for volume or open interest."""
+    def _normalize_option_chain(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Normalize column aliases used by different provider paths."""
+        if df is None:
+            return pd.DataFrame()
+
+        normalized = df.copy()
+        if normalized.empty:
+            return normalized
+
+        if 'strike' in normalized.columns:
+            normalized['strike'] = pd.to_numeric(normalized['strike'], errors='coerce')
+
+        if 'volume' in normalized.columns:
+            normalized['volume'] = pd.to_numeric(normalized['volume'], errors='coerce')
+        else:
+            normalized['volume'] = pd.Series(float('nan'), index=normalized.index, dtype=float)
+
+        if 'gamma' in normalized.columns:
+            normalized['gamma'] = pd.to_numeric(normalized['gamma'], errors='coerce')
+
+        oi_series = None
+        if 'openInterest' in normalized.columns:
+            oi_series = pd.to_numeric(normalized['openInterest'], errors='coerce')
+        if 'open_interest' in normalized.columns:
+            alias_series = pd.to_numeric(normalized['open_interest'], errors='coerce')
+            oi_series = alias_series if oi_series is None else oi_series.fillna(alias_series)
+        if oi_series is None:
+            oi_series = pd.Series(float('nan'), index=normalized.index, dtype=float)
+        normalized['openInterest'] = oi_series
+
+        return normalized
+
+    def _summarize_metric_support(self, calls: pd.DataFrame, puts: pd.DataFrame, column: str) -> Dict[str, int]:
+        """Summarize how much usable metric data is available across the chain."""
+        call_positive = self._positive_metric_rows(calls, column)
+        put_positive = self._positive_metric_rows(puts, column)
+        positive_strikes = sorted(
+            set(call_positive['strike'].dropna().tolist() + put_positive['strike'].dropna().tolist())
+        )
+        return {
+            'call_rows': len(call_positive),
+            'put_rows': len(put_positive),
+            'total_rows': len(call_positive) + len(put_positive),
+            'unique_strikes': len(positive_strikes),
+        }
+
+    def _positive_metric_rows(self, df: pd.DataFrame, column: str) -> pd.DataFrame:
+        if df is None or df.empty or 'strike' not in df.columns or column not in df.columns:
+            return pd.DataFrame(columns=['strike', column])
+        positive = df[df[column].fillna(0) > 0].copy()
+        return positive[positive['strike'].notna()]
+
+    def _positive_oi_rows(self, df: pd.DataFrame) -> pd.DataFrame:
+        return self._positive_metric_rows(df, 'openInterest')
+
+    def _calculate_volume_pcr(
+        self,
+        calls: pd.DataFrame,
+        puts: pd.DataFrame,
+        volume_support: Dict[str, int],
+    ) -> Tuple[Optional[float], str, Optional[str]]:
+        """Calculate PCR based on volume without fabricating zero values."""
         try:
-            call_total = calls[metric].sum() if not calls.empty and metric in calls.columns else 0
-            put_total = puts[metric].sum() if not puts.empty and metric in puts.columns else 0
+            call_total = calls['volume'].fillna(0).sum() if 'volume' in calls.columns else 0
+            put_total = puts['volume'].fillna(0).sum() if 'volume' in puts.columns else 0
 
-            if call_total > 0:
-                return round(put_total / call_total, 4)
-            return 0.0
+            if volume_support['total_rows'] == 0:
+                return None, 'unavailable', 'Put/Call volume ratio unavailable: option chain missing volume data'
+            if call_total <= 0:
+                return None, 'unavailable', 'Put/Call volume ratio unavailable: call-side volume is zero or missing'
+
+            ratio = round(float(put_total) / float(call_total), 4)
+            if volume_support['call_rows'] == 0 or volume_support['put_rows'] == 0:
+                return ratio, 'degraded', 'Put/Call volume ratio computed from partial volume data'
+            return ratio, 'available', None
+
         except Exception as e:
-            logger.warning(f"PCR calculation failed ({metric}): {e}")
-            return 0.0
+            logger.warning(f"Volume PCR calculation failed: {e}")
+            return None, 'unavailable', f'Put/Call volume ratio unavailable: {e}'
 
-    def _calculate_max_pain(self, calls: pd.DataFrame, puts: pd.DataFrame) -> float:
+    def _calculate_oi_pcr(
+        self,
+        calls: pd.DataFrame,
+        puts: pd.DataFrame,
+        oi_support: Dict[str, int],
+    ) -> Tuple[Optional[float], str, Optional[str]]:
+        """Calculate PCR based on open interest without inventing zero values."""
+        try:
+            call_total = calls['openInterest'].fillna(0).sum() if 'openInterest' in calls.columns else 0
+            put_total = puts['openInterest'].fillna(0).sum() if 'openInterest' in puts.columns else 0
+
+            if oi_support['total_rows'] == 0:
+                return None, 'unavailable', 'Put/Call OI ratio unavailable: option chain missing open interest data'
+            if call_total <= 0:
+                return None, 'unavailable', 'Put/Call OI ratio unavailable: call-side open interest is zero or missing'
+
+            ratio = round(float(put_total) / float(call_total), 4)
+            if oi_support['call_rows'] == 0 or oi_support['put_rows'] == 0:
+                return ratio, 'degraded', 'Put/Call OI ratio computed from partial open interest data'
+            return ratio, 'available', None
+
+        except Exception as e:
+            logger.warning(f"OI PCR calculation failed: {e}")
+            return None, 'unavailable', f'Put/Call OI ratio unavailable: {e}'
+
+    def _calculate_max_pain(
+        self,
+        calls: pd.DataFrame,
+        puts: pd.DataFrame,
+        oi_support: Dict[str, int],
+    ) -> Tuple[Optional[float], str, Optional[str]]:
         """Calculate Max Pain while tolerating missing openInterest data."""
         try:
             call_strikes = calls['strike'].dropna().tolist() if 'strike' in calls.columns else []
             put_strikes = puts['strike'].dropna().tolist() if 'strike' in puts.columns else []
             strikes = sorted(set(call_strikes + put_strikes))
             if not strikes:
-                return 0.0
+                return None, 'unavailable', 'Max Pain unavailable: option chain missing strike data'
 
-            if 'openInterest' in calls.columns:
-                calls_oi_series = calls['openInterest'].fillna(0)
-            else:
-                calls_oi_series = pd.Series(0.0, index=calls.index, dtype=float)
+            calls_oi_rows = self._positive_oi_rows(calls)
+            puts_oi_rows = self._positive_oi_rows(puts)
 
-            if 'openInterest' in puts.columns:
-                puts_oi_series = puts['openInterest'].fillna(0)
-            else:
-                puts_oi_series = pd.Series(0.0, index=puts.index, dtype=float)
+            if oi_support['total_rows'] == 0:
+                logger.info("Max Pain skipped: option chain missing openInterest/open_interest data")
+                return None, 'unavailable', 'Max Pain unavailable: option chain missing open interest data'
+            if oi_support['unique_strikes'] < 2:
+                return None, 'unavailable', 'Max Pain unavailable: insufficient open interest depth across strikes'
 
-            calls_oi = dict(zip(calls['strike'], calls_oi_series)) if 'strike' in calls.columns else {}
-            puts_oi = dict(zip(puts['strike'], puts_oi_series)) if 'strike' in puts.columns else {}
-
-            if not any(calls_oi.values()) and not any(puts_oi.values()):
-                logger.info("Max Pain skipped: option chain missing openInterest data")
-                return 0.0
+            calls_oi = dict(zip(calls_oi_rows['strike'], calls_oi_rows['openInterest']))
+            puts_oi = dict(zip(puts_oi_rows['strike'], puts_oi_rows['openInterest']))
 
             min_pain = float('inf')
-            max_pain_price = 0.0
+            max_pain_price = None
 
             for price in strikes:
                 pain = 0.0
@@ -128,42 +288,64 @@ class AdvancedMetricsAnalyzer:
 
                 if pain < min_pain:
                     min_pain = pain
-                    max_pain_price = price
+                    max_pain_price = float(price)
 
-            return max_pain_price
+            if max_pain_price is None:
+                return None, 'unavailable', 'Max Pain unavailable: no valid open interest rows were found'
+            if oi_support['call_rows'] == 0 or oi_support['put_rows'] == 0:
+                return max_pain_price, 'degraded', 'Max Pain computed from partial open interest data'
+            return max_pain_price, 'available', None
 
         except Exception as e:
             logger.warning(f"Max Pain calculation failed: {e}")
-            return 0.0
+            return None, 'unavailable', f'Max Pain unavailable: {e}'
 
-    def _calculate_gex(self, calls: pd.DataFrame, puts: pd.DataFrame, current_price: float) -> tuple:
+    def _calculate_gex(
+        self,
+        calls: pd.DataFrame,
+        puts: pd.DataFrame,
+        current_price: float,
+        oi_support: Dict[str, int],
+    ) -> Tuple[Optional[float], Dict[float, float], str, Optional[str]]:
         """Calculate net gamma exposure and a strike-by-strike GEX profile."""
         try:
             total_gex = 0.0
-            gex_profile = {}
+            gex_profile: Dict[float, float] = {}
+            call_rows = self._valid_gex_rows(calls)
+            put_rows = self._valid_gex_rows(puts)
 
-            if 'gamma' in calls.columns:
-                for _, row in calls.iterrows():
-                    strike = row['strike']
-                    gamma = row.get('gamma', 0) or 0
-                    oi = row.get('openInterest', 0) or 0
-                    gex = gamma * oi * 100 * current_price
+            if call_rows.empty and put_rows.empty:
+                logger.info("GEX skipped: option chain missing gamma/open interest data")
+                return None, {}, 'unavailable', 'Gamma exposure unavailable: option chain missing gamma/open interest data'
 
-                    total_gex += gex
-                    gex_profile[strike] = gex_profile.get(strike, 0) + gex
+            for _, row in call_rows.iterrows():
+                strike = float(row['strike'])
+                gamma = float(row['gamma'])
+                oi = float(row['openInterest'])
+                gex = gamma * oi * 100 * current_price
+                total_gex += gex
+                gex_profile[strike] = gex_profile.get(strike, 0.0) + gex
 
-            if 'gamma' in puts.columns:
-                for _, row in puts.iterrows():
-                    strike = row['strike']
-                    gamma = row.get('gamma', 0) or 0
-                    oi = row.get('openInterest', 0) or 0
-                    gex = -(gamma * oi * 100 * current_price)
+            for _, row in put_rows.iterrows():
+                strike = float(row['strike'])
+                gamma = float(row['gamma'])
+                oi = float(row['openInterest'])
+                gex = -(gamma * oi * 100 * current_price)
+                total_gex += gex
+                gex_profile[strike] = gex_profile.get(strike, 0.0) + gex
 
-                    total_gex += gex
-                    gex_profile[strike] = gex_profile.get(strike, 0) + gex
-
-            return total_gex, gex_profile
+            if call_rows.empty or put_rows.empty or oi_support['call_rows'] == 0 or oi_support['put_rows'] == 0:
+                return total_gex, gex_profile, 'degraded', 'Gamma exposure computed from partial chain gamma/open interest data'
+            return total_gex, gex_profile, 'available', None
 
         except Exception as e:
             logger.warning(f"GEX calculation failed: {e}")
-            return 0.0, {}
+            return None, {}, 'unavailable', f'Gamma exposure unavailable: {e}'
+
+    def _valid_gex_rows(self, df: pd.DataFrame) -> pd.DataFrame:
+        if df is None or df.empty:
+            return pd.DataFrame(columns=['strike', 'gamma', 'openInterest'])
+        if not {'strike', 'gamma', 'openInterest'}.issubset(df.columns):
+            return pd.DataFrame(columns=['strike', 'gamma', 'openInterest'])
+        rows = df[df['strike'].notna() & df['gamma'].notna() & (df['openInterest'].fillna(0) > 0)].copy()
+        return rows

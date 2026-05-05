@@ -71,6 +71,32 @@ def test_module30_formatter_shows_oi_history_context(tmp_path):
         }
     )
 
-    assert 'OI ????' in text
+    assert 'OI History Timestamp' in text
     assert 'dOI=160' in text
     assert 'Vol/OI=4.13x' in text
+
+
+def test_module30_formatter_uses_clean_text_layout(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    text = generator._format_module30_unusual_activity(
+        {
+            'status': 'success',
+            'total_signals': 1,
+            'calls': [
+                {
+                    'strike': 330.0,
+                    'signal_type': 'smart_money',
+                    'metrics': {
+                        'volume': 365,
+                        'open_interest': 0,
+                    },
+                }
+            ],
+            'puts': [],
+        }
+    )
+
+    assert '=== 模組 30：異動期權分析 ===' in text
+    assert 'Call 信號:' in text
+    assert '  - $330.0: smart_money (Vol: 365, OI: 0)' in text
+    assert '?? Module 30' not in text

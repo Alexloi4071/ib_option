@@ -760,3 +760,43 @@ def test_module27_mark_price_is_used_as_premium_fallback():
     detail = result['expiration_details'][0]
     assert detail['premium'] == 4.25
     assert detail['total_cost'] == 425.0
+
+
+def test_module27_prefers_explicit_entry_price_when_available():
+    analyzer = MultiExpiryAnalyzer()
+
+    result = analyzer.analyze_expirations(
+        ticker='TEST',
+        current_price=100.0,
+        expiration_data=[
+            {
+                'expiration': '2026-06-18',
+                'days': 30,
+                'atm_call': {
+                    'strike': 100.0,
+                    'entry_price': 4.2,
+                    'entry_price_basis': 'ask',
+                    'lastPrice': 3.8,
+                    'bid': 4.0,
+                    'ask': 4.2,
+                    'impliedVolatility': 0.25,
+                    'delta': 0.52,
+                    'theta': -0.05,
+                    'selection_source': 'preferred_strike',
+                },
+                'atm_put': {
+                    'strike': 100.0,
+                    'lastPrice': 4.5,
+                    'impliedVolatility': 0.22,
+                    'delta': -0.48,
+                    'theta': -0.04,
+                },
+            }
+        ],
+        strategy_type='long_call'
+    )
+
+    detail = result['expiration_details'][0]
+    assert detail['premium'] == 4.2
+    assert detail['premium_basis'] == 'ask'
+    assert detail['selection_source'] == 'preferred_strike'
