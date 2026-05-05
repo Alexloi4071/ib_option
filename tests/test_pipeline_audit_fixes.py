@@ -4,6 +4,7 @@ from unittest.mock import Mock
 import pandas as pd
 
 import data_layer.data_fetcher as data_fetcher_module
+import main as main_module
 
 
 
@@ -257,6 +258,46 @@ def test_prepare_analysis_data_normalizes_requested_expiration_before_comparison
     assert prepared['expiration_date'] == '2026-06-18'
     assert prepared['requested_expiration'] == '2026-06-18'
     assert prepared['selected_expirations'] == ['2026-06-18']
+
+
+def test_run_complete_analysis_handles_none_dividend_rate_without_crashing(monkeypatch):
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    system.fetcher = Mock()
+    system.fetcher.reset_runtime_caches = Mock()
+    system.fetcher.get_dividend_yield = Mock(return_value=0.0)
+    system.fetcher.get_discrete_dividends = Mock(return_value=None)
+    system.validator = Mock()
+    system.validator.validate_stock_data.return_value = True
+    system._prepare_analysis_data = Mock(
+        return_value={
+            'analysis_date': '2026-05-05',
+            'expiration_date': '2027-01-15',
+            'days_to_expiration': 177,
+            'current_price': 1.44,
+            'implied_volatility': 30.0,
+            'stock_info': {'dividend_rate': None},
+            'option_chain': {
+                'calls': [{'strike': 1.5}],
+                'puts': [{'strike': 1.5}],
+            },
+        }
+    )
+
+    class StopAfterDividend:
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError('stop_after_dividend')
+
+    monkeypatch.setattr(main_module, 'SupportResistanceCalculator', StopAfterDividend)
+
+    result = system.run_complete_analysis(
+        ticker='GPRO',
+        expiration='2027-01-15',
+    )
+
+    assert result['status'] == 'error'
+    assert result['message'] == 'stop_after_dividend'
+    system.fetcher.get_dividend_yield.assert_called_once_with('GPRO')
+    system.fetcher.get_discrete_dividends.assert_called_once_with('GPRO')
 
 
 def test_intraday_phase8_availability_differentiates_vwap_and_orb_thresholds():

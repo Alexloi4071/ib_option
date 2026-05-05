@@ -1296,8 +1296,9 @@ class OptionsAnalysisSystem:
             
             # Fix 11: 優先從已經抓取的 stock_info 中獲取 (包含從 IBKR 來的最新數據)
             stock_info = analysis_data.get('stock_info', {})
-            if 'dividend_rate' in stock_info and stock_info['dividend_rate'] > 0:
-                dividend_yield = stock_info['dividend_rate']
+            stock_dividend_rate = stock_info.get('dividend_rate')
+            if stock_dividend_rate is not None and stock_dividend_rate > 0:
+                dividend_yield = stock_dividend_rate
                 logger.info(f"  * Fix 11 ✅ 股息收益率: {dividend_yield:.4f} ({dividend_yield*100:.2f}%) (來自已獲取數據)")
                 analysis_data['dividend_yield'] = dividend_yield
             else:
