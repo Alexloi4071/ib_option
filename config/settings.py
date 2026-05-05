@@ -46,7 +46,8 @@ class Settings:
     RAPIDAPI_MONTHLY_LIMIT = int(os.getenv("RAPIDAPI_MONTHLY_LIMIT", "500"))
     
     # NVIDIA API
-    NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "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")
+    NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "")
+    NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct")
     
     # Alpha Vantage 設置
     ALPHA_VANTAGE_API_KEY = os.getenv("ALPHA_VANTAGE_API_KEY", "")
@@ -114,7 +115,7 @@ class Settings:
     OUTPUT_DIR = "output/"
     
     @classmethod
-    def validate(cls):
+    def validate(cls, verbose: bool = False):
         """驗證配置"""
         warnings = []
         errors = []
@@ -196,17 +197,19 @@ class Settings:
         
         # 輸出驗證結果
         if errors:
-            print("[ERROR] 配置錯誤:")
-            for i, error in enumerate(errors, 1):
-                print(f"  {i}. {error}")
+            if verbose:
+                print("[ERROR] 配置錯誤:")
+                for i, error in enumerate(errors, 1):
+                    print(f"  {i}. {error}")
             return False
         
-        if warnings:
-            print("[WARN] 配置警告:")
-            for i, warning in enumerate(warnings, 1):
-                print(f"  {i}. {warning}")
-        else:
-            print("[OK] 所有API Keys已正確配置")
+        if verbose:
+            if warnings:
+                print("[WARN] 配置警告:")
+                for i, warning in enumerate(warnings, 1):
+                    print(f"  {i}. {warning}")
+            else:
+                print("[OK] 所有API Keys已正確配置")
         
         return True
     
@@ -221,4 +224,4 @@ settings = Settings()
 
 # 初始化
 settings.create_directories()
-settings.validate()
+settings.validate(verbose=False)

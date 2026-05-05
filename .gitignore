@@ -100,6 +100,7 @@ coverage.xml
 # ============================================================================
 *.pdf
 *.md
+!docs/CHANGE_AUDIT_AND_ROLLOUT_2026-04-29.md
 
 # ============================================================================
 # 系統文件
@@ -113,3 +114,11 @@ Thumbs.db
 hot_options.json
 scanner_results*.json
 analysis_cache*.json
+
+# Local reference corpus and pytest scratch directories
+book/
+.tmp_pytest/
+.tmp_pytest_run/
+codex_pytest_tmp/
+.pytest_codex_tmp/
+codex_tmp_pytest_run_*/

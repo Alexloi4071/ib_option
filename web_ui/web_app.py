@@ -32,7 +32,7 @@ templates = Jinja2Templates(directory=os.path.join(current_dir, "templates"))
 
 # Global Service Instances
 scanner_service = ScannerService()
-ai_service = get_ai_service()
+ai_service = None
 
 @app.on_event("startup")
 async def startup_event():
@@ -108,8 +108,12 @@ async def get_ai_report(ticker: str):
         # Let's add scanner context to deep result.
         deep_analysis_result['scanner_context'] = opp
         
-        report = await ai_service.generate_analysis_async(ticker, deep_analysis_result)
+        service = get_ai_service()
+        report = await service.generate_analysis_async(ticker, deep_analysis_result)
         return {"ticker": ticker, "report": report}
+    except ValueError as e:
+        logger.warning(f"AI Report not configured: {e}")
+        return JSONResponse(status_code=503, content={"message": str(e)})
     except Exception as e:
         logger.error(f"AI Report Error: {e}")
         return JSONResponse(status_code=500, content={"message": str(e)})
