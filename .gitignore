@@ -101,6 +101,7 @@ coverage.xml
 *.pdf
 *.md
 !docs/CHANGE_AUDIT_AND_ROLLOUT_2026-04-29.md
+!docs/BOOK_SYSTEM_KNOWLEDGE_AUDIT_2026-05-07.md
 
 # ============================================================================
 # 系統文件
