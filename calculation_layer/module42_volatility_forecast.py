@@ -1,0 +1,179 @@
+"""Module 42: volatility forecast ensemble."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import datetime
+from statistics import mean, median
+from typing import Any, Dict, Iterable, List, Optional
+
+
+def _coerce_float(value: Any) -> Optional[float]:
+    try:
+        numeric_value = float(value)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(numeric_value) or math.isinf(numeric_value):
+        return None
+    return numeric_value
+
+
+def _weighted_average(items: Iterable[tuple[float, float]]) -> Optional[float]:
+    pairs = [(float(weight), float(value)) for weight, value in items if value is not None and weight > 0]
+    if not pairs:
+        return None
+    total_weight = sum(weight for weight, _ in pairs)
+    if total_weight <= 0:
+        return None
+    return sum(weight * value for weight, value in pairs) / total_weight
+
+
+@dataclass
+class VolatilityForecastResult:
+    status: str
+    forecast_horizon_days: int
+    forecast_volatility: float
+    forecast_volatility_percent: float
+    confidence: str
+    model_name: str
+    components: Dict[str, Any]
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "status": self.status,
+            "forecast_horizon_days": self.forecast_horizon_days,
+            "forecast_volatility": round(self.forecast_volatility, 6),
+            "forecast_volatility_percent": round(self.forecast_volatility_percent, 2),
+            "confidence": self.confidence,
+            "model_name": self.model_name,
+            "components": self.components,
+        }
+
+
+class VolatilityForecastEnsemble:
+    """Combine realized-volatility estimators, IV context, and surface context into one forecast."""
+
+    def __init__(self, forecast_horizon_days: int = 30) -> None:
+        self.forecast_horizon_days = forecast_horizon_days
+
+    def forecast(
+        self,
+        *,
+        current_iv: Optional[float] = None,
+        module18: Optional[Dict[str, Any]] = None,
+        volatility_surface: Optional[Dict[str, Any]] = None,
+        module27: Optional[Dict[str, Any]] = None,
+        current_price: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        module18 = module18 or {}
+        estimators = module18.get("realized_volatility_estimators") or module18.get("hv_results") or {}
+
+        realized_values: List[float] = []
+        if isinstance(estimators, dict):
+            for _, payload in estimators.items():
+                value = None
+                if isinstance(payload, dict):
+                    value = _coerce_float(payload.get("historical_volatility"))
+                    if value is None:
+                        value = _coerce_float(payload.get("historical_volatility_percent"))
+                        if value is not None:
+                            value /= 100.0
+                else:
+                    value = _coerce_float(payload)
+                if value is not None and value > 0:
+                    realized_values.append(value)
+
+        hv_primary = _coerce_float(module18.get("historical_volatility"))
+        if hv_primary is not None and hv_primary > 0:
+            realized_values.append(hv_primary)
+
+        realized_anchor = median(realized_values) if realized_values else None
+        if realized_anchor is None and current_iv is not None:
+            realized_anchor = float(current_iv)
+
+        iv_decimal = _coerce_float(current_iv)
+        if iv_decimal is not None and iv_decimal > 1:
+            iv_decimal /= 100.0
+
+        smile_context = volatility_surface or {}
+        curve_regime = str(smile_context.get("curve_regime") or "unavailable").lower()
+        smile_anchor = _coerce_float(smile_context.get("atm_iv_percent"))
+        if smile_anchor is not None and smile_anchor > 1:
+            smile_anchor /= 100.0
+
+        module27_context = module27 or {}
+        expiry_recommendation = {}
+        if isinstance(module27_context.get("strategy_results"), dict):
+            strategy_results = module27_context.get("strategy_results") or {}
+            for strategy_key in ("long_call", "long_put", "short_call", "short_put"):
+                strategy_payload = strategy_results.get(strategy_key) or {}
+                rec = strategy_payload.get("recommendation") or {}
+                if rec.get("best_expiration"):
+                    expiry_recommendation = rec
+                    break
+
+        expiry_bias = 0.0
+        variance_ratio = _coerce_float((module18.get("iv_hv_comparison") or {}).get("iv_hv_ratio"))
+        if variance_ratio is not None:
+            if variance_ratio >= 1.2:
+                expiry_bias -= 0.01
+            elif variance_ratio <= 0.85:
+                expiry_bias += 0.01
+
+        if curve_regime == "inverted":
+            expiry_bias += 0.005
+        elif curve_regime == "upward_sloping":
+            expiry_bias -= 0.005
+
+        horizon_weight = max(0.2, min(0.6, self.forecast_horizon_days / 90.0))
+        components = {
+            "realized_anchor": round(realized_anchor, 6) if realized_anchor is not None else None,
+            "current_iv": round(iv_decimal, 6) if iv_decimal is not None else None,
+            "smile_anchor": round(smile_anchor, 6) if smile_anchor is not None else None,
+            "variance_ratio": round(variance_ratio, 4) if variance_ratio is not None else None,
+            "curve_regime": curve_regime,
+            "expiry_bias": round(expiry_bias, 6),
+            "expiration_context": expiry_recommendation or None,
+        }
+
+        candidate = _weighted_average(
+            [
+                (0.45, realized_anchor),
+                (0.35, iv_decimal),
+                (0.20, smile_anchor),
+            ]
+        )
+        if candidate is None:
+            candidate = iv_decimal or realized_anchor or 0.20
+
+        forecast_vol = max(0.01, float(candidate) * (1.0 + expiry_bias * horizon_weight))
+
+        if realized_values:
+            spread = max(realized_values) - min(realized_values)
+            confidence_score = max(0.0, 1.0 - min(0.9, spread / max(median(realized_values), 0.0001)))
+        else:
+            confidence_score = 0.45
+
+        if iv_decimal is not None and realized_anchor is not None:
+            blend_gap = abs(iv_decimal - realized_anchor)
+            confidence_score = max(0.0, min(1.0, confidence_score - min(0.25, blend_gap * 1.5)))
+
+        if confidence_score >= 0.75:
+            confidence = "High"
+        elif confidence_score >= 0.5:
+            confidence = "Medium"
+        else:
+            confidence = "Low"
+
+        result = VolatilityForecastResult(
+            status="available",
+            forecast_horizon_days=self.forecast_horizon_days,
+            forecast_volatility=forecast_vol,
+            forecast_volatility_percent=forecast_vol * 100.0,
+            confidence=confidence,
+            model_name="volatility_forecast_ensemble",
+            components=components,
+        )
+        return result.to_dict()
+

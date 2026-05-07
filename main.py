@@ -104,6 +104,7 @@ from calculation_layer.module30_unusual_activity import UnusualActivityAnalyzer
 from calculation_layer.module31_advanced_metrics import AdvancedMetricsAnalyzer
 # Module 32: 高級組合策略
 from calculation_layer.module32_complex_strategies import ComplexStrategyAnalyzer
+from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
 from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
 # 新增: 策略推薦
 from calculation_layer.strategy_recommendation import StrategyRecommender
@@ -3172,6 +3173,31 @@ class OptionsAnalysisSystem:
                     logger.info("! 模塊18跳過: 歷史數據不足")
             except Exception as exc:
                 logger.warning("! 模塊18執行失敗: %s", exc)
+
+            try:
+                module18_payload = self.analysis_results.get('module18_historical_volatility', {}) or {}
+                if module18_payload:
+                    forecast_engine = VolatilityForecastEnsemble(
+                        forecast_horizon_days=int(days_to_expiration) if days_to_expiration else 30
+                    )
+                    self.analysis_results['module42_volatility_forecast'] = forecast_engine.forecast(
+                        current_iv=volatility_estimate,
+                        module18=module18_payload,
+                        volatility_surface=self.analysis_results.get('module25_volatility_smile', {}) or {},
+                        module27=self.analysis_results.get('module27_multi_expiry_comparison', {}) or {},
+                        current_price=current_price,
+                    )
+                    logger.info(
+                        "* 模塊42完成: volatility forecast %.2f%%",
+                        float(
+                            (self.analysis_results['module42_volatility_forecast'] or {}).get(
+                                'forecast_volatility_percent',
+                                0.0,
+                            )
+                        ),
+                    )
+            except Exception as exc:
+                logger.warning("! 模塊42執行失敗: %s", exc)
             
             # 模塊19: Put-Call Parity 驗證
             try:
@@ -3670,6 +3696,7 @@ class OptionsAnalysisSystem:
                     option_chain_raw = analysis_data.get('option_chain', {})
                     volatility_context = self._get_strategy_volatility_context()
                     iv_rank_value = volatility_context.get('iv_rank')
+                    volatility_forecast = self.analysis_results.get('module42_volatility_forecast', {}) or {}
                     
                     # 轉換 DataFrame 為 list of dicts（Module 22 期望的格式）
                     option_chain_converted = {'calls': [], 'puts': []}
@@ -3744,6 +3771,7 @@ class OptionsAnalysisSystem:
                                 ex_dividend_date=ex_dividend_date,
                                 valuation_date=valuation_date,
                                 earnings_date=earnings_date,
+                                volatility_forecast=volatility_forecast,
                             )
                             
                             # 整合 Module 23 IV 環境信息

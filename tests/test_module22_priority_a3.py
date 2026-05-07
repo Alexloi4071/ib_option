@@ -323,3 +323,113 @@ def test_module22_liquidity_hard_gate_rejects_excessive_spread_quotes():
     )
 
     assert 106.0 not in {item['strike'] for item in result['analyzed_strikes']}
+
+
+def test_module22_report_formatter_displays_expected_value_overlay_and_vol_forecast(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_module22_optimal_strike(
+        {
+            'execution_mode': 'full_chain',
+            'session_type': 'primary',
+            'coverage_audit': {'overall': {}},
+            'volatility_forecast': {
+                'forecast_horizon_days': 30,
+                'forecast_volatility': 0.24,
+                'forecast_volatility_percent': 24.0,
+                'confidence': 'Medium',
+                'model_name': 'volatility_forecast_ensemble',
+                'components': {
+                    'curve_regime': 'upward_sloping',
+                    'variance_ratio': 1.12,
+                },
+            },
+            'long_call': {
+                'top_recommendations': [
+                    {
+                        'strike': 100.0,
+                        'composite_score': 84.2,
+                        'expected_value_score': 63.5,
+                        'expected_value_per_contract': 132.0,
+                        'expected_return_ratio': 0.3143,
+                        'probability_of_profit': 0.5821,
+                        'expected_value_model': 'ensemble_expected_value',
+                    }
+                ],
+            },
+            'long_put': {'top_recommendations': []},
+            'short_call': {'top_recommendations': []},
+            'short_put': {'top_recommendations': []},
+        }
+    )
+
+    assert 'Volatility forecast overlay:' in text
+    assert 'Module 42 forecast: 24.00% over 30d (confidence=Medium)' in text
+    assert 'Context: curve=upward_sloping, iv/hv=1.12' in text
+    assert 'Expected value overlay:' in text
+    assert 'Long Call: score=63.5/100, EV/contract=$132.00, return=31.43%, POP=58.21%, model=ensemble_expected_value' in text
+
+
+def test_report_generator_formats_module42_volatility_forecast(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_module42_volatility_forecast(
+        {
+            'status': 'available',
+            'forecast_horizon_days': 45,
+            'forecast_volatility': 0.2875,
+            'forecast_volatility_percent': 28.75,
+            'confidence': 'High',
+            'model_name': 'volatility_forecast_ensemble',
+            'components': {
+                'realized_anchor': 0.24,
+                'current_iv': 0.31,
+                'smile_anchor': 0.29,
+                'variance_ratio': 1.18,
+                'curve_regime': 'inverted',
+                'expiry_bias': 0.005,
+                'expiration_context': {
+                    'best_expiration': '2026-07-17',
+                    'reason': 'front expiry retains higher premium',
+                },
+            },
+        }
+    )
+
+    assert 'Volatility Forecast' in text
+    assert 'Forecast volatility: 28.75%' in text
+    assert 'Annualized volatility: 0.2875' in text
+    assert 'Realized anchor: 24.00%' in text
+    assert 'Current IV: 31.00%' in text
+    assert 'Best expiration: 2026-07-17' in text
+
+
+def test_report_generator_formats_module39_position_tracker(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_module39_position_tracker(
+        {
+            'ticker': 'VZ',
+            'strike': 40.0,
+            'option_type': 'P',
+            'days_to_expiry': 18,
+            'current_price': 41.25,
+            'premium': 1.35,
+            'breakeven': 38.65,
+            'distance_to_strike_pct': 3.03,
+            'greeks': {
+                'delta': -0.42,
+                'gamma': 0.06,
+                'theta': -0.04,
+            },
+            'dark_pool_ratio': 47.5,
+            'recommendation': 'Hold',
+            'reasoning': ['trend remains intact', 'theta decay is manageable'],
+        }
+    )
+
+    assert 'Recommendation: Hold' in text
+    assert 'Contract: P $40.00' in text
+    assert 'Breakeven: $38.65' in text
+    assert 'Dark pool ratio: 47.50%' in text
+    assert 'Reasoning:' in text

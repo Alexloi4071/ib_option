@@ -77,6 +77,14 @@ class ReportGenerator:
                 structured[module_name] = self._structure_module17(module_data)
             elif module_name == 'module18_historical_volatility':
                 structured[module_name] = self._structure_module18(module_data)
+            elif module_name == 'module42_volatility_forecast':
+                structured[module_name] = {
+                    'type': 'volatility_forecast',
+                    'forecast_volatility': module_data.get('forecast_volatility'),
+                    'forecast_volatility_percent': module_data.get('forecast_volatility_percent'),
+                    'confidence': module_data.get('confidence'),
+                    'components': module_data.get('components', {}),
+                }
             elif module_name == 'module19_put_call_parity':
                 structured[module_name] = self._structure_module19(module_data)
             elif module_name in ['module7_long_call', 'module8_long_put', 'module9_short_call', 'module10_short_put']:
@@ -910,6 +918,10 @@ class ReportGenerator:
                     f.write(self._format_module27_multi_expiry_comparison(module_data))
                 elif module_name == 'module28_position_calculator':
                     f.write(self._format_module28_position_calculator(module_data))
+                elif module_name == 'module39_position_tracker':
+                    f.write(self._format_module39_position_tracker(module_data))
+                elif module_name == 'module42_volatility_forecast':
+                    f.write(self._format_module42_volatility_forecast(module_data))
                 elif module_name == 'module30_unusual_activity':
                     f.write(self._format_module30_unusual_activity(module_data))
                 elif module_name == 'module31_advanced_metrics':
@@ -10095,3 +10107,212 @@ ReportGenerator._get_risk_analysis = _report_generator_override_get_risk_analysi
 ReportGenerator._build_final_trade_plan = _report_generator_override_build_final_trade_plan_us_guard
 ReportGenerator._build_report_summary = _report_generator_override_build_report_summary_us_guard
 ReportGenerator._format_decision_summary = _report_generator_override_format_decision_summary_us_guard
+
+
+def _report_generator_percent_from_decimal(value):
+    numeric = _report_generator_guardrail_float(value)
+    if numeric is None:
+        return None
+    return numeric * 100.0
+
+
+def _report_generator_override_format_module39_position_tracker(self, results: dict) -> str:
+    report = self._format_module_header(39, "Position Tracker")
+    lines = []
+
+    if not isinstance(results, dict) or not results:
+        lines.append("Status: unavailable")
+        return report + "\n".join(lines) + "\n"
+
+    if results.get("ticker"):
+        lines.append(f"Ticker: {results.get('ticker')}")
+    if results.get("recommendation"):
+        lines.append(f"Recommendation: {results.get('recommendation')}")
+
+    contract_parts = []
+    if results.get("option_type"):
+        contract_parts.append(str(results.get("option_type")))
+    if results.get("strike") is not None:
+        contract_parts.append(self._safe_format(results.get("strike"), prefix="$"))
+    if contract_parts:
+        lines.append("Contract: " + " ".join(contract_parts))
+
+    lines.append(f"Current price: {self._safe_format(results.get('current_price'), prefix='$')}")
+    lines.append(f"Premium: {self._safe_format(results.get('premium'), prefix='$')}")
+    lines.append(f"Breakeven: {self._safe_format(results.get('breakeven'), prefix='$')}")
+
+    if results.get("days_to_expiry") is not None:
+        lines.append(f"Days to expiry: {self._safe_format(results.get('days_to_expiry'), fmt='.0f')}")
+    if results.get("distance_to_strike_pct") is not None:
+        lines.append(
+            f"Distance to strike: {self._safe_format(results.get('distance_to_strike_pct'), suffix='%')}"
+        )
+
+    greeks = results.get("greeks") or {}
+    if greeks:
+        lines.append(
+            "Greeks: "
+            f"delta={self._safe_format(greeks.get('delta'), fmt='.4f')}, "
+            f"gamma={self._safe_format(greeks.get('gamma'), fmt='.4f')}, "
+            f"theta={self._safe_format(greeks.get('theta'), fmt='.4f')}"
+        )
+
+    if results.get("dark_pool_ratio") is not None:
+        lines.append(f"Dark pool ratio: {self._safe_format(results.get('dark_pool_ratio'), suffix='%')}")
+
+    reasoning = [str(item) for item in (results.get("reasoning") or []) if item]
+    if reasoning:
+        lines.append("")
+        lines.append("Reasoning:")
+        for item in reasoning:
+            lines.append(f"  - {item}")
+
+    return report + "\n".join(lines) + "\n"
+
+
+def _report_generator_override_format_module42_volatility_forecast(self, results: dict) -> str:
+    report = self._format_module_header(42, "Volatility Forecast")
+    lines = []
+
+    if not isinstance(results, dict) or not results:
+        lines.append("Status: unavailable")
+        return report + "\n".join(lines) + "\n"
+
+    lines.append(f"Status: {results.get('status', 'available')}")
+    if results.get("model_name"):
+        lines.append(f"Model: {results.get('model_name')}")
+    if results.get("forecast_horizon_days") is not None:
+        lines.append(f"Horizon: {self._safe_format(results.get('forecast_horizon_days'), fmt='.0f')} days")
+
+    forecast_pct = _report_generator_guardrail_float(results.get("forecast_volatility_percent"))
+    if forecast_pct is None:
+        forecast_decimal = _report_generator_guardrail_float(results.get("forecast_volatility"))
+        if forecast_decimal is not None:
+            forecast_pct = forecast_decimal * 100.0
+    lines.append(f"Forecast volatility: {self._safe_format(forecast_pct, suffix='%')}")
+
+    forecast_decimal = _report_generator_guardrail_float(results.get("forecast_volatility"))
+    if forecast_decimal is not None:
+        lines.append(f"Annualized volatility: {self._safe_format(forecast_decimal, fmt='.4f')}")
+
+    if results.get("confidence"):
+        lines.append(f"Confidence: {results.get('confidence')}")
+
+    components = results.get("components") or {}
+    if components:
+        lines.append("")
+        lines.append("Components:")
+
+        component_fields = [
+            ("Realized anchor", _report_generator_percent_from_decimal(components.get("realized_anchor")), "%"),
+            ("Current IV", _report_generator_percent_from_decimal(components.get("current_iv")), "%"),
+            ("Smile anchor", _report_generator_percent_from_decimal(components.get("smile_anchor")), "%"),
+        ]
+        for label, value, suffix in component_fields:
+            if value is not None:
+                lines.append(f"  {label}: {self._safe_format(value, suffix=suffix)}")
+
+        variance_ratio = _report_generator_guardrail_float(components.get("variance_ratio"))
+        if variance_ratio is not None:
+            lines.append(f"  IV/HV ratio: {self._safe_format(variance_ratio)}")
+        if components.get("curve_regime"):
+            lines.append(f"  Curve regime: {components.get('curve_regime')}")
+        if components.get("expiry_bias") is not None:
+            lines.append(f"  Expiry bias: {self._safe_format(components.get('expiry_bias'), fmt='.4f')}")
+
+        expiration_context = components.get("expiration_context") or {}
+        if isinstance(expiration_context, dict) and expiration_context:
+            best_expiration = expiration_context.get("best_expiration")
+            if best_expiration:
+                lines.append(f"  Best expiration: {best_expiration}")
+            reason = expiration_context.get("reason")
+            if reason:
+                lines.append(f"  Expiration rationale: {reason}")
+
+    return report + "\n".join(lines) + "\n"
+
+
+def _report_generator_override_format_module22_optimal_strike_v3(self, results: dict) -> str:
+    report = _report_generator_override_format_module22_optimal_strike_v2(self, results)
+    if not isinstance(results, dict) or results.get("status") in {"skipped", "error"}:
+        return report
+
+    extra_lines = []
+    volatility_forecast = results.get("volatility_forecast") or {}
+    if isinstance(volatility_forecast, dict) and volatility_forecast:
+        forecast_pct = _report_generator_guardrail_float(
+            volatility_forecast.get("forecast_volatility_percent")
+        )
+        if forecast_pct is None:
+            forecast_decimal = _report_generator_guardrail_float(
+                volatility_forecast.get("forecast_volatility")
+            )
+            if forecast_decimal is not None:
+                forecast_pct = forecast_decimal * 100.0
+
+        line = f"  Module 42 forecast: {self._safe_format(forecast_pct, suffix='%')}"
+        if volatility_forecast.get("forecast_horizon_days") is not None:
+            line += f" over {self._safe_format(volatility_forecast.get('forecast_horizon_days'), fmt='.0f')}d"
+        if volatility_forecast.get("confidence"):
+            line += f" (confidence={volatility_forecast.get('confidence')})"
+
+        extra_lines.append("Volatility forecast overlay:")
+        extra_lines.append(line)
+        if volatility_forecast.get("model_name"):
+            extra_lines.append(f"  Model: {volatility_forecast.get('model_name')}")
+
+        components = volatility_forecast.get("components") or {}
+        context_parts = []
+        if components.get("curve_regime"):
+            context_parts.append(f"curve={components.get('curve_regime')}")
+        variance_ratio = _report_generator_guardrail_float(components.get("variance_ratio"))
+        if variance_ratio is not None:
+            context_parts.append(f"iv/hv={variance_ratio:.2f}")
+        if context_parts:
+            extra_lines.append("  Context: " + ", ".join(context_parts))
+        extra_lines.append("")
+
+    strategy_labels = {
+        "long_call": "Long Call",
+        "long_put": "Long Put",
+        "short_call": "Short Call",
+        "short_put": "Short Put",
+    }
+    ev_lines = []
+    for strategy_key in ("long_call", "long_put", "short_call", "short_put"):
+        strategy_data = results.get(strategy_key) or {}
+        top_recommendations = strategy_data.get("top_recommendations") or []
+        if not top_recommendations:
+            continue
+
+        best = top_recommendations[0] or {}
+        ev_model = best.get("expected_value_model")
+        if not ev_model:
+            continue
+
+        expected_return_ratio = _report_generator_guardrail_float(best.get("expected_return_ratio"))
+        probability_of_profit = _report_generator_guardrail_float(best.get("probability_of_profit"))
+        ev_lines.append(
+            f"  {strategy_labels[strategy_key]}: "
+            f"score={self._safe_format(best.get('expected_value_score'), fmt='.1f')}/100, "
+            f"EV/contract={self._safe_format(best.get('expected_value_per_contract'), prefix='$')}, "
+            f"return={self._safe_format(expected_return_ratio * 100.0 if expected_return_ratio is not None else None, suffix='%')}, "
+            f"POP={self._safe_format(probability_of_profit * 100.0 if probability_of_profit is not None else None, suffix='%')}, "
+            f"model={ev_model}"
+        )
+
+    if ev_lines:
+        extra_lines.append("Expected value overlay:")
+        extra_lines.extend(ev_lines)
+
+    if not extra_lines:
+        return report
+
+    if not report.endswith("\n"):
+        report += "\n"
+    return report + "\n".join(extra_lines) + "\n"
+
+
+ReportGenerator._format_module39_position_tracker = _report_generator_override_format_module39_position_tracker
+ReportGenerator._format_module42_volatility_forecast = _report_generator_override_format_module42_volatility_forecast
+ReportGenerator._format_module22_optimal_strike = _report_generator_override_format_module22_optimal_strike_v3

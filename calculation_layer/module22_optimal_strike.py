@@ -24,6 +24,8 @@ from typing import Dict, List, Optional, Any
 from datetime import datetime
 from functools import lru_cache
 
+from calculation_layer.expected_value_engine import ExpectedValueEngine
+
 # 導入異動偵測模塊
 try:
     from calculation_layer.module30_unusual_activity import UnusualActivityAnalyzer
@@ -206,6 +208,12 @@ class StrikeAnalysis:
     delta_band_fit: str = ''
     expected_move_fit: str = ''
     event_risk_penalty: float = 0.0
+    expected_value_payload: Dict[str, Any] = field(default_factory=dict)
+    expected_value_score: float = 0.0
+    expected_value_per_contract: float = 0.0
+    expected_return_ratio: float = 0.0
+    probability_of_profit: float = 0.0
+    volatility_forecast: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict:
         return {
@@ -262,6 +270,12 @@ class StrikeAnalysis:
             'delta_band_fit': self.delta_band_fit,
             'expected_move_fit': self.expected_move_fit,
             'event_risk_penalty': round(self.event_risk_penalty, 2),
+            'expected_value_payload': self.expected_value_payload,
+            'expected_value_score': round(self.expected_value_score, 2),
+            'expected_value_per_contract': round(self.expected_value_per_contract, 2),
+            'expected_return_ratio': round(self.expected_return_ratio, 4),
+            'probability_of_profit': round(self.probability_of_profit, 4),
+            'volatility_forecast': self.volatility_forecast,
         }
 
 
@@ -308,6 +322,7 @@ class OptimalStrikeCalculator:
         self._greeks_calculator = None  # 添加 Greeks 計算器
         self._uoa_analyzer = None       # 添加異動偵測器
         self._short_option_analyzer = None
+        self._expected_value_engine = ExpectedValueEngine()
         self._cache_hits = 0  # 緩存命中計數
         self._cache_misses = 0  # 緩存未命中計數
 
@@ -325,6 +340,67 @@ class OptimalStrikeCalculator:
         if self._advanced_metrics_analyzer is None and AdvancedMetricsAnalyzer:
             self._advanced_metrics_analyzer = AdvancedMetricsAnalyzer()
         return self._advanced_metrics_analyzer
+
+    @staticmethod
+    def _normalize_direction_bias(strategy_type: str) -> str:
+        if strategy_type in ['long_call', 'short_put']:
+            return 'bullish'
+        if strategy_type in ['long_put', 'short_call']:
+            return 'bearish'
+        return 'neutral'
+
+    @staticmethod
+    def _direction_strength_from_delta(delta: float) -> float:
+        try:
+            return max(0.2, min(0.85, abs(float(delta))))
+        except (TypeError, ValueError):
+            return 0.35
+
+    def _apply_expected_value_overlay(
+        self,
+        analysis: StrikeAnalysis,
+        *,
+        current_price: float,
+        strategy_type: str,
+        days_to_expiration: int,
+        target_price: Optional[float],
+        volatility_forecast: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        premium = analysis.last_price if analysis.last_price > 0 else analysis.mark_price
+        if premium <= 0:
+            return
+
+        option_type = 'call' if strategy_type in ['long_call', 'short_call'] else 'put'
+        annualized_volatility = None
+        if isinstance(volatility_forecast, dict):
+            annualized_volatility = volatility_forecast.get('forecast_volatility')
+        if annualized_volatility is None and analysis.iv:
+            annualized_volatility = analysis.iv / 100.0
+        if annualized_volatility is None or annualized_volatility <= 0:
+            return
+
+        ev_result = self._expected_value_engine.evaluate_option_trade(
+            current_price=current_price,
+            strike=analysis.strike,
+            premium=premium,
+            option_type=option_type,
+            strategy_type=strategy_type,
+            days_to_expiration=max(int(days_to_expiration), 1),
+            annualized_volatility=float(annualized_volatility),
+            direction_bias=self._normalize_direction_bias(strategy_type),
+            direction_strength=self._direction_strength_from_delta(analysis.delta),
+            target_price=target_price,
+        )
+        if ev_result.get('status') != 'available':
+            return
+
+        analysis.expected_value_payload = ev_result
+        analysis.expected_value_score = float(ev_result.get('score') or 0.0)
+        analysis.expected_value_per_contract = float(ev_result.get('expected_value_per_contract') or 0.0)
+        analysis.expected_return_ratio = float(ev_result.get('expected_return_ratio') or 0.0)
+        analysis.probability_of_profit = float(ev_result.get('probability_of_profit') or 0.0)
+        if isinstance(volatility_forecast, dict):
+            analysis.volatility_forecast = dict(volatility_forecast)
 
     def _chain_is_quote_only_snapshot(self, options: List[Dict[str, Any]]) -> bool:
         """Detect chains that only have frozen/snapshot quotes and no live liquidity stats."""
@@ -734,6 +810,7 @@ class OptimalStrikeCalculator:
         ex_dividend_date: Optional[str] = None,
         valuation_date: Optional[str] = None,
         earnings_date: Optional[str] = None,
+        volatility_forecast: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Analyze strikes and compute composite scores."""
         try:
@@ -910,6 +987,14 @@ class OptimalStrikeCalculator:
                     underlying_type=underlying_type,
                 )
                 analysis.iv_score = self._calculate_iv_score(analysis, strategy_type)
+                self._apply_expected_value_overlay(
+                    analysis,
+                    current_price=current_price,
+                    strategy_type=strategy_type,
+                    days_to_expiration=days_to_expiration,
+                    target_price=target_price,
+                    volatility_forecast=volatility_forecast,
+                )
 
             # 計算綜合評分
             for analysis in analyzed_strikes:
@@ -958,6 +1043,14 @@ class OptimalStrikeCalculator:
                     'expected_return_method': s.expected_return_method,
                     'heuristic_notes': s.heuristic_notes,
                     'safety_probability': round(s.safety_probability, 4),  # Requirements 2.5
+                    'expected_value_score': round(s.expected_value_score, 2),
+                    'expected_value_per_contract': round(s.expected_value_per_contract, 2),
+                    'expected_return_ratio': round(s.expected_return_ratio, 4),
+                    'probability_of_profit': round(s.probability_of_profit, 4),
+                    'expected_value_model': (
+                        s.expected_value_payload.get('model_name') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'volatility_forecast': s.volatility_forecast,
                     'reason': self._generate_recommendation_reason(s, strategy_type)
                 }
                 for i, s in enumerate(analyzed_strikes[:3])
@@ -1018,9 +1111,12 @@ class OptimalStrikeCalculator:
                     'Module 22 ranks strikes heuristically; it is not a canonical pricing proof.',
                     'Win/safety probability fields are delta-based proxies.',
                     'Expected return is a single-target scenario used for relative ranking only.',
+                    'Expected value overlay uses a small scenario-tree model and is informational unless explicitly promoted in ranking.',
                     'Expected-move fit uses a one-sigma IV heuristic rather than a calibrated path model.',
                     'Event risk penalty uses earnings-date proximity when a forward earnings date is available.',
                 ],
+                'expected_value_model': 'ensemble_expected_value',
+                'volatility_forecast': volatility_forecast,
                 'strategy_type': strategy_type,
                 'current_price': current_price,
                 'strike_range': {
