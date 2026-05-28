@@ -2,7 +2,7 @@
 
 This document is the handoff checklist for continuing the current US equity option / IBKR accuracy upgrade.
 
-Current working tree status: many files are modified or untracked. Do not reset the tree. Treat the current state as in-progress work that already passed the focused test suite.
+Current working tree status after 2026-05-28 updates: committed baseline plus focused option-flow history work in progress. Do not reset the tree. Treat the current state as in-progress work that passed the focused option-flow tests below.
 
 Latest focused verification:
 
@@ -10,6 +10,14 @@ Latest focused verification:
 python -m pytest tests/test_ibkr_helpers.py tests/test_ibkr_option_model_mapping.py tests/test_ibkr_stock_full_data_mapping.py tests/test_provider_degradation_governance.py tests/test_pipeline_option_diagnostics.py tests/test_module22_priority_a3.py tests/test_module27_expiry_choice_integration.py tests/test_module42_surface_integration.py tests/test_expected_value_engine_regime.py tests/test_module47_event_vol_crush.py tests/test_book_logic_strategy_upgrade.py tests/test_option_snapshot_store.py tests/test_report_summary_consistency.py -q
 
 114 passed, 1 warning
+```
+
+Latest 2026-05-28 focused verification:
+
+```text
+python -m pytest tests/test_option_flow_history_store.py tests/test_option_snapshot_store.py tests/test_module30_unusual_activity.py tests/test_strike_surface_analyzer.py -q
+
+19 passed, 1 warning
 ```
 
 ## 1. Current Completed Work Not Yet Committed
@@ -148,6 +156,47 @@ commit: add recommendation feature records and validation report pipeline
 ```
 
 ## 2. Work Still Not Done
+
+### 2.0 Daily Option Flow History
+
+Status update 2026-05-28:
+
+- Implemented focused option-flow recording in `output_layer/option_flow_history_store.py`.
+- `OptionSnapshotStore.save_snapshot()` now writes a sibling flow observation for each snapshot:
+  - per-run file: `output/<TICKER>/json/option_flow_<TICKER>_<timestamp>.json`
+  - index file: `output/<TICKER>/json/option_flow_history_index.json`
+- Each contract-level flow record preserves:
+  - expiration, call/put, strike
+  - bid, ask, mid, mark, last, market price
+  - open interest, volume, volume/OI
+  - IV and Greeks: delta, gamma, theta, vega, rho
+  - previous OI/price/IV/Greek values and deltas
+  - inferred flow classification such as `opening_build`, `oi_build`, `closing_flow`, `oi_unwind`
+- Report Module 36 now displays flow-history file paths, comparable contract counts, top call/put builds/unwinds, warnings, and tentative directional bias.
+- `scripts/analyze_option_flow_history.py` can inspect the latest saved flow summary without fetching new market data.
+
+Important interpretation rules:
+
+- A single snapshot starts the baseline only; it cannot prove new opening.
+- OI is not real-time. Treat same-day volume as supporting context, not proof.
+- Call OI build is not automatically bullish and put OI build is not automatically bearish, because the system cannot always know whether premium was bought or sold.
+- Frozen/delayed IBKR data remains planning-only and must not override execution gates.
+
+Next useful live/paper test:
+
+```text
+python main.py --ticker NVDA --paper
+python main.py --ticker QQQ --expiration 2026-06-18 --paper
+```
+
+Run during US regular trading hours, then rerun later or next session so OI deltas become comparable.
+
+Inspect the latest saved flow summary:
+
+```text
+python scripts/analyze_option_flow_history.py --ticker NVDA --expirations 5
+python scripts/analyze_option_flow_history.py --ticker QQQ --expirations 5 --json
+```
 
 ### 2.1 Labeled Outcome Samples
 

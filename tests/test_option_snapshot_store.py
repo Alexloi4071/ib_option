@@ -467,6 +467,7 @@ def test_report_generator_formats_option_snapshot_tracking(tmp_path: Path):
             'ticker': 'AAPL',
             'expiration_date': '2026-06-18',
             'snapshot_file': 'output/AAPL/json/option_snapshot_AAPL_20260419_110000.json',
+            'flow_history_file': 'output/AAPL/json/option_flow_AAPL_20260419_110000.json',
             'comparison_available': True,
             'recommendation_drift': {
                 'current_strategy_name': 'Long Call',
@@ -475,10 +476,37 @@ def test_report_generator_formats_option_snapshot_tracking(tmp_path: Path):
                 'previous_selected_reference': '$100.00',
                 'notes': ['Selected contract reference moved from $100.00 to $105.00.'],
             },
+            'option_flow_history': {
+                'total_contracts': 4,
+                'comparable_contracts': 2,
+                'expirations': ['2026-06-18'],
+                'directional_bias': 'bullish',
+                'confidence': 'medium',
+                'confidence_reason': 'Call builds and/or put unwinds dominate.',
+                'call_opening_build_count': 1,
+                'put_opening_build_count': 0,
+                'call_closing_flow_count': 0,
+                'put_closing_flow_count': 1,
+                'top_call_builds': [
+                    {
+                        'expiration': '2026-06-18',
+                        'option_type': 'call',
+                        'strike': 105.0,
+                        'classification': 'opening_build',
+                        'oi_change': 120,
+                        'volume': 140,
+                    }
+                ],
+                'warnings': ['Open interest updates are not real-time.'],
+            },
         }
     )
 
     assert 'Option Snapshot Tracking' in text
     assert 'Status: saved' in text
+    assert 'Flow History File: output/AAPL/json/option_flow_AAPL_20260419_110000.json' in text
     assert 'Current Contract Reference: $105.00' in text
     assert 'Drift Notes:' in text
+    assert 'Option Flow History:' in text
+    assert 'Directional Bias: bullish' in text
+    assert '2026-06-18 call $105.00: opening_build' in text

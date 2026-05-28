@@ -3212,6 +3212,10 @@ class ReportGenerator:
             lines.append(f"Snapshot File: {data.get('snapshot_file')}")
         if data.get('index_file'):
             lines.append(f"Snapshot Index: {data.get('index_file')}")
+        if data.get('flow_history_file'):
+            lines.append(f"Flow History File: {data.get('flow_history_file')}")
+        if data.get('flow_history_index_file'):
+            lines.append(f"Flow History Index: {data.get('flow_history_index_file')}")
         if data.get('report_json_file'):
             lines.append(f"Linked Report JSON: {data.get('report_json_file')}")
         if data.get('current_snapshot_generated_at'):
@@ -3246,6 +3250,48 @@ class ReportGenerator:
                 lines.append("Drift Notes:")
                 for note in notes[:6]:
                     lines.append(f"  - {note}")
+
+        flow = data.get('option_flow_history') or {}
+        if flow:
+            lines.append("Option Flow History:")
+            lines.append(f"  Contracts Recorded: {flow.get('total_contracts', 0)}")
+            lines.append(f"  Comparable Contracts: {flow.get('comparable_contracts', 0)}")
+            if flow.get('expirations'):
+                lines.append(f"  Expirations: {', '.join(str(item) for item in flow.get('expirations')[:6])}")
+            lines.append(f"  Directional Bias: {flow.get('directional_bias', 'unavailable')}")
+            lines.append(f"  Confidence: {flow.get('confidence', 'none')}")
+            if flow.get('confidence_reason'):
+                lines.append(f"  Reason: {flow.get('confidence_reason')}")
+            lines.append(
+                "  Flow Counts: "
+                f"call builds={flow.get('call_opening_build_count', 0)}, "
+                f"put builds={flow.get('put_opening_build_count', 0)}, "
+                f"call unwinds={flow.get('call_closing_flow_count', 0)}, "
+                f"put unwinds={flow.get('put_closing_flow_count', 0)}"
+            )
+            for label, key in (
+                ("Top Call Builds", "top_call_builds"),
+                ("Top Put Builds", "top_put_builds"),
+                ("Top Call Unwinds", "top_call_unwinds"),
+                ("Top Put Unwinds", "top_put_unwinds"),
+            ):
+                rows = flow.get(key) or []
+                if not rows:
+                    continue
+                lines.append(f"  {label}:")
+                for row in rows[:3]:
+                    strike = self._safe_format(row.get('strike'), prefix='$')
+                    oi_change = self._safe_format(row.get('oi_change'))
+                    volume = self._safe_format(row.get('volume'))
+                    lines.append(
+                        f"    - {row.get('expiration')} {row.get('option_type')} {strike}: "
+                        f"{row.get('classification')}, dOI={oi_change}, vol={volume}"
+                    )
+            warnings = flow.get('warnings') or []
+            if warnings:
+                lines.append("  Flow Warnings:")
+                for warning in warnings[:5]:
+                    lines.append(f"    - {warning}")
 
         return report + "\n".join(lines) + "\n"
 

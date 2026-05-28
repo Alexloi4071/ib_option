@@ -940,6 +940,13 @@ class OptionsAnalysisSystem:
             snapshot_payload,
             previous_snapshot,
         )
+        flow_observation = snapshot_store.flow_history_store.build_observation(
+            ticker=ticker,
+            timestamp=report_timestamp,
+            snapshot=snapshot_payload,
+            previous_snapshot=previous_snapshot,
+            source_snapshot_file=snapshot_store.get_snapshot_path(ticker, report_timestamp),
+        )
 
         tracking = {
             'status': 'ready_to_save',
@@ -947,11 +954,14 @@ class OptionsAnalysisSystem:
             'expiration_date': (snapshot_payload.get('market_context', {}) or {}).get('expiration_date'),
             'snapshot_file': snapshot_store.get_snapshot_path(ticker, report_timestamp),
             'index_file': snapshot_store.get_index_path(ticker),
+            'flow_history_file': snapshot_store.flow_history_store.get_observation_path(ticker, report_timestamp),
+            'flow_history_index_file': snapshot_store.flow_history_store.get_index_path(ticker),
             'report_json_file': (report_paths or {}).get('json_file'),
             'comparison_available': recommendation_drift.get('comparison_available', False),
             'current_snapshot_generated_at': (snapshot_payload.get('metadata', {}) or {}).get('generated_at'),
             'previous_snapshot_generated_at': recommendation_drift.get('previous_generated_at'),
             'recommendation_drift': recommendation_drift,
+            'option_flow_history': flow_observation.get('summary', {}),
         }
         return snapshot_payload, tracking
 
@@ -5414,6 +5424,11 @@ class OptionsAnalysisSystem:
                     ticker=ticker,
                     timestamp=report_timestamp,
                     payload=snapshot_payload,
+                    previous_snapshot=self.option_snapshot_store.get_last_snapshot(
+                        ticker=ticker,
+                        expiration=analysis_data.get('expiration_date'),
+                        before_timestamp=report_timestamp,
+                    ),
                 )
                 snapshot_tracking['status'] = 'saved'
                 snapshot_tracking['snapshot_file'] = snapshot_path

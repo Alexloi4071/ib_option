@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from output_layer.option_flow_history_store import OptionFlowHistoryStore
+from output_layer.option_snapshot_store import OptionSnapshotStore
+from output_layer.output_manager import OutputPathManager
+
+
+def _snapshot(open_interest_call: int, open_interest_put: int, *, call_volume: int = 120) -> dict:
+    return {
+        "metadata": {
+            "ticker": "NVDA",
+            "generated_at": "2026-05-28T10:00:00",
+            "snapshot_version": 1,
+        },
+        "market_context": {
+            "ticker": "NVDA",
+            "current_price": 180.0,
+            "expiration_date": "2026-06-18",
+            "session_type": "primary",
+            "option_chain_source": "ibkr_snapshot",
+        },
+        "execution_quality_context": {
+            "option_data_status": "healthy",
+        },
+        "contracts": [
+            {
+                "contract_key": "2026-06-18::call::185.0000",
+                "expiration": "2026-06-18",
+                "option_type": "call",
+                "strike": 185.0,
+                "bid": 5.0,
+                "ask": 5.2,
+                "mid_price": 5.1,
+                "market_price": 5.1,
+                "open_interest": open_interest_call,
+                "volume": call_volume,
+                "implied_volatility": 0.42,
+                "delta": 0.48,
+                "gamma": 0.02,
+                "theta": -0.08,
+                "vega": 0.22,
+                "market_data_type": 1,
+                "outside_rth": False,
+                "greeks_source": "ibkr_snapshot",
+            },
+            {
+                "contract_key": "2026-06-18::put::175.0000",
+                "expiration": "2026-06-18",
+                "option_type": "put",
+                "strike": 175.0,
+                "bid": 4.1,
+                "ask": 4.3,
+                "mid_price": 4.2,
+                "market_price": 4.2,
+                "open_interest": open_interest_put,
+                "volume": 40,
+                "implied_volatility": 0.41,
+                "delta": -0.39,
+                "gamma": 0.018,
+                "theta": -0.07,
+                "vega": 0.2,
+                "market_data_type": 1,
+                "outside_rth": False,
+                "greeks_source": "ibkr_snapshot",
+            },
+        ],
+    }
+
+
+def test_option_flow_history_detects_opening_build_and_bias(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / "output"))
+    store = OptionFlowHistoryStore(output_manager)
+    previous = _snapshot(100, 300)
+    current = _snapshot(220, 280)
+
+    observation = store.build_observation(
+        ticker="NVDA",
+        timestamp="20260528_100000",
+        snapshot=current,
+        previous_snapshot=previous,
+        source_snapshot_file="snapshot.json",
+    )
+
+    call = next(row for row in observation["contracts"] if row["option_type"] == "call")
+    summary = observation["summary"]
+
+    assert call["oi_change"] == 120
+    assert call["flow_classification"] == "opening_build"
+    assert call["opening_ratio_estimate"] == 1.0
+    assert summary["comparison_available"] is True
+    assert summary["call_opening_build_count"] == 1
+    assert summary["directional_bias"] == "bullish"
+    assert summary["confidence"] in {"low", "medium"}
+
+
+def test_option_snapshot_store_writes_flow_history_next_to_snapshot(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / "output"))
+    store = OptionSnapshotStore(output_manager)
+    previous = _snapshot(100, 300)
+    current = _snapshot(220, 280)
+
+    store.save_snapshot("NVDA", "20260528_093000", previous)
+    store.save_snapshot("NVDA", "20260528_100000", current)
+
+    flow_index = store.flow_history_store.load_index("NVDA")
+    latest = store.flow_history_store.load_observation(flow_index[-1]["file_path"])
+
+    assert len(flow_index) == 2
+    assert latest is not None
+    assert latest["summary"]["comparison_available"] is True
+    assert latest["summary"]["directional_bias"] == "bullish"
+    assert Path(flow_index[-1]["file_path"]).name == "option_flow_NVDA_20260528_100000.json"

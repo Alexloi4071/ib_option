@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from output_layer.output_manager import OutputPathManager
 from calculation_layer.module63_feature_store import RecommendationFeatureStore
+from output_layer.option_flow_history_store import OptionFlowHistoryStore
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ class OptionSnapshotStore:
 
     def __init__(self, output_manager: OutputPathManager):
         self.output_manager = output_manager
+        self.flow_history_store = OptionFlowHistoryStore(output_manager)
 
     def get_index_path(self, ticker: str) -> str:
         return self.output_manager.get_output_path(ticker, "json", self.INDEX_FILENAME)
@@ -101,7 +103,22 @@ class OptionSnapshotStore:
                 return snapshot
         return None
 
-    def save_snapshot(self, ticker: str, timestamp: str, payload: Dict[str, Any]) -> str:
+    def save_snapshot(
+        self,
+        ticker: str,
+        timestamp: str,
+        payload: Dict[str, Any],
+        *,
+        previous_snapshot: Dict[str, Any] | None = None,
+    ) -> str:
+        if previous_snapshot is None:
+            expiration = (payload.get("market_context", {}) or {}).get("expiration_date")
+            previous_snapshot = self.get_last_snapshot(
+                ticker=ticker,
+                expiration=expiration,
+                before_timestamp=timestamp,
+            )
+
         snapshot_path = self.get_snapshot_path(ticker, timestamp)
         self._write_json(snapshot_path, payload)
 
@@ -127,6 +144,17 @@ class OptionSnapshotStore:
         )
         index.sort(key=lambda item: str(item.get("timestamp") or ""))
         self._write_json(self.get_index_path(ticker), index)
+
+        try:
+            self.flow_history_store.save_observation(
+                ticker=ticker,
+                timestamp=timestamp,
+                snapshot=payload,
+                previous_snapshot=previous_snapshot,
+                source_snapshot_file=snapshot_path,
+            )
+        except Exception as exc:
+            logger.warning("Failed to save option flow history for %s: %s", ticker, exc)
 
         return snapshot_path
 
@@ -543,6 +571,11 @@ class OptionSnapshotStore:
             "theta": self._safe_float(row.get("theta")),
             "vega": self._safe_float(row.get("vega")),
             "rho": self._safe_float(row.get("rho")),
+            "greeks_source": row.get("greeks_source"),
+            "market_data_type": row.get("market_data_type"),
+            "outside_rth": row.get("outside_rth"),
+            "data_quality": row.get("data_quality"),
+            "warnings": list(row.get("warnings") or []),
         }
 
     def _extract_primary_state(self, snapshot: Dict[str, Any]) -> Dict[str, Any]:
