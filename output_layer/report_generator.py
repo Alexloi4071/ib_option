@@ -85,6 +85,8 @@ class ReportGenerator:
                     'confidence': module_data.get('confidence'),
                     'components': module_data.get('components', {}),
                 }
+            elif module_name == 'module47_event_vol_crush':
+                structured[module_name] = module_data
             elif module_name == 'module19_put_call_parity':
                 structured[module_name] = self._structure_module19(module_data)
             elif module_name in ['module7_long_call', 'module8_long_put', 'module9_short_call', 'module10_short_put']:
@@ -922,6 +924,8 @@ class ReportGenerator:
                     f.write(self._format_module39_position_tracker(module_data))
                 elif module_name == 'module42_volatility_forecast':
                     f.write(self._format_module42_volatility_forecast(module_data))
+                elif module_name == 'module47_event_vol_crush':
+                    f.write(self._format_module47_event_vol_crush(module_data))
                 elif module_name == 'module30_unusual_activity':
                     f.write(self._format_module30_unusual_activity(module_data))
                 elif module_name == 'module31_advanced_metrics':
@@ -943,6 +947,10 @@ class ReportGenerator:
                     f.write(self._format_strategy_results(module_name, module_data))
                 elif module_name == 'bullish_structure_comparator':
                     f.write(self._format_bullish_structure_comparator(module_data))
+                elif module_name == 'bearish_structure_comparator':
+                    f.write(self._format_bearish_structure_comparator(module_data))
+                elif module_name == 'neutral_structure_comparator':
+                    f.write(self._format_neutral_structure_comparator(module_data))
                 elif module_name == 'shareholder_structure_comparator':
                     f.write(self._format_shareholder_structure_comparator(module_data))
                 elif module_name == 'strategy_recommendations':
@@ -970,7 +978,7 @@ class ReportGenerator:
         module1 = calculation_results.get('module1_support_resistance_multi', {}) or {}
         reference_range = (module1.get('results') or {}).get('68%')
         direction, direction_confidence, direction_reason = self._get_direction_judgment(calculation_results)
-        data_quality = self._resolve_summary_data_quality(raw_data, api_status)
+        data_quality = self._resolve_summary_data_quality(raw_data, api_status, calculation_results)
         effective_confidence = 'Low' if data_quality['status'] == 'critical' else direction_confidence
         iv_env, iv_recommendation = self._get_iv_environment(calculation_results)
         recommended_strategy, strategy_reason = self._get_recommended_strategy(
@@ -1329,17 +1337,16 @@ class ReportGenerator:
 
         return plan
 
-    def _resolve_summary_data_quality(self, raw_data: dict = None, api_status: dict = None) -> dict:
+    def _resolve_summary_data_quality(
+        self,
+        raw_data: dict = None,
+        api_status: dict = None,
+        calculation_results: dict = None,
+    ) -> dict:
         """Classify provider/data quality for summary governance."""
+        calculation_results = calculation_results or {}
         if not api_status:
-            return {
-                'status': 'sufficient',
-                'reasons': [],
-                'core_option_execution_quality': 'healthy',
-                'core_option_execution_reasons': [],
-                'ancillary_context_quality': 'healthy',
-                'ancillary_context_reasons': [],
-            }
+            api_status = {}
 
         status = 'sufficient'
         reasons = []
@@ -1381,6 +1388,23 @@ class ReportGenerator:
             if core_status != 'critical':
                 core_status = 'limited'
             core_reasons.append('IBKR is enabled but not connected')
+
+        execution_context = calculation_results.get('execution_quality_context') or {}
+        option_data_status = str(execution_context.get('option_data_status') or '').strip().lower()
+        if option_data_status in {'critical', 'quote_only', 'unavailable', 'delayed', 'mark_only', 'wide_spread'}:
+            core_status = 'critical'
+            core_reasons.append(f"IBKR option data quality is {option_data_status}")
+        elif option_data_status == 'degraded' and core_status != 'critical':
+            core_status = 'limited'
+            core_reasons.append('IBKR option data quality is degraded')
+
+        execution_blockers = execution_context.get('blockers') or []
+        if execution_blockers and core_status != 'critical':
+            core_status = 'limited'
+        for blocker in execution_blockers:
+            blocker_text = str(blocker)
+            if blocker_text and blocker_text not in core_reasons:
+                core_reasons.append(blocker_text)
 
         core_fields = {'option_expirations', 'option_greeks', 'candles_D', 'candles_15'}
         for field_name, sources in fallback_used.items():
@@ -6565,6 +6589,13 @@ class ReportGenerator:
                         "  Preferred holding window: "
                         f"{expiry_choice_context.get('preferred_holding_window')}\n"
                     )
+                event_context = rec.get('event_volatility_context') or {}
+                if event_context.get('passes_through_event'):
+                    report += (
+                        "  Event volatility: "
+                        f"{event_context.get('event_type')} in {event_context.get('days_to_event')} days, "
+                        f"crush risk={event_context.get('vol_crush_risk')}\n"
+                    )
             curve_context = strategy_data.get('volatility_curve_context') or {}
             if curve_context:
                 curve_regime = curve_context.get('curve_regime')
@@ -7643,7 +7674,19 @@ class ReportGenerator:
                 max_loss = rec.get('max_loss')
                 trade_intent = rec.get('trade_intent')
                 book_principles = rec.get('book_principles', [])
+                rule_source_ids = rec.get('rule_source_ids') or []
+                rule_source_metadata = rec.get('rule_source_metadata') or []
                 structure_comparison = rec.get('structure_comparison', {})
+                execution_gate_status = rec.get('execution_gate_status')
+                execution_gate_reasons = rec.get('execution_gate_reasons') or []
+                execution_quality_context = rec.get('execution_quality_context') or {}
+                calibrated_probability = rec.get('calibrated_probability')
+                calibration_status = rec.get('calibration_status')
+                calibration_source = rec.get('calibration_source')
+                calibration_sample_count = rec.get('calibration_sample_count')
+                calibration_interval = rec.get('calibration_confidence_interval')
+                calibration_warning = rec.get('calibration_warning')
+                raw_confidence_probability = rec.get('raw_confidence_probability')
             else:
                 strategy_name = getattr(rec, 'strategy_name', 'N/A')
                 direction = getattr(rec, 'direction', 'N/A')
@@ -7656,14 +7699,34 @@ class ReportGenerator:
                 max_loss = getattr(rec, 'max_loss', None)
                 trade_intent = getattr(rec, 'trade_intent', None)
                 book_principles = getattr(rec, 'book_principles', []) or []
+                rule_source_ids = getattr(rec, 'rule_source_ids', []) or []
+                rule_source_metadata = getattr(rec, 'rule_source_metadata', []) or []
                 structure_comparison = getattr(rec, 'structure_comparison', {}) or {}
+                execution_gate_status = getattr(rec, 'execution_gate_status', None)
+                execution_gate_reasons = getattr(rec, 'execution_gate_reasons', []) or []
+                execution_quality_context = getattr(rec, 'execution_quality_context', {}) or {}
+                calibrated_probability = getattr(rec, 'calibrated_probability', None)
+                calibration_status = getattr(rec, 'calibration_status', None)
+                calibration_source = getattr(rec, 'calibration_source', None)
+                calibration_sample_count = getattr(rec, 'calibration_sample_count', None)
+                calibration_interval = getattr(rec, 'calibration_confidence_interval', None)
+                calibration_warning = getattr(rec, 'calibration_warning', None)
+                raw_confidence_probability = getattr(rec, 'raw_confidence_probability', None)
 
             if not isinstance(reasoning, list):
                 reasoning = [str(reasoning)] if reasoning else []
             if not isinstance(book_principles, list):
                 book_principles = [str(book_principles)] if book_principles else []
+            if not isinstance(rule_source_ids, list):
+                rule_source_ids = [str(rule_source_ids)] if rule_source_ids else []
+            if not isinstance(rule_source_metadata, list):
+                rule_source_metadata = []
             if not isinstance(structure_comparison, dict):
                 structure_comparison = {}
+            if not isinstance(execution_gate_reasons, list):
+                execution_gate_reasons = [str(execution_gate_reasons)] if execution_gate_reasons else []
+            if not isinstance(execution_quality_context, dict):
+                execution_quality_context = {}
 
             label = strategy_name
             if summary_override_active and index == 1 and strategy_name != summary_strategy:
@@ -7671,6 +7734,40 @@ class ReportGenerator:
             lines.append(f"推薦 {index}：{label}")
             lines.append(f"  方向: {self._display_direction_label(direction)}")
             lines.append(f"  信心度: {self._display_confidence_label(confidence)}")
+
+            raw_probability = _report_generator_guardrail_float(raw_confidence_probability)
+            if raw_probability is not None:
+                lines.append(
+                    f"  Heuristic confidence proxy: {self._safe_format(raw_probability * 100.0, suffix='%')}"
+                )
+
+            if calibrated_probability is not None:
+                probability_pct = _report_generator_guardrail_float(calibrated_probability)
+                if probability_pct is not None:
+                    probability_pct *= 100.0
+                interval_text = ""
+                if isinstance(calibration_interval, dict):
+                    lower = _report_generator_guardrail_float(calibration_interval.get('lower'))
+                    upper = _report_generator_guardrail_float(calibration_interval.get('upper'))
+                    if lower is not None and upper is not None:
+                        interval_text = (
+                            f", interval={self._safe_format(lower * 100.0, suffix='%')}"
+                            f"-{self._safe_format(upper * 100.0, suffix='%')}"
+                        )
+                lines.append(
+                    "  Calibrated probability: "
+                    f"{self._safe_format(probability_pct, suffix='%')} "
+                    f"({calibration_status or 'unknown'}, source={calibration_source or 'unknown'}, "
+                    f"n={calibration_sample_count if calibration_sample_count is not None else 'N/A'}"
+                    f"{interval_text})"
+                )
+            elif calibration_status in ('unavailable', 'disabled'):
+                lines.append(
+                    "  Calibrated probability: unavailable "
+                    f"({calibration_status}; confidence remains heuristic)"
+                )
+            if calibration_warning:
+                lines.append(f"  Calibration note: {calibration_warning}")
 
             if trade_intent:
                 lines.append(f"  交易意圖: {trade_intent}")
@@ -7682,6 +7779,26 @@ class ReportGenerator:
             if max_loss is not None:
                 lines.append(f"  最大損失: {self._display_strategy_limit_value(max_loss)}")
 
+            if execution_gate_status:
+                lines.append(f"  Execution quality gate: {execution_gate_status}")
+                status_parts = []
+                if execution_quality_context.get('option_data_status'):
+                    status_parts.append(f"option_data={execution_quality_context.get('option_data_status')}")
+                if execution_quality_context.get('ibkr_market_data_type'):
+                    status_parts.append(f"ibkr_mkt_data_type={execution_quality_context.get('ibkr_market_data_type')}")
+                if execution_quality_context.get('option_liquidity_status'):
+                    status_parts.append(f"option_liquidity={execution_quality_context.get('option_liquidity_status')}")
+                if execution_quality_context.get('squeeze_risk'):
+                    status_parts.append(f"squeeze={execution_quality_context.get('squeeze_risk')}")
+                if execution_quality_context.get('short_term_liquidity_status'):
+                    status_parts.append(
+                        f"short_term_liquidity={execution_quality_context.get('short_term_liquidity_status')}"
+                    )
+                if status_parts:
+                    lines.append(f"    Context: {', '.join(status_parts)}")
+                for reason in execution_gate_reasons:
+                    lines.append(f"    - {reason}")
+
             if reasoning:
                 lines.append("  推薦理由:")
                 for reason in reasoning:
@@ -7691,6 +7808,23 @@ class ReportGenerator:
                 lines.append("  書本邏輯:")
                 for principle in book_principles:
                     lines.append(f"    - {principle}")
+
+            if rule_source_metadata or rule_source_ids:
+                lines.append("  Rule sources:")
+                if rule_source_metadata:
+                    for source in rule_source_metadata[:4]:
+                        if not isinstance(source, dict):
+                            continue
+                        source_books = source.get('source_books') or []
+                        book_text = f" ({'; '.join(str(book) for book in source_books[:2])})" if source_books else ""
+                        lines.append(
+                            "    - "
+                            f"{source.get('rule_id', 'unknown')}: {source.get('title', source.get('concept_id', 'rule'))}"
+                            f"{book_text}"
+                        )
+                else:
+                    lines.append(f"    - {', '.join(str(rule_id) for rule_id in rule_source_ids[:6])}")
+                lines.append("    - Source attribution is rule metadata, not live market evidence.")
 
             if structure_comparison:
                 lines.append("  結構比較:")
@@ -8801,6 +8935,8 @@ def _report_generator_override_format_module22_optimal_strike(self, results: dic
             structure_parts.append(f"expected_move={best.get('expected_move_fit')}")
         if best.get('skew_context'):
             structure_parts.append(f"skew={best.get('skew_context')}")
+        if best.get('surface_context'):
+            structure_parts.append(f"surface={best.get('surface_context')}")
         if structure_parts:
             lines.append("  Structure fit: " + ", ".join(structure_parts))
         penalty_parts = []
@@ -8933,6 +9069,213 @@ def _report_generator_format_bullish_structure_comparator(self, results: dict) -
             lines.append(f"  Short Put ({short_put_status}): " + " | ".join(short_put_parts))
         else:
             lines.append(f"  Short Put ({short_put_status})")
+
+    return report + "\n".join(lines) + "\n"
+
+
+def _report_generator_format_bearish_structure_comparator(self, results: dict) -> str:
+    """Render Short Stock vs Long Put vs Bear Call Spread comparator."""
+    report = "\n=== Bearish Structure Comparator ===\n"
+    if not isinstance(results, dict) or not results:
+        return report + "No comparator results are available.\n"
+
+    status = str(results.get('status') or '').strip().lower()
+    if status != 'available':
+        reason = results.get('reason') or 'Comparator not available'
+        return report + f"Status: {status or 'unavailable'}\nReason: {reason}\n"
+
+    lines = []
+    thesis = results.get('thesis')
+    preferred = results.get('preferred_structure')
+    preferred_reason = results.get('preferred_reason')
+    market_context = results.get('market_context', {}) or {}
+    why_not = results.get('why_not_other_structures', {}) or {}
+    evidence = results.get('structure_evidence', {}) or {}
+
+    if thesis:
+        lines.append(f"Thesis: {thesis}")
+    if preferred:
+        lines.append(f"Preferred structure: {preferred}")
+    if preferred_reason:
+        lines.append(f"Reason: {preferred_reason}")
+
+    if market_context:
+        lines.append("Market context:")
+        if market_context.get('trend'):
+            lines.append(f"  Trend: {market_context.get('trend')}")
+        if market_context.get('valuation'):
+            lines.append(f"  Valuation: {market_context.get('valuation')}")
+        if market_context.get('iv_regime'):
+            lines.append(
+                f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
+            )
+        if market_context.get('support_level') is not None:
+            lines.append(f"  Support: ${float(market_context.get('support_level')):.2f}")
+        if market_context.get('resistance_level') is not None:
+            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
+        lines.append(
+            "  Near resistance: "
+            + ('Yes' if market_context.get('near_resistance') else 'No')
+        )
+        if market_context.get('downside_room_pct') is not None:
+            lines.append(f"  Downside room: {float(market_context.get('downside_room_pct')):.2f}%")
+        if market_context.get('days_to_expiry') is not None:
+            lines.append(f"  DTE reference: {int(market_context.get('days_to_expiry'))}")
+
+    if why_not:
+        lines.append("Why not the other two:")
+        for label, value in why_not.items():
+            if value:
+                lines.append(f"  {label}: {value}")
+
+    if evidence:
+        lines.append("Reference structures:")
+        short_stock = evidence.get('Short Stock', {}) or {}
+        if short_stock.get('entry_reference') is not None:
+            lines.append(f"  Short Stock: entry ref ${float(short_stock.get('entry_reference')):.2f}")
+
+        long_put = evidence.get('Long Put', {}) or {}
+        long_put_parts = []
+        if long_put.get('strike') is not None:
+            long_put_parts.append(f"strike ${float(long_put.get('strike')):.2f}")
+        if long_put.get('module22_score') is not None:
+            long_put_parts.append(f"Module 22 score {float(long_put.get('module22_score')):.1f}")
+        if long_put.get('delta') is not None:
+            long_put_parts.append(f"delta {float(long_put.get('delta')):.3f}")
+        long_put_status = 'available' if long_put.get('available') else 'unavailable'
+        if long_put_parts:
+            lines.append(f"  Long Put ({long_put_status}): " + " | ".join(long_put_parts))
+        else:
+            lines.append(f"  Long Put ({long_put_status})")
+
+        bear_call = evidence.get('Bear Call Spread', {}) or {}
+        bear_call_parts = []
+        if bear_call.get('short_call_strike') is not None:
+            bear_call_parts.append(f"short call ${float(bear_call.get('short_call_strike')):.2f}")
+        if bear_call.get('module22_score') is not None:
+            bear_call_parts.append(f"Module 22 score {float(bear_call.get('module22_score')):.1f}")
+        if bear_call.get('delta') is not None:
+            bear_call_parts.append(f"delta {float(bear_call.get('delta')):.3f}")
+        if bear_call.get('assignment_risk_level'):
+            bear_call_parts.append(f"assignment {bear_call.get('assignment_risk_level')}")
+        if bear_call.get('assignment_penalty') is not None:
+            bear_call_parts.append(f"penalty {float(bear_call.get('assignment_penalty')):.1f}")
+        bear_call_status = 'available' if bear_call.get('available') else 'unavailable'
+        if bear_call_parts:
+            lines.append(f"  Bear Call Spread ({bear_call_status}): " + " | ".join(bear_call_parts))
+        else:
+            lines.append(f"  Bear Call Spread ({bear_call_status})")
+
+    return report + "\n".join(lines) + "\n"
+
+
+def _report_generator_format_neutral_structure_comparator(self, results: dict) -> str:
+    """Render Observe / Wait vs Iron Condor vs Calendar Spread comparator."""
+    report = "\n=== Neutral Structure Comparator ===\n"
+    if not isinstance(results, dict) or not results:
+        return report + "No comparator results are available.\n"
+
+    status = str(results.get('status') or '').strip().lower()
+    if status != 'available':
+        reason = results.get('reason') or 'Comparator not available'
+        return report + f"Status: {status or 'unavailable'}\nReason: {reason}\n"
+
+    lines = []
+    thesis = results.get('thesis')
+    preferred = results.get('preferred_structure')
+    preferred_reason = results.get('preferred_reason')
+    market_context = results.get('market_context', {}) or {}
+    why_not = results.get('why_not_other_structures', {}) or {}
+    evidence = results.get('structure_evidence', {}) or {}
+
+    if thesis:
+        lines.append(f"Thesis: {thesis}")
+    if preferred:
+        lines.append(f"Preferred structure: {preferred}")
+    if preferred_reason:
+        lines.append(f"Reason: {preferred_reason}")
+
+    if market_context:
+        lines.append("Market context:")
+        if market_context.get('trend'):
+            lines.append(f"  Trend: {market_context.get('trend')}")
+        if market_context.get('valuation'):
+            lines.append(f"  Valuation: {market_context.get('valuation')}")
+        if market_context.get('iv_regime'):
+            lines.append(
+                f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
+            )
+        if market_context.get('support_level') is not None:
+            lines.append(f"  Support: ${float(market_context.get('support_level')):.2f}")
+        if market_context.get('resistance_level') is not None:
+            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
+        lines.append(
+            "  Near support / resistance: "
+            + ('Yes' if market_context.get('near_support') or market_context.get('near_resistance') else 'No')
+        )
+        if market_context.get('midpoint') is not None:
+            lines.append(f"  Range midpoint: ${float(market_context.get('midpoint')):.2f}")
+        if market_context.get('distance_to_midpoint_pct') is not None:
+            lines.append(
+                f"  Distance to midpoint: {float(market_context.get('distance_to_midpoint_pct')):.2f}%"
+            )
+        if market_context.get('range_width_pct') is not None:
+            lines.append(f"  Range width: {float(market_context.get('range_width_pct')):.2f}%")
+        if market_context.get('days_to_expiry') is not None:
+            lines.append(f"  DTE reference: {int(market_context.get('days_to_expiry'))}")
+
+    if why_not:
+        lines.append("Why not the other two:")
+        for label, value in why_not.items():
+            if value:
+                lines.append(f"  {label}: {value}")
+
+    if evidence:
+        lines.append("Reference structures:")
+        wait_ref = evidence.get('Observe / Wait', {}) or {}
+        wait_parts = []
+        if wait_ref.get('entry_reference') is not None:
+            wait_parts.append(f"entry ref ${float(wait_ref.get('entry_reference')):.2f}")
+        if wait_ref.get('midpoint') is not None:
+            wait_parts.append(f"midpoint ${float(wait_ref.get('midpoint')):.2f}")
+        if wait_parts:
+            lines.append("  Observe / Wait: " + " | ".join(wait_parts))
+        else:
+            lines.append("  Observe / Wait")
+
+        iron_condor = evidence.get('Iron Condor', {}) or {}
+        condor_parts = []
+        if iron_condor.get('short_put_strike') is not None:
+            condor_parts.append(f"short put ${float(iron_condor.get('short_put_strike')):.2f}")
+        if iron_condor.get('short_call_strike') is not None:
+            condor_parts.append(f"short call ${float(iron_condor.get('short_call_strike')):.2f}")
+        if iron_condor.get('short_put_score') is not None:
+            condor_parts.append(f"put score {float(iron_condor.get('short_put_score')):.1f}")
+        if iron_condor.get('short_call_score') is not None:
+            condor_parts.append(f"call score {float(iron_condor.get('short_call_score')):.1f}")
+        if iron_condor.get('assignment_risk_level'):
+            condor_parts.append(f"assignment {iron_condor.get('assignment_risk_level')}")
+        if iron_condor.get('assignment_penalty') is not None:
+            condor_parts.append(f"penalty {float(iron_condor.get('assignment_penalty')):.1f}")
+        condor_status = 'available' if iron_condor.get('available') else 'unavailable'
+        if condor_parts:
+            lines.append(f"  Iron Condor ({condor_status}): " + " | ".join(condor_parts))
+        else:
+            lines.append(f"  Iron Condor ({condor_status})")
+
+        calendar = evidence.get('Calendar Spread', {}) or {}
+        calendar_parts = []
+        if calendar.get('pivot_strike') is not None:
+            calendar_parts.append(f"pivot strike ${float(calendar.get('pivot_strike')):.2f}")
+        if calendar.get('module22_score') is not None:
+            calendar_parts.append(f"Module 22 score {float(calendar.get('module22_score')):.1f}")
+        if calendar.get('reference_leg'):
+            calendar_parts.append(f"reference {calendar.get('reference_leg')}")
+        calendar_status = 'available' if calendar.get('available') else 'unavailable'
+        if calendar_parts:
+            lines.append(f"  Calendar Spread ({calendar_status}): " + " | ".join(calendar_parts))
+        else:
+            lines.append(f"  Calendar Spread ({calendar_status})")
 
     return report + "\n".join(lines) + "\n"
 
@@ -9113,6 +9456,8 @@ ReportGenerator._format_module22_optimal_strike = _report_generator_override_for
 ReportGenerator._calculate_module22_data_completeness = _report_generator_override_calculate_module22_data_completeness
 ReportGenerator._get_module22_confidence_level = _report_generator_override_get_module22_confidence_level
 ReportGenerator._format_bullish_structure_comparator = _report_generator_format_bullish_structure_comparator
+ReportGenerator._format_bearish_structure_comparator = _report_generator_format_bearish_structure_comparator
+ReportGenerator._format_neutral_structure_comparator = _report_generator_format_neutral_structure_comparator
 ReportGenerator._format_shareholder_structure_comparator = _report_generator_format_shareholder_structure_comparator
 
 
@@ -9366,6 +9711,8 @@ def _report_generator_override_format_module22_optimal_strike_v2(self, results: 
             structure_parts.append(f"expected_move={best.get('expected_move_fit')}")
         if best.get('skew_context'):
             structure_parts.append(f"skew={best.get('skew_context')}")
+        if best.get('surface_context'):
+            structure_parts.append(f"surface={best.get('surface_context')}")
         if structure_parts:
             lines.append("  Structure fit: " + ", ".join(structure_parts))
         penalty_parts = []
@@ -10207,6 +10554,7 @@ def _report_generator_override_format_module42_volatility_forecast(self, results
             ("Realized anchor", _report_generator_percent_from_decimal(components.get("realized_anchor")), "%"),
             ("Current IV", _report_generator_percent_from_decimal(components.get("current_iv")), "%"),
             ("Smile anchor", _report_generator_percent_from_decimal(components.get("smile_anchor")), "%"),
+            ("Surface anchor", _report_generator_percent_from_decimal(components.get("surface_anchor")), "%"),
         ]
         for label, value, suffix in component_fields:
             if value is not None:
@@ -10217,8 +10565,21 @@ def _report_generator_override_format_module42_volatility_forecast(self, results
             lines.append(f"  IV/HV ratio: {self._safe_format(variance_ratio)}")
         if components.get("curve_regime"):
             lines.append(f"  Curve regime: {components.get('curve_regime')}")
+        if components.get("surface_fit_mode") and components.get("surface_fit_mode") != "unavailable":
+            lines.append(f"  Surface fit mode: {components.get('surface_fit_mode')}")
+        if components.get("surface_gap") is not None:
+            lines.append(
+                f"  Surface gap: {self._safe_format(_report_generator_percent_from_decimal(components.get('surface_gap')), suffix='%')}"
+            )
         if components.get("expiry_bias") is not None:
             lines.append(f"  Expiry bias: {self._safe_format(components.get('expiry_bias'), fmt='.4f')}")
+        event_context = components.get("event_volatility_context") or {}
+        if event_context.get("passes_through_event"):
+            lines.append(
+                "  Event volatility: "
+                f"{event_context.get('event_type')} in {event_context.get('days_to_event')} days, "
+                f"crush risk={event_context.get('vol_crush_risk')}"
+            )
 
         expiration_context = components.get("expiration_context") or {}
         if isinstance(expiration_context, dict) and expiration_context:
@@ -10228,6 +10589,71 @@ def _report_generator_override_format_module42_volatility_forecast(self, results
             reason = expiration_context.get("reason")
             if reason:
                 lines.append(f"  Expiration rationale: {reason}")
+
+    return report + "\n".join(lines) + "\n"
+
+
+def _report_generator_format_module47_event_vol_crush(self, results: dict) -> str:
+    report = self._format_module_header(47, "Event Volatility Crush")
+    lines = []
+
+    if not isinstance(results, dict) or not results:
+        lines.append("Status: unavailable")
+        return report + "\n".join(lines) + "\n"
+
+    lines.append(f"Status: {results.get('status', 'available')}")
+    if results.get("model_name"):
+        lines.append(f"Model: {results.get('model_name')}")
+
+    event_context = results.get("event_context") or {}
+    if event_context:
+        lines.append("Event context:")
+        if event_context.get("event_type"):
+            lines.append(f"  Type: {event_context.get('event_type')}")
+        if event_context.get("earnings_date"):
+            lines.append(f"  Earnings date: {event_context.get('earnings_date')}")
+        if event_context.get("days_to_event") is not None:
+            lines.append(f"  Days to event: {event_context.get('days_to_event')}")
+        lines.append(f"  Passes through event: {event_context.get('passes_through_event')}")
+        if event_context.get("vol_crush_risk"):
+            lines.append(f"  Vol crush risk: {event_context.get('vol_crush_risk')}")
+
+    if results.get("event_iv_richness"):
+        lines.append(f"Event IV richness: {results.get('event_iv_richness')}")
+    if results.get("expected_crush_percent_points") is not None:
+        lines.append(
+            "Expected crush bias: "
+            f"{self._safe_format(results.get('expected_crush_percent_points'), suffix=' vol pts')}"
+        )
+
+    move_context = results.get("expected_move_context") or {}
+    if move_context:
+        lines.append("Expected move context:")
+        if move_context.get("option_implied_move_percent") is not None:
+            lines.append(
+                f"  Option-implied move: {self._safe_format(move_context.get('option_implied_move_percent'), suffix='%')}"
+            )
+        if move_context.get("historical_event_move_percent") is not None:
+            lines.append(
+                f"  Historical event move: {self._safe_format(move_context.get('historical_event_move_percent'), suffix='%')}"
+            )
+        if move_context.get("move_richness"):
+            lines.append(f"  Move richness: {move_context.get('move_richness')}")
+
+    suitability = results.get("structure_suitability") or {}
+    if suitability:
+        lines.append("Structure suitability:")
+        for key in ("long_premium", "short_premium", "defined_risk_spread", "calendar_spread", "preferred_bias"):
+            if suitability.get(key):
+                lines.append(f"  {key}: {suitability.get(key)}")
+        for item in suitability.get("rationale") or []:
+            lines.append(f"  - {item}")
+
+    notes = results.get("notes") or []
+    if notes:
+        lines.append("Notes:")
+        for note in notes:
+            lines.append(f"  - {note}")
 
     return report + "\n".join(lines) + "\n"
 
@@ -10270,6 +10696,12 @@ def _report_generator_override_format_module22_optimal_strike_v3(self, results: 
             context_parts.append(f"iv/hv={variance_ratio:.2f}")
         if context_parts:
             extra_lines.append("  Context: " + ", ".join(context_parts))
+        surface_anchor = _report_generator_guardrail_float(components.get("surface_anchor"))
+        if surface_anchor is not None:
+            extra_lines.append(f"  Surface anchor: {surface_anchor * 100.0:.2f}%")
+        surface_gap = _report_generator_guardrail_float(components.get("surface_gap"))
+        if surface_gap is not None:
+            extra_lines.append(f"  Surface gap: {surface_gap * 100.0:.2f}%")
         extra_lines.append("")
 
     strategy_labels = {
@@ -10300,6 +10732,39 @@ def _report_generator_override_format_module22_optimal_strike_v3(self, results: 
             f"POP={self._safe_format(probability_of_profit * 100.0 if probability_of_profit is not None else None, suffix='%')}, "
             f"model={ev_model}"
         )
+        model_version = best.get("expected_value_model_version")
+        p05 = _report_generator_guardrail_float(best.get("payoff_p05_per_contract"))
+        p95 = _report_generator_guardrail_float(best.get("payoff_p95_per_contract"))
+        event_adj = _report_generator_guardrail_float(best.get("event_volatility_adjustment_per_contract"))
+        surface_adj = _report_generator_guardrail_float(best.get("surface_dislocation_adjustment_per_contract"))
+        variance_adj = _report_generator_guardrail_float(best.get("variance_premium_adjustment_per_contract"))
+        regime_context = best.get("expected_value_regime_context") or {}
+        detail_parts = []
+        if model_version:
+            detail_parts.append(f"version={model_version}")
+        if regime_context.get("volatility_regime"):
+            detail_parts.append(f"vol_regime={regime_context.get('volatility_regime')}")
+        if regime_context.get("surface_regime"):
+            detail_parts.append(f"surface={regime_context.get('surface_regime')}")
+        if regime_context.get("event_regime"):
+            detail_parts.append(f"event={regime_context.get('event_regime')}")
+        if detail_parts:
+            ev_lines.append(f"    Regime: {', '.join(detail_parts)}")
+        if p05 is not None or p95 is not None:
+            ev_lines.append(
+                "    Tail range: "
+                f"p05={self._safe_format(p05, prefix='$')}, "
+                f"p95={self._safe_format(p95, prefix='$')}"
+            )
+        overlay_parts = []
+        if event_adj is not None:
+            overlay_parts.append(f"event={self._safe_format(event_adj, prefix='$')}")
+        if surface_adj is not None:
+            overlay_parts.append(f"surface={self._safe_format(surface_adj, prefix='$')}")
+        if variance_adj is not None:
+            overlay_parts.append(f"variance={self._safe_format(variance_adj, prefix='$')}")
+        if overlay_parts:
+            ev_lines.append(f"    EV overlays: {', '.join(overlay_parts)}")
 
     if ev_lines:
         extra_lines.append("Expected value overlay:")
@@ -10315,4 +10780,5 @@ def _report_generator_override_format_module22_optimal_strike_v3(self, results: 
 
 ReportGenerator._format_module39_position_tracker = _report_generator_override_format_module39_position_tracker
 ReportGenerator._format_module42_volatility_forecast = _report_generator_override_format_module42_volatility_forecast
+ReportGenerator._format_module47_event_vol_crush = _report_generator_format_module47_event_vol_crush
 ReportGenerator._format_module22_optimal_strike = _report_generator_override_format_module22_optimal_strike_v3

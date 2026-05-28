@@ -118,6 +118,7 @@ The current system can answer:
 - Which expiry is relatively better?
 - Is the chain executable or too poor-quality to trust?
 - Which structure fits the current regime?
+- For bullish, bearish, neutral, and shareholder cases, which structure is preferable and why not the alternatives?
 - Should the user trade now, wait, or avoid the trade?
 - For short options, how serious is assignment or early exercise risk?
 - For an existing position, should the user hold, roll, or close?
@@ -136,6 +137,112 @@ Current weak points that directly limit accuracy:
 - no event-volatility / earnings-vol-crush engine
 - no formal realized-outcome feedback loop
 - no ML calibration layer for `TRADE` / `WAIT` / `NO_TRADE`
+
+## 3.4 IBKR subscription fit: OPRA + Network A/B/C
+
+This plan should explicitly be read in the context of the current IBKR setup:
+
+- broker/data source: IBKR API
+- currently subscribed:
+  - `OPRA`
+  - `NYSE (Network A/CTA)`
+  - `NYSE American, BATS, ARCA, IEX and Regional Exchanges (Network B)`
+  - `NASDAQ (Network C/UTP)`
+
+Practical conclusion:
+
+- for US equity and ETF options, this is already a strong base subscription set
+- it is enough for most of the current system's live option analytics
+- the main gaps are not basic US option quotes
+- the main gaps are event data, news catalysts, depth/order-book data, and index-specific data
+
+### What each IBKR subscription is doing for this system
+
+| Subscription | What it gives | Where the current system can use it | Main limitation |
+| --- | --- | --- | --- |
+| `OPRA` | US option top-of-book quotes and option-chain data | option chain, bid/ask/last, IV, option volume, option open interest, strike ranking, smile/surface input, multi-expiry comparison, short-option risk analysis | does not replace underlying stock/ETF data; by itself it is not enough for full Greeks logic |
+| `Network A` | real-time L1 for NYSE-listed underlyings | underlying price, stock bid/ask, historical volatility overlays, dividend/shortable/flow context for NYSE names | only covers Network A-listed underlyings |
+| `Network B` | real-time L1 for NYSE American, BATS, ARCA, IEX, regional underlyings; important for many ETFs | same as above, especially useful for ARCA/BATS-listed ETFs and symbols such as SPY-style workflow | only covers Network B-listed underlyings |
+| `Network C` | real-time L1 for NASDAQ-listed underlyings | same as above for NASDAQ names such as AAPL/MSFT/TSLA/QQQ-style workflow | only covers Network C-listed underlyings |
+
+### Which current modules are already supported by the 4 subscriptions
+
+Supported well by current subscriptions:
+
+- option-chain and option-valuation modules:
+  - `module17_implied_volatility`
+  - `module18_historical_volatility`
+  - `module22_optimal_strike`
+  - `module23_dynamic_iv_threshold`
+  - `module25_volatility_smile`
+  - `module27_multi_expiry_comparison`
+  - `module29_short_option_analysis`
+  - `module31_advanced_metrics`
+  - `module32_complex_strategies`
+  - `module41_volatility_surface`
+  - `module42_volatility_forecast`
+- Greeks and pricing support:
+  - `module16_greeks`
+  - `american_option_pricer`
+- flow and intraday support from stock-side IBKR ticks:
+  - `module35_large_orders`
+  - `module36_liquidity`
+  - `module37_short_interest`
+  - `module_vwap_intraday`
+  - `module38_dark_pool`
+
+### Important dependency rule
+
+For option analytics, `OPRA` is necessary but not sufficient by itself.
+
+The system still needs the correct underlying stock/ETF subscription from `Network A`, `B`, or `C` because:
+
+- option Greeks depend on the underlying
+- underlying bid/ask and mark context affect execution and valuation
+- stock-side real-time ticks are needed for dark-pool, shortable, liquidity, and volume-acceleration modules
+
+### What the current 4 subscriptions do not solve
+
+The current 4 subscriptions do not fully solve:
+
+- earnings/event calendars
+- event revisions and catalyst timing
+- breaking-news catalysts
+- market-depth / order-book analytics
+- index-underlying data for index options
+- external validation / research datasets
+
+### Recommended extra data sources by use-case
+
+| Missing capability | Best additional source | Why it matters |
+| --- | --- | --- |
+| earnings dates, revisions, conferences, dividend-event timing | `Wall Street Horizon Corporate Event Data (API)` | best fit for building `module47_event_vol_crush` and improving event-risk filters |
+| real-time breaking news catalyst feed | `Benzinga Breaking News API` | useful for reducing false signals caused by fresh news shocks |
+| index underlying data for `SPX`, `VIX`, `NDX`, `RUT`-style workflows | appropriate index market data subscription such as CBOE index data | OPRA covers the option, but not the underlying index data needed for complete analysis |
+| API/off-platform NASDAQ depth and order-book logic | `NASDAQ TotalView-OpenView` plus `NASDAQ TotalView-OpenView EDS` | required if the system is expanded toward book-pressure, queue, or iceberg-style microstructure logic |
+| earnings-expectation drift / surprise-expectation enhancement | `Estimize` or similar research feed | useful if the system later adds pre-earnings expectation-drift scoring |
+
+### Priority view for this specific system
+
+Given the current codebase, the best next data upgrades are:
+
+1. `Wall Street Horizon API`
+2. `Benzinga Breaking News API`
+3. index-data subscription only if the target universe includes index options
+4. `NASDAQ TotalView-OpenView + EDS` only if market-depth logic becomes a real scoring input
+
+### Bottom line for IBKR coverage
+
+For the current system architecture:
+
+- `OPRA + Network A/B/C` is already enough for most US stock/ETF option analysis logic
+- this setup is not the main bottleneck today
+- the bigger bottlenecks are:
+  - event data
+  - news catalysts
+  - surface integration
+  - EV calibration
+  - portfolio risk aggregation
 
 ## 4. Existing Modules Most Relevant To Book Transfer
 
@@ -161,6 +268,26 @@ Current weak points that directly limit accuracy:
 - `module42_volatility_forecast`
 - `strategy_recommendation`
 
+Important code-path evidence:
+
+- `main.py`
+  - runs `module42_volatility_forecast` in the main analysis flow
+  - runs `module22_optimal_strike` in the main analysis flow
+  - runs `module32_complex_strategies` in the main analysis flow
+  - runs `module39_position_tracker` for existing positions
+  - now runs structure comparators from `strategy_recommendation` for:
+    - bullish setups
+    - bearish setups
+    - neutral setups
+    - shareholder / covered-call cases
+- `module22_optimal_strike.py`
+  - already imports and uses `expected_value_engine.ExpectedValueEngine`
+  - therefore EV logic is not theoretical only; it is already part of strike ranking, although still shallow
+- `output_layer/report_generator.py`
+  - already renders structure-comparator sections
+  - already renders assignment-risk and variance-premium context
+  - therefore part of the book transfer is already visible in user-facing reports, not only in internal scoring
+
 ## 4.2 Present in repo, not fully integrated into the main decision stack
 
 - `module34_volume_profile`
@@ -171,6 +298,51 @@ Current weak points that directly limit accuracy:
 - `module41_volatility_surface`
 
 These dormant modules are important because they already exist and can absorb book logic faster than writing brand-new systems from scratch.
+
+Important code-path evidence:
+
+- `module41_volatility_surface`
+  - is wired in `controllers/analysis_controller.py`
+  - is not yet wired into the primary `main.py` decision path that drives most live report generation
+- `module34_volume_profile`
+  - is imported in `scanner_service.py`
+  - but is not a first-class scoring input in the main decision stack
+- `module35_large_orders`, `module36_liquidity`, `module37_short_interest`
+  - exist as modules
+  - but this audit found no equivalent main-flow activation in `main.py`
+
+So the practical status is:
+
+- these modules are not hypothetical future ideas
+- but they are also not yet fully promoted into the core recommendation path
+- that is why this document treats them as high-ROI integration targets instead of greenfield builds
+
+## 4.3 Current Branch Progress Relevant To This Audit
+
+The current working branch already shows partial progress on book-to-system transfer in a concrete way:
+
+- `strategy_recommendation.py` now includes explicit structure comparison logic for:
+  - bearish structure choice:
+    - `Short Stock`
+    - `Long Put`
+    - `Bear Call Spread`
+  - neutral structure choice:
+    - `Observe / Wait`
+    - `Iron Condor`
+    - `Calendar Spread`
+- `main.py` now stores these comparator outputs into:
+  - `bearish_structure_comparator`
+  - `neutral_structure_comparator`
+- `report_generator.py` now renders these comparator sections in the final report
+- `tests/test_book_logic_strategy_upgrade.py` now validates:
+  - comparator preference selection
+  - formatter output
+
+Why this matters to the audit:
+
+- this is direct transfer of Natenberg / McMillan / Sinclair style structure-selection logic
+- it moves the system from "recommend a strategy" toward "compare competing structures under a regime and explain why"
+- it is still rule-based, not outcome-calibrated, so it should be treated as meaningful progress but not end-state completion
 
 ## 5. Knowledge Transfer Matrix By Book
 
@@ -504,3 +676,68 @@ Practical answer:
 - the system has absorbed part of the books manually
 - the local book corpus itself has not yet been operationalized
 - meaningful transfer progress should be measured by module logic and validation gains, not by the existence of PDFs or OCR text alone
+
+## 13. Concrete Next Implementation Sequence
+
+If the goal is to continue from this audit document into execution, the next code steps should be:
+
+1. Promote `module41_volatility_surface` into the main live path
+   - primary files:
+     - `main.py`
+     - `calculation_layer/module22_optimal_strike.py`
+     - `calculation_layer/module27_multi_expiry_comparison.py`
+     - `calculation_layer/module42_volatility_forecast.py`
+   - objective:
+     - use fitted surface information in strike ranking, expiry comparison, and forward-vol estimation
+   - success condition:
+     - surface-aware recommendations outperform smile-only heuristics on strike-ranking hit rate and vol-forecast error
+
+2. Upgrade `expected_value_engine.py` from shallow scenario tree to regime-conditioned simulation
+   - primary files:
+     - `calculation_layer/expected_value_engine.py`
+     - `calculation_layer/module22_optimal_strike.py`
+   - objective:
+     - replace rough delta-proxy style payoff assumptions with a richer distribution and regime-conditioned volatility inputs
+   - success condition:
+     - EV ranking shows better correlation with realized P/L
+
+3. Promote flow and liquidity modules into core gating
+   - primary files:
+     - `main.py`
+     - `calculation_layer/module34_volume_profile.py`
+     - `calculation_layer/module35_large_orders.py`
+     - `calculation_layer/module36_liquidity.py`
+     - `calculation_layer/module37_short_interest.py`
+     - `calculation_layer/strategy_recommendation.py`
+   - objective:
+     - make structure selection depend on execution quality, squeeze risk, and liquidity instead of direction and IV alone
+   - success condition:
+     - lower false positives in poor-liquidity or squeeze-risk setups
+
+4. Build event-volatility logic before adding more structure complexity
+   - primary files:
+     - new `module47_event_vol_crush`
+     - `main.py`
+     - `strategy_recommendation.py`
+     - `report_generator.py`
+   - objective:
+     - penalize structures that are fragile to earnings / catalyst timing and favor structures that fit pre/post-event IV behavior
+   - success condition:
+     - improved pre/post-event forecast error and fewer bad premium-selling recommendations around events
+
+5. Only after steps 1 to 4, add calibration and learning layers
+   - primary files:
+     - snapshot / outcome storage path
+     - new `module63_feature_store`
+     - new `module64_meta_labeler`
+     - new `module65_purged_cv_backtester`
+     - new `module66_probability_calibration`
+   - objective:
+     - turn current rule-engine outputs into empirically scored and calibrated recommendations
+   - success condition:
+     - measurable improvement in Brier score, calibration curves, and out-of-sample precision
+
+Practical sequencing rule:
+
+- do not start with ML calibration before the main scoring path is surface-aware, event-aware, and execution-aware
+- otherwise the system will calibrate around incomplete logic instead of better logic

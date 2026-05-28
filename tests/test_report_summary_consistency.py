@@ -2090,6 +2090,24 @@ def test_module27_formatter_displays_variance_premium_and_curve_context(tmp_path
                     },
 
 
+                    'event_volatility_context': {
+
+
+                        'passes_through_event': True,
+
+
+                        'event_type': 'earnings',
+
+
+                        'days_to_event': 5,
+
+
+                        'vol_crush_risk': 'medium',
+
+
+                    },
+
+
                 },
 
 
@@ -2128,6 +2146,9 @@ def test_module27_formatter_displays_variance_premium_and_curve_context(tmp_path
 
 
     assert 'Preferred holding window: 30-60 trading days' in text
+
+
+    assert 'Event volatility: earnings in 5 days, crush risk=medium' in text
 
 
     assert 'Curve regime: inverted' in text

@@ -10,6 +10,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
+from calculation_layer.book_rule_metadata import rules_for_strategy, summarize_rule_sources
+
 logger = logging.getLogger(__name__)
 
 
@@ -32,7 +34,20 @@ class StrategyRecommendation:
     thesis_type: Optional[str] = None
     trade_intent: Optional[str] = None
     book_principles: Optional[List[str]] = None
+    rule_source_ids: Optional[List[str]] = None
+    rule_source_metadata: Optional[List[Dict[str, Any]]] = None
     structure_comparison: Optional[Dict[str, str]] = None
+    execution_quality_context: Optional[Dict[str, Any]] = None
+    execution_gate_status: Optional[str] = None
+    execution_gate_reasons: Optional[List[str]] = None
+    heuristic_confidence: Optional[str] = None
+    raw_confidence_probability: Optional[float] = None
+    calibrated_probability: Optional[float] = None
+    calibration_status: Optional[str] = None
+    calibration_source: Optional[str] = None
+    calibration_sample_count: Optional[int] = None
+    calibration_confidence_interval: Optional[Dict[str, float]] = None
+    calibration_warning: Optional[str] = None
 
     def to_dict(self) -> Dict:
         return {
@@ -51,7 +66,20 @@ class StrategyRecommendation:
             'thesis_type': self.thesis_type,
             'trade_intent': self.trade_intent,
             'book_principles': self.book_principles,
+            'rule_source_ids': self.rule_source_ids,
+            'rule_source_metadata': self.rule_source_metadata,
             'structure_comparison': self.structure_comparison,
+            'execution_quality_context': self.execution_quality_context,
+            'execution_gate_status': self.execution_gate_status,
+            'execution_gate_reasons': self.execution_gate_reasons,
+            'heuristic_confidence': self.heuristic_confidence,
+            'raw_confidence_probability': self.raw_confidence_probability,
+            'calibrated_probability': self.calibrated_probability,
+            'calibration_status': self.calibration_status,
+            'calibration_source': self.calibration_source,
+            'calibration_sample_count': self.calibration_sample_count,
+            'calibration_confidence_interval': self.calibration_confidence_interval,
+            'calibration_warning': self.calibration_warning,
         }
 
 
@@ -65,6 +93,12 @@ class StrategyRecommender:
 
     def __init__(self):
         pass
+
+    @staticmethod
+    def _attach_rule_sources(rec: StrategyRecommendation) -> None:
+        rules = rules_for_strategy(rec.strategy_name)
+        rec.rule_source_ids = [str(rule.get('rule_id')) for rule in rules if rule.get('rule_id')]
+        rec.rule_source_metadata = summarize_rule_sources(rules)
 
     @staticmethod
     def _safe_float(value: Any) -> Optional[float]:
@@ -483,6 +517,717 @@ class StrategyRecommender:
             'structure_evidence': structure_evidence,
         }
 
+    @staticmethod
+    def _confidence_down(confidence: str) -> str:
+        if confidence == 'High':
+            return 'Medium'
+        if confidence == 'Medium':
+            return 'Low'
+        return 'Low'
+
+    def build_execution_quality_context(
+        self,
+        *,
+        module22_results: Optional[Dict[str, Any]] = None,
+        volume_profile: Optional[Dict[str, Any]] = None,
+        large_orders: Optional[Any] = None,
+        liquidity_metrics: Optional[Dict[str, Any]] = None,
+        short_interest: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Normalize flow, liquidity, and squeeze-risk outputs into strategy gates."""
+        reasons: List[str] = []
+        warnings: List[str] = []
+        blockers: List[str] = []
+
+        module22_results = module22_results or {}
+        strategy_liquidity_scores: List[float] = []
+        if isinstance(module22_results, dict):
+            for strategy_key in ('long_call', 'long_put', 'short_call', 'short_put'):
+                top = ((module22_results.get(strategy_key) or {}).get('top_recommendations') or [])
+                if top and isinstance(top[0], dict):
+                    score = self._safe_float(top[0].get('liquidity_score'))
+                    if score is not None:
+                        strategy_liquidity_scores.append(score)
+
+        option_liquidity_score = (
+            min(strategy_liquidity_scores) if strategy_liquidity_scores else None
+        )
+        option_liquidity_status = 'unknown'
+        if option_liquidity_score is not None:
+            if option_liquidity_score < 35:
+                option_liquidity_status = 'poor'
+                blockers.append(f'Option liquidity score is poor ({option_liquidity_score:.1f})')
+            elif option_liquidity_score < 55:
+                option_liquidity_status = 'thin'
+                warnings.append(f'Option liquidity score is thin ({option_liquidity_score:.1f})')
+            else:
+                option_liquidity_status = 'healthy'
+
+        coverage_audit = module22_results.get('coverage_audit') if isinstance(module22_results, dict) else {}
+        coverage_audit = coverage_audit or {}
+        ibkr_market_data = (
+            coverage_audit.get('ibkr_market_data')
+            or module22_results.get('ibkr_market_data_quality')
+            if isinstance(module22_results, dict)
+            else {}
+        ) or {}
+        execution_mode = str(
+            (module22_results or {}).get('execution_mode')
+            or coverage_audit.get('execution_mode')
+            or ''
+        ).strip().lower()
+        option_data_status = 'healthy'
+        market_data_type = self._safe_float(ibkr_market_data.get('market_data_type'))
+        bad_quote_rate = self._safe_float(ibkr_market_data.get('bad_quote_rate_pct')) or 0.0
+        wide_spread_rate = self._safe_float(ibkr_market_data.get('wide_spread_rate_pct')) or 0.0
+        mark_only_rate = self._safe_float(ibkr_market_data.get('mark_only_rate_pct')) or 0.0
+
+        if execution_mode in ('unavailable', 'quote_only'):
+            option_data_status = execution_mode
+            blockers.append(f'Option-chain execution mode is {execution_mode}')
+        elif market_data_type in (3.0, 4.0) or ibkr_market_data.get('is_delayed'):
+            option_data_status = 'delayed'
+            blockers.append('IBKR option quotes are delayed/frozen, not suitable for live execution')
+        elif bad_quote_rate >= 20.0:
+            option_data_status = 'critical'
+            blockers.append(f'IBKR bad option quote rate is {bad_quote_rate:.1f}%')
+        elif mark_only_rate >= 50.0:
+            option_data_status = 'mark_only'
+            blockers.append(f'IBKR mark-only quote rate is {mark_only_rate:.1f}%')
+        elif wide_spread_rate >= 35.0:
+            option_data_status = 'wide_spread'
+            blockers.append(f'Wide option spread rate is {wide_spread_rate:.1f}%')
+        elif wide_spread_rate >= 20.0:
+            option_data_status = 'degraded'
+            warnings.append(f'Wide option spread rate is {wide_spread_rate:.1f}%')
+
+        liquidity_status = 'unknown'
+        acceleration_ratio = None
+        if isinstance(liquidity_metrics, dict):
+            acceleration_ratio = self._safe_float(liquidity_metrics.get('acceleration_ratio'))
+            if liquidity_metrics.get('exhaustion_signal'):
+                liquidity_status = 'exhaustion'
+                warnings.append('Short-term liquidity shows exhaustion')
+            elif liquidity_metrics.get('breakout_confirmed'):
+                liquidity_status = 'breakout_confirmed'
+                reasons.append('Short-term liquidity confirms breakout participation')
+            elif liquidity_metrics.get('volume_monotonic') is False:
+                liquidity_status = 'unreliable'
+                warnings.append('Short-term volume windows are non-monotonic')
+            elif acceleration_ratio is not None:
+                liquidity_status = 'healthy' if acceleration_ratio >= 0.8 else 'thin'
+                if acceleration_ratio < 0.8:
+                    warnings.append(f'Short-term liquidity is thin (acceleration {acceleration_ratio:.2f}x)')
+
+        squeeze_score = None
+        squeeze_risk = 'unknown'
+        shortable_difficulty = None
+        if isinstance(short_interest, dict):
+            squeeze_score = self._safe_float(short_interest.get('squeeze_score'))
+            shortable_difficulty = str(short_interest.get('shortable_difficulty') or '').lower() or None
+            has_squeeze = bool(short_interest.get('short_squeeze_potential'))
+            if has_squeeze or (squeeze_score is not None and squeeze_score >= 75):
+                squeeze_risk = 'high'
+                blockers.append('Short squeeze risk is high')
+            elif squeeze_score is not None and squeeze_score >= 50:
+                squeeze_risk = 'medium'
+                warnings.append('Short squeeze risk is elevated')
+            elif squeeze_score is not None:
+                squeeze_risk = 'low'
+            if shortable_difficulty in ('hard', 'unavailable'):
+                squeeze_risk = 'high'
+                blockers.append(f'Short borrow is {shortable_difficulty}')
+
+        order_bias = 'unknown'
+        significant_orders = 0
+        order_values: List[float] = []
+        if isinstance(large_orders, dict):
+            raw_orders = large_orders.get('signals') or large_orders.get('large_orders') or large_orders.get('orders') or []
+        else:
+            raw_orders = large_orders or []
+        if isinstance(raw_orders, list):
+            for order in raw_orders:
+                if not isinstance(order, dict):
+                    continue
+                is_significant = bool(order.get('institutional_footprint')) or int(order.get('consecutive_count') or 0) >= 3
+                value = self._safe_float(order.get('order_value'))
+                deviation = self._safe_float(order.get('vwap_deviation'))
+                if is_significant:
+                    significant_orders += 1
+                if value is not None:
+                    order_values.append(value)
+                if deviation is not None and abs(deviation) >= 0.5:
+                    order_bias = 'bullish' if deviation > 0 else 'bearish'
+        if significant_orders:
+            reasons.append(f'{significant_orders} significant large-order signal(s) detected')
+
+        volume_profile_status = 'unknown'
+        if isinstance(volume_profile, dict):
+            poc = self._safe_float(volume_profile.get('poc'))
+            current_price = self._safe_float(volume_profile.get('current_price'))
+            if poc is not None and current_price is not None and current_price > 0:
+                distance_pct = abs(current_price - poc) / current_price
+                volume_profile_status = 'near_poc' if distance_pct <= 0.02 else 'away_from_poc'
+                if volume_profile_status == 'near_poc':
+                    reasons.append('Price is near volume-profile POC')
+
+        status = 'healthy'
+        if blockers:
+            status = 'blocked'
+        elif warnings:
+            status = 'degraded'
+        elif not any(
+            item is not None
+            for item in (option_liquidity_score, acceleration_ratio, squeeze_score)
+        ) and not significant_orders and volume_profile_status == 'unknown':
+            status = 'unavailable'
+
+        return {
+            'status': status,
+            'option_data_status': option_data_status,
+            'option_chain_execution_mode': execution_mode or None,
+            'ibkr_market_data_type': int(market_data_type) if market_data_type is not None else None,
+            'ibkr_bad_quote_rate_pct': round(bad_quote_rate, 2),
+            'ibkr_wide_spread_rate_pct': round(wide_spread_rate, 2),
+            'ibkr_mark_only_rate_pct': round(mark_only_rate, 2),
+            'option_liquidity_status': option_liquidity_status,
+            'option_liquidity_score': round(option_liquidity_score, 2) if option_liquidity_score is not None else None,
+            'short_term_liquidity_status': liquidity_status,
+            'acceleration_ratio': round(acceleration_ratio, 4) if acceleration_ratio is not None else None,
+            'squeeze_risk': squeeze_risk,
+            'squeeze_score': round(squeeze_score, 2) if squeeze_score is not None else None,
+            'shortable_difficulty': shortable_difficulty,
+            'large_order_bias': order_bias,
+            'significant_large_orders': significant_orders,
+            'large_order_value_total': round(sum(order_values), 2) if order_values else None,
+            'volume_profile_status': volume_profile_status,
+            'reasons': reasons,
+            'warnings': warnings,
+            'blockers': blockers,
+        }
+
+    def _apply_execution_quality_gates(
+        self,
+        recommendations: List[StrategyRecommendation],
+        execution_quality_context: Optional[Dict[str, Any]],
+    ) -> List[StrategyRecommendation]:
+        context = execution_quality_context or {}
+        if not context or context.get('status') == 'unavailable':
+            return recommendations
+
+        option_liquidity_status = context.get('option_liquidity_status')
+        option_data_status = context.get('option_data_status')
+        squeeze_risk = context.get('squeeze_risk')
+        short_term_liquidity_status = context.get('short_term_liquidity_status')
+        large_order_bias = context.get('large_order_bias')
+
+        for rec in recommendations:
+            gate_reasons: List[str] = []
+            strategy = rec.strategy_name
+            lower_strategy = strategy.lower()
+
+            if (
+                option_data_status in {'critical', 'quote_only', 'unavailable', 'delayed', 'mark_only', 'wide_spread'}
+                and strategy not in ('Buy Stock', 'Observe / Wait')
+            ):
+                gate_reasons.append(
+                    f'IBKR option data quality is {option_data_status}; blocks option structures that require reliable live quotes'
+                )
+
+            if option_liquidity_status == 'poor' and strategy not in ('Buy Stock', 'Observe / Wait'):
+                gate_reasons.append('Poor option liquidity blocks option structures that require reliable fills')
+            elif option_liquidity_status == 'thin' and strategy not in ('Buy Stock', 'Observe / Wait'):
+                gate_reasons.append('Thin option liquidity lowers execution quality')
+
+            if squeeze_risk == 'high' and (
+                rec.direction == 'Bearish'
+                or lower_strategy in ('short stock', 'bear call spread', 'short call')
+            ):
+                gate_reasons.append('High squeeze / borrow risk weakens bearish or short-call structures')
+            elif squeeze_risk == 'medium' and rec.direction == 'Bearish':
+                gate_reasons.append('Elevated squeeze risk lowers bearish execution quality')
+
+            if short_term_liquidity_status == 'exhaustion' and rec.direction == 'Bullish':
+                gate_reasons.append('Liquidity exhaustion weakens bullish follow-through')
+
+            if large_order_bias == 'bearish' and rec.direction == 'Bullish':
+                gate_reasons.append('Large-order flow leans bearish against the bullish thesis')
+            elif large_order_bias == 'bullish' and rec.direction == 'Bearish':
+                gate_reasons.append('Large-order flow leans bullish against the bearish thesis')
+
+            if gate_reasons:
+                rec.execution_quality_context = context
+                rec.execution_gate_reasons = gate_reasons
+                if any('blocks option structures' in reason for reason in gate_reasons):
+                    rec.execution_gate_status = 'blocked'
+                    rec.confidence = 'Low'
+                else:
+                    rec.execution_gate_status = 'degraded'
+                    rec.confidence = self._confidence_down(rec.confidence)
+                for reason in gate_reasons:
+                    if reason not in rec.reasoning:
+                        rec.reasoning.append(reason)
+            else:
+                rec.execution_quality_context = context
+                rec.execution_gate_status = 'passed'
+                rec.execution_gate_reasons = []
+
+        if any(rec.execution_gate_status == 'blocked' for rec in recommendations):
+            blockers = context.get('blockers') or ['Execution quality blocks active option structures']
+            recommendations.append(
+                StrategyRecommendation(
+                    strategy_name='Observe / Wait',
+                    direction='Neutral',
+                    confidence='High',
+                    reasoning=[
+                        'Execution-quality gate blocks active structures',
+                        *blockers,
+                    ],
+                    key_levels={},
+                    execution_quality_context=context,
+                    execution_gate_status='fallback',
+                    execution_gate_reasons=blockers,
+                )
+            )
+
+        return recommendations
+
+    @staticmethod
+    def _assignment_level_rank(level: Optional[str]) -> int:
+        normalized = str(level or '').strip().lower()
+        if normalized == 'high':
+            return 3
+        if normalized == 'medium':
+            return 2
+        if normalized == 'low':
+            return 1
+        return 0
+
+    def compare_bearish_structures(
+        self,
+        *,
+        current_price: float,
+        iv_rank: Optional[float],
+        iv_percentile: Optional[float],
+        iv_hv_ratio: float,
+        support_level: float,
+        resistance_level: float,
+        trend: str,
+        valuation: str,
+        days_to_expiry: int,
+        module22_results: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Compare Short Stock vs Long Put vs Bear Call Spread for bearish setups."""
+        iv_context = self._classify_iv_context(iv_rank, iv_percentile, iv_hv_ratio)
+        has_valid_levels = support_level > 0 and resistance_level > 0 and resistance_level > support_level
+        is_near_resistance = (
+            has_valid_levels
+            and current_price > 0
+            and (resistance_level - current_price) / current_price < 0.03
+        )
+        downside_room_pct = None
+        if has_valid_levels and current_price > 0:
+            downside_room_pct = max(0.0, (current_price - support_level) / current_price)
+
+        bearish_context = trend == 'Down' or (trend == 'Sideways' and is_near_resistance) or valuation == 'Overvalued'
+        market_context = {
+            'trend': trend,
+            'valuation': valuation,
+            'iv_regime': iv_context['iv_regime'],
+            'iv_reason': iv_context['iv_reason'],
+            'near_resistance': is_near_resistance,
+            'support_level': support_level if support_level > 0 else None,
+            'resistance_level': resistance_level if resistance_level > 0 else None,
+            'days_to_expiry': days_to_expiry,
+            'downside_room_pct': round(downside_room_pct * 100, 2) if downside_room_pct is not None else None,
+        }
+
+        if not bearish_context:
+            return {
+                'status': 'not_applicable',
+                'reason': 'Comparator applies only when the setup is directionally bearish or fade-biased.',
+                'market_context': market_context,
+            }
+
+        long_put_candidate = self._extract_module22_candidate(module22_results, 'long_put')
+        short_call_candidate = self._extract_module22_candidate(module22_results, 'short_call')
+        short_call_assignment_level = short_call_candidate['assignment_risk_level'].lower()
+
+        thesis = 'bearish drift'
+        preferred_structure = 'Short Stock'
+        preferred_reason = (
+            'Bearish bias is present, but IV is not skewed enough to strongly favor paying for convexity or '
+            'selling rich call premium. Direct short exposure keeps the view simple.'
+        )
+
+        if (
+            iv_context['iv_regime'] == 'low'
+            and (trend == 'Down' or (downside_room_pct is not None and downside_room_pct >= 0.05))
+        ):
+            thesis = 'convex downside'
+            preferred_structure = 'Long Put'
+            preferred_reason = (
+                'Low IV makes downside convexity more affordable, so a long put can express bearish follow-through '
+                'without open-ended short-stock squeeze risk.'
+            )
+        elif (
+            iv_context['iv_regime'] == 'high'
+            and (is_near_resistance or valuation == 'Overvalued')
+        ):
+            thesis = 'premium-funded bearish fade'
+            preferred_structure = 'Bear Call Spread'
+            preferred_reason = (
+                'High IV plus resistance / valuation stretch fits a defined-risk bearish premium sale better than '
+                'paying up for long premium or carrying naked short exposure.'
+            )
+
+        if preferred_structure == 'Bear Call Spread':
+            if not short_call_candidate['available']:
+                preferred_structure = 'Short Stock'
+                preferred_reason = (
+                    'The fade thesis still holds, but Module 22 did not surface an executable short-call reference, '
+                    'so direct short exposure is the cleaner implementation.'
+                )
+            elif short_call_assignment_level == 'high' or short_call_candidate['assignment_penalty'] >= 8.0:
+                preferred_structure = 'Short Stock'
+                preferred_reason = (
+                    'The fade thesis still holds, but the current short-call reference carries elevated assignment / '
+                    'early-exercise drag, so forcing a call-credit structure is unnecessary.'
+                )
+
+        if preferred_structure == 'Long Put':
+            if not long_put_candidate['available']:
+                preferred_structure = 'Short Stock'
+                preferred_reason = (
+                    'The downside thesis remains valid, but Module 22 did not surface an executable long-put strike, '
+                    'so direct short exposure is cleaner than paying theta into a vague option.'
+                )
+            elif (long_put_candidate['module22_score'] or 0.0) < 55.0:
+                preferred_structure = 'Short Stock'
+                preferred_reason = (
+                    'Long Put is directionally consistent, but the current strike quality is not strong enough to '
+                    'justify theta exposure; short stock is the cleaner bearish expression.'
+                )
+
+        why_not: Dict[str, str] = {}
+        if preferred_structure != 'Short Stock':
+            if thesis == 'convex downside':
+                why_not['Short Stock'] = (
+                    'Short stock captures downside one-for-one, but it gives up put convexity and still carries '
+                    'borrow / squeeze risk.'
+                )
+            elif thesis == 'premium-funded bearish fade':
+                why_not['Short Stock'] = (
+                    'Short stock expresses the fade, but it leaves risk open-ended while the selected spread keeps '
+                    'risk defined and monetizes rich IV.'
+                )
+            else:
+                why_not['Short Stock'] = (
+                    'Short stock is valid, but the selected option structure better matches the current volatility '
+                    'and execution intent.'
+                )
+
+        if preferred_structure != 'Long Put':
+            long_put_parts: List[str] = []
+            if iv_context['iv_regime'] == 'high':
+                long_put_parts.append('IV is elevated, so paying long premium is comparatively expensive')
+            elif preferred_structure == 'Short Stock':
+                long_put_parts.append('the bearish path is not explosive enough to require theta-paying convexity')
+            else:
+                long_put_parts.append('the thesis is premium sale / fade execution, not paid downside convexity')
+            if long_put_candidate['module22_score'] is not None and long_put_candidate['module22_score'] < 55.0:
+                long_put_parts.append(f"Module 22 long-put score is only {long_put_candidate['module22_score']:.1f}")
+            why_not['Long Put'] = '; '.join(long_put_parts) + '.'
+
+        if preferred_structure != 'Bear Call Spread':
+            bear_call_parts: List[str] = []
+            if short_call_assignment_level == 'high' or short_call_candidate['assignment_penalty'] >= 8.0:
+                bear_call_parts.append(
+                    'the current short-call reference carries elevated assignment / early-exercise penalty'
+                )
+            elif iv_context['iv_regime'] == 'low':
+                bear_call_parts.append('IV is not rich enough to justify bearish premium selling')
+            elif thesis == 'convex downside':
+                bear_call_parts.append('the goal is immediate downside convexity, not a capped credit spread')
+            else:
+                bear_call_parts.append('direct short exposure is cleaner here than layering in a call-credit spread')
+            why_not['Bear Call Spread'] = '; '.join(bear_call_parts) + '.'
+
+        structure_evidence = {
+            'Short Stock': {
+                'entry_reference': round(current_price, 2),
+                'borrow_profile': 'requires_margin_and_borrow',
+            },
+            'Long Put': {
+                'available': long_put_candidate['available'],
+                'strike': round(long_put_candidate['strike'], 2) if long_put_candidate['strike'] is not None else None,
+                'module22_score': round(long_put_candidate['module22_score'], 2)
+                if long_put_candidate['module22_score'] is not None else None,
+                'delta': round(long_put_candidate['delta'], 3) if long_put_candidate['delta'] is not None else None,
+            },
+            'Bear Call Spread': {
+                'available': short_call_candidate['available'],
+                'short_call_strike': round(short_call_candidate['strike'], 2)
+                if short_call_candidate['strike'] is not None else None,
+                'module22_score': round(short_call_candidate['module22_score'], 2)
+                if short_call_candidate['module22_score'] is not None else None,
+                'delta': round(short_call_candidate['delta'], 3) if short_call_candidate['delta'] is not None else None,
+                'assignment_risk_level': short_call_candidate['assignment_risk_level'] or None,
+                'assignment_penalty': round(short_call_candidate['assignment_penalty'], 2),
+            },
+        }
+
+        return {
+            'status': 'available',
+            'thesis': thesis,
+            'preferred_structure': preferred_structure,
+            'preferred_reason': preferred_reason,
+            'why_not_other_structures': why_not,
+            'market_context': market_context,
+            'structure_evidence': structure_evidence,
+        }
+
+    def compare_neutral_structures(
+        self,
+        *,
+        current_price: float,
+        iv_rank: Optional[float],
+        iv_percentile: Optional[float],
+        iv_hv_ratio: float,
+        support_level: float,
+        resistance_level: float,
+        trend: str,
+        valuation: str,
+        days_to_expiry: int,
+        module22_results: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Compare Observe / Wait vs Iron Condor vs Calendar Spread for neutral setups."""
+        iv_context = self._classify_iv_context(iv_rank, iv_percentile, iv_hv_ratio)
+        has_valid_levels = support_level > 0 and resistance_level > 0 and resistance_level > support_level
+        is_near_support = (
+            has_valid_levels
+            and current_price > 0
+            and (current_price - support_level) / current_price < 0.03
+        )
+        is_near_resistance = (
+            has_valid_levels
+            and current_price > 0
+            and (resistance_level - current_price) / current_price < 0.03
+        )
+        midpoint = (support_level + resistance_level) / 2.0 if has_valid_levels else None
+        midpoint_distance_pct = None
+        range_width_pct = None
+        if has_valid_levels and current_price > 0:
+            midpoint_distance_pct = abs(current_price - midpoint) / current_price
+            range_width_pct = max(0.0, (resistance_level - support_level) / current_price)
+
+        neutral_context = trend == 'Sideways' and not is_near_support and not is_near_resistance
+        market_context = {
+            'trend': trend,
+            'valuation': valuation,
+            'iv_regime': iv_context['iv_regime'],
+            'iv_reason': iv_context['iv_reason'],
+            'support_level': support_level if support_level > 0 else None,
+            'resistance_level': resistance_level if resistance_level > 0 else None,
+            'near_support': is_near_support,
+            'near_resistance': is_near_resistance,
+            'days_to_expiry': days_to_expiry,
+            'midpoint': round(midpoint, 2) if midpoint is not None else None,
+            'distance_to_midpoint_pct': round(midpoint_distance_pct * 100, 2)
+            if midpoint_distance_pct is not None else None,
+            'range_width_pct': round(range_width_pct * 100, 2) if range_width_pct is not None else None,
+        }
+
+        if not neutral_context:
+            return {
+                'status': 'not_applicable',
+                'reason': 'Comparator applies only when the setup is range-bound and not pressing either boundary.',
+                'market_context': market_context,
+            }
+
+        long_call_candidate = self._extract_module22_candidate(module22_results, 'long_call')
+        long_put_candidate = self._extract_module22_candidate(module22_results, 'long_put')
+        short_call_candidate = self._extract_module22_candidate(module22_results, 'short_call')
+        short_put_candidate = self._extract_module22_candidate(module22_results, 'short_put')
+
+        iron_condor_available = short_call_candidate['available'] and short_put_candidate['available']
+        condor_risk_source = short_call_candidate
+        if (
+            self._assignment_level_rank(short_put_candidate['assignment_risk_level'])
+            > self._assignment_level_rank(short_call_candidate['assignment_risk_level'])
+        ) or (
+            self._assignment_level_rank(short_put_candidate['assignment_risk_level'])
+            == self._assignment_level_rank(short_call_candidate['assignment_risk_level'])
+            and short_put_candidate['assignment_penalty'] > short_call_candidate['assignment_penalty']
+        ):
+            condor_risk_source = short_put_candidate
+        condor_assignment_penalty = max(
+            short_call_candidate['assignment_penalty'],
+            short_put_candidate['assignment_penalty'],
+        )
+
+        calendar_candidate = {
+            'available': False,
+            'strike': None,
+            'module22_score': None,
+            'reference_leg': None,
+        }
+        long_call_score = long_call_candidate['module22_score'] or float('-inf')
+        long_put_score = long_put_candidate['module22_score'] or float('-inf')
+        if long_call_candidate['available'] or long_put_candidate['available']:
+            preferred_long_candidate = long_call_candidate
+            reference_leg = 'call'
+            if long_put_score > long_call_score:
+                preferred_long_candidate = long_put_candidate
+                reference_leg = 'put'
+            elif (
+                long_put_candidate['available']
+                and not long_call_candidate['available']
+            ):
+                preferred_long_candidate = long_put_candidate
+                reference_leg = 'put'
+
+            calendar_candidate = {
+                'available': True,
+                'strike': preferred_long_candidate['strike'],
+                'module22_score': preferred_long_candidate['module22_score'],
+                'reference_leg': reference_leg,
+            }
+
+        thesis = 'no clear neutral edge'
+        preferred_structure = 'Observe / Wait'
+        preferred_reason = (
+            'The setup is range-bound, but the volatility backdrop does not create enough asymmetry to justify '
+            'deploying neutral premium or time-spread exposure yet.'
+        )
+
+        if iv_context['iv_regime'] == 'high':
+            thesis = 'range premium harvesting'
+            preferred_structure = 'Iron Condor'
+            preferred_reason = (
+                'Sideways price action plus elevated IV favors harvesting premium with defined risk rather than '
+                'buying expensive optionality.'
+            )
+        elif iv_context['iv_regime'] == 'low':
+            thesis = 'neutral time-volatility spread'
+            preferred_structure = 'Calendar Spread'
+            preferred_reason = (
+                'Depressed IV and a contained range make a calendar spread more attractive than selling cheap premium '
+                'or sitting idle without a volatility plan.'
+            )
+
+        condor_assignment_level = str(condor_risk_source.get('assignment_risk_level') or '').strip().lower()
+        if preferred_structure == 'Iron Condor':
+            if not iron_condor_available:
+                preferred_structure = 'Observe / Wait'
+                preferred_reason = (
+                    'The range thesis still holds, but Module 22 did not surface balanced short-call and short-put '
+                    'references, so it is cleaner to wait than force a condor.'
+                )
+            elif condor_assignment_level == 'high' or condor_assignment_penalty >= 8.0:
+                preferred_structure = 'Observe / Wait'
+                preferred_reason = (
+                    'The range thesis still holds, but the short-premium legs carry elevated assignment / '
+                    'early-exercise drag, so a neutral premium structure is not clean enough.'
+                )
+
+        if preferred_structure == 'Calendar Spread':
+            if not calendar_candidate['available']:
+                preferred_structure = 'Observe / Wait'
+                preferred_reason = (
+                    'The range thesis still holds, but Module 22 did not surface a usable long-premium reference near '
+                    'the pivot, so waiting is cleaner than forcing a calendar.'
+                )
+            elif (calendar_candidate['module22_score'] or 0.0) < 55.0:
+                preferred_structure = 'Observe / Wait'
+                preferred_reason = (
+                    'Calendar Spread fits the volatility idea, but the current strike quality is not strong enough to '
+                    'justify paying carry into the position.'
+                )
+
+        why_not: Dict[str, str] = {}
+        if preferred_structure != 'Observe / Wait':
+            if thesis == 'range premium harvesting':
+                why_not['Observe / Wait'] = (
+                    'Waiting avoids risk, but it also leaves elevated range premium unmonetized despite a clean '
+                    'sideways backdrop.'
+                )
+            elif thesis == 'neutral time-volatility spread':
+                why_not['Observe / Wait'] = (
+                    'Waiting is defensible, but it also passes on a relatively cheap time / volatility spread in a '
+                    'contained range.'
+                )
+            else:
+                why_not['Observe / Wait'] = (
+                    'Waiting is valid, but the selected neutral structure better matches the current volatility setup.'
+                )
+
+        if preferred_structure != 'Iron Condor':
+            iron_condor_parts: List[str] = []
+            if not iron_condor_available:
+                iron_condor_parts.append('Module 22 did not surface balanced short-call and short-put references')
+            elif condor_assignment_level == 'high' or condor_assignment_penalty >= 8.0:
+                iron_condor_parts.append(
+                    'the short-premium legs carry elevated assignment / early-exercise penalty'
+                )
+            elif iv_context['iv_regime'] == 'low':
+                iron_condor_parts.append('IV is not rich enough to justify selling both sides of the range')
+            elif preferred_structure == 'Observe / Wait':
+                iron_condor_parts.append('the range signal is not clean enough to justify two-sided short premium')
+            else:
+                iron_condor_parts.append('the thesis is time/volatility spread exposure, not range premium harvesting')
+            why_not['Iron Condor'] = '; '.join(iron_condor_parts) + '.'
+
+        if preferred_structure != 'Calendar Spread':
+            calendar_parts: List[str] = []
+            if not calendar_candidate['available']:
+                calendar_parts.append('Module 22 did not surface a usable long-premium reference near the pivot')
+            elif iv_context['iv_regime'] == 'high':
+                calendar_parts.append('IV is already rich, so owning deferred premium is less attractive here')
+            elif preferred_structure == 'Observe / Wait':
+                calendar_parts.append('paying calendar carry is premature without a stronger volatility re-expansion angle')
+            else:
+                calendar_parts.append('rich IV is better monetized via range premium sale than through a calendar')
+            why_not['Calendar Spread'] = '; '.join(calendar_parts) + '.'
+
+        structure_evidence = {
+            'Observe / Wait': {
+                'entry_reference': round(current_price, 2),
+                'midpoint': round(midpoint, 2) if midpoint is not None else None,
+            },
+            'Iron Condor': {
+                'available': iron_condor_available,
+                'short_put_strike': round(short_put_candidate['strike'], 2)
+                if short_put_candidate['strike'] is not None else None,
+                'short_call_strike': round(short_call_candidate['strike'], 2)
+                if short_call_candidate['strike'] is not None else None,
+                'short_put_score': round(short_put_candidate['module22_score'], 2)
+                if short_put_candidate['module22_score'] is not None else None,
+                'short_call_score': round(short_call_candidate['module22_score'], 2)
+                if short_call_candidate['module22_score'] is not None else None,
+                'assignment_risk_level': condor_risk_source['assignment_risk_level'] or None,
+                'assignment_penalty': round(condor_assignment_penalty, 2),
+            },
+            'Calendar Spread': {
+                'available': calendar_candidate['available'],
+                'pivot_strike': round(calendar_candidate['strike'], 2)
+                if calendar_candidate['strike'] is not None else None,
+                'module22_score': round(calendar_candidate['module22_score'], 2)
+                if calendar_candidate['module22_score'] is not None else None,
+                'reference_leg': calendar_candidate['reference_leg'],
+            },
+        }
+
+        return {
+            'status': 'available',
+            'thesis': thesis,
+            'preferred_structure': preferred_structure,
+            'preferred_reason': preferred_reason,
+            'why_not_other_structures': why_not,
+            'market_context': market_context,
+            'structure_evidence': structure_evidence,
+        }
+
     def _round_to_strike(self, price: float) -> float:
         """
         Round to a practical strike interval.
@@ -769,6 +1514,7 @@ class StrategyRecommender:
         days_to_expiry: int,
         module22_results: Optional[Dict[str, Any]] = None,
         shareholder_context: Optional[Dict[str, Any]] = None,
+        execution_quality_context: Optional[Dict[str, Any]] = None,
     ) -> List[StrategyRecommendation]:
         recommendations = []
         shareholder_context = shareholder_context or {}
@@ -1159,6 +1905,7 @@ class StrategyRecommender:
         )
 
         for rec in recommendations:
+            self._attach_rule_sources(rec)
             target_price = rec.key_levels.get('target')
             stop_loss = rec.key_levels.get('stop_loss')
 
@@ -1193,6 +1940,12 @@ class StrategyRecommender:
                     elif rec.risk_reward_ratio >= 1.0:
                         rec.reasoning.append(f'Risk/reward ratio {rec.risk_reward_ratio:.2f}:1')
 
-        recommendations.sort(key=lambda x: confidence_map.get(x.confidence, 0), reverse=True)
+        recommendations = self._apply_execution_quality_gates(recommendations, execution_quality_context)
+        recommendations.sort(
+            key=lambda x: (
+                4 if x.execution_gate_status == 'fallback' else confidence_map.get(x.confidence, 0)
+            ),
+            reverse=True,
+        )
         logger.info(f"* Strategy recommendation complete: {len(recommendations)} recommendations")
         return recommendations

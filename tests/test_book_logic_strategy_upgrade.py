@@ -1,6 +1,18 @@
 from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
+from calculation_layer.book_rule_metadata import registry_status, rules_for_strategy
 from calculation_layer.strategy_recommendation import StrategyRecommender
 from output_layer.report_generator import ReportGenerator
+
+
+def test_book_rule_metadata_registry_is_static_and_book_corpus_optional(tmp_path):
+    status = registry_status(tmp_path / "missing-book")
+    short_put_rules = rules_for_strategy("Short Put")
+
+    assert status["status"] == "available"
+    assert status["runtime_book_access"] is False
+    assert status["book_corpus_present"] is False
+    assert any(rule["rule_id"] == "OPT_STRAT_001" for rule in short_put_rules)
+    assert all(rule["confidence_effect"] for rule in short_put_rules)
 
 
 def test_strategy_recommender_adds_short_put_when_bullish_high_iv_and_support_nearby():
@@ -23,6 +35,11 @@ def test_strategy_recommender_adds_short_put_when_bullish_high_iv_and_support_ne
     assert short_put.trade_intent is not None
     assert short_put.thesis_type == 'bullish_accumulation_via_put_sale'
     assert any('接貨' in item for item in short_put.book_principles or [])
+    assert 'OPT_STRAT_001' in (short_put.rule_source_ids or [])
+    assert any(
+        item['concept_id'] == 'short-put-accumulation-assignment'
+        for item in short_put.rule_source_metadata or []
+    )
     assert 'why_not_long_call' in (short_put.structure_comparison or {})
 
 
@@ -71,6 +88,34 @@ def test_strategy_formatter_displays_book_logic_sections(tmp_path):
     assert '交易意圖: 在高 IV 時等待條件式接貨' in text
     assert '書本邏輯:' in text
     assert '結構比較:' in text
+
+
+def test_strategy_formatter_displays_rule_source_metadata(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_strategy_recommendations(
+        [
+            {
+                'strategy_name': 'Short Put',
+                'direction': 'Bullish',
+                'confidence': 'Medium',
+                'reasoning': ['High IV and support nearby'],
+                'rule_source_ids': ['OPT_STRAT_001'],
+                'rule_source_metadata': [
+                    {
+                        'rule_id': 'OPT_STRAT_001',
+                        'concept_id': 'short-put-accumulation-assignment',
+                        'title': 'Short put is an accumulation and assignment-risk trade',
+                        'source_books': ['Options as a Strategic Investment - Lawrence G. McMillan'],
+                    }
+                ],
+            }
+        ]
+    )
+
+    assert 'Rule sources:' in text
+    assert 'OPT_STRAT_001: Short put is an accumulation and assignment-risk trade' in text
+    assert 'not live market evidence' in text
 
 
 def test_bullish_structure_comparator_prefers_short_put_for_high_iv_accumulation():
@@ -236,6 +281,202 @@ def test_bullish_structure_comparator_formatter_renders_a2_sections(tmp_path):
     assert 'Reference structures:' in text
 
 
+def test_bearish_structure_comparator_prefers_bear_call_spread_for_high_iv_fade():
+    recommender = StrategyRecommender()
+
+    comparison = recommender.compare_bearish_structures(
+        current_price=108.0,
+        iv_rank=71.0,
+        iv_percentile=76.0,
+        iv_hv_ratio=1.33,
+        support_level=98.0,
+        resistance_level=110.0,
+        trend='Down',
+        valuation='Overvalued',
+        days_to_expiry=34,
+        module22_results={
+            'short_call': {
+                'top_recommendations': [
+                    {
+                        'strike': 110.0,
+                        'composite_score': 81.2,
+                        'delta': 0.27,
+                        'assignment_risk_level': 'Medium',
+                        'assignment_penalty': 3.0,
+                    }
+                ]
+            },
+            'long_put': {
+                'top_recommendations': [
+                    {
+                        'strike': 108.0,
+                        'composite_score': 60.1,
+                        'delta': -0.49,
+                    }
+                ]
+            },
+        },
+    )
+
+    assert comparison['status'] == 'available'
+    assert comparison['thesis'] == 'premium-funded bearish fade'
+    assert comparison['preferred_structure'] == 'Bear Call Spread'
+    assert 'Short Stock' in comparison['why_not_other_structures']
+    assert 'Long Put' in comparison['why_not_other_structures']
+
+
+def test_neutral_structure_comparator_prefers_calendar_for_low_iv_range():
+    recommender = StrategyRecommender()
+
+    comparison = recommender.compare_neutral_structures(
+        current_price=100.0,
+        iv_rank=24.0,
+        iv_percentile=22.0,
+        iv_hv_ratio=0.79,
+        support_level=96.0,
+        resistance_level=104.0,
+        trend='Sideways',
+        valuation='Fair',
+        days_to_expiry=41,
+        module22_results={
+            'long_call': {
+                'top_recommendations': [
+                    {
+                        'strike': 100.0,
+                        'composite_score': 69.5,
+                        'delta': 0.50,
+                    }
+                ]
+            },
+            'short_call': {
+                'top_recommendations': [
+                    {
+                        'strike': 104.0,
+                        'composite_score': 58.0,
+                        'assignment_risk_level': 'Low',
+                        'assignment_penalty': 1.2,
+                    }
+                ]
+            },
+            'short_put': {
+                'top_recommendations': [
+                    {
+                        'strike': 96.0,
+                        'composite_score': 57.5,
+                        'assignment_risk_level': 'Low',
+                        'assignment_penalty': 1.0,
+                    }
+                ]
+            },
+        },
+    )
+
+    assert comparison['status'] == 'available'
+    assert comparison['thesis'] == 'neutral time-volatility spread'
+    assert comparison['preferred_structure'] == 'Calendar Spread'
+    assert 'Observe / Wait' in comparison['why_not_other_structures']
+    assert 'Iron Condor' in comparison['why_not_other_structures']
+
+
+def test_bearish_structure_comparator_formatter_renders_sections(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_bearish_structure_comparator(
+        {
+            'status': 'available',
+            'thesis': 'premium-funded bearish fade',
+            'preferred_structure': 'Bear Call Spread',
+            'preferred_reason': 'Rich IV and nearby resistance favor defined-risk call premium sale.',
+            'why_not_other_structures': {
+                'Short Stock': 'Risk stays open-ended.',
+                'Long Put': 'High IV makes long premium expensive.',
+            },
+            'market_context': {
+                'trend': 'Down',
+                'valuation': 'Overvalued',
+                'iv_regime': 'high',
+                'iv_reason': 'IV Rank 71% is elevated',
+                'near_resistance': True,
+                'support_level': 98.0,
+                'resistance_level': 110.0,
+                'downside_room_pct': 9.26,
+                'days_to_expiry': 34,
+            },
+            'structure_evidence': {
+                'Short Stock': {'entry_reference': 108.0},
+                'Long Put': {'available': True, 'strike': 108.0, 'module22_score': 60.1, 'delta': -0.49},
+                'Bear Call Spread': {
+                    'available': True,
+                    'short_call_strike': 110.0,
+                    'module22_score': 81.2,
+                    'delta': 0.27,
+                    'assignment_risk_level': 'Medium',
+                    'assignment_penalty': 3.0,
+                },
+            },
+        }
+    )
+
+    assert 'Bearish Structure Comparator' in text
+    assert 'Preferred structure: Bear Call Spread' in text
+    assert 'Why not the other two:' in text
+    assert 'Bear Call Spread (available): short call $110.00' in text
+
+
+def test_neutral_structure_comparator_formatter_renders_sections(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_neutral_structure_comparator(
+        {
+            'status': 'available',
+            'thesis': 'neutral time-volatility spread',
+            'preferred_structure': 'Calendar Spread',
+            'preferred_reason': 'Cheap IV and a contained range favor a time spread.',
+            'why_not_other_structures': {
+                'Observe / Wait': 'It leaves cheap time-spread optionality unused.',
+                'Iron Condor': 'IV is not rich enough to sell both sides.',
+            },
+            'market_context': {
+                'trend': 'Sideways',
+                'valuation': 'Fair',
+                'iv_regime': 'low',
+                'iv_reason': 'IV Rank 24% is depressed',
+                'support_level': 96.0,
+                'resistance_level': 104.0,
+                'near_support': False,
+                'near_resistance': False,
+                'midpoint': 100.0,
+                'distance_to_midpoint_pct': 0.0,
+                'range_width_pct': 8.0,
+                'days_to_expiry': 41,
+            },
+            'structure_evidence': {
+                'Observe / Wait': {'entry_reference': 100.0, 'midpoint': 100.0},
+                'Iron Condor': {
+                    'available': True,
+                    'short_put_strike': 96.0,
+                    'short_call_strike': 104.0,
+                    'short_put_score': 57.5,
+                    'short_call_score': 58.0,
+                    'assignment_risk_level': 'Low',
+                    'assignment_penalty': 1.2,
+                },
+                'Calendar Spread': {
+                    'available': True,
+                    'pivot_strike': 100.0,
+                    'module22_score': 69.5,
+                    'reference_leg': 'call',
+                },
+            },
+        }
+    )
+
+    assert 'Neutral Structure Comparator' in text
+    assert 'Preferred structure: Calendar Spread' in text
+    assert 'Range midpoint: $100.00' in text
+    assert 'Calendar Spread (available): pivot strike $100.00' in text
+
+
 def test_shareholder_structure_comparator_prefers_covered_call_for_rich_iv_hold(tmp_path):
     recommender = StrategyRecommender()
 
@@ -304,6 +545,134 @@ def test_strategy_recommender_adds_covered_call_when_shareholder_context_present
     assert recommendations[0].strategy_name == 'Covered Call'
     assert recommendations[0].suggested_strike == 108.0
     assert any('caps upside' in item.lower() for item in recommendations[0].reasoning)
+
+
+def test_strategy_recommender_execution_gate_blocks_poor_option_liquidity():
+    recommender = StrategyRecommender()
+    execution_context = recommender.build_execution_quality_context(
+        module22_results={
+            'long_call': {'top_recommendations': [{'liquidity_score': 28.0}]},
+            'long_put': {'top_recommendations': [{'liquidity_score': 31.0}]},
+        }
+    )
+
+    recommendations = recommender.recommend(
+        current_price=100.0,
+        iv_rank=22.0,
+        iv_percentile=20.0,
+        iv_hv_ratio=0.75,
+        support_level=96.0,
+        resistance_level=112.0,
+        trend='Up',
+        valuation='Fair',
+        days_to_expiry=35,
+        execution_quality_context=execution_context,
+    )
+
+    assert execution_context['status'] == 'blocked'
+    assert recommendations[0].strategy_name == 'Observe / Wait'
+    assert recommendations[0].execution_gate_status == 'fallback'
+    blocked = [item for item in recommendations if item.strategy_name == 'Long Call'][0]
+    assert blocked.execution_gate_status == 'blocked'
+    assert blocked.confidence == 'Low'
+    assert any('Poor option liquidity' in reason for reason in blocked.execution_gate_reasons)
+
+
+def test_strategy_recommender_blocks_delayed_ibkr_option_quotes():
+    recommender = StrategyRecommender()
+    execution_context = recommender.build_execution_quality_context(
+        module22_results={
+            'execution_mode': 'live_ready',
+            'coverage_audit': {
+                'ibkr_market_data': {
+                    'market_data_type': 3,
+                    'is_delayed': True,
+                    'bad_quote_rate_pct': 0.0,
+                    'wide_spread_rate_pct': 0.0,
+                    'mark_only_rate_pct': 0.0,
+                }
+            },
+            'long_call': {'top_recommendations': [{'liquidity_score': 82.0}]},
+        }
+    )
+
+    recommendations = recommender.recommend(
+        current_price=100.0,
+        iv_rank=22.0,
+        iv_percentile=20.0,
+        iv_hv_ratio=0.75,
+        support_level=96.0,
+        resistance_level=112.0,
+        trend='Up',
+        valuation='Fair',
+        days_to_expiry=35,
+        execution_quality_context=execution_context,
+    )
+
+    assert execution_context['status'] == 'blocked'
+    assert execution_context['option_data_status'] == 'delayed'
+    assert recommendations[0].strategy_name == 'Observe / Wait'
+    blocked = [item for item in recommendations if item.strategy_name == 'Long Call'][0]
+    assert blocked.execution_gate_status == 'blocked'
+    assert any('IBKR option data quality is delayed' in reason for reason in blocked.execution_gate_reasons)
+
+
+def test_strategy_recommender_execution_gate_demotes_bearish_squeeze_risk():
+    recommender = StrategyRecommender()
+    execution_context = recommender.build_execution_quality_context(
+        short_interest={
+            'short_squeeze_potential': True,
+            'squeeze_score': 88.0,
+            'shortable_difficulty': 'hard',
+        }
+    )
+
+    recommendations = recommender.recommend(
+        current_price=108.0,
+        iv_rank=70.0,
+        iv_percentile=75.0,
+        iv_hv_ratio=1.3,
+        support_level=96.0,
+        resistance_level=110.0,
+        trend='Down',
+        valuation='Overvalued',
+        days_to_expiry=32,
+        execution_quality_context=execution_context,
+    )
+
+    assert execution_context['squeeze_risk'] == 'high'
+    bearish = [item for item in recommendations if item.strategy_name == 'Bear Call Spread'][0]
+    assert bearish.execution_gate_status == 'degraded'
+    assert bearish.confidence == 'Medium'
+    assert any('squeeze' in reason.lower() for reason in bearish.execution_gate_reasons)
+
+
+def test_strategy_formatter_displays_execution_quality_gate(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_strategy_recommendations(
+        [
+            {
+                'strategy_name': 'Long Call',
+                'direction': 'Bullish',
+                'confidence': 'Low',
+                'reasoning': ['Low IV but fills are poor'],
+                'execution_gate_status': 'blocked',
+                'execution_gate_reasons': [
+                    'Poor option liquidity blocks option structures that require reliable fills'
+                ],
+                'execution_quality_context': {
+                    'option_liquidity_status': 'poor',
+                    'squeeze_risk': 'low',
+                    'short_term_liquidity_status': 'healthy',
+                },
+            }
+        ]
+    )
+
+    assert 'Execution quality gate: blocked' in text
+    assert 'option_liquidity=poor' in text
+    assert 'Poor option liquidity blocks option structures' in text
 
 
 def test_shareholder_structure_comparator_formatter_renders_sections(tmp_path):

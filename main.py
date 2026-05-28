@@ -92,6 +92,7 @@ from calculation_layer.module23_dynamic_iv_threshold import DynamicIVThresholdCa
 from calculation_layer.module24_technical_direction import TechnicalDirectionAnalyzer
 # Module 25: 波動率微笑分析
 from calculation_layer.module25_volatility_smile import VolatilitySmileAnalyzer
+from calculation_layer.module41_volatility_surface import VolatilitySurface
 # Module 26: Long 期權成本效益分析
 from calculation_layer.module26_long_option_analysis import LongOptionAnalyzer
 # Module 27: 多到期日比較
@@ -105,6 +106,9 @@ from calculation_layer.module31_advanced_metrics import AdvancedMetricsAnalyzer
 # Module 32: 高級組合策略
 from calculation_layer.module32_complex_strategies import ComplexStrategyAnalyzer
 from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
+from calculation_layer.module47_event_vol_crush import EventVolCrushAnalyzer
+from calculation_layer.book_rule_metadata import registry_status as book_rule_registry_status
+from calculation_layer.module66_probability_calibration import ProbabilityCalibrator
 from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
 # 新增: 策略推薦
 from calculation_layer.strategy_recommendation import StrategyRecommender
@@ -950,6 +954,56 @@ class OptionsAnalysisSystem:
             'recommendation_drift': recommendation_drift,
         }
         return snapshot_payload, tracking
+
+    def _load_labeled_feature_records_for_calibration(self, ticker: str, limit: int = 250) -> list:
+        snapshot_store = getattr(self, 'option_snapshot_store', None)
+        if snapshot_store is None:
+            return []
+
+        records = []
+        for index_record in reversed(snapshot_store.load_index(ticker)):
+            snapshot = snapshot_store.load_snapshot(index_record.get('file_path'))
+            if not isinstance(snapshot, dict):
+                continue
+            feature_record = snapshot.get('feature_record')
+            if not isinstance(feature_record, dict):
+                continue
+            outcome = feature_record.get('outcome') or {}
+            if outcome.get('status') != 'labeled':
+                continue
+            if outcome.get('strategy_suitable') is None:
+                continue
+            records.append(feature_record)
+            if len(records) >= limit:
+                break
+
+        return list(reversed(records))
+
+    def _calibrate_strategy_recommendations(self, ticker: str, recommendations: list) -> tuple[list, dict]:
+        calibrator = ProbabilityCalibrator()
+        labeled_records = self._load_labeled_feature_records_for_calibration(ticker)
+        if labeled_records:
+            calibration_model = calibrator.fit(labeled_records)
+        else:
+            calibration_model = {
+                'status': 'unavailable',
+                'model_name': 'reliability_bucket_calibrator_v1',
+                'labeled_sample_count': 0,
+                'buckets': {},
+                'warnings': [
+                    'No labeled historical recommendation records are available; confidence remains heuristic.'
+                ],
+                'diagnostics': {
+                    'status': 'unavailable',
+                    'sample_count': 0,
+                    'brier_score': None,
+                    'calibration_curve': [],
+                },
+            }
+
+        calibrated = calibrator.calibrate_recommendations(recommendations, calibration_model)
+        self.analysis_results['module66_probability_calibration'] = calibration_model
+        return calibrated, calibration_model
 
     def _attach_quote_based_payoff_to_recommendations(self, recommendations: list, quote_based_payoff: dict) -> list:
         """Enrich strategy recommendations with quote-based payoff fields when available."""
@@ -3180,12 +3234,27 @@ class OptionsAnalysisSystem:
                     forecast_engine = VolatilityForecastEnsemble(
                         forecast_horizon_days=int(days_to_expiration) if days_to_expiration else 30
                     )
+                    event_vol_crush = EventVolCrushAnalyzer().analyze(
+                        ticker=ticker,
+                        current_price=current_price,
+                        earnings_date=analysis_data.get('next_earnings_date'),
+                        valuation_date=analysis_data.get('analysis_date') or analysis_date_str,
+                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                        current_iv=volatility_estimate,
+                        underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
+                    )
+                    self.analysis_results['module47_event_vol_crush'] = event_vol_crush
                     self.analysis_results['module42_volatility_forecast'] = forecast_engine.forecast(
                         current_iv=volatility_estimate,
                         module18=module18_payload,
                         volatility_surface=self.analysis_results.get('module25_volatility_smile', {}) or {},
+                        surface_context=self.analysis_results.get('module41_volatility_surface', {}) or {},
                         module27=self.analysis_results.get('module27_multi_expiry_comparison', {}) or {},
                         current_price=current_price,
+                        earnings_date=analysis_data.get('next_earnings_date'),
+                        valuation_date=analysis_data.get('analysis_date') or analysis_date_str,
+                        underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
+                        event_volatility=event_vol_crush,
                     )
                     logger.info(
                         "* 模塊42完成: volatility forecast %.2f%%",
@@ -3772,6 +3841,7 @@ class OptionsAnalysisSystem:
                                 valuation_date=valuation_date,
                                 earnings_date=earnings_date,
                                 volatility_forecast=volatility_forecast,
+                                volatility_surface=self.analysis_results.get('module41_volatility_surface', {}) or {},
                             )
                             
                             # 整合 Module 23 IV 環境信息
@@ -3931,6 +4001,8 @@ class OptionsAnalysisSystem:
                                 ex_dividend_date=ex_dividend_date,
                                 valuation_date=valuation_date,
                                 earnings_date=earnings_date,
+                                volatility_forecast=self.analysis_results.get('module42_volatility_forecast', {}) or {},
+                                volatility_surface=self.analysis_results.get('module41_volatility_surface', {}) or {},
                             )
                             result['iv_environment'] = iv_environment
                             result['iv_trading_suggestion'] = iv_trading_suggestion
@@ -4141,6 +4213,39 @@ class OptionsAnalysisSystem:
                     )
                     
                     self.analysis_results['module25_volatility_smile'] = smile_result.to_dict()
+                    try:
+                        surface_rows = []
+                        for side_list in (calls_list, puts_list):
+                            side_df = pd.DataFrame(side_list)
+                            if side_df.empty or 'strike' not in side_df.columns:
+                                continue
+                            if 'impliedVolatility' in side_df.columns and 'implied_volatility' not in side_df.columns:
+                                side_df = side_df.rename(columns={'impliedVolatility': 'implied_volatility'})
+                            if 'implied_volatility' not in side_df.columns:
+                                continue
+                            side_df['dte'] = max(int(days_to_expiration) if days_to_expiration else 30, 1)
+                            surface_rows.append(side_df[['strike', 'dte', 'implied_volatility']].copy())
+
+                        if surface_rows:
+                            surface_df = pd.concat(surface_rows, ignore_index=True)
+                            surface_model = VolatilitySurface()
+                            if surface_model.fit_surface(surface_df, current_price):
+                                self.analysis_results['module41_volatility_surface'] = surface_model.describe(
+                                    current_stock_price=current_price,
+                                    dte=max(int(days_to_expiration) if days_to_expiration else 30, 1),
+                                )
+                            else:
+                                self.analysis_results['module41_volatility_surface'] = {
+                                    'status': 'unavailable',
+                                    'fit_mode': 'unavailable',
+                                    'reason': 'surface_fit_failed',
+                                }
+                    except Exception as exc:
+                        logger.warning(f"! Module 41 surface summary failed: {exc}")
+                        self.analysis_results['module41_volatility_surface'] = {
+                            'status': 'error',
+                            'reason': str(exc),
+                        }
                     
                     atm_iv_text = f"{smile_result.atm_iv * 100:.2f}%" if smile_result.atm_iv is not None else "N/A"
                     logger.info(f"  ATM IV: {atm_iv_text}")
@@ -4498,10 +4603,13 @@ class OptionsAnalysisSystem:
                         if isinstance(hv30, dict):
                             hv30_value = self._safe_float(hv30.get('historical_volatility'))
                             hv30_percent = self._safe_float(hv30.get('historical_volatility_percent'))
-                            if hv30_value is not None:
-                                volatility_context['historical_volatility'] = hv30_value
-                            if hv30_percent is not None:
-                                volatility_context['historical_volatility_percent'] = hv30_percent
+                        if hv30_value is not None:
+                            volatility_context['historical_volatility'] = hv30_value
+                        if hv30_percent is not None:
+                            volatility_context['historical_volatility_percent'] = hv30_percent
+                        volatility_context['earnings_date'] = analysis_data.get('next_earnings_date')
+                        volatility_context['valuation_date'] = analysis_data.get('analysis_date') or analysis_date_str
+                        volatility_context['underlying_type'] = 'index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity'
 
                         for strategy in strategy_types:
                             preferred_strike = self._safe_float(
@@ -4551,6 +4659,113 @@ class OptionsAnalysisSystem:
                         }
                         
                         logger.info(f"* 模塊27完成: 分析 {len(expiration_data)} 個到期日 x 4 種策略")
+
+                        try:
+                            module18_payload = self.analysis_results.get('module18_historical_volatility', {}) or {}
+                            if module18_payload:
+                                forecast_engine = VolatilityForecastEnsemble(
+                                    forecast_horizon_days=int(days_to_expiration) if days_to_expiration else 30
+                                )
+                                event_vol_crush = self.analysis_results.get('module47_event_vol_crush') or EventVolCrushAnalyzer().analyze(
+                                    ticker=ticker,
+                                    current_price=current_price,
+                                    earnings_date=analysis_data.get('next_earnings_date'),
+                                    valuation_date=analysis_data.get('analysis_date') or analysis_date_str,
+                                    days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                                    current_iv=volatility_estimate,
+                                    underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
+                                )
+                                self.analysis_results['module47_event_vol_crush'] = event_vol_crush
+                                self.analysis_results['module42_volatility_forecast'] = forecast_engine.forecast(
+                                    current_iv=volatility_estimate,
+                                    module18=module18_payload,
+                                    volatility_surface=self.analysis_results.get('module25_volatility_smile', {}) or {},
+                                    surface_context=self.analysis_results.get('module41_volatility_surface', {}) or {},
+                                    module27=self.analysis_results.get('module27_multi_expiry_comparison', {}) or {},
+                                    current_price=current_price,
+                                    earnings_date=analysis_data.get('next_earnings_date'),
+                                    valuation_date=analysis_data.get('analysis_date') or analysis_date_str,
+                                    underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
+                                    event_volatility=event_vol_crush,
+                                )
+                                logger.info(
+                                    "* 模塊42更新: volatility forecast %.2f%%",
+                                    float(
+                                        (self.analysis_results['module42_volatility_forecast'] or {}).get(
+                                            'forecast_volatility_percent',
+                                            0.0,
+                                        )
+                                    ),
+                                )
+                        except Exception as exc:
+                            logger.warning("! 模塊42更新失敗: %s", exc)
+
+                        try:
+                            if _current_session not in ('overnight', 'premarket') and (
+                                option_chain_converted.get('calls') or option_chain_converted.get('puts')
+                            ):
+                                optimal_strike_calc = OptimalStrikeCalculator()
+                                strategies = ['long_call', 'long_put', 'short_call', 'short_put']
+                                refreshed_results = {}
+                                volatility_context = self._get_strategy_volatility_context()
+                                iv_rank_value = volatility_context.get('iv_rank')
+                                volatility_forecast = self.analysis_results.get('module42_volatility_forecast', {}) or {}
+                                is_index_underlying = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
+                                option_underlying_type = 'index' if is_index_underlying else 'equity'
+                                option_style = 'european' if is_index_underlying else 'american'
+                                valuation_date = analysis_data.get('analysis_date') or analysis_date_str
+                                ex_dividend_date = analysis_data.get('ex_dividend_date')
+                                earnings_date = analysis_data.get('next_earnings_date')
+                                sr_data = self.analysis_results.get('module1_support_resistance', {})
+                                support_resistance_data = None
+                                if sr_data:
+                                    support_resistance_data = {
+                                        'support_level': sr_data.get('support_level'),
+                                        'resistance_level': sr_data.get('resistance_level')
+                                    }
+
+                                for strategy in strategies:
+                                    result = optimal_strike_calc.analyze_strikes(
+                                        ticker=ticker,
+                                        current_price=current_price,
+                                        option_chain=option_chain_converted,
+                                        strategy_type=strategy,
+                                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                                        iv_rank=iv_rank_value,
+                                        support_resistance_data=support_resistance_data,
+                                        enable_max_profit_analysis=True,
+                                        risk_free_rate=risk_free_rate,
+                                        dividend_yield=dividend_yield,
+                                        discrete_dividends=discrete_dividends,
+                                        option_style=option_style,
+                                        underlying_type=option_underlying_type,
+                                        ex_dividend_date=ex_dividend_date,
+                                        valuation_date=valuation_date,
+                                        earnings_date=earnings_date,
+                                        volatility_forecast=volatility_forecast,
+                                        volatility_surface=self.analysis_results.get('module41_volatility_surface', {}) or {},
+                                    )
+                                    result['iv_environment'] = iv_environment
+                                    result['iv_trading_suggestion'] = iv_trading_suggestion
+                                    refreshed_results[strategy] = result
+
+                                module22_results = self.analysis_results.get('module22_optimal_strike', {}) or {}
+                                if not isinstance(module22_results, dict):
+                                    module22_results = {}
+                                module22_results.update(refreshed_results)
+                                module22_results['status'] = 'success'
+                                module22_results.pop('reason', None)
+                                self.analysis_results['module22_optimal_strike'] = module22_results
+                                self._sync_canonical_context_dependents(
+                                    option_chain=option_chain_converted,
+                                    analysis_data=analysis_data,
+                                    current_price=current_price,
+                                    analysis_date_str=analysis_date_str,
+                                    default_num_contracts=default_num_contracts,
+                                )
+                                logger.info("* 模塊22更新: refreshed with surface + expiry context")
+                        except Exception as exc:
+                            logger.warning("! 模塊22更新失敗: %s", exc)
                     else:
                         logger.warning("! 模塊27: 無法獲取任何到期日的期權數據")
                         self.analysis_results['module27_multi_expiry_comparison'] = {
@@ -4914,6 +5129,14 @@ class OptionsAnalysisSystem:
                 # ??????
                 recommender = StrategyRecommender()
                 shareholder_context = analysis_data.get('shareholder_context', {}) or {}
+                execution_quality_context = recommender.build_execution_quality_context(
+                    module22_results=self.analysis_results.get('module22_optimal_strike', {}),
+                    volume_profile=self.analysis_results.get('module34_volume_profile', {}),
+                    large_orders=self.analysis_results.get('module35_large_orders', {}),
+                    liquidity_metrics=self.analysis_results.get('module36_liquidity', {}),
+                    short_interest=self.analysis_results.get('module37_short_interest', {}),
+                )
+                self.analysis_results['execution_quality_context'] = execution_quality_context
                 recommendations = recommender.recommend(
                     current_price=current_price,
                     iv_rank=iv_rank_value,
@@ -4926,8 +5149,33 @@ class OptionsAnalysisSystem:
                     days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
                     module22_results=self.analysis_results.get('module22_optimal_strike', {}),
                     shareholder_context=shareholder_context,
+                    execution_quality_context=execution_quality_context,
                 )
                 self.analysis_results['bullish_structure_comparator'] = recommender.compare_bullish_structures(
+                    current_price=current_price,
+                    iv_rank=iv_rank_value,
+                    iv_percentile=iv_percentile_value,
+                    iv_hv_ratio=iv_hv_ratio,
+                    support_level=support,
+                    resistance_level=resistance,
+                    trend=trend,
+                    valuation=valuation,
+                    days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                    module22_results=self.analysis_results.get('module22_optimal_strike', {}),
+                )
+                self.analysis_results['bearish_structure_comparator'] = recommender.compare_bearish_structures(
+                    current_price=current_price,
+                    iv_rank=iv_rank_value,
+                    iv_percentile=iv_percentile_value,
+                    iv_hv_ratio=iv_hv_ratio,
+                    support_level=support,
+                    resistance_level=resistance,
+                    trend=trend,
+                    valuation=valuation,
+                    days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                    module22_results=self.analysis_results.get('module22_optimal_strike', {}),
+                )
+                self.analysis_results['neutral_structure_comparator'] = recommender.compare_neutral_structures(
                     current_price=current_price,
                     iv_rank=iv_rank_value,
                     iv_percentile=iv_percentile_value,
@@ -4962,7 +5210,12 @@ class OptionsAnalysisSystem:
                     sanitized_recommendations,
                     self.analysis_results.get('quote_based_payoff', {}),
                 )
+                sanitized_recommendations, _calibration_model = self._calibrate_strategy_recommendations(
+                    ticker,
+                    sanitized_recommendations,
+                )
                 self.analysis_results['strategy_recommendations'] = sanitized_recommendations
+                self.analysis_results['book_rule_metadata'] = book_rule_registry_status('book')
                 logger.info(f"* 策略推薦完成: 生成 {len(recommendations)} 個建議")
                 
             except Exception as exc:
