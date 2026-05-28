@@ -338,6 +338,10 @@ class OptionFlowHistoryStore:
         comparable = [record for record in records if record.get("previous_open_interest") is not None]
         opening = [r for r in records if r.get("flow_classification") in {"opening_build", "oi_build"}]
         closing = [r for r in records if r.get("flow_classification") in {"closing_flow", "oi_unwind"}]
+        material_flow = opening + closing
+        volume_supported_flow = [
+            r for r in material_flow if (r.get("volume") is not None and float(r.get("volume") or 0.0) > 0.0)
+        ]
 
         call_opening = [r for r in opening if r.get("option_type") == "call"]
         put_opening = [r for r in opening if r.get("option_type") == "put"]
@@ -346,7 +350,14 @@ class OptionFlowHistoryStore:
 
         bullish_score = self._sum_flow_score(call_opening) + self._sum_flow_score(put_closing) * 0.5
         bearish_score = self._sum_flow_score(put_opening) + self._sum_flow_score(call_closing) * 0.5
-        directional = self._directional_bias(bullish_score, bearish_score, comparable)
+        directional = self._directional_bias(
+            bullish_score,
+            bearish_score,
+            comparable,
+            volume_supported_flow=volume_supported_flow,
+            material_flow=material_flow,
+            market_context=market_context,
+        )
         warnings = self._summary_warnings(records, market_context, execution_quality, previous_snapshot)
 
         return {
@@ -359,6 +370,7 @@ class OptionFlowHistoryStore:
             "put_opening_build_count": len(put_opening),
             "call_closing_flow_count": len(call_closing),
             "put_closing_flow_count": len(put_closing),
+            "volume_supported_flow_count": len(volume_supported_flow),
             "bullish_flow_score": round(bullish_score, 4),
             "bearish_flow_score": round(bearish_score, 4),
             "net_flow_score": round(bullish_score - bearish_score, 4),
@@ -381,6 +393,10 @@ class OptionFlowHistoryStore:
         bullish_score: float,
         bearish_score: float,
         comparable: List[Dict[str, Any]],
+        *,
+        volume_supported_flow: List[Dict[str, Any]],
+        material_flow: List[Dict[str, Any]],
+        market_context: Dict[str, Any],
     ) -> Dict[str, str]:
         if not comparable:
             return {
@@ -408,14 +424,25 @@ class OptionFlowHistoryStore:
 
         ratio = max(bullish_score, bearish_score) / max(min(bullish_score, bearish_score), 1.0)
         confidence = "medium" if ratio >= 2.0 else "low"
-        return {
-            "bias": "bullish" if net > 0 else "bearish",
-            "confidence": confidence,
-            "reason": (
+        session_type = str(market_context.get("session_type") or "").lower()
+        if material_flow and not volume_supported_flow:
+            confidence = "low"
+            reason = (
+                "Material OI changes lack same-snapshot volume support; directional bias is tentative."
+            )
+        elif session_type and session_type not in {"primary", "regular", "rth", "live_ready"}:
+            confidence = "low"
+            reason = "Flow was observed outside regular trading hours; directional bias is planning-only."
+        else:
+            reason = (
                 "Call builds and/or put unwinds dominate."
                 if net > 0
                 else "Put builds and/or call unwinds dominate."
-            ),
+            )
+        return {
+            "bias": "bullish" if net > 0 else "bearish",
+            "confidence": confidence,
+            "reason": reason,
         }
 
     def _summary_warnings(
@@ -445,6 +472,13 @@ class OptionFlowHistoryStore:
 
         if records and not any(record.get("open_interest") is not None for record in records):
             warnings.append("All contracts are missing open interest.")
+        material_flow = [
+            record
+            for record in records
+            if record.get("flow_classification") in {"opening_build", "oi_build", "closing_flow", "oi_unwind"}
+        ]
+        if material_flow and not any((record.get("volume") or 0.0) > 0 for record in material_flow):
+            warnings.append("Material OI changes have no same-snapshot volume support.")
         return warnings
 
     def _top_records(self, records: List[Dict[str, Any]], limit: int = 5) -> List[Dict[str, Any]]:

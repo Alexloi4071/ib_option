@@ -3267,7 +3267,8 @@ class ReportGenerator:
                 f"call builds={flow.get('call_opening_build_count', 0)}, "
                 f"put builds={flow.get('put_opening_build_count', 0)}, "
                 f"call unwinds={flow.get('call_closing_flow_count', 0)}, "
-                f"put unwinds={flow.get('put_closing_flow_count', 0)}"
+                f"put unwinds={flow.get('put_closing_flow_count', 0)}, "
+                f"volume-supported={flow.get('volume_supported_flow_count', 0)}"
             )
             for label, key in (
                 ("Top Call Builds", "top_call_builds"),

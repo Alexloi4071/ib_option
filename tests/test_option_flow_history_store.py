@@ -188,3 +188,24 @@ def test_backfill_option_flow_history_apply_builds_comparable_history(tmp_path: 
     assert latest is not None
     assert latest["summary"]["comparison_available"] is True
     assert latest["summary"]["call_opening_build_count"] == 1
+
+
+def test_flow_history_downgrades_bias_without_volume_support(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / "output"))
+    store = OptionFlowHistoryStore(output_manager)
+    previous = _snapshot(100, 300)
+    current = _snapshot(220, 280, call_volume=0)
+
+    observation = store.build_observation(
+        ticker="NVDA",
+        timestamp="20260528_100000",
+        snapshot=current,
+        previous_snapshot=previous,
+        source_snapshot_file="snapshot.json",
+    )
+
+    assert observation["summary"]["directional_bias"] == "bullish"
+    assert observation["summary"]["confidence"] == "low"
+    assert observation["summary"]["volume_supported_flow_count"] == 0
+    assert "lack same-snapshot volume support" in observation["summary"]["confidence_reason"]
+    assert any("no same-snapshot volume support" in item for item in observation["summary"]["warnings"])
