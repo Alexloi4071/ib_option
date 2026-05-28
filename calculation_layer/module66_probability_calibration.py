@@ -1,0 +1,299 @@
+"""Module 66: empirical probability calibration for recommendation confidence."""
+
+from __future__ import annotations
+
+from math import sqrt
+from typing import Any, Dict, List, Optional, Tuple
+
+
+class ProbabilityCalibrator:
+    """Calibrate heuristic confidence using labeled historical feature records."""
+
+    DEFAULT_PRIORS = {
+        "High": 0.62,
+        "Medium": 0.52,
+        "Low": 0.42,
+    }
+    CONFIDENCE_ORDER = ["Low", "Medium", "High"]
+
+    def __init__(self, min_bucket_samples: int = 5, isotonic_min_samples: int = 30) -> None:
+        self.min_bucket_samples = max(1, int(min_bucket_samples))
+        self.isotonic_min_samples = max(self.min_bucket_samples, int(isotonic_min_samples))
+
+    def fit(self, records: List[Dict[str, Any]]) -> Dict[str, Any]:
+        buckets: Dict[str, List[bool]] = {"High": [], "Medium": [], "Low": []}
+        for record in records:
+            confidence = self._extract_confidence(record)
+            suitable = self._extract_strategy_suitable(record)
+            if confidence in buckets and suitable is not None:
+                buckets[confidence].append(bool(suitable))
+
+        total_labeled = sum(len(outcomes) for outcomes in buckets.values())
+        calibration = {
+            "status": "available" if total_labeled else "unavailable",
+            "model_name": "reliability_bucket_calibrator_v1",
+            "min_bucket_samples": self.min_bucket_samples,
+            "isotonic_min_samples": self.isotonic_min_samples,
+            "labeled_sample_count": total_labeled,
+            "buckets": {},
+            "warnings": [],
+        }
+        if not total_labeled:
+            calibration["warnings"].append(
+                "No labeled historical recommendation records are available; confidence remains heuristic."
+            )
+
+        for confidence in self.CONFIDENCE_ORDER:
+            outcomes = buckets[confidence]
+            sample_count = len(outcomes)
+            if sample_count >= self.min_bucket_samples:
+                probability = sum(1 for item in outcomes if item) / sample_count
+                source = "empirical_bucket"
+            else:
+                probability = self.DEFAULT_PRIORS[confidence]
+                source = "conservative_prior"
+                if total_labeled:
+                    calibration["warnings"].append(
+                        f"{confidence} confidence bucket has only {sample_count} labeled samples; "
+                        "using conservative prior."
+                    )
+            calibration["buckets"][confidence] = {
+                "sample_count": sample_count,
+                "observed_success_rate": (
+                    round(sum(1 for item in outcomes if item) / sample_count, 6)
+                    if sample_count
+                    else None
+                ),
+                "raw_confidence_probability": self.DEFAULT_PRIORS[confidence],
+                "calibrated_probability": round(probability, 6),
+                "confidence_interval": self._wilson_interval(outcomes),
+                "source": source,
+            }
+
+        if total_labeled >= self.isotonic_min_samples:
+            self._apply_isotonic_adjustment(calibration)
+
+        calibration["diagnostics"] = self.build_diagnostics(records, calibration)
+        return calibration
+
+    def calibrate_recommendation(
+        self,
+        recommendation: Dict[str, Any],
+        calibration_model: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        rec = dict(recommendation or {})
+        confidence = self._normalize_confidence(rec.get("confidence"))
+        model = calibration_model or {}
+        model_status = model.get("status") or "unavailable"
+
+        rec["heuristic_confidence"] = confidence
+        rec["raw_confidence_probability"] = self.DEFAULT_PRIORS.get(confidence, self.DEFAULT_PRIORS["Low"])
+
+        if model_status in {"disabled", "unavailable"}:
+            rec["calibrated_probability"] = None
+            rec["calibration_sample_count"] = 0
+            rec["calibration_source"] = model_status
+            rec["calibration_status"] = model_status
+            rec["calibration_confidence_interval"] = None
+            rec["calibration_warning"] = (
+                "Calibration disabled; confidence remains heuristic."
+                if model_status == "disabled"
+                else "No labeled historical records available; confidence remains heuristic."
+            )
+            return rec
+
+        bucket = ((model.get("buckets") or {}).get(confidence) or {})
+        if not bucket:
+            bucket = {
+                "sample_count": 0,
+                "calibrated_probability": self.DEFAULT_PRIORS.get(confidence, 0.42),
+                "source": "conservative_prior",
+            }
+
+        rec["calibrated_probability"] = bucket.get("calibrated_probability")
+        rec["calibration_sample_count"] = bucket.get("sample_count", 0)
+        rec["calibration_source"] = bucket.get("source", "unavailable")
+        rec["calibration_confidence_interval"] = bucket.get("confidence_interval")
+        rec["calibration_status"] = (
+            "calibrated"
+            if bucket.get("source") in {"empirical_bucket", "isotonic_bucket"}
+            else "sparse_fallback"
+        )
+        if rec["calibration_status"] == "sparse_fallback":
+            rec["calibration_warning"] = (
+                f"Only {rec['calibration_sample_count']} labeled samples in the "
+                f"{confidence} bucket; using conservative fallback."
+            )
+        return rec
+
+    @classmethod
+    def calibrate_recommendations(
+        cls,
+        recommendations: List[Dict[str, Any]],
+        calibration_model: Optional[Dict[str, Any]],
+        *,
+        min_bucket_samples: int = 5,
+    ) -> List[Dict[str, Any]]:
+        calibrator = cls(min_bucket_samples=min_bucket_samples)
+        return [
+            calibrator.calibrate_recommendation(item, calibration_model)
+            for item in recommendations
+            if isinstance(item, dict)
+        ]
+
+    def build_diagnostics(
+        self,
+        records: List[Dict[str, Any]],
+        calibration_model: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        model = calibration_model or {}
+        points: List[Tuple[str, float, bool]] = []
+        for record in records:
+            suitable = self._extract_strategy_suitable(record)
+            if suitable is None:
+                continue
+            confidence = self._extract_confidence(record)
+            bucket = ((model.get("buckets") or {}).get(confidence) or {})
+            probability = self._safe_float(bucket.get("calibrated_probability"))
+            if probability is None:
+                probability = self.DEFAULT_PRIORS.get(confidence, self.DEFAULT_PRIORS["Low"])
+            points.append((confidence, probability, bool(suitable)))
+
+        if not points:
+            return {
+                "status": "unavailable",
+                "sample_count": 0,
+                "brier_score": None,
+                "calibration_curve": [],
+            }
+
+        curve = []
+        for confidence in self.CONFIDENCE_ORDER:
+            confidence_points = [point for point in points if point[0] == confidence]
+            if not confidence_points:
+                continue
+            observed = sum(1 for _, _, outcome in confidence_points if outcome) / len(confidence_points)
+            predicted = sum(probability for _, probability, _ in confidence_points) / len(confidence_points)
+            bucket = ((model.get("buckets") or {}).get(confidence) or {})
+            curve.append(
+                {
+                    "confidence": confidence,
+                    "sample_count": len(confidence_points),
+                    "mean_predicted_probability": round(predicted, 6),
+                    "observed_success_rate": round(observed, 6),
+                    "source": bucket.get("source", "unavailable"),
+                }
+            )
+
+        brier = sum((probability - (1.0 if outcome else 0.0)) ** 2 for _, probability, outcome in points)
+        return {
+            "status": "available",
+            "sample_count": len(points),
+            "brier_score": round(brier / len(points), 6),
+            "calibration_curve": curve,
+        }
+
+    @staticmethod
+    def _extract_confidence(record: Dict[str, Any]) -> str:
+        features = record.get("features") or {}
+        final_rec = features.get("final_recommendation") or {}
+        confidence = final_rec.get("confidence")
+        return ProbabilityCalibrator._normalize_confidence(confidence)
+
+    @staticmethod
+    def _extract_strategy_suitable(record: Dict[str, Any]) -> Optional[bool]:
+        outcome = record.get("outcome") or {}
+        suitable = outcome.get("strategy_suitable")
+        if suitable is None:
+            return None
+        return bool(suitable)
+
+    @staticmethod
+    def _normalize_confidence(value: Any) -> str:
+        text = str(value or "").strip().lower()
+        if text == "high":
+            return "High"
+        if text == "medium":
+            return "Medium"
+        if text == "low":
+            return "Low"
+        return "Low"
+
+    @staticmethod
+    def _safe_float(value: Any) -> Optional[float]:
+        if value in (None, ""):
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _wilson_interval(outcomes: List[bool]) -> Optional[Dict[str, float]]:
+        sample_count = len(outcomes)
+        if not sample_count:
+            return None
+        z = 1.96
+        successes = sum(1 for item in outcomes if item)
+        phat = successes / sample_count
+        denominator = 1.0 + (z * z / sample_count)
+        centre = phat + (z * z / (2 * sample_count))
+        margin = z * sqrt((phat * (1.0 - phat) + (z * z / (4 * sample_count))) / sample_count)
+        lower = max(0.0, (centre - margin) / denominator)
+        upper = min(1.0, (centre + margin) / denominator)
+        return {"lower": round(lower, 6), "upper": round(upper, 6)}
+
+    def _apply_isotonic_adjustment(self, calibration: Dict[str, Any]) -> None:
+        empirical = []
+        for index, confidence in enumerate(self.CONFIDENCE_ORDER):
+            bucket = (calibration.get("buckets") or {}).get(confidence) or {}
+            if bucket.get("source") == "empirical_bucket":
+                empirical.append(
+                    {
+                        "index": index,
+                        "confidence": confidence,
+                        "probability": float(bucket.get("calibrated_probability")),
+                        "weight": max(1, int(bucket.get("sample_count") or 0)),
+                    }
+                )
+        if len(empirical) < 2:
+            return
+
+        blocks = [
+            {
+                "start": item["index"],
+                "end": item["index"],
+                "weight": item["weight"],
+                "value": item["probability"],
+                "labels": [item["confidence"]],
+            }
+            for item in empirical
+        ]
+        cursor = 0
+        while cursor < len(blocks) - 1:
+            if blocks[cursor]["value"] <= blocks[cursor + 1]["value"]:
+                cursor += 1
+                continue
+            left = blocks[cursor]
+            right = blocks[cursor + 1]
+            merged_weight = left["weight"] + right["weight"]
+            merged_value = (
+                (left["value"] * left["weight"]) + (right["value"] * right["weight"])
+            ) / merged_weight
+            blocks[cursor : cursor + 2] = [
+                {
+                    "start": left["start"],
+                    "end": right["end"],
+                    "weight": merged_weight,
+                    "value": merged_value,
+                    "labels": left["labels"] + right["labels"],
+                }
+            ]
+            cursor = max(0, cursor - 1)
+
+        for block in blocks:
+            for confidence in block["labels"]:
+                bucket = calibration["buckets"][confidence]
+                bucket["raw_empirical_probability"] = bucket["calibrated_probability"]
+                bucket["calibrated_probability"] = round(block["value"], 6)
+                bucket["source"] = "isotonic_bucket"

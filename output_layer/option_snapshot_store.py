@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from output_layer.output_manager import OutputPathManager
+from calculation_layer.module63_feature_store import RecommendationFeatureStore
 
 logger = logging.getLogger(__name__)
 
@@ -192,6 +193,13 @@ class OptionSnapshotStore:
             "quote_based_payoff": copy.deepcopy(
                 (calculation_results.get("quote_based_payoff", {}) or {}).get("strategies", {}) or {}
             ),
+            "module41_surface": copy.deepcopy(calculation_results.get("module41_volatility_surface", {}) or {}),
+            "module42_forecast": copy.deepcopy(calculation_results.get("module42_volatility_forecast", {}) or {}),
+            "module47_event_vol": copy.deepcopy(calculation_results.get("module47_event_vol_crush", {}) or {}),
+            "execution_quality_context": copy.deepcopy(
+                calculation_results.get("execution_quality_context", {}) or {}
+            ),
+            "outcome_placeholder": RecommendationFeatureStore.empty_outcome_template(),
             "strike_surface_summary": self._summarize_surface(surface),
             "contracts": self._flatten_option_chain(
                 raw_data.get("option_chain", {}) or {},
@@ -199,6 +207,12 @@ class OptionSnapshotStore:
             ),
             "report_reference": copy.deepcopy(report_reference or {}),
         }
+        payload["feature_record"] = RecommendationFeatureStore().build_record(
+            ticker=ticker,
+            raw_data=raw_data,
+            calculation_results=calculation_results,
+            analysis_timestamp=generated_at or payload["metadata"]["generated_at"],
+        )
         return payload
 
     def build_recommendation_drift(
@@ -341,11 +355,22 @@ class OptionSnapshotStore:
             "strategy_name": strategy_name,
             "strategy_key": strategy_key,
             "confidence": first.get("confidence"),
+            "heuristic_confidence": first.get("heuristic_confidence") or first.get("confidence"),
+            "raw_confidence_probability": self._safe_float(first.get("raw_confidence_probability")),
+            "calibrated_probability": self._safe_float(first.get("calibrated_probability")),
+            "calibration_status": first.get("calibration_status"),
+            "calibration_source": first.get("calibration_source"),
+            "calibration_sample_count": first.get("calibration_sample_count"),
+            "calibration_confidence_interval": copy.deepcopy(
+                first.get("calibration_confidence_interval")
+            ),
             "suggested_strike": self._safe_float(
                 first.get("suggested_strike", first.get("strike"))
             ),
             "thesis_type": first.get("thesis_type"),
             "trade_intent": first.get("trade_intent"),
+            "rule_source_ids": copy.deepcopy(first.get("rule_source_ids") or []),
+            "rule_source_metadata": copy.deepcopy(first.get("rule_source_metadata") or []),
             "selected_reference": self._build_selected_reference(first, canonical_payload, quote_payload),
             "premium_per_share": self._safe_float(
                 canonical_payload.get("premium_per_share", quote_payload.get("premium_per_share"))
@@ -374,6 +399,17 @@ class OptionSnapshotStore:
                 {
                     "strategy_name": item.get("strategy_name"),
                     "confidence": item.get("confidence"),
+                    "heuristic_confidence": item.get("heuristic_confidence") or item.get("confidence"),
+                    "raw_confidence_probability": self._safe_float(
+                        item.get("raw_confidence_probability")
+                    ),
+                    "calibrated_probability": self._safe_float(item.get("calibrated_probability")),
+                    "calibration_status": item.get("calibration_status"),
+                    "calibration_source": item.get("calibration_source"),
+                    "calibration_sample_count": item.get("calibration_sample_count"),
+                    "calibration_confidence_interval": copy.deepcopy(
+                        item.get("calibration_confidence_interval")
+                    ),
                     "suggested_strike": self._safe_float(
                         item.get("suggested_strike", item.get("strike"))
                     ),
@@ -381,8 +417,12 @@ class OptionSnapshotStore:
                     "pricing_requirements": item.get("pricing_requirements"),
                     "thesis_type": item.get("thesis_type"),
                     "trade_intent": item.get("trade_intent"),
+                    "rule_source_ids": copy.deepcopy(item.get("rule_source_ids") or []),
+                    "rule_source_metadata": copy.deepcopy(item.get("rule_source_metadata") or []),
                     "max_profit": item.get("max_profit"),
                     "max_loss": item.get("max_loss"),
+                    "execution_gate_status": item.get("execution_gate_status"),
+                    "execution_gate_reasons": item.get("execution_gate_reasons"),
                     "reasoning": reasoning_summary,
                 }
             )

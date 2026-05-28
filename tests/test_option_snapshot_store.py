@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from main import OptionsAnalysisSystem
+from calculation_layer.module63_feature_store import FEATURE_SCHEMA_VERSION, RecommendationFeatureStore
 from output_layer.option_snapshot_store import OptionSnapshotStore
 from output_layer.output_manager import OutputPathManager
 from output_layer.report_generator import ReportGenerator
@@ -124,6 +125,27 @@ def _build_calculation_results(
             'historical_iv_mode': 'local_observed_iv',
             'historical_iv_source': 'local_report_history_atm_iv',
         },
+        'module41_volatility_surface': {
+            'status': 'available',
+            'fit_mode': 'smile',
+            'atm_surface_iv': 0.25,
+        },
+        'module42_volatility_forecast': {
+            'status': 'available',
+            'forecast_volatility': 0.24,
+            'forecast_volatility_percent': 24.0,
+            'components': {'variance_ratio': 1.1},
+        },
+        'module47_event_vol_crush': {
+            'status': 'available',
+            'model_name': 'event_vol_crush_v1',
+            'event_context': {'passes_through_event': True, 'vol_crush_risk': 'medium'},
+        },
+        'execution_quality_context': {
+            'status': 'healthy',
+            'option_liquidity_status': 'healthy',
+            'squeeze_risk': 'low',
+        },
         'strike_surface_diagnostics': {
             'comparison_available': False,
             'current_report_generated_at': '2026-04-19T10:00:00',
@@ -176,6 +198,136 @@ def test_option_snapshot_store_saves_and_filters_by_expiration(tmp_path: Path):
     assert june_snapshot['market_context']['expiration_date'] == '2026-06-18'
     assert june_snapshot['top_recommendation']['selected_reference'] == '$100.00'
     assert len(june_snapshot['contracts']) == 2
+    assert june_snapshot['feature_record']['schema_version'] == FEATURE_SCHEMA_VERSION
+    assert june_snapshot['feature_record']['outcome']['status'] == 'unlabeled'
+    assert june_snapshot['feature_record']['features']['module47_event_vol']['model_name'] == 'event_vol_crush_v1'
+    assert june_snapshot['execution_quality_context']['option_liquidity_status'] == 'healthy'
+
+
+def test_option_snapshot_store_preserves_calibration_context(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / 'output'))
+    store = OptionSnapshotStore(output_manager)
+    calculation_results = _build_calculation_results(
+        strike=100.0,
+        premium_per_share=4.2,
+        breakeven=104.2,
+    )
+    calculation_results['strategy_recommendations'][0].update(
+        {
+            'heuristic_confidence': 'Medium',
+            'raw_confidence_probability': 0.52,
+            'calibrated_probability': 0.57,
+            'calibration_status': 'calibrated',
+            'calibration_source': 'empirical_bucket',
+            'calibration_sample_count': 18,
+            'calibration_confidence_interval': {'lower': 0.34, 'upper': 0.76},
+        }
+    )
+
+    snapshot = store.build_snapshot_payload(
+        ticker='AAPL',
+        raw_data=_build_analysis_data('2026-06-18'),
+        calculation_results=calculation_results,
+        report_timestamp='20260419_100000',
+    )
+
+    assert snapshot['top_recommendation']['calibrated_probability'] == 0.57
+    assert snapshot['strategy_recommendations'][0]['calibration_source'] == 'empirical_bucket'
+    final_rec = snapshot['feature_record']['features']['final_recommendation']
+    assert final_rec['heuristic_confidence'] == 'Medium'
+    assert final_rec['calibrated_probability'] == 0.57
+    assert final_rec['calibration_sample_count'] == 18
+
+
+def test_option_snapshot_store_preserves_rule_source_metadata(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / 'output'))
+    store = OptionSnapshotStore(output_manager)
+    calculation_results = _build_calculation_results(
+        strike=100.0,
+        premium_per_share=4.2,
+        breakeven=104.2,
+    )
+    calculation_results['strategy_recommendations'][0].update(
+        {
+            'rule_source_ids': ['OPT_VOL_001', 'OPT_EXEC_001'],
+            'rule_source_metadata': [
+                {
+                    'rule_id': 'OPT_VOL_001',
+                    'concept_id': 'long-premium-cheap-vol-convexity',
+                    'title': 'Long premium needs acceptable implied-volatility cost',
+                    'source_books': ['Option Volatility and Pricing - Sheldon Natenberg'],
+                }
+            ],
+        }
+    )
+
+    snapshot = store.build_snapshot_payload(
+        ticker='AAPL',
+        raw_data=_build_analysis_data('2026-06-18'),
+        calculation_results=calculation_results,
+        report_timestamp='20260419_100000',
+    )
+
+    assert snapshot['top_recommendation']['rule_source_ids'] == ['OPT_VOL_001', 'OPT_EXEC_001']
+    assert snapshot['strategy_recommendations'][0]['rule_source_metadata'][0]['rule_id'] == 'OPT_VOL_001'
+    final_rec = snapshot['feature_record']['features']['final_recommendation']
+    assert final_rec['rule_source_ids'] == ['OPT_VOL_001', 'OPT_EXEC_001']
+    assert final_rec['rule_source_metadata'][0]['concept_id'] == 'long-premium-cheap-vol-convexity'
+
+
+def test_analysis_system_calibrates_from_labeled_snapshot_history(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / 'output'))
+    store = OptionSnapshotStore(output_manager)
+
+    for day in range(1, 6):
+        calculation_results = _build_calculation_results(
+            strike=100.0 + day,
+            premium_per_share=4.0,
+            breakeven=104.0 + day,
+        )
+        snapshot = store.build_snapshot_payload(
+            ticker='AAPL',
+            raw_data=_build_analysis_data('2026-06-18', current_price=100.0 + day),
+            calculation_results=calculation_results,
+            report_timestamp=f'202604{day:02d}_100000',
+            generated_at=f'2026-04-{day:02d}T10:00:00',
+        )
+        snapshot['feature_record']['outcome'].update(
+            {
+                'status': 'labeled',
+                'strategy_suitable': day != 5,
+            }
+        )
+        store.save_snapshot('AAPL', f'202604{day:02d}_100000', snapshot)
+
+    system = OptionsAnalysisSystem()
+    system.output_manager = output_manager
+    system.option_snapshot_store = store
+    calibrated, model = system._calibrate_strategy_recommendations(
+        'AAPL',
+        [{'strategy_name': 'Long Call', 'confidence': 'High'}],
+    )
+
+    assert model['status'] == 'available'
+    assert model['buckets']['High']['sample_count'] == 5
+    assert calibrated[0]['calibration_status'] == 'calibrated'
+    assert calibrated[0]['calibrated_probability'] == 0.8
+
+
+def test_analysis_system_marks_calibration_unavailable_without_labels(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / 'output'))
+    system = OptionsAnalysisSystem()
+    system.output_manager = output_manager
+    system.option_snapshot_store = OptionSnapshotStore(output_manager)
+
+    calibrated, model = system._calibrate_strategy_recommendations(
+        'AAPL',
+        [{'strategy_name': 'Long Call', 'confidence': 'High'}],
+    )
+
+    assert model['status'] == 'unavailable'
+    assert calibrated[0]['calibrated_probability'] is None
+    assert calibrated[0]['calibration_status'] == 'unavailable'
 
 
 def test_option_snapshot_store_builds_recommendation_drift_from_previous_snapshot(tmp_path: Path):
@@ -240,6 +392,31 @@ def test_option_snapshot_store_accepts_dataframe_option_chain(tmp_path: Path):
 
     assert len(payload['contracts']) == 2
     assert payload['contracts'][0]['option_type'] in {'call', 'put'}
+
+
+def test_recommendation_feature_store_round_trip(tmp_path: Path):
+    store = RecommendationFeatureStore()
+    record = store.build_record(
+        ticker='AAPL',
+        raw_data=_build_analysis_data('2026-06-18'),
+        calculation_results=_build_calculation_results(
+            strike=100.0,
+            premium_per_share=4.2,
+            breakeven=104.2,
+        ),
+        analysis_timestamp='2026-04-19T10:00:00',
+    )
+
+    path = tmp_path / 'features' / 'aapl_feature.json'
+    store.save_record(path, record)
+    loaded = store.load_record(path)
+
+    assert loaded['schema_version'] == FEATURE_SCHEMA_VERSION
+    assert loaded['selected_strategy'] == 'Long Call'
+    assert loaded['selected_strike'] == 100.0
+    assert loaded['features']['module42_forecast']['forecast_volatility_percent'] == 24.0
+    assert loaded['features']['module47_event_vol']['event_context']['vol_crush_risk'] == 'medium'
+    assert loaded['outcome']['status'] == 'unlabeled'
 
 
 def test_main_prepares_option_snapshot_tracking_with_previous_same_expiration(tmp_path: Path):
