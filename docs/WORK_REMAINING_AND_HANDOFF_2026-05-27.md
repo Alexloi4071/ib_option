@@ -174,6 +174,7 @@ Status update 2026-05-28:
   - inferred flow classification such as `opening_build`, `oi_build`, `closing_flow`, `oi_unwind`
 - Report Module 36 now displays flow-history file paths, comparable contract counts, top call/put builds/unwinds, warnings, and tentative directional bias.
 - `scripts/analyze_option_flow_history.py` can inspect the latest saved flow summary without fetching new market data.
+- `scripts/backfill_option_flow_history.py` can derive flow-history files from existing saved snapshots. It defaults to dry-run and writes only with `--apply`.
 
 Important interpretation rules:
 
@@ -196,6 +197,13 @@ Inspect the latest saved flow summary:
 ```text
 python scripts/analyze_option_flow_history.py --ticker NVDA --expirations 5
 python scripts/analyze_option_flow_history.py --ticker QQQ --expirations 5 --json
+```
+
+Backfill existing snapshots into flow history without touching the snapshots:
+
+```text
+python scripts/backfill_option_flow_history.py --output-dir output
+python scripts/backfill_option_flow_history.py --output-dir output --apply
 ```
 
 ### 2.1 Labeled Outcome Samples

@@ -5,6 +5,7 @@ from pathlib import Path
 from output_layer.option_flow_history_store import OptionFlowHistoryStore
 from output_layer.option_snapshot_store import OptionSnapshotStore
 from output_layer.output_manager import OutputPathManager
+from scripts.backfill_option_flow_history import backfill_option_flow_history
 
 
 def _snapshot(open_interest_call: int, open_interest_put: int, *, call_volume: int = 120) -> dict:
@@ -112,3 +113,78 @@ def test_option_snapshot_store_writes_flow_history_next_to_snapshot(tmp_path: Pa
     assert latest["summary"]["comparison_available"] is True
     assert latest["summary"]["directional_bias"] == "bullish"
     assert Path(flow_index[-1]["file_path"]).name == "option_flow_NVDA_20260528_100000.json"
+
+
+def test_backfill_option_flow_history_is_dry_run_by_default(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / "output"))
+    store = OptionSnapshotStore(output_manager)
+    previous = _snapshot(100, 300)
+    current = _snapshot(220, 280)
+
+    store.get_snapshot_path("NVDA", "20260528_093000")
+    store._write_json(store.get_snapshot_path("NVDA", "20260528_093000"), previous)
+    store._write_json(store.get_snapshot_path("NVDA", "20260528_100000"), current)
+    store._write_json(
+        store.get_index_path("NVDA"),
+        [
+            {
+                "timestamp": "20260528_093000",
+                "expiration": "2026-06-18",
+                "file_path": store.get_snapshot_path("NVDA", "20260528_093000"),
+            },
+            {
+                "timestamp": "20260528_100000",
+                "expiration": "2026-06-18",
+                "file_path": store.get_snapshot_path("NVDA", "20260528_100000"),
+            },
+        ],
+    )
+
+    summary = backfill_option_flow_history(
+        store=store,
+        output_dir=str(tmp_path / "output"),
+        ticker="NVDA",
+        apply=False,
+    )
+
+    assert summary["would_write"] == 2
+    assert summary["written"] == 0
+    assert store.flow_history_store.load_index("NVDA") == []
+
+
+def test_backfill_option_flow_history_apply_builds_comparable_history(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / "output"))
+    store = OptionSnapshotStore(output_manager)
+    previous = _snapshot(100, 300)
+    current = _snapshot(220, 280)
+
+    store._write_json(store.get_snapshot_path("NVDA", "20260528_093000"), previous)
+    store._write_json(store.get_snapshot_path("NVDA", "20260528_100000"), current)
+    store._write_json(
+        store.get_index_path("NVDA"),
+        [
+            {
+                "timestamp": "20260528_093000",
+                "expiration": "2026-06-18",
+                "file_path": store.get_snapshot_path("NVDA", "20260528_093000"),
+            },
+            {
+                "timestamp": "20260528_100000",
+                "expiration": "2026-06-18",
+                "file_path": store.get_snapshot_path("NVDA", "20260528_100000"),
+            },
+        ],
+    )
+
+    summary = backfill_option_flow_history(
+        store=store,
+        output_dir=str(tmp_path / "output"),
+        ticker="NVDA",
+        apply=True,
+    )
+    latest = store.flow_history_store.get_last_observation("NVDA")
+
+    assert summary["written"] == 2
+    assert latest is not None
+    assert latest["summary"]["comparison_available"] is True
+    assert latest["summary"]["call_opening_build_count"] == 1
