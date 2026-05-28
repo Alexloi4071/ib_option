@@ -24,7 +24,9 @@ from typing import Dict, List, Optional, Any
 from datetime import datetime
 from functools import lru_cache
 
+from calculation_layer.event_volatility_context import build_event_volatility_context, parse_optional_date
 from calculation_layer.expected_value_engine import ExpectedValueEngine
+from calculation_layer.module41_volatility_surface import VolatilitySurface
 
 # 導入異動偵測模塊
 try:
@@ -151,6 +153,10 @@ class StrikeAnalysis:
     iv_source: str = 'unknown'  # IV 來源: 'module17', 'yahoo', 'default'
     iv_score_note: str = ''
     skew_context: str = ''
+    surface_context: str = ''
+    surface_fair_iv: Optional[float] = None
+    surface_fair_iv_percent: Optional[float] = None
+    surface_dislocation_percent_points: Optional[float] = None
 
     # 評分
     liquidity_score: float = 0.0
@@ -208,6 +214,7 @@ class StrikeAnalysis:
     delta_band_fit: str = ''
     expected_move_fit: str = ''
     event_risk_penalty: float = 0.0
+    event_volatility_context: Dict[str, Any] = field(default_factory=dict)
     expected_value_payload: Dict[str, Any] = field(default_factory=dict)
     expected_value_score: float = 0.0
     expected_value_per_contract: float = 0.0
@@ -238,6 +245,10 @@ class StrikeAnalysis:
             'iv_source': self.iv_source,
             'iv_score_note': self.iv_score_note,
             'skew_context': self.skew_context,
+            'surface_context': self.surface_context,
+            'surface_fair_iv': round(self.surface_fair_iv, 6) if self.surface_fair_iv is not None else None,
+            'surface_fair_iv_percent': round(self.surface_fair_iv_percent, 2) if self.surface_fair_iv_percent is not None else None,
+            'surface_dislocation_percent_points': round(self.surface_dislocation_percent_points, 2) if self.surface_dislocation_percent_points is not None else None,
             'liquidity_score': round(self.liquidity_score, 2),
             'greeks_score': round(self.greeks_score, 2),
             'iv_score': round(self.iv_score, 2),
@@ -270,6 +281,7 @@ class StrikeAnalysis:
             'delta_band_fit': self.delta_band_fit,
             'expected_move_fit': self.expected_move_fit,
             'event_risk_penalty': round(self.event_risk_penalty, 2),
+            'event_volatility_context': self.event_volatility_context,
             'expected_value_payload': self.expected_value_payload,
             'expected_value_score': round(self.expected_value_score, 2),
             'expected_value_per_contract': round(self.expected_value_per_contract, 2),
@@ -390,6 +402,9 @@ class OptimalStrikeCalculator:
             direction_bias=self._normalize_direction_bias(strategy_type),
             direction_strength=self._direction_strength_from_delta(analysis.delta),
             target_price=target_price,
+            surface_dislocation_percent_points=analysis.surface_dislocation_percent_points,
+            event_volatility_context=analysis.event_volatility_context,
+            volatility_forecast=volatility_forecast,
         )
         if ev_result.get('status') != 'available':
             return
@@ -401,6 +416,109 @@ class OptimalStrikeCalculator:
         analysis.probability_of_profit = float(ev_result.get('probability_of_profit') or 0.0)
         if isinstance(volatility_forecast, dict):
             analysis.volatility_forecast = dict(volatility_forecast)
+
+    @staticmethod
+    def _build_surface_from_option_chain(
+        option_chain: Dict[str, Any],
+        current_price: float,
+        days_to_expiration: int,
+    ) -> Optional[VolatilitySurface]:
+        if current_price <= 0:
+            return None
+
+        rows: List[Dict[str, float]] = []
+        for side_key in ('calls', 'puts'):
+            for option in option_chain.get(side_key, []) or []:
+                strike = normalize_numeric_value(option.get('strike'))
+                raw_iv = normalize_numeric_value(
+                    option.get('impliedVolatility', option.get('implied_volatility'))
+                )
+                if strike is None or raw_iv is None:
+                    continue
+                try:
+                    strike = float(strike)
+                    raw_iv = float(raw_iv)
+                except (TypeError, ValueError):
+                    continue
+                if strike <= 0 or raw_iv <= 0:
+                    continue
+                iv_decimal = raw_iv if raw_iv < 1.0 else raw_iv / 100.0
+                rows.append(
+                    {
+                        'strike': strike,
+                        'dte': max(int(days_to_expiration), 1),
+                        'implied_volatility': iv_decimal,
+                    }
+                )
+
+        if len(rows) < 5:
+            return None
+
+        surface = VolatilitySurface()
+        if not surface.fit_surface(pd.DataFrame(rows), current_price):
+            return None
+        return surface
+
+    @staticmethod
+    def _classify_surface_context(
+        dislocation_percent_points: Optional[float],
+        strategy_type: str,
+    ) -> str:
+        if dislocation_percent_points is None:
+            return 'surface_unavailable'
+
+        is_long = strategy_type in ['long_call', 'long_put']
+        if is_long:
+            if dislocation_percent_points <= -4.0:
+                return 'surface_discount_strong'
+            if dislocation_percent_points <= -1.5:
+                return 'surface_discount_mild'
+            if dislocation_percent_points >= 4.0:
+                return 'surface_rich_headwind'
+            if dislocation_percent_points >= 1.5:
+                return 'surface_rich_mild'
+            return 'surface_fair'
+
+        if dislocation_percent_points >= 4.0:
+            return 'surface_rich_tailwind'
+        if dislocation_percent_points >= 1.5:
+            return 'surface_rich_mild'
+        if dislocation_percent_points <= -4.0:
+            return 'surface_discount_headwind'
+        if dislocation_percent_points <= -1.5:
+            return 'surface_discount_mild'
+        return 'surface_fair'
+
+    def _apply_surface_context(
+        self,
+        analysis: StrikeAnalysis,
+        *,
+        surface: Optional[VolatilitySurface],
+        current_price: float,
+        days_to_expiration: int,
+        strategy_type: str,
+    ) -> None:
+        if surface is None or current_price <= 0 or days_to_expiration <= 0:
+            analysis.surface_context = 'surface_unavailable'
+            return
+
+        try:
+            fair_iv = float(surface.get_iv(analysis.strike, days_to_expiration, current_price))
+        except Exception as exc:
+            logger.debug("Surface lookup failed for strike %.2f: %s", analysis.strike, exc)
+            analysis.surface_context = 'surface_unavailable'
+            return
+
+        if fair_iv <= 0:
+            analysis.surface_context = 'surface_unavailable'
+            return
+
+        fair_iv_percent = fair_iv * 100.0
+        dislocation = float(analysis.iv) - fair_iv_percent
+        analysis.surface_fair_iv = fair_iv
+        analysis.surface_fair_iv_percent = fair_iv_percent
+        analysis.surface_dislocation_percent_points = dislocation
+        analysis.surface_context = self._classify_surface_context(dislocation, strategy_type)
 
     def _chain_is_quote_only_snapshot(self, options: List[Dict[str, Any]]) -> bool:
         """Detect chains that only have frozen/snapshot quotes and no live liquidity stats."""
@@ -811,6 +929,7 @@ class OptimalStrikeCalculator:
         valuation_date: Optional[str] = None,
         earnings_date: Optional[str] = None,
         volatility_forecast: Optional[Dict[str, Any]] = None,
+        volatility_surface: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Analyze strikes and compute composite scores."""
         try:
@@ -839,6 +958,22 @@ class OptimalStrikeCalculator:
             else:
                 option_type = 'put'
                 options_data = option_chain.get('puts', [])
+
+            surface_model = self._build_surface_from_option_chain(
+                option_chain,
+                current_price,
+                days_to_expiration,
+            )
+            surface_summary = (
+                surface_model.describe(current_stock_price=current_price, dte=max(int(days_to_expiration), 1))
+                if surface_model is not None else {
+                    'status': 'unavailable',
+                    'fit_mode': 'unavailable',
+                    'data_points': 0,
+                    'unique_dtes': 0,
+                    'unique_moneyness_points': 0,
+                }
+            )
 
             if not options_data:
                 logger.warning("! 期權鏈數據為空")
@@ -985,6 +1120,7 @@ class OptimalStrikeCalculator:
                     earnings_date=earnings_date,
                     valuation_date=valuation_date,
                     underlying_type=underlying_type,
+                    surface=surface_model,
                 )
                 analysis.iv_score = self._calculate_iv_score(analysis, strategy_type)
                 self._apply_expected_value_overlay(
@@ -1018,10 +1154,14 @@ class OptimalStrikeCalculator:
                     'expected_move_fit': s.expected_move_fit,
                     'expected_move_fit_score': round(s.expected_move_fit_score, 2),
                     'skew_context': s.skew_context,
+                    'surface_context': s.surface_context,
+                    'surface_fair_iv_percent': round(s.surface_fair_iv_percent, 2) if s.surface_fair_iv_percent is not None else None,
+                    'surface_dislocation_percent_points': round(s.surface_dislocation_percent_points, 2) if s.surface_dislocation_percent_points is not None else None,
                     'assignment_risk_level': s.assignment_risk_level,
                     'assignment_risk_score': round(s.assignment_risk_score, 2),
                     'assignment_penalty': round(s.assignment_penalty, 2),
                     'event_risk_penalty': round(s.event_risk_penalty, 2),
+                    'event_volatility_context': s.event_volatility_context,
                     'ex_dividend_risk': s.ex_dividend_risk,
                     'deep_itm_early_exercise_risk': s.deep_itm_early_exercise_risk,
                     'carry_vs_exercise_note': s.carry_vs_exercise_note,
@@ -1049,6 +1189,33 @@ class OptimalStrikeCalculator:
                     'probability_of_profit': round(s.probability_of_profit, 4),
                     'expected_value_model': (
                         s.expected_value_payload.get('model_name') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'expected_value_model_version': (
+                        s.expected_value_payload.get('model_version') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'breakeven_probability': (
+                        s.expected_value_payload.get('breakeven_probability') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'payoff_p05_per_contract': (
+                        s.expected_value_payload.get('payoff_p05_per_contract') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'payoff_p50_per_contract': (
+                        s.expected_value_payload.get('payoff_p50_per_contract') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'payoff_p95_per_contract': (
+                        s.expected_value_payload.get('payoff_p95_per_contract') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'event_volatility_adjustment_per_contract': (
+                        s.expected_value_payload.get('event_volatility_adjustment_per_contract') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'surface_dislocation_adjustment_per_contract': (
+                        s.expected_value_payload.get('surface_dislocation_adjustment_per_contract') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'variance_premium_adjustment_per_contract': (
+                        s.expected_value_payload.get('variance_premium_adjustment_per_contract') if isinstance(s.expected_value_payload, dict) else None
+                    ),
+                    'expected_value_regime_context': (
+                        s.expected_value_payload.get('regime_context') if isinstance(s.expected_value_payload, dict) else {}
                     ),
                     'volatility_forecast': s.volatility_forecast,
                     'reason': self._generate_recommendation_reason(s, strategy_type)
@@ -1117,6 +1284,7 @@ class OptimalStrikeCalculator:
                 ],
                 'expected_value_model': 'ensemble_expected_value',
                 'volatility_forecast': volatility_forecast,
+                'volatility_surface': surface_summary,
                 'strategy_type': strategy_type,
                 'current_price': current_price,
                 'strike_range': {
@@ -1336,11 +1504,20 @@ class OptimalStrikeCalculator:
         valuation_date: Optional[str],
         underlying_type: str,
     ) -> float:
+        event_context = build_event_volatility_context(
+            earnings_date=earnings_date,
+            valuation_date=valuation_date,
+            days_to_expiration=days_to_expiration,
+            current_iv=analysis.iv,
+            underlying_type=underlying_type,
+        )
+        analysis.event_volatility_context = event_context
+
         if underlying_type != 'equity' or not earnings_date:
             return 0.0
 
-        earnings_dt = self._parse_optional_date(earnings_date)
-        valuation_dt = self._parse_optional_date(valuation_date) or datetime.now()
+        earnings_dt = parse_optional_date(earnings_date)
+        valuation_dt = parse_optional_date(valuation_date) or datetime.now()
         if not earnings_dt:
             return 0.0
 
@@ -1365,7 +1542,24 @@ class OptimalStrikeCalculator:
             delta_factor = 1.0 - min(1.0, delta / 0.50)
             penalty = base_penalty * (0.2 + 0.3 * delta_factor)
 
-        return round(penalty, 2)
+        if event_context.get('passes_through_event'):
+            crush_risk = str(event_context.get('vol_crush_risk') or '')
+            if strategy_type in ['long_call', 'long_put']:
+                if crush_risk == 'extreme':
+                    penalty += 6.0
+                elif crush_risk == 'high':
+                    penalty += 4.0
+                elif crush_risk == 'medium':
+                    penalty += 2.5
+                elif crush_risk == 'moderate':
+                    penalty += 1.0
+            else:
+                if crush_risk == 'extreme':
+                    penalty -= 1.0
+                elif crush_risk == 'high':
+                    penalty -= 0.5
+
+        return round(max(0.0, penalty), 2)
 
     def _apply_priority_a3_context(
         self,
@@ -1376,6 +1570,7 @@ class OptimalStrikeCalculator:
         earnings_date: Optional[str],
         valuation_date: Optional[str],
         underlying_type: str,
+        surface: Optional[VolatilitySurface] = None,
     ) -> None:
         analysis.moneyness_bucket = self._classify_moneyness_bucket(analysis, current_price)
         analysis.delta_band_fit, analysis.delta_band_fit_score = self._evaluate_delta_band_fit(
@@ -1389,6 +1584,13 @@ class OptimalStrikeCalculator:
             days_to_expiration,
         )
         analysis.skew_context = self._classify_skew_context(analysis, strategy_type)
+        self._apply_surface_context(
+            analysis,
+            surface=surface,
+            current_price=current_price,
+            days_to_expiration=days_to_expiration,
+            strategy_type=strategy_type,
+        )
         analysis.event_risk_penalty = self._calculate_event_risk_penalty(
             analysis,
             strategy_type,
@@ -1744,7 +1946,52 @@ class OptimalStrikeCalculator:
             else:
                 skew_score = max(10.0, 25.0 + skew * 1.5)
 
-        score = iv_rank_score + skew_score
+        surface_adjustment = 0.0
+        surface_dislocation = analysis.surface_dislocation_percent_points
+        if surface_dislocation is not None:
+            if strategy_type in ['long_call', 'long_put']:
+                if surface_dislocation <= -4.0:
+                    surface_adjustment = 12.0
+                elif surface_dislocation <= -1.5:
+                    surface_adjustment = 6.0
+                elif surface_dislocation >= 4.0:
+                    surface_adjustment = -12.0
+                elif surface_dislocation >= 1.5:
+                    surface_adjustment = -6.0
+            else:
+                if surface_dislocation >= 4.0:
+                    surface_adjustment = 12.0
+                elif surface_dislocation >= 1.5:
+                    surface_adjustment = 6.0
+                elif surface_dislocation <= -4.0:
+                    surface_adjustment = -12.0
+                elif surface_dislocation <= -1.5:
+                    surface_adjustment = -6.0
+
+        event_adjustment = 0.0
+        event_context = analysis.event_volatility_context or {}
+        if event_context.get('passes_through_event'):
+            crush_risk = str(event_context.get('vol_crush_risk') or '')
+            if strategy_type in ['long_call', 'long_put']:
+                if crush_risk == 'extreme':
+                    event_adjustment = -14.0
+                elif crush_risk == 'high':
+                    event_adjustment = -10.0
+                elif crush_risk == 'medium':
+                    event_adjustment = -6.0
+                elif crush_risk == 'moderate':
+                    event_adjustment = -3.0
+            else:
+                if crush_risk == 'extreme':
+                    event_adjustment = 10.0
+                elif crush_risk == 'high':
+                    event_adjustment = 7.0
+                elif crush_risk == 'medium':
+                    event_adjustment = 4.0
+                elif crush_risk == 'moderate':
+                    event_adjustment = 2.0
+
+        score = iv_rank_score + skew_score + surface_adjustment + event_adjustment
         return min(100.0, max(0.0, score))
 
     def _calculate_risk_reward_score(
@@ -1815,6 +2062,7 @@ class OptimalStrikeCalculator:
             'Win probability uses option delta as a proxy, not a calibrated forecast.',
             'Safety probability is derived from 1 - abs(delta) and should be treated as a rough screen only.',
             'Expected return assumes one target-price path and is intended for ranking, not trade sizing.',
+            'Event risk penalty uses earnings-date proximity and expected pre/post-event volatility compression.',
         ]
 
     def _delta_probability_proxy(self, analysis: StrikeAnalysis, strategy_type: str) -> float:

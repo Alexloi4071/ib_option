@@ -85,3 +85,56 @@ def test_module27_enriches_expiry_choice_with_volatility_context():
     assert recommendation['term_structure_context']['label'] == 'cheap_vs_curve'
     assert recommendation['expiry_choice_context']['preferred_holding_window'] == '30-60 trading days'
     assert any('IV/HV 0.96' in reason for reason in recommendation['reasons'])
+
+
+def test_module27_event_volatility_context_penalizes_expiry_that_crosses_earnings():
+    analyzer = MultiExpiryAnalyzer()
+
+    result = analyzer.analyze_expirations(
+        ticker='AAPL',
+        current_price=200.0,
+        expiration_data=[
+            {
+                'expiration': '2026-05-12',
+                'days': 2,
+                'trading_days': 2,
+                'calendar_days': 3,
+                'atm_call': {
+                    'strike': 200.0,
+                    'lastPrice': 4.1,
+                    'impliedVolatility': 0.48,
+                    'delta': 0.51,
+                    'theta': -0.35,
+                },
+            },
+            {
+                'expiration': '2026-05-23',
+                'days': 10,
+                'trading_days': 10,
+                'calendar_days': 14,
+                'atm_call': {
+                    'strike': 200.0,
+                    'lastPrice': 7.2,
+                    'impliedVolatility': 0.34,
+                    'delta': 0.52,
+                    'theta': -0.15,
+                },
+            },
+        ],
+        strategy_type='long_call',
+        volatility_context={
+            'historical_volatility': 0.27,
+            'earnings_date': '2026-05-12',
+            'valuation_date': '2026-05-09',
+            'underlying_type': 'equity',
+        },
+    )
+
+    by_expiration = {item['expiration']: item for item in result['comparison_table']}
+    event_expiry = by_expiration['2026-05-12']
+    post_event_expiry = by_expiration['2026-05-23']
+
+    assert event_expiry['event_volatility_context']['passes_through_event'] is True
+    assert event_expiry['event_volatility_score_adjustment'] < 0
+    assert post_event_expiry['event_volatility_context']['passes_through_event'] is True
+    assert result['recommendation']['event_volatility_context']['passes_through_event'] is True

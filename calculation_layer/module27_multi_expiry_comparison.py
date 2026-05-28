@@ -10,6 +10,8 @@ import statistics
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
+from calculation_layer.event_volatility_context import build_event_volatility_context
+
 logger = logging.getLogger(__name__)
 
 
@@ -251,6 +253,9 @@ class MultiExpiryAnalyzer:
         volatility_context: Optional[Dict[str, Any]],
     ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         normalized_context = self._normalize_volatility_context(volatility_context)
+        earnings_date = (volatility_context or {}).get("earnings_date")
+        valuation_date = (volatility_context or {}).get("valuation_date")
+        underlying_type = str((volatility_context or {}).get("underlying_type") or "equity")
         iv_points = [
             self._coerce_optional_float(item.get("iv"))
             for item in comparison_table
@@ -305,7 +310,37 @@ class MultiExpiryAnalyzer:
                     curve_note,
                 ) = self._classify_term_structure_edge(curve_gap, strategy_type)
 
-            final_score = self._clamp_score(base_score + variance_adjustment + curve_adjustment)
+            event_context = build_event_volatility_context(
+                earnings_date=earnings_date,
+                valuation_date=valuation_date,
+                days_to_expiration=row.get("calendar_days", row.get("days")),
+                current_iv=row_iv,
+                atm_iv_percent=row_iv,
+                underlying_type=underlying_type,
+            )
+            event_adjustment = 0
+            if event_context.get("passes_through_event"):
+                crush_risk = str(event_context.get("vol_crush_risk") or "")
+                if strategy_type.startswith("long"):
+                    if crush_risk == "extreme":
+                        event_adjustment = -12
+                    elif crush_risk == "high":
+                        event_adjustment = -8
+                    elif crush_risk == "medium":
+                        event_adjustment = -5
+                    elif crush_risk == "moderate":
+                        event_adjustment = -2
+                else:
+                    if crush_risk == "extreme":
+                        event_adjustment = 8
+                    elif crush_risk == "high":
+                        event_adjustment = 5
+                    elif crush_risk == "medium":
+                        event_adjustment = 3
+                    elif crush_risk == "moderate":
+                        event_adjustment = 1
+
+            final_score = self._clamp_score(base_score + variance_adjustment + curve_adjustment + event_adjustment)
             row["base_score"] = round(base_score, 2)
             row["score"] = final_score
             row["grade"] = self._grade_from_score(final_score)
@@ -322,10 +357,13 @@ class MultiExpiryAnalyzer:
             row["term_structure_label"] = curve_label
             row["term_structure_note"] = curve_note
             row["term_structure_score_adjustment"] = curve_adjustment
+            row["event_volatility_context"] = event_context
+            row["event_volatility_score_adjustment"] = event_adjustment
             row["score_components"] = {
                 "base_score": round(base_score, 2),
                 "variance_premium_adjustment": variance_adjustment,
                 "term_structure_adjustment": curve_adjustment,
+                "event_volatility_adjustment": event_adjustment,
                 "final_score": final_score,
             }
             enriched_table.append(row)
@@ -348,6 +386,7 @@ class MultiExpiryAnalyzer:
             "curve_regime": curve_regime,
             "curve_note": self._build_curve_note(curve_regime, slope_percent_points),
             "available_iv_points": len(iv_points),
+            "earnings_date": earnings_date,
         }
 
         return enriched_table, curve_context
@@ -492,6 +531,8 @@ class MultiExpiryAnalyzer:
                         "term_structure_label",
                         "term_structure_note",
                         "term_structure_score_adjustment",
+                        "event_volatility_context",
+                        "event_volatility_score_adjustment",
                         "score_components",
                     ):
                         detail[key] = match.get(key)
@@ -818,6 +859,7 @@ class MultiExpiryAnalyzer:
                 "curve_regime": curve_regime,
                 "curve_note": curve_regime_note,
             },
+            "event_volatility_context": best.get("event_volatility_context") or {},
             "expiry_choice_context": {
                 "preferred_holding_window": (
                     "30-60 trading days"

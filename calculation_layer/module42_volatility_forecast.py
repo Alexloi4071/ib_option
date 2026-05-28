@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime
 from statistics import mean, median
 from typing import Any, Dict, Iterable, List, Optional
+
+from calculation_layer.event_volatility_context import build_event_volatility_context
 
 
 def _coerce_float(value: Any) -> Optional[float]:
@@ -63,8 +64,13 @@ class VolatilityForecastEnsemble:
         current_iv: Optional[float] = None,
         module18: Optional[Dict[str, Any]] = None,
         volatility_surface: Optional[Dict[str, Any]] = None,
+        surface_context: Optional[Dict[str, Any]] = None,
         module27: Optional[Dict[str, Any]] = None,
         current_price: Optional[float] = None,
+        earnings_date: Optional[str] = None,
+        valuation_date: Optional[str] = None,
+        underlying_type: str = "equity",
+        event_volatility: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         module18 = module18 or {}
         estimators = module18.get("realized_volatility_estimators") or module18.get("hv_results") or {}
@@ -102,6 +108,14 @@ class VolatilityForecastEnsemble:
         if smile_anchor is not None and smile_anchor > 1:
             smile_anchor /= 100.0
 
+        surface_summary = surface_context or {}
+        surface_anchor = _coerce_float(
+            surface_summary.get("atm_surface_iv", surface_summary.get("atm_surface_iv_percent"))
+        )
+        if surface_anchor is not None and surface_anchor > 1:
+            surface_anchor /= 100.0
+        surface_fit_mode = str(surface_summary.get("fit_mode") or "unavailable").lower()
+
         module27_context = module27 or {}
         expiry_recommendation = {}
         if isinstance(module27_context.get("strategy_results"), dict):
@@ -126,22 +140,51 @@ class VolatilityForecastEnsemble:
         elif curve_regime == "upward_sloping":
             expiry_bias -= 0.005
 
+        if surface_anchor is not None and iv_decimal is not None:
+            surface_gap = iv_decimal - surface_anchor
+            if surface_gap >= 0.04:
+                expiry_bias -= 0.006
+            elif surface_gap <= -0.04:
+                expiry_bias += 0.006
+        else:
+            surface_gap = None
+
+        event_module = event_volatility or {}
+        event_context = event_module.get("event_context") if isinstance(event_module, dict) else None
+        if not isinstance(event_context, dict) or not event_context:
+            event_context = build_event_volatility_context(
+                earnings_date=earnings_date,
+                valuation_date=valuation_date,
+                days_to_expiration=self.forecast_horizon_days,
+                current_iv=iv_decimal,
+                atm_iv_percent=smile_context.get("atm_iv_percent"),
+                underlying_type=underlying_type,
+            )
+        if event_context.get("passes_through_event"):
+            expiry_bias += float(event_context.get("expected_crush_bias") or 0.0)
+
         horizon_weight = max(0.2, min(0.6, self.forecast_horizon_days / 90.0))
         components = {
             "realized_anchor": round(realized_anchor, 6) if realized_anchor is not None else None,
             "current_iv": round(iv_decimal, 6) if iv_decimal is not None else None,
             "smile_anchor": round(smile_anchor, 6) if smile_anchor is not None else None,
+            "surface_anchor": round(surface_anchor, 6) if surface_anchor is not None else None,
+            "surface_fit_mode": surface_fit_mode,
+            "surface_gap": round(surface_gap, 6) if surface_gap is not None else None,
             "variance_ratio": round(variance_ratio, 4) if variance_ratio is not None else None,
             "curve_regime": curve_regime,
             "expiry_bias": round(expiry_bias, 6),
             "expiration_context": expiry_recommendation or None,
+            "event_volatility_context": event_context,
+            "event_vol_crush_module": event_module if event_module else None,
         }
 
         candidate = _weighted_average(
             [
-                (0.45, realized_anchor),
-                (0.35, iv_decimal),
+                (0.35, realized_anchor),
+                (0.25, iv_decimal),
                 (0.20, smile_anchor),
+                (0.20, surface_anchor),
             ]
         )
         if candidate is None:
@@ -176,4 +219,3 @@ class VolatilityForecastEnsemble:
             components=components,
         )
         return result.to_dict()
-

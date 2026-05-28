@@ -1,0 +1,73 @@
+from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
+
+
+def test_module42_uses_surface_anchor_in_components():
+    engine = VolatilityForecastEnsemble(forecast_horizon_days=30)
+
+    result = engine.forecast(
+        current_iv=0.30,
+        module18={
+            'historical_volatility': 0.22,
+            'iv_hv_comparison': {'iv_hv_ratio': 1.18},
+        },
+        volatility_surface={
+            'curve_regime': 'flat',
+            'atm_iv_percent': 29.0,
+        },
+        surface_context={
+            'atm_surface_iv': 0.26,
+            'fit_mode': 'surface',
+        },
+        module27={},
+        current_price=100.0,
+    )
+
+    components = result['components']
+    assert components['surface_anchor'] == 0.26
+    assert components['surface_fit_mode'] == 'surface'
+    assert components['surface_gap'] == 0.04
+
+
+def test_module42_surface_discount_adds_positive_bias_vs_rich_surface():
+    engine = VolatilityForecastEnsemble(forecast_horizon_days=30)
+
+    rich_surface = engine.forecast(
+        current_iv=0.30,
+        module18={'historical_volatility': 0.22},
+        volatility_surface={'curve_regime': 'flat', 'atm_iv_percent': 29.0},
+        surface_context={'atm_surface_iv': 0.24, 'fit_mode': 'surface'},
+        module27={},
+        current_price=100.0,
+    )
+    cheap_surface = engine.forecast(
+        current_iv=0.24,
+        module18={'historical_volatility': 0.22},
+        volatility_surface={'curve_regime': 'flat', 'atm_iv_percent': 25.0},
+        surface_context={'atm_surface_iv': 0.30, 'fit_mode': 'surface'},
+        module27={},
+        current_price=100.0,
+    )
+
+    assert rich_surface['components']['expiry_bias'] < 0
+    assert cheap_surface['components']['expiry_bias'] > 0
+
+
+def test_module42_event_volatility_adds_negative_bias_for_pre_earnings_window():
+    engine = VolatilityForecastEnsemble(forecast_horizon_days=7)
+
+    result = engine.forecast(
+        current_iv=0.42,
+        module18={'historical_volatility': 0.25},
+        volatility_surface={'curve_regime': 'flat', 'atm_iv_percent': 42.0},
+        surface_context={'atm_surface_iv': 0.40, 'fit_mode': 'surface'},
+        module27={},
+        current_price=100.0,
+        earnings_date='2026-05-12',
+        valuation_date='2026-05-09',
+        underlying_type='equity',
+    )
+
+    event_context = result['components']['event_volatility_context']
+    assert event_context['passes_through_event'] is True
+    assert event_context['vol_crush_risk'] == 'high'
+    assert result['components']['expiry_bias'] < 0

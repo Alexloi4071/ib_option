@@ -162,6 +162,9 @@ def test_module22_priority_a3_outputs_structure_fit_fields():
     assert deep_otm_call['delta_band_fit_score'] < atm_call['delta_band_fit_score']
     assert deep_otm_call['expected_move_fit_score'] < atm_call['expected_move_fit_score']
     assert deep_otm_call['skew_context'] == 'favorable_discount_vs_atm'
+    assert atm_call['surface_context'] in {'surface_fair', 'surface_rich_mild', 'surface_discount_mild'}
+    assert 'surface_fair_iv_percent' in atm_call
+    assert 'surface_dislocation_percent_points' in atm_call
 
 
 def test_module22_priority_a3_event_penalty_reduces_short_call_score():
@@ -203,6 +206,46 @@ def test_module22_priority_a3_event_penalty_reduces_short_call_score():
     assert event_by_strike[110.0]['composite_score'] < base_by_strike[110.0]['composite_score']
 
 
+def test_module22_event_vol_crush_penalizes_pre_earnings_long_call_iv_score():
+    calc = OptimalStrikeCalculator()
+    option_chain = _build_priority_a3_option_chain()
+
+    base_result = calc.analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=option_chain,
+        strategy_type='long_call',
+        days_to_expiration=5,
+        iv_rank=52.0,
+        risk_free_rate=0.04,
+        dividend_yield=0.0,
+        option_style='american',
+        underlying_type='equity',
+        valuation_date='2026-05-09',
+    )
+    event_result = calc.analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=option_chain,
+        strategy_type='long_call',
+        days_to_expiration=5,
+        iv_rank=52.0,
+        risk_free_rate=0.04,
+        dividend_yield=0.0,
+        option_style='american',
+        underlying_type='equity',
+        valuation_date='2026-05-09',
+        earnings_date='2026-05-12',
+    )
+
+    base_by_strike = {item['strike']: item for item in base_result['analyzed_strikes']}
+    event_by_strike = {item['strike']: item for item in event_result['analyzed_strikes']}
+
+    assert event_by_strike[100.0]['event_volatility_context']['passes_through_event'] is True
+    assert event_by_strike[100.0]['event_volatility_context']['vol_crush_risk'] == 'high'
+    assert event_by_strike[100.0]['iv_score'] < base_by_strike[100.0]['iv_score']
+
+
 def test_module22_priority_a3_report_formatter_displays_new_structure_fields(tmp_path):
     generator = ReportGenerator(output_dir=str(tmp_path))
 
@@ -233,6 +276,7 @@ def test_module22_priority_a3_report_formatter_displays_new_structure_fields(tmp
                         'delta_band_fit': 'ideal_band',
                         'expected_move_fit': 'within_expected_move',
                         'skew_context': 'near_atm_fair',
+                        'surface_context': 'surface_discount_mild',
                         'assignment_penalty': 0.0,
                         'event_risk_penalty': 2.4,
                         'reason': 'Delta band fit 佳、打和價在預期波幅內',
@@ -245,7 +289,7 @@ def test_module22_priority_a3_report_formatter_displays_new_structure_fields(tmp
         }
     )
 
-    assert 'Structure fit: moneyness=atm, delta_band=ideal_band, expected_move=within_expected_move, skew=near_atm_fair' in text
+    assert 'Structure fit: moneyness=atm, delta_band=ideal_band, expected_move=within_expected_move, skew=near_atm_fair, surface=surface_discount_mild' in text
     assert 'Ranking penalties: assignment=0.0, event=2.4' in text
 
 
@@ -342,6 +386,8 @@ def test_module22_report_formatter_displays_expected_value_overlay_and_vol_forec
                 'components': {
                     'curve_regime': 'upward_sloping',
                     'variance_ratio': 1.12,
+                    'surface_anchor': 0.23,
+                    'surface_gap': 0.01,
                 },
             },
             'long_call': {
@@ -354,6 +400,17 @@ def test_module22_report_formatter_displays_expected_value_overlay_and_vol_forec
                         'expected_return_ratio': 0.3143,
                         'probability_of_profit': 0.5821,
                         'expected_value_model': 'ensemble_expected_value',
+                        'expected_value_model_version': 'regime_conditioned_v2',
+                        'payoff_p05_per_contract': -265.0,
+                        'payoff_p95_per_contract': 690.0,
+                        'event_volatility_adjustment_per_contract': -12.0,
+                        'surface_dislocation_adjustment_per_contract': 18.0,
+                        'variance_premium_adjustment_per_contract': 7.0,
+                        'expected_value_regime_context': {
+                            'volatility_regime': 'balanced_iv',
+                            'surface_regime': 'cheap_to_surface',
+                            'event_regime': 'moderate',
+                        },
                     }
                 ],
             },
@@ -366,8 +423,49 @@ def test_module22_report_formatter_displays_expected_value_overlay_and_vol_forec
     assert 'Volatility forecast overlay:' in text
     assert 'Module 42 forecast: 24.00% over 30d (confidence=Medium)' in text
     assert 'Context: curve=upward_sloping, iv/hv=1.12' in text
+    assert 'Surface anchor: 23.00%' in text
+    assert 'Surface gap: 1.00%' in text
     assert 'Expected value overlay:' in text
     assert 'Long Call: score=63.5/100, EV/contract=$132.00, return=31.43%, POP=58.21%, model=ensemble_expected_value' in text
+    assert 'Regime: version=regime_conditioned_v2, vol_regime=balanced_iv, surface=cheap_to_surface, event=moderate' in text
+    assert 'Tail range: p05=$-265.00, p95=$690.00' in text
+    assert 'EV overlays: event=$-12.00, surface=$18.00, variance=$7.00' in text
+
+
+def test_module22_surface_overlay_rewards_surface_discounted_long_calls():
+    calc = OptimalStrikeCalculator()
+    option_chain = _build_priority_a3_option_chain()
+
+    option_chain['calls'] = [
+        dict(item) for item in option_chain['calls']
+    ]
+    for item in option_chain['calls']:
+        if item['strike'] == 120.0:
+            item['impliedVolatility'] = 0.10
+        elif item['strike'] == 90.0:
+            item['impliedVolatility'] = 0.31
+
+    result = calc.analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=option_chain,
+        strategy_type='long_call',
+        days_to_expiration=30,
+        iv_rank=24.0,
+        risk_free_rate=0.04,
+        dividend_yield=0.0,
+        option_style='american',
+        underlying_type='equity',
+        valuation_date='2026-04-18',
+    )
+
+    by_strike = {item['strike']: item for item in result['analyzed_strikes']}
+    discounted = by_strike[120.0]
+    atm_call = by_strike[100.0]
+
+    assert discounted['surface_context'] == 'surface_discount_strong'
+    assert discounted['surface_dislocation_percent_points'] < 0
+    assert discounted['iv_score'] > atm_call['iv_score']
 
 
 def test_report_generator_formats_module42_volatility_forecast(tmp_path):
@@ -385,9 +483,18 @@ def test_report_generator_formats_module42_volatility_forecast(tmp_path):
                 'realized_anchor': 0.24,
                 'current_iv': 0.31,
                 'smile_anchor': 0.29,
+                'surface_anchor': 0.27,
+                'surface_fit_mode': 'surface',
+                'surface_gap': 0.04,
                 'variance_ratio': 1.18,
                 'curve_regime': 'inverted',
                 'expiry_bias': 0.005,
+                'event_volatility_context': {
+                    'passes_through_event': True,
+                    'event_type': 'earnings',
+                    'days_to_event': 3,
+                    'vol_crush_risk': 'high',
+                },
                 'expiration_context': {
                     'best_expiration': '2026-07-17',
                     'reason': 'front expiry retains higher premium',
@@ -401,6 +508,10 @@ def test_report_generator_formats_module42_volatility_forecast(tmp_path):
     assert 'Annualized volatility: 0.2875' in text
     assert 'Realized anchor: 24.00%' in text
     assert 'Current IV: 31.00%' in text
+    assert 'Surface anchor: 27.00%' in text
+    assert 'Surface fit mode: surface' in text
+    assert 'Surface gap: 4.00%' in text
+    assert 'Event volatility: earnings in 3 days, crush risk=high' in text
     assert 'Best expiration: 2026-07-17' in text
 
 

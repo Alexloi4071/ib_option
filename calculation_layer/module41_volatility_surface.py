@@ -20,6 +20,11 @@ class VolatilitySurface:
         self.surface_data = None
         self._spline = None
         self._is_fitted = False
+        self.fit_mode = "unfitted"
+        self._smile_interp = None
+        self._single_dte = None
+        self._unique_dtes = np.array([])
+        self._unique_moneyness = np.array([])
         
     def fit_surface(self, option_chain_df: pd.DataFrame, current_stock_price: float):
         """
@@ -43,6 +48,13 @@ class VolatilitySurface:
                 
             # Use Moneyness (K / S) instead of absolute strike for better interpolation
             valid_df['moneyness'] = valid_df['strike'] / current_stock_price
+            valid_df = (
+                valid_df
+                .groupby(['moneyness', 'dte'], as_index=False)['implied_volatility']
+                .median()
+                .sort_values(['dte', 'moneyness'])
+                .reset_index(drop=True)
+            )
             
             # Store data
             self.surface_data = valid_df
@@ -52,14 +64,51 @@ class VolatilitySurface:
             self._x_moneyness = valid_df['moneyness'].values
             self._y_dte = valid_df['dte'].values
             self._z_iv = valid_df['implied_volatility'].values
+            self._unique_dtes = np.sort(valid_df['dte'].unique())
+            self._unique_moneyness = np.sort(valid_df['moneyness'].unique())
+
+            self._smile_interp = None
+            self._single_dte = None
+            if len(self._unique_dtes) == 1 and len(self._unique_moneyness) >= 2:
+                smile_df = (
+                    valid_df
+                    .groupby('moneyness', as_index=False)['implied_volatility']
+                    .median()
+                    .sort_values('moneyness')
+                )
+                self._single_dte = float(self._unique_dtes[0])
+                self._smile_interp = interp1d(
+                    smile_df['moneyness'].values,
+                    smile_df['implied_volatility'].values,
+                    kind='linear',
+                    bounds_error=False,
+                    fill_value=(
+                        float(smile_df['implied_volatility'].iloc[0]),
+                        float(smile_df['implied_volatility'].iloc[-1]),
+                    ),
+                    assume_sorted=True,
+                )
+                self.fit_mode = 'smile_fallback'
+            elif len(self._unique_dtes) >= 2:
+                self.fit_mode = 'surface'
+            else:
+                logger.warning("Volatility Surface requires at least 2 unique moneyness points.")
+                self.fit_mode = 'unavailable'
+                return False
             
             self._is_fitted = True
-            logger.info(f"Volatility Surface fitted with {len(valid_df)} data points.")
+            logger.info(
+                "Volatility Surface fitted with %s data points (mode=%s, dtes=%s).",
+                len(valid_df),
+                self.fit_mode,
+                len(self._unique_dtes),
+            )
             return True
             
         except Exception as e:
             logger.error(f"Failed to fit Volatility Surface: {e}")
             self._is_fitted = False
+            self.fit_mode = 'unavailable'
             return False
 
     def get_iv(self, strike: float, time_to_expiration_days: float, current_stock_price: float) -> float:
@@ -81,6 +130,9 @@ class VolatilitySurface:
             
         try:
             target_moneyness = strike / current_stock_price
+
+            if self.fit_mode == 'smile_fallback' and self._smile_interp is not None:
+                return float(self._smile_interp(target_moneyness))
             
             # griddata expects points as (N, 2) array and xi as (1, 2)
             points = np.column_stack((self._x_moneyness, self._y_dte))
@@ -131,3 +183,29 @@ class VolatilitySurface:
             'moneyness': moneyness_points,
             'implied_volatility': ivs
         })
+
+    def describe(self, current_stock_price: Optional[float] = None, dte: Optional[float] = None) -> Dict[str, Optional[float]]:
+        """Return a lightweight serializable summary for downstream modules and reports."""
+        summary: Dict[str, Optional[float]] = {
+            'status': 'available' if self._is_fitted else 'unavailable',
+            'fit_mode': self.fit_mode,
+            'data_points': int(len(self.surface_data)) if self.surface_data is not None else 0,
+            'unique_dtes': int(len(self._unique_dtes)),
+            'unique_moneyness_points': int(len(self._unique_moneyness)),
+        }
+        if self.surface_data is not None and not self.surface_data.empty:
+            summary['min_dte'] = float(self.surface_data['dte'].min())
+            summary['max_dte'] = float(self.surface_data['dte'].max())
+        if (
+            self._is_fitted
+            and current_stock_price is not None
+            and current_stock_price > 0
+            and dte is not None
+            and dte > 0
+        ):
+            try:
+                summary['atm_surface_iv'] = float(self.get_iv(current_stock_price, dte, current_stock_price))
+                summary['atm_surface_iv_percent'] = round(summary['atm_surface_iv'] * 100.0, 2)
+            except Exception as exc:
+                logger.debug("Failed to describe ATM surface IV: %s", exc)
+        return summary
