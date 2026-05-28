@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from data_layer.ibkr_client import IBKRClient
+from data_layer.ibkr_client import IBKRClient, MARKET_DATA_TYPE_DELAYED
 
 
 class _FakeIB:
@@ -94,3 +94,37 @@ def test_get_option_greeks_exposes_pv_dividend():
     assert result is not None
     assert result['pvDividend'] == pytest.approx(0.5208445310253463)
     assert result['impliedVol'] == pytest.approx(38.51941740663478)
+
+
+def test_option_snapshot_includes_ibkr_market_data_quality_metadata():
+    ticker_data = SimpleNamespace(
+        bid=31.65,
+        ask=32.15,
+        last=31.9,
+        markPrice=31.95,
+        volume=42,
+        callOpenInterest=120,
+        putOpenInterest=None,
+        openInterest=None,
+        modelGreeks=SimpleNamespace(
+            impliedVol=0.3851941740663478,
+            delta=0.4494917383652419,
+            gamma=0.003822889471179788,
+            theta=-0.31607724239497514,
+            vega=1.059273000377189,
+            rho=None,
+            pvDividend=0.5208445310253463,
+        ),
+    )
+    client = _build_client(ticker_data)
+    client._current_market_data_type = MARKET_DATA_TYPE_DELAYED
+    client.is_rth = lambda: False
+    contract = SimpleNamespace(strike=640, right='C')
+
+    client.ib.ticker = lambda requested_contract: ticker_data
+
+    result = client._convert_ticker_to_option_snapshot(contract, 'META', '20260618')
+
+    assert result['market_data_type'] == MARKET_DATA_TYPE_DELAYED
+    assert result['outside_rth'] is True
+    assert 'IBKR market data is delayed' in result['warnings']

@@ -173,3 +173,69 @@ def test_summary_treats_supplemental_option_chain_fallback_as_limited_when_prima
     assert summary['data_quality_status'] == 'limited'
     assert not any('Option chain required fallback sources' in reason for reason in summary['data_quality_reasons'])
     assert any('primary requested expiration remained on IBKR' in reason for reason in summary['data_quality_reasons'])
+
+
+def test_summary_blocks_trade_when_ibkr_option_quotes_are_delayed(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    generator._get_direction_judgment = lambda calculation_results: (
+        'Bullish',
+        'High',
+        'directional alignment is strong',
+    )
+    generator._get_iv_environment = lambda calculation_results: (
+        'LOW',
+        'long premium is acceptable',
+    )
+    generator._get_recommended_strike = lambda strategy, calculation_results: {
+        'strike': 210.0,
+        'score': 88.0,
+        'reason': 'best liquidity',
+    }
+    generator._get_risk_analysis = lambda strategy, calculation_results, raw_data: None
+    generator.consistency_checker.check_consistency = lambda calculation_results: SimpleNamespace(
+        conflicts=[],
+        consolidated_direction='Bullish',
+        confidence='High',
+        adopted_modules=[],
+        adoption_reason='ok',
+    )
+
+    raw_data = {
+        'current_price': 210.0,
+        'implied_volatility': 25.0,
+        'days_to_expiration': 30,
+        'option_chain_source': 'ibkr_snapshot',
+    }
+    calculation_results = {
+        'execution_quality_context': {
+            'status': 'blocked',
+            'option_data_status': 'delayed',
+            'ibkr_market_data_type': 3,
+            'blockers': ['IBKR option quotes are delayed/frozen, not suitable for live execution'],
+        },
+        'strategy_recommendations': [
+            {
+                'strategy_name': 'Long Call',
+                'confidence': 'High',
+                'reasoning': ['directional setup confirmed'],
+            }
+        ],
+        'module20_fundamental_health': {
+            'health_score': 80,
+        },
+        'module21_momentum_filter': {
+            'momentum_score': 0.8,
+        },
+    }
+    api_status = {
+        'health_score': {'score': 95.0},
+        'fallback_used': {},
+        'ibkr_enabled': True,
+        'ibkr_connected': True,
+    }
+
+    summary = generator._build_report_summary(raw_data, calculation_results, api_status=api_status)
+
+    assert summary['data_quality_status'] == 'critical'
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert 'IBKR option data quality is delayed' in summary['trade_reason']

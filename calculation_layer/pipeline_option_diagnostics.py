@@ -33,6 +33,7 @@ class OptionPipelineDiagnostics:
         session_type: str = 'primary',
         nearby_count: int = 5,
     ) -> Dict[str, Any]:
+        option_chain = option_chain or {}
         normalized = self.normalize_option_chain(option_chain)
         calls = normalized['calls']
         puts = normalized['puts']
@@ -85,8 +86,19 @@ class OptionPipelineDiagnostics:
             status = 'usable'
 
         reasons: List[str] = []
+        ibkr_market_data = self._extract_ibkr_market_data_context(option_chain, normalized)
         if session_type in ('overnight', 'premarket'):
             reasons.append(f'Non-primary session detected: {session_type}')
+        if ibkr_market_data['market_data_type'] in (3, 4):
+            reasons.append(
+                f"IBKR option quotes are delayed/frozen (market_data_type={ibkr_market_data['market_data_type']})"
+            )
+        if ibkr_market_data['bad_quote_rate_pct'] >= 20.0:
+            reasons.append(f"IBKR bad quote rate is {ibkr_market_data['bad_quote_rate_pct']:.1f}%")
+        if ibkr_market_data['wide_spread_rate_pct'] >= 20.0:
+            reasons.append(f"Wide bid/ask spread rate is {ibkr_market_data['wide_spread_rate_pct']:.1f}%")
+        if ibkr_market_data['mark_only_rate_pct'] >= 50.0:
+            reasons.append(f"Mark-only quote rate is {ibkr_market_data['mark_only_rate_pct']:.1f}%")
         if market_avg < 50.0:
             reasons.append(f'Market price coverage is only {market_avg:.1f}%')
         if bid_ask_avg < 25.0:
@@ -114,6 +126,7 @@ class OptionPipelineDiagnostics:
                 'quote_only_diagnostic_ready': execution_mode in ('quote_only', 'frozen_provisional', 'live_ready'),
                 'ranking_ready': execution_mode in ('frozen_provisional', 'live_ready'),
             },
+            'ibkr_market_data': ibkr_market_data,
             'reasons': reasons,
             'calls': call_side,
             'puts': put_side,
@@ -273,6 +286,10 @@ class OptionPipelineDiagnostics:
                     'volume': self._safe_int(row.get('volume')),
                     'open_interest': self._safe_int(row.get('openInterest', row.get('open_interest'))),
                     'implied_volatility': self._safe_float(row.get('impliedVolatility', row.get('implied_volatility'))),
+                    'data_quality': row.get('data_quality'),
+                    'market_data_type': self._safe_int(row.get('market_data_type')),
+                    'outside_rth': row.get('outside_rth'),
+                    'warnings': row.get('warnings') or [],
                 }
             )
 
@@ -535,6 +552,68 @@ class OptionPipelineDiagnostics:
             if value is not None and value > 0:
                 return value
         return None
+
+    def _extract_ibkr_market_data_context(
+        self,
+        option_chain: Dict[str, Any],
+        normalized: Dict[str, List[Dict[str, Any]]],
+    ) -> Dict[str, Any]:
+        chain_quality = option_chain.get('option_chain_quality') or option_chain.get('ibkr_market_data_quality') or {}
+        rows = list(normalized.get('calls') or []) + list(normalized.get('puts') or [])
+        total = len(rows)
+
+        market_data_type = self._safe_int(
+            chain_quality.get('market_data_type')
+            or option_chain.get('market_data_type')
+            or next((row.get('market_data_type') for row in rows if row.get('market_data_type') is not None), None)
+        )
+
+        bad_quotes = 0
+        wide_spreads = 0
+        mark_only = 0
+        two_sided = 0
+        warnings: List[str] = []
+        for row in rows:
+            row_quality = str(row.get('data_quality') or '').lower()
+            row_warnings = row.get('warnings') or []
+            if isinstance(row_warnings, list):
+                warnings.extend(str(item) for item in row_warnings if item)
+
+            bid = row.get('bid') or 0.0
+            ask = row.get('ask') or 0.0
+            mark_price = row.get('mark_price') or 0.0
+            mid = self._compute_mid_price(row.get('bid'), row.get('ask'))
+            if bid > 0 and ask > 0:
+                two_sided += 1
+                spread_pct = ((ask - bid) / mid * 100.0) if mid and mid > 0 else None
+                if spread_pct is not None and spread_pct > 20.0:
+                    wide_spreads += 1
+            elif mark_price > 0:
+                mark_only += 1
+
+            if row_quality in {'delayed', 'frozen', 'low_liquidity', 'bad_quote', 'invalid'}:
+                bad_quotes += 1
+            elif bid > 0 and ask > 0 and ask < bid:
+                bad_quotes += 1
+
+        if chain_quality.get('warnings'):
+            warnings.extend(str(item) for item in chain_quality.get('warnings') or [] if item)
+
+        return {
+            'source': option_chain.get('data_source'),
+            'market_data_type': market_data_type,
+            'is_delayed': market_data_type in (3, 4) or bool(chain_quality.get('is_delayed')),
+            'is_frozen': market_data_type in (2, 4) or bool(chain_quality.get('is_frozen')),
+            'total_contracts': total,
+            'two_sided_quote_count': two_sided,
+            'mark_only_count': mark_only,
+            'bad_quote_count': bad_quotes,
+            'wide_spread_count': wide_spreads,
+            'mark_only_rate_pct': round((mark_only / total) * 100.0, 2) if total else 0.0,
+            'bad_quote_rate_pct': round((bad_quotes / total) * 100.0, 2) if total else 0.0,
+            'wide_spread_rate_pct': round((wide_spreads / total) * 100.0, 2) if total else 0.0,
+            'warnings': warnings[:8],
+        }
 
     @staticmethod
     def _safe_float(value: Any) -> Optional[float]:

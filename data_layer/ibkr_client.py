@@ -2250,6 +2250,15 @@ class IBKRClient:
                 normalized_iv = raw_iv * 100 if 0 < raw_iv < 1.0 else raw_iv
         
         # 構建統一 schema
+        warnings = []
+        if self._current_market_data_type in (MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_DELAYED_FROZEN):
+            warnings.append('IBKR market data is delayed')
+        if self._current_market_data_type in (MARKET_DATA_TYPE_FROZEN, MARKET_DATA_TYPE_DELAYED_FROZEN):
+            warnings.append('IBKR market data is frozen')
+        outside_rth = not self.is_rth()
+        if outside_rth:
+            warnings.append('Option snapshot was collected outside regular trading hours')
+
         option_snapshot = {
             # 合約識別
             'ticker': ticker,
@@ -2283,6 +2292,9 @@ class IBKRClient:
             'iv_source': DataSource.IBKR_SNAPSHOT if normalized_iv is not None else None,
             'data_source': DataSource.IBKR_SNAPSHOT,
             'data_quality': self._assess_option_data_quality(t, contract),
+            'market_data_type': self._current_market_data_type,
+            'outside_rth': outside_rth,
+            'warnings': warnings,
         }
         
         return option_snapshot
