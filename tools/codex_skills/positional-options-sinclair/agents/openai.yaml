@@ -1,0 +1,4 @@
+interface:
+  display_name: "Positional Options Sinclair"
+  short_description: "Guides option lifecycle and execution discipline."
+  default_prompt: "Use $positional-options-sinclair to review position lifecycle or execution gating changes."

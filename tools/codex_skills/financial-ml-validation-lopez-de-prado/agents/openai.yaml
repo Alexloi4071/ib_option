@@ -1,0 +1,4 @@
+interface:
+  display_name: "Financial ML Validation"
+  short_description: "Guides meta-labeling, purged CV, and calibration."
+  default_prompt: "Use $financial-ml-validation-lopez-de-prado to review validation or calibration changes."

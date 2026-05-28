@@ -1,0 +1,4 @@
+interface:
+  display_name: "Strategic Option Structures"
+  short_description: "Guides option structure suitability and assignment-risk checks."
+  default_prompt: "Use $strategic-option-structures-mcmillan to review a strategy recommendation change."

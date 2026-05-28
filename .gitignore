@@ -102,6 +102,13 @@ coverage.xml
 *.md
 !docs/CHANGE_AUDIT_AND_ROLLOUT_2026-04-29.md
 !docs/BOOK_SYSTEM_KNOWLEDGE_AUDIT_2026-05-07.md
+!docs/WORK_REMAINING_AND_HANDOFF_2026-05-27.md
+!docs/validation/
+!docs/validation/BOOK_SYSTEM_VALIDATION_REPORT.md
+!tools/
+!tools/codex_skills/
+!tools/codex_skills/**/
+!tools/codex_skills/**/*.md
 
 # ============================================================================
 # 系統文件

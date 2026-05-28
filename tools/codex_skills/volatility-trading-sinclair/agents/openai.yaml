@@ -1,0 +1,4 @@
+interface:
+  display_name: "Volatility Trading Sinclair"
+  short_description: "Guides vol trading, term structure, and EV logic."
+  default_prompt: "Use $volatility-trading-sinclair to review volatility trading and EV logic."

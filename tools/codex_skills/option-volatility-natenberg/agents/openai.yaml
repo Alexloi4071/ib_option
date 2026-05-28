@@ -1,0 +1,4 @@
+interface:
+  display_name: "Option Volatility Natenberg"
+  short_description: "Guides option volatility, skew, event, and premium decisions."
+  default_prompt: "Use $option-volatility-natenberg to review an option volatility or strike-ranking change."

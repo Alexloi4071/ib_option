@@ -1,0 +1,4 @@
+interface:
+  display_name: "Options Greeks Passarelli"
+  short_description: "Guides delta, gamma, theta, vega, and stale-Greek handling."
+  default_prompt: "Use $options-greeks-passarelli to review Greek-sensitive option logic."
