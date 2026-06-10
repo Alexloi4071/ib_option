@@ -1558,9 +1558,9 @@ class IBKRClient:
                     result['undPrice_valid'] = price_validation['valid']
                 
                 # 檢查 IV 異常（盤外時段可能出現）
-                if result.get('impliedVol') and result['impliedVol'] > IV_SPIKE_THRESHOLD:
+                if result.get('impliedVol') and result['impliedVol'] > IV_SPIKE_THRESHOLD * 100.0:
                     result['warnings'].append(
-                        f'IV 異常高 ({result["impliedVol"]*100:.1f}%)，可能因盤外時段 bid/ask 價差過大'
+                        f'IV 異常高 ({result["impliedVol"]:.1f}%)，可能因盤外時段 bid/ask 價差過大'
                     )
                     result['iv_spike_warning'] = True
             else:
@@ -1680,10 +1680,16 @@ class IBKRClient:
                     result['last'] = float(ticker_data.last)
                 
                 # Volume 和 OI
-                if ticker_data.volume is not None and ticker_data.volume > 0:
-                    result['volume'] = int(ticker_data.volume)
-                if hasattr(ticker_data, 'openInterest') and ticker_data.openInterest:
-                    result['openInterest'] = int(ticker_data.openInterest)
+                volume_value = self._optional_int(getattr(ticker_data, 'volume', None))
+                if volume_value is not None:
+                    result['volume'] = volume_value
+                open_interest_value = self._get_option_open_interest_from_ticker(
+                    ticker_data,
+                    option_type,
+                )
+                if open_interest_value is not None:
+                    result['openInterest'] = open_interest_value
+                    result['open_interest'] = open_interest_value
                 
                 # 計算中間價
                 if 'bid' in result and 'ask' in result:
@@ -1731,6 +1737,32 @@ class IBKRClient:
             return True
         except (ValueError, TypeError):
             return False
+
+    @staticmethod
+    def _optional_int(value) -> Optional[int]:
+        if value is None:
+            return None
+        try:
+            numeric_value = float(value)
+        except (TypeError, ValueError):
+            return None
+        if numeric_value != numeric_value:
+            return None
+        return int(numeric_value)
+
+    def _get_option_open_interest_from_ticker(self, ticker_data, option_type: str) -> Optional[int]:
+        right = str(option_type or '').upper()
+        side_value = (
+            getattr(ticker_data, 'callOpenInterest', None)
+            if right in {'C', 'CALL'}
+            else getattr(ticker_data, 'putOpenInterest', None)
+        )
+        generic_value = getattr(ticker_data, 'openInterest', None)
+        for value in (side_value, generic_value):
+            normalized = self._optional_int(value)
+            if normalized is not None:
+                return normalized
+        return None
     
     def get_option_quote(self, ticker: str, strike: float, 
                          expiration: str, option_type: str = 'C') -> Optional[OptionQuoteData]:
@@ -1828,12 +1860,18 @@ class IBKRClient:
                 if self._is_valid_price(ticker_data.last):
                     result['last'] = float(ticker_data.last)
                 
-                if ticker_data.volume is not None and ticker_data.volume > 0:
-                    result['volume'] = int(ticker_data.volume)
+                volume_value = self._optional_int(getattr(ticker_data, 'volume', None))
+                if volume_value is not None:
+                    result['volume'] = volume_value
                 
                 # Open Interest
-                if hasattr(ticker_data, 'openInterest') and ticker_data.openInterest:
-                    result['openInterest'] = int(ticker_data.openInterest)
+                open_interest_value = self._get_option_open_interest_from_ticker(
+                    ticker_data,
+                    option_type,
+                )
+                if open_interest_value is not None:
+                    result['openInterest'] = open_interest_value
+                    result['open_interest'] = open_interest_value
                 
                 # Greeks（如果可用）
                 if ticker_data.modelGreeks:
@@ -1861,8 +1899,8 @@ class IBKRClient:
                     result['greeks_source'] = 'ibkr_model'
                     
                     # 檢查 IV 異常
-                    if result.get('impliedVolatility') and result['impliedVolatility'] > IV_SPIKE_THRESHOLD:
-                        result['warnings'].append(f'IV 異常高 ({result["impliedVolatility"]*100:.1f}%)')
+                    if result.get('impliedVolatility') and result['impliedVolatility'] > IV_SPIKE_THRESHOLD * 100.0:
+                        result['warnings'].append(f'IV 異常高 ({result["impliedVolatility"]:.1f}%)')
                         result['iv_spike_warning'] = True
                     
             except (ValueError, TypeError) as e:
@@ -2135,10 +2173,32 @@ class IBKRClient:
                 pending = 0
                 for c in all_contracts:
                     t = self.ib.ticker(c)
-                    has_data = (t.last and not math.isnan(t.last)) or \
-                               (t.bid and not math.isnan(t.bid)) or \
-                               (t.modelGreeks and t.modelGreeks.impliedVol)
-                    if not has_data:
+                    has_quote_data = (
+                        (t.last and not math.isnan(t.last)) or
+                        (t.bid and not math.isnan(t.bid)) or
+                        (getattr(t, 'markPrice', None) is not None) or
+                        (t.modelGreeks and t.modelGreeks.impliedVol)
+                    )
+                    side_oi = (
+                        getattr(t, 'callOpenInterest', None)
+                        if c.right == 'C'
+                        else getattr(t, 'putOpenInterest', None)
+                    )
+                    def tick_available(value):
+                        if value is None:
+                            return False
+                        try:
+                            return not math.isnan(value)
+                        except (TypeError, ValueError):
+                            return True
+
+                    has_volume_tick = tick_available(getattr(t, 'volume', None))
+                    has_oi_tick = (
+                        tick_available(side_oi) or
+                        tick_available(getattr(t, 'openInterest', None))
+                    )
+                    has_liquidity_tick = has_volume_tick and has_oi_tick
+                    if not (has_quote_data and has_liquidity_tick):
                         pending += 1
                 
                 if pending == 0:
@@ -2225,6 +2285,26 @@ class IBKRClient:
                 return float(val)
             except (TypeError, ValueError):
                 return default
+
+        def optional_float(val):
+            if val is None:
+                return None
+            try:
+                if math.isnan(val):
+                    return None
+                return float(val)
+            except (TypeError, ValueError):
+                return None
+
+        def optional_int(val):
+            if val is None:
+                return None
+            try:
+                if math.isnan(val):
+                    return None
+                return int(val)
+            except (TypeError, ValueError):
+                return None
         
         # 獲取 Open Interest
         oi = None
@@ -2232,13 +2312,29 @@ class IBKRClient:
         put_oi = getattr(t, 'putOpenInterest', None) 
         generic_oi = getattr(t, 'openInterest', None)
         
+        def first_available_int_source(*values):
+            for value in values:
+                if value is None:
+                    continue
+                try:
+                    if math.isnan(value):
+                        continue
+                except (TypeError, ValueError):
+                    pass
+                return value
+            return None
+
         if contract.right == 'C':
-            oi = call_oi or generic_oi
+            oi = first_available_int_source(call_oi, generic_oi)
         else:
-            oi = put_oi or generic_oi
+            oi = first_available_int_source(put_oi, generic_oi)
         
         # IV 標準化（統一為百分比格式 0-100）
-        raw_iv = t.modelGreeks.impliedVol if t.modelGreeks and t.modelGreeks.impliedVol else None
+        raw_iv = (
+            t.modelGreeks.impliedVol
+            if t.modelGreeks and t.modelGreeks.impliedVol is not None
+            else None
+        )
         normalized_iv = None
         
         if raw_iv is not None:
@@ -2259,6 +2355,13 @@ class IBKRClient:
         if outside_rth:
             warnings.append('Option snapshot was collected outside regular trading hours')
 
+        volume = optional_int(getattr(t, 'volume', None))
+        open_interest = optional_int(oi)
+        if volume is None:
+            warnings.append('IBKR option volume tick was not dispatched')
+        if open_interest is None:
+            warnings.append('IBKR option open-interest tick was not dispatched')
+
         option_snapshot = {
             # 合約識別
             'ticker': ticker,
@@ -2270,22 +2373,27 @@ class IBKRClient:
             'bid': safe_float(t.bid if self._is_valid_price(t.bid) else None),
             'ask': safe_float(t.ask if self._is_valid_price(t.ask) else None),
             'last_price': safe_float(t.last if self._is_valid_price(t.last) else None),
+            'lastPrice': safe_float(t.last if self._is_valid_price(t.last) else None),
             'mark_price': safe_float(getattr(t, 'markPrice', None)),
+            'markPrice': safe_float(getattr(t, 'markPrice', None)),
             
             # 成交量與持倉 (使用 snake_case)
-            'volume': safe_int(t.volume),
-            'open_interest': safe_int(oi),
+            'volume': volume,
+            'open_interest': open_interest,
+            'openInterest': open_interest,
             
             # Greeks
-            'delta': safe_float(t.modelGreeks.delta if t.modelGreeks else None),
-            'gamma': safe_float(t.modelGreeks.gamma if t.modelGreeks else None),
-            'theta': safe_float(t.modelGreeks.theta if t.modelGreeks else None),
-            'vega': safe_float(t.modelGreeks.vega if t.modelGreeks else None),
-            'rho': safe_float(getattr(t.modelGreeks, 'rho', None) if t.modelGreeks else None),
-            'pv_dividend': safe_float(getattr(t.modelGreeks, 'pvDividend', None) if t.modelGreeks else None),
+            'delta': optional_float(t.modelGreeks.delta if t.modelGreeks else None),
+            'gamma': optional_float(t.modelGreeks.gamma if t.modelGreeks else None),
+            'theta': optional_float(t.modelGreeks.theta if t.modelGreeks else None),
+            'vega': optional_float(t.modelGreeks.vega if t.modelGreeks else None),
+            'rho': optional_float(getattr(t.modelGreeks, 'rho', None) if t.modelGreeks else None),
+            'pv_dividend': optional_float(getattr(t.modelGreeks, 'pvDividend', None) if t.modelGreeks else None),
+            'pvDividend': optional_float(getattr(t.modelGreeks, 'pvDividend', None) if t.modelGreeks else None),
             
             # 波動率（統一為百分比格式 0-100，使用 snake_case）
             'implied_volatility': normalized_iv,
+            'impliedVolatility': normalized_iv,
             
             # Metadata
             'greeks_source': DataSource.IBKR_SNAPSHOT if t.modelGreeks and t.modelGreeks.delta is not None else None,

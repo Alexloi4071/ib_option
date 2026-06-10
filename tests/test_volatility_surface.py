@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+import pytest
 from calculation_layer.module41_volatility_surface import VolatilitySurface
 
 def test_volatility_surface():
@@ -60,6 +61,20 @@ def test_volatility_surface():
     smile_df = surface.get_volatility_smile(30, S, (0.8, 1.2), 5)
     print("\nGenerated Volatility Smile (30 DTE):")
     print(smile_df.to_string(index=False))
+
+
+def test_volatility_surface_accepts_percentage_iv_inputs():
+    df = pd.DataFrame(
+        {
+            'strike': [90, 95, 100, 105, 110, 90, 95, 100, 105, 110],
+            'dte': [30, 30, 30, 30, 30, 60, 60, 60, 60, 60],
+            'implied_volatility': [25.0, 22.0, 20.0, 19.0, 21.0, 24.0, 21.0, 19.0, 18.0, 20.0],
+        }
+    )
+    surface = VolatilitySurface()
+
+    assert surface.fit_surface(df, 100.0)
+    assert surface.get_iv(100, 30, 100.0) == pytest.approx(0.20, abs=0.001)
 
 if __name__ == "__main__":
     test_volatility_surface()

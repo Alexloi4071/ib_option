@@ -4532,6 +4532,37 @@ class DataFetcher:
             logger.warning("    無法找到測試行使價，跳過 IBKR 整合")
             return yahoo_df
 
+        def merge_quote_into_row(row_index, quote: Dict[str, Any]) -> bool:
+            if not isinstance(quote, dict):
+                return False
+
+            has_quote_price = False
+            for field_name in ('bid', 'ask'):
+                value = quote.get(field_name)
+                if value is not None and value > 0:
+                    yahoo_df.at[row_index, field_name] = value
+                    has_quote_price = True
+
+            for field_name in ('volume', 'mid'):
+                value = quote.get(field_name)
+                if value is not None:
+                    yahoo_df.at[row_index, field_name] = value
+
+            mark_price = quote.get('markPrice', quote.get('mark_price'))
+            if mark_price is not None:
+                yahoo_df.at[row_index, 'markPrice'] = mark_price
+                yahoo_df.at[row_index, 'mark_price'] = mark_price
+
+            open_interest = quote.get('openInterest', quote.get('open_interest'))
+            if open_interest is not None:
+                yahoo_df.at[row_index, 'openInterest'] = open_interest
+                yahoo_df.at[row_index, 'open_interest'] = open_interest
+
+            if has_quote_price:
+                yahoo_df.at[row_index, 'bid_ask_source'] = 'ibkr_opra'
+
+            return has_quote_price
+
         right = 'C' if option_type.lower() == 'call' else 'P'
 
         try:
@@ -4543,10 +4574,11 @@ class DataFetcher:
             )
 
             # 檢查是否有有效的 bid/ask 數據
-            has_valid_bid_ask = (
-                test_quote and
-                ('bid' in test_quote and test_quote['bid'] is not None and test_quote['bid'] > 0) or
-                ('ask' in test_quote and test_quote['ask'] is not None and test_quote['ask'] > 0)
+            has_valid_bid_ask = bool(
+                test_quote and (
+                    (test_quote.get('bid') is not None and test_quote.get('bid') > 0) or
+                    (test_quote.get('ask') is not None and test_quote.get('ask') > 0)
+                )
             )
 
             if not has_valid_bid_ask:
@@ -4582,15 +4614,7 @@ class DataFetcher:
             # 跳過已經測試過的行使價
             if strike == test_strike:
                 # 使用測試結果
-                if 'bid' in test_quote and test_quote['bid'] is not None:
-                    yahoo_df.at[idx, 'bid'] = test_quote['bid']
-                if 'ask' in test_quote and test_quote['ask'] is not None:
-                    yahoo_df.at[idx, 'ask'] = test_quote['ask']
-                if 'volume' in test_quote and test_quote['volume'] is not None:
-                    yahoo_df.at[idx, 'volume'] = test_quote['volume']
-                if 'mid' in test_quote and test_quote['mid'] is not None:
-                    yahoo_df.at[idx, 'mid'] = test_quote['mid']
-                yahoo_df.at[idx, 'bid_ask_source'] = 'ibkr_opra'
+                merge_quote_into_row(idx, test_quote)
                 updated_count += 1
                 continue
 
@@ -4604,21 +4628,9 @@ class DataFetcher:
                 )
 
                 if opra_quote:
-                    has_data = False
-                    # 用 IBKR OPRA 的實時數據覆蓋 Yahoo Finance 的數據
-                    if 'bid' in opra_quote and opra_quote['bid'] is not None and opra_quote['bid'] > 0:
-                        yahoo_df.at[idx, 'bid'] = opra_quote['bid']
-                        has_data = True
-                    if 'ask' in opra_quote and opra_quote['ask'] is not None and opra_quote['ask'] > 0:
-                        yahoo_df.at[idx, 'ask'] = opra_quote['ask']
-                        has_data = True
-                    if 'volume' in opra_quote and opra_quote['volume'] is not None:
-                        yahoo_df.at[idx, 'volume'] = opra_quote['volume']
-                    if 'mid' in opra_quote and opra_quote['mid'] is not None:
-                        yahoo_df.at[idx, 'mid'] = opra_quote['mid']
+                    has_data = merge_quote_into_row(idx, opra_quote)
 
                     if has_data:
-                        yahoo_df.at[idx, 'bid_ask_source'] = 'ibkr_opra'
                         updated_count += 1
                         failed_count = 0  # 重置失敗計數
                     else:

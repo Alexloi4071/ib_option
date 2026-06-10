@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+import pytest
 
 import data_layer.data_fetcher as data_fetcher_module
 from calculation_layer.strategy_recommendation import StrategyRecommender
@@ -328,6 +329,50 @@ def test_sanitize_yfinance_option_chain_frame_drops_dead_rows():
     assert cleaned['strike'].tolist() == [60.0]
     assert pd.isna(cleaned.iloc[0]['lastPrice'])
     assert cleaned.iloc[0]['bid'] == 1.20
+
+
+def test_merge_ibkr_opra_with_yahoo_preserves_quote_aliases_and_oi():
+    fetcher = _build_fetcher()
+    fetcher.ibkr_client = SimpleNamespace(
+        is_connected=lambda: True,
+        get_option_quote=lambda ticker, strike, expiration, option_type: {
+            'bid': 1.25,
+            'ask': 1.45,
+            'volume': 0,
+            'openInterest': 321,
+            'open_interest': 321,
+            'markPrice': 1.35,
+        },
+    )
+
+    yahoo_df = pd.DataFrame(
+        [
+            {
+                'strike': 40.0,
+                'bid': 0.0,
+                'ask': 0.0,
+                'volume': 10,
+                'openInterest': 50,
+            }
+        ]
+    )
+
+    merged = fetcher._merge_ibkr_opra_with_yahoo(
+        yahoo_df,
+        ticker='VZ',
+        expiration='2026-06-18',
+        option_type='call',
+    )
+
+    row = merged.iloc[0]
+    assert row['bid'] == pytest.approx(1.25)
+    assert row['ask'] == pytest.approx(1.45)
+    assert row['volume'] == 0
+    assert row['openInterest'] == 321
+    assert row['open_interest'] == 321
+    assert row['markPrice'] == pytest.approx(1.35)
+    assert row['mark_price'] == pytest.approx(1.35)
+    assert row['bid_ask_source'] == 'ibkr_opra'
 
 
 def test_report_generator_explains_module22_skip_reason(tmp_path):

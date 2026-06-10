@@ -25,6 +25,21 @@ class VolatilitySurface:
         self._single_dte = None
         self._unique_dtes = np.array([])
         self._unique_moneyness = np.array([])
+
+    @staticmethod
+    def _normalize_iv_to_decimal(value) -> Optional[float]:
+        """Accept either decimal IV (0.30) or percentage IV (30.0)."""
+        try:
+            iv = float(value)
+        except (TypeError, ValueError):
+            return None
+        if not np.isfinite(iv) or iv <= 0:
+            return None
+        if iv >= 3.0:
+            iv = iv / 100.0
+        if iv <= 0 or iv >= 3.0:
+            return None
+        return iv
         
     def fit_surface(self, option_chain_df: pd.DataFrame, current_stock_price: float):
         """
@@ -35,11 +50,12 @@ class VolatilitySurface:
             current_stock_price: Current underlying price used for moneyness calculation.
         """
         try:
-            # Filter out invalid IVs
-            valid_df = option_chain_df[
-                (option_chain_df['implied_volatility'].notna()) & 
-                (option_chain_df['implied_volatility'] > 0.0) &
-                (option_chain_df['implied_volatility'] < 3.0)  # Filter extreme spikes
+            valid_df = option_chain_df.copy()
+            valid_df['implied_volatility'] = valid_df['implied_volatility'].apply(
+                self._normalize_iv_to_decimal
+            )
+            valid_df = valid_df[
+                valid_df['implied_volatility'].notna()
             ].copy()
             
             if len(valid_df) < 5:
