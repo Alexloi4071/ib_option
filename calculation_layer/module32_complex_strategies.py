@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Tuple
 import pandas as pd
 
+from calculation_layer.volatility_units import decimal_vol
+
 try:
     from calculation_layer.module16_greeks import GreeksCalculator
 except ImportError:
@@ -213,7 +215,7 @@ class ComplexStrategyAnalyzer:
             iv_value = self._safe_numeric(leg.get(field))
             if iv_value is None or iv_value <= 0:
                 continue
-            return iv_value / 100.0 if iv_value > 1.0 else iv_value
+            return decimal_vol(iv_value)
 
         if fallback_iv is not None and fallback_iv > 0:
             return fallback_iv
@@ -235,13 +237,35 @@ class ComplexStrategyAnalyzer:
                     iv_value = self._safe_numeric(raw_value)
                     if iv_value is None or iv_value <= 0:
                         continue
-                    iv_values.append(iv_value / 100.0 if iv_value > 1.0 else iv_value)
+                    iv_values.append(decimal_vol(iv_value))
 
         if not iv_values:
             return None
 
         iv_values.sort()
         return iv_values[len(iv_values) // 2]
+
+    @staticmethod
+    def _prepare_numeric_chain(df: pd.DataFrame) -> pd.DataFrame:
+        """Normalize mixed provider chain fields before vectorized filtering."""
+        if df is None or df.empty:
+            return pd.DataFrame()
+
+        df_work = df.copy()
+        numeric_columns = [
+            'strike', 'delta', 'gamma', 'theta', 'vega',
+            'bid', 'ask', 'lastPrice', 'last_price', 'last',
+            'markPrice', 'mark_price', 'mark', 'mid', 'close', 'price',
+            'impliedVolatility', 'implied_volatility', 'iv',
+        ]
+        for column in numeric_columns:
+            if column in df_work.columns:
+                df_work[column] = pd.to_numeric(df_work[column], errors='coerce')
+
+        if 'strike' in df_work.columns:
+            df_work = df_work.dropna(subset=['strike'])
+
+        return df_work
 
     def _resolve_leg_greeks(
         self,
@@ -429,6 +453,14 @@ class ComplexStrategyAnalyzer:
 
         # Create working copy to avoid mutating shared DataFrame
         df_work = df.copy()
+        numeric_columns = ['strike', 'delta', 'bid', 'ask', 'lastPrice', 'last_price', 'markPrice', 'mark_price']
+        for column in numeric_columns:
+            if column in df_work.columns:
+                df_work[column] = pd.to_numeric(df_work[column], errors='coerce')
+        df_work = df_work.dropna(subset=['strike', 'delta'])
+        if df_work.empty:
+            return strategies
+
         chain_fallback_iv = self._resolve_chain_fallback_iv(df_work)
 
         # 1. 尋找 Short Leg 候選者 (Delta 接近 target)
@@ -655,11 +687,21 @@ class ComplexStrategyAnalyzer:
         results = {'straddle': [], 'strangle': []}
 
         try:
+            calls_df = self._prepare_numeric_chain(calls_df)
+            puts_df = self._prepare_numeric_chain(puts_df)
+            current_price_value = self._safe_numeric(current_price)
+            if (
+                calls_df.empty or puts_df.empty or
+                'strike' not in calls_df.columns or 'strike' not in puts_df.columns or
+                current_price_value is None or current_price_value <= 0
+            ):
+                return results
+
             chain_fallback_iv = self._resolve_chain_fallback_iv(calls_df, puts_df)
             # 1. Long Straddle (尋找 ATM)
             # 找最接近 ATM 的 Call 和 Put
-            atm_call = calls_df.iloc[(calls_df['strike'] - current_price).abs().argsort()[:1]]
-            atm_put = puts_df.iloc[(puts_df['strike'] - current_price).abs().argsort()[:1]]
+            atm_call = calls_df.iloc[(calls_df['strike'] - current_price_value).abs().argsort()[:1]]
+            atm_put = puts_df.iloc[(puts_df['strike'] - current_price_value).abs().argsort()[:1]]
 
             if not atm_call.empty and not atm_put.empty:
                 call_leg = atm_call.iloc[0]
@@ -715,15 +757,21 @@ class ComplexStrategyAnalyzer:
             # 2. Long Strangle (尋找 OTM, Delta ~0.25)
             # Call Strike > Price, Put Strike < Price
             # 檢查 delta 列是否存在
-            if 'delta' in calls_df.columns and 'delta' in puts_df.columns:
+            if (
+                'delta' in calls_df.columns and 'delta' in puts_df.columns and
+                calls_df['delta'].notna().any() and puts_df['delta'].notna().any()
+            ):
+                put_abs_delta = puts_df['delta'].abs()
                 otm_calls = calls_df[
-                    (calls_df['strike'] > current_price) &
+                    (calls_df['strike'] > current_price_value) &
+                    calls_df['delta'].notna() &
                     (calls_df['delta'] >= 0.20) & (calls_df['delta'] <= 0.30)
                 ].sort_values('delta', key=lambda x: (x - 0.25).abs())
 
                 otm_puts = puts_df[
-                    (puts_df['strike'] < current_price) &
-                    (puts_df['delta'].abs() >= 0.20) & (puts_df['delta'].abs() <= 0.30)
+                    (puts_df['strike'] < current_price_value) &
+                    puts_df['delta'].notna() &
+                    (put_abs_delta >= 0.20) & (put_abs_delta <= 0.30)
                 ].sort_values('delta', key=lambda x: (x.abs() - 0.25).abs())
             else:
                 # 如果沒有 delta 列，使用價外程度作為替代篩選

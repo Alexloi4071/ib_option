@@ -955,6 +955,8 @@ class ReportGenerator:
                     f.write(self._format_shareholder_structure_comparator(module_data))
                 elif module_name == 'strategy_recommendations':
                     f.write(self._format_strategy_recommendations(module_data, summary))
+                elif module_name == 'book_rule_metadata':
+                    f.write(self._format_book_rule_metadata(module_data))
                 # Phase 8: 日內交易模組
                 elif module_name == 'module_vwap':
                     f.write(self._format_module_vwap(module_data))
@@ -7669,6 +7671,52 @@ class ReportGenerator:
         report += "場景說明:\n"
         for i, label in enumerate(scenario_labels):
             report += f"  - 場景 {i+1}: {label}\n"
+
+        report += "\n"
+        return report
+
+    def _format_book_rule_metadata(self, metadata: dict) -> str:
+        """Format static book-derived rule context used by runtime analysis."""
+        report = "\n=== Book-Derived Rule Context ===\n"
+        if not isinstance(metadata, dict) or not metadata:
+            return report + "Status: unavailable\n"
+
+        runtime_book_access = bool(metadata.get('runtime_book_access'))
+        source_books = metadata.get('source_books_covered') or []
+        active_rule_groups = metadata.get('active_rule_groups') or []
+
+        report += f"Status: {metadata.get('status', 'unknown')}\n"
+        report += f"Metadata version: {metadata.get('metadata_version', 'unknown')}\n"
+        report += f"Runtime source: {metadata.get('runtime_source', 'static_rule_metadata')}\n"
+        report += f"Runtime book/PDF access: {'Yes' if runtime_book_access else 'No'}\n"
+        report += f"Rules active: {metadata.get('rule_count', 0)}\n"
+        report += f"Source books covered: {len(source_books)}\n"
+        if source_books:
+            preview = "; ".join(str(item) for item in source_books[:5])
+            suffix = " ..." if len(source_books) > 5 else ""
+            report += f"Source book examples: {preview}{suffix}\n"
+
+        confidence_policy = metadata.get('confidence_policy')
+        if confidence_policy:
+            report += f"Confidence policy: {confidence_policy}\n"
+        report += "Source attribution is not live market evidence.\n"
+
+        if active_rule_groups:
+            report += "\nActive rule groups:\n"
+            for group in active_rule_groups:
+                if not isinstance(group, dict):
+                    continue
+                category = group.get('category', 'Uncategorized')
+                analysis_use = group.get('analysis_use')
+                rules = group.get('rules') or []
+                rule_ids = [
+                    str(rule.get('rule_id'))
+                    for rule in rules
+                    if isinstance(rule, dict) and rule.get('rule_id')
+                ]
+                report += f"  - {category}: {analysis_use or 'No summary available.'}\n"
+                if rule_ids:
+                    report += f"    Rules: {', '.join(rule_ids)}\n"
 
         report += "\n"
         return report

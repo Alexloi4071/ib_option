@@ -267,6 +267,85 @@ def summarize_rule_sources(rules: List[Dict[str, Any]], limit: int = 4) -> List[
     return summaries
 
 
+def analysis_rule_context(book_root: str | Path | None = None) -> Dict[str, Any]:
+    """Return a compact runtime context for book-derived option rules.
+
+    This is intentionally O(1) static metadata.  Runtime analysis must not read
+    local books, PDFs, OCR text, or developer skills to build this context.
+    """
+    status = registry_status(book_root)
+    groups = [
+        {
+            "category": "Volatility and expected move",
+            "rule_ids": ["OPT_VOL_001", "OPT_VOL_002", "OPT_EVENT_001", "OPT_SURFACE_001"],
+            "analysis_use": (
+                "Checks IV cost, rich-premium suitability, event IV-crush risk, "
+                "expected-move context, and skew/surface dislocation."
+            ),
+        },
+        {
+            "category": "Strategy structure selection",
+            "rule_ids": [
+                "OPT_STRAT_001",
+                "OPT_STRAT_002",
+                "OPT_STRAT_003",
+                "OPT_STRAT_004",
+                "OPT_STRAT_005",
+            ],
+            "analysis_use": (
+                "Maps thesis, assignment tolerance, capped-risk needs, range stability, "
+                "and term-structure context to option structures."
+            ),
+        },
+        {
+            "category": "Execution and liquidity governance",
+            "rule_ids": ["OPT_EXEC_001"],
+            "analysis_use": (
+                "Blocks or degrades theoretical trades when quotes, spreads, volume, "
+                "open interest, or borrow/squeeze conditions are not executable."
+            ),
+        },
+        {
+            "category": "Validation and confidence governance",
+            "rule_ids": ["ML_VALIDATION_001"],
+            "analysis_use": (
+                "Keeps confidence separate from source attribution until labeled outcomes "
+                "and calibration support empirical probabilities."
+            ),
+        },
+    ]
+
+    source_books = sorted(
+        {
+            source_book
+            for rule in BOOK_RULES.values()
+            for source_book in rule.get("source_books", [])
+        }
+    )
+    active_rule_groups = []
+    for group in groups:
+        rules = [get_rule(rule_id) for rule_id in group["rule_ids"]]
+        rules = [rule for rule in rules if rule]
+        active_rule_groups.append(
+            {
+                "category": group["category"],
+                "analysis_use": group["analysis_use"],
+                "rules": summarize_rule_sources(rules, limit=len(rules)),
+            }
+        )
+
+    return {
+        **status,
+        "runtime_source": "static_rule_metadata",
+        "source_books_covered": source_books,
+        "active_rule_groups": active_rule_groups,
+        "confidence_policy": (
+            "Book-derived source attribution is explanatory metadata only; it is not "
+            "live market evidence and does not raise recommendation confidence."
+        ),
+    }
+
+
 def registry_status(book_root: str | Path | None = None) -> Dict[str, Any]:
     path = Path(book_root) if book_root else None
     return {

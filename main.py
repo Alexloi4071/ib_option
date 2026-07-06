@@ -107,7 +107,7 @@ from calculation_layer.module31_advanced_metrics import AdvancedMetricsAnalyzer
 from calculation_layer.module32_complex_strategies import ComplexStrategyAnalyzer
 from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
 from calculation_layer.module47_event_vol_crush import EventVolCrushAnalyzer
-from calculation_layer.book_rule_metadata import registry_status as book_rule_registry_status
+from calculation_layer.book_rule_metadata import analysis_rule_context as book_rule_analysis_context
 from calculation_layer.module66_probability_calibration import ProbabilityCalibrator
 from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
 # 新增: 策略推薦
@@ -5407,7 +5407,7 @@ class OptionsAnalysisSystem:
                     sanitized_recommendations,
                 )
                 self.analysis_results['strategy_recommendations'] = sanitized_recommendations
-                self.analysis_results['book_rule_metadata'] = book_rule_registry_status('book')
+                self.analysis_results['book_rule_metadata'] = book_rule_analysis_context('book')
                 logger.info(f"* 策略推薦完成: 生成 {len(recommendations)} 個建議")
                 
             except Exception as exc:

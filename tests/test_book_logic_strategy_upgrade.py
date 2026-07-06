@@ -1,5 +1,5 @@
 from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
-from calculation_layer.book_rule_metadata import registry_status, rules_for_strategy
+from calculation_layer.book_rule_metadata import analysis_rule_context, registry_status, rules_for_strategy
 from calculation_layer.strategy_recommendation import StrategyRecommender
 from output_layer.report_generator import ReportGenerator
 
@@ -13,6 +13,36 @@ def test_book_rule_metadata_registry_is_static_and_book_corpus_optional(tmp_path
     assert status["book_corpus_present"] is False
     assert any(rule["rule_id"] == "OPT_STRAT_001" for rule in short_put_rules)
     assert all(rule["confidence_effect"] for rule in short_put_rules)
+
+
+def test_analysis_rule_context_is_static_and_groups_book_rules(tmp_path):
+    context = analysis_rule_context(tmp_path / "missing-book")
+
+    assert context["runtime_source"] == "static_rule_metadata"
+    assert context["runtime_book_access"] is False
+    assert context["book_corpus_present"] is False
+    assert context["rule_count"] >= 10
+    assert any("Natenberg" in book for book in context["source_books_covered"])
+    assert any(
+        group["category"] == "Volatility and expected move"
+        and any(rule["rule_id"] == "OPT_EVENT_001" for rule in group["rules"])
+        for group in context["active_rule_groups"]
+    )
+    assert "does not raise recommendation confidence" in context["confidence_policy"]
+
+
+def test_book_rule_metadata_formatter_displays_static_runtime_context(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    context = analysis_rule_context(tmp_path / "missing-book")
+
+    text = generator._format_book_rule_metadata(context)
+
+    assert "Book-Derived Rule Context" in text
+    assert "Runtime source: static_rule_metadata" in text
+    assert "Runtime book/PDF access: No" in text
+    assert "Volatility and expected move" in text
+    assert "OPT_EVENT_001" in text
+    assert "Source attribution is not live market evidence" in text
 
 
 def test_strategy_recommender_adds_short_put_when_bullish_high_iv_and_support_nearby():

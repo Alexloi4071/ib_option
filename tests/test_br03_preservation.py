@@ -360,7 +360,7 @@ def test_complex_strategies_basic_functionality():
     assert 'strangle' in straddle_results
     assert isinstance(straddle_results['straddle'], list)
     assert isinstance(straddle_results['strangle'], list)
-    
+
     if straddle_results['straddle']:
         straddle = straddle_results['straddle'][0]
         assert isinstance(straddle, StrategyResult)
@@ -368,10 +368,55 @@ def test_complex_strategies_basic_functionality():
         assert len(straddle.legs) == 2
         assert straddle.net_premium < 0  # Long straddle costs money
         assert straddle.max_profit == float('inf')  # Unlimited profit potential
+
+    print(f"\n??Vertical spreads analysis functional")
+    print(f"??Iron condor analysis functional")
+    print(f"??Straddle/Strangle analysis functional")
+
+
+def test_complex_strategies_accept_category_delta_dtype():
+    analyzer = ComplexStrategyAnalyzer()
+    calls_df = generate_option_chain_df()
+    puts_df = generate_option_chain_df()
+    puts_df['delta'] = -puts_df['delta']
+    calls_df['delta'] = calls_df['delta'].astype('category')
+    puts_df['delta'] = puts_df['delta'].astype('category')
+
+    result = analyzer.analyze_vertical_spreads(calls_df, puts_df, current_price=100.0)
+
+    assert 'bull_put' in result
+    assert 'bear_call' in result
     
     print(f"\n✓ Vertical spreads analysis functional")
     print(f"✓ Iron condor analysis functional")
     print(f"✓ Straddle/Strangle analysis functional")
+
+
+def test_straddle_strangle_accepts_partial_missing_delta(caplog):
+    analyzer = ComplexStrategyAnalyzer()
+    calls_df = pd.DataFrame({
+        'strike': [44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0],
+        'bid': [3.8, 3.0, 2.2, 1.7, 1.2, 0.8, 0.5],
+        'ask': [4.2, 3.4, 2.6, 1.9, 1.3, 0.9, 0.6],
+        'lastPrice': [4.0, 3.2, 2.4, 1.8, 1.25, 0.85, 0.55],
+        'delta': [None, None, None, None, 0.28, None, None],
+        'impliedVolatility': [None, None, None, None, 0.31, None, None],
+    })
+    puts_df = pd.DataFrame({
+        'strike': [44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0],
+        'bid': [0.4, 0.6, 0.9, 1.3, 1.9, 2.1, 2.8],
+        'ask': [0.5, 0.7, 1.0, 1.4, 2.0, 3.8, 4.3],
+        'lastPrice': [0.45, 0.65, 0.95, 1.35, 1.95, 2.5, 3.0],
+        'delta': [None, -0.27, None, None, None, None, None],
+        'impliedVolatility': [None, 0.32, None, None, None, None, None],
+    })
+
+    caplog.set_level("ERROR")
+    result = analyzer.analyze_straddle_strangle(calls_df, puts_df, current_price=47.63)
+
+    assert 'straddle' in result
+    assert 'strangle' in result
+    assert not any('Straddle/Strangle' in record.message for record in caplog.records)
 
 
 @pytest.mark.property_based_test
