@@ -28,6 +28,8 @@ from typing import Dict, List, Optional, Any, Tuple
 from datetime import datetime
 from enum import Enum
 
+from calculation_layer.volatility_units import decimal_vol
+
 logger = logging.getLogger(__name__)
 
 
@@ -361,35 +363,9 @@ class VolatilitySmileAnalyzer:
         for opt in options:
             strike = opt.get('strike', 0)
             
-            # 獲取 IV（優先 impliedVolatility，否則嘗試計算）
-            iv_raw = opt.get('impliedVolatility', 0)
-            
-            if iv_raw is None or iv_raw == 0:
-                # 嘗試從 bid/ask/lastPrice 反推 IV（簡化版）
-                bid = opt.get('bid', 0) or 0
-                ask = opt.get('ask', 0) or 0
-                
-                if bid > 0 and ask > 0:
-                    # Fix 11: 優先使用 IBKR markPrice，否則 (bid+ask)/2
-                    mark_price = opt.get('markPrice')
-                    if mark_price and mark_price > 0:
-                        mid_price = mark_price
-                    else:
-                        mid_price = (bid + ask) / 2
-                    # 簡化：IV = (mid_price / strike) × volatility_factor
-                    # 實際應使用完整的 IV 計算
-                    iv_raw = mid_price / strike * 0.3 if strike > 0 else 0.3
-                else:
-                    continue  # 跳過無效期權
-            
-            # 標準化 IV 為小數形式
-            if iv_raw > 1.0:  # 百分比形式
-                iv_normalized = iv_raw / 100.0
-            else:
-                iv_normalized = iv_raw
-            
             # 過濾異常 IV
-            if 0.01 <= iv_normalized <= 5.0:
+            iv_normalized = self._option_iv_decimal(opt)
+            if iv_normalized is not None and 0.01 <= iv_normalized <= 5.0:
                 iv_data[strike] = iv_normalized
         
         return iv_data
@@ -664,10 +640,23 @@ class VolatilitySmileAnalyzer:
         if iv_raw is None or iv_raw == 0:
             return None
         
-        if iv_raw > 1.0:  # 百分比形式
-            return iv_raw / 100.0
-        else:
-            return iv_raw
+        return decimal_vol(iv_raw)
+
+    def _option_iv_decimal(self, option: Dict[str, Any]) -> Optional[float]:
+        """Return explicit option IV in decimal units, or None if no IV field exists."""
+        iv_decimal = option.get('implied_volatility_decimal')
+        if iv_decimal is not None:
+            return decimal_vol(iv_decimal)
+
+        iv_percent = option.get('implied_volatility_percent')
+        if iv_percent is not None:
+            return decimal_vol(iv_percent, explicit_percent=True)
+
+        iv_raw = option.get('impliedVolatility', option.get('implied_volatility'))
+        if iv_raw is None:
+            return None
+
+        return decimal_vol(iv_raw)
     
     def _calculate_std(self, values: List[float], mean: float) -> float:
         """

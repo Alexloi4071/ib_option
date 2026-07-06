@@ -496,6 +496,10 @@ class MultiExpiryAnalyzer:
                             "theta_daily": exp_analysis.get("theta_daily"),
                             "theta_pct": exp_analysis.get("theta_pct"),
                             "annualized_return": exp_analysis.get("annualized_return"),
+                            "delta_available": exp_analysis.get("delta_available"),
+                            "theta_available": exp_analysis.get("theta_available"),
+                            "data_missing_fields": list(exp_analysis.get("data_missing_fields") or []),
+                            "data_quality_warnings": list(exp_analysis.get("data_quality_warnings") or []),
                             "score": exp_analysis.get("score"),
                             "grade": exp_analysis.get("grade"),
                             "selection_source": exp_analysis.get("selection_source"),
@@ -592,19 +596,37 @@ class MultiExpiryAnalyzer:
                 iv = None
 
             theta = self._coerce_optional_float(option_data.get("theta"))
-            if theta is None:
-                theta = 0.0
+            theta_available = theta is not None
 
             delta = self._coerce_optional_float(option_data.get("delta"))
-            if delta is None:
-                delta = 0.5
+            delta_available = delta is not None
 
-            theta_daily = abs(theta)
-            theta_pct = (theta_daily / premium) * 100 if premium > 0 else 0.0
+            data_missing_fields = list(option_data.get("raw_greeks_missing_fields") or [])
+            if not theta_available and "theta" not in data_missing_fields:
+                data_missing_fields.append("theta")
+            if not delta_available and "delta" not in data_missing_fields:
+                data_missing_fields.append("delta")
+
+            data_quality_warnings = []
+            if not theta_available:
+                data_quality_warnings.append(
+                    "Theta is unavailable; expiry score excludes theta-decay benefit."
+                )
+            if not delta_available:
+                data_quality_warnings.append(
+                    "Delta is unavailable; long-option return proxy is not computed."
+                )
+
+            theta_daily = abs(theta) if theta_available else None
+            theta_pct = (theta_daily / premium) * 100 if theta_daily is not None and premium > 0 else None
             if strategy_type.startswith("short"):
                 annualized_return = (premium / strike) * (365 / days) * 100 if strike > 0 else 0.0
             else:
-                annualized_return = (abs(delta) * current_price / premium) * 100 if premium > 0 else 0.0
+                annualized_return = (
+                    (abs(delta) * current_price / premium) * 100
+                    if delta_available and premium > 0
+                    else None
+                )
 
             score, grade = self._calculate_expiry_score(
                 days,
@@ -625,11 +647,15 @@ class MultiExpiryAnalyzer:
                 "premium_basis": premium_basis,
                 "iv": round(iv, 2) if iv is not None else None,
                 "iv_available": self._has_valid_number(iv, allow_zero=False),
-                "delta": round(abs(delta), 4),
-                "theta": round(theta, 4),
-                "theta_daily": round(theta_daily, 4),
-                "theta_pct": round(theta_pct, 2),
-                "annualized_return": round(annualized_return, 2),
+                "delta": round(abs(delta), 4) if delta_available else None,
+                "delta_available": delta_available,
+                "theta": round(theta, 4) if theta_available else None,
+                "theta_available": theta_available,
+                "theta_daily": round(theta_daily, 4) if theta_daily is not None else None,
+                "theta_pct": round(theta_pct, 2) if theta_pct is not None else None,
+                "annualized_return": round(annualized_return, 2) if annualized_return is not None else None,
+                "data_missing_fields": data_missing_fields,
+                "data_quality_warnings": data_quality_warnings,
                 "total_cost": round(premium * 100, 2),
                 "score": score,
                 "grade": grade,
@@ -658,8 +684,8 @@ class MultiExpiryAnalyzer:
         days: int,
         premium: float,
         iv: Optional[float],
-        theta_pct: float,
-        annualized_return: float,
+        theta_pct: Optional[float],
+        annualized_return: Optional[float],
         strategy_type: str,
     ) -> Tuple[int, str]:
         score = 50.0
@@ -676,7 +702,9 @@ class MultiExpiryAnalyzer:
             else:
                 score += 10
 
-            if theta_pct < 1:
+            if theta_pct is None:
+                score -= 5
+            elif theta_pct < 1:
                 score += 15
             elif theta_pct < 2:
                 score += 10
@@ -704,7 +732,9 @@ class MultiExpiryAnalyzer:
             else:
                 score += 5
 
-            if annualized_return > 50:
+            if annualized_return is None:
+                score -= 5
+            elif annualized_return > 50:
                 score += 15
             elif annualized_return > 30:
                 score += 10
@@ -774,8 +804,10 @@ class MultiExpiryAnalyzer:
                 f"{days} trading days sits in the preferred short-premium harvest window."
             )
 
-        theta_pct = self._coerce_optional_float(best.get("theta_pct")) or 0.0
-        if theta_pct < 2:
+        theta_pct = self._coerce_optional_float(best.get("theta_pct"))
+        if theta_pct is None:
+            reasons.append("Theta data is unavailable for the selected expiry; theta-decay quality is not scored as a benefit.")
+        elif theta_pct < 2:
             reasons.append(
                 f"Theta drag stays contained at about {theta_pct:.1f}% of premium per day."
             )
@@ -867,6 +899,10 @@ class MultiExpiryAnalyzer:
                     else "30-45 trading days"
                 ),
                 "premium_basis": best.get("premium_basis"),
+                "delta_available": best.get("delta_available"),
+                "theta_available": best.get("theta_available"),
+                "data_missing_fields": list(best.get("data_missing_fields") or []),
+                "data_quality_warnings": list(best.get("data_quality_warnings") or []),
             },
         }
 
@@ -874,6 +910,8 @@ class MultiExpiryAnalyzer:
             result["data_quality_warning"] = (
                 f"{missing_iv_count} expiration candidates are missing IV data."
             )
+        if best.get("data_quality_warnings"):
+            result["data_quality_warning"] = " ".join(str(item) for item in best.get("data_quality_warnings") or [])
 
         return result
 
@@ -892,25 +930,31 @@ class MultiExpiryAnalyzer:
         ]
 
         acceleration_point = None
+        known_theta_values = []
         for exp in sorted_by_days:
-            theta_pct = self._coerce_optional_float(exp.get("theta_pct")) or 0.0
+            theta_pct = self._coerce_optional_float(exp.get("theta_pct"))
+            if theta_pct is None:
+                continue
+            known_theta_values.append(theta_pct)
             if theta_pct > 3:
                 acceleration_point = exp.get("days")
                 break
 
-        avg_theta = (
-            sum((self._coerce_optional_float(exp.get("theta_pct")) or 0.0) for exp in sorted_by_days)
-            / len(sorted_by_days)
-        )
+        avg_theta = (sum(known_theta_values) / len(known_theta_values)) if known_theta_values else None
+        missing_theta_count = len(sorted_by_days) - len(known_theta_values)
 
         return {
             "theta_curve": theta_curve,
             "acceleration_point": acceleration_point,
-            "avg_theta_pct": round(avg_theta, 2),
+            "avg_theta_pct": round(avg_theta, 2) if avg_theta is not None else None,
+            "missing_theta_count": missing_theta_count,
             "warning": (
                 f"Theta decay starts accelerating inside {acceleration_point} trading days."
                 if acceleration_point is not None
-                else None
+                else (
+                    f"Theta is unavailable for {missing_theta_count} expiration candidates."
+                    if missing_theta_count else None
+                )
             ),
             "suggestion": self._theta_suggestion(acceleration_point),
         }

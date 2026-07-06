@@ -11,6 +11,7 @@ from pathlib import Path
 import yfinance as yf
 import pandas as pd
 import numpy as np
+from calculation_layer.volatility_units import percent_vol
 from fredapi import Fred
 import finnhub
 import time
@@ -243,6 +244,29 @@ class IVNormalizer:
     ABNORMAL_LOW_IV = 5.0    # 異常低 IV 閾值
 
     @staticmethod
+    def to_percent(raw_iv: float, source: str = 'unknown', ticker: str = '') -> Optional[float]:
+        """Return IV in percent units, e.g. 1.02 -> 102.0 and 102.0 -> 102.0."""
+        return IVNormalizer.normalize(raw_iv, source=source, ticker=ticker)
+
+    @staticmethod
+    def to_decimal(raw_iv: float, source: str = 'unknown', ticker: str = '') -> Optional[float]:
+        """Return IV in decimal units, e.g. 1.02 -> 1.02 and 102.0 -> 1.02."""
+        iv_percent = IVNormalizer.to_percent(raw_iv, source=source, ticker=ticker)
+        if iv_percent is None:
+            return None
+        return iv_percent / 100.0
+
+    @staticmethod
+    def normalize_pair(raw_iv: float, source: str = 'unknown', ticker: str = '') -> Dict[str, Any]:
+        """Return explicit IV units so downstream code does not infer percent vs decimal."""
+        iv_percent = IVNormalizer.to_percent(raw_iv, source=source, ticker=ticker)
+        return {
+            'implied_volatility_percent': iv_percent,
+            'implied_volatility_decimal': iv_percent / 100.0 if iv_percent is not None else None,
+            'source': source,
+        }
+
+    @staticmethod
     def normalize(raw_iv: float, source: str, ticker: str = '') -> float:
         """
         Task 17.3: Simplified IV normalization method for use in get_option_chain()
@@ -273,22 +297,16 @@ class IVNormalizer:
             logger.warning(f"IV normalized: invalid value {iv_float} from {source} for {ticker}")
             return None
 
-        # Detect format and normalize
-        if 0 < iv_float < 1.0:
-            # Decimal format (0-1) -> convert to percentage
-            normalized = iv_float * 100
-            format_detected = 'decimal'
+        source_text = str(source or '').lower()
+        explicit_decimal = 'ibkr' in source_text or 'decimal' in source_text or 'model' in source_text
+        normalized = percent_vol(iv_float, explicit_decimal=explicit_decimal)
+        if normalized is None:
+            logger.warning(f"IV normalized: invalid normalized value {iv_float} from {source} for {ticker}")
+            return None
+        if explicit_decimal or iv_float <= 5.0:
             logger.info(f"IV normalized: {iv_float} -> {normalized:.2f}% (source: {source}, ticker: {ticker})")
-        elif 0 <= iv_float <= 100:
-            # Already percentage format
-            normalized = iv_float
-            format_detected = 'percentage'
-            logger.debug(f"IV normalized: {iv_float}% (already percentage, source: {source}, ticker: {ticker})")
         else:
-            # Abnormal value (>100)
-            normalized = iv_float
-            format_detected = 'abnormal'
-            logger.warning(f"IV normalized: abnormal value {iv_float} from {source} for {ticker}")
+            logger.debug(f"IV normalized: {iv_float}% (source: {source}, ticker: {ticker})")
 
         return normalized
 
@@ -368,6 +386,18 @@ class IVNormalizer:
         else:
             normalized_iv = iv_float
             logger.debug(f"IV 標準化: {iv_float}% (已是百分比格式, 來源: {source})")
+
+        source_text = str(source or '').lower()
+        was_decimal = (
+            'ibkr' in source_text
+            or 'decimal' in source_text
+            or 'model' in source_text
+            or IVNormalizer.is_decimal_format(iv_float)
+        )
+        normalized_iv = percent_vol(iv_float, explicit_decimal=was_decimal)
+        if normalized_iv is None:
+            result['abnormal_reason'] = f'Invalid normalized IV value: {iv_float}'
+            return result
 
         result['normalized_iv'] = normalized_iv
         result['was_decimal'] = was_decimal
@@ -1894,7 +1924,12 @@ class DataFetcher:
 
     def _get_option_implied_volatility(self, option_row: Any) -> Optional[float]:
         """Return direct IV only when the feed actually provided a usable value."""
-        iv_value = self._safe_option_float(option_row, 'impliedVolatility', 'implied_volatility')
+        iv_value = self._safe_option_float(
+            option_row,
+            'implied_volatility_percent',
+            'impliedVolatility',
+            'implied_volatility',
+        )
         if iv_value is None or iv_value <= 0:
             return None
         return iv_value
@@ -4146,6 +4181,7 @@ class DataFetcher:
             stock_data = {
                 'ticker': ticker,
                 'current_price': current_price,
+                'current_price_source': 'yfinance',
                 'open': self._to_finite_number(info.get('open'), default=0.0),
                 'high': self._to_finite_number(info.get('dayHigh'), default=0.0),
                 'low': self._to_finite_number(info.get('dayLow'), default=0.0),
@@ -4805,6 +4841,9 @@ class DataFetcher:
                             'ibkr_available': True,
                             'session_type': session if SESSION_UTILS_AVAILABLE else 'primary',
                             'liquidity_warnings': liquidity_warnings,
+                            'option_chain_quality': chain_data.get('option_chain_quality') or chain_data.get('ibkr_market_data_quality') or {},
+                            'ibkr_market_data_quality': chain_data.get('ibkr_market_data_quality') or chain_data.get('option_chain_quality') or {},
+                            'market_data_type': chain_data.get('market_data_type'),
                         }
                         result, error = self._finalize_option_chain_result(result, expiration, 'IBKR Snapshot')
                         if error:
@@ -6837,6 +6876,31 @@ class DataFetcher:
                 }
 
             current_price = stock_info['current_price']
+            current_price_source = stock_info.get('current_price_source') or stock_info.get('data_source') or 'stock_info'
+
+            if self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected():
+                try:
+                    ibkr_live_data = self.ibkr_client.get_stock_full_data(ticker)
+                    ibkr_live_price = self._first_positive_number(
+                        ibkr_live_data.get('mark_price') if ibkr_live_data else None,
+                        ibkr_live_data.get('price') if ibkr_live_data else None,
+                        ibkr_live_data.get('last_price') if ibkr_live_data else None,
+                        default=0.0,
+                    )
+                    if ibkr_live_price > 0:
+                        current_price = float(ibkr_live_price)
+                        stock_info['current_price'] = current_price
+                        stock_info['current_price_source'] = 'ibkr_live_tick'
+                        stock_info['ibkr_live_price'] = current_price
+                        stock_info['ibkr_live_price_fields'] = {
+                            'price': ibkr_live_data.get('price'),
+                            'mark_price': ibkr_live_data.get('mark_price'),
+                            'last_price': ibkr_live_data.get('last_price'),
+                        }
+                        current_price_source = 'ibkr_live_tick'
+                        logger.info(f"  * Using IBKR live stock price for intraday analysis: ${current_price:.2f}")
+                except Exception as exc:
+                    logger.warning(f"  ! IBKR live stock price refresh failed: {exc}")
 
             # ✅ 補充 Finviz 數據（如果主數據源不是 Finviz）
             if False and stock_info.get('data_source') != 'Finviz' and hasattr(self, 'finviz_scraper') and self.finviz_scraper:
@@ -6869,6 +6933,8 @@ class DataFetcher:
                     if hist is not None and not hist.empty:
                         current_price = float(hist['Close'].iloc[-1])
                         stock_info['current_price'] = current_price
+                        current_price_source = 'historical_close_fallback'
+                        stock_info['current_price_source'] = current_price_source
                         stock_info['open'] = float(hist['Open'].iloc[-1])
                         stock_info['high'] = float(hist['High'].iloc[-1])
                         stock_info['low'] = float(hist['Low'].iloc[-1])
@@ -7037,6 +7103,7 @@ class DataFetcher:
 
                 # 股票數據（使用 .get() 確保有默認值）
                 'current_price': current_price,
+                'current_price_source': current_price_source,
                 'stock_open': stock_info.get('open', 0),
                 'stock_high': stock_info.get('high', 0),
                 'stock_low': stock_info.get('low', 0),

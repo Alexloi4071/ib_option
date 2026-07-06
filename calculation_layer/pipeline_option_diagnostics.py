@@ -99,6 +99,10 @@ class OptionPipelineDiagnostics:
             reasons.append(f"Wide bid/ask spread rate is {ibkr_market_data['wide_spread_rate_pct']:.1f}%")
         if ibkr_market_data['mark_only_rate_pct'] >= 50.0:
             reasons.append(f"Mark-only quote rate is {ibkr_market_data['mark_only_rate_pct']:.1f}%")
+        if ibkr_market_data.get('model_greeks_rate_pct', 100.0) < 25.0:
+            reasons.append(f"IBKR model Greeks coverage is only {ibkr_market_data['model_greeks_rate_pct']:.1f}%")
+        if ibkr_market_data.get('model_iv_rate_pct', 100.0) < 25.0:
+            reasons.append(f"IBKR model IV coverage is only {ibkr_market_data['model_iv_rate_pct']:.1f}%")
         if market_avg < 50.0:
             reasons.append(f'Market price coverage is only {market_avg:.1f}%')
         if bid_ask_avg < 25.0:
@@ -286,6 +290,22 @@ class OptionPipelineDiagnostics:
                     'volume': self._safe_int(row.get('volume')),
                     'open_interest': self._safe_int(row.get('openInterest', row.get('open_interest'))),
                     'implied_volatility': self._safe_float(row.get('impliedVolatility', row.get('implied_volatility'))),
+                    'impliedVolatility': self._safe_float(row.get('impliedVolatility', row.get('implied_volatility'))),
+                    'implied_volatility_percent': self._safe_float(row.get('implied_volatility_percent')),
+                    'implied_volatility_decimal': self._safe_float(row.get('implied_volatility_decimal')),
+                    'delta': self._safe_float(row.get('delta')),
+                    'gamma': self._safe_float(row.get('gamma')),
+                    'theta': self._safe_float(row.get('theta')),
+                    'vega': self._safe_float(row.get('vega')),
+                    'rho': self._safe_float(row.get('rho')),
+                    'pvDividend': self._safe_float(row.get('pvDividend', row.get('pv_dividend'))),
+                    'pv_dividend': self._safe_float(row.get('pvDividend', row.get('pv_dividend'))),
+                    'greeks_source': row.get('greeks_source'),
+                    'greeks_source_raw': row.get('greeks_source_raw') or row.get('greeks_source'),
+                    'greeks_source_effective': row.get('greeks_source_effective') or row.get('greeks_source'),
+                    'raw_greeks_missing_fields': list(row.get('raw_greeks_missing_fields') or []),
+                    'greeks_missing_fields': list(row.get('greeks_missing_fields') or []),
+                    'greeks_were_calculated': bool(row.get('greeks_were_calculated', False)),
                     'data_quality': row.get('data_quality'),
                     'market_data_type': self._safe_int(row.get('market_data_type')),
                     'outside_rth': row.get('outside_rth'),
@@ -572,6 +592,8 @@ class OptionPipelineDiagnostics:
         wide_spreads = 0
         mark_only = 0
         two_sided = 0
+        model_greeks_count = 0
+        model_iv_count = 0
         warnings: List[str] = []
         for row in rows:
             row_quality = str(row.get('data_quality') or '').lower()
@@ -596,8 +618,24 @@ class OptionPipelineDiagnostics:
             elif bid > 0 and ask > 0 and ask < bid:
                 bad_quotes += 1
 
+            if all(row.get(field_name) is not None for field_name in ('delta', 'gamma', 'theta', 'vega')):
+                model_greeks_count += 1
+            if (
+                row.get('implied_volatility_decimal') is not None or
+                row.get('implied_volatility_percent') is not None or
+                row.get('implied_volatility') is not None or
+                row.get('impliedVolatility') is not None
+            ):
+                model_iv_count += 1
+
         if chain_quality.get('warnings'):
             warnings.extend(str(item) for item in chain_quality.get('warnings') or [] if item)
+        chain_model_greeks_count = self._safe_int(chain_quality.get('model_greeks_count'))
+        chain_model_iv_count = self._safe_int(chain_quality.get('model_iv_count'))
+        if chain_model_greeks_count is not None:
+            model_greeks_count = chain_model_greeks_count
+        if chain_model_iv_count is not None:
+            model_iv_count = chain_model_iv_count
 
         return {
             'source': option_chain.get('data_source'),
@@ -612,6 +650,11 @@ class OptionPipelineDiagnostics:
             'mark_only_rate_pct': round((mark_only / total) * 100.0, 2) if total else 0.0,
             'bad_quote_rate_pct': round((bad_quotes / total) * 100.0, 2) if total else 0.0,
             'wide_spread_rate_pct': round((wide_spreads / total) * 100.0, 2) if total else 0.0,
+            'model_greeks_count': model_greeks_count,
+            'model_greeks_rate_pct': round((model_greeks_count / total) * 100.0, 2) if total else 0.0,
+            'model_iv_count': model_iv_count,
+            'model_iv_rate_pct': round((model_iv_count / total) * 100.0, 2) if total else 0.0,
+            'wait_seconds': chain_quality.get('wait_seconds'),
             'warnings': warnings[:8],
         }
 

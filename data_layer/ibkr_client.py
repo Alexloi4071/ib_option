@@ -16,6 +16,7 @@ import logging
 import time
 import os
 import re
+import math
 from typing import Dict, Optional, Any, List, TypedDict
 from datetime import datetime, date as dt_date, time as dt_time
 import pytz
@@ -402,6 +403,24 @@ def normalize_ibkr_percentage_value(value: Any) -> Optional[float]:
 
     return numeric_value
 
+
+def normalize_ibkr_model_iv_to_percent(value: Any) -> Optional[float]:
+    """Normalize IBKR option modelGreeks.impliedVol to percent units."""
+    if value in (None, ''):
+        return None
+
+    try:
+        numeric_value = float(value)
+    except (TypeError, ValueError):
+        return None
+
+    if numeric_value != numeric_value or numeric_value <= 0:
+        return None
+
+    # IBKR option model IV is decimal volatility. Values above 1 are valid
+    # for high-IV options, e.g. 1.08 means 108%, not 1.08%.
+    return numeric_value * 100.0
+
 # 嘗試導入 ib_insync（IBKR Python API）
 try:
     from ib_insync import IB, Stock, Option, Contract, util
@@ -536,6 +555,7 @@ class IBKRClient:
         # 新增: Market Data Type 管理
         self._market_data_type_override = market_data_type
         self._current_market_data_type = None
+        self._live_market_data_conflict_detected = False
         
         # 新增: Generic Tick Tags 配置
         # 注意: 默認使用期權安全的標籤（不包含 Tag 292 新聞）
@@ -564,6 +584,14 @@ class IBKRClient:
         if error_code == 326:
             self._last_connect_error_code = error_code
             self._last_connect_error_message = self._last_ib_error_message
+        elif error_code == 10197 and 'competing live session' in self._last_ib_error_message.lower():
+            self._live_market_data_conflict_detected = True
+            logger.warning(
+                "IBKR live market data is blocked by a competing live session; "
+                "falling back to delayed market data for this client."
+            )
+            if self._market_data_type_override is None:
+                self._switch_to_delayed_market_data_for_live_conflict()
 
     def _test_connection(self) -> bool:
         """
@@ -747,6 +775,8 @@ class IBKRClient:
         
         if self._market_data_type_override is not None:
             return self._market_data_type_override
+        if self._live_market_data_conflict_detected:
+            return MARKET_DATA_TYPE_DELAYED
         
         # 自動判斷: RTH 用 Live，盤後用 Frozen
         return MARKET_DATA_TYPE_LIVE if self.is_rth() else MARKET_DATA_TYPE_FROZEN
@@ -790,6 +820,25 @@ class IBKRClient:
         self._current_market_data_type = data_type
         self.ib.reqMarketDataType(data_type)
         logger.info(f"Market Data Type 從 {old_type} 切換到 {data_type} ({self._get_market_data_type_name()})")
+
+    def _switch_to_delayed_market_data_for_live_conflict(self) -> bool:
+        """Switch to delayed quotes after IBKR 10197 competing-live-session errors."""
+        if self._market_data_type_override is not None:
+            return False
+        if self._current_market_data_type in (MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_DELAYED_FROZEN):
+            return False
+        if not self.is_connected():
+            return False
+
+        old_type = self._current_market_data_type
+        self._current_market_data_type = MARKET_DATA_TYPE_DELAYED
+        self.ib.reqMarketDataType(MARKET_DATA_TYPE_DELAYED)
+        logger.warning(
+            "Market Data Type switched from %s to %s (Delayed) after IBKR 10197 live-session conflict.",
+            old_type,
+            MARKET_DATA_TYPE_DELAYED,
+        )
+        return True
     
     def get_market_data_type(self) -> Dict[str, Any]:
         """
@@ -1522,8 +1571,7 @@ class IBKRClient:
                 if raw_iv is not None:
                     # Import IVNormalizer
                     try:
-                        from data_layer.data_fetcher import IVNormalizer
-                        normalized_iv = IVNormalizer.normalize(raw_iv, source='IBKR', ticker=ticker)
+                        normalized_iv = normalize_ibkr_model_iv_to_percent(raw_iv)
                         result['impliedVol'] = normalized_iv
                         
                         # Add IV metadata
@@ -1531,7 +1579,7 @@ class IBKRClient:
                             'original_value': raw_iv,
                             'normalized_value': normalized_iv,
                             'source': 'IBKR',
-                            'format_detected': 'decimal' if 0 < raw_iv < 1.0 else 'percentage'
+                            'format_detected': 'ibkr_model_decimal'
                         }
                     except ImportError:
                         # Fallback if IVNormalizer not available
@@ -1853,16 +1901,26 @@ class IBKRClient:
                 
                 if self._is_valid_price(ticker_data.bid):
                     result['bid'] = float(ticker_data.bid)
+                else:
+                    result.setdefault('quote_missing_fields', []).append('bid')
                 
                 if self._is_valid_price(ticker_data.ask):
                     result['ask'] = float(ticker_data.ask)
+                else:
+                    result.setdefault('quote_missing_fields', []).append('ask')
                 
                 if self._is_valid_price(ticker_data.last):
                     result['last'] = float(ticker_data.last)
+                    result['lastPrice'] = float(ticker_data.last)
+                    result['last_price'] = float(ticker_data.last)
+                else:
+                    result.setdefault('quote_missing_fields', []).append('lastPrice')
                 
                 volume_value = self._optional_int(getattr(ticker_data, 'volume', None))
                 if volume_value is not None:
                     result['volume'] = volume_value
+                else:
+                    result.setdefault('liquidity_missing_fields', []).append('volume')
                 
                 # Open Interest
                 open_interest_value = self._get_option_open_interest_from_ticker(
@@ -1872,6 +1930,8 @@ class IBKRClient:
                 if open_interest_value is not None:
                     result['openInterest'] = open_interest_value
                     result['open_interest'] = open_interest_value
+                else:
+                    result.setdefault('liquidity_missing_fields', []).append('openInterest')
                 
                 # Greeks（如果可用）
                 if ticker_data.modelGreeks:
@@ -1884,13 +1944,11 @@ class IBKRClient:
                     # Task 17.3: Apply IV normalization to IBKR data
                     raw_iv = ticker_data.modelGreeks.impliedVol
                     if raw_iv is not None:
-                        try:
-                            from data_layer.data_fetcher import IVNormalizer
-                            normalized_iv = IVNormalizer.normalize(raw_iv, source='IBKR', ticker=ticker)
-                            result['impliedVolatility'] = normalized_iv
-                        except ImportError:
-                            result['impliedVolatility'] = raw_iv
-                            logger.warning("IVNormalizer not available, using raw IV value")
+                        normalized_iv = normalize_ibkr_model_iv_to_percent(raw_iv)
+                        result['impliedVolatility'] = normalized_iv
+                        result['implied_volatility'] = normalized_iv
+                        result['implied_volatility_percent'] = normalized_iv
+                        result['implied_volatility_decimal'] = raw_iv if normalized_iv is not None else None
                     else:
                         result['impliedVolatility'] = None
                     
@@ -1914,6 +1972,7 @@ class IBKRClient:
                     mp = float(mark_price)
                     if not _math.isnan(mp) and mp > 0:
                         result['markPrice'] = mp
+                        result['mark_price'] = mp
                         result['mid'] = mp  # 使用 IBKR 的 markPrice 而非 (bid+ask)/2
                         logger.debug(f"  Tick 232 Mark Price: ${mp:.4f}")
                 except (TypeError, ValueError):
@@ -1993,43 +2052,46 @@ class IBKRClient:
                 return None
             
             # Task 17.3: Apply IV normalization to IBKR data
-            raw_iv = ticker_data.impliedVolatility if ticker_data.impliedVolatility else None
+            raw_iv = getattr(ticker_data, 'impliedVolatility', None)
             normalized_iv = None
             
             # 🔧 P-5 Fix: 過濾 IV = 0（無效數據）
             if raw_iv is not None and raw_iv > 0:
-                try:
-                    from data_layer.data_fetcher import IVNormalizer
-                    # Extract ticker from contract symbol
-                    ticker_symbol = contract.symbol
-                    normalized_iv = IVNormalizer.normalize(raw_iv, source='IBKR', ticker=ticker_symbol)
-                except ImportError:
-                    # Fallback: manual conversion
-                    normalized_iv = raw_iv * 100 if 0 < raw_iv < 1.0 else raw_iv
-                    logger.warning("IVNormalizer not available, using manual conversion")
+                normalized_iv = normalize_ibkr_model_iv_to_percent(raw_iv)
             elif raw_iv == 0:
                 logger.debug(f"IV = 0 (無效數據)，設為 None")
                 normalized_iv = None
             
             # 🔧 P-5 Fix: 過濾 openInterest = 0 的情況（設為 None 而非 0，避免下游除零）
-            open_interest = ticker_data.openInterest if ticker_data.openInterest else None
-            if open_interest == 0:
-                open_interest = None
+            open_interest = self._get_option_open_interest_from_ticker(
+                ticker_data,
+                getattr(contract, 'right', ''),
+            )
+            volume = self._optional_int(getattr(ticker_data, 'volume', None))
+            bid = float(ticker_data.bid) if self._is_valid_price(getattr(ticker_data, 'bid', None)) else None
+            ask = float(ticker_data.ask) if self._is_valid_price(getattr(ticker_data, 'ask', None)) else None
+            last = float(ticker_data.last) if self._is_valid_price(getattr(ticker_data, 'last', None)) else None
             
             return {
                 'strike': contract.strike,
                 'expiration': contract.lastTradeDateOrContractMonth,
                 'option_type': contract.right,
-                'bid': float(ticker_data.bid) if ticker_data.bid else 0.0,
-                'ask': float(ticker_data.ask) if ticker_data.ask else 0.0,
-                'last': float(ticker_data.last) if ticker_data.last else 0.0,
-                'volume': int(ticker_data.volume) if ticker_data.volume else 0,
-                'openInterest': int(open_interest) if open_interest else None,
+                'bid': bid,
+                'ask': ask,
+                'last': last,
+                'lastPrice': last,
+                'last_price': last,
+                'volume': volume,
+                'openInterest': open_interest,
+                'open_interest': open_interest,
                 'impliedVolatility': normalized_iv,
-                'delta': float(ticker_data.modelGreeks.delta) if ticker_data.modelGreeks and ticker_data.modelGreeks.delta else None,
-                'gamma': float(ticker_data.modelGreeks.gamma) if ticker_data.modelGreeks and ticker_data.modelGreeks.gamma else None,
-                'theta': float(ticker_data.modelGreeks.theta) if ticker_data.modelGreeks and ticker_data.modelGreeks.theta else None,
-                'vega': float(ticker_data.modelGreeks.vega) if ticker_data.modelGreeks and ticker_data.modelGreeks.vega else None,
+                'implied_volatility': normalized_iv,
+                'delta': float(ticker_data.modelGreeks.delta) if ticker_data.modelGreeks and ticker_data.modelGreeks.delta is not None else None,
+                'gamma': float(ticker_data.modelGreeks.gamma) if ticker_data.modelGreeks and ticker_data.modelGreeks.gamma is not None else None,
+                'theta': float(ticker_data.modelGreeks.theta) if ticker_data.modelGreeks and ticker_data.modelGreeks.theta is not None else None,
+                'vega': float(ticker_data.modelGreeks.vega) if ticker_data.modelGreeks and ticker_data.modelGreeks.vega is not None else None,
+                'volume_missing': volume is None,
+                'open_interest_missing': open_interest is None,
                 'data_source': 'ibkr'
             }
         except Exception as e:
@@ -2071,6 +2133,90 @@ class IBKRClient:
         except Exception as e:
             logger.error(f"獲取股價失敗: {e}")
             return None
+
+    @staticmethod
+    def _tick_available(value) -> bool:
+        if value is None:
+            return False
+        try:
+            return not math.isnan(value)
+        except (TypeError, ValueError):
+            return True
+
+    def _option_snapshot_wait_stats(self, contracts: List[Contract]) -> Dict[str, Any]:
+        stats = {
+            'total_contracts': len(contracts),
+            'quote_liquidity_pending': 0,
+            'quote_data_count': 0,
+            'liquidity_tick_count': 0,
+            'model_greeks_count': 0,
+            'model_iv_count': 0,
+            'two_sided_quote_count': 0,
+            'wide_spread_count': 0,
+            'mark_only_count': 0,
+        }
+
+        for contract in contracts:
+            ticker_data = self.ib.ticker(contract)
+            if not ticker_data:
+                stats['quote_liquidity_pending'] += 1
+                continue
+
+            bid = getattr(ticker_data, 'bid', None)
+            ask = getattr(ticker_data, 'ask', None)
+            last = getattr(ticker_data, 'last', None)
+            mark = getattr(ticker_data, 'markPrice', None)
+            has_bid = self._is_valid_price(bid)
+            has_ask = self._is_valid_price(ask)
+            has_last = self._is_valid_price(last)
+            has_mark = self._is_valid_price(mark)
+            has_two_sided_quote = has_bid and has_ask
+            has_quote_data = (
+                has_last or has_bid or has_mark or
+                bool(getattr(ticker_data, 'modelGreeks', None) and ticker_data.modelGreeks.impliedVol is not None)
+            )
+
+            side_oi = (
+                getattr(ticker_data, 'callOpenInterest', None)
+                if getattr(contract, 'right', '') == 'C'
+                else getattr(ticker_data, 'putOpenInterest', None)
+            )
+            has_volume_tick = self._tick_available(getattr(ticker_data, 'volume', None))
+            has_oi_tick = (
+                self._tick_available(side_oi) or
+                self._tick_available(getattr(ticker_data, 'openInterest', None))
+            )
+            has_liquidity_tick = has_volume_tick and has_oi_tick
+
+            if has_quote_data:
+                stats['quote_data_count'] += 1
+            if has_liquidity_tick:
+                stats['liquidity_tick_count'] += 1
+            if has_two_sided_quote:
+                stats['two_sided_quote_count'] += 1
+                mid = (float(bid) + float(ask)) / 2.0
+                if mid > 0 and ((float(ask) - float(bid)) / mid * 100.0) > 20.0:
+                    stats['wide_spread_count'] += 1
+            elif has_mark:
+                stats['mark_only_count'] += 1
+
+            model_greeks = getattr(ticker_data, 'modelGreeks', None)
+            if model_greeks:
+                core_greeks = [
+                    getattr(model_greeks, 'delta', None),
+                    getattr(model_greeks, 'gamma', None),
+                    getattr(model_greeks, 'theta', None),
+                    getattr(model_greeks, 'vega', None),
+                ]
+                if all(value is not None for value in core_greeks):
+                    stats['model_greeks_count'] += 1
+                if getattr(model_greeks, 'impliedVol', None) is not None:
+                    stats['model_iv_count'] += 1
+
+            if not (has_quote_data and has_liquidity_tick):
+                stats['quote_liquidity_pending'] += 1
+
+        return stats
 
     def get_option_chain_snapshot(self, ticker: str, expiration: str, 
                                  center_strike: float = None) -> Optional[Dict[str, Any]]:
@@ -2168,8 +2314,21 @@ class IBKRClient:
             
             # 3. 等待數據填充（最多 8 秒）
             start_time = time.time()
-            while time.time() - start_time < 8:
+            quote_liquidity_ready_at = None
+            delayed_retry_done = False
+            wait_stats = self._option_snapshot_wait_stats(all_contracts)
+            while time.time() - start_time < 12:
                 self.ib.sleep(0.2)
+                if self._live_market_data_conflict_detected and not delayed_retry_done:
+                    if self._switch_to_delayed_market_data_for_live_conflict():
+                        for contract in all_contracts:
+                            self.ib.cancelMktData(contract)
+                        for contract in all_contracts:
+                            self.ib.reqMktData(contract, self._generic_tick_list, False, False)
+                        start_time = time.time()
+                        quote_liquidity_ready_at = None
+                    delayed_retry_done = True
+                    continue
                 pending = 0
                 for c in all_contracts:
                     t = self.ib.ticker(c)
@@ -2201,10 +2360,42 @@ class IBKRClient:
                     if not (has_quote_data and has_liquidity_tick):
                         pending += 1
                 
-                if pending == 0:
+                wait_stats = self._option_snapshot_wait_stats(all_contracts)
+                total_wait_contracts = max(wait_stats.get('total_contracts', len(all_contracts)), 1)
+                model_greeks_rate = wait_stats.get('model_greeks_count', 0) / total_wait_contracts
+                model_iv_rate = wait_stats.get('model_iv_count', 0) / total_wait_contracts
+                if pending == 0 and quote_liquidity_ready_at is None:
+                    quote_liquidity_ready_at = time.time()
+                if model_greeks_rate >= 0.80 and model_iv_rate >= 0.80:
+                    break
+                if quote_liquidity_ready_at is not None and time.time() - quote_liquidity_ready_at >= 3.0:
+                    break
+                if time.time() - start_time >= 8.0 and pending == 0 and model_greeks_rate > 0:
                     break
                     
             # 4. 收集結果並轉換為統一 schema
+            total_wait_contracts = max(wait_stats.get('total_contracts', len(all_contracts)), 1)
+            option_chain_quality = {
+                'source': DataSource.IBKR_SNAPSHOT,
+                'market_data_type': self._current_market_data_type,
+                'model_greeks_count': wait_stats.get('model_greeks_count', 0),
+                'model_greeks_rate_pct': round(wait_stats.get('model_greeks_count', 0) / total_wait_contracts * 100.0, 2),
+                'model_iv_count': wait_stats.get('model_iv_count', 0),
+                'model_iv_rate_pct': round(wait_stats.get('model_iv_count', 0) / total_wait_contracts * 100.0, 2),
+                'two_sided_quote_count': wait_stats.get('two_sided_quote_count', 0),
+                'wide_spread_count': wait_stats.get('wide_spread_count', 0),
+                'mark_only_count': wait_stats.get('mark_only_count', 0),
+                'quote_data_count': wait_stats.get('quote_data_count', 0),
+                'liquidity_tick_count': wait_stats.get('liquidity_tick_count', 0),
+                'wait_seconds': round(time.time() - start_time, 2),
+            }
+            logger.info(
+                "Option snapshot model data coverage: Greeks %.1f%%, IV %.1f%% after %.1fs",
+                option_chain_quality['model_greeks_rate_pct'],
+                option_chain_quality['model_iv_rate_pct'],
+                option_chain_quality['wait_seconds'],
+            )
+
             call_data = []
             put_data = []
             
@@ -2228,7 +2419,11 @@ class IBKRClient:
             
             return {
                 'calls': call_data,
-                'puts': put_data
+                'puts': put_data,
+                'option_chain_quality': option_chain_quality,
+                'ibkr_market_data_quality': option_chain_quality,
+                'market_data_type': self._current_market_data_type,
+                'data_source': DataSource.IBKR_SNAPSHOT,
             }
         except Exception as e:
             logger.error(f"獲取期權鏈快照失敗: {e}")
@@ -2336,14 +2531,11 @@ class IBKRClient:
             else None
         )
         normalized_iv = None
+        normalized_iv_decimal = None
         
         if raw_iv is not None:
-            try:
-                from data_layer.data_fetcher import IVNormalizer
-                normalized_iv = IVNormalizer.normalize(raw_iv, source='IBKR', ticker=ticker)
-            except ImportError:
-                # Fallback: manual conversion to percentage
-                normalized_iv = raw_iv * 100 if 0 < raw_iv < 1.0 else raw_iv
+            normalized_iv = normalize_ibkr_model_iv_to_percent(raw_iv)
+            normalized_iv_decimal = float(raw_iv) if normalized_iv is not None else None
         
         # 構建統一 schema
         warnings = []
@@ -2357,9 +2549,42 @@ class IBKRClient:
 
         volume = optional_int(getattr(t, 'volume', None))
         open_interest = optional_int(oi)
+        bid = optional_float(t.bid if self._is_valid_price(t.bid) else None)
+        ask = optional_float(t.ask if self._is_valid_price(t.ask) else None)
+        last_price = optional_float(t.last if self._is_valid_price(t.last) else None)
+        mark_price = optional_float(getattr(t, 'markPrice', None))
+        delta = optional_float(t.modelGreeks.delta if t.modelGreeks else None)
+        gamma = optional_float(t.modelGreeks.gamma if t.modelGreeks else None)
+        theta = optional_float(t.modelGreeks.theta if t.modelGreeks else None)
+        vega = optional_float(t.modelGreeks.vega if t.modelGreeks else None)
+        raw_greeks_missing_fields = [
+            field_name
+            for field_name, value in (
+                ('delta', delta),
+                ('gamma', gamma),
+                ('theta', theta),
+                ('vega', vega),
+            )
+            if value is None
+        ]
+        has_complete_model_greeks = not raw_greeks_missing_fields
+        greeks_source = DataSource.IBKR_SNAPSHOT if has_complete_model_greeks else None
+        quote_missing_fields = [
+            field_name
+            for field_name, value in (
+                ('bid', bid),
+                ('ask', ask),
+                ('lastPrice', last_price),
+                ('markPrice', mark_price),
+            )
+            if value is None
+        ]
+        liquidity_missing_fields = []
         if volume is None:
+            liquidity_missing_fields.append('volume')
             warnings.append('IBKR option volume tick was not dispatched')
         if open_interest is None:
+            liquidity_missing_fields.append('openInterest')
             warnings.append('IBKR option open-interest tick was not dispatched')
 
         option_snapshot = {
@@ -2370,12 +2595,12 @@ class IBKRClient:
             'option_type': 'call' if contract.right == 'C' else 'put',  # Convert 'C'/'P' to 'call'/'put'
             
             # 價格數據 (使用 snake_case)
-            'bid': safe_float(t.bid if self._is_valid_price(t.bid) else None),
-            'ask': safe_float(t.ask if self._is_valid_price(t.ask) else None),
-            'last_price': safe_float(t.last if self._is_valid_price(t.last) else None),
-            'lastPrice': safe_float(t.last if self._is_valid_price(t.last) else None),
-            'mark_price': safe_float(getattr(t, 'markPrice', None)),
-            'markPrice': safe_float(getattr(t, 'markPrice', None)),
+            'bid': bid,
+            'ask': ask,
+            'last_price': last_price,
+            'lastPrice': last_price,
+            'mark_price': mark_price,
+            'markPrice': mark_price,
             
             # 成交量與持倉 (使用 snake_case)
             'volume': volume,
@@ -2383,10 +2608,10 @@ class IBKRClient:
             'openInterest': open_interest,
             
             # Greeks
-            'delta': optional_float(t.modelGreeks.delta if t.modelGreeks else None),
-            'gamma': optional_float(t.modelGreeks.gamma if t.modelGreeks else None),
-            'theta': optional_float(t.modelGreeks.theta if t.modelGreeks else None),
-            'vega': optional_float(t.modelGreeks.vega if t.modelGreeks else None),
+            'delta': delta,
+            'gamma': gamma,
+            'theta': theta,
+            'vega': vega,
             'rho': optional_float(getattr(t.modelGreeks, 'rho', None) if t.modelGreeks else None),
             'pv_dividend': optional_float(getattr(t.modelGreeks, 'pvDividend', None) if t.modelGreeks else None),
             'pvDividend': optional_float(getattr(t.modelGreeks, 'pvDividend', None) if t.modelGreeks else None),
@@ -2394,14 +2619,25 @@ class IBKRClient:
             # 波動率（統一為百分比格式 0-100，使用 snake_case）
             'implied_volatility': normalized_iv,
             'impliedVolatility': normalized_iv,
+            'implied_volatility_percent': normalized_iv,
+            'implied_volatility_decimal': normalized_iv_decimal,
             
             # Metadata
-            'greeks_source': DataSource.IBKR_SNAPSHOT if t.modelGreeks and t.modelGreeks.delta is not None else None,
+            'greeks_source': greeks_source,
+            'greeks_source_raw': DataSource.IBKR_SNAPSHOT if t.modelGreeks else None,
+            'greeks_source_effective': greeks_source,
+            'raw_greeks_missing_fields': raw_greeks_missing_fields,
+            'greeks_missing_fields': raw_greeks_missing_fields,
+            'greeks_were_calculated': False,
             'iv_source': DataSource.IBKR_SNAPSHOT if normalized_iv is not None else None,
             'data_source': DataSource.IBKR_SNAPSHOT,
             'data_quality': self._assess_option_data_quality(t, contract),
             'market_data_type': self._current_market_data_type,
             'outside_rth': outside_rth,
+            'quote_missing_fields': quote_missing_fields,
+            'liquidity_missing_fields': liquidity_missing_fields,
+            'volume_missing': volume is None,
+            'open_interest_missing': open_interest is None,
             'warnings': warnings,
         }
         
@@ -2417,10 +2653,10 @@ class IBKRClient:
         required_fields = ['bid', 'ask', 'impliedVolatility']
         optional_fields = ['delta', 'gamma', 'theta', 'vega', 'volume', 'openInterest']
         
-        has_bid = bool(ticker_data.bid is not None and self._is_valid_price(ticker_data.bid))
-        has_ask = bool(ticker_data.ask is not None and self._is_valid_price(ticker_data.ask))
+        has_bid = bool(getattr(ticker_data, 'bid', None) is not None and self._is_valid_price(ticker_data.bid))
+        has_ask = bool(getattr(ticker_data, 'ask', None) is not None and self._is_valid_price(ticker_data.ask))
         has_iv = bool(
-            ticker_data.modelGreeks is not None and
+            getattr(ticker_data, 'modelGreeks', None) is not None and
             ticker_data.modelGreeks.impliedVol is not None
         )
 
@@ -2429,9 +2665,13 @@ class IBKRClient:
         if required_count == 3:
             # 檢查 optional fields
             has_greeks = ticker_data.modelGreeks and ticker_data.modelGreeks.delta is not None
-            has_volume = ticker_data.volume and ticker_data.volume > 0
+            has_volume = self._optional_int(getattr(ticker_data, 'volume', None)) is not None
+            has_open_interest = self._get_option_open_interest_from_ticker(
+                ticker_data,
+                getattr(contract, 'right', ''),
+            ) is not None
             
-            if has_greeks and has_volume:
+            if has_greeks and has_volume and has_open_interest:
                 return 'complete'
             else:
                 return 'partial'

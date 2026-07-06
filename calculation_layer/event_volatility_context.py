@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Dict, Optional
 
+from calculation_layer.volatility_units import percent_vol
+
 
 def parse_optional_date(value: Optional[str]) -> Optional[datetime]:
     if not value:
@@ -99,12 +101,7 @@ def build_event_volatility_context(
         except (TypeError, ValueError):
             iv_anchor = None
     if iv_anchor is None and current_iv is not None:
-        try:
-            iv_anchor = float(current_iv)
-            if iv_anchor <= 1.0:
-                iv_anchor *= 100.0
-        except (TypeError, ValueError):
-            iv_anchor = None
+        iv_anchor = percent_vol(current_iv)
 
     event_iv_richness = None
     expected_crush_bias = 0.0

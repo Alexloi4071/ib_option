@@ -8,6 +8,7 @@ from statistics import mean, median
 from typing import Any, Dict, Iterable, List, Optional
 
 from calculation_layer.event_volatility_context import build_event_volatility_context
+from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
 
 
 def _coerce_float(value: Any) -> Optional[float]:
@@ -80,40 +81,32 @@ class VolatilityForecastEnsemble:
             for _, payload in estimators.items():
                 value = None
                 if isinstance(payload, dict):
-                    value = _coerce_float(payload.get("historical_volatility"))
+                    value = decimal_vol(payload.get("historical_volatility"))
                     if value is None:
-                        value = _coerce_float(payload.get("historical_volatility_percent"))
-                        if value is not None:
-                            value /= 100.0
+                        value = percent_field_to_decimal(payload.get("historical_volatility_percent"))
                 else:
-                    value = _coerce_float(payload)
+                    value = decimal_vol(payload)
                 if value is not None and value > 0:
                     realized_values.append(value)
 
-        hv_primary = _coerce_float(module18.get("historical_volatility"))
+        hv_primary = decimal_vol(module18.get("historical_volatility"))
         if hv_primary is not None and hv_primary > 0:
             realized_values.append(hv_primary)
 
         realized_anchor = median(realized_values) if realized_values else None
         if realized_anchor is None and current_iv is not None:
-            realized_anchor = float(current_iv)
+            realized_anchor = decimal_vol(current_iv)
 
-        iv_decimal = _coerce_float(current_iv)
-        if iv_decimal is not None and iv_decimal > 1:
-            iv_decimal /= 100.0
+        iv_decimal = decimal_vol(current_iv)
 
         smile_context = volatility_surface or {}
         curve_regime = str(smile_context.get("curve_regime") or "unavailable").lower()
-        smile_anchor = _coerce_float(smile_context.get("atm_iv_percent"))
-        if smile_anchor is not None and smile_anchor > 1:
-            smile_anchor /= 100.0
+        smile_anchor = percent_field_to_decimal(smile_context.get("atm_iv_percent"))
 
         surface_summary = surface_context or {}
-        surface_anchor = _coerce_float(
-            surface_summary.get("atm_surface_iv", surface_summary.get("atm_surface_iv_percent"))
-        )
-        if surface_anchor is not None and surface_anchor > 1:
-            surface_anchor /= 100.0
+        surface_anchor = decimal_vol(surface_summary.get("atm_surface_iv"))
+        if surface_anchor is None:
+            surface_anchor = percent_field_to_decimal(surface_summary.get("atm_surface_iv_percent"))
         surface_fit_mode = str(surface_summary.get("fit_mode") or "unavailable").lower()
 
         module27_context = module27 or {}

@@ -17,6 +17,8 @@ Ref: option-data-review.md Section I, IV Stage 1
 from typing import TypedDict, Literal, Optional, List, Dict, Any
 from enum import Enum
 
+from calculation_layer.volatility_units import decimal_field_to_percent, percent_vol
+
 
 # ============================================================================
 # 數據來源常數定義
@@ -371,8 +373,10 @@ def normalize_volatility(value: float, from_unit: VolatilityUnit) -> float:
         float: 標準化後的值（百分比格式 0-100）
     """
     if from_unit == VolatilityUnit.DECIMAL:
-        return value * 100
-    return value
+        normalized = decimal_field_to_percent(value)
+    else:
+        normalized = percent_vol(value)
+    return normalized if normalized is not None else value
 
 
 def validate_volatility(value: float) -> bool:

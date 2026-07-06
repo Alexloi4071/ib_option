@@ -138,3 +138,59 @@ def test_module27_event_volatility_context_penalizes_expiry_that_crosses_earning
     assert event_expiry['event_volatility_score_adjustment'] < 0
     assert post_event_expiry['event_volatility_context']['passes_through_event'] is True
     assert result['recommendation']['event_volatility_context']['passes_through_event'] is True
+
+
+def test_module27_preserves_missing_greeks_instead_of_fabricating_atm_defaults():
+    analyzer = MultiExpiryAnalyzer()
+
+    result = analyzer.analyze_expirations(
+        ticker='MU',
+        current_price=120.0,
+        expiration_data=[
+            {
+                'expiration': '2026-07-17',
+                'days': 25,
+                'trading_days': 25,
+                'calendar_days': 35,
+                'atm_call': {
+                    'strike': 120.0,
+                    'lastPrice': 6.0,
+                    'impliedVolatility': 0.42,
+                    'delta': None,
+                    'theta': None,
+                    'raw_greeks_missing_fields': ['delta', 'theta'],
+                },
+            },
+            {
+                'expiration': '2026-08-21',
+                'days': 50,
+                'trading_days': 50,
+                'calendar_days': 70,
+                'atm_call': {
+                    'strike': 120.0,
+                    'lastPrice': 9.0,
+                    'impliedVolatility': 0.38,
+                    'delta': 0.54,
+                    'theta': -0.07,
+                },
+            },
+        ],
+        strategy_type='long_call',
+    )
+
+    assert result['status'] == 'success'
+    first = next(item for item in result['expiration_details'] if item['expiration'] == '2026-07-17')
+    assert first['delta'] is None
+    assert first['theta'] is None
+    assert first['theta_pct'] is None
+    assert first['annualized_return'] is None
+    assert first['delta_available'] is False
+    assert first['theta_available'] is False
+    assert set(first['data_missing_fields']) >= {'delta', 'theta'}
+    assert any('Delta is unavailable' in item for item in first['data_quality_warnings'])
+    assert any('Theta is unavailable' in item for item in first['data_quality_warnings'])
+
+    table_row = next(item for item in result['comparison_table'] if item['expiration'] == '2026-07-17')
+    assert table_row['delta_available'] is False
+    assert table_row['theta_available'] is False
+    assert table_row['theta_pct'] is None

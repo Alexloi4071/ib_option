@@ -4,6 +4,8 @@ from scipy.interpolate import griddata, interp1d, RectBivariateSpline
 import logging
 from typing import Dict, List, Tuple, Optional
 
+from calculation_layer.volatility_units import decimal_vol
+
 logger = logging.getLogger(__name__)
 
 class VolatilitySurface:
@@ -29,17 +31,7 @@ class VolatilitySurface:
     @staticmethod
     def _normalize_iv_to_decimal(value) -> Optional[float]:
         """Accept either decimal IV (0.30) or percentage IV (30.0)."""
-        try:
-            iv = float(value)
-        except (TypeError, ValueError):
-            return None
-        if not np.isfinite(iv) or iv <= 0:
-            return None
-        if iv >= 3.0:
-            iv = iv / 100.0
-        if iv <= 0 or iv >= 3.0:
-            return None
-        return iv
+        return decimal_vol(value)
         
     def fit_surface(self, option_chain_df: pd.DataFrame, current_stock_price: float):
         """

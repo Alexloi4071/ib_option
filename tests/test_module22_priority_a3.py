@@ -1,4 +1,8 @@
+import pytest
+
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator
+from calculation_layer.module39_position_tracker import PositionTracker
+from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
 from output_layer.report_generator import ReportGenerator
 
 
@@ -157,7 +161,6 @@ def test_module22_priority_a3_outputs_structure_fit_fields():
     assert atm_call['skew_context'] == 'near_atm_fair'
     assert 'moneyness_bucket' in result['top_recommendations'][0]
     assert 'event_risk_penalty' in result['top_recommendations'][0]
-
     assert deep_otm_call['moneyness_bucket'] == 'deep_otm'
     assert deep_otm_call['delta_band_fit_score'] < atm_call['delta_band_fit_score']
     assert deep_otm_call['expected_move_fit_score'] < atm_call['expected_move_fit_score']
@@ -165,6 +168,55 @@ def test_module22_priority_a3_outputs_structure_fit_fields():
     assert atm_call['surface_context'] in {'surface_fair', 'surface_rich_mild', 'surface_discount_mild'}
     assert 'surface_fair_iv_percent' in atm_call
     assert 'surface_dislocation_percent_points' in atm_call
+
+
+def test_module22_preserves_ibkr_missing_liquidity_metadata_in_ranking_output():
+    calc = OptimalStrikeCalculator()
+    option_chain = {
+        'calls': [
+            {
+                'strike': 100.0,
+                'bid': 3.8,
+                'ask': 4.2,
+                'markPrice': 4.0,
+                'volume': None,
+                'openInterest': None,
+                'impliedVolatility': 25.0,
+                'delta': None,
+                'gamma': None,
+                'theta': None,
+                'vega': None,
+                'greeks_source': 'ibkr_snapshot',
+                'liquidity_missing_fields': ['volume', 'openInterest'],
+            }
+        ],
+        'puts': [],
+    }
+
+    result = calc.analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=option_chain,
+        strategy_type='long_call',
+        days_to_expiration=30,
+    )
+
+    assert result['top_recommendations']
+    top = result['top_recommendations'][0]
+    assert top['volume'] == 0
+    assert top['open_interest'] == 0
+    assert top['raw_volume'] is None
+    assert top['raw_open_interest'] is None
+    assert top['raw_delta'] is None
+    assert top['data_missing_fields'] == [
+        'volume',
+        'openInterest',
+        'lastPrice',
+        'delta',
+        'gamma',
+        'theta',
+        'vega',
+    ]
 
 
 def test_module22_priority_a3_event_penalty_reduces_short_call_score():
@@ -329,6 +381,146 @@ def test_module22_liquidity_hard_gate_rejects_zero_volume_zero_oi_even_with_mark
     )
 
     assert 105.0 not in {item['strike'] for item in result['analyzed_strikes']}
+
+
+def test_module22_labels_self_calculated_greeks_without_losing_raw_missing_fields():
+    calc = OptimalStrikeCalculator()
+    option_chain = {
+        'calls': [
+            {
+                'strike': 101.0,
+                'bid': 2.0,
+                'ask': 2.2,
+                'lastPrice': 2.1,
+                'markPrice': 2.1,
+                'volume': 500,
+                'openInterest': 1200,
+                'impliedVolatility': 24.0,
+                'delta': None,
+                'gamma': None,
+                'theta': None,
+                'vega': None,
+                'greeks_source': 'ibkr_snapshot',
+                'greeks_source_raw': 'ibkr_snapshot',
+                'raw_greeks_missing_fields': ['delta', 'gamma', 'theta', 'vega'],
+            }
+        ],
+        'puts': [],
+    }
+
+    result = calc.analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=option_chain,
+        strategy_type='long_call',
+        days_to_expiration=30,
+        iv_rank=24.0,
+        risk_free_rate=0.04,
+        dividend_yield=0.0,
+        option_style='american',
+        underlying_type='equity',
+        valuation_date='2026-04-18',
+    )
+
+    analyzed = result['analyzed_strikes'][0]
+    assert analyzed['raw_greeks_missing_fields'] == ['delta', 'gamma', 'theta', 'vega']
+    assert analyzed['greeks_source_raw'] == 'ibkr_snapshot'
+    assert analyzed['greeks_source_effective'] == 'self_calculated_black_scholes'
+    assert analyzed['greeks_were_calculated'] is True
+    assert analyzed['delta'] > 0
+
+
+def test_module22_keeps_ibkr_greeks_after_pipeline_normalization():
+    normalized_chain = OptionPipelineDiagnostics().normalize_option_chain(
+        {
+            'calls': [
+                {
+                    'strike': 101.0,
+                    'bid': 2.0,
+                    'ask': 2.2,
+                    'lastPrice': 2.1,
+                    'markPrice': 2.1,
+                    'volume': 500,
+                    'openInterest': 1200,
+                    'impliedVolatility': 24.0,
+                    'delta': 0.48,
+                    'gamma': 0.05,
+                    'theta': -0.08,
+                    'vega': 0.16,
+                    'greeks_source': 'ibkr_snapshot',
+                    'raw_greeks_missing_fields': [],
+                }
+            ],
+            'puts': [],
+        }
+    )
+
+    result = OptimalStrikeCalculator().analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=normalized_chain,
+        strategy_type='long_call',
+        days_to_expiration=30,
+        iv_rank=24.0,
+        risk_free_rate=0.04,
+        dividend_yield=0.0,
+        option_style='american',
+        underlying_type='equity',
+        valuation_date='2026-04-18',
+    )
+
+    analyzed = result['analyzed_strikes'][0]
+    assert analyzed['raw_delta'] == pytest.approx(0.48)
+    assert analyzed['raw_greeks_missing_fields'] == []
+    assert analyzed['greeks_source_effective'] == 'ibkr_snapshot'
+    assert analyzed['greeks_were_calculated'] is False
+    assert 'delta' not in analyzed['data_missing_fields']
+    assert 'gamma' not in analyzed['data_missing_fields']
+    assert 'theta' not in analyzed['data_missing_fields']
+    assert 'vega' not in analyzed['data_missing_fields']
+
+
+def test_module22_uses_explicit_decimal_iv_without_legacy_unit_guessing():
+    chain = {
+        'calls': [
+            {
+                'strike': 101.0,
+                'bid': 2.0,
+                'ask': 2.2,
+                'lastPrice': 2.1,
+                'markPrice': 2.1,
+                'volume': 500,
+                'openInterest': 1200,
+                'implied_volatility_decimal': 1.0873204469680786,
+                'implied_volatility_percent': 108.73204469680786,
+                'impliedVolatility': 108.73204469680786,
+                'delta': 0.48,
+                'gamma': 0.05,
+                'theta': -0.08,
+                'vega': 0.16,
+                'greeks_source': 'ibkr_snapshot',
+            }
+        ],
+        'puts': [],
+    }
+
+    result = OptimalStrikeCalculator().analyze_strikes(
+        ticker='MU',
+        current_price=100.0,
+        option_chain=chain,
+        strategy_type='long_call',
+        days_to_expiration=30,
+        iv_rank=24.0,
+        risk_free_rate=0.04,
+        dividend_yield=0.0,
+        option_style='american',
+        underlying_type='equity',
+        valuation_date='2026-04-18',
+    )
+
+    analyzed = result['analyzed_strikes'][0]
+    assert analyzed['iv'] == pytest.approx(108.73, abs=0.01)
+    assert analyzed['iv_source'] == 'ibkr'
 
 
 def test_module22_liquidity_hard_gate_rejects_excessive_spread_quotes():
@@ -532,6 +724,36 @@ def test_report_generator_formats_module39_position_tracker(tmp_path):
                 'delta': -0.42,
                 'gamma': 0.06,
                 'theta': -0.04,
+                'theta_pct_of_entry_per_day': 2.96,
+            },
+            'contract_quote': {
+                'bid': 1.20,
+                'ask': 1.30,
+                'mid': 1.25,
+                'mark': 1.24,
+                'exit_value': 1.20,
+                'spread_pct': 8.0,
+                'volume': 120,
+                'open_interest': 1800,
+                'iv_percent': 55.5,
+                'market_data_type': 1,
+                'greeks_source_effective': 'ibkr_snapshot',
+            },
+            'pnl': {
+                'unrealized_pnl_per_share': -0.15,
+                'unrealized_pnl_pct': -11.11,
+                'unrealized_pnl_per_contract': -15.0,
+            },
+            'expected_move_context': {
+                'primary_range': '68%',
+                'ranges': {
+                    '68%': {'lower': 38.0, 'upper': 44.5, 'move': 3.25},
+                    '80%': {'lower': 37.09, 'upper': 45.41},
+                    '90%': {'lower': 35.9, 'upper': 46.6},
+                },
+                'strike_move_ratio': 0.38,
+                'breakeven_move_ratio': 0.80,
+                'inside_68_range': True,
             },
             'dark_pool_ratio': 47.5,
             'recommendation': 'Hold',
@@ -542,5 +764,69 @@ def test_report_generator_formats_module39_position_tracker(tmp_path):
     assert 'Recommendation: Hold' in text
     assert 'Contract: P $40.00' in text
     assert 'Breakeven: $38.65' in text
+    assert 'Position quote:' in text
+    assert 'Position P/L:' in text
+    assert 'Expected move:' in text
+    assert '68% range: $38.00 - $44.50' in text
+    assert 'Strike inside 68% range: Yes' in text
     assert 'Dark pool ratio: 47.50%' in text
     assert 'Reasoning:' in text
+
+
+def test_position_tracker_uses_live_contract_expected_move_for_nasa_like_long_call():
+    tracker = PositionTracker()
+
+    result = tracker.evaluate_position(
+        ticker='NASA',
+        current_price=32.36,
+        strike=40.0,
+        option_type='C',
+        days_to_expiry=22,
+        premium=1.50,
+        greeks={
+            'delta': 0.1917,
+            'gamma': 0.03955,
+            'theta': -0.03259,
+            'vega': 0.02821,
+        },
+        contract_quote={
+            'bid': 0.60,
+            'ask': 0.65,
+            'lastPrice': 0.64,
+            'markPrice': 0.65,
+            'implied_volatility_percent': 73.18,
+            'delta': 0.1917,
+            'gamma': 0.03955,
+            'theta': -0.03259,
+            'vega': 0.02821,
+            'volume': 177,
+            'openInterest': 6611,
+            'market_data_type': 1,
+            'greeks_source_effective': 'ibkr_snapshot',
+        },
+        expected_move_context={
+            'status': 'available',
+            'primary_range': '68%',
+            'source': 'position_contract_iv',
+            'iv_percent': 73.18,
+            'one_sigma_move': 6.06,
+            'lower_68': 26.30,
+            'upper_68': 38.42,
+            'ranges': {
+                '68%': {'lower': 26.30, 'upper': 38.42, 'move': 6.06},
+                '80%': {'lower': 24.60, 'upper': 40.12, 'move': 7.76},
+                '90%': {'lower': 22.39, 'upper': 42.33, 'move': 9.97},
+            },
+        },
+        technical_context={'combined_direction': 'put', 'confidence': 'high'},
+        volume_context={'volume_trend': 65.0},
+    )
+
+    assert result['contract_quote']['exit_value'] == pytest.approx(0.60)
+    assert result['contract_quote']['iv_percent'] == pytest.approx(73.18)
+    assert result['pnl']['unrealized_pnl_pct'] == pytest.approx(-60.0)
+    assert result['expected_move_context']['primary_range'] == '68%'
+    assert result['expected_move_context']['inside_68_range'] is False
+    assert result['expected_move_context']['strike_move_ratio'] > 1.0
+    assert result['expected_move_context']['breakeven_move_ratio'] > 1.15
+    assert result['recommendation'] == 'Close'

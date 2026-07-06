@@ -2,13 +2,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from data_layer.ibkr_client import IBKRClient, MARKET_DATA_TYPE_DELAYED
+from data_layer.ibkr_client import IBKRClient, MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_LIVE
 
 
 class _FakeIB:
     def __init__(self, ticker_data):
         self._ticker_data = ticker_data
         self.errorEvent = None
+        self.market_data_type_requests = []
 
     def isConnected(self):
         return True
@@ -31,11 +32,30 @@ class _FakeIB:
         return None
 
     def reqMarketDataType(self, data_type):
+        self.market_data_type_requests.append(data_type)
         return None
 
 
 def _build_client(ticker_data):
     return IBKRClient(mode='paper', ib_instance=_FakeIB(ticker_data))
+
+
+def test_live_market_data_conflict_falls_back_to_delayed_and_stays_delayed():
+    ticker_data = SimpleNamespace()
+    client = _build_client(ticker_data)
+    client.is_rth = lambda: True
+    client._current_market_data_type = MARKET_DATA_TYPE_LIVE
+
+    client._handle_ib_error(
+        4,
+        10197,
+        "No market data during competing live session",
+    )
+    client.refresh_market_data_type()
+
+    assert client.market_data_type == MARKET_DATA_TYPE_DELAYED
+    assert client._live_market_data_conflict_detected is True
+    assert client.ib.market_data_type_requests[-1] == MARKET_DATA_TYPE_DELAYED
 
 
 def test_get_option_quote_exposes_pv_dividend():
@@ -192,8 +212,45 @@ def test_option_snapshot_includes_ibkr_market_data_quality_metadata():
     assert result['markPrice'] == pytest.approx(31.95)
     assert result['impliedVolatility'] == pytest.approx(38.51941740663478)
     assert result['implied_volatility'] == pytest.approx(38.51941740663478)
+    assert result['implied_volatility_percent'] == pytest.approx(38.51941740663478)
+    assert result['implied_volatility_decimal'] == pytest.approx(0.3851941740663478)
     assert result['pvDividend'] == pytest.approx(0.5208445310253463)
     assert result['pv_dividend'] == pytest.approx(0.5208445310253463)
+    assert result['raw_greeks_missing_fields'] == []
+    assert result['greeks_source_effective'] == 'ibkr_snapshot'
+
+
+def test_option_snapshot_treats_ibkr_model_iv_above_one_as_decimal_not_percent():
+    ticker_data = SimpleNamespace(
+        bid=250.1,
+        ask=254.15,
+        last=252.05,
+        markPrice=252.36,
+        volume=1,
+        callOpenInterest=5086,
+        putOpenInterest=None,
+        openInterest=None,
+        modelGreeks=SimpleNamespace(
+            impliedVol=1.0873204469680786,
+            delta=0.8351673483848572,
+            gamma=0.0007979016518220305,
+            theta=-1.1493332386016846,
+            vega=0.7720727324485779,
+            rho=None,
+            pvDividend=0.14958693087100983,
+        ),
+    )
+    client = _build_client(ticker_data)
+    client.is_rth = lambda: True
+    contract = SimpleNamespace(strike=700, right='C')
+    client.ib.ticker = lambda requested_contract: ticker_data
+
+    result = client._convert_ticker_to_option_snapshot(contract, 'MU', '20260717')
+
+    assert result['impliedVolatility'] == pytest.approx(108.73204469680786)
+    assert result['implied_volatility_percent'] == pytest.approx(108.73204469680786)
+    assert result['implied_volatility_decimal'] == pytest.approx(1.0873204469680786)
+    assert result['greeks_source'] == 'ibkr_snapshot'
 
 
 def test_option_snapshot_preserves_missing_volume_and_oi_ticks_as_none():
@@ -229,6 +286,46 @@ def test_option_snapshot_preserves_missing_volume_and_oi_ticks_as_none():
     assert result['openInterest'] is None
     assert 'IBKR option volume tick was not dispatched' in result['warnings']
     assert 'IBKR option open-interest tick was not dispatched' in result['warnings']
+    assert result['volume_missing'] is True
+    assert result['open_interest_missing'] is True
+    assert result['liquidity_missing_fields'] == ['volume', 'openInterest']
+
+
+def test_option_snapshot_preserves_missing_quote_ticks_as_none_not_zero():
+    ticker_data = SimpleNamespace(
+        bid=None,
+        ask=None,
+        last=None,
+        markPrice=None,
+        volume=0,
+        callOpenInterest=0,
+        putOpenInterest=None,
+        openInterest=None,
+        modelGreeks=SimpleNamespace(
+            impliedVol=0.22,
+            delta=0.0,
+            gamma=0.0,
+            theta=0.0,
+            vega=0.0,
+            rho=None,
+            pvDividend=None,
+        ),
+    )
+    client = _build_client(ticker_data)
+    client.is_rth = lambda: True
+    contract = SimpleNamespace(strike=40, right='C')
+    client.ib.ticker = lambda requested_contract: ticker_data
+
+    result = client._convert_ticker_to_option_snapshot(contract, 'VZ', '20260618')
+
+    assert result['bid'] is None
+    assert result['ask'] is None
+    assert result['lastPrice'] is None
+    assert result['markPrice'] is None
+    assert result['volume'] == 0
+    assert result['openInterest'] == 0
+    assert result['quote_missing_fields'] == ['bid', 'ask', 'lastPrice', 'markPrice']
+    assert result['liquidity_missing_fields'] == []
 
 
 def test_option_snapshot_preserves_missing_greeks_as_none_not_zero():
@@ -262,5 +359,10 @@ def test_option_snapshot_preserves_missing_greeks_as_none_not_zero():
     assert result['gamma'] is None
     assert result['theta'] is None
     assert result['vega'] is None
+    assert result['raw_greeks_missing_fields'] == ['delta', 'gamma', 'theta', 'vega']
+    assert result['greeks_source'] is None
+    assert result['greeks_source_raw'] == 'ibkr_snapshot'
+    assert result['greeks_source_effective'] is None
+    assert result['greeks_were_calculated'] is False
     assert result['open_interest'] == 0
     assert result['openInterest'] == 0

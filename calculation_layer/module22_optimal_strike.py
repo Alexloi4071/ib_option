@@ -27,6 +27,7 @@ from functools import lru_cache
 from calculation_layer.event_volatility_context import build_event_volatility_context, parse_optional_date
 from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.module41_volatility_surface import VolatilitySurface
+from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
 
 # 導入異動偵測模塊
 try:
@@ -56,6 +57,25 @@ except ImportError:
         return True
 
 logger = logging.getLogger(__name__)
+
+
+def _coerce_optional_float(value: Any) -> Optional[float]:
+    if value is None:
+        return None
+    try:
+        numeric_value = float(value)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(numeric_value) or math.isinf(numeric_value):
+        return None
+    return numeric_value
+
+
+def _coerce_optional_int(value: Any) -> Optional[int]:
+    numeric_value = _coerce_optional_float(value)
+    if numeric_value is None:
+        return None
+    return int(numeric_value)
 
 
 # 模塊級 LRU 緩存函數（支持 @lru_cache 裝飾器）
@@ -221,6 +241,17 @@ class StrikeAnalysis:
     expected_return_ratio: float = 0.0
     probability_of_profit: float = 0.0
     volatility_forecast: Dict[str, Any] = field(default_factory=dict)
+    data_missing_fields: List[str] = field(default_factory=list)
+    raw_volume: Optional[int] = None
+    raw_open_interest: Optional[int] = None
+    raw_delta: Optional[float] = None
+    raw_gamma: Optional[float] = None
+    raw_theta: Optional[float] = None
+    raw_vega: Optional[float] = None
+    raw_greeks_missing_fields: List[str] = field(default_factory=list)
+    greeks_source_raw: Optional[str] = None
+    greeks_source_effective: Optional[str] = None
+    greeks_were_calculated: bool = False
 
     def to_dict(self) -> Dict:
         return {
@@ -237,6 +268,17 @@ class StrikeAnalysis:
             'vega': round(self.vega, 4),
             'volume': self.volume,
             'open_interest': self.open_interest,
+            'raw_volume': self.raw_volume,
+            'raw_open_interest': self.raw_open_interest,
+            'raw_delta': self.raw_delta,
+            'raw_gamma': self.raw_gamma,
+            'raw_theta': self.raw_theta,
+            'raw_vega': self.raw_vega,
+            'data_missing_fields': self.data_missing_fields,
+            'raw_greeks_missing_fields': self.raw_greeks_missing_fields,
+            'greeks_source_raw': self.greeks_source_raw,
+            'greeks_source_effective': self.greeks_source_effective,
+            'greeks_were_calculated': self.greeks_were_calculated,
             'bid_ask_spread_pct': round(self.bid_ask_spread_pct, 2),
             'iv': round(self.iv, 2),
             'iv_rank': round(self.iv_rank, 2) if self.iv_rank is not None else None,
@@ -729,52 +771,25 @@ class OptimalStrikeCalculator:
         }
 
     def _normalize_iv(self, raw_iv: float) -> float:
-        """
-        標準化 IV 為小數形式
-
-        規則:
-        - 0.05 <= raw_iv <= 3.0: 視為小數形式
-        - 5 <= raw_iv <= 300: 視為百分比形式，除以 100
-        - 其他: 使用默認值 0.30
-
-        返回:
-            float: 標準化後的 IV，範圍 [0.01, 5.0]
-
-        Requirements: 1.4, 1.5, 2.1, 2.2, 2.3, 2.5
-        """
-        original_iv = raw_iv
-
-        # 處理無效值
-        if raw_iv is None or raw_iv <= 0:
-            logger.debug(f"  IV 無效 ({raw_iv})，使用默認值 {self.DEFAULT_IV}")
+        """Normalize IV into decimal annualized volatility."""
+        normalized = decimal_vol(raw_iv)
+        if normalized is None:
+            logger.debug("  IV unavailable (%s); using default %s", raw_iv, self.DEFAULT_IV)
             return self.DEFAULT_IV
+        return normalized
 
-        # 檢測格式並轉換
-        # 🔧 BUG-22-04 Fix: 修改條件順序，正確處理 3.0-5.0 範圍
-        if 0.05 <= raw_iv <= 5.0:
-            # 小數形式 (5%-500%)
-            normalized_iv = raw_iv
-            logger.debug(f"  IV 已是小數形式: {normalized_iv:.4f}")
-        elif 5.0 < raw_iv <= 300.0:
-            # 百分比形式 (5-300) -> 轉換為小數
-            normalized_iv = raw_iv / 100.0
-            logger.debug(f"  IV 格式轉換: {original_iv}% -> {normalized_iv:.4f} (百分比->小數)")
-        elif raw_iv > 300.0:
-            # 異常高的百分比值
-            normalized_iv = raw_iv / 100.0
-            logger.warning(f"  IV 異常高 ({raw_iv})，轉換為 {normalized_iv:.4f}")
-        else:
-            # raw_iv < 0.05: 非常低的值或無法識別
-            logger.warning(f"  IV 格式無法識別 ({raw_iv})，使用默認值 {self.DEFAULT_IV}")
-            return self.DEFAULT_IV
+    def _normalize_iv_decimal(self, raw_iv: Any) -> Optional[float]:
+        iv_value = _coerce_optional_float(raw_iv)
+        if iv_value is None or iv_value <= 0:
+            return None
+        return max(0.01, min(5.0, iv_value))
 
-        # 限制在合理範圍內 [0.01, 5.0]
-        clamped_iv = max(0.01, min(5.0, normalized_iv))
+    def _normalize_iv_percent(self, raw_iv: Any) -> Optional[float]:
+        iv_value = _coerce_optional_float(raw_iv)
+        if iv_value is None or iv_value <= 0:
+            return None
+        return percent_field_to_decimal(iv_value)
 
-        if clamped_iv != normalized_iv:
-            logger.debug(f"  IV 被限制: {normalized_iv:.4f} -> {clamped_iv:.4f}")
-
-        return clamped_iv
     def _normalize_greeks(
         self,
         theta: float,
@@ -854,6 +869,16 @@ class OptimalStrikeCalculator:
         """
         # 策略 0: 優先使用 IBKR IV（避免不必要的 module17 計算）
         # Check both 'implied_volatility' (snake_case) and 'impliedVolatility' (camelCase) for compatibility
+        iv_decimal = self._normalize_iv_decimal(option.get('implied_volatility_decimal'))
+        if iv_decimal is not None:
+            logger.debug(f"  Using explicit decimal IV: {iv_decimal:.4f}")
+            return (iv_decimal, 'ibkr')
+
+        iv_percent = self._normalize_iv_percent(option.get('implied_volatility_percent'))
+        if iv_percent is not None:
+            logger.debug(f"  Using explicit percent IV: {iv_percent:.4f}")
+            return (iv_percent, 'ibkr')
+
         ibkr_iv = option.get('implied_volatility') or option.get('impliedVolatility')
         if ibkr_iv is not None and ibkr_iv > 0:
             # IBKR IV is already in percentage format (e.g., 35.0 = 35%)
@@ -1172,6 +1197,13 @@ class OptimalStrikeCalculator:
                     'vega': round(s.vega, 4),
                     'volume': s.volume,
                     'open_interest': s.open_interest,
+                    'raw_volume': s.raw_volume,
+                    'raw_open_interest': s.raw_open_interest,
+                    'raw_delta': s.raw_delta,
+                    'raw_gamma': s.raw_gamma,
+                    'raw_theta': s.raw_theta,
+                    'raw_vega': s.raw_vega,
+                    'data_missing_fields': s.data_missing_fields,
                     'iv': round(s.iv, 2),
                     'iv_skew': round(s.iv_skew, 2),
                     'bid_ask_spread_pct': round(s.bid_ask_spread_pct, 2),
@@ -1622,14 +1654,31 @@ class OptimalStrikeCalculator:
         """Analyze one strike."""
         try:
             strike = option.get('strike', 0)
-            bid = option.get('bid', 0) or 0
-            ask = option.get('ask', 0) or 0
-            last_price = option.get('lastPrice', option.get('last_price', 0)) or 0
-            mark_price = option.get('markPrice') or option.get('mark_price') or 0
+            raw_bid = _coerce_optional_float(option.get('bid'))
+            raw_ask = _coerce_optional_float(option.get('ask'))
+            raw_last_price = _coerce_optional_float(option.get('lastPrice', option.get('last_price')))
+            raw_mark_price = _coerce_optional_float(option.get('markPrice', option.get('mark_price')))
+            raw_volume = _coerce_optional_int(option.get('volume'))
+            raw_oi = _coerce_optional_int(option.get('openInterest', option.get('open_interest')))
+            bid = raw_bid if raw_bid is not None else 0.0
+            ask = raw_ask if raw_ask is not None else 0.0
+            last_price = raw_last_price if raw_last_price is not None else 0.0
+            mark_price = raw_mark_price if raw_mark_price is not None else 0.0
             if last_price <= 0 and mark_price and mark_price > 0:
                 last_price = mark_price
-            volume = option.get('volume', 0) or 0
-            oi = option.get('openInterest', option.get('open_interest', 0)) or 0
+            volume = raw_volume if raw_volume is not None else 0
+            oi = raw_oi if raw_oi is not None else 0
+            data_missing_fields = list(option.get('liquidity_missing_fields') or [])
+            for field_name, raw_value in (
+                ('bid', raw_bid),
+                ('ask', raw_ask),
+                ('lastPrice', raw_last_price),
+                ('markPrice', raw_mark_price),
+                ('volume', raw_volume),
+                ('openInterest', raw_oi),
+            ):
+                if raw_value is None and field_name not in data_missing_fields:
+                    data_missing_fields.append(field_name)
 
             is_long_strategy = strategy_type in ['long_call', 'long_put']
             is_short_strategy = strategy_type in ['short_call', 'short_put']
@@ -1674,6 +1723,22 @@ class OptimalStrikeCalculator:
             theta = option.get('theta')
             vega = option.get('vega')
             greeks_source = option.get('greeks_source', '')
+            greeks_source_raw = option.get('greeks_source_raw') or greeks_source
+            raw_delta = _coerce_optional_float(delta)
+            raw_gamma = _coerce_optional_float(gamma)
+            raw_theta = _coerce_optional_float(theta)
+            raw_vega = _coerce_optional_float(vega)
+            raw_greeks_missing_fields = list(option.get('raw_greeks_missing_fields') or [])
+            for field_name, raw_value in (
+                ('delta', raw_delta),
+                ('gamma', raw_gamma),
+                ('theta', raw_theta),
+                ('vega', raw_vega),
+            ):
+                if raw_value is None and field_name not in raw_greeks_missing_fields:
+                    raw_greeks_missing_fields.append(field_name)
+                if raw_value is None and field_name not in data_missing_fields:
+                    data_missing_fields.append(field_name)
 
             # 區分 delta=0.0（有效的深度 OTM）和數據缺失
             # 如果 delta=0.0 且來源是 IBKR，則視為有效的深度 OTM 數據
@@ -1684,7 +1749,12 @@ class OptimalStrikeCalculator:
             )
 
             # 如果沒有 Greeks 數據或數據不可靠，使用 Black-Scholes 計算（帶緩存）
+            greeks_source_effective = option.get('greeks_source_effective') or greeks_source
+            greeks_were_calculated = False
+
             if should_recalculate_greeks:
+                greeks_were_calculated = True
+                greeks_source_effective = 'self_calculated_black_scholes'
                 try:
                     # 使用校正後的 IV（已經是小數形式）計算 Greeks
                     volatility = corrected_iv
@@ -1713,11 +1783,14 @@ class OptimalStrikeCalculator:
                     gamma = 0
                     theta = 0
                     vega = 0
+                    greeks_source_effective = 'self_calculated_default'
             else:
                 delta = abs(delta)
                 gamma = gamma or 0
                 theta = theta or 0
                 vega = vega or 0
+                if not greeks_source_effective:
+                    greeks_source_effective = greeks_source_raw
 
                 # 🔧 BUG-22-02 Fix: 統一 IBKR Greeks 單位
                 if greeks_source and 'ibkr' in greeks_source.lower():
@@ -1763,6 +1836,17 @@ class OptimalStrikeCalculator:
                 iv_rank=iv_rank,
                 iv_source=iv_source  # 記錄 IV 來源
             )
+            analysis.data_missing_fields = data_missing_fields
+            analysis.raw_volume = raw_volume
+            analysis.raw_open_interest = raw_oi
+            analysis.raw_delta = raw_delta
+            analysis.raw_gamma = raw_gamma
+            analysis.raw_theta = raw_theta
+            analysis.raw_vega = raw_vega
+            analysis.raw_greeks_missing_fields = raw_greeks_missing_fields
+            analysis.greeks_source_raw = greeks_source_raw
+            analysis.greeks_source_effective = greeks_source_effective
+            analysis.greeks_were_calculated = greeks_were_calculated
 
             if is_short_strategy:
                 assignment_risk = self._get_short_option_analyzer().assess_assignment_risk(

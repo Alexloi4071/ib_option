@@ -28,6 +28,35 @@ def test_module42_uses_surface_anchor_in_components():
     assert components['surface_gap'] == 0.04
 
 
+def test_module42_preserves_decimal_iv_above_100_percent():
+    engine = VolatilityForecastEnsemble(forecast_horizon_days=24)
+
+    result = engine.forecast(
+        current_iv=1.055,
+        module18={
+            'historical_volatility': 1.015,
+            'iv_hv_comparison': {'iv_hv_ratio': 1.0394},
+        },
+        volatility_surface={
+            'curve_regime': 'flat',
+            'atm_iv_percent': 105.5,
+        },
+        surface_context={
+            'atm_surface_iv': 1.04,
+            'fit_mode': 'surface',
+        },
+        module27={},
+        current_price=980.0,
+    )
+
+    components = result['components']
+    assert components['current_iv'] == 1.055
+    assert components['realized_anchor'] == 1.015
+    assert components['smile_anchor'] == 1.055
+    assert components['surface_anchor'] == 1.04
+    assert result['forecast_volatility'] > 1.0
+
+
 def test_module42_surface_discount_adds_positive_bias_vs_rich_surface():
     engine = VolatilityForecastEnsemble(forecast_horizon_days=30)
 

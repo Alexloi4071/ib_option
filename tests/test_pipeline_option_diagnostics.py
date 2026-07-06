@@ -65,6 +65,41 @@ def test_chain_completeness_allows_frozen_provisional_ranking_when_quotes_are_co
     assert audit['overall']['atm_executable_count'] >= 2
 
 
+def test_normalize_option_chain_preserves_ibkr_greeks_metadata():
+    diagnostics = OptionPipelineDiagnostics()
+    normalized = diagnostics.normalize_option_chain(
+        {
+            'calls': [
+                {
+                    'strike': 100.0,
+                    'bid': 3.8,
+                    'ask': 4.2,
+                    'markPrice': 4.0,
+                    'lastPrice': 4.1,
+                    'openInterest': 480,
+                    'volume': 85,
+                    'impliedVolatility': 0.32,
+                    'delta': 0.5688,
+                    'gamma': 0.0808,
+                    'theta': -0.0289,
+                    'vega': 0.0626,
+                    'greeks_source': 'ibkr_snapshot',
+                    'raw_greeks_missing_fields': [],
+                }
+            ],
+            'puts': [],
+        }
+    )
+
+    row = normalized['calls'][0]
+    assert row['delta'] == pytest.approx(0.5688)
+    assert row['gamma'] == pytest.approx(0.0808)
+    assert row['theta'] == pytest.approx(-0.0289)
+    assert row['vega'] == pytest.approx(0.0626)
+    assert row['greeks_source'] == 'ibkr_snapshot'
+    assert row['raw_greeks_missing_fields'] == []
+
+
 def test_chain_completeness_downgrades_to_quote_only_when_only_mark_prices_exist():
     diagnostics = OptionPipelineDiagnostics()
     option_chain = {
@@ -93,6 +128,31 @@ def test_chain_completeness_downgrades_to_quote_only_when_only_mark_prices_exist
     assert audit['overall']['ranking_ready'] is False
     assert audit['overall']['avg_market_price_coverage_pct'] == 100.0
     assert audit['overall']['avg_bid_ask_coverage_pct'] == 0.0
+
+
+def test_chain_completeness_reports_low_ibkr_model_coverage_separately():
+    diagnostics = OptionPipelineDiagnostics()
+    option_chain = _well_quoted_chain()
+    option_chain['option_chain_quality'] = {
+        'source': 'ibkr_snapshot',
+        'market_data_type': 1,
+        'model_greeks_count': 0,
+        'model_iv_count': 0,
+        'wait_seconds': 12.0,
+    }
+
+    audit = diagnostics.assess_chain_completeness(
+        option_chain=option_chain,
+        current_price=100.0,
+        session_type='primary',
+        nearby_count=3,
+    )
+
+    ibkr_context = audit['ibkr_market_data']
+    assert ibkr_context['model_greeks_rate_pct'] == 0.0
+    assert ibkr_context['model_iv_rate_pct'] == 0.0
+    assert 'IBKR model Greeks coverage is only 0.0%' in audit['reasons']
+    assert 'IBKR model IV coverage is only 0.0%' in audit['reasons']
 
 
 def test_quote_based_payoff_prices_single_legs_and_verticals_from_current_chain():
@@ -317,6 +377,44 @@ def test_main_helpers_attach_quote_based_payoff_and_build_surface_payload():
     assert audit['expiration_date'] == '2026-06-18'
     assert audit['sides']['call']['total_rows'] == 3
     assert audit['sides']['put']['total_rows'] == 3
+
+
+def test_position_contract_live_refresh_detection_and_merge():
+    incomplete_chain_row = {
+        'strike': 40.0,
+        'option_type': 'call',
+        'bid': None,
+        'ask': None,
+        'delta': None,
+        'implied_volatility_percent': None,
+        'openInterest': 6611,
+    }
+    live_row = {
+        'strike': 40.0,
+        'option_type': 'C',
+        'bid': 0.60,
+        'ask': 0.65,
+        'lastPrice': 0.64,
+        'markPrice': 0.65,
+        'delta': 0.1917,
+        'gamma': 0.03955,
+        'theta': -0.03259,
+        'vega': 0.02821,
+        'implied_volatility_percent': 73.18,
+        'market_data_type': 1,
+        'position_quote_source': 'ibkr_exact_contract',
+    }
+
+    assert OptionsAnalysisSystem._position_contract_needs_live_refresh(incomplete_chain_row) is True
+
+    merged = OptionsAnalysisSystem._merge_position_contract_refresh(incomplete_chain_row, live_row)
+
+    assert merged['bid'] == pytest.approx(0.60)
+    assert merged['ask'] == pytest.approx(0.65)
+    assert merged['delta'] == pytest.approx(0.1917)
+    assert merged['openInterest'] == 6611
+    assert merged['position_quote_source'] == 'ibkr_exact_contract'
+    assert OptionsAnalysisSystem._position_contract_needs_live_refresh(merged) is False
 
 
 def test_main_builds_canonical_contract_context_from_module22_best_strike():
