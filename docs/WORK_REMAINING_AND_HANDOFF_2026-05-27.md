@@ -20,6 +20,106 @@ python -m pytest tests/test_option_flow_history_store.py tests/test_option_snaps
 19 passed, 1 warning
 ```
 
+Latest 2026-06-16 delivery verification:
+
+```text
+python -m py_compile calculation_layer\module39_position_tracker.py main.py output_layer\report_generator.py
+python -m pytest tests/test_module22_priority_a3.py tests/test_report_summary_consistency.py tests/test_ibkr_option_model_mapping.py tests/test_pipeline_option_diagnostics.py tests/test_module25_volatility_smile.py -q
+python -m pytest tests/test_meta_labeler_backtester.py tests/test_probability_calibration.py tests/test_validation_report.py tests/test_label_recommendation_outcomes_cli.py -q
+
+76 passed, 1 warning
+21 passed
+```
+
+Latest 2026-06-16 IBKR PAPER smoke:
+
+```text
+python main.py --ticker NASA --expiration 2026-07-17 --type C --strike 40 --premium 1.5 --position "NASA 2026-07-17 40 C" --paper
+
+Report: output/NASA/report_NASA_20260616_223332.txt
+JSON: output/NASA/json/report_NASA_20260616_223332.json
+Module 39 recommendation: Close
+Position quote: bid 0.45, ask 0.50, mark 0.50
+P/L: -70.0% using bid exit value
+Greeks: delta 0.1553, gamma 0.0354, theta -0.0274
+Expected move: 68% range 24.49-38.13, 80% reference 22.58-40.04, 90% reference 20.09-42.53
+Strike/68% move ratio: 1.27x
+Breakeven/68% move ratio: 1.49x
+```
+
+## 0. 2026-06-16 Delivery Schedule Items 1-6
+
+This section tracks the current delivery request: make sure option data enters position decisions correctly, make expected move realistic, and define when validation/reporting can be finalized.
+
+### 0.1 Data Enters Existing-Position Decisions
+
+Status: implemented and focused-tested.
+
+- `main.py` now resolves the exact user-position contract from the live option chain by strike and option type before calling Module 39.
+- Module 39 receives the actual contract quote, live contract Greeks, expected-move context, technical-direction context, and volume context.
+- If exact contract Greeks are unavailable, the pipeline falls back to the older `module16_greeks` payload rather than failing the run.
+- If the option-chain row for the held strike is incomplete, `main.py` now refreshes the exact held contract through IBKR `get_option_quote()` and merges the live quote/Greeks back into Module 39.
+- This fixes the previous risk where an existing position such as `NASA 2026-07-17 40C` could be evaluated with generic or ATM Greeks instead of the held contract row.
+
+### 0.2 Expected Move Policy
+
+Status: implemented for position decisions.
+
+- Primary trading range is `68% / 1 sigma`.
+- `80%` is retained as a risk-control reference.
+- `90%` is retained only as a tail/risk reference, not the main range for normal option decision framing.
+- Module 39 receives all three ranges, but its main strike and breakeven ratios are measured against the `68%` range.
+
+### 0.3 Position Lifecycle Decision Upgrade
+
+Status: implemented and focused-tested.
+
+- `calculation_layer/module39_position_tracker.py` now evaluates existing long options with quote, P/L, Greeks, expected move, technical conflict, liquidity, and time-decay context.
+- Recommendations now include `Hold`, `Hold only with trigger`, `Trim / Close into strength`, and `Close`.
+- A NASA-like long call regression was added: spot around 32.36, long 40C entry 1.50, current bid/ask 0.60/0.65, IV 73.18%, delta about 0.19, and 40 strike outside the 68% expected move. Expected recommendation: `Close`.
+
+### 0.4 Report Output
+
+Status: implemented and focused-tested.
+
+- Module 39 report output now displays:
+  - position quote: bid, ask, mid, mark, exit-value basis, spread
+  - liquidity and IV: volume, open interest, IV, market data type, Greek source
+  - P/L: per-share, percent, per-contract
+  - Greeks and theta drag
+  - expected move: 68% primary range plus 80% and 90% references
+  - strike and breakeven ratios versus the 68% expected move
+  - technical direction/confidence and volume trend when available
+
+### 0.5 Validation And Labeling
+
+Status: infrastructure available, empirical conclusion not final.
+
+- Validation tests pass for meta-labeling, purged CV, probability calibration, validation report, and labeling CLI.
+- Current validation can be used as a workflow/bootstrap check only when labels are auto-underlying or quote-replay based.
+- Do not claim strategy edge, fill-quality edge, or calibrated win-rate improvement until enough target-labeled and quote/fill-quality records exist.
+- Practical bootstrap threshold: at least 50 target-labeled trade recommendations.
+- Stronger calibration threshold: 200+ target-labeled records.
+- Fill-quality claims require actual paper/live fills, not only snapshots.
+
+### 0.6 Finalization Criteria
+
+Code/report policy can be stabilized after the current focused tests and one successful IBKR PAPER smoke run for an existing position. Decision logic can be considered release-candidate after repeated PAPER runs across both liquid and thinner symbols without data-path regressions.
+
+Recommended PAPER smoke set:
+
+```text
+python main.py --ticker NFLX --expiration 2026-07-10 --paper
+python main.py --ticker NASA --expiration 2026-07-17 --type C --strike 40 --premium 1.5 --position "NASA 2026-07-17 40 C" --paper
+```
+
+Recommended validation gate:
+
+```text
+python scripts/label_recommendation_outcomes.py --output-dir output --auto-option-quote-replay --horizon-days 3
+python scripts/validate_recommendation_improvement.py --output-dir output --report-dir docs/validation --sample-id current_output_snapshots
+```
+
 ## 1. Current Completed Work Not Yet Committed
 
 These changes appear implemented and tested, but still need final review and commits.
@@ -147,7 +247,8 @@ Implemented behavior:
 - Snapshots now include a `feature_record`.
 - Feature records include market context, final recommendation, module 22/27/41/42/47 context, execution quality context, and an outcome placeholder.
 - Validation report infrastructure exists.
-- Current validation report has 56 records, 0 labeled records.
+- Current validation report has 795 records, 795 labeled records, and 36 target-labeled records.
+- Report status is now `available`, but label quality is `bootstrap` because target labels use underlying-price movement only.
 
 Commit suggestion:
 
@@ -208,21 +309,30 @@ python scripts/backfill_option_flow_history.py --output-dir output --apply
 
 ### 2.1 Labeled Outcome Samples
 
-Current status:
+Status update 2026-06-09:
 
 - `docs/validation/book_system_validation_report.json`
-  - `total_records`: 56
-  - `labeled_records`: 0
-  - `status`: `insufficient_labeled_samples`
+  - `total_records`: 795
+  - `labeled_records`: 795
+  - `target_labeled_records`: 36
+  - `status`: `available`
+  - `label_quality.status`: `bootstrap`
+- `scripts/backfill_legacy_feature_records.py` was added to backfill Module 63 feature records into legacy snapshots before labeling.
+- `scripts/label_recommendation_outcomes.py --auto-underlying --horizon-days 3 --apply` was run against current `output`.
+- `Observe / Wait` / no-trade recommendations are labeled as `auto_underlying_no_trade` and excluded from `strategy_suitable` validation targets.
+- Directional/option-structure recommendations are labeled as `auto_underlying` and remain the only current calibration/validation targets.
+- `scripts/label_recommendation_outcomes.py` now also supports saved option quote replay with `--auto-option-quote-replay`.
+- VZ paper test was run for `--expiration 2026-07-02`; it saved `output/VZ/json/option_snapshot_VZ_20260609_141158.json`.
+- The VZ 2026-07-02 run was an overnight/frozen snapshot (`market_data_type=2`) and recommended `Observe / Wait`, so it is a quote-history baseline only, not an executable/fill label.
 
 Minimum required to unlock current report status:
 
-- 5 labeled records, based on current validator default.
+- 5 target-labeled records, based on current validator default. This is now met.
 
 Practical minimum for useful conclusions:
 
-- 50 to 100 labeled records before interpreting metrics seriously.
-- 200+ labeled records before trusting calibration buckets beyond rough guidance.
+- 50 to 100 target-labeled records before interpreting metrics seriously. Current target-labeled count is 36, so treat metrics as workflow/bootstrap checks.
+- 200+ target-labeled records before trusting calibration buckets beyond rough guidance.
 
 Current outcome template:
 
@@ -241,24 +351,40 @@ Current outcome template:
 }
 ```
 
-Needed label workflow:
+Current reproducible label workflow:
 
-1. Select historical snapshots from `output/**/option_snapshot_index.json`.
-2. Decide outcome horizon:
-   - same-day close
-   - next session
-   - 3 trading days
-   - expiry
-   - strategy-specific stop/take-profit rule
-3. Resolve realized entry and exit:
-   - best: actual paper/live fill
-   - acceptable first version: quote-based entry from snapshot plus later underlying or option quote
-4. Update `feature_record.outcome`.
-5. Regenerate validation report with:
+1. Backfill legacy snapshots into feature-record schema:
+
+```text
+python scripts/backfill_legacy_feature_records.py --output-dir output --apply
+```
+
+2. Apply 3-trading-day underlying-price labels:
+
+```text
+python scripts/label_recommendation_outcomes.py --output-dir output --auto-underlying --horizon-days 3 --apply
+```
+
+3. When at least two same-ticker, same-expiry snapshots exist for a trade recommendation, replay saved option quotes:
+
+```text
+python scripts/label_recommendation_outcomes.py --output-dir output --auto-option-quote-replay --horizon-days 3
+python scripts/label_recommendation_outcomes.py --output-dir output --auto-option-quote-replay --horizon-days 3 --commission-per-contract 0.65 --slippage-per-contract 1.35 --apply
+```
+
+4. Regenerate validation report with:
 
 ```text
 python scripts/validate_recommendation_improvement.py --output-dir output --report-dir docs/validation --sample-id current_output_snapshots
 ```
+
+Remaining empirical-validation gap:
+
+- Add 14+ more target-labeled trade recommendations to reach the practical 50-record bootstrap threshold.
+- Add successful `option_quote_replay` labels from same-expiry entry/exit snapshots before making quote-based option strategy claims.
+- Add actual paper/live fill labels before making fill-quality or realized broker-execution claims.
+- Add event outcome fields before interpreting event-window forecast error.
+- Add labeled execution-gated recommendations before interpreting execution-quality false-positive control.
 
 ### 2.2 Labeled Outcome Field Synchronization Risks
 
@@ -320,7 +446,7 @@ Important design rule:
 
 Status update:
 
-- First-pass manual CSV labeling CLI is implemented:
+- Manual CSV and first-pass auto-underlying labeling CLI is implemented:
 
 ```text
 scripts/label_recommendation_outcomes.py
@@ -338,6 +464,8 @@ First version should support:
 - one ticker or all tickers: implemented via optional `--ticker`
 - fixed horizon, e.g. `--horizon-days 3`: implemented
 - manual CSV import mode: implemented via required `--manual-csv`
+- underlying-price auto label mode: implemented via `--auto-underlying`
+- saved option quote replay mode: implemented via `--auto-option-quote-replay`
 - update snapshot JSON in place only with explicit flag: implemented via `--apply`
 
 Example:
@@ -345,13 +473,19 @@ Example:
 ```text
 python scripts/label_recommendation_outcomes.py --output-dir output --manual-csv labels.csv --ticker AAPL --horizon-days 3
 python scripts/label_recommendation_outcomes.py --output-dir output --manual-csv labels.csv --ticker AAPL --horizon-days 3 --apply
+python scripts/label_recommendation_outcomes.py --output-dir output --auto-underlying --horizon-days 3
+python scripts/label_recommendation_outcomes.py --output-dir output --auto-underlying --horizon-days 3 --apply
+python scripts/label_recommendation_outcomes.py --output-dir output --auto-option-quote-replay --horizon-days 3
+python scripts/label_recommendation_outcomes.py --output-dir output --auto-option-quote-replay --horizon-days 3 --apply
 ```
 
 Current limitation:
 
-- It applies manual labels only.
-- It does not fetch historical prices or auto-compute labels from market data.
+- Auto labels use underlying daily OHLC only.
+- `option_quote_replay` uses saved snapshot bid/ask only; it does not prove actual fills.
+- Actual paper/live fill labeling is still not implemented.
 - CSV matching supports snapshot path, ticker/timestamp, or ticker/strategy matching.
+- `Observe / Wait` no-trade labels are recorded for audit but excluded from `strategy_suitable` calibration targets.
 
 Commit suggestion:
 
@@ -366,6 +500,9 @@ Status update:
 - First-pass underlying-price backfill is implemented.
 - `calculation_layer/module68_underlying_outcome_labeler.py` can label a feature record from injected underlying entry/exit prices.
 - `scripts/label_recommendation_outcomes.py` now supports `--auto-underlying` using yfinance daily OHLC data.
+- `calculation_layer/module69_option_quote_replay_labeler.py` can replay saved entry/exit option quotes for supported single-leg and vertical-spread recommendations.
+- Quote replay requires a later same-ticker, same-expiry snapshot with matching contracts and two-sided bid/ask quotes.
+- `scripts/backfill_legacy_feature_records.py` can add Module 63 feature records to legacy snapshots so they can enter the same labeling/reporting pipeline.
 - The CLI still defaults to dry-run and writes only with `--apply`.
 
 Example:
@@ -373,17 +510,20 @@ Example:
 ```text
 python scripts/label_recommendation_outcomes.py --output-dir output --ticker AAPL --horizon-days 3 --auto-underlying
 python scripts/label_recommendation_outcomes.py --output-dir output --ticker AAPL --horizon-days 3 --auto-underlying --apply
+python scripts/label_recommendation_outcomes.py --output-dir output --ticker VZ --horizon-days 3 --auto-option-quote-replay
 ```
 
 Verification added:
 
 - `tests/test_underlying_outcome_labeler.py`
+- `tests/test_option_quote_replay_labeler.py`
 - `tests/test_label_recommendation_outcomes_cli.py`
+- `tests/test_backfill_legacy_feature_records.py`
 
 Choices:
 
 - low complexity: use underlying price change to label direction and suitability: implemented as first pass
-- medium complexity: use option quote history from IBKR if available
+- medium complexity: use saved option quote snapshots from IBKR if available: implemented for same-expiry snapshot replay
 - high complexity: replay option legs, spreads, slippage, assignment, and expiry payoff
 
 Recommendation:
@@ -395,7 +535,7 @@ Recommendation:
 Important limitation:
 
 - `label_method=auto_underlying` uses underlying prices only.
-- It does not replay option quotes, bid/ask spread, fill price, slippage, assignment, early exercise, multi-leg payoff, or expiry intrinsic value.
+- `label_method=option_quote_replay` uses saved bid/ask snapshots and can deduct configured commission/slippage, but still does not prove actual broker fills, assignment, early exercise, or expiry exercise outcome.
 - Treat these labels as medium-confidence workflow/bootstrap samples, not final empirical proof of option strategy profitability.
 
 ### 2.5 Book Corpus To Codex Skills
