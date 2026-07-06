@@ -10542,6 +10542,48 @@ def _report_generator_override_format_module39_position_tracker(self, results: d
             f"Distance to strike: {self._safe_format(results.get('distance_to_strike_pct'), suffix='%')}"
         )
 
+    quote = results.get("contract_quote") or {}
+    if quote:
+        lines.append("")
+        lines.append("Position quote:")
+        lines.append(
+            "  "
+            f"bid={self._safe_format(quote.get('bid'), prefix='$')}, "
+            f"ask={self._safe_format(quote.get('ask'), prefix='$')}, "
+            f"mid={self._safe_format(quote.get('mid'), prefix='$')}, "
+            f"mark={self._safe_format(quote.get('mark'), prefix='$')}"
+        )
+        if quote.get("exit_value") is not None:
+            lines.append(f"  Exit value basis: {self._safe_format(quote.get('exit_value'), prefix='$')}")
+        if quote.get("spread_pct") is not None:
+            lines.append(f"  Bid/ask spread: {self._safe_format(quote.get('spread_pct'), suffix='%')}")
+        liquidity = []
+        if quote.get("volume") is not None:
+            liquidity.append(f"volume={quote.get('volume')}")
+        if quote.get("open_interest") is not None:
+            liquidity.append(f"OI={quote.get('open_interest')}")
+        if quote.get("iv_percent") is not None:
+            liquidity.append(f"IV={self._safe_format(quote.get('iv_percent'), suffix='%')}")
+        if liquidity:
+            lines.append("  Liquidity/IV: " + ", ".join(liquidity))
+        if quote.get("market_data_type") is not None or quote.get("greeks_source_effective"):
+            lines.append(
+                "  Data source: "
+                f"market_data_type={quote.get('market_data_type', 'n/a')}, "
+                f"greeks={quote.get('greeks_source_effective', 'n/a')}"
+            )
+
+    pnl = results.get("pnl") or {}
+    if pnl:
+        lines.append("")
+        lines.append("Position P/L:")
+        if pnl.get("unrealized_pnl_per_share") is not None:
+            lines.append(f"  Per share: {self._safe_format(pnl.get('unrealized_pnl_per_share'), prefix='$')}")
+        if pnl.get("unrealized_pnl_pct") is not None:
+            lines.append(f"  Percent: {self._safe_format(pnl.get('unrealized_pnl_pct'), suffix='%')}")
+        if pnl.get("unrealized_pnl_per_contract") is not None:
+            lines.append(f"  Per contract: {self._safe_format(pnl.get('unrealized_pnl_per_contract'), prefix='$')}")
+
     greeks = results.get("greeks") or {}
     if greeks:
         lines.append(
@@ -10550,6 +10592,59 @@ def _report_generator_override_format_module39_position_tracker(self, results: d
             f"gamma={self._safe_format(greeks.get('gamma'), fmt='.4f')}, "
             f"theta={self._safe_format(greeks.get('theta'), fmt='.4f')}"
         )
+        if greeks.get("theta_pct_of_entry_per_day") is not None:
+            lines.append(
+                f"Theta drag: {self._safe_format(greeks.get('theta_pct_of_entry_per_day'), suffix='%')} of entry premium/day"
+            )
+
+    expected_move = results.get("expected_move_context") or {}
+    if expected_move:
+        lines.append("")
+        lines.append("Expected move:")
+        lines.append(f"  Primary range: {expected_move.get('primary_range', '68%')}")
+        ranges = expected_move.get("ranges") or {}
+        range_68 = ranges.get("68%") or {}
+        if range_68:
+            lines.append(
+                "  68% range: "
+                f"{self._safe_format(range_68.get('lower'), prefix='$')} - "
+                f"{self._safe_format(range_68.get('upper'), prefix='$')} "
+                f"(move {self._safe_format(range_68.get('move'), prefix='$')})"
+            )
+        for label in ("80%", "90%"):
+            range_payload = ranges.get(label) or {}
+            if range_payload:
+                lines.append(
+                    f"  {label} reference: "
+                    f"{self._safe_format(range_payload.get('lower'), prefix='$')} - "
+                    f"{self._safe_format(range_payload.get('upper'), prefix='$')}"
+                )
+        if expected_move.get("strike_move_ratio") is not None:
+            lines.append(
+                f"  Strike/68% move ratio: {self._safe_format(expected_move.get('strike_move_ratio'))}x"
+            )
+        if expected_move.get("breakeven_move_ratio") is not None:
+            lines.append(
+                f"  Breakeven/68% move ratio: {self._safe_format(expected_move.get('breakeven_move_ratio'))}x"
+            )
+        if expected_move.get("inside_68_range") is not None:
+            lines.append(
+                "  Strike inside 68% range: "
+                + ("Yes" if expected_move.get("inside_68_range") else "No")
+            )
+
+    technical = results.get("technical_context") or {}
+    if technical:
+        lines.append("")
+        lines.append("Technical context:")
+        if technical.get("combined_direction") is not None:
+            lines.append(f"  Direction: {technical.get('combined_direction')}")
+        if technical.get("confidence") is not None:
+            lines.append(f"  Confidence: {technical.get('confidence')}")
+
+    volume_context = results.get("volume_context") or {}
+    if volume_context and volume_context.get("volume_trend") is not None:
+        lines.append(f"Volume trend: {self._safe_format(volume_context.get('volume_trend'), suffix='%')}")
 
     if results.get("dark_pool_ratio") is not None:
         lines.append(f"Dark pool ratio: {self._safe_format(results.get('dark_pool_ratio'), suffix='%')}")

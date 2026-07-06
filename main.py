@@ -289,7 +289,9 @@ class OptionsAnalysisSystem:
                 iv_payload = None
 
         if isinstance(iv_payload, dict):
-            raw_iv = iv_payload.get('implied_volatility')
+            raw_iv = iv_payload.get('implied_volatility_decimal')
+            if raw_iv is None:
+                raw_iv = iv_payload.get('implied_volatility')
             if raw_iv is None:
                 raw_iv = iv_payload.get('impliedVolatility')
             if raw_iv is None:
@@ -303,8 +305,11 @@ class OptionsAnalysisSystem:
 
                 if iv_value is not None:
                     iv_percentage = iv_value * 100 if iv_value < 1 else iv_value
+                    iv_decimal = iv_percentage / 100.0
                     option_payload['impliedVolatility'] = iv_percentage
                     option_payload['implied_volatility'] = iv_percentage
+                    option_payload['implied_volatility_percent'] = iv_percentage
+                    option_payload['implied_volatility_decimal'] = iv_decimal
 
             iv_source = iv_payload.get('source') or iv_payload.get('iv_source')
             if iv_source:
@@ -321,6 +326,13 @@ class OptionsAnalysisSystem:
         if math.isnan(number) or math.isinf(number):
             return None
         return number
+
+    @classmethod
+    def _safe_int(cls, value, default=None):
+        number = cls._safe_float(value)
+        if number is None:
+            return default
+        return int(number)
 
     @classmethod
     def _normalize_contract_snapshot(
@@ -368,12 +380,13 @@ class OptionsAnalysisSystem:
 
         open_interest = normalized.get('openInterest', normalized.get('open_interest'))
         if open_interest is not None:
-            normalized['openInterest'] = int(open_interest or 0)
-            normalized['open_interest'] = int(open_interest or 0)
+            open_interest_value = cls._safe_int(open_interest)
+            normalized['openInterest'] = open_interest_value
+            normalized['open_interest'] = open_interest_value
 
         volume = normalized.get('volume')
         if volume is not None:
-            normalized['volume'] = int(volume or 0)
+            normalized['volume'] = cls._safe_int(volume)
 
         return normalized
 
@@ -509,11 +522,14 @@ class OptionsAnalysisSystem:
                 metric_value = best_recommendation.get(liquidity_field)
                 if metric_value is None:
                     continue
+                metric_int = self._safe_int(metric_value)
+                if metric_int is None:
+                    continue
                 if liquidity_field.startswith('open'):
-                    contract['openInterest'] = int(metric_value or 0)
-                    contract['open_interest'] = int(metric_value or 0)
+                    contract['openInterest'] = metric_int
+                    contract['open_interest'] = metric_int
                 else:
-                    contract['volume'] = int(metric_value or 0)
+                    contract['volume'] = metric_int
 
             entry_price, premium_basis = self._resolve_entry_quote_from_contract(
                 contract,
@@ -535,14 +551,175 @@ class OptionsAnalysisSystem:
                 'ask': self._safe_float(contract.get('ask')),
                 'last_price': self._safe_float(contract.get('lastPrice', contract.get('last_price'))),
                 'mark_price': self._safe_float(contract.get('markPrice', contract.get('mark_price'))),
-                'open_interest': int(contract.get('openInterest', 0) or 0),
-                'volume': int(contract.get('volume', 0) or 0),
+                'open_interest': self._safe_int(contract.get('openInterest')),
+                'volume': self._safe_int(contract.get('volume')),
                 'module22_score': best_recommendation.get('composite_score'),
                 'module22_reason': best_recommendation.get('reason'),
                 'contract': contract,
             }
 
         return contexts
+
+    def _find_user_position_contract(
+        self,
+        option_chain: dict | None,
+        strike: float,
+        option_type: str,
+    ) -> dict | None:
+        """Return the exact user-position contract from the live option chain."""
+        option_chain = option_chain or {}
+        side_key = 'calls' if str(option_type or '').upper() == 'C' else 'puts'
+        contract = self._find_contract_by_strike(
+            option_chain.get(side_key, []),
+            preferred_strike=strike,
+        )
+        if not isinstance(contract, dict):
+            return None
+        return self._normalize_contract_snapshot(
+            contract,
+            option_type='call' if side_key == 'calls' else 'put',
+        )
+
+    @classmethod
+    def _position_contract_needs_live_refresh(cls, contract: dict | None) -> bool:
+        """Return True when the chain row is not enough for an exit decision."""
+        if not isinstance(contract, dict) or not contract:
+            return True
+
+        bid = cls._safe_float(contract.get('bid'))
+        ask = cls._safe_float(contract.get('ask'))
+        mark = cls._safe_float(contract.get('markPrice', contract.get('mark_price')))
+        last = cls._safe_float(contract.get('lastPrice', contract.get('last_price')))
+        has_quote = (
+            (bid is not None and bid >= 0)
+            or (ask is not None and ask > 0)
+            or (mark is not None and mark > 0)
+            or (last is not None and last > 0)
+        )
+        has_greeks = any(
+            cls._safe_float(contract.get(key)) is not None
+            for key in ('delta', 'gamma', 'theta', 'vega')
+        )
+        has_iv = cls._safe_float(
+            contract.get('implied_volatility_decimal')
+            or contract.get('implied_volatility_percent')
+            or contract.get('impliedVolatility')
+            or contract.get('implied_volatility')
+        ) is not None
+        return not (has_quote and (has_greeks or has_iv))
+
+    def _fetch_live_user_position_contract(
+        self,
+        ticker: str,
+        expiration: str,
+        strike: float,
+        option_type: str,
+    ) -> dict | None:
+        """Fetch the exact held contract from IBKR when the chain row is incomplete."""
+        ibkr_client = getattr(getattr(self, 'fetcher', None), 'ibkr_client', None)
+        if ibkr_client is None or not hasattr(ibkr_client, 'get_option_quote'):
+            return None
+        try:
+            if hasattr(ibkr_client, 'is_connected') and not ibkr_client.is_connected():
+                return None
+            quote = ibkr_client.get_option_quote(
+                ticker=ticker,
+                strike=float(strike),
+                expiration=expiration,
+                option_type=str(option_type or 'C').upper(),
+            )
+        except Exception as exc:
+            logger.warning("Could not fetch live position quote for %s %.2f %s: %s", ticker, strike, option_type, exc)
+            return None
+
+        if not isinstance(quote, dict):
+            return None
+
+        normalized = self._normalize_contract_snapshot(
+            quote,
+            option_type='call' if str(option_type or '').upper() == 'C' else 'put',
+        )
+        if not isinstance(normalized, dict):
+            return None
+
+        normalized['position_quote_source'] = 'ibkr_exact_contract'
+        normalized.setdefault('expiration', self._normalize_expiration_text(expiration))
+        return normalized
+
+    @classmethod
+    def _merge_position_contract_refresh(
+        cls,
+        chain_contract: dict | None,
+        live_contract: dict | None,
+    ) -> dict:
+        """Prefer live exact-contract fields while preserving chain metadata."""
+        merged = {}
+        if isinstance(chain_contract, dict):
+            merged.update(chain_contract)
+        if isinstance(live_contract, dict):
+            merged.update({key: value for key, value in live_contract.items() if value is not None})
+        return cls._normalize_contract_snapshot(merged) or merged
+
+    def _build_expected_move_context(
+        self,
+        current_price: float,
+        days_to_expiry: int,
+        contract_quote: dict | None = None,
+        option_chain: dict | None = None,
+    ) -> dict:
+        """Build primary 68% expected-move context for position decisions."""
+        current = self._safe_float(current_price)
+        days = self._safe_float(days_to_expiry)
+        if current is None or current <= 0 or days is None or days <= 0:
+            return {'status': 'unavailable', 'primary_range': '68%'}
+
+        iv_decimal = self._safe_float((contract_quote or {}).get('implied_volatility_decimal'))
+        if iv_decimal is None:
+            iv_percent = self._safe_float(
+                (contract_quote or {}).get('implied_volatility_percent')
+                or (contract_quote or {}).get('impliedVolatility')
+                or (contract_quote or {}).get('implied_volatility')
+            )
+            if iv_percent is not None:
+                iv_decimal = iv_percent / 100.0 if iv_percent > 5 else iv_percent
+
+        source = 'position_contract_iv'
+        if iv_decimal is None:
+            atm = (option_chain or {}).get('atm_option') or {}
+            call_iv = self._safe_float(((atm.get('call') or {}).get('implied_volatility_decimal')))
+            put_iv = self._safe_float(((atm.get('put') or {}).get('implied_volatility_decimal')))
+            ivs = [value for value in (call_iv, put_iv) if value is not None and value > 0]
+            if ivs:
+                iv_decimal = sum(ivs) / len(ivs)
+                source = 'atm_option_iv'
+
+        if iv_decimal is None or iv_decimal <= 0:
+            return {'status': 'unavailable', 'primary_range': '68%'}
+
+        one_sigma = current * iv_decimal * math.sqrt(days / 252.0)
+        ranges = {}
+        for label, z_score in (('68%', 1.0), ('80%', 1.28), ('90%', 1.645)):
+            move = one_sigma * z_score
+            ranges[label] = {
+                'z_score': z_score,
+                'move': round(move, 4),
+                'lower': round(current - move, 4),
+                'upper': round(current + move, 4),
+                'move_pct': round(move / current * 100.0, 4),
+            }
+
+        return {
+            'status': 'available',
+            'primary_range': '68%',
+            'source': source,
+            'iv_decimal': round(iv_decimal, 6),
+            'iv_percent': round(iv_decimal * 100.0, 4),
+            'days_to_expiry': int(days),
+            'one_sigma_move': one_sigma,
+            'lower_68': ranges['68%']['lower'],
+            'upper_68': ranges['68%']['upper'],
+            'ranges': ranges,
+        }
 
     def _build_strategy_expiration_entry(
         self,
@@ -741,8 +918,8 @@ class OptionsAnalysisSystem:
                 option_premium=premium,
                 iv=iv_value,
                 delta=delta_value,
-                open_interest=int(long_call_context.get('open_interest', 0) or 0),
-                volume=int(long_call_context.get('volume', 0) or 0),
+                open_interest=self._safe_int(long_call_context.get('open_interest'), default=0),
+                volume=self._safe_int(long_call_context.get('volume'), default=0),
                 bid_ask_spread=bid_ask_spread,
                 atr=atr_value,
                 vix=vix_value,
@@ -1550,11 +1727,11 @@ class OptionsAnalysisSystem:
             if put_last_price <= 0 and put_bid > 0 and put_ask > 0:
                 put_last_price = (put_bid + put_ask) / 2
                 logger.info(f"  Put: lastPrice=0, 使用 mid price ${put_last_price:.2f}")
-            call_volume = int(atm_call.get('volume', 0) or 0)
-            call_open_interest = int(atm_call.get('openInterest', 0) or 0)
+            call_volume = self._safe_int(atm_call.get('volume'), default=0)
+            call_open_interest = self._safe_int(atm_call.get('openInterest'), default=0)
             # 新增 Put 成交量和未平倉量 (Requirements: 2.1, 2.2)
-            put_volume = int(atm_put.get('volume', 0) or 0)
-            put_open_interest = int(atm_put.get('openInterest', 0) or 0)
+            put_volume = self._safe_int(atm_put.get('volume'), default=0)
+            put_open_interest = self._safe_int(atm_put.get('openInterest'), default=0)
             # Check user override first
             if hasattr(self, 'greeks_override') and self.greeks_override.get('delta') is not None:
                 call_delta = self.greeks_override.get('delta')
@@ -2580,7 +2757,12 @@ class OptionsAnalysisSystem:
                 if strike_price and strike_price > 0:
                     # 優先從 ATM 期權數據獲取 IV（IBKR 返回百分比格式，需轉為小數）
                     raw_call_iv = atm_call.get('impliedVolatility')  # IBKR: 百分比 (e.g., 27.87)
-                    raw_put_iv = atm_put.get('impliedVolatility')
+                    raw_call_iv = atm_call.get('implied_volatility_decimal')
+                    if raw_call_iv is None:
+                        raw_call_iv = atm_call.get('impliedVolatility')
+                    raw_put_iv = atm_put.get('implied_volatility_decimal')
+                    if raw_put_iv is None:
+                        raw_put_iv = atm_put.get('impliedVolatility')
                     
                     # 判斷並轉換：如果值 > 1，視為百分比格式，需除以 100
                     yahoo_call_iv = raw_call_iv / 100.0 if raw_call_iv and raw_call_iv > 1 else raw_call_iv
@@ -5372,7 +5554,41 @@ class OptionsAnalysisSystem:
                     
                     # 獲取所需的期權金, Greeks, 與 暗池數據
                     opt_type = option_type if option_type else ('C' if 'call' in str(strike).lower() else ('P' if 'put' in str(strike).lower() else 'C'))
-                    greeks_info = self.analysis_results.get('module16_greeks', {})
+                    position_contract = self._find_user_position_contract(
+                        analysis_data.get('option_chain'),
+                        strike=strike,
+                        option_type=opt_type,
+                    ) or {}
+                    if self._position_contract_needs_live_refresh(position_contract):
+                        live_position_contract = self._fetch_live_user_position_contract(
+                            ticker=ticker,
+                            expiration=analysis_data.get('expiration_date') or expiration,
+                            strike=strike,
+                            option_type=opt_type,
+                        )
+                        position_contract = self._merge_position_contract_refresh(
+                            position_contract,
+                            live_position_contract,
+                        )
+                    greeks_info = {
+                        key: position_contract.get(key)
+                        for key in ('delta', 'gamma', 'theta', 'vega', 'rho')
+                        if position_contract.get(key) is not None
+                    }
+                    if not greeks_info:
+                        greeks_info = self.analysis_results.get('module16_greeks', {})
+                    expected_move_context = self._build_expected_move_context(
+                        current_price=analysis_data.get('current_price', 0),
+                        days_to_expiry=analysis_data.get('days_to_expiration', 0),
+                        contract_quote=position_contract,
+                        option_chain=analysis_data.get('option_chain'),
+                    )
+                    technical_context = self.analysis_results.get('module24_technical_direction', {}) or {}
+                    volume_context = (
+                        (self.analysis_results.get('module21_momentum_filter', {}) or {}).get('details')
+                        or self.analysis_results.get('module21_momentum_filter', {})
+                        or {}
+                    )
                     dp_info = self.analysis_results.get('module38_dark_pool')
                     
                     if not dp_info and include_dark_pool:
@@ -5390,7 +5606,11 @@ class OptionsAnalysisSystem:
                         days_to_expiry=analysis_data.get('days_to_expiration', 0),
                         premium=premium if premium else (analysis_data.get('atm_option', {}).get('call' if opt_type == 'C' else 'put', {}).get('lastPrice', 0)),
                         greeks=greeks_info,
-                        dark_pool_data=dp_info
+                        dark_pool_data=dp_info,
+                        contract_quote=position_contract,
+                        expected_move_context=expected_move_context,
+                        technical_context=technical_context,
+                        volume_context=volume_context,
                     )
                     
                     self.analysis_results['module39_position_tracker'] = tracker_result
