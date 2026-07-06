@@ -59,13 +59,14 @@ class RecommendationValidationReport:
             record for record in all_records
             if (record.get("outcome") or {}).get("status") == "labeled"
         ]
-        status = "available" if len(labeled) >= self.min_samples else "insufficient_labeled_samples"
+        target_labeled = self._target_labeled_records(labeled)
+        status = "available" if len(target_labeled) >= self.min_samples else "insufficient_labeled_samples"
 
-        calibration = ProbabilityCalibrator(min_bucket_samples=self.min_samples).fit(labeled)
+        calibration = ProbabilityCalibrator(min_bucket_samples=self.min_samples).fit(target_labeled)
         backtest = PurgedCVBacktester(
             n_splits=self.n_splits,
             embargo_days=self.embargo_days,
-        ).evaluate(labeled)
+        ).evaluate(target_labeled)
 
         report = {
             "schema_version": VALIDATION_SCHEMA_VERSION,
@@ -76,10 +77,14 @@ class RecommendationValidationReport:
             "sample": {
                 "total_records": len(all_records),
                 "labeled_records": len(labeled),
+                "target_labeled_records": len(target_labeled),
                 "unlabeled_records": len(all_records) - len(labeled),
                 "tickers": sorted({str(record.get("ticker")) for record in all_records if record.get("ticker")}),
                 "date_range": self._date_range(all_records),
+                "label_methods": self._label_method_counts(labeled),
+                "target_label_methods": self._label_method_counts(target_labeled),
             },
+            "label_quality": self._label_quality(labeled, target_labeled),
             "baseline_definition": {
                 "previous_baseline": "heuristic confidence proxy and rule-engine outputs captured in feature records",
                 "current_system": "feature records with EV, surface, event, execution-quality, rule-source, and calibration context",
@@ -89,13 +94,13 @@ class RecommendationValidationReport:
                 ),
             },
             "metrics": {
-                "strategy_precision": self._strategy_precision(labeled),
-                "strike_ranking_hit_rate": self._strike_ranking_hit_rate(labeled),
+                "strategy_precision": self._strategy_precision(target_labeled),
+                "strike_ranking_hit_rate": self._strike_ranking_hit_rate(target_labeled),
                 "expiry_choice_quality": self._expiry_choice_quality(labeled),
-                "ev_rank_correlation": self._ev_rank_correlation(labeled),
+                "ev_rank_correlation": self._ev_rank_correlation(target_labeled),
                 "event_window_forecast_error": self._event_window_forecast_error(labeled),
-                "execution_quality_false_positive_control": self._execution_quality_false_positive_control(labeled),
-                "calibrated_confidence_quality": self._calibrated_confidence_quality(labeled, calibration),
+                "execution_quality_false_positive_control": self._execution_quality_false_positive_control(target_labeled),
+                "calibrated_confidence_quality": self._calibrated_confidence_quality(target_labeled, calibration),
             },
             "purged_cv_backtest": backtest,
             "calibration_model": calibration,
@@ -131,9 +136,17 @@ class RecommendationValidationReport:
             "",
             f"- Total records: {sample.get('total_records')}",
             f"- Labeled records: {sample.get('labeled_records')}",
+            f"- Target-labeled records: {sample.get('target_labeled_records')}",
             f"- Unlabeled records: {sample.get('unlabeled_records')}",
             f"- Tickers: {', '.join(sample.get('tickers') or []) or 'N/A'}",
             f"- Date range: {self._format_range(sample.get('date_range'))}",
+            "",
+            "## Label Quality",
+            "",
+            f"- Status: {(report.get('label_quality') or {}).get('status')}",
+            f"- Methods: {self._format_counts((report.get('label_quality') or {}).get('label_methods'))}",
+            f"- Target methods: {self._format_counts((report.get('label_quality') or {}).get('target_label_methods'))}",
+            f"- Warning count: {len((report.get('label_quality') or {}).get('warnings') or [])}",
             "",
             "## Metrics",
             "",
@@ -205,6 +218,55 @@ class RecommendationValidationReport:
         }
 
     @staticmethod
+    def _target_labeled_records(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        return [
+            record for record in records
+            if (record.get("outcome") or {}).get("strategy_suitable") is not None
+        ]
+
+    @staticmethod
+    def _label_method_counts(records: List[Dict[str, Any]]) -> Dict[str, int]:
+        counts: Dict[str, int] = {}
+        for record in records:
+            method = str((record.get("outcome") or {}).get("label_method") or "unknown")
+            counts[method] = counts.get(method, 0) + 1
+        return dict(sorted(counts.items()))
+
+    def _label_quality(
+        self,
+        labeled: List[Dict[str, Any]],
+        target_labeled: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        target_methods = self._label_method_counts(target_labeled)
+        warnings = []
+        target_count = len(target_labeled)
+        if target_count < 50:
+            warnings.append(
+                "Target-labeled sample is below the practical 50-record threshold; treat metrics as workflow/bootstrap checks."
+            )
+        if target_count < 200:
+            warnings.append(
+                "Target-labeled sample is below 200 records; calibration buckets remain rough guidance."
+            )
+        target_method_set = set(target_methods)
+        if target_methods and target_method_set.issubset({"auto_underlying"}):
+            warnings.append(
+                "All validation targets use underlying-price labels only; option quotes, spreads, fills, slippage, assignment, and multi-leg payoff are not replayed."
+            )
+        elif "option_quote_replay" in target_method_set:
+            warnings.append(
+                "Some validation targets use saved option quote replay; these still do not prove actual broker fills or assignment outcomes."
+            )
+        if not target_methods:
+            warnings.append("No labeled records contain strategy_suitable targets.")
+        return {
+            "status": "bootstrap" if warnings else "empirical",
+            "label_methods": self._label_method_counts(labeled),
+            "target_label_methods": target_methods,
+            "warnings": warnings,
+        }
+
+    @staticmethod
     def _strategy_precision(records: List[Dict[str, Any]]) -> Dict[str, Any]:
         values = [
             bool((record.get("outcome") or {}).get("strategy_suitable"))
@@ -237,7 +299,8 @@ class RecommendationValidationReport:
         known = [
             (record.get("outcome") or {}).get("expiry_quality")
             for record in records
-            if (record.get("outcome") or {}).get("expiry_quality") not in (None, "unknown", "")
+            if str((record.get("outcome") or {}).get("expiry_quality") or "").lower()
+            not in {"", "unknown", "not_applicable", "n/a", "na"}
         ]
         if not known:
             return {
@@ -362,7 +425,10 @@ class RecommendationValidationReport:
         confidence = metrics.get("calibrated_confidence_quality") or {}
         summary = {
             "overall": (
-                "measurable" if report.get("status") == "available" else "insufficient labeled sample"
+                "measurable_bootstrap"
+                if report.get("status") == "available"
+                and ((report.get("label_quality") or {}).get("status") == "bootstrap")
+                else ("measurable" if report.get("status") == "available" else "insufficient labeled sample")
             ),
             "calibration": "unknown",
             "execution_quality": "unknown",
@@ -370,9 +436,13 @@ class RecommendationValidationReport:
         }
         brier_improvement = confidence.get("brier_improvement")
         if brier_improvement is not None:
-            summary["calibration"] = (
-                "improved" if brier_improvement > 0 else ("regressed" if brier_improvement < 0 else "unchanged")
+            suffix = (
+                "_on_bootstrap_labels"
+                if (report.get("label_quality") or {}).get("status") == "bootstrap"
+                else ""
             )
+            base = "improved" if brier_improvement > 0 else ("regressed" if brier_improvement < 0 else "unchanged")
+            summary["calibration"] = f"{base}{suffix}"
         execution = metrics.get("execution_quality_false_positive_control") or {}
         if execution.get("status") == "available":
             summary["execution_quality"] = (
@@ -405,7 +475,9 @@ class RecommendationValidationReport:
             if isinstance(value, dict) and value.get("status") in {"unavailable", "insufficient_samples"}:
                 unknowns.append(f"{key} is {value.get('status')}; more labeled records or outcome fields are required.")
         if report.get("status") != "available":
-            unknowns.append("Overall validation sample is below the required labeled-record threshold.")
+            unknowns.append("Overall validation sample is below the required target-labeled-record threshold.")
+        for item in ((report.get("label_quality") or {}).get("warnings") or []):
+            unknowns.append(item)
         return unknowns
 
     @staticmethod
@@ -505,3 +577,9 @@ class RecommendationValidationReport:
         start = value.get("start") or "N/A"
         end = value.get("end") or "N/A"
         return f"{start} -> {end}"
+
+    @staticmethod
+    def _format_counts(value: Any) -> str:
+        if not isinstance(value, dict) or not value:
+            return "N/A"
+        return ", ".join(f"{key}={count}" for key, count in value.items())

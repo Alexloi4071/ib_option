@@ -44,6 +44,7 @@ def main() -> int:
 
     print(f"status={report['status']}")
     print(f"records={report['sample']['total_records']} labeled={report['sample']['labeled_records']}")
+    print(f"target_labeled={report['sample'].get('target_labeled_records', 0)}")
     print(f"json={json_path}")
     print(f"markdown={md_path}")
     return 0

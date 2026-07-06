@@ -44,13 +44,15 @@ def test_underlying_outcome_labeler_labels_from_provider_prices():
     assert outcome["horizon_trading_days"] == 3
     assert outcome["entry_underlying_price"] == 100.0
     assert outcome["exit_underlying_price"] == 104.0
-    assert outcome["realized_pnl"] == 4.0
+    assert outcome["realized_pnl"] is None
+    assert outcome["realized_pnl_basis"] is None
     assert outcome["direction_correct"] is True
-    assert outcome["strategy_suitable"] is True
+    assert outcome["strategy_suitable"] is None
     assert outcome["entry_price_basis"] == "underlying_close"
     assert outcome["exit_price_basis"] == "underlying_close"
     assert outcome["notes"] == [
         "Auto label uses underlying prices only; option quote/slippage/assignment are not replayed.",
+        "Underlying-only label is not used as an option-strategy suitability target.",
     ]
 
 
@@ -61,3 +63,31 @@ def test_underlying_outcome_labeler_returns_unavailable_when_prices_missing():
 
     assert labeled["outcome"]["status"] == "unlabeled"
     assert status["status"] == "unavailable"
+
+
+def test_underlying_outcome_labeler_no_trade_records_prices_without_validation_target():
+    def provider(_ticker, _analysis_timestamp, _horizon_trading_days):
+        return {
+            "entry_price": 100.0,
+            "exit_price": 104.0,
+            "max_price": 105.0,
+            "min_price": 99.0,
+            "entry_price_basis": "underlying_close",
+            "exit_price_basis": "underlying_close",
+        }
+
+    labeler = UnderlyingOutcomeLabeler(price_provider=provider)
+    labeled, status = labeler.label_record(
+        _feature_record(strategy="Observe / Wait"),
+        horizon_trading_days=3,
+    )
+
+    outcome = labeled["outcome"]
+    assert status["status"] == "labeled"
+    assert status["target"] == "unavailable_no_trade"
+    assert outcome["status"] == "labeled"
+    assert outcome["label_method"] == "auto_underlying_no_trade"
+    assert outcome["strategy_suitable"] is None
+    assert outcome["direction_correct"] is None
+    assert outcome["realized_pnl"] is None
+    assert outcome["trade_outcome_quality"] == "not_evaluable_no_trade"

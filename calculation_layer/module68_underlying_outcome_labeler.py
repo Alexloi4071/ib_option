@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from copy import deepcopy
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from calculation_layer.module64_meta_labeler import MetaLabeler
@@ -51,10 +52,18 @@ class UnderlyingOutcomeLabeler:
                 "reason": "entry or exit price is missing",
             }
 
+        if self._is_no_trade_strategy(feature_record.get("selected_strategy")):
+            return self._label_no_trade_record(
+                feature_record,
+                prices,
+                entry=entry,
+                exit_px=exit_px,
+                horizon_trading_days=int(horizon_trading_days),
+                label_timestamp=label_timestamp,
+            ), {"status": "labeled", "ticker": ticker, "target": "unavailable_no_trade"}
+
         labeled = MetaLabeler.label_record(
             feature_record,
-            entry_price=entry,
-            exit_price=exit_px,
             entry_underlying_price=entry,
             exit_underlying_price=exit_px,
             max_price=self._safe_float(prices.get("max_price")),
@@ -68,9 +77,58 @@ class UnderlyingOutcomeLabeler:
             label_timestamp=label_timestamp or datetime.now().isoformat(),
             notes=[
                 "Auto label uses underlying prices only; option quote/slippage/assignment are not replayed.",
+                "Underlying-only label is not used as an option-strategy suitability target.",
             ],
         )
         return labeled, {"status": "labeled", "ticker": ticker}
+
+    @staticmethod
+    def _is_no_trade_strategy(strategy: Any) -> bool:
+        text = str(strategy or "").strip().lower()
+        if not text:
+            return True
+        return text in {"observe / wait", "observe", "wait", "no_trade", "no trade"}
+
+    def _label_no_trade_record(
+        self,
+        feature_record: Dict[str, Any],
+        prices: Dict[str, Any],
+        *,
+        entry: float,
+        exit_px: float,
+        horizon_trading_days: int,
+        label_timestamp: Optional[str],
+    ) -> Dict[str, Any]:
+        record = deepcopy(feature_record)
+        outcome = deepcopy(record.get("outcome") or {})
+        outcome.update(
+            {
+                "status": "labeled",
+                "label_timestamp": label_timestamp or datetime.now().isoformat(),
+                "label_method": "auto_underlying_no_trade",
+                "label_confidence": "medium",
+                "horizon_trading_days": int(horizon_trading_days),
+                "entry_price": entry,
+                "exit_price": exit_px,
+                "entry_underlying_price": entry,
+                "exit_underlying_price": exit_px,
+                "entry_price_basis": str(prices.get("entry_price_basis") or "underlying_close"),
+                "exit_price_basis": str(prices.get("exit_price_basis") or "underlying_close"),
+                "realized_pnl": None,
+                "realized_pnl_percent": None,
+                "max_adverse_excursion": None,
+                "max_favorable_excursion": None,
+                "direction_correct": None,
+                "strategy_suitable": None,
+                "expiry_quality": "not_applicable",
+                "trade_outcome_quality": "not_evaluable_no_trade",
+                "notes": [
+                    "Auto label records underlying movement for a no-trade recommendation; it is excluded from strategy_suitable validation targets.",
+                ],
+            }
+        )
+        record["outcome"] = outcome
+        return record
 
     @staticmethod
     def _safe_float(value: Any) -> Optional[float]:

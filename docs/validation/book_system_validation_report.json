@@ -1,25 +1,61 @@
 {
   "schema_version": "recommendation_validation_v1",
-  "generated_at": "2026-05-28T13:10:46.269851",
+  "generated_at": "2026-06-09T14:17:37.523578",
   "sample_id": "current_output_snapshots",
-  "status": "insufficient_labeled_samples",
+  "status": "available",
   "minimum_required_labeled_samples": 5,
   "sample": {
-    "total_records": 162,
-    "labeled_records": 0,
-    "unlabeled_records": 162,
+    "total_records": 796,
+    "labeled_records": 795,
+    "target_labeled_records": 36,
+    "unlabeled_records": 1,
     "tickers": [
       "AAPL",
+      "ABBV",
+      "AMD",
+      "AVGO",
       "GOOGL",
+      "GPRO",
+      "INTC",
+      "META",
+      "METU",
       "MSFT",
+      "NFLX",
       "NVDA",
+      "PLTR",
       "QQQ",
-      "TEST"
+      "SQQQ",
+      "SVIX",
+      "TEST",
+      "TQQQ",
+      "VZ"
     ],
     "date_range": {
-      "start": "2026-05-26T18:40:34.291574",
-      "end": "2026-05-28T12:32:52.228712"
+      "start": "2026-04-19T10:45:01.709059",
+      "end": "2026-06-09T14:11:58.027077"
+    },
+    "label_methods": {
+      "auto_underlying": 36,
+      "auto_underlying_no_trade": 759
+    },
+    "target_label_methods": {
+      "auto_underlying": 36
     }
+  },
+  "label_quality": {
+    "status": "bootstrap",
+    "label_methods": {
+      "auto_underlying": 36,
+      "auto_underlying_no_trade": 759
+    },
+    "target_label_methods": {
+      "auto_underlying": 36
+    },
+    "warnings": [
+      "Target-labeled sample is below the practical 50-record threshold; treat metrics as workflow/bootstrap checks.",
+      "Target-labeled sample is below 200 records; calibration buckets remain rough guidance.",
+      "All validation targets use underlying-price labels only; option quotes, spreads, fills, slippage, assignment, and multi-leg payoff are not replayed."
+    ]
   },
   "baseline_definition": {
     "previous_baseline": "heuristic confidence proxy and rule-engine outputs captured in feature records",
@@ -28,14 +64,14 @@
   },
   "metrics": {
     "strategy_precision": {
-      "status": "unavailable",
-      "sample_count": 0,
-      "value": null
+      "status": "available",
+      "sample_count": 36,
+      "value": 0.944444
     },
     "strike_ranking_hit_rate": {
-      "status": "unavailable",
-      "sample_count": 0,
-      "value": null,
+      "status": "available",
+      "sample_count": 30,
+      "value": 0.966667,
       "definition": "direction_correct for labeled records with a selected strike"
     },
     "expiry_choice_quality": {
@@ -46,7 +82,7 @@
     },
     "ev_rank_correlation": {
       "status": "insufficient_samples",
-      "sample_count": 0,
+      "sample_count": 2,
       "value": null,
       "definition": "Spearman rank correlation of selected EV proxy versus realized P/L"
     },
@@ -63,33 +99,91 @@
       "definition": "unsuitable labeled outcomes among execution-gated recommendations"
     },
     "calibrated_confidence_quality": {
-      "status": "unavailable",
-      "sample_count": 0,
-      "raw_heuristic_brier": null,
-      "calibrated_brier": null,
-      "brier_improvement": null,
-      "calibration_curve": []
+      "status": "available",
+      "sample_count": 36,
+      "raw_heuristic_brier": 0.192011,
+      "calibrated_brier": 0.049708,
+      "brier_improvement": 0.142303,
+      "calibration_curve": [
+        {
+          "confidence": "Medium",
+          "sample_count": 19,
+          "mean_predicted_probability": 0.894737,
+          "observed_success_rate": 0.894737,
+          "source": "isotonic_bucket"
+        },
+        {
+          "confidence": "High",
+          "sample_count": 17,
+          "mean_predicted_probability": 1.0,
+          "observed_success_rate": 1.0,
+          "source": "isotonic_bucket"
+        }
+      ]
     }
   },
   "purged_cv_backtest": {
-    "status": "unavailable",
+    "status": "available",
     "n_splits": 3,
     "embargo_days": 1,
-    "folds": [],
+    "folds": [
+      {
+        "fold": 1,
+        "train_count": 22,
+        "test_count": 12,
+        "test_start": "2026-04-19T11:02:51.803431",
+        "test_end": "2026-04-21T20:53:14.954702",
+        "metrics": {
+          "sample_count": 12,
+          "precision": 0.916667,
+          "mean_realized_pnl": 0.99727,
+          "direction_accuracy": 0.916667,
+          "ev_rank_correlation_ready": true
+        }
+      },
+      {
+        "fold": 2,
+        "train_count": 9,
+        "test_count": 12,
+        "test_start": "2026-04-21T20:56:13.751560",
+        "test_end": "2026-05-04T16:33:45.167933",
+        "metrics": {
+          "sample_count": 12,
+          "precision": 1.0,
+          "mean_realized_pnl": 7.274621,
+          "direction_accuracy": 1.0,
+          "ev_rank_correlation_ready": true
+        }
+      },
+      {
+        "fold": 3,
+        "train_count": 22,
+        "test_count": 12,
+        "test_start": "2026-05-04T16:57:19.085686",
+        "test_end": "2026-05-26T19:53:34.141533",
+        "metrics": {
+          "sample_count": 12,
+          "precision": 0.916667,
+          "mean_realized_pnl": 7.074633,
+          "direction_accuracy": 0.916667,
+          "ev_rank_correlation_ready": true
+        }
+      }
+    ],
     "overall_metrics": {
-      "sample_count": 0,
-      "precision": null,
-      "mean_realized_pnl": null,
-      "direction_accuracy": null,
-      "ev_rank_correlation_ready": false
+      "sample_count": 36,
+      "precision": 0.944444,
+      "mean_realized_pnl": 5.115508,
+      "direction_accuracy": 0.944444,
+      "ev_rank_correlation_ready": true
     }
   },
   "calibration_model": {
-    "status": "unavailable",
+    "status": "available",
     "model_name": "reliability_bucket_calibrator_v1",
     "min_bucket_samples": 5,
     "isotonic_min_samples": 30,
-    "labeled_sample_count": 0,
+    "labeled_sample_count": 36,
     "buckets": {
       "Low": {
         "sample_count": 0,
@@ -100,47 +194,69 @@
         "source": "conservative_prior"
       },
       "Medium": {
-        "sample_count": 0,
-        "observed_success_rate": null,
+        "sample_count": 19,
+        "observed_success_rate": 0.894737,
         "raw_confidence_probability": 0.52,
-        "calibrated_probability": 0.52,
-        "confidence_interval": null,
-        "source": "conservative_prior"
+        "calibrated_probability": 0.894737,
+        "confidence_interval": {
+          "lower": 0.686054,
+          "upper": 0.970642
+        },
+        "source": "isotonic_bucket",
+        "raw_empirical_probability": 0.894737
       },
       "High": {
-        "sample_count": 0,
-        "observed_success_rate": null,
+        "sample_count": 17,
+        "observed_success_rate": 1.0,
         "raw_confidence_probability": 0.62,
-        "calibrated_probability": 0.62,
-        "confidence_interval": null,
-        "source": "conservative_prior"
+        "calibrated_probability": 1.0,
+        "confidence_interval": {
+          "lower": 0.815676,
+          "upper": 1.0
+        },
+        "source": "isotonic_bucket",
+        "raw_empirical_probability": 1.0
       }
     },
     "warnings": [
-      "No labeled historical recommendation records are available; confidence remains heuristic."
+      "Low confidence bucket has only 0 labeled samples; using conservative prior."
     ],
     "diagnostics": {
-      "status": "unavailable",
-      "sample_count": 0,
-      "brier_score": null,
-      "calibration_curve": []
+      "status": "available",
+      "sample_count": 36,
+      "brier_score": 0.049708,
+      "calibration_curve": [
+        {
+          "confidence": "Medium",
+          "sample_count": 19,
+          "mean_predicted_probability": 0.894737,
+          "observed_success_rate": 0.894737,
+          "source": "isotonic_bucket"
+        },
+        {
+          "confidence": "High",
+          "sample_count": 17,
+          "mean_predicted_probability": 1.0,
+          "observed_success_rate": 1.0,
+          "source": "isotonic_bucket"
+        }
+      ]
     }
   },
   "improvement_summary": {
-    "overall": "insufficient labeled sample",
-    "calibration": "unknown",
+    "overall": "measurable_bootstrap",
+    "calibration": "improved_on_bootstrap_labels",
     "execution_quality": "unknown",
     "ev_ranking": "unknown"
   },
   "regressions": [],
   "unknowns": [
-    "strategy_precision is unavailable; more labeled records or outcome fields are required.",
-    "strike_ranking_hit_rate is unavailable; more labeled records or outcome fields are required.",
     "expiry_choice_quality is unavailable; more labeled records or outcome fields are required.",
     "ev_rank_correlation is insufficient_samples; more labeled records or outcome fields are required.",
     "event_window_forecast_error is unavailable; more labeled records or outcome fields are required.",
     "execution_quality_false_positive_control is unavailable; more labeled records or outcome fields are required.",
-    "calibrated_confidence_quality is unavailable; more labeled records or outcome fields are required.",
-    "Overall validation sample is below the required labeled-record threshold."
+    "Target-labeled sample is below the practical 50-record threshold; treat metrics as workflow/bootstrap checks.",
+    "Target-labeled sample is below 200 records; calibration buckets remain rough guidance.",
+    "All validation targets use underlying-price labels only; option quotes, spreads, fills, slippage, assignment, and multi-leg payoff are not replayed."
   ]
 }

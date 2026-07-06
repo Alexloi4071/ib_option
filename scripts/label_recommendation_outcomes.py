@@ -26,6 +26,7 @@ import pandas as pd
 import yfinance as yf
 
 from calculation_layer.module68_underlying_outcome_labeler import UnderlyingOutcomeLabeler
+from calculation_layer.module69_option_quote_replay_labeler import OptionQuoteReplayLabeler
 from calculation_layer.module64_meta_labeler import MetaLabeler
 
 
@@ -37,7 +38,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ticker", default=None, help="Optional ticker filter.")
     parser.add_argument("--manual-csv", default=None, help="CSV containing outcome labels to apply.")
     parser.add_argument("--auto-underlying", action="store_true", help="Auto-label using underlying daily prices.")
+    parser.add_argument(
+        "--auto-option-quote-replay",
+        action="store_true",
+        help="Auto-label by replaying saved entry and later exit option quotes.",
+    )
     parser.add_argument("--horizon-days", type=int, default=None, help="Default label horizon in trading days.")
+    parser.add_argument("--exit-after-days", type=int, default=None, help="Minimum calendar days after entry for quote replay exit snapshot.")
+    parser.add_argument("--commission-per-contract", type=float, default=0.0, help="Commission cost deducted per contract.")
+    parser.add_argument("--slippage-per-contract", type=float, default=0.0, help="Slippage cost deducted per contract.")
     parser.add_argument("--apply", action="store_true", help="Write labels back to snapshot JSON files.")
     parser.add_argument("--limit", type=int, default=None, help="Maximum matching snapshots to process.")
     return parser.parse_args()
@@ -45,8 +54,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    if not args.manual_csv and not args.auto_underlying:
-        raise SystemExit("--manual-csv or --auto-underlying is required")
+    if not args.manual_csv and not args.auto_underlying and not args.auto_option_quote_replay:
+        raise SystemExit("--manual-csv, --auto-underlying, or --auto-option-quote-replay is required")
 
     labels = load_manual_labels(args.manual_csv) if args.manual_csv else []
     auto_labeler = (
@@ -54,7 +63,9 @@ def main() -> int:
         if args.auto_underlying
         else None
     )
+    quote_replay_labeler = OptionQuoteReplayLabeler() if args.auto_option_quote_replay else None
     snapshots = list(iter_snapshot_paths(args.output_dir, ticker=args.ticker))
+    snapshot_cache = {path: load_json(path) for path in snapshots}
 
     matched = 0
     changed = 0
@@ -62,7 +73,7 @@ def main() -> int:
         if args.limit is not None and matched >= args.limit:
             break
 
-        snapshot = load_json(snapshot_path)
+        snapshot = snapshot_cache.get(snapshot_path)
         if not isinstance(snapshot, dict):
             continue
         feature_record = snapshot.get("feature_record")
@@ -70,7 +81,7 @@ def main() -> int:
             continue
 
         label = find_label_for_record(labels, snapshot_path, snapshot, feature_record) if labels else None
-        if not label and auto_labeler is None:
+        if not label and auto_labeler is None and quote_replay_labeler is None:
             continue
         matched += 1
 
@@ -81,7 +92,7 @@ def main() -> int:
                 label,
                 default_horizon_days=args.horizon_days,
             )
-        else:
+        elif auto_labeler is not None:
             labeled_record, auto_status = auto_labeler.label_record(
                 feature_record,
                 horizon_trading_days=args.horizon_days or 3,
@@ -89,6 +100,30 @@ def main() -> int:
             if auto_status.get("status") != "labeled":
                 print(f"SKIP {snapshot_path} reason={auto_status.get('reason')}")
                 continue
+        elif quote_replay_labeler is not None:
+            exit_path, exit_snapshot = find_exit_snapshot_for_quote_replay(
+                snapshot_path,
+                snapshot,
+                snapshots,
+                snapshot_cache,
+                min_calendar_days=args.exit_after_days,
+            )
+            if exit_snapshot is None:
+                print(f"SKIP {snapshot_path} reason=no later same-expiry snapshot")
+                continue
+            labeled_record, replay_status = quote_replay_labeler.label_snapshot_pair(
+                snapshot,
+                exit_snapshot,
+                horizon_trading_days=args.horizon_days,
+                commission_per_contract=args.commission_per_contract,
+                slippage_per_contract=args.slippage_per_contract,
+            )
+            if replay_status.get("status") != "labeled":
+                print(f"SKIP {snapshot_path} reason={replay_status.get('reason')}")
+                continue
+            print(f"REPLAY_EXIT {snapshot_path} exit={exit_path}")
+        else:
+            continue
         snapshot["feature_record"] = labeled_record
         snapshot["outcome_placeholder"] = deepcopy(labeled_record.get("outcome") or {})
         after = labeled_record.get("outcome") or {}
@@ -192,6 +227,51 @@ def find_label_for_record(
         if ticker_matches and timestamp_matches and strategy_matches:
             return label
     return None
+
+
+def find_exit_snapshot_for_quote_replay(
+    entry_path: Path,
+    entry_snapshot: Dict[str, Any],
+    ordered_paths: List[Path],
+    snapshot_cache: Dict[Path, Optional[Dict[str, Any]]],
+    *,
+    min_calendar_days: Optional[int],
+) -> tuple[Optional[Path], Optional[Dict[str, Any]]]:
+    entry_record = entry_snapshot.get("feature_record") or {}
+    entry_ticker = str(entry_record.get("ticker") or "").upper()
+    entry_expiry = str(
+        entry_record.get("selected_expiry")
+        or (entry_snapshot.get("market_context") or {}).get("expiration_date")
+        or ""
+    )
+    entry_time = pd.Timestamp(entry_record.get("analysis_timestamp") or (entry_snapshot.get("metadata") or {}).get("generated_at"))
+    min_delta = pd.Timedelta(days=max(0, int(min_calendar_days or 0)))
+
+    candidates = []
+    for path in ordered_paths:
+        if path == entry_path:
+            continue
+        snapshot = snapshot_cache.get(path)
+        if not isinstance(snapshot, dict):
+            continue
+        record = snapshot.get("feature_record") or {}
+        ticker = str(record.get("ticker") or "").upper()
+        expiry = str(record.get("selected_expiry") or (snapshot.get("market_context") or {}).get("expiration_date") or "")
+        if ticker != entry_ticker or expiry != entry_expiry:
+            continue
+        try:
+            timestamp = pd.Timestamp(record.get("analysis_timestamp") or (snapshot.get("metadata") or {}).get("generated_at"))
+        except Exception:
+            continue
+        if timestamp <= entry_time or timestamp - entry_time < min_delta:
+            continue
+        candidates.append((timestamp, path, snapshot))
+
+    if not candidates:
+        return None, None
+    candidates.sort(key=lambda item: item[0])
+    _, path, snapshot = candidates[0]
+    return path, snapshot
 
 
 def build_labeled_record(

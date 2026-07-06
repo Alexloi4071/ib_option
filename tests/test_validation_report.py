@@ -67,6 +67,7 @@ def test_validation_report_builds_metrics_and_unknowns():
     assert report["schema_version"] == VALIDATION_SCHEMA_VERSION
     assert report["status"] == "available"
     assert report["sample"]["labeled_records"] == 5
+    assert report["sample"]["target_labeled_records"] == 5
     assert report["metrics"]["strategy_precision"]["value"] == 0.6
     assert report["metrics"]["expiry_choice_quality"]["sample_count"] == 5
     assert report["metrics"]["ev_rank_correlation"]["status"] == "available"
@@ -83,6 +84,52 @@ def test_validation_report_marks_insufficient_labeled_sample():
 
     assert report["status"] == "insufficient_labeled_samples"
     assert any("below" in item for item in report["unknowns"])
+
+
+def test_validation_report_requires_target_labeled_records_for_available_status():
+    no_target = _record(1, "High", True, 20.0)
+    no_target["outcome"]["strategy_suitable"] = None
+
+    report = RecommendationValidationReport(min_samples=1).build_report(
+        [no_target],
+        sample_id="no_target",
+    )
+
+    assert report["sample"]["labeled_records"] == 1
+    assert report["sample"]["target_labeled_records"] == 0
+    assert report["status"] == "insufficient_labeled_samples"
+    assert report["calibration_model"]["status"] == "unavailable"
+    assert report["purged_cv_backtest"]["status"] == "unavailable"
+
+
+def test_validation_report_excludes_not_applicable_expiry_quality_and_flags_bootstrap_labels():
+    record = _record(1, "High", True, 20.0)
+    record["outcome"]["label_method"] = "auto_underlying"
+    record["outcome"]["expiry_quality"] = "not_applicable"
+
+    report = RecommendationValidationReport(min_samples=1).build_report(
+        [record],
+        sample_id="bootstrap",
+    )
+
+    assert report["status"] == "available"
+    assert report["label_quality"]["status"] == "bootstrap"
+    assert report["sample"]["target_label_methods"] == {"auto_underlying": 1}
+    assert report["metrics"]["expiry_choice_quality"]["status"] == "unavailable"
+    assert any("underlying-price labels only" in item for item in report["unknowns"])
+
+
+def test_validation_report_flags_option_quote_replay_as_not_actual_fill():
+    record = _record(1, "High", True, 20.0)
+    record["outcome"]["label_method"] = "option_quote_replay"
+
+    report = RecommendationValidationReport(min_samples=1).build_report(
+        [record],
+        sample_id="quote_replay",
+    )
+
+    assert report["sample"]["target_label_methods"] == {"option_quote_replay": 1}
+    assert any("do not prove actual broker fills" in item for item in report["unknowns"])
 
 
 def test_validation_report_writes_markdown_and_json(tmp_path):

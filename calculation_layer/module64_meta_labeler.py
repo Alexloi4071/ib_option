@@ -58,17 +58,30 @@ class MetaLabeler:
             exit_underlying = exit_px
         max_px = MetaLabeler._safe_float(max_price)
         min_px = MetaLabeler._safe_float(min_price)
+        notes_list = list(notes or [])
+        label_method_text = str(label_method or "").strip().lower()
+        underlying_proxy_label = label_method_text in {"auto_underlying", "auto_underlying_no_trade"}
 
         direction = MetaLabeler._strategy_direction(selected_strategy)
+        pnl_basis = None
         if realized_pnl is None and entry_option is not None and exit_option is not None:
             realized_pnl = exit_option - entry_option
-        elif realized_pnl is None and entry is not None and exit_px is not None:
+            pnl_basis = "option_price"
+        elif realized_pnl is not None:
+            pnl_basis = "explicit"
+        elif (
+            not underlying_proxy_label
+            and realized_pnl is None
+            and entry is not None
+            and exit_px is not None
+        ):
             if direction == "bearish":
                 realized_pnl = entry - exit_px
             elif direction == "bullish":
                 realized_pnl = exit_px - entry
             else:
                 realized_pnl = -abs(exit_px - entry)
+            pnl_basis = "underlying_proxy"
 
         realized_pnl_float = MetaLabeler._safe_float(realized_pnl)
         direction_correct = None
@@ -91,8 +104,14 @@ class MetaLabeler:
                 if max_px is not None:
                     max_favorable = max_px - direction_entry
 
-        if strategy_suitable is None:
+        if strategy_suitable is None and not underlying_proxy_label:
             strategy_suitable = realized_pnl_float is not None and realized_pnl_float > 0
+        elif strategy_suitable is None and underlying_proxy_label:
+            strategy_suitable = None
+            if "Underlying-only label is not used as an option-strategy suitability target." not in notes_list:
+                notes_list.append(
+                    "Underlying-only label is not used as an option-strategy suitability target."
+                )
 
         outcome = {
             "status": "labeled",
@@ -110,6 +129,7 @@ class MetaLabeler:
             "exit_price_basis": exit_price_basis,
             "slippage_per_contract": MetaLabeler._safe_float(slippage_per_contract),
             "commission_per_contract": MetaLabeler._safe_float(commission_per_contract),
+            "realized_pnl_basis": pnl_basis,
             "realized_pnl": round(realized_pnl_float, 6) if realized_pnl_float is not None else None,
             "realized_pnl_percent": (
                 round((realized_pnl_float / entry) * 100.0, 6)
@@ -125,7 +145,7 @@ class MetaLabeler:
             "target_hit": target_hit,
             "trade_outcome_quality": trade_outcome_quality,
             "event_window_outcome": dict(event_window_outcome or {}),
-            "notes": list(notes or []),
+            "notes": notes_list,
         }
         record["outcome"] = outcome
         return record

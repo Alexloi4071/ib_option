@@ -87,6 +87,28 @@ def test_meta_labeler_preserves_option_price_label_metadata():
     assert outcome["trade_outcome_quality"] == "profitable"
 
 
+def test_meta_labeler_auto_underlying_does_not_create_strategy_suitable_target():
+    record = _record(10, "Long Call")
+
+    labeled = MetaLabeler.label_record(
+        record,
+        entry_underlying_price=110.0,
+        exit_underlying_price=116.0,
+        max_price=119.0,
+        min_price=107.0,
+        label_method="auto_underlying",
+        entry_price_basis="underlying_close",
+        exit_price_basis="underlying_close",
+    )
+
+    outcome = labeled["outcome"]
+    assert outcome["realized_pnl"] is None
+    assert outcome["realized_pnl_basis"] is None
+    assert outcome["direction_correct"] is True
+    assert outcome["strategy_suitable"] is None
+    assert any("Underlying-only label" in note for note in outcome["notes"])
+
+
 def test_meta_labeler_labels_bearish_direction():
     record = _record(10, "Long Put")
 

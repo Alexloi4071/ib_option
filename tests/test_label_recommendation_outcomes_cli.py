@@ -41,6 +41,14 @@ def _snapshot_payload():
     }
 
 
+def _snapshot_payload_with_strategy(strategy):
+    payload = _snapshot_payload()
+    payload["feature_record"]["selected_strategy"] = strategy
+    payload["feature_record"]["features"]["final_recommendation"]["strategy"] = strategy
+    payload["feature_record"]["features"]["final_recommendation"]["confidence"] = "Low"
+    return payload
+
+
 def _write_csv(path, snapshot_path):
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
@@ -169,7 +177,129 @@ def test_label_recommendation_outcomes_cli_auto_underlying_apply(tmp_path, monke
     assert outcome["status"] == "labeled"
     assert outcome["label_method"] == "auto_underlying"
     assert outcome["horizon_trading_days"] == 3
-    assert outcome["realized_pnl"] == 6.0
+    assert outcome["realized_pnl"] is None
     assert outcome["direction_correct"] is True
-    assert outcome["strategy_suitable"] is True
+    assert outcome["strategy_suitable"] is None
     assert applied_payload["outcome_placeholder"]["label_method"] == "auto_underlying"
+
+
+def test_label_recommendation_outcomes_cli_auto_underlying_no_trade_has_no_target(tmp_path, monkeypatch):
+    output_manager = OutputPathManager(str(tmp_path / "output"))
+    store = OptionSnapshotStore(output_manager)
+    snapshot_path = store.save_snapshot(
+        "AAPL",
+        "20260419_100000",
+        _snapshot_payload_with_strategy("Observe / Wait"),
+    )
+
+    def fake_provider(_ticker, _analysis_timestamp, _horizon_trading_days):
+        return {
+            "entry_price": 100.0,
+            "exit_price": 106.0,
+            "max_price": 107.0,
+            "min_price": 99.0,
+            "entry_price_basis": "underlying_close",
+            "exit_price_basis": "underlying_close",
+        }
+
+    monkeypatch.setattr(
+        "scripts.label_recommendation_outcomes.yfinance_underlying_price_provider",
+        fake_provider,
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "label_recommendation_outcomes.py",
+            "--output-dir",
+            str(tmp_path / "output"),
+            "--ticker",
+            "AAPL",
+            "--horizon-days",
+            "3",
+            "--auto-underlying",
+            "--apply",
+        ],
+    )
+
+    assert label_main() == 0
+    applied_payload = json.loads(open(snapshot_path, encoding="utf-8").read())
+    outcome = applied_payload["feature_record"]["outcome"]
+    assert outcome["status"] == "labeled"
+    assert outcome["label_method"] == "auto_underlying_no_trade"
+    assert outcome["strategy_suitable"] is None
+    assert outcome["realized_pnl"] is None
+
+
+def test_label_recommendation_outcomes_cli_option_quote_replay_apply(tmp_path, monkeypatch):
+    output_manager = OutputPathManager(str(tmp_path / "output"))
+    store = OptionSnapshotStore(output_manager)
+    entry_payload = _snapshot_payload()
+    entry_payload["metadata"]["generated_at"] = "2026-04-19T10:00:00"
+    entry_payload["feature_record"]["analysis_timestamp"] = "2026-04-19T10:00:00"
+    entry_payload["contracts"] = [
+        {
+            "expiration": "2026-06-18",
+            "option_type": "call",
+            "strike": 100.0,
+            "bid": 1.0,
+            "ask": 1.2,
+        }
+    ]
+    exit_payload = _snapshot_payload()
+    exit_payload["metadata"]["generated_at"] = "2026-04-22T10:00:00"
+    exit_payload["feature_record"]["analysis_timestamp"] = "2026-04-22T10:00:00"
+    exit_payload["contracts"] = [
+        {
+            "expiration": "2026-06-18",
+            "option_type": "call",
+            "strike": 100.0,
+            "bid": 1.8,
+            "ask": 2.0,
+        }
+    ]
+    entry_path = store.save_snapshot("AAPL", "20260419_100000", entry_payload)
+    store.save_snapshot("AAPL", "20260422_100000", exit_payload)
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "label_recommendation_outcomes.py",
+            "--output-dir",
+            str(tmp_path / "output"),
+            "--ticker",
+            "AAPL",
+            "--auto-option-quote-replay",
+            "--horizon-days",
+            "3",
+        ],
+    )
+    assert label_main() == 0
+    dry_payload = json.loads(open(entry_path, encoding="utf-8").read())
+    assert dry_payload["feature_record"]["outcome"]["status"] == "unlabeled"
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "label_recommendation_outcomes.py",
+            "--output-dir",
+            str(tmp_path / "output"),
+            "--ticker",
+            "AAPL",
+            "--auto-option-quote-replay",
+            "--horizon-days",
+            "3",
+            "--commission-per-contract",
+            "0.65",
+            "--slippage-per-contract",
+            "1.35",
+            "--apply",
+        ],
+    )
+    assert label_main() == 0
+    applied_payload = json.loads(open(entry_path, encoding="utf-8").read())
+    outcome = applied_payload["feature_record"]["outcome"]
+    assert outcome["status"] == "labeled"
+    assert outcome["label_method"] == "option_quote_replay"
+    assert outcome["entry_option_price"] == 1.2
+    assert outcome["exit_option_price"] == 1.8
+    assert outcome["realized_pnl"] == 0.58
