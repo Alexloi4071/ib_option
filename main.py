@@ -989,6 +989,23 @@ class OptionsAnalysisSystem:
 
         return result_payload
 
+    @staticmethod
+    def _normalize_dividend_yield(value):
+        """Return annual dividend yield as a decimal ratio, or None when unusable."""
+        if value in (None, ""):
+            return None
+        try:
+            dividend_yield = float(value)
+        except (TypeError, ValueError):
+            return None
+        if math.isnan(dividend_yield) or math.isinf(dividend_yield) or dividend_yield < 0:
+            return None
+        if dividend_yield <= 0.2:
+            return dividend_yield
+        if dividend_yield <= 20:
+            return dividend_yield / 100.0
+        return None
+
     def _prepare_analysis_data(self, ticker: str, expiration: str = None,
                                normalized_selected_expirations: list = None,
                                prefetched_analysis_data: dict = None,
@@ -1538,14 +1555,15 @@ class OptionsAnalysisSystem:
             
             # Fix 11: 優先從已經抓取的 stock_info 中獲取 (包含從 IBKR 來的最新數據)
             stock_info = analysis_data.get('stock_info', {})
-            stock_dividend_rate = stock_info.get('dividend_rate')
-            if stock_dividend_rate is not None and stock_dividend_rate > 0:
-                dividend_yield = stock_dividend_rate
+            stock_dividend_rate = stock_info.get('dividend_yield', stock_info.get('dividend_rate'))
+            normalized_stock_dividend_yield = self._normalize_dividend_yield(stock_dividend_rate)
+            if normalized_stock_dividend_yield is not None and normalized_stock_dividend_yield > 0:
+                dividend_yield = normalized_stock_dividend_yield
                 logger.info(f"  * Fix 11 ✅ 股息收益率: {dividend_yield:.4f} ({dividend_yield*100:.2f}%) (來自已獲取數據)")
                 analysis_data['dividend_yield'] = dividend_yield
             else:
                 try:
-                    dividend_yield = self.fetcher.get_dividend_yield(ticker)
+                    dividend_yield = self._normalize_dividend_yield(self.fetcher.get_dividend_yield(ticker)) or 0.0
                     if dividend_yield > 0:
                         logger.info(f"  * 股息收益率: {dividend_yield:.4f} ({dividend_yield*100:.2f}%)")
                         analysis_data['dividend_yield'] = dividend_yield

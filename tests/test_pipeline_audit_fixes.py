@@ -300,6 +300,52 @@ def test_run_complete_analysis_handles_none_dividend_rate_without_crashing(monke
     system.fetcher.get_discrete_dividends.assert_called_once_with('GPRO')
 
 
+def test_normalize_dividend_yield_accepts_decimal_and_percent_units():
+    assert OptionsAnalysisSystem._normalize_dividend_yield(0.0042) == 0.0042
+    assert OptionsAnalysisSystem._normalize_dividend_yield(0.42) == 0.0042
+    assert OptionsAnalysisSystem._normalize_dividend_yield(42.0) is None
+
+
+def test_run_complete_analysis_normalizes_percent_style_stock_dividend_rate(monkeypatch):
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    system.fetcher = Mock()
+    system.fetcher.reset_runtime_caches = Mock()
+    system.fetcher.get_dividend_yield = Mock(return_value=0.0)
+    system.fetcher.get_discrete_dividends = Mock(return_value=None)
+    system.validator = Mock()
+    system.validator.validate_stock_data.return_value = True
+    prepared_payload = {
+        'analysis_date': '2026-07-06',
+        'expiration_date': '2026-07-31',
+        'days_to_expiration': 25,
+        'current_price': 556.0,
+        'implied_volatility': 20.0,
+        'stock_info': {'dividend_rate': 0.42},
+        'option_chain': {
+            'calls': [{'strike': 560.0}],
+            'puts': [{'strike': 560.0}],
+        },
+    }
+    system._prepare_analysis_data = Mock(return_value=prepared_payload)
+
+    class StopAfterDividend:
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError('stop_after_dividend')
+
+    monkeypatch.setattr(main_module, 'SupportResistanceCalculator', StopAfterDividend)
+
+    result = system.run_complete_analysis(
+        ticker='QQQ',
+        expiration='2026-07-31',
+    )
+
+    assert result['status'] == 'error'
+    assert result['message'] == 'stop_after_dividend'
+    assert prepared_payload['dividend_yield'] == 0.0042
+    system.fetcher.get_dividend_yield.assert_not_called()
+    system.fetcher.get_discrete_dividends.assert_called_once_with('QQQ')
+
+
 def test_intraday_phase8_availability_differentiates_vwap_and_orb_thresholds():
     system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
     intraday_df = pd.DataFrame(
