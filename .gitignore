@@ -154,3 +154,16 @@ tmp_*_checks.txt
 # Version generated analysis artifacts in output/.
 !output/
 !output/**
+
+# Keep project specifications, documentation, and test notes in version control.
+!docs/**/*.md
+!docs/**/*.txt
+!.kiro/**/*.md
+!.kiro/**/*.json
+!tests/**/*.md
+!web_layer/**/*.md
+
+# Project analysis notes kept at repository root.
+!IBKR配置說明.md
+!META_PIPELINE_AUDIT_2026-04-05.md
+!OPTION_TRADING_SYSTEM_FULL_ANALYSIS_2026-03-14.md

@@ -1,0 +1,134 @@
+# Implementation Plan
+
+- [x] 1. Write bug condition exploration test
+  - **Property 1: Bug Condition** - Memory-Efficient Processing for Large Option Chains
+  - **CRITICAL**: This test MUST FAIL on unfixed code - failure confirms the bug exists
+  - **DO NOT attempt to fix the test or the code when it fails**
+  - **NOTE**: This test encodes the expected behavior - it will validate the fix when it passes after implementation
+  - **GOAL**: Surface counterexamples that demonstrate the bug exists
+  - **Scoped PBT Approach**: Scope the property to concrete failing cases (VZ with expiry 2026/06/18, or synthetic chains with 200+ strikes or 30+ expirations)
+  - Test that for stocks with large option chains (>100 strikes OR >20 expirations):
+    - System completes analysis within 5 minutes (300 seconds)
+    - RAM usage remains below 80% of available memory
+    - Progress updates occur at least every 30 seconds
+    - Analysis completes successfully without freezing
+  - Run test on UNFIXED code with VZ (expiry 2026/06/18) or synthetic large option chain
+  - **EXPECTED OUTCOME**: Test FAILS (system freezes, exceeds time limit, or maxes out RAM)
+  - Document counterexamples found:
+    - Actual execution time (expected: >15 minutes)
+    - Peak memory usage (expected: >80% or maxed out)
+    - Time without progress updates (expected: >15 minutes)
+    - Specific failure mode (freeze, crash, or timeout)
+  - Mark task complete when test is written, run, and failure is documented
+  - _Requirements: 2.1, 2.2, 2.3_
+
+- [x] 2. Write preservation property tests (BEFORE implementing fix)
+  - **Property 2: Preservation** - Small Option Chain Performance
+  - **IMPORTANT**: Follow observation-first methodology
+  - Observe behavior on UNFIXED code for stocks with small option chains (<100 strikes AND <20 expirations)
+  - Record observed behaviors:
+    - Execution time (expected: 2-3 minutes)
+    - Report content and format
+    - All 32 module calculation results
+    - Memory usage patterns
+  - Write property-based tests capturing observed behavior patterns:
+    - For all stocks with <100 strikes AND <20 expirations:
+      - Analysis completes within 3 minutes
+      - All 32 modules execute successfully
+      - Report format matches expected structure
+      - Results are deterministic for same input
+  - Property-based testing generates many test cases for stronger guarantees
+  - Run tests on UNFIXED code with various small option chains
+  - **EXPECTED OUTCOME**: Tests PASS (confirms baseline behavior to preserve)
+  - Mark task complete when tests are written, run, and passing on unfixed code
+  - _Requirements: 3.1, 3.2, 3.3, 3.4_
+
+- [x] 3. Fix for system freeze with high RAM usage on large option chains
+
+  - [x] 3.1 Implement strike filtering in Module 22 (Optimal Strike Analysis)
+    - Modify `calculation_layer/module22_optimal_strike.py`
+    - Add parameter `max_strikes_to_analyze` with default value 40
+    - Filter strikes to ATM ± 30% or ± 20 strikes (whichever is smaller) before processing
+    - Explicitly delete intermediate DataFrames after processing each strike
+    - Use `gc.collect()` after processing large data structures
+    - Implement batch processing with configurable batch size (default 20 strikes)
+    - _Bug_Condition: isBugCondition(input) where num_strikes > 100 OR num_expirations > 20_
+    - _Expected_Behavior: System completes within 5 minutes, RAM < 80%, progress updates every 30s_
+    - _Preservation: Small option chains (<100 strikes, <20 expirations) produce identical results_
+    - _Requirements: 2.1, 2.2, 2.3, 3.1, 3.2_
+
+  - [x] 3.2 Implement expiration limiting in Module 27 (Multi-Expiry Comparison)
+    - Modify `calculation_layer/module27_multi_expiry_comparison.py`
+    - Add parameter `max_expirations` with default value 10
+    - Sort expirations by date and select only the nearest ones
+    - Delete expiration data after processing each expiration
+    - Clear `expiration_details` list after aggregating results
+    - Use `gc.collect()` after processing each expiration
+    - Modify data fetcher to support fetching specific expirations only (lazy loading)
+    - _Bug_Condition: isBugCondition(input) where num_expirations > 20_
+    - _Expected_Behavior: System completes within 5 minutes, RAM < 80%, progress updates every 30s_
+    - _Preservation: Small option chains produce identical results_
+    - _Requirements: 2.1, 2.2, 2.3, 3.1, 3.2_
+
+  - [x] 3.3 Implement streaming report generation in Report Generator
+    - Modify `output_layer/report_generator.py`
+    - Refactor `_write_text_report` to write report sections incrementally
+    - Open file in append mode and write each module section immediately after formatting
+    - Avoid accumulating large strings in memory
+    - Modify `_format_module22_optimal_strike` to include only top 10 strikes
+    - Summarize remaining strikes with aggregate statistics
+    - Use generators instead of list comprehensions for large data sets
+    - Use `io.StringIO` for building large strings incrementally
+    - _Bug_Condition: isBugCondition(input) where system freezes during report generation_
+    - _Expected_Behavior: Report generation completes without freezing, RAM < 80%_
+    - _Preservation: Report format and content remain identical for small option chains_
+    - _Requirements: 2.1, 2.2, 2.3, 3.3_
+
+  - [x] 3.4 Implement smart filtering and memory optimization in Data Fetcher
+    - Modify `data_layer/data_fetcher.py`
+    - Add parameter `strike_range_pct` to `get_option_chain` (default 30%)
+    - Filter option chain data at fetch time to only include strikes within ATM ± strike_range_pct
+    - Convert float64 to float32 where precision allows
+    - Use categorical data types for repeated string values
+    - Add progress log statements after every 50 strikes processed
+    - Log memory usage periodically
+    - Delete temporary DataFrames and call `gc.collect()` after major processing steps
+    - Implement pagination for very large option chains (fetch in batches of 100 strikes)
+    - _Bug_Condition: isBugCondition(input) where option chain is large_
+    - _Expected_Behavior: Data fetching completes efficiently with regular progress updates_
+    - _Preservation: Small option chains fetch identical data_
+    - _Requirements: 2.1, 2.2, 2.3, 3.1, 3.4_
+
+  - [x] 3.5 Verify bug condition exploration test now passes
+    - **Property 1: Expected Behavior** - Memory-Efficient Processing for Large Option Chains
+    - **IMPORTANT**: Re-run the SAME test from task 1 - do NOT write a new test
+    - The test from task 1 encodes the expected behavior
+    - When this test passes, it confirms the expected behavior is satisfied
+    - Run bug condition exploration test from step 1 with VZ (expiry 2026/06/18) or synthetic large option chain
+    - **EXPECTED OUTCOME**: Test PASSES (confirms bug is fixed)
+    - Verify:
+      - Execution time < 5 minutes
+      - Peak RAM usage < 80%
+      - Progress updates occur regularly (at least every 30 seconds)
+      - Analysis completes successfully
+    - _Requirements: 2.1, 2.2, 2.3_
+
+  - [x] 3.6 Verify preservation tests still pass
+    - **Property 2: Preservation** - Small Option Chain Performance
+    - **IMPORTANT**: Re-run the SAME tests from task 2 - do NOT write new tests
+    - Run preservation property tests from step 2 with various small option chains
+    - **EXPECTED OUTCOME**: Tests PASS (confirms no regressions)
+    - Verify:
+      - Execution time remains within 2-3 minutes for small chains
+      - All 32 modules produce identical results
+      - Report content and format are unchanged
+      - No performance degradation
+    - Confirm all tests still pass after fix (no regressions)
+    - _Requirements: 3.1, 3.2, 3.3, 3.4_
+
+- [x] 4. Checkpoint - Ensure all tests pass
+  - Run all bug condition tests and verify they pass
+  - Run all preservation tests and verify they pass
+  - Verify memory usage stays within bounds across multiple sequential analyses
+  - Verify no memory leaks between runs
+  - Ask the user if questions arise
