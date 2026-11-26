@@ -1,5 +1,0 @@
-{
-  "url": "https://raw.githubusercontent.com/psf/requests/v2.32.5/src/requests/utils.py",
-  "status": 200,
-  "excerpt": "DEFAULT_ACCEPT_ENCODING = \", \".join(\n    re.split(r\",\\s*\", make_headers(accept_encoding=True)[\"accept-encoding\"])\n)\n\n\nif sys.platform == \"win32\":\n    # provide a proxy_bypass version on Windows without DNS look"
-}

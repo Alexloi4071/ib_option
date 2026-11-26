@@ -1,5 +1,0 @@
-URL: https://docs.tradier.com/reference/brokerage-api-markets-get-quotes
-STATUS: 200
-CONTENT_TYPE: text/html; charset=utf-8
-
-Page not found 404 Lost in Space Uh-oh, this page is lost in the cosmos! Let’s guide you back to safety Back to homepage Houston, how do I get back home?
