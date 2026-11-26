@@ -1,0 +1,1376 @@
+﻿======================================================================
+期權合約深度分析報告 - VZ
+分析日期: 2026-04-28
+======================================================================
+
+======================================================================
+決策摘要
+======================================================================
+
+方向判斷: 偏多
+  信心度: 中
+  依據: Based on consolidated signals from 技術方向分析
+
+IV 環境: 正常 IV
+  說明: IV is in a fair range; strategy should follow direction
+
+數據品質: 可用
+  說明: Core execution data is healthy; fallback usage is limited to ancillary context inputs
+
+建議策略: Observe / Wait
+  原因: IV Rank/Percentile unavailable; IV/HV ratio 0.88 is near fair value; Conditions are not strong enough for a high-quality trade setup; IV Rank/Percentile unavailable; decision falls back to IV/HV ratio; Directional setup exists but is blocked: Module 24 confidence is Medium, not High
+
+分析治理:
+  數學驗證模組: Module 15 pricing, Module 16 Greeks, Module 17 implied volatility, Module 19 put-call parity
+  啟發式模組: Module 22 optimal strike ranking, Strategy recommendation layer
+  摘要: Core option math is formula-based. Strike ranking and final strategy selection remain heuristic. US guardrail: treat equity options as american by default; historical IV mode=unavailable.
+  Module 22 execution mode: live_ready
+  備註: Module 22 uses proxy probability and expected-return ranking inputs.
+  備註: Final trade selection still requires live option pricing and execution checks.
+
+交易建議: 暫不交易
+  Module 22 mode: live_ready
+  Session: primary
+  原因: Direction remains Call with Medium confidence; Wait for breakout confirmation (inside_orb): above $48.18 => Long Call; below $46.77 => Long Put
+
+Final Trade Plan:
+  Action: WAIT
+  Strategy: Observe / Wait
+  Expiration: 2026-06-18
+  Wait for Long Call above: $48.18
+  Wait for Long Put below: $46.77
+
+摘要一致性檢查:
+  狀態: PASS
+  通過: Summary strategy matches final strategy_recommendations output
+  通過: No fake IV Rank default was injected when IV Rank was missing
+  通過: Observe/wait strategy is not marked as immediate trade
+  通過: Observe/wait strategy correctly omits a recommended strike
+  通過: Observe/wait summary exposes unified wait triggers
+  通過: Summary explicitly states the directional blocker
+
+----------------------------------------------------------------------
+快速參考:
+  當前股價: $47.33
+  當前 IV: 22.01%
+  68% 區間: $43.34 - $51.32
+  到期日: T=37 | C=51 | basis=trading_days
+
+US Option Convention:
+  Underlying type: equity
+  Option style: american
+  Early exercise relevant: Yes
+  Dividend readiness: ready
+  Ex-dividend readiness: ready
+  Ex-dividend date: 2026-04-10 (-18 days)
+  Historical IV mode: unavailable (supports IV Rank: No)
+  Note: 歷史 IV 數據不足
+
+
+======================================================================
+原始市場數據
+======================================================================
+當前股價: $47.33
+隱含波動率: 22.01%
+EPS: $4.10
+派息: $2.77
+無風險利率: 4.31%
+VIX: 18.72
+IV Rank: N/A (歷史 IV 數據不足)
+IV Percentile: N/A
+
+======================================================================
+數據源狀態
+======================================================================
+IBKR 啟用: 是
+IBKR 連接: 是
+
+降級數據源使用情況:
+  stock_info: Finnhub
+  risk_free_rate: FRED
+  historical_data: IBKR
+  vix: Yahoo Finance
+  earnings_calendar: Finnhub
+  dividend_calendar: yfinance
+  dividend_yield: Finviz
+  discrete_dividends: IBKR
+  option_greeks: IBKR
+  candles_D: IBKR
+  candles_15: IBKR
+  option_expirations: IBKR
+
+API 故障記錄:
+  Finnhub: 4 次故障
+
+======================================================================
+與上次報告比較
+======================================================================
+Price changed: -1.11% (now $47.33)
+
+價格變化: $47.86 -> $47.33 (-1.11%)
+IV Rank 變化: N/A -> N/A (差值 N/A)
+
+
+======================================================================
+計算結果詳解
+======================================================================
+
+
+=== 模組 1：IV 價格區間預測 ===
+股票: VZ
+當前價格: $47.33
+隱含波動率: 22.0%
+到期日: T=37 | C=51 | basis=trading_days
+
+區間預估:
+  信心度 | Z 值 | 波動幅度 | 支持位 | 阻力位 | 波動%
+  -------|------|----------|--------|--------|------
+    68% | 1.00 | ±$  3.99 | $  43.34 | $  51.32 | ± 8.4%
+    80% | 1.28 | ±$  5.11 | $  42.22 | $  52.44 | ±10.8%
+    90% | 1.65 | ±$  6.57 | $  40.76 | $  53.90 | ±13.9%
+    95% | 1.96 | ±$  7.82 | $  39.51 | $  55.15 | ±16.5%
+    99% | 2.58 | ±$ 10.30 | $  37.03 | $  57.63 | ±21.8%
+
+重點解讀:
+  - 68% 機率股價在 $43.34 至 $51.32 之間。
+  - 90% 機率股價在 $40.76 至 $53.90 之間。
+  - 99% 機率股價在 $37.03 至 $57.63 之間。
+
+
+
+module1_support_resistance:
+  stock_price: 47.33
+  implied_volatility: 22.01
+  days_to_expiration: 37
+  z_score: 1.645
+  confidence_level: 90% (1.645 σ)
+  price_move: 6.57
+  support_level: 40.76
+  resistance_level: 53.9
+  volatility_percentage: 13.87
+  calculation_date: 2026-04-28
+  trading_days_to_expiration: 37
+  calendar_days_to_expiration: 51
+  day_count_basis: trading_days
+
+======================================================================
+模塊2: 公允價值計算
+======================================================================
+市場價格:        $     47.33
+理論公允價值:    $     44.77
+----------------------------------------------------------------------
+價格差異:        $     -2.56  (  -5.41%)
+
+📊 估值評估: 略微高估
+
+💡 分析: 股價與公允價值基本相符,處於合理範圍
+======================================================================
+
+=== 模組 3：定價偏離分析 ===
+重要說明:
+  這是定價偏離分析，比較市場價與理論價的差異。
+  不代表真正的套利機會，實際套利通常會很快被市場修正。
+
+價格比較:
+  市場價格: $0.67
+  理論價格: $0.72
+  理論偏離: $-0.05 (-6.60%)
+
+波動率 (IV) 來源:
+  計算使用的 IV: 22.01%
+  IV 來源: ATM IV (Module 17)
+    (從 ATM 期權市場價格反推的隱含波動率)
+
+理論價計算來源:
+  Module 15 (Black-Scholes with ATM IV (Module 17))
+  說明: 使用 ATM IV (Module 17) 計算期權理論價 + 動量過濾器
+
+套利結論:
+  結論: 可能有套利空間，期權低估
+  市場價 $0.67 顯著低於理論價 $0.72
+  價差 -6.60%，存在買入套利空間
+
+套利策略建議:
+  期權低估策略:
+  1. 買入 Call (Long Call)
+     - 以低於理論價買入，等待價值回歸
+     - 風險: 最大虧損為權利金
+  2. Bull Call Spread
+     - 買入較低行使價 Call，賣出較高行使價 Call
+     - 降低成本，但同時限制最大利潤
+  3. 合成多頭對比正股
+     - 如果合成多頭價格低於正股，可評估套利空間
+
+  風險提示:
+  - 套利機會可能因市場變化快速消失
+  - 需考慮買賣價差、佣金等交易成本
+  - 理論價基於模型假設，實際仍可能有偏差
+
+解讀說明:
+  - 理論價使用 Black-Scholes 模型計算
+  - 正價差: 市場價 > 理論價（期權可能高估）
+  - 負價差: 市場價 < 理論價（期權可能低估）
+  - 價差 < 2%: 市場定價合理，無明顯套利空間
+  - 價差 2-5%: 輕微偏離，需考慮交易成本
+  - 價差 > 5%: 顯著偏離，可能存在套利機會
+
+======================================================================
+模塊4: PE估值分析
+======================================================================
+每股收益 (EPS):      $      4.10
+PE倍數:                    9.57倍
+合理股價估計:        $     39.24
+當前股價:            $     47.33
+----------------------------------------------------------------------
+估值差異:            $     -8.09  ( -17.10%)
+
+📊 估值等級: 高估 (<-10%)
+
+💡 分析: PE倍數處於熊市水平(8.5倍)
+======================================================================
+
+======================================================================
+模塊5: 利率與PE關係分析
+======================================================================
+長期債券收益率:            4.31%
+基於利率的合理PE:         23.20倍
+當前股票PE:                9.57倍
+----------------------------------------------------------------------
+PE與基準差異:            -13.63倍
+
+📊 估值狀態: 低於利率基準 (<-2倍); 低於Telecommunication行業範圍 (<15倍，當前9.6倍)
+⚠️  利率影響: 利率正常，PE處於合理水平
+
+💡 計算方法: 合理PE = 100 / 長期債息
+   本例: 100 / 4.31% = 23.20倍
+
+📌 核心原理:
+   • 利率上升 → PE應下降 (投資風險增加)
+   • 利率下降 → PE應上升 (無風險利率下降)
+======================================================================
+
+======================================================================
+模塊6: 投資組合對沖策略
+======================================================================
+正股數量:                  1000股
+股價:                $     47.33
+投資組合價值:        $  47330.00
+期權乘數:                   100
+
+📊 基本對沖方案:
+----------------------------------------------------------------------
+所需合約數:                  10張
+覆蓋率:                  100.00%
+----------------------------------------------------------------------
+
+✅ 對沖覆蓋率高,風險保護充足
+
+💡 計算說明:
+   對沖份數 = 正股數量 / 期權乘數
+   10 = 1000 / 100
+======================================================================
+
+=== 模組 7：Long Call 策略損益分析 ===
+行使價: $48.00
+權利金: $1.41
+盈虧平衡點: $49.41
+
+場景資料:
+  場景 | 到期股價 | 行使價 | 權利金 | 損益 | 收益率
+  ----|----------|--------|--------|------|-------
+  下跌10%    | $  42.60 | $  48.00 | $   1.41 | $ -1.41 | -100.0%
+  維持不變     | $  47.33 | $  48.00 | $   1.41 | $ -1.41 | -100.0%
+  上漲10%    | $  52.06 | $  48.00 | $   1.41 | +$  2.65 | + 187.9%
+  上漲20%    | $  56.80 | $  48.00 | $   1.41 | +$  7.39 | + 524.1%
+
+多合約損益:
+  合約數量: 1
+  總成本: $141.00
+  總損益: $-141.00
+  總收益率: -100.0%
+
+當前持倉:
+  未實現損益: $+0.00
+  收益率: +0.0%
+
+場景說明:
+  - 場景 1: 下跌10%
+  - 場景 2: 維持不變
+  - 場景 3: 上漲10%
+  - 場景 4: 上漲20%
+
+
+=== 模組 8：Long Put 策略損益分析 ===
+行使價: $48.00
+權利金: $1.83
+盈虧平衡點: $46.17
+
+場景資料:
+  場景 | 到期股價 | 行使價 | 權利金 | 損益 | 收益率
+  ----|----------|--------|--------|------|-------
+  下跌20%    | $  37.86 | $  48.00 | $   1.83 | +$  8.31 | + 454.1%
+  下跌10%    | $  42.60 | $  48.00 | $   1.83 | +$  3.57 | + 195.1%
+  維持不變     | $  47.33 | $  48.00 | $   1.83 | $ -1.16 |  -63.4%
+  上漲10%    | $  52.06 | $  48.00 | $   1.83 | $ -1.83 | -100.0%
+
+多合約損益:
+  合約數量: 1
+  總成本: $183.00
+  總損益: $-116.00
+  總收益率: -63.4%
+
+當前持倉:
+  未實現損益: $+0.00
+  收益率: +0.0%
+
+場景說明:
+  - 場景 1: 下跌20%
+  - 場景 2: 下跌10%
+  - 場景 3: 維持不變
+  - 場景 4: 上漲10%
+
+
+=== 模組 9：Short Call 策略損益分析 ===
+行使價: $50.00
+權利金: $0.67
+盈虧平衡點: $50.67
+
+場景資料:
+  場景 | 到期股價 | 行使價 | 權利金 | 損益 | 收益率
+  ----|----------|--------|--------|------|-------
+  維持不變     | $  47.33 | $  50.00 | $   0.67 | +$  0.67 | + 100.0%
+  上漲5%     | $  49.70 | $  50.00 | $   0.67 | +$  0.67 | + 100.0%
+  上漲10%    | $  52.06 | $  50.00 | $   0.67 | $ -1.39 | -207.5%
+  上漲20%    | $  56.80 | $  50.00 | $   0.67 | $ -6.13 | -914.9%
+
+多合約損益:
+  合約數量: 1
+  總成本: $0.00
+  總損益: $+67.00
+  總收益率: +100.0%
+
+當前持倉:
+  未實現損益: $+0.00
+  收益率: +0.0%
+
+場景說明:
+  - 場景 1: 維持不變
+  - 場景 2: 上漲5%
+  - 場景 3: 上漲10%
+  - 場景 4: 上漲20%
+
+
+=== 模組 10：Short Put 策略損益分析 ===
+行使價: $50.00
+權利金: $3.25
+盈虧平衡點: $46.75
+
+場景資料:
+  場景 | 到期股價 | 行使價 | 權利金 | 損益 | 收益率
+  ----|----------|--------|--------|------|-------
+  下跌20%    | $  37.86 | $  50.00 | $   3.25 | $ -8.89 | -273.5%
+  下跌10%    | $  42.60 | $  50.00 | $   3.25 | $ -4.15 | -127.7%
+  下跌5%     | $  44.96 | $  50.00 | $   3.25 | $ -1.79 |  -55.1%
+  維持不變     | $  47.33 | $  50.00 | $   3.25 | +$  0.58 | +  17.9%
+
+多合約損益:
+  合約數量: 1
+  總成本: $0.00
+  總損益: $+58.00
+  總收益率: +17.9%
+
+當前持倉:
+  未實現損益: $+0.00
+  收益率: +0.0%
+
+場景說明:
+  - 場景 1: 下跌20%
+  - 場景 2: 下跌10%
+  - 場景 3: 下跌5%
+  - 場景 4: 維持不變
+
+
+======================================================================
+模塊11: 合成股票期權組合
+======================================================================
+行使價:              $     50.00
+
+📊 期權組合成本:
+----------------------------------------------------------------------
+Call期權金:          $      0.67
+Put期權金:           $      3.25
+合成價格:            $     47.33
+
+當前股價:            $     47.33
+----------------------------------------------------------------------
+價格偏差:            $      0.00
+
+✅ 沒有明顯套利機會
+
+💡 說明:
+   合成股票價格與實際股價基本一致,
+   市場定價相對合理
+
+📌 Put-Call Parity 公式:
+   Long Call + Short Put = Long Stock
+   $0.67 - $3.25 + $50.00 = $47.33
+======================================================================
+
+module11_synthetic:
+  strike_price: 50.0
+  call_premium: 0.67
+  put_premium: 3.25
+  synthetic_price: 47.33
+  current_stock_price: 47.33
+  difference: 0.0
+  arbitrage_opportunity: False
+  strategy: 美式期權不適用嚴格 C-P 等式；請使用 parity bounds 判讀
+  calculation_date: 2026-04-28
+  pv_strike: 49.68
+  pv_dividend: 0.41
+  expected_dividend: 0.41
+  triggered_by_parity: True
+  parity_deviation: None
+  raw_synthetic_price: 46.7
+  raw_difference: 0.63
+  arbitrage_strategy: {}
+
+======================================================================
+模塊12: 期權策略年化收益率
+======================================================================
+初始收取期權金:      $      0.67
+行使價:              $     50.00
+當前股價:            $     47.33
+到期天數:                    37天
+
+📊 收益率分析:
+----------------------------------------------------------------------
+????:            T=37 | C=37 | basis=unknown
+
+🎯 風險分析:
+----------------------------------------------------------------------
+保本股價 (下限):     $     46.66
+最大利潤:            $      3.34
+最大損失:            $     46.66
+
+⚠️  年化收益率一般,需評估風險
+
+💡 計算說明:
+   期權金 ($0.67) / 股價 ($47.33) * (365/37) = 13.96%
+======================================================================
+
+=== 模組 13：倉位分析（含所有權結構） ===
+期權倉位數據:
+  Call 期權:
+    成交量: 681
+    未平倉量: 26,529
+  Put 期權:
+    成交量: 數據不可用
+    未平倉量: 11,561
+  Put/Call 比率: 0.4358
+    看漲傾向（Call > Put）
+
+總計:
+  總成交量: 681
+  總未平倉量: 38,090
+  成交量/未平倉比: 0.02
+
+所有權結構 (Finviz):
+  內部人持股: 0.06%
+  內部人持股低（<5%）
+  機構持股: 68.33%
+  ✓ 機構持股正常（40-70%）
+  做空比例: 2.13%
+  ✓ 做空比例低（<5%）
+
+成交量分析:
+  股票成交量/平均量: 1.21x
+  ✓ 股票成交量正常
+  期權成交量/未平倉量: 0.02x
+  ✓ 期權成交活躍度正常
+
+
+數據來源: Finviz (所有權結構數據)
+
+
+=== 模組 14：監察崗位（含 RSI/Beta） ===
+監察指標:
+  Delta: 0.4492
+  隱含波動率: 28.65%
+  ATR: $1.16
+  買賣價差: $0.05
+
+ATR 止損建議:
+  ATR: $1.16 (2.45% 股價)
+  波動性: 中等波動
+  1 倍 ATR 止損: $1.16
+  1.5 倍 ATR 止損: $1.74
+  2 倍 ATR 止損: $2.32
+  建議止損距離: $1.74-$2.32 (1.5-2倍ATR)
+  倉位建議: 正常倉位，注意風險管理
+
+風險等級: 低風險
+
+數據來源: Finviz (RSI/Beta 數據)
+
+快速參考:
+  RSI > 70: 超買區域 | RSI < 30: 超賣區域
+  Beta > 1: 高波動 | Beta < 1: 低波動
+  止損建議: 使用 1.5-2 倍 ATR 設置止損點
+
+=== 模組 15：Black-Scholes 期權定價 ===
+參數設置:
+  股價: $47.33
+  行使價: $50.00
+  無風險利率: 4.31%
+  到期時間: 54 天 (0.1468 年)
+  波動率: 22.01%
+
+Call:
+  理論價格: $0.61
+
+Put:
+  理論價格: $3.36
+
+說明: Black-Scholes 模型計算的是理論價格。
+
+=== 模組 16：Greeks 風險指標 ===
+Call Greeks:
+  Delta:    0.2617  (股價變動敏感度)
+  Gamma:  0.081650  (Delta 變化率)
+  Theta:   -0.0167  ($/天，時間衰減)
+  Vega:     0.0632  (波動率敏感度)
+  Rho:      0.0198  (利率敏感度)
+
+  Delta 解讀:
+    方向: 弱看漲 - 價外
+    約 26% 概率到期價內
+    股價每變動 $1，期權價格變動約 $0.26
+
+  Theta 解讀:
+    每日衰減: $0.0167/天
+    每週衰減: $0.0836/週
+    低衰減
+    建議: 時間價值損失較小
+
+  Vega 解讀:
+    IV 每變動 1%，期權價格變動約 $0.0632
+    IV +5%: +$0.32 | IV -5%: $-0.32
+    低波動率敏感
+
+  Gamma 警告: ⚠️ 高
+    股價每變動 $1，Delta 變化約 0.0817
+│     股價 +$5: Delta → 0.6700
+│     股價 -$5: Delta → -0.1465
+    Delta 可能快速變化，期權價格波動加劇
+    建議: 需頻繁調整對沖，或考慮減少倉位
+
+Put Greeks:
+  Delta:   -0.7311
+  Gamma:  0.081019
+  Theta:   -0.0190  ($/天)
+  Vega:     0.0584
+  Rho:     -0.0536
+
+  Delta 解讀:
+    方向: 強看跌 - 深度價內
+    約 73% 概率到期價內
+    股價每變動 $1，期權價格變動約 $0.73
+
+  Theta 解讀:
+    每日衰減: $0.0190/天
+    每週衰減: $0.0950/週
+    低衰減
+
+  Gamma 警告: ⚠️ 高
+    股價每變動 $1，Delta 變化約 0.0810
+│     股價 +$5: Delta → -0.3260
+│     股價 -$5: Delta → -1.1362
+    建議: 需頻繁調整對沖，或考慮減少倉位
+
+整體風險評估:
+  風險等級: 中等風險
+
+  主要風險:
+    - Call Gamma 高，Delta 可能快速變化
+    - Put Gamma 高，Delta 可能快速變化
+
+  建議:
+    - 定期檢查倉位和對沖比率
+    - 關注 IV 和時間衰減
+
+Greeks 快速參考:
+  Delta: 股價每變動 $1，期權價格的變化幅度
+  Gamma: Delta 的變化速度
+  Theta: 每天時間衰減的價值 ($/天)
+  Vega: 波動率每變動 1%，期權價格的變化幅度
+  Rho: 利率每變動 1%，期權價格的變化幅度
+
+=== 模組 17：隱含波動率計算 ===
+Call IV:
+  隱含波動率: 22.01%
+  收斂狀態: 成功
+  迭代次數: 0
+  市場價格: $0.67
+
+Put IV:
+  隱含波動率: 22.01%
+  收斂狀態: 成功
+  迭代次數: 0
+  市場價格: $3.25
+
+Call/Put IV 比較:
+  Call IV: 22.01% vs Put IV: 22.01% (差異: 0.0%)
+
+策略建議:
+  可根據方向性判斷選擇策略
+  原因: 當前 IV (22.0%) 處於中性區間
+
+說明: 隱含波動率是從市場價格反推而來，用於判斷市場對未來波動的預期。
+
+=== 模組 18：歷史波動率分析 ===
+歷史波動率 (HV):
+  10 天窗口:  28.35%
+  20 天窗口:  26.16%
+  30 天窗口:  24.97%
+
+IV/HV 比率分析:
+  比率: 0.88
+  評估: IV near historical volatility
+  建議: Volatility is near neutral; strategy choice should depend on direction and structure.
+
+IV Rank 數據不可用:
+  原因: 歷史 IV 數據不足
+  建議: 請確保有至少 200 天的歷史 IV 數據
+
+解讀:
+  IV Rank < 30%: IV 偏低，可考慮買入期權。
+  IV Rank > 70%: IV 偏高，可考慮賣出期權。
+  IV/HV > 1.2: IV 偏高；IV/HV < 0.8: IV 偏低。
+Realized volatility estimators (10d):
+  Input: ohlc, primary=close_to_close
+  Close-to-close: 28.35%
+  Parkinson: 24.98%
+  Garman-Klass: 25.86%
+  Rogers-Satchell: 26.59%
+  Yang-Zhang: 32.47%
+
+Realized volatility estimators (20d):
+  Input: ohlc, primary=close_to_close
+  Close-to-close: 26.16%
+  Parkinson: 22.18%
+  Garman-Klass: 22.70%
+  Rogers-Satchell: 23.37%
+  Yang-Zhang: 28.58%
+
+Realized volatility estimators (30d):
+  Input: ohlc, primary=close_to_close
+  Close-to-close: 24.97%
+  Parkinson: 21.33%
+  Garman-Klass: 22.05%
+  Rogers-Satchell: 22.64%
+  Yang-Zhang: 26.44%
+
+
+=== 模組 19：Put-Call Parity 驗證 ===
+市場價格驗證:
+  偏離: $0.0000
+  套利機會: 不存在
+
+理論價格驗證:
+  偏離: $0.0000
+  套利機會: 不存在
+
+Put-Call Parity 公式:
+  C - P = S - K×e^(-r×T)
+  偏離過大表示可能存在套利機會。
+
+=== 模組 20：基本面健康檢查 ===
+健康評分:
+  分數: 75/100
+  等級: B - 良好
+  使用指標: 5/5
+
+基本面指標:
+  - PEG 比率: 1.41 (合理)
+  - ROE: 17.00% (良好)
+  - 淨利潤率: 12.46% (良好)
+  - 負債/股本比: 1.90 (一般)
+  - 機構持股比例: 68.33% (高認可)
+
+主要優勢:
+  - 估值合理（PEG 1.41）
+  - ROE 良好（17.0%）
+  - 利潤率良好（12.5%）
+  - 機構高度認可（68.3% > 60%）
+
+數據來源: Finviz
+
+等級解讀:
+  - A（80-100）: 優秀，基本面非常健康
+  - B（60-79）: 良好，基本面健康
+  - C（40-59）: 中等，基本面一般
+  - D（<40）: 需警惕，基本面存在問題
+
+=== 模組 21：動量過濾器 ===
+動量得分: 0.4942
+進度條: [#########...........] 49.4%
+動量等級: 中性
+信心度: 中
+策略提示: 可審慎操作
+
+動量組成:
+  - 價格動量（50%）: 0.5749
+    1 個月變化: -5.90%
+    3 個月變化: +20.10%
+  - 成交量動量（30%）: 0.3557
+    成交量趨勢: -14.43
+  - 相對強度（20%）: 0.5000
+
+系統建議: 中等動量 - 謹慎做空
+
+閾值解讀:
+  - > 0.7: 強勢，避免逆勢放空
+  - 0.4 - 0.7: 中性，審慎操作
+  - < 0.4: 轉弱，可考慮偏空策略
+
+注意: 建議與 Module 3 套利水位一併解讀。
+
+=== 模組 22：Optimal Strike Ranking ===
+Execution mode: live_ready
+Session: primary
+數據完整度: 93.5%
+Confidence: High
+Coverage summary: bid/ask=94.1%, mark=100.0%, market=100.0%, ATM priced=12, ATM executable=12
+
+Long Call（看漲買入）:
+  分析範圍: $37.00 - $57.50（實際選取 17 個）
+  分析行使價數量: 10
+  首選: $48.00（評分 90.7/100）
+  Component scores: liquidity=88.7, greeks=75.6, iv=45.3, risk/reward=43.8
+  Greeks: Δ=0.4492, Γ=0.0919, Θ=-0.0320, Vega=0.0596
+  Liquidity: volume=256, OI=4017, spread=3.57%
+  Structure fit: moneyness=otm, delta_band=workable_band, expected_move=within_expected_move, skew=near_atm_fair
+  Ranking penalties: assignment=0.0, event=0.0
+  Reason: 🔥 [smart_money] Large premium flow、流動性優秀、Delta band 可接受
+  Runner-up: $47.00 (77.7/100)
+
+Long Put（看跌買入）:
+  分析範圍: $37.00 - $57.50（實際選取 17 個）
+  分析行使價數量: 11
+  首選: $48.00（評分 75.4/100）
+  Component scores: liquidity=75.2, greeks=75.5, iv=45.4, risk/reward=62.2
+  Greeks: Δ=0.5515, Γ=0.0962, Θ=-0.0327, Vega=0.0595
+  Liquidity: volume=37, OI=2347, spread=3.29%
+  Structure fit: moneyness=itm, delta_band=ideal_band, expected_move=within_expected_move, skew=near_atm_fair
+  Ranking penalties: assignment=0.0, event=0.0
+  Reason: 流動性良好、Delta band fit 佳、打和價在預期波幅內
+  Runner-up: $47.00 (70.7/100)
+
+Short Call（看漲賣出）:
+  分析範圍: $37.00 - $57.50（實際選取 17 個）
+  分析行使價數量: 10
+  首選: $50.00（評分 78.2/100）
+  Component scores: liquidity=82.9, greeks=53.6, iv=43.1, risk/reward=20.0
+  Greeks: Δ=0.2742, Γ=0.0801, Θ=-0.0263, Vega=0.0514
+  Liquidity: volume=681, OI=26529, spread=7.38%
+  Structure fit: moneyness=deep_otm, delta_band=ideal_band, expected_move=near_expected_move_boundary, skew=thin_premium_vs_atm
+  Ranking penalties: assignment=0.0, event=0.0
+  Reason: 🔥 [smart_money] Large premium flow、流動性優秀、Delta band fit 佳
+  Runner-up: $48.00 (60.5/100)
+
+Short Put（看跌賣出）:
+  分析範圍: $37.00 - $57.50（實際選取 17 個）
+  分析行使價數量: 5
+  首選: $44.00（評分 81.3/100）
+  Component scores: liquidity=69.4, greeks=70.9, iv=48.7, risk/reward=20.0
+  Greeks: Δ=0.2054, Γ=0.0649, Θ=-0.0248, Vega=0.0437
+  Liquidity: volume=1122, OI=1914, spread=10.46%
+  Structure fit: moneyness=deep_otm, delta_band=ideal_band, expected_move=near_expected_move_boundary, skew=mildly_rich_vs_atm
+  Ranking penalties: assignment=0.0, event=0.0
+  Reason: 🔥 [smart_money] Large premium flow、安全概率 79.5%、流動性良好
+  Runner-up: $45.00 (51.7/100)
+
+IV 環境分析（來自 Module 23）:
+  環境: 中性 IV
+  交易提示: {'action': 'Neutral', 'reason': '當前IV 22.0% 在正常範圍 14.0%-23.4%', 'strategies': ['Calendar Spread', 'Butterfly', '觀望'], 'confidence': 'Low'}
+
+Ranking stability:
+  Dominant factors: liquidity=2, greeks=2, iv=0, risk_reward=0
+  long_call: dominant=liquidity, gap=13.00, flags=none
+  long_put: dominant=greeks, gap=4.70, flags=none
+  short_call: dominant=liquidity, gap=17.67, flags=liquidity_dominant
+  short_put: dominant=greeks, gap=29.63, flags=none
+
+
++-- Module 23: Dynamic IV Threshold ----------------+
+|
+| IV Status Snapshot:
+|   Current IV: 22.01%
+|   High Threshold: 23.40%
+|   Low Threshold: 14.04%
+|
+| IV Range Visualization:
+| Low [-----------------#--] High
+| 14.0%         22.0%         23.4%
+|
+| State: NORMAL (IV fair)
+| Action: Neutral
+| Reason: 當前IV 22.0% 在正常範圍 14.0%-23.4%
+|
+| Threshold Method:
+|   Historical IV is insufficient; static fallback was used
+|   High Threshold: baseline IV x 1.25
+|   Low Threshold: baseline IV x 0.75
+|
+| Cross-check vs Module 18 IV Rank:
+|   Module 18 IV Rank: 0.00%
+|   Module 23 Status: NORMAL (IV fair)
+|   Consistency: 不一致
+|   Note: IV Rank 偏低但在動態閾值範圍內，建議參考 IV Rank 的買入信號
+|
+| Data Quality: insufficient
+| Historical Days: 0
+| Reliability: unreliable
+| Warning: 歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用
+|
+| Interpretation:
+|   HIGH: IV is elevated, so premium-selling structures are preferred
+|   NORMAL: IV is fair, so direction matters more than vol edge
+|   LOW: IV is depressed, so long premium structures are preferred
++--------------------------------------------------+
+
+=== 模組 24：技術方向分析 ===
+日線趨勢:
+  方向: 偏多
+  分數: 35.0 (-100 到 +100)
+  移動平均:
+    SMA20: $47.23 (價格在上方)
+    SMA50: $48.98 (價格在下方)
+    SMA99: $45.38 (價格在上方)
+    SMA200: $43.72 (價格在上方)
+  MACD: -0.6132
+  Signal: -0.7149
+  Histogram: 0.1018
+  RSI (14): 47.7
+  ADX: 47.7 (趨勢已確認)
+  訊號:
+    - RSI 47.7 偏弱
+    - MACD 金叉，動量向上
+    - 價格在 SMA 200 之上（長期上升趨勢）
+    - 價格在 SMA 50 之下（中期下降）
+    - 價格在 SMA 99 之上（中長期上升）
+
+日內進場:
+  訊號: Enter
+  RSI (9): 55.3
+  Stochastic: K=60.3, D=43.2
+    - RSI 55.3 中性區間
+    - MACD 金叉
+    - MACD 金叉，可以入場
+
+最終方向:
+  綜合方向: Call
+  信心度: 中
+  入場時機: 技術指標顯示可以入場
+  建議: 技術面看漲，建議 Call 方向。技術指標顯示可以入場
+  綜合來源: Finnhub
+
+=== 模組 25：波動率微笑分析 ===
+基本指標:
+  當前股價: $47.33
+  ATM 行使價: $47.00
+  ATM IV: 22.01%
+
+偏斜分析:
+  Skew (OTM Put - OTM Call): 0.00%
+  25-Delta Skew: 0.00%
+  傾斜類型: 中性
+
+微笑結構:
+  微笑曲線: 0.00%
+  形狀: 平坦
+  陡峭度: 0.000
+  IV 環境: 平坦 IV
+
+市場情緒:
+  判斷: 中性
+  信心程度: 低
+
+Skew 解讀:
+  - Skew 接近零（0.00%）。
+  - OTM Put 與 OTM Call 的 IV 差異有限。
+  - 市場對上下方向的風險定價相對均衡。
+  - 暫時沒有明顯的單邊偏好。
+
+形狀解讀:
+  - Put 與 Call 的遠價外 IV 差距有限，方向性偏斜不明顯。
+  - 不同履約價的 IV 差異不大，整體結構偏平坦。
+  - 陡峭度低，IV 結構相對平緩。
+
+交易含義:
+  - 雙邊 IV 結構較平均時，Straddle 或 Strangle 較容易反映波動觀點。
+  - 若預期區間整理，可改用 Iron Condor 控制風險。
+
+交易建議:
+  - IV 環境平坦 - 方向性策略可行
+  信心度: 65%
+
+計算時間: 2026-04-28 22:54:59
+
+IV 統計:
+  Call IV: 22.01% ± 0.00%
+  Put IV: 22.01% ± 0.00%
+
+=== 模組 26：Long 期權成本效益分析 ===
+Long Call 分析:
+  行使價: $48.00
+  權利金: $1.41/股
+  權利金基準: ask
+  合約來源: module22_best_strike
+  總成本: $141.00
+  最大虧損: $141.00 (100%)
+  盈虧平衡點: $49.41 (+4.4%)
+  🟡 中等難度 - 需要一定漲幅
+  槓桿倍數: 15.1x 🚀 超高槓桿
+  股價每變動1%，期權約變動15.1%
+  評分: 100/100 (A) - 優秀 - 強烈推薦
+  Theta: $3.20/天 🟠 中等風險
+
+Long Put 分析:
+  行使價: $48.00
+  權利金: $1.83/股
+  權利金基準: ask
+  合約來源: module22_best_strike
+  總成本: $183.00
+  最大虧損: $183.00 (100%)
+  盈虧平衡點: $46.17 (+2.5%)
+  ✅ 容易達到 - 股價只需小幅下跌
+  槓桿倍數: 14.3x 🚀 超高槓桿
+  股價每變動1%，期權約變動14.3%
+  評分: 90/100 (A) - 優秀 - 強烈推薦
+  Theta: $3.27/天 🟡 低風險
+
+Long 期權比較:
+  Long Call 評分: 100
+  Long Put 評分: 90
+  主方向偏好: 偏多
+  方向信心: 中
+  方向加權: Call +10, Put -10
+  推薦: 兩者相近
+  原因: Long Call (100) 和 Long Put (90) 評分接近，根據方向判斷選擇
+
+Long Call 情境分析:
+  股價變動 | 到期股價 | 損益 | 收益率
+  ---------|----------|------|-------
+   -10%    | $  42.60 | $ -141.00 | -100.0%
+    +0%    | $  47.33 | $ -141.00 | -100.0%
+   +10%    | $  52.06 | $ +265.30 | +188.2%
+   +20%    | $  56.80 | $ +738.60 | +523.8%
+
+交易建議:
+  - ✅ CALL 評分 100 分，可以考慮買入
+  - 📈 槓桿 15.1x，適合以小博大
+  - ✅ IV 22.0% 偏低，期權相對便宜
+  - 建議倉位: 1-2 張 (成本 $141-$282)
+
+分析時間: 2026-04-28 22:54:59
+
+=== 模組 27：多到期日比較分析 ===
+股票: VZ
+當前股價: $47.33
+可用到期日總數: 16
+90 天內市場可用到期日: 8
+成功分析到期日: 5
+
+分析的到期日:
+  1. 2026-05-01
+  2. 2026-05-08
+  3. 2026-05-15
+  4. 2026-05-22
+  5. 2026-06-18
+
+Long Call（看漲買權）
+  到期日       | T/C | 權利金 | IV   | Theta | 評分
+  ------------|-----|--------|------|-------|------
+  2026-05-01   |  3/3  | $ 0.36 |  34.7 | 26.44 |  20(F) [ask]
+  2026-05-08   | 10/10 | $ 0.59 |   N/A |  0.00 |  70(B) [ask]
+  2026-05-15   | 17/17 | $ 0.78 |   N/A |  0.00 |  80(A) [ask]
+  2026-05-22   | 24/24 | $ 0.95 |   N/A |  0.00 |  80(A) [ask]
+  2026-06-18   | 37/37 | $ 1.41 |   N/A |  0.00 |  90(A) [ask]
+  最佳到期日: 2026-06-18 (37天)
+  T/C 天數: 37/37
+  評分: 90 (A) | 權利金: $1.41
+  原因: Score 90 (A) is the strongest expiry candidate.
+  Term structure edge: unavailable (N/A)
+  Preferred holding window: 30-60 trading days
+  Curve regime: flat
+  Curve note: The IV term structure is relatively flat across analyzed expiries.
+
+Long Put（看跌買權）
+  到期日       | T/C | 權利金 | IV   | Theta | 評分
+  ------------|-----|--------|------|-------|------
+  2026-05-01   |  3/3  | $ 1.06 |   N/A |  0.00 |  50(C) [ask]
+  2026-05-08   | 10/10 | $ 1.28 |   N/A |  0.00 |  70(B) [ask]
+  2026-05-15   | 17/17 | $ 1.35 |   N/A |  0.00 |  80(A) [ask]
+  2026-05-22   | 24/24 | $ 1.50 |   N/A |  0.00 |  80(A) [ask]
+  2026-06-18   | 37/37 | $ 1.83 |   N/A |  0.00 |  90(A) [ask]
+  最佳到期日: 2026-06-18 (37天)
+  T/C 天數: 37/37
+  評分: 90 (A) | 權利金: $1.83
+  原因: Score 90 (A) is the strongest expiry candidate.
+  Term structure edge: unavailable (N/A)
+  Preferred holding window: 30-60 trading days
+  Curve note: The IV term structure could not be estimated from the analyzed expiries.
+
+Short Call（看漲賣權）
+  到期日       | T/C | 權利金 | IV   | Theta | 評分
+  ------------|-----|--------|------|-------|------
+  2026-05-01   |  3/3  | $ 0.03 |  35.9 | 78.54 |  60(C) [bid]
+  2026-05-08   | 10/10 | $ 0.11 |   N/A |  0.00 |  45(D) [bid]
+  2026-05-15   | 17/17 | $ 0.18 |   N/A |  0.00 |  60(C) [bid]
+  2026-05-22   | 24/24 | $ 0.28 |   N/A |  0.00 |  65(B) [bid]
+  2026-06-18   | 37/37 | $ 0.64 |   N/A |  0.00 |  75(B) [bid]
+  最佳到期日: 2026-06-18 (37天)
+  T/C 天數: 37/37
+  評分: 75 (B) | 權利金: $0.64
+  原因: Score 75 (B) is the strongest expiry candidate.
+  Term structure edge: unavailable (N/A)
+  Preferred holding window: 30-45 trading days
+  Curve regime: flat
+  Curve note: The IV term structure is relatively flat across analyzed expiries.
+
+Short Put（看跌賣權）
+  到期日       | T/C | 權利金 | IV   | Theta | 評分
+  ------------|-----|--------|------|-------|------
+  2026-05-01   |  3/3  | $ 0.01 |  41.0 | 132.83 |  60(C) [bid]
+  2026-05-08   | 10/10 | $ 0.07 |   N/A |  0.00 |  45(D) [bid]
+  2026-05-15   | 17/17 | $ 0.11 |   N/A |  0.00 |  60(C) [bid]
+  2026-05-22   | 24/24 | $ 0.20 |   N/A |  0.00 |  65(B) [bid]
+  2026-06-18   | 37/37 | $ 0.44 |   N/A |  0.00 |  75(B) [bid]
+  最佳到期日: 2026-06-18 (37天)
+  T/C 天數: 37/37
+  評分: 75 (B) | 權利金: $0.44
+  原因: Score 75 (B) is the strongest expiry candidate.
+  Term structure edge: unavailable (N/A)
+  Preferred holding window: 30-45 trading days
+  Curve regime: flat
+  Curve note: The IV term structure is relatively flat across analyzed expiries.
+
+綜合建議:
+  首選策略: Long Call
+  推薦到期日: 2026-06-18 (37天)
+  T/C 天數: 37/37
+  評分: 90 (A)
+
+分析時間: 2026-04-28 22:55:28
+
+=== 模組 28：資金倉位計算器 ===
+資金概況:
+  總資金: HKD 130,000
+  USD 等值: $16,640.00
+
+風險偏好: 穩健
+
+期權信息:
+  權利金: $1.41/股
+  權利金基準: ask
+  參考行使價: $48.00
+  每張成本: $141.00
+
+倉位建議:
+  建議張數: 5 張
+  最大張數: 11 張
+  投入金額: $705.00
+  佔總資金: 4.2%
+
+風險分析:
+  策略類型: long
+  最大虧損: $705.00
+  虧損比例: 4.2%
+  風險評級: 🟡 中等風險
+
+止損建議:
+  止損比例: 50%
+  止損價格: $0.70
+  止損金額: $352.50
+
+提醒:
+  - ⚠️ 建議張數 5 張較多，注意分散風險
+
+資金管理建議:
+  - 💡 資金 $15,000-$50,000：可考慮多元化策略
+  - 💡 可開始嘗試 Short Put 接貨策略
+  - 📊 當前資金: HKD 130,000 (≈ USD 16,640)
+
+分析時間: 2026-04-28 22:55:28
+
+=== 模組 30：異動期權分析 ===
+總信號數: 0
+
+未發現顯著異動
+
+=== 模組 31：高級指標分析 ===
+Put/Call Ratio (PCR):
+  OI 比率: 1.01
+  成交量比率: 0.12
+  情緒: 偏空
+  判斷基礎: open_interest
+
+Max Pain:
+  Max Pain 價位: $48.00
+  總 Pain 值: $0
+
+Gamma Exposure (GEX):
+  淨 GEX: $65,511
+
+=== 模組 32：複雜策略分析 ===
+分析策略總數: 1 個
+
+最佳推薦:
+  策略: Long Straddle
+  適用情境: 波動率擴張／雙邊突破
+  評分: 50.0/100
+  結構: long_straddle (+1C47, +1P47)
+  操作步驟:
+    1. 買入 1 張 Call，行使價 $47.00
+    2. 買入 1 張 Put，行使價 $47.00
+
+風險回報:
+  淨成本: $228.00
+  最大利潤: 無上限
+  最大損失: $228.00
+  勝率估計: 35.0%
+
+盈虧平衡點:
+  - $44.72
+  - $49.28
+
+組合 Greeks:
+  Delta: 0.0000
+  Gamma: 0.0000
+  Theta: 0.0000/天
+  Vega: 0.0000
+
+策略類型摘要:
+  - Bull Put Spread / Bear Call Spread: 適合高 IV 收權利金。
+  - Iron Condor: 適合區間震盪。
+  - Long Straddle / Long Strangle: 適合波動率擴張。
+
+module39_position_tracker:
+  ticker: VZ
+  strike: 50.0
+  option_type: C
+  days_to_expiry: 37
+  current_price: 47.33
+  premium: 1.850000023841858
+  breakeven: 51.85000002384186
+  distance_to_strike_pct: 5.641242341009934
+  greeks: {'delta': 0.0, 'gamma': 0.0, 'theta': 0.0}
+  dark_pool_ratio: 0.0
+  recommendation: Hold (繼續持有)
+  reasoning: ['時間充裕 (37天)，可以繼續等待趨勢發酵。']
+
+======================================================================
+期權策略分析 - 行使價選擇
+======================================================================
+
+通用參考行使價（非最終交易建議）:
+  參考價位: $50.00
+  當前股價: $47.33
+  價差: $-2.67
+  價內程度: OTM（價外 $2.67）
+  用途: 用戶指定行使價
+  說明: 這個價位主要用於通用定價 / Greeks / parity 參考，不等於最終策略建議行使價。
+
+決策來源拆解:
+  A. 最終交易決策（Strategy Recommendation / Module 22）
+    策略: Observe / Wait
+    建議行使價: N/A
+    來源: strategy_recommendations
+    說明: 這一段才是最終建議 strike 的真正來源。
+
+  B. 異動觀察（Module 30）
+    無相關異動訊號
+    說明: 這些是成交量 / OI / 權利金異動觀察，不直接等於最終建議 strike。
+
+  C. 市場結構參考（Module 31）
+    PCR 情緒: Bearish（基礎: open_interest）
+    Max Pain: $48.00
+    淨 GEX: $65511
+    說明: Max Pain / PCR / GEX 用來輔助理解市場結構，不是 Module 22 的直接排名依據。
+
+名詞說明:
+  - ATM（平價）: 行使價接近當前股價（±$2.50）
+  - ITM（價內）: Call 行使價低於當前股價，已有內在價值
+  - OTM（價外）: Call 行使價高於當前股價，尚無內在價值
+
+
+iv_warning:
+
+iv_comparison:
+  market_iv: 22.01
+  atm_iv: 22.01
+  difference_pct: 0.0
+  warning_threshold: 20
+  has_warning: False
+
+canonical_option_context:
+  long_call: {'strategy_key': 'long_call', 'option_type': 'call', 'entry_side': 'buy', 'selection_source': 'module22_best_strike', 'strike': 48.0, 'expiration': None, 'premium_per_share': 1.41, 'premium_basis': 'ask', 'bid': 1.3600000143051147, 'ask': 1.409999966621399, 'last_price': 1.3799999952316284, 'mark_price': 1.3996448516845703, 'open_interest': 4017, 'volume': 256, 'module22_score': np.float64(90.65), 'module22_reason': '🔥 [smart_money] Large premium flow、流動性優秀、Delta band 可接受', 'contract': {'strike': 48.0, 'bid': 1.3600000143051147, 'ask': 1.409999966621399, 'mid_price': 1.3849999904632568, 'mark_price': 1.3996448516845703, 'last_price': 1.3799999952316284, 'market_price': 1.3996448516845703, 'volume': 256, 'open_interest': 4017, 'implied_volatility': 28.65, 'lastPrice': 1.3799999952316284, 'markPrice': 1.3996448516845703, 'openInterest': 4017, 'option_type': 'call', 'delta': 0.4492, 'gamma': 0.0919, 'theta': -0.032, 'vega': 0.0596, 'impliedVolatility': 28.65, 'iv_source': 'module22_derived', 'module22_reason': '🔥 [smart_money] Large premium flow、流動性優秀、Delta band 可接受', 'module22_score': np.float64(90.65)}}
+  long_put: {'strategy_key': 'long_put', 'option_type': 'put', 'entry_side': 'buy', 'selection_source': 'module22_best_strike', 'strike': 48.0, 'expiration': None, 'premium_per_share': 1.83, 'premium_basis': 'ask', 'bid': 1.7699999809265137, 'ask': 1.8300000429153442, 'last_price': 2.0299999713897705, 'mark_price': 1.8221006393432617, 'open_interest': 2347, 'volume': 37, 'module22_score': np.float64(75.41), 'module22_reason': '流動性良好、Delta band fit 佳、打和價在預期波幅內', 'contract': {'strike': 48.0, 'bid': 1.7699999809265137, 'ask': 1.8300000429153442, 'mid_price': 1.800000011920929, 'mark_price': 1.8221006393432617, 'last_price': 2.0299999713897705, 'market_price': 1.8221006393432617, 'volume': 37, 'open_interest': 2347, 'implied_volatility': 27.13, 'lastPrice': 2.0299999713897705, 'markPrice': 1.8221006393432617, 'openInterest': 2347, 'option_type': 'put', 'delta': 0.5515, 'gamma': 0.0962, 'theta': -0.0327, 'vega': 0.0595, 'impliedVolatility': 27.13, 'iv_source': 'module22_derived', 'module22_reason': '流動性良好、Delta band fit 佳、打和價在預期波幅內', 'module22_score': np.float64(75.41)}}
+  short_call: {'strategy_key': 'short_call', 'option_type': 'call', 'entry_side': 'sell', 'selection_source': 'module22_best_strike', 'strike': 50.0, 'expiration': None, 'premium_per_share': 0.64, 'premium_basis': 'bid', 'bid': 0.6399999856948853, 'ask': 0.6899999976158142, 'last_price': 0.6700000166893005, 'mark_price': 0.6778958439826965, 'open_interest': 26529, 'volume': 681, 'module22_score': np.float64(78.16), 'module22_reason': '🔥 [smart_money] Large premium flow、流動性優秀、Delta band fit 佳', 'contract': {'strike': 50.0, 'bid': 0.6399999856948853, 'ask': 0.6899999976158142, 'mid_price': 0.6649999916553497, 'mark_price': 0.6778958439826965, 'last_price': 0.6700000166893005, 'market_price': 0.6778958439826965, 'volume': 681, 'open_interest': 26529, 'implied_volatility': 27.63, 'lastPrice': 0.6700000166893005, 'markPrice': 0.6778958439826965, 'openInterest': 26529, 'option_type': 'call', 'delta': 0.2742, 'gamma': 0.0801, 'theta': -0.0263, 'vega': 0.0514, 'impliedVolatility': 27.63, 'iv_source': 'module22_derived', 'module22_reason': '🔥 [smart_money] Large premium flow、流動性優秀、Delta band fit 佳', 'module22_score': np.float64(78.16)}}
+  short_put: {'strategy_key': 'short_put', 'option_type': 'put', 'entry_side': 'sell', 'selection_source': 'module22_best_strike', 'strike': 44.0, 'expiration': None, 'premium_per_share': 0.44, 'premium_basis': 'bid', 'bid': 0.4399999976158142, 'ask': 0.49000000953674316, 'last_price': 0.5299999713897705, 'mark_price': 0.4780648350715637, 'open_interest': 1914, 'volume': 1122, 'module22_score': np.float64(81.3), 'module22_reason': '🔥 [smart_money] Large premium flow、安全概率 79.5%、流動性良好', 'contract': {'strike': 44.0, 'bid': 0.4399999976158142, 'ask': 0.49000000953674316, 'mid_price': 0.4650000035762787, 'mark_price': 0.4780648350715637, 'last_price': 0.5299999713897705, 'market_price': 0.4780648350715637, 'volume': 1122, 'open_interest': 1914, 'implied_volatility': 29.05, 'lastPrice': 0.5299999713897705, 'markPrice': 0.4780648350715637, 'openInterest': 1914, 'option_type': 'put', 'delta': 0.2054, 'gamma': 0.0649, 'theta': -0.0248, 'vega': 0.0437, 'impliedVolatility': 29.05, 'iv_source': 'module22_derived', 'module22_reason': '🔥 [smart_money] Large premium flow、安全概率 79.5%、流動性良好', 'module22_score': np.float64(81.3)}}
+
+=== 模組 35：Strike Surface Diagnostics ===
+Ticker: VZ
+Expiration: 2026-06-18
+Underlying Price: $47.33
+Reference IV: 22.01% (raw_data.implied_volatility)
+
+CALL Surface:
+  ATM strike: $47.00 | rows=17 | total OI=83954.00
+  45.0: px=3.24, IV=N/A, drift=-0.35, dOI=-29.00, dPx=-0.47, flags=oi_concentration
+  46.0: px=2.54, IV=N/A, drift=-0.30, dOI=-1.00, dPx=-0.41, flags=none
+  47.0: px=1.92, IV=N/A, drift=-0.23, dOI=-25.00, dPx=-0.38, flags=oi_concentration
+  48.0: px=1.40, IV=N/A, drift=-0.16, dOI=1675.00, dPx=-0.34, flags=none
+  49.0: px=0.99, IV=N/A, drift=-0.11, dOI=59.00, dPx=-0.29, flags=none
+  50.0: px=0.68, IV=N/A, drift=-0.07, dOI=5166.00, dPx=-0.24, flags=oi_concentration
+
+PUT Surface:
+  ATM strike: $47.00 | rows=17 | total OI=78810.00
+  38.0: px=0.08, IV=N/A, drift=-0.07, dOI=3334.00, dPx=0.00, flags=oi_concentration, wide_spread
+  42.0: px=0.23, IV=N/A, drift=-0.09, dOI=-564.00, dPx=0.01, flags=oi_concentration, wide_spread
+  45.0: px=0.68, IV=N/A, drift=-0.00, dOI=-23.00, dPx=0.06, flags=oi_concentration
+  46.0: px=0.96, IV=N/A, drift=0.06, dOI=28.00, dPx=0.09, flags=none
+  47.0: px=1.34, IV=N/A, drift=0.13, dOI=13046.00, dPx=0.13, flags=oi_concentration
+  48.0: px=1.82, IV=N/A, drift=0.19, dOI=2347.00, dPx=0.17, flags=none
+
+=== 模組 34：Quote-Based Payoff ===
+Long Call:
+  Strike: $48.00
+  Entry type: debit
+  Premium/contract: $141.00
+  Max profit: Unlimited
+  Max loss: $141.00
+  Breakeven: $49.41
+
+Long Put:
+  Strike: $48.00
+  Entry type: debit
+  Premium/contract: $183.00
+  Max profit: $4617.00
+  Max loss: $183.00
+  Breakeven: $46.17
+
+Bull Put Spread:
+  Status: unavailable
+  Reason: No quote-based spread candidate is available
+
+Bear Call Spread:
+  Status: unavailable
+  Reason: No quote-based spread candidate is available
+
+
+=== Bullish Structure Comparator ===
+Thesis: bullish rebound
+Preferred structure: Buy Stock
+Reason: Bullish bias is present, but IV is not skewed enough to strongly favor paying up for convexity or selling premium to wait. Direct stock keeps the thesis simple and avoids option-specific drag.
+Market context:
+  Trend: Up
+  Valuation: Fair
+  IV regime: neutral (IV Rank/Percentile unavailable; IV/HV ratio 0.88 is near fair value)
+  Support: $40.76
+  Resistance: $53.90
+  Near support: No
+  Upside room: 13.88%
+  DTE reference: 37
+Why not the other two:
+  Long Call: the rebound path is not explosive enough to require theta-paying convexity.
+  Short Put: stock ownership is cleaner here than waiting for assignment.
+Reference structures:
+  Buy Stock: entry ref $47.33
+  Long Call (available): strike $48.00 | Module 22 score 90.7 | delta 0.449
+  Short Put (available): strike $44.00 | Module 22 score 81.3 | assignment Low | penalty 0.0
+
+=== 策略推薦分析 ===
+推薦 1：Observe / Wait
+  方向: 中性
+  信心度: 低
+  推薦理由:
+    - IV Rank/Percentile unavailable; IV/HV ratio 0.88 is near fair value
+    - Conditions are not strong enough for a high-quality trade setup
+    - IV Rank/Percentile unavailable; decision falls back to IV/HV ratio
+  關鍵價位:
+    現價: $47.33
+
+=== VWAP 日內分析 ===
+VWAP: $47.19
+現價: $47.33
+偏差: +0.30%
+位置: above_vwap
+
+VWAP Bands:
+  Upper Band 2: $47.92
+  Upper Band 1: $47.56
+  VWAP:         $47.19
+  Lower Band 1: $46.82
+  Lower Band 2: $46.46
+
+信號: 看漲 (moderate)
+入場條件: 看漲: 現價 $47.33 在 VWAP $47.19 上方 (+0.30%)；入場條件: 回調至 VWAP 附近 ($47.19-$47.56) 時買入 Call
+數據點: 86 | 總成交量: 5,946,802
+
+=== ORB 開盤區間突破分析 ===
+開盤區間 (15 分鐘):
+  High: $48.18
+  Low:  $46.77
+  範圍: $1.41 (2.98%)
+
+現價: $47.33
+狀態: inside_orb
+方向: 未突破
+
+價位目標:
+  Target 1: $48.18
+  Target 2: $49.59
+  止損:     $46.77
+
+信號: 等待 (low)
+建議: 持觀望態度；突破 $48.18 → Long Call；跌破 $46.77 → Long Put
+分析: 現價 $47.33 在開盤區間內 ($46.77-$48.18)；開盤區間寬度: 2.98%；等待突破方向確認
+
+=== 0DTE/1DTE 到期日篩選 ===
+建議 DTE: C=3 | T=3
+原因: 本週到期 (3 DTE): 本週到期仍可作為候選，calendar=3, trading=3
+
+時段: morning
+時段建議: 開盤時段 (9:30-11:00): 若 ORB/VWAP 方向明確，可優先觀察 0DTE；若信號不明確，避免追價。
+
+綜合信號: 看漲
+  VWAP 信號: bullish
+  ORB 信號: wait
+
+已評估到期日 (16 個):
+  2026-05-01 (C/T=3/3) - suitable | Theta: medium
+  2026-05-08 (C/T=10/10) - avoid | Theta: low
+  2026-05-15 (C/T=17/17) - avoid | Theta: low
+  2026-05-22 (C/T=24/24) - avoid | Theta: low
+  2026-05-29 (C/T=31/31) - avoid | Theta: low
+
+
+=== 模組 36：Option Snapshot Tracking ===
+Status: saved
+Ticker: VZ
+Expiration: 2026-06-18
+Snapshot File: output/VZ\json\option_snapshot_VZ_20260428_225529.json
+Snapshot Index: output/VZ\json\option_snapshot_index.json
+Linked Report JSON: output/VZ\json\report_VZ_20260428_225529.json
+Current Snapshot: 2026-04-28T22:55:29.950064
+Previous Snapshot: 2026-04-27T22:33:40.755848
+Comparison Available: Yes
+Current Strategy: Observe / Wait
+Previous Strategy: Observe / Wait
+Current Execution Mode: live_ready
+Previous Execution Mode: live_ready
+Drift Notes:
+  - Primary strategy, contract reference, and execution mode are unchanged versus the previous snapshot.

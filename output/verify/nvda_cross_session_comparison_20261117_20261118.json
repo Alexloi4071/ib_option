@@ -1,0 +1,2661 @@
+{
+  "schema_version": "saved_rth_session_comparison_v1",
+  "status": "comparison_ready_with_limitations",
+  "ticker": "NVDA",
+  "expiration": "2026-12-31",
+  "market_timezone": "America/New_York",
+  "baseline_date": "2026-11-17",
+  "followup_date": "2026-11-18",
+  "selection_rule": "latest saved observation per exact IBKR conId on each requested Eastern calendar date",
+  "counts": {
+    "baseline": {
+      "matching_observations": 12,
+      "unkeyed_observations": 0,
+      "same_timestamp_conflicts": 0,
+      "unique_contracts": 12
+    },
+    "followup": {
+      "matching_observations": 116,
+      "unkeyed_observations": 0,
+      "same_timestamp_conflicts": 0,
+      "unique_contracts": 35
+    },
+    "matched_contracts": 12,
+    "baseline_only_contracts": 0,
+    "followup_only_contracts": 23,
+    "identity_error_count": 0,
+    "integrity_error_count": 0,
+    "pairs_with_execution_limitations": 12
+  },
+  "baseline_only_con_ids": [],
+  "followup_only_con_ids": [
+    "944553810",
+    "944553931",
+    "944554029",
+    "944554089",
+    "944554331",
+    "944554380",
+    "944554434",
+    "944554663",
+    "944554702",
+    "944554858",
+    "944554918",
+    "944555344",
+    "944555414",
+    "944555485",
+    "944555712",
+    "944555766",
+    "944555828",
+    "944555888",
+    "944556099",
+    "944556170",
+    "944556238",
+    "944972501",
+    "944973024"
+  ],
+  "coverage_scope": "saved ranked observations only; absence from this artifact does not mean the contract was absent from the full IBKR option chain",
+  "limitations": [
+    "execution_blocked",
+    "open_interest_as_of_unavailable",
+    "open_interest_not_fresh",
+    "quote_condition_unverified"
+  ],
+  "checks": {
+    "exact_con_id_matching": "PASS",
+    "different_eastern_dates": "PASS",
+    "same_contract_terms": "PASS",
+    "execution_quality_accepted": false,
+    "provider_price_truth_verified": false,
+    "empirical_outcome_labels_applied": 0,
+    "calibration_status": "not_calibrated",
+    "orders_submitted": 0
+  },
+  "errors": [],
+  "pairs": [
+    {
+      "con_id": "944554149",
+      "identity": {
+        "con_id": 944554149,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "C",
+        "strike": 150.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231C00150000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 14.949999809265137,
+          "ask": 15.350000381469727,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": 0.5941553115844727,
+          "gamma": 0.011903811246156693,
+          "theta": -0.15367184579372406,
+          "vega": 0.2076951265335083,
+          "rho": null,
+          "implied_volatility_percent": 61.15678405761719,
+          "implied_volatility_decimal": 0.6115678548812866,
+          "volume": 187.0,
+          "open_interest": 423.0,
+          "spread": 0.40000057220458984
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "long_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 11.649999618530273,
+          "ask": 11.949999809265137,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": 0.5736901760101318,
+          "gamma": 0.015000700950622559,
+          "theta": -0.12892134487628937,
+          "vega": 0.20457850396633148,
+          "rho": null,
+          "implied_volatility_percent": 50.23987579345703,
+          "implied_volatility_decimal": 0.5023987889289856,
+          "volume": 548.0,
+          "open_interest": 933.0,
+          "spread": 0.3000001907348633
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "long_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 14.949999809265137,
+          "after": 11.649999618530273,
+          "status": "compared",
+          "change": -3.3000001907348633,
+          "change_pct": -22.073580152755024
+        },
+        "ask": {
+          "before": 15.350000381469727,
+          "after": 11.949999809265137,
+          "status": "compared",
+          "change": -3.40000057220459,
+          "change_pct": -22.14984031081208
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": 0.5941553115844727,
+          "after": 0.5736901760101318,
+          "status": "compared",
+          "change": -0.02046513557434082,
+          "change_pct": -3.4444084190319044
+        },
+        "gamma": {
+          "before": 0.011903811246156693,
+          "after": 0.015000700950622559,
+          "status": "compared",
+          "change": 0.003096889704465866,
+          "change_pct": 26.015951029681684
+        },
+        "theta": {
+          "before": -0.15367184579372406,
+          "after": -0.12892134487628937,
+          "status": "compared",
+          "change": 0.024750500917434692,
+          "change_pct": 16.106073815666694
+        },
+        "vega": {
+          "before": 0.2076951265335083,
+          "after": 0.20457850396633148,
+          "status": "compared",
+          "change": -0.003116622567176819,
+          "change_pct": -1.5005756847520453
+        },
+        "implied_volatility_percent": {
+          "before": 61.15678405761719,
+          "after": 50.23987579345703,
+          "status": "compared",
+          "change": -10.916908264160156,
+          "change_pct": -17.85069053643352
+        },
+        "implied_volatility_decimal": {
+          "before": 0.6115678548812866,
+          "after": 0.5023987889289856,
+          "status": "compared",
+          "change": -0.10916906595230103,
+          "change_pct": -17.850687389953183
+        },
+        "volume": {
+          "before": 187.0,
+          "after": 548.0,
+          "status": "compared",
+          "change": 361.0,
+          "change_pct": 193.04812834224597
+        },
+        "open_interest": {
+          "before": 423.0,
+          "after": 933.0,
+          "status": "compared",
+          "change": 510.0,
+          "change_pct": 120.56737588652481
+        },
+        "spread": {
+          "before": 0.40000057220458984,
+          "after": 0.3000001907348633,
+          "status": "compared",
+          "change": -0.10000038146972656,
+          "change_pct": -25.00005960455951
+        }
+      }
+    },
+    {
+      "con_id": "944554200",
+      "identity": {
+        "con_id": 944554200,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "C",
+        "strike": 155.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231C00155000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 12.449999809265137,
+          "ask": 12.75,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": 0.5318503379821777,
+          "gamma": 0.012367825023829937,
+          "theta": -0.1541234254837036,
+          "vega": 0.21190664172172546,
+          "rho": null,
+          "implied_volatility_percent": 60.474483489990234,
+          "implied_volatility_decimal": 0.6047448515892029,
+          "volume": 345.0,
+          "open_interest": 280.0,
+          "spread": 0.3000001907348633
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "long_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 9.199999809265137,
+          "ask": 9.449999809265137,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": 0.497182697057724,
+          "gamma": 0.01552452240139246,
+          "theta": -0.12841366231441498,
+          "vega": 0.20916813611984253,
+          "rho": null,
+          "implied_volatility_percent": 49.374420166015625,
+          "implied_volatility_decimal": 0.4937441945075989,
+          "volume": 904.0,
+          "open_interest": 768.0,
+          "spread": 0.25
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "long_call",
+            "short_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 12.449999809265137,
+          "after": 9.199999809265137,
+          "status": "compared",
+          "change": -3.25,
+          "change_pct": -26.104418070604225
+        },
+        "ask": {
+          "before": 12.75,
+          "after": 9.449999809265137,
+          "status": "compared",
+          "change": -3.3000001907348633,
+          "change_pct": -25.882354437136186
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": 0.5318503379821777,
+          "after": 0.497182697057724,
+          "status": "compared",
+          "change": -0.034667640924453735,
+          "change_pct": -6.518307585547769
+        },
+        "gamma": {
+          "before": 0.012367825023829937,
+          "after": 0.01552452240139246,
+          "status": "compared",
+          "change": 0.003156697377562523,
+          "change_pct": 25.523464081035247
+        },
+        "theta": {
+          "before": -0.1541234254837036,
+          "after": -0.12841366231441498,
+          "status": "compared",
+          "change": 0.025709763169288635,
+          "change_pct": 16.68128195866441
+        },
+        "vega": {
+          "before": 0.21190664172172546,
+          "after": 0.20916813611984253,
+          "status": "compared",
+          "change": -0.0027385056018829346,
+          "change_pct": -1.2923170220776392
+        },
+        "implied_volatility_percent": {
+          "before": 60.474483489990234,
+          "after": 49.374420166015625,
+          "status": "compared",
+          "change": -11.10006332397461,
+          "change_pct": -18.354953500035922
+        },
+        "implied_volatility_decimal": {
+          "before": 0.6047448515892029,
+          "after": 0.4937441945075989,
+          "status": "compared",
+          "change": -0.111000657081604,
+          "change_pct": -18.354956935955137
+        },
+        "volume": {
+          "before": 345.0,
+          "after": 904.0,
+          "status": "compared",
+          "change": 559.0,
+          "change_pct": 162.02898550724638
+        },
+        "open_interest": {
+          "before": 280.0,
+          "after": 768.0,
+          "status": "compared",
+          "change": 488.0,
+          "change_pct": 174.28571428571428
+        },
+        "spread": {
+          "before": 0.3000001907348633,
+          "after": 0.25,
+          "status": "compared",
+          "change": -0.05000019073486328,
+          "change_pct": -16.66671964853945
+        }
+      }
+    },
+    {
+      "con_id": "944554271",
+      "identity": {
+        "con_id": 944554271,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "C",
+        "strike": 160.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231C00160000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 10.300000190734863,
+          "ask": 10.550000190734863,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": 0.4701842665672302,
+          "gamma": 0.012533587403595448,
+          "theta": -0.14899657666683197,
+          "vega": 0.2079700082540512,
+          "rho": null,
+          "implied_volatility_percent": 59.9022102355957,
+          "implied_volatility_decimal": 0.5990220904350281,
+          "volume": 230.0,
+          "open_interest": 2573.0,
+          "spread": 0.25
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "long_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 7.099999904632568,
+          "ask": 7.25,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": 0.42107900977134705,
+          "gamma": 0.015432053245604038,
+          "theta": -0.12345660477876663,
+          "vega": 0.2053927481174469,
+          "rho": null,
+          "implied_volatility_percent": 48.683284759521484,
+          "implied_volatility_decimal": 0.486832857131958,
+          "volume": 3661.0,
+          "open_interest": 3288.0,
+          "spread": 0.15000009536743164
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "long_call",
+            "short_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 10.300000190734863,
+          "after": 7.099999904632568,
+          "status": "compared",
+          "change": -3.200000286102295,
+          "change_pct": -31.0679633674258
+        },
+        "ask": {
+          "before": 10.550000190734863,
+          "after": 7.25,
+          "status": "compared",
+          "change": -3.3000001907348633,
+          "change_pct": -31.279622095485486
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": 0.4701842665672302,
+          "after": 0.42107900977134705,
+          "status": "compared",
+          "change": -0.04910525679588318,
+          "change_pct": -10.44383240519635
+        },
+        "gamma": {
+          "before": 0.012533587403595448,
+          "after": 0.015432053245604038,
+          "status": "compared",
+          "change": 0.0028984658420085907,
+          "change_pct": 23.12558845823441
+        },
+        "theta": {
+          "before": -0.14899657666683197,
+          "after": -0.12345660477876663,
+          "status": "compared",
+          "change": 0.025539971888065338,
+          "change_pct": 17.141314558638967
+        },
+        "vega": {
+          "before": 0.2079700082540512,
+          "after": 0.2053927481174469,
+          "status": "compared",
+          "change": -0.002577260136604309,
+          "change_pct": -1.2392460616032623
+        },
+        "implied_volatility_percent": {
+          "before": 59.9022102355957,
+          "after": 48.683284759521484,
+          "status": "compared",
+          "change": -11.218925476074219,
+          "change_pct": -18.728733767836157
+        },
+        "implied_volatility_decimal": {
+          "before": 0.5990220904350281,
+          "after": 0.486832857131958,
+          "status": "compared",
+          "change": -0.11218923330307007,
+          "change_pct": -18.728730558433135
+        },
+        "volume": {
+          "before": 230.0,
+          "after": 3661.0,
+          "status": "compared",
+          "change": 3431.0,
+          "change_pct": 1491.7391304347825
+        },
+        "open_interest": {
+          "before": 2573.0,
+          "after": 3288.0,
+          "status": "compared",
+          "change": 715.0,
+          "change_pct": 27.788573649436454
+        },
+        "spread": {
+          "before": 0.25,
+          "after": 0.15000009536743164,
+          "status": "compared",
+          "change": -0.09999990463256836,
+          "change_pct": -39.999961853027344
+        }
+      }
+    },
+    {
+      "con_id": "944554494",
+      "identity": {
+        "con_id": 944554494,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "C",
+        "strike": 180.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231C00180000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 4.25,
+          "ask": 4.400000095367432,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": 0.25558221340179443,
+          "gamma": 0.010321629233658314,
+          "theta": -0.12635937333106995,
+          "vega": 0.1830919235944748,
+          "rho": null,
+          "implied_volatility_percent": 58.6249885559082,
+          "implied_volatility_decimal": 0.5862498879432678,
+          "volume": 397.0,
+          "open_interest": 2621.0,
+          "spread": 0.15000009536743164
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "short_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 2.190000057220459,
+          "ask": 2.2699999809265137,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": 0.17616969347000122,
+          "gamma": 0.010444915853440762,
+          "theta": -0.0736527070403099,
+          "vega": 0.12712880969047546,
+          "rho": null,
+          "implied_volatility_percent": 47.7313346862793,
+          "implied_volatility_decimal": 0.4773133397102356,
+          "volume": 5117.0,
+          "open_interest": 3773.0,
+          "spread": 0.07999992370605469
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "short_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 4.25,
+          "after": 2.190000057220459,
+          "status": "compared",
+          "change": -2.059999942779541,
+          "change_pct": -48.47058688893038
+        },
+        "ask": {
+          "before": 4.400000095367432,
+          "after": 2.2699999809265137,
+          "status": "compared",
+          "change": -2.130000114440918,
+          "change_pct": -48.40909246078204
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": 0.25558221340179443,
+          "after": 0.17616969347000122,
+          "status": "compared",
+          "change": -0.07941251993179321,
+          "change_pct": -31.071223178958373
+        },
+        "gamma": {
+          "before": 0.010321629233658314,
+          "after": 0.010444915853440762,
+          "status": "compared",
+          "change": 0.00012328661978244781,
+          "change_pct": 1.1944492191253717
+        },
+        "theta": {
+          "before": -0.12635937333106995,
+          "after": -0.0736527070403099,
+          "status": "compared",
+          "change": 0.05270666629076004,
+          "change_pct": 41.71171864920941
+        },
+        "vega": {
+          "before": 0.1830919235944748,
+          "after": 0.12712880969047546,
+          "status": "compared",
+          "change": -0.05596311390399933,
+          "change_pct": -30.56558301716818
+        },
+        "implied_volatility_percent": {
+          "before": 58.6249885559082,
+          "after": 47.7313346862793,
+          "status": "compared",
+          "change": -10.893653869628906,
+          "change_pct": -18.581929204540625
+        },
+        "implied_volatility_decimal": {
+          "before": 0.5862498879432678,
+          "after": 0.4773133397102356,
+          "status": "compared",
+          "change": -0.10893654823303223,
+          "change_pct": -18.581930755707738
+        },
+        "volume": {
+          "before": 397.0,
+          "after": 5117.0,
+          "status": "compared",
+          "change": 4720.0,
+          "change_pct": 1188.9168765743073
+        },
+        "open_interest": {
+          "before": 2621.0,
+          "after": 3773.0,
+          "status": "compared",
+          "change": 1152.0,
+          "change_pct": 43.95268981304846
+        },
+        "spread": {
+          "before": 0.15000009536743164,
+          "after": 0.07999992370605469,
+          "status": "compared",
+          "change": -0.07000017166137695,
+          "change_pct": -46.666751437663116
+        }
+      }
+    },
+    {
+      "con_id": "944554555",
+      "identity": {
+        "con_id": 944554555,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "C",
+        "strike": 185.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231C00185000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 3.3499999046325684,
+          "ask": 3.5999999046325684,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": 0.21477492153644562,
+          "gamma": 0.009354749694466591,
+          "theta": -0.10928139090538025,
+          "vega": 0.15866580605506897,
+          "rho": null,
+          "implied_volatility_percent": 58.55168533325195,
+          "implied_volatility_decimal": 0.5855168700218201,
+          "volume": 303.0,
+          "open_interest": 1626.0,
+          "spread": 0.25
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "short_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 1.5700000524520874,
+          "ask": 1.6699999570846558,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": 0.13722555339336395,
+          "gamma": 0.008829344995319843,
+          "theta": -0.05961838737130165,
+          "vega": 0.1295039802789688,
+          "rho": null,
+          "implied_volatility_percent": 47.941673278808594,
+          "implied_volatility_decimal": 0.47941672801971436,
+          "volume": 944.0,
+          "open_interest": 1777.0,
+          "spread": 0.09999990463256836
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "short_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 3.3499999046325684,
+          "after": 1.5700000524520874,
+          "status": "compared",
+          "change": -1.779999852180481,
+          "change_pct": -53.134325458308126
+        },
+        "ask": {
+          "before": 3.5999999046325684,
+          "after": 1.6699999570846558,
+          "status": "compared",
+          "change": -1.9299999475479126,
+          "change_pct": -53.61111107431812
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": 0.21477492153644562,
+          "after": 0.13722555339336395,
+          "status": "compared",
+          "change": -0.07754936814308167,
+          "change_pct": -36.1072734136337
+        },
+        "gamma": {
+          "before": 0.009354749694466591,
+          "after": 0.008829344995319843,
+          "status": "compared",
+          "change": -0.0005254046991467476,
+          "change_pct": -5.616448502705835
+        },
+        "theta": {
+          "before": -0.10928139090538025,
+          "after": -0.05961838737130165,
+          "status": "compared",
+          "change": 0.0496630035340786,
+          "change_pct": 45.44506903016874
+        },
+        "vega": {
+          "before": 0.15866580605506897,
+          "after": 0.1295039802789688,
+          "status": "compared",
+          "change": -0.02916182577610016,
+          "change_pct": -18.379401650018284
+        },
+        "implied_volatility_percent": {
+          "before": 58.55168533325195,
+          "after": 47.941673278808594,
+          "status": "compared",
+          "change": -10.61001205444336,
+          "change_pct": -18.1207628679782
+        },
+        "implied_volatility_decimal": {
+          "before": 0.5855168700218201,
+          "after": 0.47941672801971436,
+          "status": "compared",
+          "change": -0.10610014200210571,
+          "change_pct": -18.12076601621261
+        },
+        "volume": {
+          "before": 303.0,
+          "after": 944.0,
+          "status": "compared",
+          "change": 641.0,
+          "change_pct": 211.55115511551153
+        },
+        "open_interest": {
+          "before": 1626.0,
+          "after": 1777.0,
+          "status": "compared",
+          "change": 151.0,
+          "change_pct": 9.28659286592866
+        },
+        "spread": {
+          "before": 0.25,
+          "after": 0.09999990463256836,
+          "status": "compared",
+          "change": -0.15000009536743164,
+          "change_pct": -60.000038146972656
+        }
+      }
+    },
+    {
+      "con_id": "944554603",
+      "identity": {
+        "con_id": 944554603,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "C",
+        "strike": 190.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231C00190000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 2.609999895095825,
+          "ask": 2.799999952316284,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": 0.17823484539985657,
+          "gamma": 0.008362501859664917,
+          "theta": -0.09095288813114166,
+          "vega": 0.1319984495639801,
+          "rho": null,
+          "implied_volatility_percent": 58.571109771728516,
+          "implied_volatility_decimal": 0.5857110619544983,
+          "volume": 208.0,
+          "open_interest": 900.0,
+          "spread": 0.19000005722045898
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "short_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 1.190000057220459,
+          "ask": 1.2100000381469727,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": 0.1075487807393074,
+          "gamma": 0.007349533028900623,
+          "theta": -0.060201987624168396,
+          "vega": 0.10355821996927261,
+          "rho": null,
+          "implied_volatility_percent": 48.318504333496094,
+          "implied_volatility_decimal": 0.4831850528717041,
+          "volume": 4293.0,
+          "open_interest": 1032.0,
+          "spread": 0.019999980926513672
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_callOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "short_call"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 2.609999895095825,
+          "after": 1.190000057220459,
+          "status": "compared",
+          "change": -1.4199998378753662,
+          "change_pct": -54.40612624328215
+        },
+        "ask": {
+          "before": 2.799999952316284,
+          "after": 1.2100000381469727,
+          "status": "compared",
+          "change": -1.5899999141693115,
+          "change_pct": -56.785712187387475
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": 0.17823484539985657,
+          "after": 0.1075487807393074,
+          "status": "compared",
+          "change": -0.07068606466054916,
+          "change_pct": -39.658948003108065
+        },
+        "gamma": {
+          "before": 0.008362501859664917,
+          "after": 0.007349533028900623,
+          "status": "compared",
+          "change": -0.0010129688307642937,
+          "change_pct": -12.113226971585785
+        },
+        "theta": {
+          "before": -0.09095288813114166,
+          "after": -0.060201987624168396,
+          "status": "compared",
+          "change": 0.030750900506973267,
+          "change_pct": 33.80970207634821
+        },
+        "vega": {
+          "before": 0.1319984495639801,
+          "after": 0.10355821996927261,
+          "status": "compared",
+          "change": -0.02844022959470749,
+          "change_pct": -21.545881552890826
+        },
+        "implied_volatility_percent": {
+          "before": 58.571109771728516,
+          "after": 48.318504333496094,
+          "status": "compared",
+          "change": -10.252605438232422,
+          "change_pct": -17.504543585037577
+        },
+        "implied_volatility_decimal": {
+          "before": 0.5857110619544983,
+          "after": 0.4831850528717041,
+          "status": "compared",
+          "change": -0.10252600908279419,
+          "change_pct": -17.504536919734505
+        },
+        "volume": {
+          "before": 208.0,
+          "after": 4293.0,
+          "status": "compared",
+          "change": 4085.0,
+          "change_pct": 1963.9423076923076
+        },
+        "open_interest": {
+          "before": 900.0,
+          "after": 1032.0,
+          "status": "compared",
+          "change": 132.0,
+          "change_pct": 14.666666666666666
+        },
+        "spread": {
+          "before": 0.19000005722045898,
+          "after": 0.019999980926513672,
+          "status": "compared",
+          "change": -0.1700000762939453,
+          "change_pct": -89.47369741930788
+        }
+      }
+    },
+    {
+      "con_id": "944555549",
+      "identity": {
+        "con_id": 944555549,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "P",
+        "strike": 125.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231P00125000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 3.049999952316284,
+          "ask": 3.25,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": -0.1535450518131256,
+          "gamma": 0.006685825530439615,
+          "theta": -0.09173901379108429,
+          "vega": 0.12489237636327744,
+          "rho": null,
+          "implied_volatility_percent": 66.61337280273438,
+          "implied_volatility_decimal": 0.6661337018013,
+          "volume": 120.0,
+          "open_interest": 574.0,
+          "spread": 0.20000004768371582
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "short_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 2.130000114440918,
+          "ask": 2.2300000190734863,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": -0.1340683251619339,
+          "gamma": 0.007241059094667435,
+          "theta": -0.0796191617846489,
+          "vega": 0.12223104387521744,
+          "rho": null,
+          "implied_volatility_percent": 57.59577941894531,
+          "implied_volatility_decimal": 0.5759578347206116,
+          "volume": 18649.0,
+          "open_interest": 733.0,
+          "spread": 0.09999990463256836
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "short_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 3.049999952316284,
+          "after": 2.130000114440918,
+          "status": "compared",
+          "change": -0.9199998378753662,
+          "change_pct": -30.163929582250777
+        },
+        "ask": {
+          "before": 3.25,
+          "after": 2.2300000190734863,
+          "status": "compared",
+          "change": -1.0199999809265137,
+          "change_pct": -31.38461479773888
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": -0.1535450518131256,
+          "after": -0.1340683251619339,
+          "status": "compared",
+          "change": 0.01947672665119171,
+          "change_pct": 12.684698348271207
+        },
+        "gamma": {
+          "before": 0.006685825530439615,
+          "after": 0.007241059094667435,
+          "status": "compared",
+          "change": 0.0005552335642278194,
+          "change_pct": 8.304637351063377
+        },
+        "theta": {
+          "before": -0.09173901379108429,
+          "after": -0.0796191617846489,
+          "status": "compared",
+          "change": 0.012119852006435394,
+          "change_pct": 13.211229885287112
+        },
+        "vega": {
+          "before": 0.12489237636327744,
+          "after": 0.12223104387521744,
+          "status": "compared",
+          "change": -0.0026613324880599976,
+          "change_pct": -2.1309006726871114
+        },
+        "implied_volatility_percent": {
+          "before": 66.61337280273438,
+          "after": 57.59577941894531,
+          "status": "compared",
+          "change": -9.017593383789062,
+          "change_pct": -13.537211830563404
+        },
+        "implied_volatility_decimal": {
+          "before": 0.6661337018013,
+          "after": 0.5759578347206116,
+          "status": "compared",
+          "change": -0.09017586708068848,
+          "change_pct": -13.53720234193869
+        },
+        "volume": {
+          "before": 120.0,
+          "after": 18649.0,
+          "status": "compared",
+          "change": 18529.0,
+          "change_pct": 15440.833333333334
+        },
+        "open_interest": {
+          "before": 574.0,
+          "after": 733.0,
+          "status": "compared",
+          "change": 159.0,
+          "change_pct": 27.700348432055748
+        },
+        "spread": {
+          "before": 0.20000004768371582,
+          "after": 0.09999990463256836,
+          "status": "compared",
+          "change": -0.10000014305114746,
+          "change_pct": -50.000059604630565
+        }
+      }
+    },
+    {
+      "con_id": "944555606",
+      "identity": {
+        "con_id": 944555606,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "P",
+        "strike": 130.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231P00130000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 4.050000190734863,
+          "ask": 4.199999809265137,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": -0.1934516429901123,
+          "gamma": 0.007919893600046635,
+          "theta": -0.10761094838380814,
+          "vega": 0.14996971189975739,
+          "rho": null,
+          "implied_volatility_percent": 65.21209716796875,
+          "implied_volatility_decimal": 0.6521209478378296,
+          "volume": 206.0,
+          "open_interest": 605.0,
+          "spread": 0.14999961853027344
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "short_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 2.9000000953674316,
+          "ask": 3.049999952316284,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": -0.17537501454353333,
+          "gamma": 0.008964709006249905,
+          "theta": -0.07835512608289719,
+          "vega": 0.13223661482334137,
+          "rho": null,
+          "implied_volatility_percent": 55.678497314453125,
+          "implied_volatility_decimal": 0.556784987449646,
+          "volume": 519.0,
+          "open_interest": 1585.0,
+          "spread": 0.14999985694885254
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "short_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 4.050000190734863,
+          "after": 2.9000000953674316,
+          "status": "compared",
+          "change": -1.1500000953674316,
+          "change_pct": -28.395062745880185
+        },
+        "ask": {
+          "before": 4.199999809265137,
+          "after": 3.049999952316284,
+          "status": "compared",
+          "change": -1.1499998569488525,
+          "change_pct": -27.380950218425486
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": -0.1934516429901123,
+          "after": -0.17537501454353333,
+          "status": "compared",
+          "change": 0.01807662844657898,
+          "change_pct": 9.344262042531689
+        },
+        "gamma": {
+          "before": 0.007919893600046635,
+          "after": 0.008964709006249905,
+          "status": "compared",
+          "change": 0.00104481540620327,
+          "change_pct": 13.192290944377305
+        },
+        "theta": {
+          "before": -0.10761094838380814,
+          "after": -0.07835512608289719,
+          "status": "compared",
+          "change": 0.02925582230091095,
+          "change_pct": 27.186659666418272
+        },
+        "vega": {
+          "before": 0.14996971189975739,
+          "after": 0.13223661482334137,
+          "status": "compared",
+          "change": -0.017733097076416016,
+          "change_pct": -11.824452318925008
+        },
+        "implied_volatility_percent": {
+          "before": 65.21209716796875,
+          "after": 55.678497314453125,
+          "status": "compared",
+          "change": -9.533599853515625,
+          "change_pct": -14.619373195374544
+        },
+        "implied_volatility_decimal": {
+          "before": 0.6521209478378296,
+          "after": 0.556784987449646,
+          "status": "compared",
+          "change": -0.0953359603881836,
+          "change_pct": -14.619367880188367
+        },
+        "volume": {
+          "before": 206.0,
+          "after": 519.0,
+          "status": "compared",
+          "change": 313.0,
+          "change_pct": 151.94174757281553
+        },
+        "open_interest": {
+          "before": 605.0,
+          "after": 1585.0,
+          "status": "compared",
+          "change": 980.0,
+          "change_pct": 161.98347107438016
+        },
+        "spread": {
+          "before": 0.14999961853027344,
+          "after": 0.14999985694885254,
+          "status": "compared",
+          "change": 2.384185791015625e-07,
+          "change_pct": 0.0001589461236219371
+        }
+      }
+    },
+    {
+      "con_id": "944555664",
+      "identity": {
+        "con_id": 944555664,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "P",
+        "strike": 135.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231P00135000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 5.25,
+          "ask": 5.550000190734863,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": -0.2392915040254593,
+          "gamma": 0.009161977097392082,
+          "theta": -0.12140748649835587,
+          "vega": 0.172926127910614,
+          "rho": null,
+          "implied_volatility_percent": 63.97712707519531,
+          "implied_volatility_decimal": 0.6397712826728821,
+          "volume": 169.0,
+          "open_interest": 854.0,
+          "spread": 0.3000001907348633
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "short_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 3.950000047683716,
+          "ask": 4.099999904632568,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": -0.22644899785518646,
+          "gamma": 0.010774354450404644,
+          "theta": -0.09070291370153427,
+          "vega": 0.1507280021905899,
+          "rho": null,
+          "implied_volatility_percent": 53.99150848388672,
+          "implied_volatility_decimal": 0.5399150848388672,
+          "volume": 505.0,
+          "open_interest": 1014.0,
+          "spread": 0.14999985694885254
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "short_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 5.25,
+          "after": 3.950000047683716,
+          "status": "compared",
+          "change": -1.2999999523162842,
+          "change_pct": -24.761903853643506
+        },
+        "ask": {
+          "before": 5.550000190734863,
+          "after": 4.099999904632568,
+          "status": "compared",
+          "change": -1.450000286102295,
+          "change_pct": -26.12613038325506
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": -0.2392915040254593,
+          "after": -0.22644899785518646,
+          "status": "compared",
+          "change": 0.012842506170272827,
+          "change_pct": 5.366887647171316
+        },
+        "gamma": {
+          "before": 0.009161977097392082,
+          "after": 0.010774354450404644,
+          "status": "compared",
+          "change": 0.0016123773530125618,
+          "change_pct": 17.598574367442133
+        },
+        "theta": {
+          "before": -0.12140748649835587,
+          "after": -0.09070291370153427,
+          "status": "compared",
+          "change": 0.030704572796821594,
+          "change_pct": 25.29051023326919
+        },
+        "vega": {
+          "before": 0.172926127910614,
+          "after": 0.1507280021905899,
+          "status": "compared",
+          "change": -0.02219812572002411,
+          "change_pct": -12.836767924103626
+        },
+        "implied_volatility_percent": {
+          "before": 63.97712707519531,
+          "after": 53.99150848388672,
+          "status": "compared",
+          "change": -9.985618591308594,
+          "change_pct": -15.608107221776352
+        },
+        "implied_volatility_decimal": {
+          "before": 0.6397712826728821,
+          "after": 0.5399150848388672,
+          "status": "compared",
+          "change": -0.09985619783401489,
+          "change_pct": -15.60810879425981
+        },
+        "volume": {
+          "before": 169.0,
+          "after": 505.0,
+          "status": "compared",
+          "change": 336.0,
+          "change_pct": 198.81656804733728
+        },
+        "open_interest": {
+          "before": 854.0,
+          "after": 1014.0,
+          "status": "compared",
+          "change": 160.0,
+          "change_pct": 18.735362997658083
+        },
+        "spread": {
+          "before": 0.3000001907348633,
+          "after": 0.14999985694885254,
+          "status": "compared",
+          "change": -0.15000033378601074,
+          "change_pct": -50.000079472809176
+        }
+      }
+    },
+    {
+      "con_id": "944555938",
+      "identity": {
+        "con_id": 944555938,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "P",
+        "strike": 160.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231P00160000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 16.100000381469727,
+          "ask": 16.5,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": -0.5323560237884521,
+          "gamma": 0.012681730091571808,
+          "theta": -0.13197584450244904,
+          "vega": 0.21309368312358856,
+          "rho": null,
+          "implied_volatility_percent": 59.9022102355957,
+          "implied_volatility_decimal": 0.5990220904350281,
+          "volume": 113.0,
+          "open_interest": 1356.0,
+          "spread": 0.39999961853027344
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "long_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 14.449999809265137,
+          "ask": 14.699999809265137,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": -0.5840719938278198,
+          "gamma": 0.015691056847572327,
+          "theta": -0.10633864998817444,
+          "vega": 0.2045358568429947,
+          "rho": null,
+          "implied_volatility_percent": 48.683284759521484,
+          "implied_volatility_decimal": 0.486832857131958,
+          "volume": 490.0,
+          "open_interest": 1402.0,
+          "spread": 0.25
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "long_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 16.100000381469727,
+          "after": 14.449999809265137,
+          "status": "compared",
+          "change": -1.6500005722045898,
+          "change_pct": -10.248450516210271
+        },
+        "ask": {
+          "before": 16.5,
+          "after": 14.699999809265137,
+          "status": "compared",
+          "change": -1.8000001907348633,
+          "change_pct": -10.909092065059777
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": -0.5323560237884521,
+          "after": -0.5840719938278198,
+          "status": "compared",
+          "change": -0.051715970039367676,
+          "change_pct": -9.714545854358283
+        },
+        "gamma": {
+          "before": 0.012681730091571808,
+          "after": 0.015691056847572327,
+          "status": "compared",
+          "change": 0.003009326756000519,
+          "change_pct": 23.729623121379134
+        },
+        "theta": {
+          "before": -0.13197584450244904,
+          "after": -0.10633864998817444,
+          "status": "compared",
+          "change": 0.025637194514274597,
+          "change_pct": 19.425671880280223
+        },
+        "vega": {
+          "before": 0.21309368312358856,
+          "after": 0.2045358568429947,
+          "status": "compared",
+          "change": -0.008557826280593872,
+          "change_pct": -4.015992475774406
+        },
+        "implied_volatility_percent": {
+          "before": 59.9022102355957,
+          "after": 48.683284759521484,
+          "status": "compared",
+          "change": -11.218925476074219,
+          "change_pct": -18.728733767836157
+        },
+        "implied_volatility_decimal": {
+          "before": 0.5990220904350281,
+          "after": 0.486832857131958,
+          "status": "compared",
+          "change": -0.11218923330307007,
+          "change_pct": -18.728730558433135
+        },
+        "volume": {
+          "before": 113.0,
+          "after": 490.0,
+          "status": "compared",
+          "change": 377.0,
+          "change_pct": 333.6283185840708
+        },
+        "open_interest": {
+          "before": 1356.0,
+          "after": 1402.0,
+          "status": "compared",
+          "change": 46.0,
+          "change_pct": 3.392330383480826
+        },
+        "spread": {
+          "before": 0.39999961853027344,
+          "after": 0.25,
+          "status": "compared",
+          "change": -0.14999961853027344,
+          "change_pct": -37.49994039529838
+        }
+      }
+    },
+    {
+      "con_id": "944555984",
+      "identity": {
+        "con_id": 944555984,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "P",
+        "strike": 165.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231P00165000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 19.149999618530273,
+          "ask": 19.600000381469727,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": -0.5923245549201965,
+          "gamma": 0.012480697594583035,
+          "theta": -0.13202287256717682,
+          "vega": 0.210768923163414,
+          "rho": null,
+          "implied_volatility_percent": 59.432498931884766,
+          "implied_volatility_decimal": 0.5943250060081482,
+          "volume": 137.0,
+          "open_interest": 475.0,
+          "spread": 0.4500007629394531
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "long_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 17.700000762939453,
+          "ask": 18.0,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": -0.6578278541564941,
+          "gamma": 0.015047013759613037,
+          "theta": -0.0971100851893425,
+          "vega": 0.19199340045452118,
+          "rho": null,
+          "implied_volatility_percent": 48.16929244995117,
+          "implied_volatility_decimal": 0.481692910194397,
+          "volume": 57.0,
+          "open_interest": 639.0,
+          "spread": 0.2999992370605469
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "long_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 19.149999618530273,
+          "after": 17.700000762939453,
+          "status": "compared",
+          "change": -1.4499988555908203,
+          "change_pct": -7.57179574138344
+        },
+        "ask": {
+          "before": 19.600000381469727,
+          "after": 18.0,
+          "status": "compared",
+          "change": -1.6000003814697266,
+          "change_pct": -8.16326709351701
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": -0.5923245549201965,
+          "after": -0.6578278541564941,
+          "status": "compared",
+          "change": -0.06550329923629761,
+          "change_pct": -11.058683738870629
+        },
+        "gamma": {
+          "before": 0.012480697594583035,
+          "after": 0.015047013759613037,
+          "status": "compared",
+          "change": 0.0025663161650300026,
+          "change_pct": 20.56228143965169
+        },
+        "theta": {
+          "before": -0.13202287256717682,
+          "after": -0.0971100851893425,
+          "status": "compared",
+          "change": 0.03491278737783432,
+          "change_pct": 26.444499122733255
+        },
+        "vega": {
+          "before": 0.210768923163414,
+          "after": 0.19199340045452118,
+          "status": "compared",
+          "change": -0.018775522708892822,
+          "change_pct": -8.908107716779352
+        },
+        "implied_volatility_percent": {
+          "before": 59.432498931884766,
+          "after": 48.16929244995117,
+          "status": "compared",
+          "change": -11.263206481933594,
+          "change_pct": -18.951258460194122
+        },
+        "implied_volatility_decimal": {
+          "before": 0.5943250060081482,
+          "after": 0.481692910194397,
+          "status": "compared",
+          "change": -0.11263209581375122,
+          "change_pct": -18.951263143083537
+        },
+        "volume": {
+          "before": 137.0,
+          "after": 57.0,
+          "status": "compared",
+          "change": -80.0,
+          "change_pct": -58.3941605839416
+        },
+        "open_interest": {
+          "before": 475.0,
+          "after": 639.0,
+          "status": "compared",
+          "change": 164.0,
+          "change_pct": 34.526315789473685
+        },
+        "spread": {
+          "before": 0.4500007629394531,
+          "after": 0.2999992370605469,
+          "status": "compared",
+          "change": -0.15000152587890625,
+          "change_pct": -33.333615903022086
+        }
+      }
+    },
+    {
+      "con_id": "944556039",
+      "identity": {
+        "con_id": 944556039,
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "right": "P",
+        "strike": 170.0,
+        "currency": "USD",
+        "multiplier": 100.0,
+        "local_symbol": "NVDA  261231P00170000"
+      },
+      "baseline": {
+        "captured_at": "2026-11-17T16:48:57+00:00",
+        "market_time_eastern": "2026-11-17T11:48:57-05:00",
+        "values": {
+          "bid": 22.5,
+          "ask": 23.0,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 153.83535766601562,
+          "delta": -0.6493555307388306,
+          "gamma": 0.01203070767223835,
+          "theta": -0.1215987280011177,
+          "vega": 0.19785822927951813,
+          "rho": null,
+          "implied_volatility_percent": 59.063262939453125,
+          "implied_volatility_decimal": 0.5906326174736023,
+          "volume": 134.0,
+          "open_interest": 700.0,
+          "spread": 0.5
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-17T16:48:42+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-17T16:48:42+00:00",
+          "exchange_resolution_status": null,
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-17T16:48:57+00:00",
+          "strategies_observed": [
+            "long_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "followup": {
+        "captured_at": "2026-11-18T18:24:04+00:00",
+        "market_time_eastern": "2026-11-18T13:24:04-05:00",
+        "values": {
+          "bid": 21.350000381469727,
+          "ask": 21.649999618530273,
+          "last": null,
+          "last_price": null,
+          "mark": null,
+          "mark_price": null,
+          "underlying_price": 151.99600219726562,
+          "delta": -0.7251279950141907,
+          "gamma": 0.013902490958571434,
+          "theta": -0.0846797302365303,
+          "vega": 0.1727076768875122,
+          "rho": null,
+          "implied_volatility_percent": 47.83891296386719,
+          "implied_volatility_decimal": 0.47838911414146423,
+          "volume": 75.0,
+          "open_interest": 742.0,
+          "spread": 0.2999992370605469
+        },
+        "provenance": {
+          "market_data_type": 1,
+          "outside_rth": false,
+          "quote_condition_available": false,
+          "quote_condition": null,
+          "quote_condition_source": "not_available_from_reqMktData",
+          "quote_condition_status": "unavailable",
+          "open_interest_source": "ibkr_ticker_putOpenInterest",
+          "open_interest_as_of": null,
+          "open_interest_as_of_status": "unavailable",
+          "open_interest_freshness": "unknown",
+          "open_interest_observed_at": "2026-11-18T18:23:54+00:00",
+          "greeks_source": "ibkr_snapshot",
+          "iv_source": "ibkr_snapshot",
+          "source_timestamp": null,
+          "source_timestamp_status": null,
+          "quote_observed_at": "2026-11-18T18:23:54+00:00",
+          "exchange_resolution_status": "resolved",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": null,
+          "execution_blocked": true,
+          "ranking_eligibility": "diagnostic_only",
+          "two_sided_non_crossed_quote": true,
+          "captured_at": "2026-11-18T18:24:04+00:00",
+          "strategies_observed": [
+            "long_put"
+          ]
+        },
+        "execution_limitations": [
+          "execution_blocked",
+          "quote_condition_unverified",
+          "open_interest_not_fresh",
+          "open_interest_as_of_unavailable"
+        ]
+      },
+      "elapsed_hours": 25.585277777777776,
+      "identity_errors": [],
+      "field_changes": {
+        "bid": {
+          "before": 22.5,
+          "after": 21.350000381469727,
+          "status": "compared",
+          "change": -1.1499996185302734,
+          "change_pct": -5.1111094156901045
+        },
+        "ask": {
+          "before": 23.0,
+          "after": 21.649999618530273,
+          "status": "compared",
+          "change": -1.3500003814697266,
+          "change_pct": -5.869566875955333
+        },
+        "underlying_price": {
+          "before": 153.83535766601562,
+          "after": 151.99600219726562,
+          "status": "compared",
+          "change": -1.83935546875,
+          "change_pct": -1.195664960680453
+        },
+        "delta": {
+          "before": -0.6493555307388306,
+          "after": -0.7251279950141907,
+          "status": "compared",
+          "change": -0.07577246427536011,
+          "change_pct": -11.668871779554555
+        },
+        "gamma": {
+          "before": 0.01203070767223835,
+          "after": 0.013902490958571434,
+          "status": "compared",
+          "change": 0.001871783286333084,
+          "change_pct": 15.558380581820197
+        },
+        "theta": {
+          "before": -0.1215987280011177,
+          "after": -0.0846797302365303,
+          "status": "compared",
+          "change": 0.0369189977645874,
+          "change_pct": 30.361335493779222
+        },
+        "vega": {
+          "before": 0.19785822927951813,
+          "after": 0.1727076768875122,
+          "status": "compared",
+          "change": -0.02515055239200592,
+          "change_pct": -12.7114007254534
+        },
+        "implied_volatility_percent": {
+          "before": 59.063262939453125,
+          "after": 47.83891296386719,
+          "status": "compared",
+          "change": -11.224349975585938,
+          "change_pct": -19.003944951521273
+        },
+        "implied_volatility_decimal": {
+          "before": 0.5906326174736023,
+          "after": 0.47838911414146423,
+          "status": "compared",
+          "change": -0.11224350333213806,
+          "change_pct": -19.003945940583726
+        },
+        "volume": {
+          "before": 134.0,
+          "after": 75.0,
+          "status": "compared",
+          "change": -59.0,
+          "change_pct": -44.02985074626866
+        },
+        "open_interest": {
+          "before": 700.0,
+          "after": 742.0,
+          "status": "compared",
+          "change": 42.0,
+          "change_pct": 6.0
+        },
+        "spread": {
+          "before": 0.5,
+          "after": 0.2999992370605469,
+          "status": "compared",
+          "change": -0.20000076293945312,
+          "change_pct": -40.000152587890625
+        }
+      }
+    }
+  ],
+  "scope": "saved_market_data_change_only; does not validate provider truth, executable fills, PnL, probabilities, or recommendations",
+  "read_only": true,
+  "source_file": "D:\\option_trading_system\\output\\paper_rth\\collection_20261119_all_replay_merged.json"
+}

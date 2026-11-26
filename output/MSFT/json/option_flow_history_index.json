@@ -1,0 +1,1074 @@
+[
+  {
+    "timestamp": "20260419_104840",
+    "generated_at": "2026-04-19T10:48:40.338933",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260419_104840.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260419_104840.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260419_112415",
+    "generated_at": "2026-04-19T11:24:15.247710",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260419_112415.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260419_112415.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260419_134300",
+    "generated_at": "2026-04-19T13:43:00.062012",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260419_134300.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260419_134300.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260419_134316",
+    "generated_at": "2026-04-19T13:43:16.884746",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260419_134316.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260419_134316.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260419_151508",
+    "generated_at": "2026-04-19T15:15:08.597088",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260419_151508.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260419_151508.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260419_151649",
+    "generated_at": "2026-04-19T15:16:49.581299",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260419_151649.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260419_151649.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260419_151706",
+    "generated_at": "2026-04-19T15:17:06.712164",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260419_151706.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260419_151706.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260420_205332",
+    "generated_at": "2026-04-20T20:53:32.086291",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260420_205332.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260420_205332.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260420_210353",
+    "generated_at": "2026-04-20T21:03:53.501506",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260420_210353.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260420_210353.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260420_210453",
+    "generated_at": "2026-04-20T21:04:53.719389",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260420_210453.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260420_210453.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260420_212036",
+    "generated_at": "2026-04-20T21:20:36.159380",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260420_212036.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260420_212036.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260427_222350",
+    "generated_at": "2026-04-27T22:23:50.495648",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260427_222350.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260427_222350.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260427_230357",
+    "generated_at": "2026-04-27T23:03:57.874751",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260427_230357.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260427_230357.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260428_231634",
+    "generated_at": "2026-04-28T23:16:34.036639",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260428_231634.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260428_231634.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260429_001657",
+    "generated_at": "2026-04-29T00:16:57.714177",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260429_001657.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260429_001657.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260429_001716",
+    "generated_at": "2026-04-29T00:17:16.124016",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260429_001716.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260429_001716.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260429_003403",
+    "generated_at": "2026-04-29T00:34:03.110199",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260429_003403.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260429_003403.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260429_210436",
+    "generated_at": "2026-04-29T21:04:36.800377",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260429_210436.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260429_210436.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260429_210641",
+    "generated_at": "2026-04-29T21:06:41.009428",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260429_210641.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260429_210641.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260504_162007",
+    "generated_at": "2026-05-04T16:20:07.555494",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260504_162007.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260504_162007.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260504_163207",
+    "generated_at": "2026-05-04T16:32:07.728148",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260504_163207.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260504_163207.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260504_173810",
+    "generated_at": "2026-05-04T17:38:10.099555",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260504_173810.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260504_173810.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260504_180832",
+    "generated_at": "2026-05-04T18:08:32.594928",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260504_180832.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260504_180832.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260504_181139",
+    "generated_at": "2026-05-04T18:11:39.180367",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260504_181139.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260504_181139.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260505_155750",
+    "generated_at": "2026-05-05T15:57:50.277847",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260505_155750.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260505_155750.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260505_155807",
+    "generated_at": "2026-05-05T15:58:07.046924",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260505_155807.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260505_155807.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260505_161627",
+    "generated_at": "2026-05-05T16:16:27.828455",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260505_161627.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260505_161627.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260505_161644",
+    "generated_at": "2026-05-05T16:16:44.306236",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260505_161644.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260505_161644.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260505_183439",
+    "generated_at": "2026-05-05T18:34:39.021771",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260505_183439.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260505_183439.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260511_163459",
+    "generated_at": "2026-05-11T16:34:59.681144",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260511_163459.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260511_163459.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260511_163713",
+    "generated_at": "2026-05-11T16:37:13.833945",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260511_163713.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260511_163713.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260511_163730",
+    "generated_at": "2026-05-11T16:37:30.611664",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260511_163730.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260511_163730.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260526_184417",
+    "generated_at": "2026-05-26T18:44:17.364242",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260526_184417.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260526_184417.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260526_230308",
+    "generated_at": "2026-05-26T23:03:08.698889",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260526_230308.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260526_230308.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260527_004955",
+    "generated_at": "2026-05-27T00:49:55.046632",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260527_004955.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260527_004955.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260528_110001",
+    "generated_at": "2026-05-28T11:00:01.975356",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260528_110001.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260528_110001.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260528_110255",
+    "generated_at": "2026-05-28T11:02:55.625186",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260528_110255.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260528_110255.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260528_110811",
+    "generated_at": "2026-05-28T11:08:11.223329",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260528_110811.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260528_110811.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260528_112923",
+    "generated_at": "2026-05-28T11:29:23.364969",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260528_112923.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260528_112923.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260528_113212",
+    "generated_at": "2026-05-28T11:32:12.864888",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260528_113212.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260528_113212.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260528_131401",
+    "generated_at": "2026-05-28T13:14:01.106783",
+    "file_path": "output\\MSFT\\json\\option_flow_MSFT_20260528_131401.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260528_131401.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260528_142013",
+    "generated_at": "2026-05-28T14:20:13.626618",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260528_142013.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260528_142013.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260611_145543",
+    "generated_at": "2026-06-11T14:55:43.650444",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260611_145543.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260611_145543.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-17"
+    ]
+  },
+  {
+    "timestamp": "20260611_215745",
+    "generated_at": "2026-06-11T21:57:45.277163",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260611_215745.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260611_215745.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-17"
+    ]
+  },
+  {
+    "timestamp": "20260612_014342",
+    "generated_at": "2026-06-12T01:43:42.966701",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260612_014342.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260612_014342.json",
+    "comparison_available": true,
+    "directional_bias": "neutral",
+    "confidence": "low",
+    "expirations": [
+      "2026-07-17"
+    ]
+  },
+  {
+    "timestamp": "20260612_022052",
+    "generated_at": "2026-06-12T02:20:52.621434",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260612_022052.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260612_022052.json",
+    "comparison_available": true,
+    "directional_bias": "bearish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-07-17"
+    ]
+  },
+  {
+    "timestamp": "20260612_022904",
+    "generated_at": "2026-06-12T02:29:04.708402",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260612_022904.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260612_022904.json",
+    "comparison_available": true,
+    "directional_bias": "bearish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-07-17"
+    ]
+  },
+  {
+    "timestamp": "20260612_220030",
+    "generated_at": "2026-06-12T22:00:30.964836",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260612_220030.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260612_220030.json",
+    "comparison_available": true,
+    "directional_bias": "neutral",
+    "confidence": "low",
+    "expirations": [
+      "2026-07-17"
+    ]
+  },
+  {
+    "timestamp": "20260616_234920",
+    "generated_at": "2026-06-16T23:49:20.664900",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260616_234920.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260616_234920.json",
+    "comparison_available": true,
+    "directional_bias": "bearish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-07-17"
+    ]
+  },
+  {
+    "timestamp": "20260616_235554",
+    "generated_at": "2026-06-16T23:55:54.584558",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260616_235554.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260616_235554.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-09-18"
+    ]
+  },
+  {
+    "timestamp": "20260616_235607",
+    "generated_at": "2026-06-16T23:56:07.224412",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260616_235607.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260616_235607.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-08-21"
+    ]
+  },
+  {
+    "timestamp": "20260706_214906",
+    "generated_at": "2026-07-06T21:49:06.495014",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260706_214906.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260706_214906.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-31"
+    ]
+  },
+  {
+    "timestamp": "20260707_001737",
+    "generated_at": "2026-07-07T00:17:37.643446",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260707_001737.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260707_001737.json",
+    "comparison_available": true,
+    "directional_bias": "neutral",
+    "confidence": "low",
+    "expirations": [
+      "2026-07-31"
+    ]
+  },
+  {
+    "timestamp": "20260916_173927",
+    "generated_at": "2026-09-16T17:39:27.085170",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260916_173927.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260916_173927.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260922_231804",
+    "generated_at": "2026-09-22T23:18:04.176626",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260922_231804.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260922_231804.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260922_231820",
+    "generated_at": "2026-09-22T23:18:20.415459",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260922_231820.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260922_231820.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260922_231903",
+    "generated_at": "2026-09-22T23:19:03.240619",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260922_231903.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260922_231903.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260922_232004",
+    "generated_at": "2026-09-22T23:20:04.017526",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260922_232004.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260922_232004.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260922_232203",
+    "generated_at": "2026-09-22T23:22:03.894495",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260922_232203.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260922_232203.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260926_174919",
+    "generated_at": "2026-09-26T17:49:19.392404",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20260926_174919.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20260926_174919.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_155245",
+    "generated_at": "2026-10-05T15:52:45.128733",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_155245.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_155245.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_155301",
+    "generated_at": "2026-10-05T15:53:01.439231",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_155301.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_155301.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_164207",
+    "generated_at": "2026-10-05T16:42:07.698322",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_164207.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_164207.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_183410",
+    "generated_at": "2026-10-05T18:34:10.660246",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_183410.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_183410.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_183620",
+    "generated_at": "2026-10-05T18:36:20.660687",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_183620.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_183620.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_194128",
+    "generated_at": "2026-10-05T19:41:28.414054",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_194128.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_194128.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_211240",
+    "generated_at": "2026-10-05T21:12:40.018919",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_211240.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_211240.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_221836",
+    "generated_at": "2026-10-05T22:18:36.345709",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_221836.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_221836.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_222103",
+    "generated_at": "2026-10-05T22:21:03.571944",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_222103.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_222103.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_224251",
+    "generated_at": "2026-10-05T22:42:51.800322",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_224251.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_224251.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_224307",
+    "generated_at": "2026-10-05T22:43:07.743804",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_224307.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_224307.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_234137",
+    "generated_at": "2026-10-05T23:41:38.000470",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_234137.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_234137.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_234153",
+    "generated_at": "2026-10-05T23:41:53.864800",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261005_234153.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261005_234153.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261013_232358",
+    "generated_at": "2026-10-13T23:23:58.270099",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261013_232358.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261013_232358.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261013_232414",
+    "generated_at": "2026-10-13T23:24:14.465956",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261013_232414.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261013_232414.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261014_003840",
+    "generated_at": "2026-10-14T00:38:40.967744",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261014_003840.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261014_003840.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261014_225426",
+    "generated_at": "2026-10-14T22:54:26.062266",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261014_225426.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261014_225426.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261014_235557",
+    "generated_at": "2026-10-14T23:55:57.511695",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261014_235557.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261014_235557.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261019_155758",
+    "generated_at": "2026-10-19T15:57:58.753898",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261019_155758.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261019_155758.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261019_185611",
+    "generated_at": "2026-10-19T18:56:11.499927",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261019_185611.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261019_185611.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261019_185858",
+    "generated_at": "2026-10-19T18:58:58.557957",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261019_185858.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261019_185858.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261019_231748",
+    "generated_at": "2026-10-19T23:17:48.430382",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261019_231748.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261019_231748.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261019_232005",
+    "generated_at": "2026-10-19T23:20:05.882317",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261019_232005.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261019_232005.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261019_232022",
+    "generated_at": "2026-10-19T23:20:22.625069",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261019_232022.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261019_232022.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261019_233923",
+    "generated_at": "2026-10-19T23:39:23.193363",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261019_233923.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261019_233923.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261019_233940",
+    "generated_at": "2026-10-19T23:39:40.631786",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261019_233940.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261019_233940.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261020_210622",
+    "generated_at": "2026-10-20T21:06:22.108940",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261020_210622.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261020_210622.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261026_170501",
+    "generated_at": "2026-10-26T17:05:01.819371",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261026_170501.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261026_170501.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261026_200115",
+    "generated_at": "2026-10-26T20:01:15.624270",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261026_200115.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261026_200115.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261026_200134",
+    "generated_at": "2026-10-26T20:01:34.978973",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261026_200134.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261026_200134.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261028_145313",
+    "generated_at": "2026-10-28T14:53:13.525614",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261028_145313.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261028_145313.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261028_182953",
+    "generated_at": "2026-10-28T18:29:53.525609",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261028_182953.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261028_182953.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261029_164409",
+    "generated_at": "2026-10-29T16:44:09.972313",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261029_164409.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261029_164409.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261030_021409",
+    "generated_at": "2026-10-30T02:14:09.284078",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261030_021409.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261030_021409.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261030_030415",
+    "generated_at": "2026-10-30T03:04:15.661093",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261030_030415.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261030_030415.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261030_030510",
+    "generated_at": "2026-10-30T03:05:10.519634",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261030_030510.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261030_030510.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261030_034109",
+    "generated_at": "2026-10-30T03:41:10.005262",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261030_034109.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261030_034109.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261030_034204",
+    "generated_at": "2026-10-30T03:42:04.579918",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261030_034204.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261030_034204.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261104_040459",
+    "generated_at": "2026-11-04T04:04:59.267784",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261104_040459.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261104_040459.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261104_042648",
+    "generated_at": "2026-11-04T04:26:48.683514",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261104_042648.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261104_042648.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261104_042709",
+    "generated_at": "2026-11-04T04:27:09.295611",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261104_042709.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261104_042709.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261105_003048",
+    "generated_at": "2026-11-05T00:30:48.013397",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261105_003048.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261105_003048.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261105_021956",
+    "generated_at": "2026-11-05T02:19:56.655622",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261105_021956.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261105_021956.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261105_030352",
+    "generated_at": "2026-11-05T03:03:52.056428",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261105_030352.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261105_030352.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261105_032444",
+    "generated_at": "2026-11-05T03:24:44.641660",
+    "file_path": "output/MSFT\\json\\option_flow_MSFT_20261105_032444.json",
+    "source_snapshot_file": "output/MSFT\\json\\option_snapshot_MSFT_20261105_032444.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  }
+]

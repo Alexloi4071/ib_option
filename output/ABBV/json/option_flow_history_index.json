@@ -1,0 +1,14 @@
+[
+  {
+    "timestamp": "20260427_214233",
+    "generated_at": "2026-04-27T21:42:33.564329",
+    "file_path": "output\\ABBV\\json\\option_flow_ABBV_20260427_214233.json",
+    "source_snapshot_file": "output/ABBV\\json\\option_snapshot_ABBV_20260427_214233.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-05-01"
+    ]
+  }
+]

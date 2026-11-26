@@ -1,0 +1,4697 @@
+{
+  "metadata": {
+    "system": "Options Trading Analysis System",
+    "version": "2.0",
+    "generated_at": "2026-03-09T00:37:09.518106",
+    "ticker": "TEST",
+    "analysis_date": "2024-01-01"
+  },
+  "raw_data": {
+    "stock_price": 60.5,
+    "current_price": 60.5,
+    "eps": 5.0,
+    "pe_ratio": 20.0,
+    "forward_pe": 18.0,
+    "calls": [],
+    "puts": [],
+    "risk_free_rate": 0.05,
+    "dividend_yield": 0.0,
+    "implied_volatility": 25.0,
+    "option_chain": {
+      "calls": [
+        {
+          "strike": 50.5,
+          "lastPrice": 3.0,
+          "bid": 2.3,
+          "ask": 3.7,
+          "impliedVolatility": 0.2665289256198347,
+          "delta": 0.5826446280991735,
+          "theta": -0.05330578512396694,
+          "volume": 100,
+          "openInterest": 500
+        },
+        {
+          "strike": 55.5,
+          "lastPrice": 2.5,
+          "bid": 1.9,
+          "ask": 3.1,
+          "impliedVolatility": 0.25826446280991733,
+          "delta": 0.5413223140495868,
+          "theta": -0.05165289256198347,
+          "volume": 110,
+          "openInterest": 550
+        },
+        {
+          "strike": 60.5,
+          "lastPrice": 2.0,
+          "bid": 1.5,
+          "ask": 2.5,
+          "impliedVolatility": 0.25,
+          "delta": 0.5,
+          "theta": -0.05,
+          "volume": 120,
+          "openInterest": 600
+        },
+        {
+          "strike": 65.5,
+          "lastPrice": 2.5,
+          "bid": 1.9,
+          "ask": 3.1,
+          "impliedVolatility": 0.25826446280991733,
+          "delta": 0.45867768595041325,
+          "theta": -0.05165289256198347,
+          "volume": 130,
+          "openInterest": 650
+        },
+        {
+          "strike": 70.5,
+          "lastPrice": 3.0,
+          "bid": 2.3,
+          "ask": 3.7,
+          "impliedVolatility": 0.2665289256198347,
+          "delta": 0.41735537190082644,
+          "theta": -0.05330578512396694,
+          "volume": 140,
+          "openInterest": 700
+        }
+      ],
+      "puts": [
+        {
+          "strike": 50.5,
+          "lastPrice": 3.0,
+          "bid": 2.3,
+          "ask": 3.7,
+          "impliedVolatility": 0.2665289256198347,
+          "delta": 0.5826446280991735,
+          "theta": -0.05330578512396694,
+          "volume": 100,
+          "openInterest": 500
+        },
+        {
+          "strike": 55.5,
+          "lastPrice": 2.5,
+          "bid": 1.9,
+          "ask": 3.1,
+          "impliedVolatility": 0.25826446280991733,
+          "delta": 0.5413223140495868,
+          "theta": -0.05165289256198347,
+          "volume": 110,
+          "openInterest": 550
+        },
+        {
+          "strike": 60.5,
+          "lastPrice": 2.0,
+          "bid": 1.5,
+          "ask": 2.5,
+          "impliedVolatility": 0.25,
+          "delta": 0.5,
+          "theta": -0.05,
+          "volume": 120,
+          "openInterest": 600
+        },
+        {
+          "strike": 65.5,
+          "lastPrice": 2.5,
+          "bid": 1.9,
+          "ask": 3.1,
+          "impliedVolatility": 0.25826446280991733,
+          "delta": 0.45867768595041325,
+          "theta": -0.05165289256198347,
+          "volume": 130,
+          "openInterest": 650
+        },
+        {
+          "strike": 70.5,
+          "lastPrice": 3.0,
+          "bid": 2.3,
+          "ask": 3.7,
+          "impliedVolatility": 0.2665289256198347,
+          "delta": 0.41735537190082644,
+          "theta": -0.05330578512396694,
+          "volume": 140,
+          "openInterest": 700
+        }
+      ]
+    },
+    "days_to_expiration": 30,
+    "expiration_date": "2024-12-31",
+    "analysis_date": "2024-01-01"
+  },
+  "calculations": {
+    "module1_support_resistance_multi": {
+      "stock_price": 60.5,
+      "implied_volatility": 25.0,
+      "days_to_expiration": 30,
+      "time_factor": 0.345,
+      "results": {
+        "68%": {
+          "z_score": 1.0,
+          "price_move": 5.22,
+          "support": 55.28,
+          "resistance": 65.72,
+          "move_percentage": 8.63
+        },
+        "80%": {
+          "z_score": 1.28,
+          "price_move": 6.68,
+          "support": 53.82,
+          "resistance": 67.18,
+          "move_percentage": 11.04
+        },
+        "90%": {
+          "z_score": 1.645,
+          "price_move": 8.58,
+          "support": 51.92,
+          "resistance": 69.08,
+          "move_percentage": 14.19
+        },
+        "95%": {
+          "z_score": 1.96,
+          "price_move": 10.23,
+          "support": 50.27,
+          "resistance": 70.73,
+          "move_percentage": 16.91
+        },
+        "99%": {
+          "z_score": 2.58,
+          "price_move": 13.46,
+          "support": 47.04,
+          "resistance": 73.96,
+          "move_percentage": 22.25
+        }
+      },
+      "calculation_date": "2026-03-09"
+    },
+    "module1_support_resistance": {
+      "stock_price": 60.5,
+      "implied_volatility": 25.0,
+      "days_to_expiration": 30,
+      "z_score": 1.645,
+      "confidence_level": "90% (1.645 σ)",
+      "price_move": 8.58,
+      "support_level": 51.92,
+      "resistance_level": 69.08,
+      "volatility_percentage": 14.19,
+      "calculation_date": "2026-03-09"
+    },
+    "module2_fair_value": {
+      "stock_price": 60.5,
+      "risk_free_rate": 0.05,
+      "days_to_expiration": 30,
+      "expected_dividend": 0,
+      "time_factor": 0.0822,
+      "fair_value": 60.5,
+      "forward_price": 60.5,
+      "difference": 0.0,
+      "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+      "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+      "calculation_date": "2024-01-01"
+    },
+    "module4_pe_valuation": {
+      "eps": 5.0,
+      "pe_multiple": 18.0,
+      "estimated_price": 90.0,
+      "current_price": 60.5,
+      "difference": 29.5,
+      "difference_percentage": 48.76,
+      "valuation": "低估 (>10%)",
+      "calculation_date": "2024-01-01"
+    },
+    "module5_rate_pe_relation": {
+      "long_term_rate": 0.05,
+      "reasonable_pe": 2000.0,
+      "current_pe": 18.0,
+      "pe_difference": -1982.0,
+      "valuation": "低於利率基準 (<-2倍)",
+      "rate_change_impact": "利率極低，PE應明顯上升",
+      "calculation_date": "2024-01-01",
+      "行業": "Unknown",
+      "行業比較": "無行業數據（Unknown 未在映射表中）",
+      "PEG評估": "無 PEG 數據",
+      "評估框架": "利率基準 PE=2000.0",
+      "說明": "基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）"
+    },
+    "module6_hedge_quantity": {
+      "stock_quantity": 1000,
+      "stock_price": 60.5,
+      "portfolio_value": 60500.0,
+      "option_multiplier": 100,
+      "hedge_contracts": 10,
+      "coverage_percentage": 100.0,
+      "calculation_date": "2024-01-01"
+    },
+    "module12_annual_yield": {
+      "status": "skipped",
+      "reason": "數據不足: strike=None, premium=0.0, days=30"
+    },
+    "module13_position_analysis": {
+      "volume": 0,
+      "open_interest": 0,
+      "price_change": 0.0,
+      "volume_oi_ratio": 0,
+      "market_sentiment": "中性 (中等成交量)",
+      "position_strength": "弱 (低成交/未平倉比)",
+      "trend_analysis": "趨勢中等 - 需等待突破信號",
+      "calculation_date": "2024-01-01",
+      "call_volume": null,
+      "call_open_interest": null,
+      "put_volume": null,
+      "put_open_interest": null,
+      "put_call_ratio": null
+    },
+    "module21_momentum_filter": {
+      "status": "skipped",
+      "reason": "歷史數據不足",
+      "momentum_score": 0.5,
+      "note": "使用默認中性動量 (0.5)"
+    },
+    "module3_arbitrage_spread": {
+      "status": "skipped",
+      "reason": "缺少前置條件: 市場期權價格, Module 15 結果",
+      "market_price": 0.0,
+      "module15_available": false,
+      "degradation_note": "! 降級: 套戥水位計算需要市場價格和期權理論價"
+    },
+    "module20_fundamental_health": {
+      "status": "skipped",
+      "reason": "數據不足 (僅 0/5 個指標)",
+      "available_metrics": 0,
+      "required_metrics": 3,
+      "missing_metrics": [
+        "peg_ratio",
+        "roe",
+        "profit_margin",
+        "debt_eq",
+        "inst_own"
+      ],
+      "available_data": {},
+      "degradation_note": "! 降級: 基本面健康檢查需要至少3個指標才能執行"
+    },
+    "module23_dynamic_iv_threshold": {
+      "current_iv": 25.0,
+      "high_threshold": 25.0,
+      "low_threshold": 15.0,
+      "median_iv": 20.0,
+      "status": "NORMAL (VIX基準範圍內)",
+      "data_quality": "insufficient",
+      "historical_days": 0,
+      "calculation_date": "2026-03-09 00:37:09",
+      "percentile_75": 25.0,
+      "percentile_25": 15.0,
+      "iv_min": 15.0,
+      "iv_max": 25.0,
+      "reliability": "unreliable",
+      "warning": "歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用",
+      "iv_source": "Market IV (initial)",
+      "iv_used": 25.0,
+      "iv_used_decimal": 0.25,
+      "market_iv": 25.0,
+      "atm_iv_available": false,
+      "trading_suggestion": {
+        "action": "Neutral",
+        "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+        "strategies": [
+          "Calendar Spread",
+          "Butterfly",
+          "觀望"
+        ],
+        "confidence": "Low"
+      }
+    },
+    "module22_optimal_strike": {
+      "long_call": {
+        "analyzed_strikes": [
+          {
+            "strike": 55.5,
+            "option_type": "call",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.5413,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 110,
+            "open_interest": 550,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.58,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 100.0,
+            "composite_score": 84.94,
+            "strategy_suitability": {},
+            "max_loss": 2.5,
+            "breakeven": 58.0,
+            "potential_profit": 11.08,
+            "win_probability": 0.5413,
+            "expected_return": 4.85,
+            "theta_adjusted_return": 3.3,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4587
+          },
+          {
+            "strike": 50.5,
+            "option_type": "call",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.0,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 100.0,
+            "composite_score": 83.43,
+            "strategy_suitability": {},
+            "max_loss": 3.0,
+            "breakeven": 53.5,
+            "potential_profit": 15.58,
+            "win_probability": 0.5826,
+            "expected_return": 7.83,
+            "theta_adjusted_return": 6.23,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4174
+          },
+          {
+            "strike": 60.5,
+            "option_type": "call",
+            "bid": 1.5,
+            "ask": 2.5,
+            "last_price": 2.0,
+            "mark_price": 2.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "bid_ask_spread_pct": 50.0,
+            "iv": 25.0,
+            "iv_rank": 50.0,
+            "iv_skew": 0.0,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.17,
+            "greeks_score": 77.0,
+            "iv_score": 60.0,
+            "risk_reward_score": 63.7,
+            "composite_score": 77.99,
+            "strategy_suitability": {},
+            "max_loss": 2.0,
+            "breakeven": 62.5,
+            "potential_profit": 6.58,
+            "win_probability": 0.5,
+            "expected_return": 2.29,
+            "theta_adjusted_return": 0.79,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5
+          },
+          {
+            "strike": 70.5,
+            "option_type": "call",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 52.33,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 20.0,
+            "composite_score": 70.53,
+            "strategy_suitability": {},
+            "max_loss": 3.0,
+            "breakeven": 73.5,
+            "potential_profit": 0,
+            "win_probability": 0.4174,
+            "expected_return": -1.75,
+            "theta_adjusted_return": -3.35,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5826
+          },
+          {
+            "strike": 65.5,
+            "option_type": "call",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.75,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 20.0,
+            "composite_score": 70.29,
+            "strategy_suitability": {},
+            "max_loss": 2.5,
+            "breakeven": 68.0,
+            "potential_profit": 1.08,
+            "win_probability": 0.4587,
+            "expected_return": -0.86,
+            "theta_adjusted_return": -2.41,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5413
+          }
+        ],
+        "top_recommendations": [
+          {
+            "rank": 1,
+            "strike": 55.5,
+            "composite_score": 84.94,
+            "liquidity_score": 50.58,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 100.0,
+            "delta": 0.5413,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 110,
+            "open_interest": 550,
+            "iv": 25.83,
+            "iv_skew": 0.83,
+            "bid_ask_spread_pct": 48.0,
+            "safety_probability": 0.4587,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM、風險回報比佳"
+          },
+          {
+            "rank": 2,
+            "strike": 50.5,
+            "composite_score": 83.43,
+            "liquidity_score": 50.0,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 100.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "iv": 26.65,
+            "iv_skew": 1.65,
+            "bid_ask_spread_pct": 46.67,
+            "safety_probability": 0.4174,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM、風險回報比佳"
+          },
+          {
+            "rank": 3,
+            "strike": 60.5,
+            "composite_score": 77.99,
+            "liquidity_score": 51.17,
+            "greeks_score": 77.0,
+            "iv_score": 60.0,
+            "risk_reward_score": 63.7,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "iv": 25.0,
+            "iv_skew": 0.0,
+            "bid_ask_spread_pct": 50.0,
+            "safety_probability": 0.5,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM"
+          }
+        ],
+        "best_strike": 55.5,
+        "total_analyzed": 5,
+        "strategy_type": "long_call",
+        "current_price": 60.5,
+        "strike_range": {
+          "min": 50.5,
+          "max": 70.5,
+          "max_strikes_each_side": 20,
+          "total_selected": 5
+        },
+        "atm_info": {
+          "strike": 60.5,
+          "iv": 25.0
+        },
+        "analysis_summary": "推薦 買入認購期權 (Long Call) 行使價 $55.50, 綜合評分 84.9/100, Delta 0.54, 流動性評分 50.6",
+        "calculation_date": "2026-03-09 00:37:09",
+        "parity_validation": {
+          "valid": false,
+          "deviation_pct": 11.167690854367507,
+          "arbitrage_opportunity": false,
+          "strategy": "無套利機會 - Put-Call Parity 成立",
+          "atm_strike": 60.5,
+          "call_price": 2.0,
+          "put_price": 2.0,
+          "theoretical_difference": 0.22335381708735014,
+          "actual_difference": 0.0,
+          "theoretical_profit": 0.0
+        },
+        "volatility_smile": {
+          "atm_strike": 60.5,
+          "atm_iv": 25.0,
+          "current_price": 60.5,
+          "skew": 0.0,
+          "skew_type": "neutral",
+          "skew_25delta": 0.0,
+          "smile_curve": 0.83,
+          "smile_shape": "flat",
+          "smile_steepness": 0.066,
+          "call_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "put_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "moneyness_buckets": [
+            {
+              "moneyness_pct": 80.0,
+              "strikes": [
+                50.5,
+                50.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 100,
+              "put_volume": 100
+            },
+            {
+              "moneyness_pct": 90.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 95.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 100.0,
+              "strikes": [
+                60.5,
+                60.5
+              ],
+              "call_iv": 25.0,
+              "put_iv": 25.0,
+              "avg_iv": 25.0,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 120,
+              "put_volume": 120
+            },
+            {
+              "moneyness_pct": 105.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 110.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 120.0,
+              "strikes": [
+                70.5,
+                70.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 140,
+              "put_volume": 140
+            }
+          ],
+          "call_iv_mean": 25.99,
+          "call_iv_std": 0.69,
+          "put_iv_mean": 25.99,
+          "put_iv_std": 0.69,
+          "iv_environment": "flat_iv",
+          "mean_reversion_signal": "neutral",
+          "pricing_anomalies": [
+            {
+              "strike": 50.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 50.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            }
+          ],
+          "anomaly_count": 4,
+          "trading_recommendations": [
+            "IV 環境平坦 - 方向性策略可行",
+            "檢測到 4 個定價異常 - 尋找套利機會"
+          ],
+          "recommendation_confidence": 0.8,
+          "data_quality": "sufficient",
+          "data_quality_reason": "",
+          "valid_data_points": 0,
+          "calculation_date": "2026-03-09 00:37:09",
+          "visualization": {
+            "chart_type": "volatility_smile",
+            "x_axis": "strike_price",
+            "y_axis": "implied_volatility",
+            "call_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "put_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "atm_marker": {
+              "strike": 60.5,
+              "iv": 25.0
+            },
+            "annotations": {
+              "skew": 0.0,
+              "shape": "flat",
+              "skew_25delta": 0.0
+            }
+          }
+        },
+        "advanced_metrics": {
+          "pcr_volume": 1.0,
+          "pcr_oi": 1.0,
+          "max_pain": 60.5,
+          "total_gex": 0.0,
+          "gex_profile": {}
+        },
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "long_put": {
+        "analyzed_strikes": [
+          {
+            "strike": 70.5,
+            "option_type": "put",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 52.33,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 100.0,
+            "composite_score": 86.53,
+            "strategy_suitability": {},
+            "max_loss": 3.0,
+            "breakeven": 67.5,
+            "potential_profit": 15.58,
+            "win_probability": 0.4174,
+            "expected_return": 4.75,
+            "theta_adjusted_return": 3.16,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5826
+          },
+          {
+            "strike": 65.5,
+            "option_type": "put",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.75,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 92.3,
+            "composite_score": 84.75,
+            "strategy_suitability": {},
+            "max_loss": 2.5,
+            "breakeven": 63.0,
+            "potential_profit": 11.08,
+            "win_probability": 0.4587,
+            "expected_return": 3.73,
+            "theta_adjusted_return": 2.18,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5413
+          },
+          {
+            "strike": 60.5,
+            "option_type": "put",
+            "bid": 1.5,
+            "ask": 2.5,
+            "last_price": 2.0,
+            "mark_price": 2.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "bid_ask_spread_pct": 50.0,
+            "iv": 25.0,
+            "iv_rank": 50.0,
+            "iv_skew": 0.0,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.17,
+            "greeks_score": 77.0,
+            "iv_score": 60.0,
+            "risk_reward_score": 63.7,
+            "composite_score": 77.99,
+            "strategy_suitability": {},
+            "max_loss": 2.0,
+            "breakeven": 58.5,
+            "potential_profit": 6.58,
+            "win_probability": 0.5,
+            "expected_return": 2.29,
+            "theta_adjusted_return": 0.79,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5
+          },
+          {
+            "strike": 55.5,
+            "option_type": "put",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.5413,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 110,
+            "open_interest": 550,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.58,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 20.0,
+            "composite_score": 68.94,
+            "strategy_suitability": {},
+            "max_loss": 2.5,
+            "breakeven": 53.0,
+            "potential_profit": 1.08,
+            "win_probability": 0.5413,
+            "expected_return": -0.56,
+            "theta_adjusted_return": -2.11,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4587
+          },
+          {
+            "strike": 50.5,
+            "option_type": "put",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.0,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 20.0,
+            "composite_score": 67.43,
+            "strategy_suitability": {},
+            "max_loss": 3.0,
+            "breakeven": 47.5,
+            "potential_profit": 0,
+            "win_probability": 0.5826,
+            "expected_return": -1.25,
+            "theta_adjusted_return": -2.85,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4174
+          }
+        ],
+        "top_recommendations": [
+          {
+            "rank": 1,
+            "strike": 70.5,
+            "composite_score": 86.53,
+            "liquidity_score": 52.33,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 100.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "iv": 26.65,
+            "iv_skew": 1.65,
+            "bid_ask_spread_pct": 46.67,
+            "safety_probability": 0.5826,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM、風險回報比佳"
+          },
+          {
+            "rank": 2,
+            "strike": 65.5,
+            "composite_score": 84.75,
+            "liquidity_score": 51.75,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 92.3,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "iv": 25.83,
+            "iv_skew": 0.83,
+            "bid_ask_spread_pct": 48.0,
+            "safety_probability": 0.5413,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM、風險回報比佳"
+          },
+          {
+            "rank": 3,
+            "strike": 60.5,
+            "composite_score": 77.99,
+            "liquidity_score": 51.17,
+            "greeks_score": 77.0,
+            "iv_score": 60.0,
+            "risk_reward_score": 63.7,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "iv": 25.0,
+            "iv_skew": 0.0,
+            "bid_ask_spread_pct": 50.0,
+            "safety_probability": 0.5,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM"
+          }
+        ],
+        "best_strike": 70.5,
+        "total_analyzed": 5,
+        "strategy_type": "long_put",
+        "current_price": 60.5,
+        "strike_range": {
+          "min": 50.5,
+          "max": 70.5,
+          "max_strikes_each_side": 20,
+          "total_selected": 5
+        },
+        "atm_info": {
+          "strike": 60.5,
+          "iv": 25.0
+        },
+        "analysis_summary": "推薦 買入認沽期權 (Long Put) 行使價 $70.50, 綜合評分 86.5/100, Delta 0.42, 流動性評分 52.3",
+        "calculation_date": "2026-03-09 00:37:09",
+        "parity_validation": {
+          "valid": false,
+          "deviation_pct": 11.167690854367507,
+          "arbitrage_opportunity": false,
+          "strategy": "無套利機會 - Put-Call Parity 成立",
+          "atm_strike": 60.5,
+          "call_price": 2.0,
+          "put_price": 2.0,
+          "theoretical_difference": 0.22335381708735014,
+          "actual_difference": 0.0,
+          "theoretical_profit": 0.0
+        },
+        "volatility_smile": {
+          "atm_strike": 60.5,
+          "atm_iv": 25.0,
+          "current_price": 60.5,
+          "skew": 0.0,
+          "skew_type": "neutral",
+          "skew_25delta": 0.0,
+          "smile_curve": 0.83,
+          "smile_shape": "flat",
+          "smile_steepness": 0.066,
+          "call_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "put_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "moneyness_buckets": [
+            {
+              "moneyness_pct": 80.0,
+              "strikes": [
+                50.5,
+                50.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 100,
+              "put_volume": 100
+            },
+            {
+              "moneyness_pct": 90.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 95.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 100.0,
+              "strikes": [
+                60.5,
+                60.5
+              ],
+              "call_iv": 25.0,
+              "put_iv": 25.0,
+              "avg_iv": 25.0,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 120,
+              "put_volume": 120
+            },
+            {
+              "moneyness_pct": 105.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 110.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 120.0,
+              "strikes": [
+                70.5,
+                70.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 140,
+              "put_volume": 140
+            }
+          ],
+          "call_iv_mean": 25.99,
+          "call_iv_std": 0.69,
+          "put_iv_mean": 25.99,
+          "put_iv_std": 0.69,
+          "iv_environment": "flat_iv",
+          "mean_reversion_signal": "neutral",
+          "pricing_anomalies": [
+            {
+              "strike": 50.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 50.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            }
+          ],
+          "anomaly_count": 4,
+          "trading_recommendations": [
+            "IV 環境平坦 - 方向性策略可行",
+            "檢測到 4 個定價異常 - 尋找套利機會"
+          ],
+          "recommendation_confidence": 0.8,
+          "data_quality": "sufficient",
+          "data_quality_reason": "",
+          "valid_data_points": 0,
+          "calculation_date": "2026-03-09 00:37:09",
+          "visualization": {
+            "chart_type": "volatility_smile",
+            "x_axis": "strike_price",
+            "y_axis": "implied_volatility",
+            "call_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "put_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "atm_marker": {
+              "strike": 60.5,
+              "iv": 25.0
+            },
+            "annotations": {
+              "skew": 0.0,
+              "shape": "flat",
+              "skew_25delta": 0.0
+            }
+          }
+        },
+        "advanced_metrics": {
+          "pcr_volume": 1.0,
+          "pcr_oi": 1.0,
+          "max_pain": 60.5,
+          "total_gex": 0.0,
+          "gex_profile": {}
+        },
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "short_call": {
+        "analyzed_strikes": [
+          {
+            "strike": 70.5,
+            "option_type": "call",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 52.33,
+            "greeks_score": 23.38,
+            "iv_score": 62.48,
+            "risk_reward_score": 20.0,
+            "composite_score": 57.61,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 73.5,
+            "potential_profit": 3.0,
+            "win_probability": 0.4174,
+            "expected_return": -69.25,
+            "theta_adjusted_return": -69.25,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5826
+          },
+          {
+            "strike": 65.5,
+            "option_type": "call",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.75,
+            "greeks_score": 22.33,
+            "iv_score": 61.24,
+            "risk_reward_score": 20.0,
+            "composite_score": 54.97,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 68.0,
+            "potential_profit": 2.5,
+            "win_probability": 0.4587,
+            "expected_return": -64.35,
+            "theta_adjusted_return": -64.35,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5413
+          },
+          {
+            "strike": 50.5,
+            "option_type": "call",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.0,
+            "greeks_score": 22.13,
+            "iv_score": 62.48,
+            "risk_reward_score": 20.0,
+            "composite_score": 54.14,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 53.5,
+            "potential_profit": 3.0,
+            "win_probability": 0.5826,
+            "expected_return": -48.75,
+            "theta_adjusted_return": -48.75,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4174
+          },
+          {
+            "strike": 55.5,
+            "option_type": "call",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.5413,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 110,
+            "open_interest": 550,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.58,
+            "greeks_score": 22.07,
+            "iv_score": 61.24,
+            "risk_reward_score": 20.0,
+            "composite_score": 53.54,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 58.0,
+            "potential_profit": 2.5,
+            "win_probability": 0.5413,
+            "expected_return": -54.15,
+            "theta_adjusted_return": -54.15,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4587
+          },
+          {
+            "strike": 60.5,
+            "option_type": "call",
+            "bid": 1.5,
+            "ask": 2.5,
+            "last_price": 2.0,
+            "mark_price": 2.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "bid_ask_spread_pct": 50.0,
+            "iv": 25.0,
+            "iv_rank": 50.0,
+            "iv_skew": 0.0,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.17,
+            "greeks_score": 22.04,
+            "iv_score": 60.0,
+            "risk_reward_score": 20.0,
+            "composite_score": 52.76,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 62.5,
+            "potential_profit": 2.0,
+            "win_probability": 0.5,
+            "expected_return": -59.5,
+            "theta_adjusted_return": -59.5,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5
+          }
+        ],
+        "top_recommendations": [
+          {
+            "rank": 1,
+            "strike": 70.5,
+            "composite_score": 57.61,
+            "liquidity_score": 52.33,
+            "greeks_score": 23.38,
+            "iv_score": 62.48,
+            "risk_reward_score": 20.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "iv": 26.65,
+            "iv_skew": 1.65,
+            "bid_ask_spread_pct": 46.67,
+            "safety_probability": 0.5826,
+            "reason": "🔥 [smart_money] 機構大單"
+          },
+          {
+            "rank": 2,
+            "strike": 65.5,
+            "composite_score": 54.97,
+            "liquidity_score": 51.75,
+            "greeks_score": 22.33,
+            "iv_score": 61.24,
+            "risk_reward_score": 20.0,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "iv": 25.83,
+            "iv_skew": 0.83,
+            "bid_ask_spread_pct": 48.0,
+            "safety_probability": 0.5413,
+            "reason": "🔥 [smart_money] 機構大單"
+          },
+          {
+            "rank": 3,
+            "strike": 50.5,
+            "composite_score": 54.14,
+            "liquidity_score": 50.0,
+            "greeks_score": 22.13,
+            "iv_score": 62.48,
+            "risk_reward_score": 20.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "iv": 26.65,
+            "iv_skew": 1.65,
+            "bid_ask_spread_pct": 46.67,
+            "safety_probability": 0.4174,
+            "reason": "🔥 [smart_money] 機構大單"
+          }
+        ],
+        "best_strike": 70.5,
+        "total_analyzed": 5,
+        "strategy_type": "short_call",
+        "current_price": 60.5,
+        "strike_range": {
+          "min": 50.5,
+          "max": 70.5,
+          "max_strikes_each_side": 20,
+          "total_selected": 5
+        },
+        "atm_info": {
+          "strike": 60.5,
+          "iv": 25.0
+        },
+        "analysis_summary": "推薦 賣出認購期權 (Short Call) 行使價 $70.50, 綜合評分 57.6/100, Delta 0.42, 流動性評分 52.3",
+        "calculation_date": "2026-03-09 00:37:09",
+        "parity_validation": {
+          "valid": false,
+          "deviation_pct": 11.167690854367507,
+          "arbitrage_opportunity": false,
+          "strategy": "無套利機會 - Put-Call Parity 成立",
+          "atm_strike": 60.5,
+          "call_price": 2.0,
+          "put_price": 2.0,
+          "theoretical_difference": 0.22335381708735014,
+          "actual_difference": 0.0,
+          "theoretical_profit": 0.0
+        },
+        "volatility_smile": {
+          "atm_strike": 60.5,
+          "atm_iv": 25.0,
+          "current_price": 60.5,
+          "skew": 0.0,
+          "skew_type": "neutral",
+          "skew_25delta": 0.0,
+          "smile_curve": 0.83,
+          "smile_shape": "flat",
+          "smile_steepness": 0.066,
+          "call_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "put_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "moneyness_buckets": [
+            {
+              "moneyness_pct": 80.0,
+              "strikes": [
+                50.5,
+                50.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 100,
+              "put_volume": 100
+            },
+            {
+              "moneyness_pct": 90.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 95.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 100.0,
+              "strikes": [
+                60.5,
+                60.5
+              ],
+              "call_iv": 25.0,
+              "put_iv": 25.0,
+              "avg_iv": 25.0,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 120,
+              "put_volume": 120
+            },
+            {
+              "moneyness_pct": 105.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 110.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 120.0,
+              "strikes": [
+                70.5,
+                70.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 140,
+              "put_volume": 140
+            }
+          ],
+          "call_iv_mean": 25.99,
+          "call_iv_std": 0.69,
+          "put_iv_mean": 25.99,
+          "put_iv_std": 0.69,
+          "iv_environment": "flat_iv",
+          "mean_reversion_signal": "neutral",
+          "pricing_anomalies": [
+            {
+              "strike": 50.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 50.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            }
+          ],
+          "anomaly_count": 4,
+          "trading_recommendations": [
+            "IV 環境平坦 - 方向性策略可行",
+            "檢測到 4 個定價異常 - 尋找套利機會"
+          ],
+          "recommendation_confidence": 0.8,
+          "data_quality": "sufficient",
+          "data_quality_reason": "",
+          "valid_data_points": 0,
+          "calculation_date": "2026-03-09 00:37:09",
+          "visualization": {
+            "chart_type": "volatility_smile",
+            "x_axis": "strike_price",
+            "y_axis": "implied_volatility",
+            "call_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "put_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "atm_marker": {
+              "strike": 60.5,
+              "iv": 25.0
+            },
+            "annotations": {
+              "skew": 0.0,
+              "shape": "flat",
+              "skew_25delta": 0.0
+            }
+          }
+        },
+        "advanced_metrics": {
+          "pcr_volume": 1.0,
+          "pcr_oi": 1.0,
+          "max_pain": 60.5,
+          "total_gex": 0.0,
+          "gex_profile": {}
+        },
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "short_put": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-03-09 00:37:09",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      }
+    },
+    "module32_complex_strategies": {
+      "status": "success",
+      "vertical_spreads": {
+        "bull_put": [],
+        "bear_call": []
+      },
+      "iron_condors": [],
+      "straddles": [
+        {
+          "name": "long_straddle",
+          "description": "long_straddle (+1C60, +1P60)",
+          "net_premium": -400.0,
+          "max_profit": "Unlimited",
+          "max_loss": 400.0,
+          "breakevens": [
+            56.5,
+            64.5
+          ],
+          "risk_reward": 0.0,
+          "win_prob": 35.0,
+          "greeks": {
+            "delta": 1.0,
+            "gamma": 0.0,
+            "theta": -0.1,
+            "vega": 0.0
+          },
+          "score": 50.0
+        }
+      ],
+      "strangles": []
+    },
+    "module24_technical_direction": {
+      "status": "skipped",
+      "reason": "日線數據不足"
+    },
+    "module25_volatility_smile": {
+      "atm_strike": 60.5,
+      "atm_iv": 25.0,
+      "current_price": 60.5,
+      "skew": 0.0,
+      "skew_type": "neutral",
+      "skew_25delta": 0.0,
+      "smile_curve": 0.83,
+      "smile_shape": "flat",
+      "smile_steepness": 0.066,
+      "call_ivs": [
+        [
+          50.5,
+          26.65
+        ],
+        [
+          55.5,
+          25.83
+        ],
+        [
+          60.5,
+          25.0
+        ],
+        [
+          65.5,
+          25.83
+        ],
+        [
+          70.5,
+          26.65
+        ]
+      ],
+      "put_ivs": [
+        [
+          50.5,
+          26.65
+        ],
+        [
+          55.5,
+          25.83
+        ],
+        [
+          60.5,
+          25.0
+        ],
+        [
+          65.5,
+          25.83
+        ],
+        [
+          70.5,
+          26.65
+        ]
+      ],
+      "moneyness_buckets": [
+        {
+          "moneyness_pct": 80.0,
+          "strikes": [
+            50.5,
+            50.5
+          ],
+          "call_iv": 26.65,
+          "put_iv": 26.65,
+          "avg_iv": 26.65,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 100,
+          "put_volume": 100
+        },
+        {
+          "moneyness_pct": 90.0,
+          "strikes": [
+            55.5,
+            55.5
+          ],
+          "call_iv": 25.83,
+          "put_iv": 25.83,
+          "avg_iv": 25.83,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 110,
+          "put_volume": 110
+        },
+        {
+          "moneyness_pct": 95.0,
+          "strikes": [
+            55.5,
+            55.5
+          ],
+          "call_iv": 25.83,
+          "put_iv": 25.83,
+          "avg_iv": 25.83,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 110,
+          "put_volume": 110
+        },
+        {
+          "moneyness_pct": 100.0,
+          "strikes": [
+            60.5,
+            60.5
+          ],
+          "call_iv": 25.0,
+          "put_iv": 25.0,
+          "avg_iv": 25.0,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 120,
+          "put_volume": 120
+        },
+        {
+          "moneyness_pct": 105.0,
+          "strikes": [
+            65.5,
+            65.5
+          ],
+          "call_iv": 25.83,
+          "put_iv": 25.83,
+          "avg_iv": 25.83,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 130,
+          "put_volume": 130
+        },
+        {
+          "moneyness_pct": 110.0,
+          "strikes": [
+            65.5,
+            65.5
+          ],
+          "call_iv": 25.83,
+          "put_iv": 25.83,
+          "avg_iv": 25.83,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 130,
+          "put_volume": 130
+        },
+        {
+          "moneyness_pct": 120.0,
+          "strikes": [
+            70.5,
+            70.5
+          ],
+          "call_iv": 26.65,
+          "put_iv": 26.65,
+          "avg_iv": 26.65,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 140,
+          "put_volume": 140
+        }
+      ],
+      "call_iv_mean": 25.99,
+      "call_iv_std": 0.69,
+      "put_iv_mean": 25.99,
+      "put_iv_std": 0.69,
+      "iv_environment": "flat_iv",
+      "mean_reversion_signal": "neutral",
+      "pricing_anomalies": [
+        {
+          "strike": 50.5,
+          "type": "call",
+          "iv": 26.65,
+          "deviation_std": 2.39,
+          "severity": "high"
+        },
+        {
+          "strike": 70.5,
+          "type": "call",
+          "iv": 26.65,
+          "deviation_std": 2.39,
+          "severity": "high"
+        },
+        {
+          "strike": 50.5,
+          "type": "put",
+          "iv": 26.65,
+          "deviation_std": 2.39,
+          "severity": "high"
+        },
+        {
+          "strike": 70.5,
+          "type": "put",
+          "iv": 26.65,
+          "deviation_std": 2.39,
+          "severity": "high"
+        }
+      ],
+      "anomaly_count": 4,
+      "trading_recommendations": [
+        "IV 環境平坦 - 方向性策略可行",
+        "檢測到 4 個定價異常 - 尋找套利機會"
+      ],
+      "recommendation_confidence": 0.8,
+      "data_quality": "sufficient",
+      "data_quality_reason": "",
+      "valid_data_points": 0,
+      "calculation_date": "2026-03-09 00:37:09"
+    },
+    "module26_long_option_analysis": {
+      "status": "error",
+      "reason": "unsupported operand type(s) for -: 'float' and 'NoneType'"
+    },
+    "module27_multi_expiry_comparison": {
+      "status": "skipped",
+      "reason": "無 ≤90 天的到期日"
+    },
+    "module28_position_calculator": {
+      "status": "skipped",
+      "reason": "無法獲取期權權利金"
+    },
+    "module30_unusual_activity": {
+      "status": "success",
+      "calls": [
+        {
+          "strike": 70.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 92.0,
+          "description": "機構大單: $42k 權利金流向",
+          "metrics": {
+            "premium": 42000.0,
+            "volume": 140.0,
+            "price": 3.0
+          }
+        },
+        {
+          "strike": 65.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 82.5,
+          "description": "機構大單: $32k 權利金流向",
+          "metrics": {
+            "premium": 32500.0,
+            "volume": 130.0,
+            "price": 2.5
+          }
+        },
+        {
+          "strike": 50.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 80.0,
+          "description": "機構大單: $30k 權利金流向",
+          "metrics": {
+            "premium": 30000.0,
+            "volume": 100.0,
+            "price": 3.0
+          }
+        },
+        {
+          "strike": 55.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 77.5,
+          "description": "機構大單: $28k 權利金流向",
+          "metrics": {
+            "premium": 27500.0,
+            "volume": 110.0,
+            "price": 2.5
+          }
+        },
+        {
+          "strike": 60.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 74.0,
+          "description": "機構大單: $24k 權利金流向",
+          "metrics": {
+            "premium": 24000.0,
+            "volume": 120.0,
+            "price": 2.0
+          }
+        }
+      ],
+      "puts": [
+        {
+          "strike": 70.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 92.0,
+          "description": "機構大單: $42k 權利金流向",
+          "metrics": {
+            "premium": 42000.0,
+            "volume": 140.0,
+            "price": 3.0
+          }
+        },
+        {
+          "strike": 65.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 82.5,
+          "description": "機構大單: $32k 權利金流向",
+          "metrics": {
+            "premium": 32500.0,
+            "volume": 130.0,
+            "price": 2.5
+          }
+        },
+        {
+          "strike": 50.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 80.0,
+          "description": "機構大單: $30k 權利金流向",
+          "metrics": {
+            "premium": 30000.0,
+            "volume": 100.0,
+            "price": 3.0
+          }
+        },
+        {
+          "strike": 55.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 77.5,
+          "description": "機構大單: $28k 權利金流向",
+          "metrics": {
+            "premium": 27500.0,
+            "volume": 110.0,
+            "price": 2.5
+          }
+        },
+        {
+          "strike": 60.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 74.0,
+          "description": "機構大單: $24k 權利金流向",
+          "metrics": {
+            "premium": 24000.0,
+            "volume": 120.0,
+            "price": 2.0
+          }
+        }
+      ],
+      "total_signals": 10
+    },
+    "module31_advanced_metrics": {
+      "status": "success",
+      "put_call_ratio": {
+        "oi_ratio": 1.0,
+        "volume_ratio": 1.0,
+        "sentiment": "Neutral"
+      },
+      "max_pain": {
+        "max_pain_strike": 60.5,
+        "total_pain": 0
+      },
+      "gamma_exposure": {
+        "net_gex": 0.0,
+        "zero_gamma_point": null
+      }
+    },
+    "strategy_recommendations": [
+      {
+        "strategy_name": "觀望 / 等待機會",
+        "direction": "Neutral",
+        "confidence": "Low",
+        "reasoning": [
+          "股價處於區間震盪",
+          "未突破關鍵位",
+          "IV Rank 50% 處於中性區間",
+          "建議等待更明確的方向或波動率信號",
+          "風險回報比 2.00:1"
+        ],
+        "key_levels": {
+          "upper": 69.08,
+          "lower": 51.92
+        },
+        "suggested_strike": 60.0,
+        "suggested_expiry": null,
+        "risk_reward_ratio": 2.0,
+        "max_profit": 6.050000000000001,
+        "max_loss": 3.0250000000000004
+      }
+    ],
+    "module_vwap": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    },
+    "module_orb": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    },
+    "module_0dte": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    }
+  },
+  "structured_output": {
+    "module1_support_resistance_multi": {
+      "type": "support_resistance",
+      "stock_price": 60.5,
+      "implied_volatility": 25.0,
+      "days_to_expiration": 30,
+      "confidence_levels": [
+        {
+          "level": "68%",
+          "z_score": 1.0,
+          "support": 55.28,
+          "resistance": 65.72,
+          "move_percentage": 8.63
+        },
+        {
+          "level": "80%",
+          "z_score": 1.28,
+          "support": 53.82,
+          "resistance": 67.18,
+          "move_percentage": 11.04
+        },
+        {
+          "level": "90%",
+          "z_score": 1.645,
+          "support": 51.92,
+          "resistance": 69.08,
+          "move_percentage": 14.19
+        },
+        {
+          "level": "95%",
+          "z_score": 1.96,
+          "support": 50.27,
+          "resistance": 70.73,
+          "move_percentage": 16.91
+        },
+        {
+          "level": "99%",
+          "z_score": 2.58,
+          "support": 47.04,
+          "resistance": 73.96,
+          "move_percentage": 22.25
+        }
+      ]
+    },
+    "module1_support_resistance": {
+      "stock_price": 60.5,
+      "implied_volatility": 25.0,
+      "days_to_expiration": 30,
+      "z_score": 1.645,
+      "confidence_level": "90% (1.645 σ)",
+      "price_move": 8.58,
+      "support_level": 51.92,
+      "resistance_level": 69.08,
+      "volatility_percentage": 14.19,
+      "calculation_date": "2026-03-09"
+    },
+    "module2_fair_value": {
+      "stock_price": 60.5,
+      "risk_free_rate": 0.05,
+      "days_to_expiration": 30,
+      "expected_dividend": 0,
+      "time_factor": 0.0822,
+      "fair_value": 60.5,
+      "forward_price": 60.5,
+      "difference": 0.0,
+      "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+      "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+      "calculation_date": "2024-01-01"
+    },
+    "module4_pe_valuation": {
+      "eps": 5.0,
+      "pe_multiple": 18.0,
+      "estimated_price": 90.0,
+      "current_price": 60.5,
+      "difference": 29.5,
+      "difference_percentage": 48.76,
+      "valuation": "低估 (>10%)",
+      "calculation_date": "2024-01-01"
+    },
+    "module5_rate_pe_relation": {
+      "long_term_rate": 0.05,
+      "reasonable_pe": 2000.0,
+      "current_pe": 18.0,
+      "pe_difference": -1982.0,
+      "valuation": "低於利率基準 (<-2倍)",
+      "rate_change_impact": "利率極低，PE應明顯上升",
+      "calculation_date": "2024-01-01",
+      "行業": "Unknown",
+      "行業比較": "無行業數據（Unknown 未在映射表中）",
+      "PEG評估": "無 PEG 數據",
+      "評估框架": "利率基準 PE=2000.0",
+      "說明": "基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）"
+    },
+    "module6_hedge_quantity": {
+      "stock_quantity": 1000,
+      "stock_price": 60.5,
+      "portfolio_value": 60500.0,
+      "option_multiplier": 100,
+      "hedge_contracts": 10,
+      "coverage_percentage": 100.0,
+      "calculation_date": "2024-01-01"
+    },
+    "module12_annual_yield": {
+      "status": "skipped",
+      "reason": "數據不足: strike=None, premium=0.0, days=30"
+    },
+    "module13_position_analysis": {
+      "volume": 0,
+      "open_interest": 0,
+      "price_change": 0.0,
+      "volume_oi_ratio": 0,
+      "market_sentiment": "中性 (中等成交量)",
+      "position_strength": "弱 (低成交/未平倉比)",
+      "trend_analysis": "趨勢中等 - 需等待突破信號",
+      "calculation_date": "2024-01-01",
+      "call_volume": null,
+      "call_open_interest": null,
+      "put_volume": null,
+      "put_open_interest": null,
+      "put_call_ratio": null
+    },
+    "module21_momentum_filter": {
+      "status": "skipped",
+      "reason": "歷史數據不足",
+      "momentum_score": 0.5,
+      "note": "使用默認中性動量 (0.5)"
+    },
+    "module3_arbitrage_spread": {
+      "status": "skipped",
+      "reason": "缺少前置條件: 市場期權價格, Module 15 結果",
+      "market_price": 0.0,
+      "module15_available": false,
+      "degradation_note": "! 降級: 套戥水位計算需要市場價格和期權理論價"
+    },
+    "module20_fundamental_health": {
+      "status": "skipped",
+      "reason": "數據不足 (僅 0/5 個指標)",
+      "available_metrics": 0,
+      "required_metrics": 3,
+      "missing_metrics": [
+        "peg_ratio",
+        "roe",
+        "profit_margin",
+        "debt_eq",
+        "inst_own"
+      ],
+      "available_data": {},
+      "degradation_note": "! 降級: 基本面健康檢查需要至少3個指標才能執行"
+    },
+    "module23_dynamic_iv_threshold": {
+      "current_iv": 25.0,
+      "high_threshold": 25.0,
+      "low_threshold": 15.0,
+      "median_iv": 20.0,
+      "status": "NORMAL (VIX基準範圍內)",
+      "data_quality": "insufficient",
+      "historical_days": 0,
+      "calculation_date": "2026-03-09 00:37:09",
+      "percentile_75": 25.0,
+      "percentile_25": 15.0,
+      "iv_min": 15.0,
+      "iv_max": 25.0,
+      "reliability": "unreliable",
+      "warning": "歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用",
+      "iv_source": "Market IV (initial)",
+      "iv_used": 25.0,
+      "iv_used_decimal": 0.25,
+      "market_iv": 25.0,
+      "atm_iv_available": false,
+      "trading_suggestion": {
+        "action": "Neutral",
+        "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+        "strategies": [
+          "Calendar Spread",
+          "Butterfly",
+          "觀望"
+        ],
+        "confidence": "Low"
+      }
+    },
+    "module22_optimal_strike": {
+      "long_call": {
+        "analyzed_strikes": [
+          {
+            "strike": 55.5,
+            "option_type": "call",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.5413,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 110,
+            "open_interest": 550,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.58,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 100.0,
+            "composite_score": 84.94,
+            "strategy_suitability": {},
+            "max_loss": 2.5,
+            "breakeven": 58.0,
+            "potential_profit": 11.08,
+            "win_probability": 0.5413,
+            "expected_return": 4.85,
+            "theta_adjusted_return": 3.3,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4587
+          },
+          {
+            "strike": 50.5,
+            "option_type": "call",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.0,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 100.0,
+            "composite_score": 83.43,
+            "strategy_suitability": {},
+            "max_loss": 3.0,
+            "breakeven": 53.5,
+            "potential_profit": 15.58,
+            "win_probability": 0.5826,
+            "expected_return": 7.83,
+            "theta_adjusted_return": 6.23,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4174
+          },
+          {
+            "strike": 60.5,
+            "option_type": "call",
+            "bid": 1.5,
+            "ask": 2.5,
+            "last_price": 2.0,
+            "mark_price": 2.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "bid_ask_spread_pct": 50.0,
+            "iv": 25.0,
+            "iv_rank": 50.0,
+            "iv_skew": 0.0,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.17,
+            "greeks_score": 77.0,
+            "iv_score": 60.0,
+            "risk_reward_score": 63.7,
+            "composite_score": 77.99,
+            "strategy_suitability": {},
+            "max_loss": 2.0,
+            "breakeven": 62.5,
+            "potential_profit": 6.58,
+            "win_probability": 0.5,
+            "expected_return": 2.29,
+            "theta_adjusted_return": 0.79,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5
+          },
+          {
+            "strike": 70.5,
+            "option_type": "call",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 52.33,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 20.0,
+            "composite_score": 70.53,
+            "strategy_suitability": {},
+            "max_loss": 3.0,
+            "breakeven": 73.5,
+            "potential_profit": 0,
+            "win_probability": 0.4174,
+            "expected_return": -1.75,
+            "theta_adjusted_return": -3.35,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5826
+          },
+          {
+            "strike": 65.5,
+            "option_type": "call",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.75,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 20.0,
+            "composite_score": 70.29,
+            "strategy_suitability": {},
+            "max_loss": 2.5,
+            "breakeven": 68.0,
+            "potential_profit": 1.08,
+            "win_probability": 0.4587,
+            "expected_return": -0.86,
+            "theta_adjusted_return": -2.41,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5413
+          }
+        ],
+        "top_recommendations": [
+          {
+            "rank": 1,
+            "strike": 55.5,
+            "composite_score": 84.94,
+            "liquidity_score": 50.58,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 100.0,
+            "delta": 0.5413,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 110,
+            "open_interest": 550,
+            "iv": 25.83,
+            "iv_skew": 0.83,
+            "bid_ask_spread_pct": 48.0,
+            "safety_probability": 0.4587,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM、風險回報比佳"
+          },
+          {
+            "rank": 2,
+            "strike": 50.5,
+            "composite_score": 83.43,
+            "liquidity_score": 50.0,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 100.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "iv": 26.65,
+            "iv_skew": 1.65,
+            "bid_ask_spread_pct": 46.67,
+            "safety_probability": 0.4174,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM、風險回報比佳"
+          },
+          {
+            "rank": 3,
+            "strike": 60.5,
+            "composite_score": 77.99,
+            "liquidity_score": 51.17,
+            "greeks_score": 77.0,
+            "iv_score": 60.0,
+            "risk_reward_score": 63.7,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "iv": 25.0,
+            "iv_skew": 0.0,
+            "bid_ask_spread_pct": 50.0,
+            "safety_probability": 0.5,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM"
+          }
+        ],
+        "best_strike": 55.5,
+        "total_analyzed": 5,
+        "strategy_type": "long_call",
+        "current_price": 60.5,
+        "strike_range": {
+          "min": 50.5,
+          "max": 70.5,
+          "max_strikes_each_side": 20,
+          "total_selected": 5
+        },
+        "atm_info": {
+          "strike": 60.5,
+          "iv": 25.0
+        },
+        "analysis_summary": "推薦 買入認購期權 (Long Call) 行使價 $55.50, 綜合評分 84.9/100, Delta 0.54, 流動性評分 50.6",
+        "calculation_date": "2026-03-09 00:37:09",
+        "parity_validation": {
+          "valid": false,
+          "deviation_pct": 11.167690854367507,
+          "arbitrage_opportunity": false,
+          "strategy": "無套利機會 - Put-Call Parity 成立",
+          "atm_strike": 60.5,
+          "call_price": 2.0,
+          "put_price": 2.0,
+          "theoretical_difference": 0.22335381708735014,
+          "actual_difference": 0.0,
+          "theoretical_profit": 0.0
+        },
+        "volatility_smile": {
+          "atm_strike": 60.5,
+          "atm_iv": 25.0,
+          "current_price": 60.5,
+          "skew": 0.0,
+          "skew_type": "neutral",
+          "skew_25delta": 0.0,
+          "smile_curve": 0.83,
+          "smile_shape": "flat",
+          "smile_steepness": 0.066,
+          "call_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "put_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "moneyness_buckets": [
+            {
+              "moneyness_pct": 80.0,
+              "strikes": [
+                50.5,
+                50.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 100,
+              "put_volume": 100
+            },
+            {
+              "moneyness_pct": 90.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 95.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 100.0,
+              "strikes": [
+                60.5,
+                60.5
+              ],
+              "call_iv": 25.0,
+              "put_iv": 25.0,
+              "avg_iv": 25.0,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 120,
+              "put_volume": 120
+            },
+            {
+              "moneyness_pct": 105.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 110.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 120.0,
+              "strikes": [
+                70.5,
+                70.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 140,
+              "put_volume": 140
+            }
+          ],
+          "call_iv_mean": 25.99,
+          "call_iv_std": 0.69,
+          "put_iv_mean": 25.99,
+          "put_iv_std": 0.69,
+          "iv_environment": "flat_iv",
+          "mean_reversion_signal": "neutral",
+          "pricing_anomalies": [
+            {
+              "strike": 50.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 50.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            }
+          ],
+          "anomaly_count": 4,
+          "trading_recommendations": [
+            "IV 環境平坦 - 方向性策略可行",
+            "檢測到 4 個定價異常 - 尋找套利機會"
+          ],
+          "recommendation_confidence": 0.8,
+          "data_quality": "sufficient",
+          "data_quality_reason": "",
+          "valid_data_points": 0,
+          "calculation_date": "2026-03-09 00:37:09",
+          "visualization": {
+            "chart_type": "volatility_smile",
+            "x_axis": "strike_price",
+            "y_axis": "implied_volatility",
+            "call_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "put_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "atm_marker": {
+              "strike": 60.5,
+              "iv": 25.0
+            },
+            "annotations": {
+              "skew": 0.0,
+              "shape": "flat",
+              "skew_25delta": 0.0
+            }
+          }
+        },
+        "advanced_metrics": {
+          "pcr_volume": 1.0,
+          "pcr_oi": 1.0,
+          "max_pain": 60.5,
+          "total_gex": 0.0,
+          "gex_profile": {}
+        },
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "long_put": {
+        "analyzed_strikes": [
+          {
+            "strike": 70.5,
+            "option_type": "put",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 52.33,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 100.0,
+            "composite_score": 86.53,
+            "strategy_suitability": {},
+            "max_loss": 3.0,
+            "breakeven": 67.5,
+            "potential_profit": 15.58,
+            "win_probability": 0.4174,
+            "expected_return": 4.75,
+            "theta_adjusted_return": 3.16,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5826
+          },
+          {
+            "strike": 65.5,
+            "option_type": "put",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.75,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 92.3,
+            "composite_score": 84.75,
+            "strategy_suitability": {},
+            "max_loss": 2.5,
+            "breakeven": 63.0,
+            "potential_profit": 11.08,
+            "win_probability": 0.4587,
+            "expected_return": 3.73,
+            "theta_adjusted_return": 2.18,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5413
+          },
+          {
+            "strike": 60.5,
+            "option_type": "put",
+            "bid": 1.5,
+            "ask": 2.5,
+            "last_price": 2.0,
+            "mark_price": 2.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "bid_ask_spread_pct": 50.0,
+            "iv": 25.0,
+            "iv_rank": 50.0,
+            "iv_skew": 0.0,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.17,
+            "greeks_score": 77.0,
+            "iv_score": 60.0,
+            "risk_reward_score": 63.7,
+            "composite_score": 77.99,
+            "strategy_suitability": {},
+            "max_loss": 2.0,
+            "breakeven": 58.5,
+            "potential_profit": 6.58,
+            "win_probability": 0.5,
+            "expected_return": 2.29,
+            "theta_adjusted_return": 0.79,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5
+          },
+          {
+            "strike": 55.5,
+            "option_type": "put",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.5413,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 110,
+            "open_interest": 550,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.58,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 20.0,
+            "composite_score": 68.94,
+            "strategy_suitability": {},
+            "max_loss": 2.5,
+            "breakeven": 53.0,
+            "potential_profit": 1.08,
+            "win_probability": 0.5413,
+            "expected_return": -0.56,
+            "theta_adjusted_return": -2.11,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4587
+          },
+          {
+            "strike": 50.5,
+            "option_type": "put",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.0,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 20.0,
+            "composite_score": 67.43,
+            "strategy_suitability": {},
+            "max_loss": 3.0,
+            "breakeven": 47.5,
+            "potential_profit": 0,
+            "win_probability": 0.5826,
+            "expected_return": -1.25,
+            "theta_adjusted_return": -2.85,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4174
+          }
+        ],
+        "top_recommendations": [
+          {
+            "rank": 1,
+            "strike": 70.5,
+            "composite_score": 86.53,
+            "liquidity_score": 52.33,
+            "greeks_score": 69.76,
+            "iv_score": 57.52,
+            "risk_reward_score": 100.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "iv": 26.65,
+            "iv_skew": 1.65,
+            "bid_ask_spread_pct": 46.67,
+            "safety_probability": 0.5826,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM、風險回報比佳"
+          },
+          {
+            "rank": 2,
+            "strike": 65.5,
+            "composite_score": 84.75,
+            "liquidity_score": 51.75,
+            "greeks_score": 75.04,
+            "iv_score": 58.76,
+            "risk_reward_score": 92.3,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "iv": 25.83,
+            "iv_skew": 0.83,
+            "bid_ask_spread_pct": 48.0,
+            "safety_probability": 0.5413,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM、風險回報比佳"
+          },
+          {
+            "rank": 3,
+            "strike": 60.5,
+            "composite_score": 77.99,
+            "liquidity_score": 51.17,
+            "greeks_score": 77.0,
+            "iv_score": 60.0,
+            "risk_reward_score": 63.7,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "iv": 25.0,
+            "iv_skew": 0.0,
+            "bid_ask_spread_pct": 50.0,
+            "safety_probability": 0.5,
+            "reason": "🔥 [smart_money] 機構大單、Delta 接近 ATM"
+          }
+        ],
+        "best_strike": 70.5,
+        "total_analyzed": 5,
+        "strategy_type": "long_put",
+        "current_price": 60.5,
+        "strike_range": {
+          "min": 50.5,
+          "max": 70.5,
+          "max_strikes_each_side": 20,
+          "total_selected": 5
+        },
+        "atm_info": {
+          "strike": 60.5,
+          "iv": 25.0
+        },
+        "analysis_summary": "推薦 買入認沽期權 (Long Put) 行使價 $70.50, 綜合評分 86.5/100, Delta 0.42, 流動性評分 52.3",
+        "calculation_date": "2026-03-09 00:37:09",
+        "parity_validation": {
+          "valid": false,
+          "deviation_pct": 11.167690854367507,
+          "arbitrage_opportunity": false,
+          "strategy": "無套利機會 - Put-Call Parity 成立",
+          "atm_strike": 60.5,
+          "call_price": 2.0,
+          "put_price": 2.0,
+          "theoretical_difference": 0.22335381708735014,
+          "actual_difference": 0.0,
+          "theoretical_profit": 0.0
+        },
+        "volatility_smile": {
+          "atm_strike": 60.5,
+          "atm_iv": 25.0,
+          "current_price": 60.5,
+          "skew": 0.0,
+          "skew_type": "neutral",
+          "skew_25delta": 0.0,
+          "smile_curve": 0.83,
+          "smile_shape": "flat",
+          "smile_steepness": 0.066,
+          "call_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "put_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "moneyness_buckets": [
+            {
+              "moneyness_pct": 80.0,
+              "strikes": [
+                50.5,
+                50.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 100,
+              "put_volume": 100
+            },
+            {
+              "moneyness_pct": 90.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 95.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 100.0,
+              "strikes": [
+                60.5,
+                60.5
+              ],
+              "call_iv": 25.0,
+              "put_iv": 25.0,
+              "avg_iv": 25.0,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 120,
+              "put_volume": 120
+            },
+            {
+              "moneyness_pct": 105.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 110.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 120.0,
+              "strikes": [
+                70.5,
+                70.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 140,
+              "put_volume": 140
+            }
+          ],
+          "call_iv_mean": 25.99,
+          "call_iv_std": 0.69,
+          "put_iv_mean": 25.99,
+          "put_iv_std": 0.69,
+          "iv_environment": "flat_iv",
+          "mean_reversion_signal": "neutral",
+          "pricing_anomalies": [
+            {
+              "strike": 50.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 50.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            }
+          ],
+          "anomaly_count": 4,
+          "trading_recommendations": [
+            "IV 環境平坦 - 方向性策略可行",
+            "檢測到 4 個定價異常 - 尋找套利機會"
+          ],
+          "recommendation_confidence": 0.8,
+          "data_quality": "sufficient",
+          "data_quality_reason": "",
+          "valid_data_points": 0,
+          "calculation_date": "2026-03-09 00:37:09",
+          "visualization": {
+            "chart_type": "volatility_smile",
+            "x_axis": "strike_price",
+            "y_axis": "implied_volatility",
+            "call_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "put_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "atm_marker": {
+              "strike": 60.5,
+              "iv": 25.0
+            },
+            "annotations": {
+              "skew": 0.0,
+              "shape": "flat",
+              "skew_25delta": 0.0
+            }
+          }
+        },
+        "advanced_metrics": {
+          "pcr_volume": 1.0,
+          "pcr_oi": 1.0,
+          "max_pain": 60.5,
+          "total_gex": 0.0,
+          "gex_profile": {}
+        },
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "short_call": {
+        "analyzed_strikes": [
+          {
+            "strike": 70.5,
+            "option_type": "call",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 52.33,
+            "greeks_score": 23.38,
+            "iv_score": 62.48,
+            "risk_reward_score": 20.0,
+            "composite_score": 57.61,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 73.5,
+            "potential_profit": 3.0,
+            "win_probability": 0.4174,
+            "expected_return": -69.25,
+            "theta_adjusted_return": -69.25,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5826
+          },
+          {
+            "strike": 65.5,
+            "option_type": "call",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.75,
+            "greeks_score": 22.33,
+            "iv_score": 61.24,
+            "risk_reward_score": 20.0,
+            "composite_score": 54.97,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 68.0,
+            "potential_profit": 2.5,
+            "win_probability": 0.4587,
+            "expected_return": -64.35,
+            "theta_adjusted_return": -64.35,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5413
+          },
+          {
+            "strike": 50.5,
+            "option_type": "call",
+            "bid": 2.3,
+            "ask": 3.7,
+            "last_price": 3.0,
+            "mark_price": 3.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "bid_ask_spread_pct": 46.67,
+            "iv": 26.65,
+            "iv_rank": 50.0,
+            "iv_skew": 1.65,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.0,
+            "greeks_score": 22.13,
+            "iv_score": 62.48,
+            "risk_reward_score": 20.0,
+            "composite_score": 54.14,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 53.5,
+            "potential_profit": 3.0,
+            "win_probability": 0.5826,
+            "expected_return": -48.75,
+            "theta_adjusted_return": -48.75,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4174
+          },
+          {
+            "strike": 55.5,
+            "option_type": "call",
+            "bid": 1.9,
+            "ask": 3.1,
+            "last_price": 2.5,
+            "mark_price": 2.5,
+            "theoretical_price": 0.0,
+            "delta": 0.5413,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 110,
+            "open_interest": 550,
+            "bid_ask_spread_pct": 48.0,
+            "iv": 25.83,
+            "iv_rank": 50.0,
+            "iv_skew": 0.83,
+            "iv_source": "ibkr",
+            "liquidity_score": 50.58,
+            "greeks_score": 22.07,
+            "iv_score": 61.24,
+            "risk_reward_score": 20.0,
+            "composite_score": 53.54,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 58.0,
+            "potential_profit": 2.5,
+            "win_probability": 0.5413,
+            "expected_return": -54.15,
+            "theta_adjusted_return": -54.15,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.4587
+          },
+          {
+            "strike": 60.5,
+            "option_type": "call",
+            "bid": 1.5,
+            "ask": 2.5,
+            "last_price": 2.0,
+            "mark_price": 2.0,
+            "theoretical_price": 0.0,
+            "delta": 0.5,
+            "gamma": 0,
+            "theta": -0.05,
+            "vega": 0,
+            "volume": 120,
+            "open_interest": 600,
+            "bid_ask_spread_pct": 50.0,
+            "iv": 25.0,
+            "iv_rank": 50.0,
+            "iv_skew": 0.0,
+            "iv_source": "ibkr",
+            "liquidity_score": 51.17,
+            "greeks_score": 22.04,
+            "iv_score": 60.0,
+            "risk_reward_score": 20.0,
+            "composite_score": 52.76,
+            "strategy_suitability": {},
+            "max_loss": null,
+            "breakeven": 62.5,
+            "potential_profit": 2.0,
+            "win_probability": 0.5,
+            "expected_return": -59.5,
+            "theta_adjusted_return": -59.5,
+            "parity_valid": false,
+            "parity_deviation_pct": 11.17,
+            "safety_probability": 0.5
+          }
+        ],
+        "top_recommendations": [
+          {
+            "rank": 1,
+            "strike": 70.5,
+            "composite_score": 57.61,
+            "liquidity_score": 52.33,
+            "greeks_score": 23.38,
+            "iv_score": 62.48,
+            "risk_reward_score": 20.0,
+            "delta": 0.4174,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 140,
+            "open_interest": 700,
+            "iv": 26.65,
+            "iv_skew": 1.65,
+            "bid_ask_spread_pct": 46.67,
+            "safety_probability": 0.5826,
+            "reason": "🔥 [smart_money] 機構大單"
+          },
+          {
+            "rank": 2,
+            "strike": 65.5,
+            "composite_score": 54.97,
+            "liquidity_score": 51.75,
+            "greeks_score": 22.33,
+            "iv_score": 61.24,
+            "risk_reward_score": 20.0,
+            "delta": 0.4587,
+            "gamma": 0,
+            "theta": -0.0517,
+            "vega": 0,
+            "volume": 130,
+            "open_interest": 650,
+            "iv": 25.83,
+            "iv_skew": 0.83,
+            "bid_ask_spread_pct": 48.0,
+            "safety_probability": 0.5413,
+            "reason": "🔥 [smart_money] 機構大單"
+          },
+          {
+            "rank": 3,
+            "strike": 50.5,
+            "composite_score": 54.14,
+            "liquidity_score": 50.0,
+            "greeks_score": 22.13,
+            "iv_score": 62.48,
+            "risk_reward_score": 20.0,
+            "delta": 0.5826,
+            "gamma": 0,
+            "theta": -0.0533,
+            "vega": 0,
+            "volume": 100,
+            "open_interest": 500,
+            "iv": 26.65,
+            "iv_skew": 1.65,
+            "bid_ask_spread_pct": 46.67,
+            "safety_probability": 0.4174,
+            "reason": "🔥 [smart_money] 機構大單"
+          }
+        ],
+        "best_strike": 70.5,
+        "total_analyzed": 5,
+        "strategy_type": "short_call",
+        "current_price": 60.5,
+        "strike_range": {
+          "min": 50.5,
+          "max": 70.5,
+          "max_strikes_each_side": 20,
+          "total_selected": 5
+        },
+        "atm_info": {
+          "strike": 60.5,
+          "iv": 25.0
+        },
+        "analysis_summary": "推薦 賣出認購期權 (Short Call) 行使價 $70.50, 綜合評分 57.6/100, Delta 0.42, 流動性評分 52.3",
+        "calculation_date": "2026-03-09 00:37:09",
+        "parity_validation": {
+          "valid": false,
+          "deviation_pct": 11.167690854367507,
+          "arbitrage_opportunity": false,
+          "strategy": "無套利機會 - Put-Call Parity 成立",
+          "atm_strike": 60.5,
+          "call_price": 2.0,
+          "put_price": 2.0,
+          "theoretical_difference": 0.22335381708735014,
+          "actual_difference": 0.0,
+          "theoretical_profit": 0.0
+        },
+        "volatility_smile": {
+          "atm_strike": 60.5,
+          "atm_iv": 25.0,
+          "current_price": 60.5,
+          "skew": 0.0,
+          "skew_type": "neutral",
+          "skew_25delta": 0.0,
+          "smile_curve": 0.83,
+          "smile_shape": "flat",
+          "smile_steepness": 0.066,
+          "call_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "put_ivs": [
+            [
+              50.5,
+              26.65
+            ],
+            [
+              55.5,
+              25.83
+            ],
+            [
+              60.5,
+              25.0
+            ],
+            [
+              65.5,
+              25.83
+            ],
+            [
+              70.5,
+              26.65
+            ]
+          ],
+          "moneyness_buckets": [
+            {
+              "moneyness_pct": 80.0,
+              "strikes": [
+                50.5,
+                50.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 100,
+              "put_volume": 100
+            },
+            {
+              "moneyness_pct": 90.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 95.0,
+              "strikes": [
+                55.5,
+                55.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 110,
+              "put_volume": 110
+            },
+            {
+              "moneyness_pct": 100.0,
+              "strikes": [
+                60.5,
+                60.5
+              ],
+              "call_iv": 25.0,
+              "put_iv": 25.0,
+              "avg_iv": 25.0,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 120,
+              "put_volume": 120
+            },
+            {
+              "moneyness_pct": 105.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 110.0,
+              "strikes": [
+                65.5,
+                65.5
+              ],
+              "call_iv": 25.83,
+              "put_iv": 25.83,
+              "avg_iv": 25.83,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 130,
+              "put_volume": 130
+            },
+            {
+              "moneyness_pct": 120.0,
+              "strikes": [
+                70.5,
+                70.5
+              ],
+              "call_iv": 26.65,
+              "put_iv": 26.65,
+              "avg_iv": 26.65,
+              "call_bid_ask_spread": null,
+              "put_bid_ask_spread": null,
+              "call_volume": 140,
+              "put_volume": 140
+            }
+          ],
+          "call_iv_mean": 25.99,
+          "call_iv_std": 0.69,
+          "put_iv_mean": 25.99,
+          "put_iv_std": 0.69,
+          "iv_environment": "flat_iv",
+          "mean_reversion_signal": "neutral",
+          "pricing_anomalies": [
+            {
+              "strike": 50.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "call",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 50.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            },
+            {
+              "strike": 70.5,
+              "type": "put",
+              "iv": 26.65,
+              "deviation_std": 2.39,
+              "severity": "high"
+            }
+          ],
+          "anomaly_count": 4,
+          "trading_recommendations": [
+            "IV 環境平坦 - 方向性策略可行",
+            "檢測到 4 個定價異常 - 尋找套利機會"
+          ],
+          "recommendation_confidence": 0.8,
+          "data_quality": "sufficient",
+          "data_quality_reason": "",
+          "valid_data_points": 0,
+          "calculation_date": "2026-03-09 00:37:09",
+          "visualization": {
+            "chart_type": "volatility_smile",
+            "x_axis": "strike_price",
+            "y_axis": "implied_volatility",
+            "call_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "put_data": [
+              {
+                "strike": 50.5,
+                "iv": 26.65
+              },
+              {
+                "strike": 55.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 60.5,
+                "iv": 25.0
+              },
+              {
+                "strike": 65.5,
+                "iv": 25.83
+              },
+              {
+                "strike": 70.5,
+                "iv": 26.65
+              }
+            ],
+            "atm_marker": {
+              "strike": 60.5,
+              "iv": 25.0
+            },
+            "annotations": {
+              "skew": 0.0,
+              "shape": "flat",
+              "skew_25delta": 0.0
+            }
+          }
+        },
+        "advanced_metrics": {
+          "pcr_volume": 1.0,
+          "pcr_oi": 1.0,
+          "max_pain": 60.5,
+          "total_gex": 0.0,
+          "gex_profile": {}
+        },
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "short_put": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-03-09 00:37:09",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      }
+    },
+    "module32_complex_strategies": {
+      "status": "success",
+      "vertical_spreads": {
+        "bull_put": [],
+        "bear_call": []
+      },
+      "iron_condors": [],
+      "straddles": [
+        {
+          "name": "long_straddle",
+          "description": "long_straddle (+1C60, +1P60)",
+          "net_premium": -400.0,
+          "max_profit": "Unlimited",
+          "max_loss": 400.0,
+          "breakevens": [
+            56.5,
+            64.5
+          ],
+          "risk_reward": 0.0,
+          "win_prob": 35.0,
+          "greeks": {
+            "delta": 1.0,
+            "gamma": 0.0,
+            "theta": -0.1,
+            "vega": 0.0
+          },
+          "score": 50.0
+        }
+      ],
+      "strangles": []
+    },
+    "module24_technical_direction": {
+      "status": "skipped",
+      "reason": "日線數據不足"
+    },
+    "module25_volatility_smile": {
+      "atm_strike": 60.5,
+      "atm_iv": 25.0,
+      "current_price": 60.5,
+      "skew": 0.0,
+      "skew_type": "neutral",
+      "skew_25delta": 0.0,
+      "smile_curve": 0.83,
+      "smile_shape": "flat",
+      "smile_steepness": 0.066,
+      "call_ivs": [
+        [
+          50.5,
+          26.65
+        ],
+        [
+          55.5,
+          25.83
+        ],
+        [
+          60.5,
+          25.0
+        ],
+        [
+          65.5,
+          25.83
+        ],
+        [
+          70.5,
+          26.65
+        ]
+      ],
+      "put_ivs": [
+        [
+          50.5,
+          26.65
+        ],
+        [
+          55.5,
+          25.83
+        ],
+        [
+          60.5,
+          25.0
+        ],
+        [
+          65.5,
+          25.83
+        ],
+        [
+          70.5,
+          26.65
+        ]
+      ],
+      "moneyness_buckets": [
+        {
+          "moneyness_pct": 80.0,
+          "strikes": [
+            50.5,
+            50.5
+          ],
+          "call_iv": 26.65,
+          "put_iv": 26.65,
+          "avg_iv": 26.65,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 100,
+          "put_volume": 100
+        },
+        {
+          "moneyness_pct": 90.0,
+          "strikes": [
+            55.5,
+            55.5
+          ],
+          "call_iv": 25.83,
+          "put_iv": 25.83,
+          "avg_iv": 25.83,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 110,
+          "put_volume": 110
+        },
+        {
+          "moneyness_pct": 95.0,
+          "strikes": [
+            55.5,
+            55.5
+          ],
+          "call_iv": 25.83,
+          "put_iv": 25.83,
+          "avg_iv": 25.83,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 110,
+          "put_volume": 110
+        },
+        {
+          "moneyness_pct": 100.0,
+          "strikes": [
+            60.5,
+            60.5
+          ],
+          "call_iv": 25.0,
+          "put_iv": 25.0,
+          "avg_iv": 25.0,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 120,
+          "put_volume": 120
+        },
+        {
+          "moneyness_pct": 105.0,
+          "strikes": [
+            65.5,
+            65.5
+          ],
+          "call_iv": 25.83,
+          "put_iv": 25.83,
+          "avg_iv": 25.83,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 130,
+          "put_volume": 130
+        },
+        {
+          "moneyness_pct": 110.0,
+          "strikes": [
+            65.5,
+            65.5
+          ],
+          "call_iv": 25.83,
+          "put_iv": 25.83,
+          "avg_iv": 25.83,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 130,
+          "put_volume": 130
+        },
+        {
+          "moneyness_pct": 120.0,
+          "strikes": [
+            70.5,
+            70.5
+          ],
+          "call_iv": 26.65,
+          "put_iv": 26.65,
+          "avg_iv": 26.65,
+          "call_bid_ask_spread": null,
+          "put_bid_ask_spread": null,
+          "call_volume": 140,
+          "put_volume": 140
+        }
+      ],
+      "call_iv_mean": 25.99,
+      "call_iv_std": 0.69,
+      "put_iv_mean": 25.99,
+      "put_iv_std": 0.69,
+      "iv_environment": "flat_iv",
+      "mean_reversion_signal": "neutral",
+      "pricing_anomalies": [
+        {
+          "strike": 50.5,
+          "type": "call",
+          "iv": 26.65,
+          "deviation_std": 2.39,
+          "severity": "high"
+        },
+        {
+          "strike": 70.5,
+          "type": "call",
+          "iv": 26.65,
+          "deviation_std": 2.39,
+          "severity": "high"
+        },
+        {
+          "strike": 50.5,
+          "type": "put",
+          "iv": 26.65,
+          "deviation_std": 2.39,
+          "severity": "high"
+        },
+        {
+          "strike": 70.5,
+          "type": "put",
+          "iv": 26.65,
+          "deviation_std": 2.39,
+          "severity": "high"
+        }
+      ],
+      "anomaly_count": 4,
+      "trading_recommendations": [
+        "IV 環境平坦 - 方向性策略可行",
+        "檢測到 4 個定價異常 - 尋找套利機會"
+      ],
+      "recommendation_confidence": 0.8,
+      "data_quality": "sufficient",
+      "data_quality_reason": "",
+      "valid_data_points": 0,
+      "calculation_date": "2026-03-09 00:37:09"
+    },
+    "module26_long_option_analysis": {
+      "status": "error",
+      "reason": "unsupported operand type(s) for -: 'float' and 'NoneType'"
+    },
+    "module27_multi_expiry_comparison": {
+      "status": "skipped",
+      "reason": "無 ≤90 天的到期日"
+    },
+    "module28_position_calculator": {
+      "status": "skipped",
+      "reason": "無法獲取期權權利金"
+    },
+    "module30_unusual_activity": {
+      "status": "success",
+      "calls": [
+        {
+          "strike": 70.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 92.0,
+          "description": "機構大單: $42k 權利金流向",
+          "metrics": {
+            "premium": 42000.0,
+            "volume": 140.0,
+            "price": 3.0
+          }
+        },
+        {
+          "strike": 65.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 82.5,
+          "description": "機構大單: $32k 權利金流向",
+          "metrics": {
+            "premium": 32500.0,
+            "volume": 130.0,
+            "price": 2.5
+          }
+        },
+        {
+          "strike": 50.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 80.0,
+          "description": "機構大單: $30k 權利金流向",
+          "metrics": {
+            "premium": 30000.0,
+            "volume": 100.0,
+            "price": 3.0
+          }
+        },
+        {
+          "strike": 55.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 77.5,
+          "description": "機構大單: $28k 權利金流向",
+          "metrics": {
+            "premium": 27500.0,
+            "volume": 110.0,
+            "price": 2.5
+          }
+        },
+        {
+          "strike": 60.5,
+          "option_type": "call",
+          "signal_type": "smart_money",
+          "strength": 74.0,
+          "description": "機構大單: $24k 權利金流向",
+          "metrics": {
+            "premium": 24000.0,
+            "volume": 120.0,
+            "price": 2.0
+          }
+        }
+      ],
+      "puts": [
+        {
+          "strike": 70.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 92.0,
+          "description": "機構大單: $42k 權利金流向",
+          "metrics": {
+            "premium": 42000.0,
+            "volume": 140.0,
+            "price": 3.0
+          }
+        },
+        {
+          "strike": 65.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 82.5,
+          "description": "機構大單: $32k 權利金流向",
+          "metrics": {
+            "premium": 32500.0,
+            "volume": 130.0,
+            "price": 2.5
+          }
+        },
+        {
+          "strike": 50.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 80.0,
+          "description": "機構大單: $30k 權利金流向",
+          "metrics": {
+            "premium": 30000.0,
+            "volume": 100.0,
+            "price": 3.0
+          }
+        },
+        {
+          "strike": 55.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 77.5,
+          "description": "機構大單: $28k 權利金流向",
+          "metrics": {
+            "premium": 27500.0,
+            "volume": 110.0,
+            "price": 2.5
+          }
+        },
+        {
+          "strike": 60.5,
+          "option_type": "put",
+          "signal_type": "smart_money",
+          "strength": 74.0,
+          "description": "機構大單: $24k 權利金流向",
+          "metrics": {
+            "premium": 24000.0,
+            "volume": 120.0,
+            "price": 2.0
+          }
+        }
+      ],
+      "total_signals": 10
+    },
+    "module31_advanced_metrics": {
+      "status": "success",
+      "put_call_ratio": {
+        "oi_ratio": 1.0,
+        "volume_ratio": 1.0,
+        "sentiment": "Neutral"
+      },
+      "max_pain": {
+        "max_pain_strike": 60.5,
+        "total_pain": 0
+      },
+      "gamma_exposure": {
+        "net_gex": 0.0,
+        "zero_gamma_point": null
+      }
+    },
+    "strategy_recommendations": [
+      {
+        "strategy_name": "觀望 / 等待機會",
+        "direction": "Neutral",
+        "confidence": "Low",
+        "reasoning": [
+          "股價處於區間震盪",
+          "未突破關鍵位",
+          "IV Rank 50% 處於中性區間",
+          "建議等待更明確的方向或波動率信號",
+          "風險回報比 2.00:1"
+        ],
+        "key_levels": {
+          "upper": 69.08,
+          "lower": 51.92
+        },
+        "suggested_strike": 60.0,
+        "suggested_expiry": null,
+        "risk_reward_ratio": 2.0,
+        "max_profit": 6.050000000000001,
+        "max_loss": 3.0250000000000004
+      }
+    ],
+    "module_vwap": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    },
+    "module_orb": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    },
+    "module_0dte": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    }
+  },
+  "api_status": 

@@ -1,0 +1,100 @@
+{
+  "schema_version": "option_decision_reconciliation_v1",
+  "scope": "current_session_sources",
+  "generated_at": "2026-11-07T00:33:48+08:00",
+  "source_collection_files": [
+    "output\\rth_evidence_20261107\\collection\\collection_20261107_001639_rth_evidence.json"
+  ],
+  "canonical_merged_file": "output\\rth_evidence_20261107\\collection\\collection_20261107_all_replay_merged.json",
+  "batch_count": 1,
+  "observation_count": 3,
+  "labeled_count": 0,
+  "unlabeled_count": 3,
+  "duplicate_analysis_ids": [],
+  "captured_at": {
+    "first": "2026-11-06T16:17:52+00:00",
+    "last": "2026-11-06T16:17:52+00:00"
+  },
+  "provenance_coverage": {
+    "quote_rows": 3,
+    "exchange_present": 3,
+    "quote_condition_available": 0,
+    "quote_condition_unavailable": 3,
+    "ibkr_greeks_source": 3,
+    "fallback_greeks_source": 0,
+    "ibkr_iv_source": 3,
+    "open_interest_present": 3,
+    "open_interest_source_present": 3,
+    "open_interest_as_of_present": 0,
+    "open_interest_fresh": 0,
+    "open_interest_stale": 0,
+    "open_interest_freshness_unknown": 3,
+    "open_interest_freshness_unavailable": 0,
+    "exchange_provenance_missing": 0,
+    "quote_condition_limitation": 3
+  },
+  "live_rth_batch_count": 1,
+  "live_rth_batches": [
+    "collection_20261107_001639_rth_evidence.json"
+  ],
+  "latest_empirical_report": "output\\rth_evidence_20261107\\collection\\empirical_20261107_all_replay.json",
+  "latest_empirical_report_count": 3,
+  "source_inventory_count": 1,
+  "canonical_source_count": 1,
+  "diagnostic_only_source_files": [],
+  "unmerged_source_files": [],
+  "mismatches": [],
+  "phase_gates": {
+    "phase_8_review_report_sync": "implemented_and_tested",
+    "phase_9_one_day_same_contract_outcome": "blocked_until_later_rth_executable_exit",
+    "calibration": "blocked_until_labeled_sample_gate",
+    "automatic_order_submission": "disabled"
+  },
+  "document_reconciliation": {
+    "status": "consistent",
+    "observation_count": 3,
+    "labeled_count": 0,
+    "source_inventory_count": 1,
+    "canonical_source_count": 1,
+    "mismatches": []
+  },
+  "live_market_data_acceptance": {
+    "status": "not_accepted",
+    "artifact": "output\\live_rth\\live_20261026_133100_skyh_rth_followup.json",
+    "generated_at": "2026-10-26T21:31:03.045066",
+    "mode": "live",
+    "market_data": {
+      "data_type": "Live",
+      "code": 1,
+      "is_rth": true,
+      "timestamp": "2026-10-26T13:31:18.437635+00:00"
+    },
+    "row_level_execution": {
+      "row_count": 16,
+      "execution_blocked_count": 16,
+      "diagnostic_only_count": 16,
+      "quote_condition_available_count": 0,
+      "open_interest_fresh_count": 0,
+      "forecast_volatility_count": 0,
+      "live_market_data_type_count": 16,
+      "rth_row_count": 16,
+      "blockers": [
+        "row_execution_blocked",
+        "quote_condition_not_fully_verified",
+        "open_interest_freshness_not_fully_verified",
+        "forecast_volatility_not_fully_available"
+      ],
+      "status": "not_accepted"
+    },
+    "blockers": [
+      "row_execution_blocked",
+      "quote_condition_not_fully_verified",
+      "open_interest_freshness_not_fully_verified",
+      "forecast_volatility_not_fully_available"
+    ],
+    "read_only": true,
+    "order_submission": "disabled"
+  },
+  "status": "consistent",
+  "read_only": true
+}

@@ -1,0 +1,5898 @@
+{
+  "metadata": {
+    "system": "Options Trading Analysis System",
+    "version": "2.0",
+    "generated_at": "2026-02-02T23:14:25.423680",
+    "ticker": "XLE",
+    "analysis_date": "2026-02-02"
+  },
+  "raw_data": {
+    "ticker": "XLE",
+    "timestamp": "2026-02-02T23:13:11.800598",
+    "analysis_date": "2026-02-02",
+    "current_price": 50.18,
+    "stock_open": 49.87,
+    "stock_high": 50.305,
+    "stock_low": 49.77,
+    "volume": null,
+    "market_cap": 0,
+    "pe_ratio": 0,
+    "eps": null,
+    "company_name": "State Street Energy Select Sector SPDR ETF",
+    "sector": "Financial",
+    "industry": "Exchange Traded Fund",
+    "annual_dividend": 1.4645,
+    "dividend_rate": 0,
+    "insider_own": null,
+    "inst_own": null,
+    "short_float": null,
+    "avg_volume": 36880000.0,
+    "forward_pe": null,
+    "peg_ratio": null,
+    "roe": null,
+    "roa": null,
+    "profit_margin": null,
+    "operating_margin": null,
+    "debt_eq": null,
+    "atr": 0.95,
+    "rsi": 64.29,
+    "beta": 0.62,
+    "target_price": null,
+    "expiration_date": "2026-02-27",
+    "days_to_expiration": 19,
+    "implied_volatility": 30.0,
+    "option_chain": {
+      "calls": [
+        {
+          "contractSymbol": "XLE",
+          "strike": 40.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 10.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 40.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 9.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 41.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 9.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 41.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 8.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 42.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 8.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 42.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 7.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 43.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 7.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 43.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 6.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 44.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 6.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 44.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 5.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 45.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 5.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 45.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 4.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 46.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 4.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 46.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 3.6799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 47.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 3.1799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 47.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.6799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 48.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.1799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 48.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 1.6799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 49.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 1.1799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 49.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 0.6799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 50.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 0.17999999999999972
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 51.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 0.8200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 52.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 1.8200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 52.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.3200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 53.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.8200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 53.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 3.3200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 55.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 4.82
+        }
+      ],
+      "puts": [
+        {
+          "contractSymbol": "XLE",
+          "strike": 40.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 10.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 40.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 9.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 41.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 9.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 41.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 8.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 42.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 8.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 42.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 7.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 43.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 7.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 43.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 6.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 44.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 6.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 44.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 5.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 45.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 5.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 45.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 4.68
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 46.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 4.18
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 46.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 3.6799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 47.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 3.1799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 47.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.6799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 48.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.1799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 48.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 1.6799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 49.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 1.1799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 49.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 0.6799999999999997
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 50.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 0.17999999999999972
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 51.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 0.8200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 52.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 1.8200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 52.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.3200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 53.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.8200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 53.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 3.3200000000000003
+        },
+        {
+          "contractSymbol": "XLE",
+          "strike": 55.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 4.82
+        }
+      ],
+      "expiration": "2026-02-27",
+      "data_source": "ibkr_snapshot"
+    },
+    "atm_option": {
+      "strike": 50.0,
+      "call": {
+        "contractSymbol": "XLE",
+        "strike": 50.0,
+        "currency": "USD",
+        "lastPrice": 0.0,
+        "bid": 0.0,
+        "ask": 0.0,
+        "volume": 0,
+        "openInterest": 0,
+        "impliedVolatility": null,
+        "delta": null,
+        "gamma": null,
+        "theta": null,
+        "vega": null,
+        "inTheMoney": false,
+        "expiration": "2026-02-27"
+      },
+      "put": {
+        "contractSymbol": "XLE",
+        "strike": 50.0,
+        "currency": "USD",
+        "lastPrice": 0.0,
+        "bid": 0.0,
+        "ask": 0.0,
+        "volume": 0,
+        "openInterest": 0,
+        "impliedVolatility": null,
+        "delta": null,
+        "gamma": null,
+        "theta": null,
+        "vega": null,
+        "inTheMoney": false,
+        "expiration": "2026-02-27"
+      }
+    },
+    "risk_free_rate": 4.24,
+    "vix": 17.510000228881836,
+    "next_earnings_date": "",
+    "earnings_call_time": "",
+    "eps_estimate": 0,
+    "ex_dividend_date": "2026-03-22",
+    "dividend_payment_date": "",
+    "dividend_frequency": "季度",
+    "historical_data": [
+      {
+        "Open": 42.39878278017373,
+        "High": 42.84391717733121,
+        "Low": 42.011714045710306,
+        "Close": 42.669734954833984,
+        "Volume": 39816400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.47136187822963,
+        "High": 43.65676894666388,
+        "Low": 42.398785332587295,
+        "Close": 43.56483840942383,
+        "Volume": 40279800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.55032369109935,
+        "High": 43.71966650276038,
+        "Low": 43.308404334041754,
+        "Close": 43.656768798828125,
+        "Volume": 21772000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.85514174692482,
+        "High": 43.961586857068255,
+        "Low": 42.62135152138449,
+        "Close": 42.85359573364258,
+        "Volume": 41309600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.013261963379506,
+        "High": 43.2406667472065,
+        "Low": 42.79069660023295,
+        "Close": 42.8487548828125,
+        "Volume": 22568400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.230989265620956,
+        "High": 43.86482050442318,
+        "Low": 43.230989265620956,
+        "Close": 43.79224395751953,
+        "Volume": 25871400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.00029356416922,
+        "High": 44.44058487169894,
+        "Low": 43.71966622582485,
+        "Close": 44.145442962646484,
+        "Volume": 26226800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.782565968883794,
+        "High": 44.082547312611794,
+        "Low": 43.00358531249367,
+        "Close": 43.08100128173828,
+        "Volume": 38798800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.01326226492872,
+        "High": 43.501940397978835,
+        "Low": 42.73263492583883,
+        "Close": 43.40517044067383,
+        "Volume": 31550400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.569678182340695,
+        "High": 44.18899115288773,
+        "Low": 43.569678182340695,
+        "Close": 43.57935333251953,
+        "Volume": 25885800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.78740038960885,
+        "High": 44.464775277561586,
+        "Low": 43.535805901087286,
+        "Close": 44.17447280883789,
+        "Volume": 29574800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.35833139455449,
+        "High": 44.938936347929214,
+        "Low": 44.33413798341543,
+        "Close": 44.52283477783203,
+        "Volume": 24531200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.4309070026456,
+        "High": 45.006672523410764,
+        "Low": 44.24221021219537,
+        "Close": 44.92926025390625,
+        "Volume": 28332200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.65831322487794,
+        "High": 44.77927289916917,
+        "Low": 43.97125946944261,
+        "Close": 43.995452880859375,
+        "Volume": 31276600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.072864073757835,
+        "High": 44.242210566736155,
+        "Low": 43.77288645135418,
+        "Close": 44.005126953125,
+        "Volume": 26295200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.99545209481114,
+        "High": 44.19866345805459,
+        "Low": 43.01809956821439,
+        "Close": 43.371299743652344,
+        "Volume": 26608600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.42452356086015,
+        "High": 43.540643815899884,
+        "Low": 42.926170287776756,
+        "Close": 43.124542236328125,
+        "Volume": 24305600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.42452194108619,
+        "High": 43.88900663531578,
+        "Low": 43.05196777817366,
+        "Close": 43.35678482055664,
+        "Volume": 30048000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.21647063528435,
+        "High": 44.063188323037885,
+        "Low": 42.94552215645,
+        "Close": 44.029319763183594,
+        "Volume": 26627200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.19866506895836,
+        "High": 44.450263263340815,
+        "Low": 42.09880685611695,
+        "Close": 42.49071502685547,
+        "Volume": 49501800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.866558509067744,
+        "High": 42.76165928857923,
+        "Low": 41.334336723255184,
+        "Close": 42.07944869995117,
+        "Volume": 50677000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.46981287010382,
+        "High": 41.68270307080868,
+        "Low": 40.65696373906261,
+        "Close": 41.46497344970703,
+        "Volume": 56510800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.26659970555405,
+        "High": 41.84720462030885,
+        "Low": 40.942428689672546,
+        "Close": 41.59077072143555,
+        "Volume": 47104200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.779474303443244,
+        "High": 42.60683810276107,
+        "Low": 41.779474303443244,
+        "Close": 42.30202102661133,
+        "Volume": 44849200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.534260607996025,
+        "High": 43.20195666498638,
+        "Low": 42.21976472418747,
+        "Close": 42.616512298583984,
+        "Volume": 40045400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.79069207454512,
+        "High": 42.97454943559567,
+        "Low": 42.05041951877831,
+        "Close": 42.2778205871582,
+        "Volume": 30230200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.30685967153415,
+        "High": 42.86327125711579,
+        "Low": 42.14719200492886,
+        "Close": 42.47136306762695,
+        "Volume": 32240400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.321370638835255,
+        "High": 42.93100841943372,
+        "Low": 41.92462306224812,
+        "Close": 42.18105697631836,
+        "Volume": 30742000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.41330270719355,
+        "High": 43.48742153291407,
+        "Low": 42.2197664866632,
+        "Close": 43.42936325073242,
+        "Volume": 32023200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.39549213682945,
+        "High": 44.324461511065174,
+        "Low": 43.39549213682945,
+        "Close": 44.12125015258789,
+        "Volume": 29761600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.36800316439229,
+        "High": 44.469612530319125,
+        "Low": 43.84546022271882,
+        "Close": 44.19382095336914,
+        "Volume": 30806600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.25188501354771,
+        "High": 45.11311726911497,
+        "Low": 44.242209864209315,
+        "Close": 44.91474533081055,
+        "Volume": 31742600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.66798818314527,
+        "High": 45.22924284132105,
+        "Low": 44.47929138737148,
+        "Close": 45.07925033569336,
+        "Volume": 33163600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.92926232783295,
+        "High": 45.03570743328681,
+        "Low": 44.48413160629533,
+        "Close": 44.76475524902344,
+        "Volume": 36975600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.967601161703094,
+        "High": 45.54298375107049,
+        "Low": 44.89445858200146,
+        "Close": 45.27479553222656,
+        "Volume": 23824600,
+        "Dividends": 0.358,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.47471840913385,
+        "High": 45.855055359975644,
+        "Low": 45.32355608545574,
+        "Close": 45.46009063720703,
+        "Volume": 22292000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.884314894871224,
+        "High": 46.23539633239664,
+        "Low": 45.61613037245176,
+        "Close": 45.72827911376953,
+        "Volume": 25564600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.591744082660014,
+        "High": 45.76240762128515,
+        "Low": 45.10413184648183,
+        "Close": 45.284549713134766,
+        "Volume": 19147800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.260172002458106,
+        "High": 45.43083555763372,
+        "Low": 44.84570230554974,
+        "Close": 45.070003509521484,
+        "Volume": 22248800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.97248367780113,
+        "High": 45.83555580447131,
+        "Low": 44.90909169842872,
+        "Close": 45.56736755371094,
+        "Volume": 28813800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.591746086769916,
+        "High": 45.87943553307188,
+        "Low": 45.099256664929115,
+        "Close": 45.83555221557617,
+        "Volume": 27121200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.445461486018026,
+        "High": 45.937950913977424,
+        "Low": 45.33818991296703,
+        "Close": 45.89894104003906,
+        "Volume": 33960600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.71443991447912,
+        "High": 44.05088984462532,
+        "Low": 42.28085867760456,
+        "Close": 42.29548645019531,
+        "Volume": 75657800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.78877035744616,
+        "High": 41.247123397792194,
+        "Low": 38.40434646606445,
+        "Close": 38.40434646606445,
+        "Volume": 100752000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 37.16093299659222,
+        "High": 39.77941239108822,
+        "Low": 36.56117194992812,
+        "Close": 38.155662536621094,
+        "Volume": 113906800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.33080708702058,
+        "High": 39.535603345509344,
+        "Low": 36.67819517452721,
+        "Close": 37.2730827331543,
+        "Volume": 90538400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 36.54653926100669,
+        "High": 40.574217775472945,
+        "Low": 36.32223805640069,
+        "Close": 40.15974807739258,
+        "Volume": 118962400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.11625484216508,
+        "High": 39.11625484216508,
+        "Low": 36.80497384529224,
+        "Close": 37.53639221191406,
+        "Volume": 79046600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 37.71193097331974,
+        "High": 38.755424648079966,
+        "Low": 36.97076196378728,
+        "Close": 38.46773147583008,
+        "Volume": 41916800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.37956876517844,
+        "High": 39.37956876517844,
+        "Low": 38.21904915813241,
+        "Close": 38.60426330566406,
+        "Volume": 32748200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 38.570131861686974,
+        "High": 39.26254042902081,
+        "Low": 38.5262485407455,
+        "Close": 38.545753479003906,
+        "Volume": 22167000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 38.78468157026574,
+        "High": 39.52097716179228,
+        "Low": 38.68715688121684,
+        "Close": 38.86269760131836,
+        "Volume": 27331400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.17964357499389,
+        "High": 40.35479088412902,
+        "Low": 39.16013863855584,
+        "Close": 39.74039840698242,
+        "Volume": 47908800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.11137855000999,
+        "High": 39.20890323317881,
+        "Low": 38.2726848756895,
+        "Close": 38.701786041259766,
+        "Volume": 31012000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.20402864068099,
+        "High": 39.97933039175344,
+        "Low": 39.033365084173205,
+        "Close": 39.686763763427734,
+        "Volume": 22097400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.032971473377096,
+        "High": 40.46207270388649,
+        "Low": 39.369818408214236,
+        "Close": 39.613624572753906,
+        "Volume": 43216200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.98420556365318,
+        "High": 40.364542533541034,
+        "Low": 39.638001303365854,
+        "Close": 40.24751663208008,
+        "Volume": 21219000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.88668418026646,
+        "High": 40.208506335951085,
+        "Low": 39.73064840656167,
+        "Close": 40.174373626708984,
+        "Volume": 17664800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.13049213252623,
+        "High": 40.569340208382,
+        "Low": 40.07685448411071,
+        "Close": 40.457191467285156,
+        "Volume": 16436800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.00371053239299,
+        "High": 40.486445631466204,
+        "Low": 39.92569078456611,
+        "Close": 40.34016418457031,
+        "Volume": 19843400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.691636482433715,
+        "High": 39.75014756943362,
+        "Low": 38.77004966032417,
+        "Close": 39.252784729003906,
+        "Volume": 37814200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 38.93095971249704,
+        "High": 39.9159385270931,
+        "Low": 38.93095971249704,
+        "Close": 39.399070739746094,
+        "Volume": 36314400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.87693209793422,
+        "High": 40.17437588959206,
+        "Low": 39.165018607794856,
+        "Close": 39.974456787109375,
+        "Volume": 32038800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.472208745625764,
+        "High": 39.525846388833074,
+        "Low": 39.03336071238205,
+        "Close": 39.252784729003906,
+        "Volume": 29530200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.42832518779547,
+        "High": 39.60386588808739,
+        "Low": 39.04311107994298,
+        "Close": 39.262535095214844,
+        "Volume": 22995400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.35030713536683,
+        "High": 39.47708736217505,
+        "Low": 38.97972450344472,
+        "Close": 39.27716827392578,
+        "Volume": 22446200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.638004890467556,
+        "High": 40.335290638426024,
+        "Low": 39.57461662981194,
+        "Close": 39.79404067993164,
+        "Volume": 30565800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.27677136401452,
+        "High": 40.393797263112155,
+        "Low": 39.86717885707967,
+        "Close": 40.193878173828125,
+        "Volume": 19993200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.681100341833435,
+        "High": 41.87126883802912,
+        "Low": 40.939927574959405,
+        "Close": 41.24224853515625,
+        "Volume": 32610000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.44704233082148,
+        "High": 42.15407862368449,
+        "Low": 41.28125594718764,
+        "Close": 41.82250213623047,
+        "Volume": 29031600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.54456473632287,
+        "High": 41.729859783501254,
+        "Low": 41.408033893256565,
+        "Close": 41.568946838378906,
+        "Volume": 21332600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.042324885864126,
+        "High": 41.768869864627405,
+        "Low": 40.939926753059595,
+        "Close": 41.74448776245117,
+        "Volume": 29721600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.8371347173085,
+        "High": 41.8615130989666,
+        "Low": 41.25687491912404,
+        "Close": 41.68109893798828,
+        "Volume": 21725800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.334892558059465,
+        "High": 41.37877959905105,
+        "Low": 40.83752965466976,
+        "Close": 41.13985061645508,
+        "Volume": 24787000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.11058764110666,
+        "High": 41.20323515914303,
+        "Low": 40.720500072895156,
+        "Close": 40.75950622558594,
+        "Volume": 22782200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.515704216416715,
+        "High": 40.59372397009687,
+        "Low": 40.00371353359053,
+        "Close": 40.00859069824219,
+        "Volume": 25698400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.7989166714744,
+        "High": 40.081728973913066,
+        "Low": 39.36006486398467,
+        "Close": 39.85255432128906,
+        "Volume": 23732200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.50147399312628,
+        "High": 40.08173010816239,
+        "Low": 39.48684621916044,
+        "Close": 39.979331970214844,
+        "Volume": 23511000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.257269397697456,
+        "High": 40.38892679905912,
+        "Low": 39.95982560373108,
+        "Close": 40.32553482055664,
+        "Volume": 19028000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.52057769487372,
+        "High": 40.64248075876936,
+        "Low": 39.71114328510353,
+        "Close": 39.813541412353516,
+        "Volume": 29552600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.876929284923044,
+        "High": 40.110984802246094,
+        "Low": 39.62337255132713,
+        "Close": 40.110984802246094,
+        "Volume": 23792800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 39.80378825395039,
+        "High": 39.9647011958673,
+        "Low": 39.438079051513625,
+        "Close": 39.755027770996094,
+        "Volume": 31038600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.50107657237639,
+        "High": 40.554714223156644,
+        "Low": 39.813545161754256,
+        "Close": 40.27677536010742,
+        "Volume": 32031000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.30603245680417,
+        "High": 41.0081916034191,
+        "Low": 39.925691757162475,
+        "Close": 40.754634857177734,
+        "Volume": 30352600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.73512904385192,
+        "High": 41.05207775997836,
+        "Low": 39.91106312596045,
+        "Close": 39.95982360839844,
+        "Volume": 44939200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.257272116025774,
+        "High": 40.276777055329234,
+        "Low": 39.81842400235159,
+        "Close": 39.92082214355469,
+        "Volume": 27655000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.281646400925354,
+        "High": 40.793640727741774,
+        "Low": 40.281646400925354,
+        "Close": 40.67173767089844,
+        "Volume": 28556800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 40.8326490495911,
+        "High": 41.17397985901203,
+        "Low": 40.51082689691073,
+        "Close": 40.749755859375,
+        "Volume": 28680400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.18373266235238,
+        "High": 41.74448752757237,
+        "Low": 41.16422772475843,
+        "Close": 41.47629928588867,
+        "Volume": 46092200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.759116330088396,
+        "High": 42.1443304866449,
+        "Low": 41.349523791078376,
+        "Close": 42.07606506347656,
+        "Volume": 48996600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.88101635383233,
+        "High": 42.23697493745497,
+        "Low": 41.57382197193963,
+        "Close": 42.22234344482422,
+        "Volume": 34028200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.012278700571464,
+        "High": 43.18781941869333,
+        "Low": 42.39788618714494,
+        "Close": 42.958641052246094,
+        "Volume": 84194800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.84161773279722,
+        "High": 43.27559238985235,
+        "Low": 42.51004121412947,
+        "Close": 42.83186340332031,
+        "Volume": 69406600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.18781767406325,
+        "High": 43.553526868679405,
+        "Low": 42.91962944327021,
+        "Close": 43.23170471191406,
+        "Volume": 67884200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.38774248381759,
+        "High": 43.607166522615564,
+        "Low": 42.85136599753547,
+        "Close": 42.948890686035156,
+        "Volume": 70473000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.11955285434859,
+        "High": 43.50964415543267,
+        "Low": 42.99277262346831,
+        "Close": 43.38774108886719,
+        "Volume": 56744800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.93241055832595,
+        "High": 43.96190409413921,
+        "Low": 42.10865316836324,
+        "Close": 42.29053497314453,
+        "Volume": 105688200,
+        "Dividends": 0.359,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.6760634960043,
+        "High": 42.177476133859386,
+        "Low": 41.58266229375781,
+        "Close": 41.73997116088867,
+        "Volume": 65358800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.69081106639535,
+        "High": 41.8432030967464,
+        "Low": 41.42044488432715,
+        "Close": 41.55808639526367,
+        "Volume": 43723000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.65148421015818,
+        "High": 42.23646058403933,
+        "Low": 41.548249334906046,
+        "Close": 42.15289306640625,
+        "Volume": 33565600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.128314983193455,
+        "High": 42.128314983193455,
+        "Low": 41.680980083953955,
+        "Close": 41.93168640136719,
+        "Volume": 35411800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.76946177058175,
+        "High": 41.95134357216633,
+        "Low": 41.56791261153451,
+        "Close": 41.6908073425293,
+        "Volume": 26247600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.75471462692313,
+        "High": 42.20696633280343,
+        "Low": 41.371283669744194,
+        "Close": 42.01033401489258,
+        "Volume": 40772800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.36427174031362,
+        "High": 42.801776681811226,
+        "Low": 41.89727326357558,
+        "Close": 42.73295593261719,
+        "Volume": 42468800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.67396416084409,
+        "High": 42.919753616903236,
+        "Low": 42.575649878600224,
+        "Close": 42.78211212158203,
+        "Volume": 22266200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.52157848795832,
+        "High": 42.747704351250725,
+        "Low": 41.93168525766941,
+        "Close": 42.36919021606445,
+        "Volume": 35673000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.320027349397684,
+        "High": 43.66695628819202,
+        "Low": 42.31019742121247,
+        "Close": 43.50965118408203,
+        "Volume": 47472400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.401505511913925,
+        "High": 43.57355739260494,
+        "Low": 43.1606328789465,
+        "Close": 43.2884407043457,
+        "Volume": 28672400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.19012663172985,
+        "High": 43.6423783633674,
+        "Low": 42.8804332449356,
+        "Close": 43.617801666259766,
+        "Volume": 28823800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.54406027482619,
+        "High": 43.96681843286911,
+        "Low": 43.411331870316516,
+        "Close": 43.81442642211914,
+        "Volume": 30171600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.73086129761657,
+        "High": 43.73086129761657,
+        "Low": 43.10164086534793,
+        "Close": 43.33268356323242,
+        "Volume": 33441600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.2491138206543,
+        "High": 43.43591245486139,
+        "Low": 42.65430004371582,
+        "Close": 42.7083740234375,
+        "Volume": 33859000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.64938828296751,
+        "High": 42.89517774373768,
+        "Low": 42.187302896575716,
+        "Close": 42.339691162109375,
+        "Volume": 35501600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.123399016355215,
+        "High": 42.66413508033734,
+        "Low": 42.02016789281359,
+        "Close": 42.6002311706543,
+        "Volume": 36085600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.939416972933444,
+        "High": 43.1360492867235,
+        "Low": 42.08898756018192,
+        "Close": 42.25612258911133,
+        "Volume": 60975600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.28561725046806,
+        "High": 42.359354838910676,
+        "Low": 41.73505125772222,
+        "Close": 41.81861877441406,
+        "Volume": 30434400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.76946169810487,
+        "High": 42.24629385360921,
+        "Low": 41.73013448414689,
+        "Close": 42.01525115966797,
+        "Volume": 32444000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.18730336648176,
+        "High": 42.69854590063218,
+        "Low": 42.07915540246634,
+        "Close": 42.67396545410156,
+        "Volume": 28046000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.56090695855227,
+        "High": 43.03282230679013,
+        "Low": 42.369191465532204,
+        "Close": 42.9787483215332,
+        "Volume": 24022200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.02298292519846,
+        "High": 43.09672050899844,
+        "Low": 42.59531168996734,
+        "Close": 42.81652069091797,
+        "Volume": 20143200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.10164290275978,
+        "High": 43.37692591727752,
+        "Low": 43.03773898880381,
+        "Close": 43.30318832397461,
+        "Volume": 23705200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.37201083823638,
+        "High": 43.74069503738666,
+        "Low": 43.22945249784432,
+        "Close": 43.72594451904297,
+        "Volume": 24552000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.45558005372149,
+        "High": 43.48015675102156,
+        "Low": 42.831272685193476,
+        "Close": 43.10164260864258,
+        "Volume": 26552400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.64939261705981,
+        "High": 43.36709746538898,
+        "Low": 42.64939261705981,
+        "Close": 42.870601654052734,
+        "Volume": 24960800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.708375078243805,
+        "High": 42.86076709324567,
+        "Low": 41.843198882227746,
+        "Close": 42.07423782348633,
+        "Volume": 42329400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.00050619815661,
+        "High": 42.31511642245031,
+        "Low": 41.76454665471147,
+        "Close": 41.98084259033203,
+        "Volume": 26509600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.97100826201846,
+        "High": 42.0939029961839,
+        "Low": 41.4646825573288,
+        "Close": 42.034915924072266,
+        "Volume": 31413600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.300369187100934,
+        "High": 42.54615865651942,
+        "Low": 41.5236735636306,
+        "Close": 41.646568298339844,
+        "Volume": 38249400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.89235973562784,
+        "High": 42.359358249280085,
+        "Low": 41.430274311271006,
+        "Close": 41.48434829711914,
+        "Volume": 35042000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.680980880697504,
+        "High": 42.13323262826252,
+        "Low": 41.46960177578888,
+        "Close": 41.74980163574219,
+        "Volume": 40736200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.83336870929431,
+        "High": 42.015254274497046,
+        "Low": 41.341789749724576,
+        "Close": 41.41552734375,
+        "Volume": 28828800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.49909522214835,
+        "High": 41.98084425685009,
+        "Low": 41.3762004812035,
+        "Close": 41.6170768737793,
+        "Volume": 34522600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.64656801215172,
+        "High": 42.1037365721465,
+        "Low": 41.49909283133419,
+        "Close": 42.098819732666016,
+        "Volume": 25601200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.06932769786657,
+        "High": 42.12340168273257,
+        "Low": 41.61215912155837,
+        "Close": 42.05949401855469,
+        "Volume": 24944600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.07915762672867,
+        "High": 42.536326203036865,
+        "Low": 41.92676935144253,
+        "Close": 42.05949401855469,
+        "Volume": 27297800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.83828565176048,
+        "High": 42.00542069820872,
+        "Low": 41.567915723153234,
+        "Close": 41.80879211425781,
+        "Volume": 26428400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.69080750893356,
+        "High": 42.06932538216008,
+        "Low": 41.58265954515455,
+        "Close": 41.82353591918945,
+        "Volume": 25693800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 41.89235798424348,
+        "High": 42.344609710202654,
+        "Low": 41.85303076882538,
+        "Close": 42.17255783081055,
+        "Volume": 27967200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.0988181012022,
+        "High": 42.55598664348024,
+        "Low": 41.98575705067992,
+        "Close": 42.46258544921875,
+        "Volume": 22088000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.60514479414883,
+        "High": 43.43099754329398,
+        "Low": 42.53632404425753,
+        "Close": 43.32776641845703,
+        "Volume": 30936400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.21961746786825,
+        "High": 43.494904211600506,
+        "Low": 43.07705913193267,
+        "Close": 43.44083023071289,
+        "Volume": 23412800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.268778210518725,
+        "High": 43.41133655831876,
+        "Low": 42.96891849670809,
+        "Close": 43.372013092041016,
+        "Volume": 22855600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.30810333940915,
+        "High": 44.01597820458003,
+        "Low": 43.25894619609442,
+        "Close": 43.858673095703125,
+        "Volume": 26877400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.87341653998393,
+        "High": 44.25684747942113,
+        "Low": 43.583386791083754,
+        "Close": 44.19294357299805,
+        "Volume": 24086200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.21261359634444,
+        "High": 44.54688744471041,
+        "Low": 44.15362277000343,
+        "Close": 44.43382263183594,
+        "Volume": 23745000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.31584462293665,
+        "High": 44.57638087536172,
+        "Low": 43.981570775375275,
+        "Close": 44.49772644042969,
+        "Volume": 25964400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.14379169104928,
+        "High": 44.51247590756545,
+        "Low": 43.35234927289192,
+        "Close": 43.499820709228516,
+        "Volume": 36018200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.50473546179847,
+        "High": 43.97173394680177,
+        "Low": 43.31793681788707,
+        "Close": 43.789852142333984,
+        "Volume": 25895400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.43099803161734,
+        "High": 43.57355637240922,
+        "Low": 42.728040006581345,
+        "Close": 42.9443359375,
+        "Volume": 48182200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.086896197627986,
+        "High": 43.27369485054722,
+        "Low": 42.46750566360132,
+        "Close": 42.84602355957031,
+        "Volume": 34931800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.077063117523586,
+        "High": 43.66204328282269,
+        "Low": 43.02790597138203,
+        "Close": 43.052486419677734,
+        "Volume": 41193400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.15079886988591,
+        "High": 43.82918020920927,
+        "Low": 43.05248458179976,
+        "Close": 43.80459976196289,
+        "Volume": 29932800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.45557592196954,
+        "High": 43.90782761414822,
+        "Low": 43.32284751745987,
+        "Close": 43.81442642211914,
+        "Volume": 25176800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.996315846261325,
+        "High": 44.192948175552445,
+        "Low": 43.54406411420658,
+        "Close": 43.55389404296875,
+        "Volume": 22297800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.637460611517504,
+        "High": 43.750525417288124,
+        "Low": 43.33268407069609,
+        "Close": 43.40642166137695,
+        "Volume": 23287800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.59813389306007,
+        "High": 44.27159458657442,
+        "Low": 43.58830021479671,
+        "Close": 44.13395309448242,
+        "Volume": 41593000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.07496823689847,
+        "High": 44.546883555071325,
+        "Low": 43.88324900564273,
+        "Close": 44.237186431884766,
+        "Volume": 26044800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.27651323663125,
+        "High": 44.36499759237363,
+        "Low": 43.76527070905854,
+        "Close": 44.099544525146484,
+        "Volume": 28713000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.060217417477155,
+        "High": 44.094627791990405,
+        "Low": 43.362176248522815,
+        "Close": 43.514564514160156,
+        "Volume": 29979200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.36038074258463,
+        "High": 43.67767570600414,
+        "Low": 43.18686065047307,
+        "Close": 43.46449279785156,
+        "Volume": 22502400,
+        "Dividends": 0.3745,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.6380123986841,
+        "High": 44.68905431721249,
+        "Low": 43.6380123986841,
+        "Close": 44.213111877441406,
+        "Volume": 44214800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.52544847124742,
+        "High": 45.2046600106822,
+        "Low": 44.47587184250097,
+        "Close": 44.7882080078125,
+        "Volume": 35406200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.783254397954515,
+        "High": 45.234406650895,
+        "Low": 44.65931093097188,
+        "Close": 45.189788818359375,
+        "Volume": 31887200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.264154118956206,
+        "High": 46.06235032183315,
+        "Low": 45.25423652375967,
+        "Close": 45.60623550415039,
+        "Volume": 40161600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.28893947333051,
+        "High": 45.353392493224106,
+        "Low": 44.53536490171186,
+        "Close": 44.76837921142578,
+        "Volume": 37674400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.376719122973284,
+        "High": 44.47091358399714,
+        "Low": 43.94539450449627,
+        "Close": 44.29243469238281,
+        "Volume": 47544800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.07429676676315,
+        "High": 44.44116836287954,
+        "Low": 44.02472013741569,
+        "Close": 44.29243469238281,
+        "Volume": 27661200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.193281183234234,
+        "High": 44.5849429830319,
+        "Low": 43.801619383436574,
+        "Close": 43.84624099731445,
+        "Volume": 31793600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.06933655536667,
+        "High": 44.337054884199866,
+        "Low": 44.01480113009764,
+        "Close": 44.079254150390625,
+        "Volume": 24048000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.35688802393239,
+        "High": 44.550239527453265,
+        "Low": 44.11891490596972,
+        "Close": 44.297393798828125,
+        "Volume": 21488400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.257731359847924,
+        "High": 44.40150623490294,
+        "Low": 43.58348238184989,
+        "Close": 44.36680221557617,
+        "Volume": 25324000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.36680190393392,
+        "High": 44.36680190393392,
+        "Low": 43.77683357952291,
+        "Close": 44.10900115966797,
+        "Volume": 20024200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.20319744512434,
+        "High": 44.57998284062736,
+        "Low": 43.464491699235715,
+        "Close": 43.50911331176758,
+        "Volume": 23397800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.186859670708444,
+        "High": 43.40500137153083,
+        "Low": 42.23497480204499,
+        "Close": 42.249847412109375,
+        "Volume": 44892200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.57210160387576,
+        "High": 42.8794789682472,
+        "Low": 42.43328174945318,
+        "Close": 42.82494354248047,
+        "Volume": 22889600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.215143556103136,
+        "High": 43.06291637510748,
+        "Low": 42.16060813068874,
+        "Close": 42.81998825073242,
+        "Volume": 25084600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.09266391369308,
+        "High": 43.33559583359189,
+        "Low": 42.47790537339425,
+        "Close": 42.79520034790039,
+        "Volume": 24267000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.86956652860174,
+        "High": 42.998468792038295,
+        "Low": 41.99204467312608,
+        "Close": 42.27959442138672,
+        "Volume": 29193800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.45807143234371,
+        "High": 42.71587594778768,
+        "Low": 42.28455134451847,
+        "Close": 42.62663650512695,
+        "Volume": 24071800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 42.70100012345376,
+        "High": 43.176942563158825,
+        "Low": 42.70100012345376,
+        "Close": 43.077789306640625,
+        "Volume": 25352400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.196775624493554,
+        "High": 43.29593266726169,
+        "Low": 42.76049598367702,
+        "Close": 42.9786376953125,
+        "Volume": 25885200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.26618260279686,
+        "High": 43.71733862581209,
+        "Low": 42.904269807312915,
+        "Close": 43.52894592285156,
+        "Volume": 32814000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.30731146119414,
+        "High": 44.40150592301692,
+        "Low": 43.841282819975795,
+        "Close": 44.10900115966797,
+        "Volume": 47308800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.30731118016081,
+        "High": 44.322183790751424,
+        "Low": 43.63305842872113,
+        "Close": 43.662803649902344,
+        "Volume": 21191000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.80161838547708,
+        "High": 43.94539325421223,
+        "Low": 43.57356287100367,
+        "Close": 43.76691436767578,
+        "Volume": 19597200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.603307206326306,
+        "High": 43.74212705716833,
+        "Low": 43.28601225502432,
+        "Close": 43.3108024597168,
+        "Volume": 22474600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.36037951612365,
+        "High": 43.85615335525031,
+        "Low": 43.27114007378268,
+        "Close": 43.633056640625,
+        "Volume": 26807800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.61818367256431,
+        "High": 43.93547862440423,
+        "Low": 43.31576133058341,
+        "Close": 43.37525177001953,
+        "Volume": 20663400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.47936394351159,
+        "High": 43.94043376270644,
+        "Low": 43.29097124734485,
+        "Close": 43.69254684448242,
+        "Volume": 26985400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.70246474841446,
+        "High": 43.81649061342946,
+        "Low": 43.19677331348726,
+        "Close": 43.697505950927734,
+        "Volume": 22232000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.16207133002527,
+        "High": 43.34550902113628,
+        "Low": 42.81998993640527,
+        "Close": 43.226524353027344,
+        "Volume": 29477600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.23147861577019,
+        "High": 43.82145071323373,
+        "Low": 43.176943189158216,
+        "Close": 43.34054946899414,
+        "Volume": 23857200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.40500127313157,
+        "High": 44.173448456865565,
+        "Low": 43.40500127313157,
+        "Close": 43.76195526123047,
+        "Volume": 32154800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.91564768557127,
+        "High": 44.4957021709862,
+        "Low": 43.796659240521365,
+        "Close": 44.3915901184082,
+        "Volume": 35458400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.50561737010978,
+        "High": 44.89727917007947,
+        "Low": 43.93052166426808,
+        "Close": 44.79316711425781,
+        "Volume": 31264600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.060886485122595,
+        "High": 45.69547642991647,
+        "Low": 45.02618246571838,
+        "Close": 45.37818145751953,
+        "Volume": 38752800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.07080387501588,
+        "High": 45.279027990491194,
+        "Low": 44.67914206783837,
+        "Close": 44.74359130859375,
+        "Volume": 29863200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.88736546028819,
+        "High": 45.2641546506418,
+        "Low": 44.65930993999516,
+        "Close": 44.85762023925781,
+        "Volume": 32243800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.09558992670051,
+        "High": 45.72026605042659,
+        "Low": 44.53040802795695,
+        "Close": 45.62110900878906,
+        "Volume": 34179400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.5665765871945,
+        "High": 45.581449197573,
+        "Low": 44.60973290081614,
+        "Close": 44.7882080078125,
+        "Volume": 37447400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.59485522682529,
+        "High": 45.26415293426436,
+        "Low": 44.470911767292755,
+        "Close": 45.145164489746094,
+        "Volume": 34839400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.3469710463228,
+        "High": 44.70392883701243,
+        "Low": 44.0346348706966,
+        "Close": 44.56015396118164,
+        "Volume": 41062800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.78820945459842,
+        "High": 45.39801297699568,
+        "Low": 44.01976222806961,
+        "Close": 44.054466247558594,
+        "Volume": 41630000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.128830791252945,
+        "High": 44.525447595881424,
+        "Low": 43.662802168798876,
+        "Close": 44.332096099853516,
+        "Volume": 39317200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.282519604102596,
+        "High": 44.346968842152634,
+        "Low": 43.52398622781562,
+        "Close": 44.208152770996094,
+        "Volume": 33681800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.86111487950479,
+        "High": 44.10404301669213,
+        "Low": 43.56860632935907,
+        "Close": 43.93052291870117,
+        "Volume": 29299000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.92060252425545,
+        "High": 44.57998263705607,
+        "Low": 43.880943491852285,
+        "Close": 44.26268768310547,
+        "Volume": 26611000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.287478632402376,
+        "High": 45.03609441753375,
+        "Low": 44.223025611562235,
+        "Close": 44.842742919921875,
+        "Volume": 16666600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.90719534247486,
+        "High": 45.52195384509015,
+        "Low": 44.872491324967235,
+        "Close": 45.27406692504883,
+        "Volume": 31150000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.204661675839795,
+        "High": 45.204661675839795,
+        "Low": 44.4659596676802,
+        "Close": 44.689056396484375,
+        "Volume": 33305000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.991476033582295,
+        "High": 45.60623453682725,
+        "Low": 44.92702679598906,
+        "Close": 45.526912689208984,
+        "Volume": 30174000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.502122733374726,
+        "High": 45.79463126780111,
+        "Low": 45.368265459962146,
+        "Close": 45.72026443481445,
+        "Volume": 23799600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.64093883174246,
+        "High": 46.26561493376992,
+        "Low": 45.521954168364836,
+        "Close": 45.53186798095703,
+        "Volume": 22164400,
+        "Dividends": 0.0,
+        "Stock Splits": 2.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.27406777752773,
+        "High": 45.53186851494506,
+        "Low": 44.88736478017461,
+        "Close": 45.036094665527344,
+        "Volume": 27891900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.115421844158185,
+        "High": 45.69052134478272,
+        "Low": 45.075759027055575,
+        "Close": 45.3137321472168,
+        "Volume": 20917400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.45254648400949,
+        "High": 45.87891229539871,
+        "Low": 45.24432237587641,
+        "Close": 45.7896728515625,
+        "Volume": 26255100,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.512042759521286,
+        "High": 45.859082955391116,
+        "Low": 45.45254853346312,
+        "Close": 45.571533203125,
+        "Volume": 25827200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.66077237731027,
+        "High": 45.849168867471384,
+        "Low": 45.006351024410655,
+        "Close": 45.125335693359375,
+        "Volume": 33161200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.2244926329479,
+        "High": 45.2244926329479,
+        "Low": 44.44116901737707,
+        "Close": 44.808040618896484,
+        "Volume": 27521600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.451083974889904,
+        "High": 44.47091159978072,
+        "Low": 43.40004208032951,
+        "Close": 43.43970489501953,
+        "Volume": 49312400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.75700078512412,
+        "High": 44.50066155545105,
+        "Low": 43.687592749156615,
+        "Close": 44.40150451660156,
+        "Volume": 43375300,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.27260521452593,
+        "High": 44.33209565427243,
+        "Low": 43.608266305207756,
+        "Close": 43.75699996948242,
+        "Volume": 29920200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 43.87598463142963,
+        "High": 44.153616770124515,
+        "Low": 43.657842932481245,
+        "Close": 43.75699996948242,
+        "Volume": 31959600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.13999938964844,
+        "High": 44.4900016784668,
+        "Low": 44.09000015258789,
+        "Close": 44.209999084472656,
+        "Volume": 23707400,
+        "Dividends": 0.373,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.369998931884766,
+        "High": 44.54999923706055,
+        "Low": 44.220001220703125,
+        "Close": 44.5,
+        "Volume": 19137500,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.41999816894531,
+        "High": 44.560001373291016,
+        "Low": 44.310001373291016,
+        "Close": 44.369998931884766,
+        "Volume": 11293900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.31999969482422,
+        "High": 44.439998626708984,
+        "Low": 43.9900016784668,
+        "Close": 44.20000076293945,
+        "Volume": 17884500,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.5099983215332,
+        "High": 44.7400016784668,
+        "Low": 44.290000915527344,
+        "Close": 44.619998931884766,
+        "Volume": 31352100,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.79999923706055,
+        "High": 45.09000015258789,
+        "Low": 44.79999923706055,
+        "Close": 44.959999084472656,
+        "Volume": 18654700,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.93000030517578,
+        "High": 45.02000045776367,
+        "Low": 44.56999969482422,
+        "Close": 44.709999084472656,
+        "Volume": 16965900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 44.720001220703125,
+        "High": 45.779998779296875,
+        "Low": 44.4900016784668,
+        "Close": 45.650001525878906,
+        "Volume": 31935500,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 47.15999984741211,
+        "High": 47.31999969482422,
+        "Low": 45.75,
+        "Close": 46.88999938964844,
+        "Volume": 94961000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 47.0,
+        "High": 47.060001373291016,
+        "Low": 45.529998779296875,
+        "Close": 45.63999938964844,
+        "Volume": 69568200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.81999969482422,
+        "High": 45.81999969482422,
+        "Low": 45.08000183105469,
+        "Close": 45.130001068115234,
+        "Volume": 42739200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 45.31999969482422,
+        "High": 46.849998474121094,
+        "Low": 45.220001220703125,
+        "Close": 46.54999923706055,
+        "Volume": 51451000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 46.75,
+        "High": 46.880001068115234,
+        "Low": 46.5099983215332,
+        "Close": 46.66999816894531,
+        "Volume": 38839900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 46.75,
+        "High": 46.810001373291016,
+        "Low": 46.099998474121094,
+        "Close": 46.34000015258789,
+        "Volume": 28264400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 46.72999954223633,
+        "High": 47.38999938964844,
+        "Low": 46.68000030517578,
+        "Close": 47.0,
+        "Volume": 50469200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 47.25,
+        "High": 48.650001525878906,
+        "Low": 47.18000030517578,
+        "Close": 48.060001373291016,
+        "Volume": 80750200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 47.630001068115234,
+        "High": 48.06999969482422,
+        "Low": 47.27000045776367,
+        "Close": 47.61000061035156,
+        "Volume": 49328800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 47.560001373291016,
+        "High": 47.810001373291016,
+        "Low": 47.4900016784668,
+        "Close": 47.689998626708984,
+        "Volume": 30796300,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 48.09000015258789,
+        "High": 48.310001373291016,
+        "Low": 47.5,
+        "Close": 47.599998474121094,
+        "Volume": 50178700,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 48.290000915527344,
+        "High": 49.04999923706055,
+        "Low": 48.290000915527344,
+        "Close": 48.75,
+        "Volume": 58996000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 48.619998931884766,
+        "High": 49.0,
+        "Low": 48.41999816894531,
+        "Close": 48.90999984741211,
+        "Volume": 50869500,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 49.52000045776367,
+        "High": 49.88999938964844,
+        "Low": 49.09000015258789,
+        "Close": 49.189998626708984,
+        "Volume": 51431200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 49.869998931884766,
+        "High": 49.88999938964844,
+        "Low": 48.95000076293945,
+        "Close": 49.220001220703125,
+        "Volume": 40122600,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 49.38999938964844,
+        "High": 49.81999969482422,
+        "Low": 49.15999984741211,
+        "Close": 49.66999816894531,
+        "Volume": 39840300,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 49.970001220703125,
+        "High": 50.13999938964844,
+        "Low": 49.560001373291016,
+        "Close": 50.04999923706055,
+        "Volume": 41890400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 51.150001525878906,
+        "High": 51.72999954223633,
+        "Low": 50.47999954223633,
+        "Close": 50.5099983215332,
+        "Volume": 77520700,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 50.36000061035156,
+        "High": 51.09000015258789,
+        "Low": 49.880001068115234,
+        "Close": 51.04999923706055,
+        "Volume": 74009300,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      },
+      {
+        "Open": 50.099998474121094,
+        "High": 50.30500030517578,
+        "Low": 49.77000045776367,
+        "Close": 50.189998626708984,
+        "Volume": 13660756,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Capital Gains": 0.0
+      }
+    ],
+    "dividend_yield": 0.029184934236747707
+  },
+  "calculations": {
+    "module1_support_resistance_multi": {
+      "stock_price": 50.18,
+      "implied_volatility": 30.0,
+      "days_to_expiration": 19,
+      "time_factor": 0.2746,
+      "results": {
+        "68%": {
+          "z_score": 1.0,
+          "price_move": 4.13,
+          "support": 46.05,
+          "resistance": 54.31,
+          "move_percentage": 8.24
+        },
+        "80%": {
+          "z_score": 1.28,
+          "price_move": 5.29,
+          "support": 44.89,
+          "resistance": 55.47,
+          "move_percentage": 10.54
+        },
+        "90%": {
+          "z_score": 1.645,
+          "price_move": 6.8,
+          "support": 43.38,
+          "resistance": 56.98,
+          "move_percentage": 13.55
+        },
+        "95%": {
+          "z_score": 1.96,
+          "price_move": 8.1,
+          "support": 42.08,
+          "resistance": 58.28,
+          "move_percentage": 16.15
+        },
+        "99%": {
+          "z_score": 2.58,
+          "price_move": 10.66,
+          "support": 39.52,
+          "resistance": 60.84,
+          "move_percentage": 21.25
+        }
+      },
+      "calculation_date": "2026-02-02"
+    },
+    "module1_support_resistance": {
+      "stock_price": 50.18,
+      "implied_volatility": 30.0,
+      "days_to_expiration": 19,
+      "z_score": 1.645,
+      "confidence_level": "90% (1.645 σ)",
+      "price_move": 6.8,
+      "support_level": 43.38,
+      "resistance_level": 56.98,
+      "volatility_percentage": 13.55,
+      "calculation_date": "2026-02-02"
+    },
+    "module2_fair_value": {
+      "stock_price": 50.18,
+      "risk_free_rate": 4.24,
+      "days_to_expiration": 19,
+      "expected_dividend": 1.46,
+      "time_factor": 0.0521,
+      "fair_value": 48.83,
+      "forward_price": 48.83,
+      "difference": -1.35,
+      "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+      "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+      "calculation_date": "2026-02-02"
+    },
+    "strike_selection": {
+      "strike_price": 50.0,
+      "current_price": 50.18,
+      "difference": 0.17999999999999972,
+      "moneyness": "ATM（平價）",
+      "note": "選擇最接近當前股價的行使價"
+    },
+    "module6_hedge_quantity": {
+      "stock_quantity": 1000,
+      "stock_price": 50.18,
+      "portfolio_value": 50180.0,
+      "option_multiplier": 100,
+      "hedge_contracts": 10,
+      "coverage_percentage": 100.0,
+      "calculation_date": "2026-02-02"
+    },
+    "module11_synthetic_stock": {
+      "strike_price": 50.0,
+      "call_premium": 0.0,
+      "put_premium": 0.0,
+      "synthetic_price": 49.84,
+      "current_stock_price": 50.18,
+      "difference": 0.34,
+      "arbitrage_opportunity": true,
+      "strategy": "沽出實股，買入合成空",
+      "calculation_date": "2026-02-02",
+      "pv_strike": 49.84,
+      "pv_dividend": 0.0,
+      "expected_dividend": 0.0,
+      "dividend_yield_used": 0.029184934236747707,
+      "data_source": "Finviz/Yahoo Finance (降級模式)"
+    },
+    "module12_annual_yield": {
+      "status": "skipped",
+      "reason": "數據不足: strike=50.0, premium=0.0, days=19"
+    },
+    "module13_position_analysis": {
+      "volume": 0,
+      "open_interest": 0,
+      "price_change": 0.62,
+      "volume_oi_ratio": 0,
+      "market_sentiment": "弱漲 (低成交量，上升)",
+      "position_strength": "弱 (低成交/未平倉比)",
+      "trend_analysis": "趨勢中等 - 需等待突破信號",
+      "calculation_date": "2026-02-02",
+      "call_volume": null,
+      "call_open_interest": null,
+      "put_volume": null,
+      "put_open_interest": null,
+      "put_call_ratio": null
+    },
+    "module15_black_scholes": {
+      "call": {
+        "stock_price": 50.18,
+        "strike_price": 50.0,
+        "risk_free_rate": 0.0424,
+        "time_to_expiration": 0.0754,
+        "volatility": 0.3,
+        "option_type": "call",
+        "d1": 0.096907,
+        "d2": 0.014532,
+        "option_price": 1.7584,
+        "calculation_date": "2026-02-02",
+        "model": "Black-Scholes",
+        "iv_source": "ATM IV (Module 17)",
+        "dividend_yield": 0.029185,
+        "dividend_adjusted": true,
+        "adjusted_stock_price": 50.07
+      },
+      "put": {
+        "stock_price": 50.18,
+        "strike_price": 50.0,
+        "risk_free_rate": 0.0424,
+        "time_to_expiration": 0.0754,
+        "volatility": 0.3,
+        "option_type": "put",
+        "d1": 0.096907,
+        "d2": 0.014532,
+        "option_price": 1.5291,
+        "calculation_date": "2026-02-02",
+        "model": "Black-Scholes",
+        "iv_source": "ATM IV (Module 17)",
+        "dividend_yield": 0.029185,
+        "dividend_adjusted": true,
+        "adjusted_stock_price": 50.07
+      },
+      "parameters": {
+        "stock_price": 50.18,
+        "strike_price": 50.0,
+        "risk_free_rate": 0.0424,
+        "time_to_expiration": 0.07539682539682539,
+        "volatility": 0.3,
+        "dividend_yield": 0.029184934236747707
+      },
+      "data_source": "Self-Calculated",
+      "dividend_adjusted": true,
+      "call_atm_iv": {
+        "stock_price": 50.18,
+        "strike_price": 50.0,
+        "risk_free_rate": 0.0424,
+        "time_to_expiration": 0.0754,
+        "volatility": 0.3,
+        "option_type": "call",
+        "d1": 0.096907,
+        "d2": 0.014532,
+        "option_price": 1.7584,
+        "calculation_date": "2026-02-02",
+        "model": "Black-Scholes",
+        "iv_source": "ATM IV (Module 17)",
+        "dividend_yield": 0.029185,
+        "dividend_adjusted": true,
+        "adjusted_stock_price": 50.07
+      },
+      "put_atm_iv": {
+        "stock_price": 50.18,
+        "strike_price": 50.0,
+        "risk_free_rate": 0.0424,
+        "time_to_expiration": 0.0754,
+        "volatility": 0.3,
+        "option_type": "put",
+        "d1": 0.096907,
+        "d2": 0.014532,
+        "option_price": 1.5291,
+        "calculation_date": "2026-02-02",
+        "model": "Black-Scholes",
+        "iv_source": "ATM IV (Module 17)",
+        "dividend_yield": 0.029185,
+        "dividend_adjusted": true,
+        "adjusted_stock_price": 50.07
+      },
+      "atm_iv_used": 0.3,
+      "atm_iv_source": "Module 17 (ATM Call IV)"
+    },
+    "module16_greeks": {
+      "call": {
+        "stock_price": 50.18,
+        "strike_price": 50.0,
+        "risk_free_rate": 0.0424,
+        "time_to_expiration": 0.0754,
+        "volatility": 0.3,
+        "option_type": "call",
+        "delta": 0.549192,
+        "gamma": 0.095777,
+        "theta": -0.032723,
+        "vega": 0.054551,
+        "rho": 1.940718,
+        "calculation_date": "2026-02-02",
+        "data_source": "Self-Calculated",
+        "model": "Black-Scholes Greeks"
+      },
+      "put": {
+        "stock_price": 50.18,
+        "strike_price": 50.0,
+        "risk_free_rate": 0.0424,
+        "time_to_expiration": 0.0754,
+        "volatility": 0.3,
+        "option_type": "put",
+        "delta": -0.450808,
+        "gamma": 0.095777,
+        "theta": -0.026934,
+        "vega": 0.054551,
+        "rho": -1.817091,
+        "calculation_date": "2026-02-02",
+        "data_source": "Self-Calculated",
+        "model": "Black-Scholes Greeks"
+      },
+      "data_source": "Self-Calculated (ATM IV)",
+      "iv_source": "ATM IV (Module 17)",
+      "iv_used": 0.3,
+      "iv_used_pct": 30.0,
+      "market_iv": 0.3,
+      "market_iv_pct": 30.0
+    },
+    "module17_implied_volatility": {
+      "call": {
+        "implied_volatility": 0.3,
+        "converged": true,
+        "iterations": 0,
+        "market_price": 0.0,
+        "source": "Market IV (Finnhub)",
+        "note": "使用 Finnhub 提供的 Market IV，因為 Yahoo Finance 未提供期權 IV"
+      }
+    },
+    "iv_warning": null,
+    "iv_comparison": {
+      "market_iv": 30.0,
+      "atm_iv": 30.0,
+      "difference_pct": 0.0,
+      "warning_threshold": 20,
+      "has_warning": false
+    },
+    "module18_historical_volatility": {
+      "hv_results": {
+        "10": {
+          "historical_volatility": 0.170977,
+          "historical_volatility_percent": 17.1,
+          "window_days": 10,
+          "data_points": 9,
+          "start_date": "2026-01-20",
+          "end_date": "2026-02-02",
+          "mean_return": 0.00588701,
+          "std_return": 0.01077051,
+          "calculation_date": "2026-02-02"
+        },
+        "20": {
+          "historical_volatility": 0.22642,
+          "historical_volatility_percent": 22.64,
+          "window_days": 20,
+          "data_points": 19,
+          "start_date": "2026-01-05",
+          "end_date": "2026-02-02",
+          "mean_return": 0.00357955,
+          "std_return": 0.01426313,
+          "calculation_date": "2026-02-02"
+        },
+        "30": {
+          "historical_volatility": 0.206935,
+          "historical_volatility_percent": 20.69,
+          "window_days": 30,
+          "data_points": 29,
+          "start_date": "2025-12-18",
+          "end_date": "2026-02-02",
+          "mean_return": 0.0047298,
+          "std_return": 0.0130357,
+          "calculation_date": "2026-02-02"
+        }
+      },
+      "iv_hv_comparison": {
+        "implied_volatility": 0.3,
+        "implied_volatility_percent": 30.0,
+        "historical_volatility": 0.206935,
+        "historical_volatility_percent": 20.69,
+        "iv_hv_ratio": 1.4497,
+        "assessment": "IV 高估",
+        "recommendation": "賣出期權策略（如 Covered Call, Credit Spread）",
+        "calculation_date": "2026-02-02",
+        "iv_source": "ATM IV (Module 17)",
+        "iv_used": 0.3,
+        "iv_used_pct": 30.0
+      },
+      "iv_rank": 41.95,
+      "iv_percentile": 86.11,
+      "iv_recommendation": {
+        "action": "Short",
+        "reason": "IV極高，處於歷史頂部區域，適合賣出期權收取高額權金",
+        "confidence": "High",
+        "iv_rank": 41.95,
+        "iv_percentile": 86.11
+      },
+      "note": "基於252個交易日(52週)的歷史IV數據",
+      "historical_iv": {
+        "2025-01-31T00:00:00-05:00": 0.189813532110278,
+        "2025-02-03T00:00:00-05:00": 0.18901807184702452,
+        "2025-02-04T00:00:00-05:00": 0.1735706454456454,
+        "2025-02-05T00:00:00-05:00": 0.17025213764460512,
+        "2025-02-06T00:00:00-05:00": 0.17989412431615165,
+        "2025-02-07T00:00:00-05:00": 0.1796108995955328,
+        "2025-02-10T00:00:00-05:00": 0.18787878086993504,
+        "2025-02-11T00:00:00-05:00": 0.18837809115504417,
+        "2025-02-12T00:00:00-05:00": 0.20386324508567574,
+        "2025-02-13T00:00:00-05:00": 0.2044600450318678,
+        "2025-02-14T00:00:00-05:00": 0.2018700522975111,
+        "2025-02-18T00:00:00-05:00": 0.2027845674951698,
+        "2025-02-19T00:00:00-05:00": 0.2023580514541318,
+        "2025-02-20T00:00:00-05:00": 0.2025537792308844,
+        "2025-02-21T00:00:00-05:00": 0.21184671731614882,
+        "2025-02-24T00:00:00-05:00": 0.2118625159146409,
+        "2025-02-25T00:00:00-05:00": 0.21638256067481867,
+        "2025-02-26T00:00:00-05:00": 0.20820126886565207,
+        "2025-02-27T00:00:00-05:00": 0.20629749183113014,
+        "2025-02-28T00:00:00-05:00": 0.20675881497416548,
+        "2025-03-03T00:00:00-05:00": 0.22877432894180788,
+        "2025-03-04T00:00:00-05:00": 0.22793272923298497,
+        "2025-03-05T00:00:00-05:00": 0.23054226446759024,
+        "2025-03-06T00:00:00-05:00": 0.22637672390958022,
+        "2025-03-07T00:00:00-05:00": 0.23235655927108703,
+        "2025-03-10T00:00:00-04:00": 0.23257345180143751,
+        "2025-03-11T00:00:00-04:00": 0.23182567968974654,
+        "2025-03-12T00:00:00-04:00": 0.23096840297563245,
+        "2025-03-13T00:00:00-04:00": 0.23148597811801605,
+        "2025-03-14T00:00:00-04:00": 0.24693926486523085,
+        "2025-03-17T00:00:00-04:00": 0.23604160201307267,
+        "2025-03-18T00:00:00-04:00": 0.23558212966801811,
+        "2025-03-19T00:00:00-04:00": 0.2326284548712778,
+        "2025-03-20T00:00:00-04:00": 0.23273475579273764,
+        "2025-03-21T00:00:00-04:00": 0.22658667791018516,
+        "2025-03-24T00:00:00-04:00": 0.22831913317890162,
+        "2025-03-25T00:00:00-04:00": 0.22051375276318835,
+        "2025-03-26T00:00:00-04:00": 0.22002606670628325,
+        "2025-03-27T00:00:00-04:00": 0.20904456766041432,
+        "2025-03-28T00:00:00-04:00": 0.20908781253500616,
+        "2025-03-31T00:00:00-04:00": 0.2108529062224819,
+        "2025-04-01T00:00:00-04:00": 0.20818557018753409,
+        "2025-04-02T00:00:00-04:00": 0.20723883931976142,
+        "2025-04-03T00:00:00-04:00": 0.3154866878269737,
+        "2025-04-04T00:00:00-04:00": 0.4151402129673706,
+        "2025-04-07T00:00:00-04:00": 0.41492868751513273,
+        "2025-04-08T00:00:00-04:00": 0.4175381429285126,
+        "2025-04-09T00:00:00-04:00": 0.47706134476341283,
+        "2025-04-10T00:00:00-04:00": 0.5122922077261297,
+        "2025-04-11T00:00:00-04:00": 0.516082713302295,
+        "2025-04-14T00:00:00-04:00": 0.5080083889880473,
+        "2025-04-15T00:00:00-04:00": 0.507648659477365,
+        "2025-04-16T00:00:00-04:00": 0.5073668998036374,
+        "2025-04-17T00:00:00-04:00": 0.5121450482044205,
+        "2025-04-21T00:00:00-04:00": 0.514000485155941,
+        "2025-04-22T00:00:00-04:00": 0.5196447123859347,
+        "2025-04-23T00:00:00-04:00": 0.5193738199836833,
+        "2025-04-24T00:00:00-04:00": 0.5216773174389211,
+        "2025-04-25T00:00:00-04:00": 0.5214564785812268,
+        "2025-04-28T00:00:00-04:00": 0.5139901143886356,
+        "2025-04-29T00:00:00-04:00": 0.5110953905064094,
+        "2025-04-30T00:00:00-04:00": 0.5156904836110723,
+        "2025-05-01T00:00:00-04:00": 0.5127190789649098,
+        "2025-05-02T00:00:00-04:00": 0.5151507069283293,
+        "2025-05-05T00:00:00-04:00": 0.5167408105307771,
+        "2025-05-06T00:00:00-04:00": 0.5148079100979553,
+        "2025-05-07T00:00:00-04:00": 0.5143666776168445,
+        "2025-05-08T00:00:00-04:00": 0.5160927996207549,
+        "2025-05-09T00:00:00-04:00": 0.5175628930195911,
+        "2025-05-12T00:00:00-04:00": 0.524665550244182,
+        "2025-05-13T00:00:00-04:00": 0.5254283491876793,
+        "2025-05-14T00:00:00-04:00": 0.5248447917606676,
+        "2025-05-15T00:00:00-04:00": 0.5251264055787526,
+        "2025-05-16T00:00:00-04:00": 0.4692898303153844,
+        "2025-05-19T00:00:00-04:00": 0.37345895643606564,
+        "2025-05-20T00:00:00-04:00": 0.3741169994442467,
+        "2025-05-21T00:00:00-04:00": 0.37150822745733025,
+        "2025-05-22T00:00:00-04:00": 0.30205229941534584,
+        "2025-05-23T00:00:00-04:00": 0.22479514235299244,
+        "2025-05-27T00:00:00-04:00": 0.21556049703695668,
+        "2025-05-28T00:00:00-04:00": 0.21941925478129579,
+        "2025-05-29T00:00:00-04:00": 0.22005198033455195,
+        "2025-05-30T00:00:00-04:00": 0.22099834732084442,
+        "2025-06-02T00:00:00-04:00": 0.2146638180669885,
+        "2025-06-03T00:00:00-04:00": 0.20118016661544466,
+        "2025-06-04T00:00:00-04:00": 0.1977769292203341,
+        "2025-06-05T00:00:00-04:00": 0.1977138479158808,
+        "2025-06-06T00:00:00-04:00": 0.19975973652169568,
+        "2025-06-09T00:00:00-04:00": 0.19970073518263745,
+        "2025-06-10T00:00:00-04:00": 0.20505104545323316,
+        "2025-06-11T00:00:00-04:00": 0.208396831700024,
+        "2025-06-12T00:00:00-04:00": 0.1897874637209769,
+        "2025-06-13T00:00:00-04:00": 0.1946013473548262,
+        "2025-06-16T00:00:00-04:00": 0.19210757707995238,
+        "2025-06-17T00:00:00-04:00": 0.18289861136095542,
+        "2025-06-18T00:00:00-04:00": 0.18491417367943067,
+        "2025-06-20T00:00:00-04:00": 0.18588491488677356,
+        "2025-06-23T00:00:00-04:00": 0.20141020526095507,
+        "2025-06-24T00:00:00-04:00": 0.20457130131056225,
+        "2025-06-25T00:00:00-04:00": 0.19144146800649087,
+        "2025-06-26T00:00:00-04:00": 0.19159201164147868,
+        "2025-06-27T00:00:00-04:00": 0.1913708155134591,
+        "2025-06-30T00:00:00-04:00": 0.1917766419345739,
+        "2025-07-01T00:00:00-04:00": 0.19299561455214215,
+        "2025-07-02T00:00:00-04:00": 0.1946538577032679,
+        "2025-07-03T00:00:00-04:00": 0.19206941959087648,
+        "2025-07-07T00:00:00-04:00": 0.18555563238299205,
+        "2025-07-08T00:00:00-04:00": 0.1978585330845349,
+        "2025-07-09T00:00:00-04:00": 0.1992161319218432,
+        "2025-07-10T00:00:00-04:00": 0.19896733708637623,
+        "2025-07-11T00:00:00-04:00": 0.1935798089783327,
+        "2025-07-14T00:00:00-04:00": 0.1974359984012218,
+        "2025-07-15T00:00:00-04:00": 0.20090308937817938,
+        "2025-07-16T00:00:00-04:00": 0.20075513504903925,
+        "2025-07-17T00:00:00-04:00": 0.19893547007989426,
+        "2025-07-18T00:00:00-04:00": 0.1908930138610318,
+        "2025-07-21T00:00:00-04:00": 0.19404281030921758,
+        "2025-07-22T00:00:00-04:00": 0.18746989461717947,
+        "2025-07-23T00:00:00-04:00": 0.19210740146952857,
+        "2025-07-24T00:00:00-04:00": 0.186765523712546,
+        "2025-07-25T00:00:00-04:00": 0.18301128837958838,
+        "2025-07-28T00:00:00-04:00": 0.18547662461760986,
+        "2025-07-29T00:00:00-04:00": 0.1808835441251903,
+        "2025-07-30T00:00:00-04:00": 0.1857937864184166,
+        "2025-07-31T00:00:00-04:00": 0.1844211287307409,
+        "2025-08-01T00:00:00-04:00": 0.19128451636479618,
+        "2025-08-04T00:00:00-04:00": 0.188527153125512,
+        "2025-08-05T00:00:00-04:00": 0.17366650833620664,
+        "2025-08-06T00:00:00-04:00": 0.17153917472888117,
+        "2025-08-07T00:00:00-04:00": 0.1714434635542874,
+        "2025-08-08T00:00:00-04:00": 0.16722926022778498,
+        "2025-08-11T00:00:00-04:00": 0.16813363521155386,
+        "2025-08-12T00:00:00-04:00": 0.1680143861367585,
+        "2025-08-13T00:00:00-04:00": 0.16992040610611145,
+        "2025-08-14T00:00:00-04:00": 0.16211477611199926,
+        "2025-08-15T00:00:00-04:00": 0.16204552774290717,
+        "2025-08-18T00:00:00-04:00": 0.16057604864849173,
+        "2025-08-19T00:00:00-04:00": 0.13875892062607023,
+        "2025-08-20T00:00:00-04:00": 0.14100827328649382,
+        "2025-08-21T00:00:00-04:00": 0.14064539651594346,
+        "2025-08-22T00:00:00-04:00": 0.15268666239404546,
+        "2025-08-25T00:00:00-04:00": 0.14948042318287053,
+        "2025-08-26T00:00:00-04:00": 0.14307028720294063,
+        "2025-08-27T00:00:00-04:00": 0.14355070617556148,
+        "2025-08-28T00:00:00-04:00": 0.1440497495176251,
+        "2025-08-29T00:00:00-04:00": 0.14175436472941613,
+        "2025-09-02T00:00:00-04:00": 0.13706038011013938,
+        "2025-09-03T00:00:00-04:00": 0.15437707609939905,
+        "2025-09-04T00:00:00-04:00": 0.14922926419268107,
+        "2025-09-05T00:00:00-04:00": 0.15913960929896717,
+        "2025-09-08T00:00:00-04:00": 0.1588925228842347,
+        "2025-09-09T00:00:00-04:00": 0.15597432538331546,
+        "2025-09-10T00:00:00-04:00": 0.1616261573979056,
+        "2025-09-11T00:00:00-04:00": 0.1557223459181377,
+        "2025-09-12T00:00:00-04:00": 0.15592627687403476,
+        "2025-09-15T00:00:00-04:00": 0.1454261349838322,
+        "2025-09-16T00:00:00-04:00": 0.15186695376474785,
+        "2025-09-17T00:00:00-04:00": 0.15187458366411877,
+        "2025-09-18T00:00:00-04:00": 0.14902442193502013,
+        "2025-09-19T00:00:00-04:00": 0.15463813426507322,
+        "2025-09-22T00:00:00-04:00": 0.1541522889456543,
+        "2025-09-23T00:00:00-04:00": 0.1580099957087181,
+        "2025-09-24T00:00:00-04:00": 0.16090145647385207,
+        "2025-09-25T00:00:00-04:00": 0.1598079137976038,
+        "2025-09-26T00:00:00-04:00": 0.16067899188247142,
+        "2025-09-29T00:00:00-04:00": 0.17197521313058228,
+        "2025-09-30T00:00:00-04:00": 0.17441742948296132,
+        "2025-10-01T00:00:00-04:00": 0.1744480166831207,
+        "2025-10-02T00:00:00-04:00": 0.1767395488936751,
+        "2025-10-03T00:00:00-04:00": 0.17637215149782076,
+        "2025-10-06T00:00:00-04:00": 0.16746975182707313,
+        "2025-10-07T00:00:00-04:00": 0.1673960176364382,
+        "2025-10-08T00:00:00-04:00": 0.16834879626601698,
+        "2025-10-09T00:00:00-04:00": 0.17015438326489207,
+        "2025-10-10T00:00:00-04:00": 0.18809571805873268,
+        "2025-10-13T00:00:00-04:00": 0.19210222920517747,
+        "2025-10-14T00:00:00-04:00": 0.1919676008090243,
+        "2025-10-15T00:00:00-04:00": 0.1809275083073558,
+        "2025-10-16T00:00:00-04:00": 0.18261496480877865,
+        "2025-10-17T00:00:00-04:00": 0.17597279182954495,
+        "2025-10-20T00:00:00-04:00": 0.17858193411016882,
+        "2025-10-21T00:00:00-04:00": 0.1781696357315404,
+        "2025-10-22T00:00:00-04:00": 0.17473968679332533,
+        "2025-10-23T00:00:00-04:00": 0.17903857537294762,
+        "2025-10-24T00:00:00-04:00": 0.18070752234575407,
+        "2025-10-27T00:00:00-04:00": 0.1805173812193619,
+        "2025-10-28T00:00:00-04:00": 0.17622844425893805,
+        "2025-10-29T00:00:00-04:00": 0.177579418527948,
+        "2025-10-30T00:00:00-04:00": 0.17813071579348652,
+        "2025-10-31T00:00:00-04:00": 0.17526326565434902,
+        "2025-11-03T00:00:00-05:00": 0.17522086294694914,
+        "2025-11-04T00:00:00-05:00": 0.17043902047407408,
+        "2025-11-05T00:00:00-05:00": 0.165810944738832,
+        "2025-11-06T00:00:00-05:00": 0.1662185346762389,
+        "2025-11-07T00:00:00-05:00": 0.16958228982021725,
+        "2025-11-10T00:00:00-05:00": 0.1633590898883623,
+        "2025-11-11T00:00:00-05:00": 0.1642766211879101,
+        "2025-11-12T00:00:00-05:00": 0.16985408461367274,
+        "2025-11-13T00:00:00-05:00": 0.1670180005413692,
+        "2025-11-14T00:00:00-05:00": 0.17301517989875162,
+        "2025-11-17T00:00:00-05:00": 0.18160364028743417,
+        "2025-11-18T00:00:00-05:00": 0.18290360758164395,
+        "2025-11-19T00:00:00-05:00": 0.18626472240458017,
+        "2025-11-20T00:00:00-05:00": 0.18488413444124846,
+        "2025-11-21T00:00:00-05:00": 0.16249353964003194,
+        "2025-11-24T00:00:00-05:00": 0.15893885514779016,
+        "2025-11-25T00:00:00-05:00": 0.1603406584602409,
+        "2025-11-26T00:00:00-05:00": 0.16143078179574766,
+        "2025-11-28T00:00:00-05:00": 0.15994377112430022,
+        "2025-12-01T00:00:00-05:00": 0.1604660669764928,
+        "2025-12-02T00:00:00-05:00": 0.16406425806506908,
+        "2025-12-03T00:00:00-05:00": 0.17116861397818087,
+        "2025-12-04T00:00:00-05:00": 0.16825700151909115,
+        "2025-12-05T00:00:00-05:00": 0.16535598512909463,
+        "2025-12-08T00:00:00-05:00": 0.16583145704239058,
+        "2025-12-09T00:00:00-05:00": 0.1664553129238879,
+        "2025-12-10T00:00:00-05:00": 0.16478627216105307,
+        "2025-12-11T00:00:00-05:00": 0.16500033035717016,
+        "2025-12-12T00:00:00-05:00": 0.16689918259417766,
+        "2025-12-15T00:00:00-05:00": 0.16761708903399042,
+        "2025-12-16T00:00:00-05:00": 0.19138306149298615,
+        "2025-12-17T00:00:00-05:00": 0.1989378218322196,
+        "2025-12-18T00:00:00-05:00": 0.20385193500214416,
+        "2025-12-19T00:00:00-05:00": 0.20191210986190408,
+        "2025-12-22T00:00:00-05:00": 0.199780232468635,
+        "2025-12-23T00:00:00-05:00": 0.19892524139115492,
+        "2025-12-24T00:00:00-05:00": 0.19506104535406824,
+        "2025-12-26T00:00:00-05:00": 0.19119710028995976,
+        "2025-12-29T00:00:00-05:00": 0.1931640764897911,
+        "2025-12-30T00:00:00-05:00": 0.18784148852493365,
+        "2025-12-31T00:00:00-05:00": 0.18073534703726635,
+        "2026-01-02T00:00:00-05:00": 0.18932662700615516,
+        "2026-01-05T00:00:00-05:00": 0.19972821795269854,
+        "2026-01-06T00:00:00-05:00": 0.21329261624295587,
+        "2026-01-07T00:00:00-05:00": 0.21568041491466697,
+        "2026-01-08T00:00:00-05:00": 0.23261598255890953,
+        "2026-01-09T00:00:00-05:00": 0.23137574363208657,
+        "2026-01-12T00:00:00-05:00": 0.23222807904219353,
+        "2026-01-13T00:00:00-05:00": 0.23273290357664003,
+        "2026-01-14T00:00:00-05:00": 0.2393683177069566,
+        "2026-01-15T00:00:00-05:00": 0.23763026199625395,
+        "2026-01-16T00:00:00-05:00": 0.23244671439070005,
+        "2026-01-20T00:00:00-05:00": 0.23250869717297026,
+        "2026-01-21T00:00:00-05:00": 0.24079788749709424,
+        "2026-01-22T00:00:00-05:00": 0.23751624171831512,
+        "2026-01-23T00:00:00-05:00": 0.23746528646259438,
+        "2026-01-26T00:00:00-05:00": 0.23639824902304232,
+        "2026-01-27T00:00:00-05:00": 0.23615508509362332,
+        "2026-01-28T00:00:00-05:00": 0.23339511782158395,
+        "2026-01-29T00:00:00-05:00": 0.23177469945479487,
+        "2026-01-30T00:00:00-05:00": 0.2072476570114518,
+        "2026-02-02T00:00:00-05:00": 0.21079498568046579
+      },
+      "iv_rank_details": {
+        "current_iv": 0.3,
+        "current_iv_percent": 30.0,
+        "iv_source": "ATM IV (Module 17)",
+        "historical_iv_min": 0.13706,
+        "historical_iv_max": 0.525428,
+        "historical_iv_min_percent": 13.71,
+        "historical_iv_max_percent": 52.54,
+        "historical_data_points": 252,
+        "validation": {
+          "is_valid": true,
+          "warnings": []
+        }
+      }
+    },
+    "module21_momentum_filter": {
+      "ticker": "XLE",
+      "momentum_score": 0.6878,
+      "price_momentum": 0.6986,
+      "volume_momentum": 0.7949,
+      "relative_strength": 0.5,
+      "recommendation": "中等動量 - 謹慎做空",
+      "confidence": "Medium",
+      "calculation_date": "2026-02-02",
+      "details": {
+        "price_change_1m": 9.95,
+        "price_change_3m": 14.87,
+        "volume_trend": 29.49,
+        "rs_vs_spy": null
+      }
+    },
+    "module3_arbitrage_spread": {
+      "status": "skipped",
+      "reason": "缺少前置條件: 市場期權價格",
+      "market_price": 0.0,
+      "module15_available": true,
+      "degradation_note": "! 降級: 套戥水位計算需要市場價格和期權理論價"
+    },
+    "module20_fundamental_health": {
+      "status": "skipped",
+      "reason": "數據不足 (僅 0/5 個指標)",
+      "available_metrics": 0,
+      "required_metrics": 3,
+      "missing_metrics": [
+        "peg_ratio",
+        "roe",
+        "profit_margin",
+        "debt_eq",
+        "inst_own"
+      ],
+      "available_data": {},
+      "degradation_note": "! 降級: 基本面健康檢查需要至少3個指標才能執行"
+    },
+    "module23_dynamic_iv_threshold": {
+      "current_iv": 30.0,
+      "high_threshold": 22.8,
+      "low_threshold": 17.1,
+      "median_iv": 19.21,
+      "status": "高於歷史水平",
+      "data_quality": "sufficient",
+      "historical_days": 252,
+      "calculation_date": "2026-02-02 23:13:35",
+      "percentile_75": 22.8,
+      "percentile_25": 17.1,
+      "iv_min": 13.71,
+      "iv_max": 52.54,
+      "reliability": "reliable",
+      "iv_source": "ATM IV (Module 17)",
+      "iv_used": 30.0,
+      "iv_used_decimal": 0.3,
+      "market_iv": 30.0,
+      "atm_iv_available": true,
+      "trading_suggestion": {
+        "action": "Short",
+        "reason": "當前IV 30.0% 高於閾值 22.8%",
+        "strategies": [
+          "Iron Condor",
+          "Short Straddle",
+          "Credit Spread"
+        ],
+        "confidence": "High"
+      }
+    },
+    "module22_optimal_strike": {
+      "status": "error",
+      "reason": "OptimalStrikeCalculator.analyze_strikes() got an unexpected keyword argument 'support_resistance_data'"
+    },
+    "module24_technical_direction": {
+      "ticker": "XLE",
+      "daily_trend": {
+        "trend": "Bullish",
+        "rsi": 67.94,
+        "macd": {
+          "macd": 1.3635,
+          "signal": 1.152,
+          "histogram": 0.2114
+        },
+        "sma": {
+          "sma20": 48.14,
+          "sma50": 46.08,
+          "sma200": 43.37
+        },
+        "adx": 66.59,
+        "price": 50.18,
+        "price_vs_sma": {
+          "above_sma20": true,
+          "above_sma50": true,
+          "above_sma200": true
+        },
+        "signals": [
+          "RSI 67.9 偏強",
+          "MACD 金叉，動量向上",
+          "價格在 SMA 200 之上（長期上升趨勢）",
+          "價格在 SMA 50 之上（中期上升）",
+          "價格在 SMA 20 之上（短期上升）",
+          "ADX 66.6 趨勢明確"
+        ],
+        "score": 55.0
+      },
+      "intraday_signal": {
+        "signal": "Wait_Pullback",
+        "rsi": 43.61,
+        "macd": {
+          "macd": -0.1197,
+          "signal": -0.056,
+          "histogram": -0.0638
+        },
+        "stochastic": {
+          "k": 23.96,
+          "d": 46.77
+        },
+        "ema": {
+          "ema9": 50.42,
+          "ema21": 50.46
+        },
+        "bollinger": {
+          "upper": 51.08,
+          "middle": 50.4,
+          "lower": 49.72
+        },
+        "price": 50.21,
+        "signals": [
+          "RSI 43.6 中性區間",
+          "MACD 死叉",
+          "等待更好的入場點"
+        ],
+        "available": true
+      },
+      "combined_direction": "Call",
+      "confidence": "High",
+      "recommendation": "技術面看漲，建議 Call 方向。建議等待回調後再入場",
+      "entry_timing": "建議等待回調後再入場",
+      "calculation_date": "2026-02-02 23:13:36",
+      "data_source": "Finnhub"
+    },
+    "module25_volatility_smile": {
+      "atm_strike": 50.18,
+      "atm_iv": 30.0,
+      "current_price": 50.18,
+      "skew": 0.0,
+      "skew_type": "neutral",
+      "skew_25delta": 0.0,
+      "smile_curve": 0.0,
+      "smile_shape": "neutral",
+      "smile_steepness": 0.0,
+      "call_ivs": [],
+      "put_ivs": [],
+      "moneyness_buckets": [],
+      "call_iv_mean": 0.0,
+      "call_iv_std": 0.0,
+      "put_iv_mean": 0.0,
+      "put_iv_std": 0.0,
+      "iv_environment": "neutral",
+      "mean_reversion_signal": "neutral",
+      "pricing_anomalies": [],
+      "anomaly_count": 0,
+      "trading_recommendations": [],
+      "recommendation_confidence": 0.0,
+      "calculation_date": "2026-02-02 23:13:36"
+    },
+    "module26_long_option_analysis": {
+      "long_call": {
+        "strategy": "Long Call",
+        "status": "success",
+        "input": {
+          "stock_price": 50.18,
+          "strike_price": 50.0,
+          "premium": 1.0,
+          "days_to_expiration": 19,
+          "delta": 0.5,
+          "theta": 0,
+          "iv": 30.0,
+          "contract_size": 100
+        },
+        "cost_analysis": {
+          "premium_per_share": 1.0,
+          "total_cost": 100.0,
+          "max_loss": 100.0,
+          "max_loss_pct": 100.0
+        },
+        "breakeven": {
+          "price": 51.0,
+          "distance_from_current": 0.8200000000000003,
+          "distance_pct": 1.6341171781586294,
+          "interpretation": "✅ 容易達到 - 股價只需小幅上漲"
+        },
+        "leverage": {
+          "effective_leverage": 25.09,
+          "capital_efficiency": 50.18,
+          "delta": 0.5,
+          "rating": "🚀 超高槓桿",
+          "warning": "⚠️ 高風險高回報，注意倉位控制",
+          "explanation": "股價每變動1%，期權約變動25.1%"
+        },
+        "scenarios": [
+          {
+            "stock_change_pct": -20,
+            "stock_price": 40.14,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -10,
+            "stock_price": 45.16,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -5,
+            "stock_price": 47.67,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 0,
+            "stock_price": 50.18,
+            "intrinsic_value": 0.18,
+            "total_value": 18.0,
+            "profit_loss": -82.0,
+            "profit_loss_pct": -82.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 5,
+            "stock_price": 52.69,
+            "intrinsic_value": 2.69,
+            "total_value": 268.9,
+            "profit_loss": 168.9,
+            "profit_loss_pct": 168.9,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 10,
+            "stock_price": 55.2,
+            "intrinsic_value": 5.2,
+            "total_value": 519.8,
+            "profit_loss": 419.8,
+            "profit_loss_pct": 419.8,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 15,
+            "stock_price": 57.71,
+            "intrinsic_value": 7.71,
+            "total_value": 770.7,
+            "profit_loss": 670.7,
+            "profit_loss_pct": 670.7,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 20,
+            "stock_price": 60.22,
+            "intrinsic_value": 10.22,
+            "total_value": 1021.6,
+            "profit_loss": 921.6,
+            "profit_loss_pct": 921.6,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 30,
+            "stock_price": 65.23,
+            "intrinsic_value": 15.23,
+            "total_value": 1523.4,
+            "profit_loss": 1423.4,
+            "profit_loss_pct": 1423.4,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 50,
+            "stock_price": 75.27,
+            "intrinsic_value": 25.27,
+            "total_value": 2527.0,
+            "profit_loss": 2427.0,
+            "profit_loss_pct": 2427.0,
+            "result": "🟢 獲利"
+          }
+        ],
+        "theta_analysis": {
+          "theta_per_share": 0,
+          "daily_decay_dollar": 0,
+          "weekly_decay_dollar": 0,
+          "daily_decay_pct": 0.0,
+          "days_to_expiration": 19,
+          "estimated_decay_to_expiry": 0,
+          "risk_level": "🟢 極低風險",
+          "warning": "時間衰減影響小",
+          "suggestion": "🟢 時間充裕，但仍需關注 Theta"
+        },
+        "iv_analysis": {
+          "current_iv": 30.0,
+          "iv_level": "🟡 中等 IV",
+          "assessment": "期權價格合理",
+          "buy_timing": "🟡 可以買入",
+          "vega_risk": "IV 上升會增加期權價值"
+        },
+        "score": {
+          "total_score": 100,
+          "grade": "A",
+          "grade_description": "優秀 - 強烈推薦",
+          "factors": [
+            [
+              "盈虧平衡點",
+              "+25",
+              "容易達到"
+            ],
+            [
+              "槓桿倍數",
+              "+20",
+              "25.1x 超高槓桿"
+            ],
+            [
+              "Theta 風險",
+              "+15",
+              "極低衰減"
+            ],
+            [
+              "IV 水平",
+              "+10",
+              "中等 IV"
+            ],
+            [
+              "到期天數",
+              "+5",
+              "19天，時間適中"
+            ]
+          ]
+        },
+        "recommendation": {
+          "action": "BUY",
+          "confidence": "HIGH",
+          "recommendations": [
+            "✅ CALL 評分 100 分，可以考慮買入",
+            "📈 槓桿 25.1x，適合以小博大"
+          ],
+          "warnings": [],
+          "position_suggestion": "建議倉位: 1-2 張 (成本 $100-$200)"
+        },
+        "analysis_time": "2026-02-02 23:13:36"
+      },
+      "long_put": {
+        "strategy": "Long Put",
+        "status": "success",
+        "input": {
+          "stock_price": 50.18,
+          "strike_price": 50.0,
+          "premium": 1.0,
+          "days_to_expiration": 19,
+          "delta": -0.5,
+          "theta": 0,
+          "iv": 30.0,
+          "contract_size": 100
+        },
+        "cost_analysis": {
+          "premium_per_share": 1.0,
+          "total_cost": 100.0,
+          "max_loss": 100.0,
+          "max_loss_pct": 100.0
+        },
+        "breakeven": {
+          "price": 49.0,
+          "distance_from_current": 1.1799999999999997,
+          "distance_pct": 2.351534475886807,
+          "interpretation": "✅ 容易達到 - 股價只需小幅下跌"
+        },
+        "leverage": {
+          "effective_leverage": 25.09,
+          "capital_efficiency": 50.18,
+          "delta": 0.5,
+          "rating": "🚀 超高槓桿",
+          "warning": "⚠️ 高風險高回報，注意倉位控制",
+          "explanation": "股價每變動1%，期權約變動25.1%"
+        },
+        "scenarios": [
+          {
+            "stock_change_pct": 50,
+            "stock_price": 75.27,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 30,
+            "stock_price": 65.23,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 20,
+            "stock_price": 60.22,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 15,
+            "stock_price": 57.71,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 10,
+            "stock_price": 55.2,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 5,
+            "stock_price": 52.69,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 0,
+            "stock_price": 50.18,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -5,
+            "stock_price": 47.67,
+            "intrinsic_value": 2.33,
+            "total_value": 232.9,
+            "profit_loss": 132.9,
+            "profit_loss_pct": 132.9,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": -10,
+            "stock_price": 45.16,
+            "intrinsic_value": 4.84,
+            "total_value": 483.8,
+            "profit_loss": 383.8,
+            "profit_loss_pct": 383.8,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": -20,
+            "stock_price": 40.14,
+            "intrinsic_value": 9.86,
+            "total_value": 985.6,
+            "profit_loss": 885.6,
+            "profit_loss_pct": 885.6,
+            "result": "🟢 獲利"
+          }
+        ],
+        "theta_analysis": {
+          "theta_per_share": 0,
+          "daily_decay_dollar": 0,
+          "weekly_decay_dollar": 0,
+          "daily_decay_pct": 0.0,
+          "days_to_expiration": 19,
+          "estimated_decay_to_expiry": 0,
+          "risk_level": "🟢 極低風險",
+          "warning": "時間衰減影響小",
+          "suggestion": "🟢 時間充裕，但仍需關注 Theta"
+        },
+        "iv_analysis": {
+          "current_iv": 30.0,
+          "iv_level": "🟡 中等 IV",
+          "assessment": "期權價格合理",
+          "buy_timing": "🟡 可以買入",
+          "vega_risk": "IV 上升會增加期權價值"
+        },
+        "score": {
+          "total_score": 100,
+          "grade": "A",
+          "grade_description": "優秀 - 強烈推薦",
+          "factors": [
+            [
+              "盈虧平衡點",
+              "+25",
+              "容易達到"
+            ],
+            [
+              "槓桿倍數",
+              "+20",
+              "25.1x 超高槓桿"
+            ],
+            [
+              "Theta 風險",
+              "+15",
+              "極低衰減"
+            ],
+            [
+              "IV 水平",
+              "+10",
+              "中等 IV"
+            ],
+            [
+              "到期天數",
+              "+5",
+              "19天，時間適中"
+            ]
+          ]
+        },
+        "recommendation": {
+          "action": "BUY",
+          "confidence": "HIGH",
+          "recommendations": [
+            "✅ PUT 評分 100 分，可以考慮買入",
+            "📈 槓桿 25.1x，適合以小博大"
+          ],
+          "warnings": [],
+          "position_suggestion": "建議倉位: 1-2 張 (成本 $100-$200)"
+        },
+        "analysis_time": "2026-02-02 23:13:36"
+      },
+      "comparison": {
+        "call_score": 100,
+        "put_score": 100,
+        "better_choice": "兩者相近",
+        "reason": "Long Call (100) 和 Long Put (100) 評分接近，根據方向判斷選擇"
+      },
+      "analysis_time": "2026-02-02 23:13:36"
+    },
+    "module27_multi_expiry_comparison": {
+      "status": "error",
+      "reason": "'NoneType' object has no attribute 'get'"
+    },
+    "module28_position_calculator": {
+      "status": "skipped",
+      "reason": "無法獲取期權權利金"
+    },
+    "strategy_recommendations": [
+      {
+        "strategy_name": "觀望 / 等待機會",
+        "direction": "Neutral",
+        "confidence": "Low",
+        "reasoning": [
+          "趨勢不明確",
+          "IV Rank 42% 處於中性區間",
+          "建議等待更明確的信號"
+        ],
+        "key_levels": {
+          "current": 50.18
+        },
+        "suggested_strike": null,
+        "suggested_expiry": null,
+        "risk_reward_ratio": null,
+        "max_profit": null,
+        "max_loss": null
+      }
+    ]
+  },
+  "structured_output": {
+    "module1_support_resistance_multi": {
+      "type": "support_resistance",
+      "stock_price": 50.18,
+      "implied_volatility": 30.0,
+      "days_to_expiration": 19,
+      "confidence_levels": [
+        {
+          "level": "68%",
+          "z_score": 1.0,
+          "support": 46.05,
+          "resistance": 54.31,
+          "move_percentage": 8.24
+        },
+        {
+          "level": "80%",
+          "z_score": 1.28,
+          "support": 44.89,
+          "resistance": 55.47,
+          "move_percentage": 10.54
+        },
+        {
+          "level": "90%",
+          "z_score": 1.645,
+          "support": 43.38,
+          "resistance": 56.98,
+          "move_percentage": 13.55
+        },
+        {
+          "level": "95%",
+          "z_score": 1.96,
+          "support": 42.08,
+          "resistance": 58.28,
+          "move_percentage": 16.15
+        },
+        {
+          "level": "99%",
+          "z_score": 2.58,
+          "support": 39.52,
+          "resistance": 60.84,
+          "move_percentage": 21.25
+        }
+      ]
+    },
+    "module1_support_resistance": {
+      "stock_price": 50.18,
+      "implied_volatility": 30.0,
+      "days_to_expiration": 19,
+      "z_score": 1.645,
+      "confidence_level": "90% (1.645 σ)",
+      "price_move": 6.8,
+      "support_level": 43.38,
+      "resistance_level": 56.98,
+      "volatility_percentage": 13.55,
+      "calculation_date": "2026-02-02"
+    },
+    "module2_fair_value": {
+      "stock_price": 50.18,
+      "risk_free_rate": 4.24,
+      "days_to_expiration": 19,
+      "expected_dividend": 1.46,
+      "time_factor": 0.0521,
+      "fair_value": 48.83,
+      "forward_price": 48.83,
+      "difference": -1.35,
+      "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+      "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+      "calculation_date": "2026-02-02"
+    },
+    "strike_selection": {
+      "strike_price": 50.0,
+      "current_price": 50.18,
+      "difference": 0.17999999999999972,
+      "moneyness": "ATM（平價）",
+      "note": "選擇最接近當前股價的行使價"
+    },
+    "module6_hedge_quantity": {
+      "stock_quantity": 1000,
+      "stock_price": 50.18,
+      "portfolio_value": 50180.0,
+      "option_multiplier": 100,
+      "hedge_contracts": 10,
+      "coverage_percentage": 100.0,
+      "calculation_date": "2026-02-02"
+    },
+    "module11_synthetic_stock": {
+      "strike_price": 50.0,
+      "call_premium": 0.0,
+      "put_premium": 0.0,
+      "synthetic_price": 49.84,
+      "current_stock_price": 50.18,
+      "difference": 0.34,
+      "arbitrage_opportunity": true,
+      "strategy": "沽出實股，買入合成空",
+      "calculation_date": "2026-02-02",
+      "pv_strike": 49.84,
+      "pv_dividend": 0.0,
+      "expected_dividend": 0.0,
+      "dividend_yield_used": 0.029184934236747707,
+      "data_source": "Finviz/Yahoo Finance (降級模式)"
+    },
+    "module12_annual_yield": {
+      "status": "skipped",
+      "reason": "數據不足: strike=50.0, premium=0.0, days=19"
+    },
+    "module13_position_analysis": {
+      "volume": 0,
+      "open_interest": 0,
+      "price_change": 0.62,
+      "volume_oi_ratio": 0,
+      "market_sentiment": "弱漲 (低成交量，上升)",
+      "position_strength": "弱 (低成交/未平倉比)",
+      "trend_analysis": "趨勢中等 - 需等待突破信號",
+      "calculation_date": "2026-02-02",
+      "call_volume": null,
+      "call_open_interest": null,
+      "put_volume": null,
+      "put_open_interest": null,
+      "put_call_ratio": null
+    },
+    "module15_black_scholes": {
+      "type": "black_scholes",
+      "call": {
+        "price": 1.7584,
+        "d1": 0.096907,
+        "d2": 0.014532
+      },
+      "put": {
+        "price": 1.5291,
+        "d1": 0.096907,
+        "d2": 0.014532
+      },
+      "parameters": {
+        "stock_price": 50.18,
+        "strike_price": 50.0,
+        "risk_free_rate": 0.0424,
+        "time_to_expiration": 0.07539682539682539,
+        "volatility": 0.3,
+        "dividend_yield": 0.029184934236747707
+      }
+    },
+    "module16_greeks": {
+      "type": "greeks",
+      "call": {
+        "delta": 0.549192,
+        "gamma": 0.095777,
+        "theta": -0.032723,
+        "vega": 0.054551,
+        "rho": 1.940718
+      },
+      "put": {
+        "delta": -0.450808,
+        "gamma": 0.095777,
+        "theta": -0.026934,
+        "vega": 0.054551,
+        "rho": -1.817091
+      }
+    },
+    "module17_implied_volatility": {
+      "type": "implied_volatility",
+      "call": {
+        "iv": 0.3,
+        "converged": true,
+        "iterations": 0
+      },
+      "put": null
+    },
+    "iv_warning": null,
+    "iv_comparison": {
+      "market_iv": 30.0,
+      "atm_iv": 30.0,
+      "difference_pct": 0.0,
+      "warning_threshold": 20,
+      "has_warning": false
+    },
+    "module18_historical_volatility": {
+      "type": "historical_volatility",
+      "hv_windows": {
+        "10": null,
+        "20": null,
+        "30": null
+      },
+      "iv_hv_comparison": {
+        "implied_volatility": 0.3,
+        "implied_volatility_percent": 30.0,
+        "historical_volatility": 0.206935,
+        "historical_volatility_percent": 20.69,
+        "iv_hv_ratio": 1.4497,
+        "assessment": "IV 高估",
+        "recommendation": "賣出期權策略（如 Covered Call, Credit Spread）",
+        "calculation_date": "2026-02-02",
+        "iv_source": "ATM IV (Module 17)",
+        "iv_used": 0.3,
+        "iv_used_pct": 30.0
+      }
+    },
+    "module21_momentum_filter": {
+      "ticker": "XLE",
+      "momentum_score": 0.6878,
+      "price_momentum": 0.6986,
+      "volume_momentum": 0.7949,
+      "relative_strength": 0.5,
+      "recommendation": "中等動量 - 謹慎做空",
+      "confidence": "Medium",
+      "calculation_date": "2026-02-02",
+      "details": {
+        "price_change_1m": 9.95,
+        "price_change_3m": 14.87,
+        "volume_trend": 29.49,
+        "rs_vs_spy": null
+      }
+    },
+    "module3_arbitrage_spread": {
+      "status": "skipped",
+      "reason": "缺少前置條件: 市場期權價格",
+      "market_price": 0.0,
+      "module15_available": true,
+      "degradation_note": "! 降級: 套戥水位計算需要市場價格和期權理論價"
+    },
+    "module20_fundamental_health": {
+      "status": "skipped",
+      "reason": "數據不足 (僅 0/5 個指標)",
+      "available_metrics": 0,
+      "required_metrics": 3,
+      "missing_metrics": [
+        "peg_ratio",
+        "roe",
+        "profit_margin",
+        "debt_eq",
+        "inst_own"
+      ],
+      "available_data": {},
+      "degradation_note": "! 降級: 基本面健康檢查需要至少3個指標才能執行"
+    },
+    "module23_dynamic_iv_threshold": {
+      "current_iv": 30.0,
+      "high_threshold": 22.8,
+      "low_threshold": 17.1,
+      "median_iv": 19.21,
+      "status": "高於歷史水平",
+      "data_quality": "sufficient",
+      "historical_days": 252,
+      "calculation_date": "2026-02-02 23:13:35",
+      "percentile_75": 22.8,
+      "percentile_25": 17.1,
+      "iv_min": 13.71,
+      "iv_max": 52.54,
+      "reliability": "reliable",
+      "iv_source": "ATM IV (Module 17)",
+      "iv_used": 30.0,
+      "iv_used_decimal": 0.3,
+      "market_iv": 30.0,
+      "atm_iv_available": true,
+      "trading_suggestion": {
+        "action": "Short",
+        "reason": "當前IV 30.0% 高於閾值 22.8%",
+        "strategies": [
+          "Iron Condor",
+          "Short Straddle",
+          "Credit Spread"
+        ],
+        "confidence": "High"
+      }
+    },
+    "module22_optimal_strike": {
+      "status": "error",
+      "reason": "OptimalStrikeCalculator.analyze_strikes() got an unexpected keyword argument 'support_resistance_data'"
+    },
+    "module24_technical_direction": {
+      "ticker": "XLE",
+      "daily_trend": {
+        "trend": "Bullish",
+        "rsi": 67.94,
+        "macd": {
+          "macd": 1.3635,
+          "signal": 1.152,
+          "histogram": 0.2114
+        },
+        "sma": {
+          "sma20": 48.14,
+          "sma50": 46.08,
+          "sma200": 43.37
+        },
+        "adx": 66.59,
+        "price": 50.18,
+        "price_vs_sma": {
+          "above_sma20": true,
+          "above_sma50": true,
+          "above_sma200": true
+        },
+        "signals": [
+          "RSI 67.9 偏強",
+          "MACD 金叉，動量向上",
+          "價格在 SMA 200 之上（長期上升趨勢）",
+          "價格在 SMA 50 之上（中期上升）",
+          "價格在 SMA 20 之上（短期上升）",
+          "ADX 66.6 趨勢明確"
+        ],
+        "score": 55.0
+      },
+      "intraday_signal": {
+        "signal": "Wait_Pullback",
+        "rsi": 43.61,
+        "macd": {
+          "macd": -0.1197,
+          "signal": -0.056,
+          "histogram": -0.0638
+        },
+        "stochastic": {
+          "k": 23.96,
+          "d": 46.77
+        },
+        "ema": {
+          "ema9": 50.42,
+          "ema21": 50.46
+        },
+        "bollinger": {
+          "upper": 51.08,
+          "middle": 50.4,
+          "lower": 49.72
+        },
+        "price": 50.21,
+        "signals": [
+          "RSI 43.6 中性區間",
+          "MACD 死叉",
+          "等待更好的入場點"
+        ],
+        "available": true
+      },
+      "combined_direction": "Call",
+      "confidence": "High",
+      "recommendation": "技術面看漲，建議 Call 方向。建議等待回調後再入場",
+      "entry_timing": "建議等待回調後再入場",
+      "calculation_date": "2026-02-02 23:13:36",
+      "data_source": "Finnhub"
+    },
+    "module25_volatility_smile": {
+      "atm_strike": 50.18,
+      "atm_iv": 30.0,
+      "current_price": 50.18,
+      "skew": 0.0,
+      "skew_type": "neutral",
+      "skew_25delta": 0.0,
+      "smile_curve": 0.0,
+      "smile_shape": "neutral",
+      "smile_steepness": 0.0,
+      "call_ivs": [],
+      "put_ivs": [],
+      "moneyness_buckets": [],
+      "call_iv_mean": 0.0,
+      "call_iv_std": 0.0,
+      "put_iv_mean": 0.0,
+      "put_iv_std": 0.0,
+      "iv_environment": "neutral",
+      "mean_reversion_signal": "neutral",
+      "pricing_anomalies": [],
+      "anomaly_count": 0,
+      "trading_recommendations": [],
+      "recommendation_confidence": 0.0,
+      "calculation_date": "2026-02-02 23:13:36"
+    },
+    "module26_long_option_analysis": {
+      "long_call": {
+        "strategy": "Long Call",
+        "status": "success",
+        "input": {
+          "stock_price": 50.18,
+          "strike_price": 50.0,
+          "premium": 1.0,
+          "days_to_expiration": 19,
+          "delta": 0.5,
+          "theta": 0,
+          "iv": 30.0,
+          "contract_size": 100
+        },
+        "cost_analysis": {
+          "premium_per_share": 1.0,
+          "total_cost": 100.0,
+          "max_loss": 100.0,
+          "max_loss_pct": 100.0
+        },
+        "breakeven": {
+          "price": 51.0,
+          "distance_from_current": 0.8200000000000003,
+          "distance_pct": 1.6341171781586294,
+          "interpretation": "✅ 容易達到 - 股價只需小幅上漲"
+        },
+        "leverage": {
+          "effective_leverage": 25.09,
+          "capital_efficiency": 50.18,
+          "delta": 0.5,
+          "rating": "🚀 超高槓桿",
+          "warning": "⚠️ 高風險高回報，注意倉位控制",
+          "explanation": "股價每變動1%，期權約變動25.1%"
+        },
+        "scenarios": [
+          {
+            "stock_change_pct": -20,
+            "stock_price": 40.14,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -10,
+            "stock_price": 45.16,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -5,
+            "stock_price": 47.67,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 0,
+            "stock_price": 50.18,
+            "intrinsic_value": 0.18,
+            "total_value": 18.0,
+            "profit_loss": -82.0,
+            "profit_loss_pct": -82.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 5,
+            "stock_price": 52.69,
+            "intrinsic_value": 2.69,
+            "total_value": 268.9,
+            "profit_loss": 168.9,
+            "profit_loss_pct": 168.9,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 10,
+            "stock_price": 55.2,
+            "intrinsic_value": 5.2,
+            "total_value": 519.8,
+            "profit_loss": 419.8,
+            "profit_loss_pct": 419.8,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 15,
+            "stock_price": 57.71,
+            "intrinsic_value": 7.71,
+            "total_value": 770.7,
+            "profit_loss": 670.7,
+            "profit_loss_pct": 670.7,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 20,
+            "stock_price": 60.22,
+            "intrinsic_value": 10.22,
+            "total_value": 1021.6,
+            "profit_loss": 921.6,
+            "profit_loss_pct": 921.6,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 30,
+            "stock_price": 65.23,
+            "intrinsic_value": 15.23,
+            "total_value": 1523.4,
+            "profit_loss": 1423.4,
+            "profit_loss_pct": 1423.4,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 50,
+            "stock_price": 75.27,
+            "intrinsic_value": 25.27,
+            "total_value": 2527.0,
+            "profit_loss": 2427.0,
+            "profit_loss_pct": 2427.0,
+            "result": "🟢 獲利"
+          }
+        ],
+        "theta_analysis": {
+          "theta_per_share": 0,
+          "daily_decay_dollar": 0,
+          "weekly_decay_dollar": 0,
+          "daily_decay_pct": 0.0,
+          "days_to_expiration": 19,
+          "estimated_decay_to_expiry": 0,
+          "risk_level": "🟢 極低風險",
+          "warning": "時間衰減影響小",
+          "suggestion": "🟢 時間充裕，但仍需關注 Theta"
+        },
+        "iv_analysis": {
+          "current_iv": 30.0,
+          "iv_level": "🟡 中等 IV",
+          "assessment": "期權價格合理",
+          "buy_timing": "🟡 可以買入",
+          "vega_risk": "IV 上升會增加期權價值"
+        },
+        "score": {
+          "total_score": 100,
+          "grade": "A",
+          "grade_description": "優秀 - 強烈推薦",
+          "factors": [
+            [
+              "盈虧平衡點",
+              "+25",
+              "容易達到"
+            ],
+            [
+              "槓桿倍數",
+              "+20",
+              "25.1x 超高槓桿"
+            ],
+            [
+              "Theta 風險",
+              "+15",
+              "極低衰減"
+            ],
+            [
+              "IV 水平",
+              "+10",
+              "中等 IV"
+            ],
+            [
+              "到期天數",
+              "+5",
+              "19天，時間適中"
+            ]
+          ]
+        },
+        "recommendation": {
+          "action": "BUY",
+          "confidence": "HIGH",
+          "recommendations": [
+            "✅ CALL 評分 100 分，可以考慮買入",
+            "📈 槓桿 25.1x，適合以小博大"
+          ],
+          "warnings": [],
+          "position_suggestion": "建議倉位: 1-2 張 (成本 $100-$200)"
+        },
+        "analysis_time": "2026-02-02 23:13:36"
+      },
+      "long_put": {
+        "strategy": "Long Put",
+        "status": "success",
+        "input": {
+          "stock_price": 50.18,
+          "strike_price": 50.0,
+          "premium": 1.0,
+          "days_to_expiration": 19,
+          "delta": -0.5,
+          "theta": 0,
+          "iv": 30.0,
+          "contract_size": 100
+        },
+        "cost_analysis": {
+          "premium_per_share": 1.0,
+          "total_cost": 100.0,
+          "max_loss": 100.0,
+          "max_loss_pct": 100.0
+        },
+        "breakeven": {
+          "price": 49.0,
+          "distance_from_current": 1.1799999999999997,
+          "distance_pct": 2.351534475886807,
+          "interpretation": "✅ 容易達到 - 股價只需小幅下跌"
+        },
+        "leverage": {
+          "effective_leverage": 25.09,
+          "capital_efficiency": 50.18,
+          "delta": 0.5,
+          "rating": "🚀 超高槓桿",
+          "warning": "⚠️ 高風險高回報，注意倉位控制",
+          "explanation": "股價每變動1%，期權約變動25.1%"
+        },
+        "scenarios": [
+          {
+            "stock_change_pct": 50,
+            "stock_price": 75.27,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 30,
+            "stock_price": 65.23,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 20,
+            "stock_price": 60.22,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 15,
+            "stock_price": 57.71,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 10,
+            "stock_price": 55.2,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 5,
+            "stock_price": 52.69,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 0,
+            "stock_price": 50.18,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -5,
+            "stock_price": 47.67,
+            "intrinsic_value": 2.33,
+            "total_value": 232.9,
+            "profit_loss": 132.9,
+            "profit_loss_pct": 132.9,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": -10,
+            "stock_price": 45.16,
+            "intrinsic_value": 4.84,
+            "total_value": 483.8,
+            "profit_loss": 383.8,
+            "profit_loss_pct": 383.8,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": -20,
+            "stock_price": 40.14,
+            "intrinsic_value": 9.86,
+            "total_value": 985.6,
+            "profit_loss": 885.6,
+            "profit_loss_pct": 885.6,
+            "result": "🟢 獲利"
+          }
+        ],
+        "theta_analysis": {
+          "theta_per_share": 0,
+          "daily_decay_dollar": 0,
+          "weekly_decay_dollar": 0,
+          "daily_decay_pct": 0.0,
+          "days_to_expiration": 19,
+          "estimated_decay_to_expiry": 0,
+          "risk_level": "🟢 極低風險",
+          "warning": "時間衰減影響小",
+          "suggestion": "🟢 時間充裕，但仍需關注 Theta"
+        },
+        "iv_analysis": {
+          "current_iv": 30.0,
+          "iv_level": "🟡 中等 IV",
+          "assessment": "期權價格合理",
+          "buy_timing": "🟡 可以買入",
+          "vega_risk": "IV 上升會增加期權價值"
+        },
+        "score": {
+          "total_score": 100,
+          "grade": "A",
+          "grade_description": "優秀 - 強烈推薦",
+          "factors": [
+            [
+              "盈虧平衡點",
+              "+25",
+              "容易達到"
+            ],
+            [
+              "槓桿倍數",
+              "+20",
+              "25.1x 超高槓桿"
+            ],
+            [
+              "Theta 風險",
+              "+15",
+              "極低衰減"
+            ],
+            [
+              "IV 水平",
+              "+10",
+              "中等 IV"
+            ],
+            [
+              "到期天數",
+              "+5",
+              "19天，時間適中"
+            ]
+          ]
+        },
+        "recommendation": {
+          "action": "BUY",
+          "confidence": "HIGH",
+          "recommendations": [
+            "✅ PUT 評分 100 分，可以考慮買入",
+            "📈 槓桿 25.1x，適合以小博大"
+          ],
+          "warnings": [],
+          "position_suggestion": "建議倉位: 1-2 張 (成本 $100-$200)"
+        },
+        "analysis_time": "2026-02-02 23:13:36"
+      },
+      "comparison": {
+        "call_score": 100,
+        "put_score": 100,
+        "better_choice": "兩者相近",
+        "reason": "Long Call (100) 和 Long Put (100) 評分接近，根據方向判斷選擇"
+      },
+      "analysis_time": "2026-02-02 23:13:36"
+    },
+    "module27_multi_expiry_comparison": {
+      "status": "error",
+      "reason": "'NoneType' object has no attribute 'get'"
+    },
+    "module28_position_calculator": {
+      "status": "skipped",
+      "reason": "無法獲取期權權利金"
+    },
+    "strategy_recommendations": [
+      {
+        "strategy_name": "觀望 / 等待機會",
+        "direction": "Neutral",
+        "confidence": "Low",
+        "reasoning": [
+          "趨勢不明確",
+          "IV Rank 42% 處於中性區間",
+          "建議等待更明確的信號"
+        ],
+        "key_levels": {
+          "current": 50.18
+        },
+        "suggested_strike": null,
+        "suggested_expiry": null,
+        "risk_reward_ratio": null,
+        "max_profit": null,
+        "max_loss": null
+      }
+    ]
+  },
+  "api_status": {
+    "api_failures": {
+      "IBKR": [
+        {
+          "timestamp": "2026-02-02T23:13:04.931805",
+          "error": "get_historical_data: 'IBKRClient' object has no attribute 'get_historical_data'"
+        },
+        {
+          "timestamp": "2026-02-02T23:13:35.991572",
+          "error": "get_historical_data: 'IBKRClient' object has no attribute 'get_historical_data'"
+        },
+        {
+          "timestamp": "2026-02-02T23:13:36.603200",
+          "error": "get_historical_data: 'IBKRClient' object has no attribute 'get_historical_data'"
+        }
+      ],
+      "yfinance": [
+        {
+          "timestamp": "2026-02-02T23:13:09.636610",
+          "error": "get_earnings_calendar: 'dict' object has no attribute 'empty'"
+        }
+      ],
+      "Finviz": [
+        {
+          "timestamp": "2026-02-02T23:13:11.806551",
+          "error": "數據不完整: 7/11 字段缺失"
+        }
+      ],
+      "Finnhub": [
+        {
+          "timestamp": "2026-02-02T23:13:35.989537",
+          "error": "stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource."
+        },
+        {
+          "timestamp": "2026-02-02T23:13:36.601382",
+          "error": "stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource."
+        }
+      ]
+    },
+    "fallback_used": {
+      "stock_info": [
+        "Finnhub"
+      ],
+      "historical_data": [
+        "yfinance"
+      ],
+      "risk_free_rate": [
+        "FRED"
+      ],
+      "vix": [
+        "Yahoo Finance"
+      ],
+      "earnings_calendar": [],
+      "dividend_calendar": [
+        "yfinance"
+      ],
+      "finviz_data": [
+        "Partial data (4/11 fields)"
+      ],
+      "dividend_yield": [
+        "Calculated"
+      ],
+      "option_greeks": [
+        "IBKR"
+      ],
+      "candles_D": [
+        "Yahoo Finance"
+      ],
+      "candles_15": [
+        "Yahoo Finance"
+      ]
+    },
+    "ibkr_enabled": true,
+    "ibkr_connected": true,
+    "statistics": {
+      "total_fallback_calls": 10,
+      "total_api_failures": 7,
+      "self_calculated_count": 0,
+      "self_calculated_percentage": 0.0,
+      "self_calculated_types": [],
+      "api_failure_counts": {
+        "IBKR": 3,
+        "yfinance": 1,
+        "Finviz": 1,
+        "Finnhub": 2
+      },
+      "fallback_by_type": {
+        "stock_info": {
+          "sources_used": [
+            "Finnhub"
+          ],
+          "call_count": 1
+        },
+        "historical_data": {
+          "sources_used": [
+            "yfinance"
+          ],
+          "call_count": 1
+        },
+        "risk_free_rate": {
+          "sources_used": [
+            "FRED"
+          ],
+          "call_count": 1
+        },
+        "vix": {
+          "sources_used": [
+            "Yahoo Finance"
+          ],
+          "call_count": 1
+        },
+        "earnings_calendar": {
+          "sources_used": [],
+          "call_count": 0
+        },
+        "dividend_calendar": {
+          "sources_used": [
+            "yfinance"
+          ],
+          "call_count": 1
+        },
+        "finviz_data": {
+          "sources_used": [
+            "Partial data (4/11 fields)"
+          ],
+          "call_count": 1
+        },
+        "dividend_yield": {
+          "sources_used": [
+            "Calculated"
+          ],
+          "call_count": 1
+        },
+        "option_greeks": {
+          "sources_used": [
+            "IBKR"
+          ],
+          "call_count": 1
+        },
+        "candles_D": {
+          "sources_used": [
+            "Yahoo Finance"
+          ],
+          "call_count": 1
+        },
+        "candles_15": {
+          "sources_used": [
+            "Yahoo Finance"
+          ],
+          "call_count": 1
+        }
+      }
+    },
+    "success_rates": {
+      "Finnhub": {
+        "total_attempts": 7,
+        "successes": 7,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "IBKR": {
+        "total_attempts": 5,
+        "successes": 2,
+        "failures": 3,
+        "success_rate": 40.0
+      },
+      "yfinance": {
+        "total_attempts": 4,
+        "successes": 4,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "FRED": {
+        "total_attempts": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "Yahoo Finance": {
+        "total_attempts": 3,
+        "successes": 3,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "Partial data (4/11 fields)": {
+        "total_attempts": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "Finviz": {
+        "total_attempts": 1,
+        "successes": 0,
+        "failures": 1,
+        "success_rate": 0.0
+      },
+      "Calculated": {
+        "total_attempts": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 100.0
+      }
+    },
+    "fallback_statistics": {
+      "stock_info": {
+        "total_operations": 7,
+        "total_attempts": 7,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "Finnhub": {
+            "attempts": 7,
+            "successes": 7,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "historical_data": {
+        "total_operations": 3,
+        "total_attempts": 6,
+        "total_failures": 3,
+        "average_attempts_per_operation": 2.0,
+        "source_statistics": {
+          "IBKR": {
+            "attempts": 3,
+            "successes": 0,
+            "failures": 3,
+            "success_rate": 0.0
+          },
+          "yfinance": {
+            "attempts": 3,
+            "successes": 3,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "risk_free_rate": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "FRED": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "vix": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "Yahoo Finance": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "earnings_calendar": {
+        "total_operations": 0
+      },
+      "dividend_calendar": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "yfinance": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "finviz_data": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "Partial data (4/11 fields)": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "dividend_yield": {
+        "total_operations": 1,
+        "total_attempts": 2,
+        "total_failures": 1,
+        "average_attempts_per_operation": 2.0,
+        "source_statistics": {
+          "Finviz": {
+            "attempts": 1,
+            "successes": 0,
+            "failures": 1,
+            "success_rate": 0.0
+          },
+          "Calculated": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "option_greeks": {
+        "total_operations": 2,
+        "total_attempts": 2,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "IBKR": {
+            "attempts": 2,
+            "successes": 2,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "candles_D": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "Yahoo Finance": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "candles_15": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "Yahoo Finance": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      }
+    },
+    "health_score": {
+      "score": 56.0,
+      "status": "warning",
+      "status_text": "警告",
+      "issues": [
+        "高故障率: 7 次故障",
+        "主要數據源成功率低: 20.0%"
+      ],
+      "timestamp": "2026-02-02T23:14:25.423422"
+    },
+    "self_calculation_available": {
+      "bs_calculator": true,
+      "greeks_calculator": true,
+      "iv_calculator": true
+    }
+  }
+}

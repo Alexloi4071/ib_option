@@ -1,0 +1,47 @@
+[
+  {
+    "timestamp": "20260328_151839",
+    "file_path": "output/AMD\\json\\report_AMD_20260328_151839.json",
+    "summary": {
+      "price": 201.99,
+      "direction": "Neutral",
+      "score": 80
+    }
+  },
+  {
+    "timestamp": "20260329_122200",
+    "file_path": "output/AMD\\json\\report_AMD_20260329_122200.json",
+    "summary": {
+      "price": 201.99,
+      "direction": "Neutral",
+      "score": 80
+    }
+  },
+  {
+    "timestamp": "20260329_143714",
+    "file_path": "output/AMD\\json\\report_AMD_20260329_143714.json",
+    "summary": {
+      "price": 201.99,
+      "direction": "Neutral",
+      "score": 80
+    }
+  },
+  {
+    "timestamp": "20260410_163221",
+    "file_path": "output/AMD\\json\\report_AMD_20260410_163221.json",
+    "summary": {
+      "price": 236.64,
+      "direction": "Call",
+      "score": 80
+    }
+  },
+  {
+    "timestamp": "20260421_205925",
+    "file_path": "output/AMD\\json\\report_AMD_20260421_205925.json",
+    "summary": {
+      "price": 274.95,
+      "direction": "Call",
+      "score": 80
+    }
+  }
+]

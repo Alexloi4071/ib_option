@@ -1,0 +1,147 @@
+2026-11-25 22:39:19,483 - data_layer.ibkr_client - INFO - Connecting to IB Gateway on 127.0.0.1:4002 (Paper Trading)
+2026-11-25 22:39:19,485 - data_layer.ibkr_client - INFO - IBKR 客戶端初始化: 127.0.0.1:4002 (mode=paper, client_id=1523)
+2026-11-25 22:39:19,486 - data_layer.ibkr_client - INFO -   Generic Tick Tags (期權): 100,101,104,105,106,165,232,233,236,293,294,295,318,375,411,456,595
+2026-11-25 22:39:19,486 - data_layer.ibkr_client - INFO - 嘗試連接 IBKR 127.0.0.1:4002 (嘗試 1/3, Client ID: 1523)...
+2026-11-25 22:39:19,486 - ib_insync.client - INFO - Connecting to 127.0.0.1:4002 with clientId 1523...
+2026-11-25 22:39:19,488 - ib_insync.client - INFO - Connected
+2026-11-25 22:39:19,496 - ib_insync.client - INFO - Logged on to server version 176
+2026-11-25 22:39:19,497 - ib_insync.client - INFO - API connection ready
+2026-11-25 22:39:19,604 - ib_insync.ib - INFO - Synchronization complete
+2026-11-25 22:39:19,605 - data_layer.ibkr_client - INFO -   Market Data Type 設置為 1 (Live) - RTH 期間
+2026-11-25 22:39:19,605 - data_layer.ibkr_client - INFO - * IBKR 連接成功 (paper mode, Client ID: 1523)
+2026-11-25 22:39:19,605 - data_layer.ibkr_client - INFO -   數據源配置:
+2026-11-25 22:39:19,605 - data_layer.ibkr_client - INFO -     - Market Data Type: 1 (Live)
+2026-11-25 22:39:19,605 - data_layer.ibkr_client - INFO -     - Generic Tick Tags: 100,101,104,105,106,165,232,233,236,293,294,295,318,375,411,456,595
+2026-11-25 22:39:19,605 - data_layer.ibkr_client - INFO -     - 當前是否 RTH: True
+2026-11-25 22:39:19,606 - data_layer.ibkr_client - INFO - 開始獲取 META 期權到期日列表 (IBKR)...
+2026-11-25 22:39:20,617 - data_layer.ibkr_client - INFO - [OK] Fetched 24 IBKR expirations for META
+2026-11-25 22:39:21,294 - data_layer.ibkr_client - INFO - IBKR stock snapshot META: status=available source=ibkr_stock_market_price price=572.4449999999999
+2026-11-25 22:39:21,296 - utils.trading_days - INFO - ✓ 交易日曆已載入: NYSE
+2026-11-25 22:39:21,297 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:39:21,298 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:39:21,298 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:39:21,298 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-11-25 22:39:21,299 - calculation_layer.module16_greeks - INFO - * Greeks 計算器已初始化
+2026-11-25 22:39:21,299 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:39:21,300 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:39:21,300 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:39:21,301 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-11-25 22:39:21,301 - calculation_layer.module16_greeks - INFO - * Greeks 計算器已初始化
+2026-11-25 22:39:21,302 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:39:21,302 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-11-25 22:39:21,303 - calculation_layer.module17_implied_volatility - INFO - * 隱含波動率計算器已初始化
+2026-11-25 22:39:21,303 - calculation_layer.module17_implied_volatility - INFO -   最大迭代次數: 100
+2026-11-25 22:39:21,303 - calculation_layer.module17_implied_volatility - INFO -   收斂容差: 0.0001
+2026-11-25 22:39:21,304 - calculation_layer.module17_implied_volatility - INFO -   相對誤差容忍度: 0.10%
+2026-11-25 22:39:21,305 - calculation_layer.module17_implied_volatility - INFO -   波動率範圍: 0.1% - 500.0%
+2026-11-25 22:39:21,305 - data_layer.data_fetcher - INFO - * 自主計算模塊已初始化（BS, Greeks, IV）
+2026-11-25 22:39:21,307 - data_layer.data_fetcher - INFO - ==================================================
+2026-11-25 22:39:21,307 - data_layer.data_fetcher - INFO - IBKR 初始化開始
+2026-11-25 22:39:21,308 - data_layer.data_fetcher - INFO -   IBKR_ENABLED (settings): True
+2026-11-25 22:39:21,308 - data_layer.data_fetcher - INFO -   IBKR_AVAILABLE (ib_insync 導入): True
+2026-11-25 22:39:21,308 - data_layer.data_fetcher - INFO -   use_ibkr (最終決定): True
+2026-11-25 22:39:21,309 - data_layer.data_fetcher - INFO - * 使用共享的 IBKR 客户端
+2026-11-25 22:39:21,309 - data_layer.ibkr_client - INFO - [OK] IBKR Gateway connection verified on port 4002
+2026-11-25 22:39:21,310 - data_layer.data_fetcher - INFO -   ✓ 共享連接已驗證 (Client ID: 1523)
+2026-11-25 22:39:21,310 - data_layer.data_fetcher - INFO - ==================================================
+2026-11-25 22:39:21,311 - data_layer.data_fetcher - INFO - i Optional data clients disabled for IBKR read-only scan; no fallback credential validation requests will be made
+2026-11-25 22:39:21,311 - data_layer.data_fetcher - INFO - ================================================================================
+2026-11-25 22:39:21,312 - data_layer.data_fetcher - INFO - API Client Initialization Summary:
+2026-11-25 22:39:21,312 - data_layer.data_fetcher - INFO - ================================================================================
+2026-11-25 22:39:21,313 - data_layer.data_fetcher - INFO - ✓ IBKR Gateway (port 4002)
+2026-11-25 22:39:21,313 - data_layer.data_fetcher - INFO - ✗ YAHOO (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:39:21,314 - data_layer.data_fetcher - INFO - ✗ FRED (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:39:21,314 - data_layer.data_fetcher - INFO - ✗ FINNHUB (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:39:21,315 - data_layer.data_fetcher - INFO - ✗ FINVIZ (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:39:21,315 - data_layer.data_fetcher - INFO - ✗ RAPIDAPI (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:39:21,315 - data_layer.data_fetcher - INFO - ✗ ALPHA_VANTAGE (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:39:21,316 - data_layer.data_fetcher - INFO - ✗ MASSIVE_API (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:39:21,316 - data_layer.data_fetcher - INFO - ================================================================================
+2026-11-25 22:39:21,317 - data_layer.data_fetcher - INFO - DataFetcher已初始化
+2026-11-25 22:39:21,325 - data_layer.finviz_scraper - INFO - * Finviz 抓取器已初始化（免費版，基本面首選）
+2026-11-25 22:39:21,326 - calculation_layer.module30_unusual_activity - INFO - * Unusual activity analyzer initialized
+2026-11-25 22:39:21,327 - calculation_layer.module24_technical_direction - INFO - * Module 24 技術方向分析器已初始化
+2026-11-25 22:39:21,327 - calculation_layer.module34_volume_profile - INFO - * Module 34 籌碼分佈分析器已初始化 (bins=50)
+2026-11-25 22:39:21,332 - data_layer.sqlite_manager - INFO - * SQLite 本地資料庫就緒 (scanner_results.db)
+2026-11-25 22:39:21,333 - data_layer.data_fetcher - INFO - 開始獲取 META 2026-12-31 期權鏈 (IBKR First, 行使價範圍: ±30%)...
+2026-11-25 22:39:21,333 - data_layer.data_fetcher - INFO -   行使價過濾範圍: $400.71 - $744.18 (中心: $572.44)
+2026-11-25 22:39:21,334 - data_layer.data_fetcher - INFO -   使用 IBKR Snapshot (Center: 572.4449999999999)...
+2026-11-25 22:39:21,341 - data_layer.ibkr_client - INFO - 正在獲取 META 2026-12-31 期權鏈快照（統一 Schema）...
+2026-11-25 22:39:21,342 - data_layer.ibkr_client - INFO - 開始獲取 META 2026-12-31 期權鏈 (IBKR - 僅合約信息)...
+2026-11-25 22:39:22,092 - data_layer.ibkr_client - INFO -   全行使價掃描: IBKR 合約定義列出 290 個行使價
+2026-11-25 22:39:22,092 - data_layer.ibkr_client - INFO -   使用 reqContractDetails 獲取期權合約列表...
+2026-11-25 22:39:22,723 - data_layer.ibkr_client - INFO -   找到 212 個期權合約
+2026-11-25 22:39:22,727 - data_layer.ibkr_client - INFO - * 獲取 META 期權鏈完成: 106 calls, 106 puts
+2026-11-25 22:39:22,728 - data_layer.ibkr_client - WARNING - 未指定 center_strike，將獲取完整期權鏈（可能較慢）
+2026-11-25 22:39:22,729 - data_layer.ibkr_client - INFO - Fetching 212 option contracts in batches of at most 80
+2026-11-25 22:39:34,308 - data_layer.ibkr_client - INFO - Batched option snapshot complete: calls=106 puts=106 quote coverage=99.5%
+2026-11-25 22:39:37,484 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:39:37,484 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:39:37,560 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:39:37,560 - calculation_layer.module16_greeks - INFO -   股價: $575.81, 行使價: $320.00
+2026-11-25 22:39:37,560 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0994年
+2026-11-25 22:39:37,560 - calculation_layer.module16_greeks - INFO -   波動率: 89.62%, 類型: put
+2026-11-25 22:39:37,560 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:39:37,615 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:39:37,615 - calculation_layer.module16_greeks - INFO -     Delta = -0.012746
+2026-11-25 22:39:37,615 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000203
+2026-11-25 22:39:37,615 - calculation_layer.module16_greeks - INFO -     Theta = -0.105498 ($/天)
+2026-11-25 22:39:37,615 - calculation_layer.module16_greeks - INFO -     Vega = 0.061308
+2026-11-25 22:39:37,615 - calculation_layer.module16_greeks - INFO -     Rho = -0.008067
+2026-11-25 22:39:37,615 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:39:37,727 - data_layer.data_fetcher - INFO - * 成功獲取 META 2026-12-31 期權鏈 (IBKR Snapshot)
+2026-11-25 22:39:37,728 - data_layer.data_fetcher - INFO -   Call期權: 106 個
+2026-11-25 22:39:37,728 - data_layer.data_fetcher - INFO -   Put期權: 106 個
+snapshot_checkpoint=output\cross_ticker_rankings\paper_20261125_223650_META_20261231_rth.partial.json completed_keys=1 last_key=META:2026-12-31
+2026-11-25 22:39:37,860 - data_layer.ibkr_client - INFO - Phase 8: 獲取 META 日內 K 線 (bar=15 mins, duration=1 D)...
+2026-11-25 22:39:37,860 - data_layer.ibkr_client - INFO - 開始獲取 META 歷史數據 (IBKR)... (週期: 1d, 間隔: 15m)
+2026-11-25 22:39:40,266 - data_layer.ibkr_client - INFO - [OK] Fetched 1 IBKR historical bars for META (15 mins)
+2026-11-25 22:39:40,266 - data_layer.ibkr_client - INFO - * Phase 8: 獲取 META 日內 1 條 K 線
+2026-11-25 22:39:40,268 - data_layer.data_fetcher - INFO - 開始獲取 META 業績日期...
+2026-11-25 22:39:40,268 - data_layer.data_fetcher - INFO -   Finnhub 客戶端未初始化，跳過
+2026-11-25 22:39:40,269 - data_layer.data_fetcher - INFO -   使用 yfinance calendar...
+2026-11-25 22:39:42,121 - data_layer.data_fetcher - INFO - * 敺?yfinance ?脣? META 璆剔蜀?交?: 2027-01-28
+2026-11-25 22:39:42,122 - data_layer.data_fetcher - INFO -   降級路徑 [earnings_calendar]: Finnhub(✗:客戶端未初始化) → yfinance(✓)
+2026-11-25 22:39:42,122 - data_layer.data_fetcher - INFO -   嘗試統計: 2 次嘗試, 1 次失敗
+2026-11-25 22:39:42,123 - calculation_layer.module18_historical_volatility - INFO - Hist...ator initialized with 252 trading days
+2026-11-25 22:39:42,124 - data_layer.data_fetcher - INFO - Using IBKR RTH daily bars as the primary volatility source
+2026-11-25 22:39:42,125 - data_layer.ibkr_client - INFO - 開始獲取 META 歷史數據 (IBKR)... (週期: 200d, 間隔: 1d)
+2026-11-25 22:39:43,681 - data_layer.ibkr_client - INFO - [OK] Fetched 200 IBKR historical bars for META (1 day)
+2026-11-25 22:39:44,260 - calculation_layer.module24_technical_direction - INFO - * Module 24 技術方向分析器已初始化
+2026-11-25 22:39:44,942 - calculation_layer.module18_historical_volatility - INFO - Hist...ator initialized with 252 trading days
+2026-11-25 22:39:44,974 - ib_insync.ib - INFO - Disconnecting from 127.0.0.1:4002, 38.3 kB sent in 443 messages, 701 kB received in 7793 messages, session time 25.5 s.
+2026-11-25 22:39:44,975 - ib_insync.client - INFO - Disconnecting
+2026-11-25 22:39:44,975 - data_layer.ibkr_client - INFO - * IBKR 已斷開連接
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "D:\option_trading_system\scripts\run_cross_ticker_rank_scan.py", line 1222, in main
+    result = run(args)
+  File "D:\option_trading_system\scripts\run_cross_ticker_rank_scan.py", line 1054, in run
+    result = service.run_cross_ticker_rank_scan(
+        fetcher, screening_results=screening, expirations=expirations, **scan_kwargs,
+    )
+  File "D:\option_trading_system\scanner_service.py", line 379, in run_cross_ticker_rank_scan
+    result = screen_and_rank(
+        fetcher, screening_results, requested_expirations,
+    ...<7 lines>...
+        limit=limit,
+    )
+  File "D:\option_trading_system\calculation_layer\cross_ticker_ranker.py", line 1937, in screen_and_rank
+    result = scan_and_rank(
+        fetcher, screening["tickers"], expirations,
+    ...<7 lines>...
+        snapshot_checkpoint_callback=snapshot_checkpoint_callback,
+    )
+  File "D:\option_trading_system\calculation_layer\cross_ticker_ranker.py", line 1916, in scan_and_rank
+    scan_result['forecast_validation'] = build_forecast_validation_records(scan_result)
+                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\option_trading_system\calculation_layer\forecast_outcome_validation.py", line 60, in build_forecast_validation_records
+    quotes = [quote for side in ('calls', 'puts') for quote in (chain.get(side) or [])
+                                                                ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\anaconda3\Lib\site-packages\pandas\core\generic.py", line 1577, in __nonzero__
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: The truth value of a DataFrame is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all().

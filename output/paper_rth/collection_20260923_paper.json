@@ -1,0 +1,882 @@
+{
+  "schema_version": "paper_ranking_collection_v1",
+  "status": "collected",
+  "captured": [
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_long_call_0",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "long_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 260.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_short_call_1",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "short_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 260.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_long_call_2",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "long_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 265.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_short_call_3",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "short_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 265.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_long_call_4",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "long_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 270.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_short_call_5",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "short_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 270.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_long_call_6",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "long_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 275.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_short_call_7",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "short_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 275.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_long_call_8",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "long_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 280.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_short_call_9",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "short_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 280.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_long_call_10",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "long_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 285.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_131511_AAPL_2026-11-20_short_call_11",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T13:15:11+00:00",
+      "expiration": "2026-11-20",
+      "strategy": "short_call",
+      "ranking_score": 3.0,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 0.0
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 285.0,
+        "status": "priced",
+        "expected_value": null,
+        "spread_pct": null,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 68,
+          "model_greeks_rate_pct": 100.0,
+          "model_iv_count": 68,
+          "model_iv_rate_pct": 100.0,
+          "two_sided_quote_count": 0,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 3.64
+        },
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched"
+        ],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "ranking_score": 3.0,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 0.0
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched"
+      ],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": null,
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    }
+  ],
+  "errors": [],
+  "read_only": true,
+  "order_submitted": false,
+  "execution_blocked": true,
+  "collection_reason": "cross_ticker_rank_paper",
+  "screening": {
+    "tickers": [
+      "AAPL",
+      "MSFT"
+    ],
+    "rows": [
+      {
+        "ticker": "AAPL",
+        "screening_source": "finviz",
+        "screening_row": {
+          "ticker": "AAPL",
+          "screening_source": "cli"
+        }
+      },
+      {
+        "ticker": "MSFT",
+        "screening_source": "finviz",
+        "screening_row": {
+          "ticker": "MSFT",
+          "screening_source": "cli"
+        }
+      }
+    ],
+    "source": "finviz",
+    "count": 2,
+    "read_only": true
+  },
+  "ibkr_context": {
+    "host": "127.0.0.1",
+    "port": 4002,
+    "client_id": 1395,
+    "market_data": {
+      "data_type": "Frozen",
+      "code": 2,
+      "is_rth": false,
+      "timestamp": "2026-09-23T13:15:11.267847+00:00"
+    },
+    "underlying_prices": {
+      "AAPL": 342.8,
+      "MSFT": 502.64
+    },
+    "read_only": true
+  }
+}

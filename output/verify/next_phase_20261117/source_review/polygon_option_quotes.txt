@@ -1,0 +1,109 @@
+URL: https://polygon.io/docs/options/get_v3_quotes__optionsticker
+STATUS: 200
+CONTENT_TYPE: text/html; charset=utf-8
+
+Quotes | Options REST API - Massive Massive Massive Changelog ← Docs Home Quickstart Stocks Options Options Overview Contracts Aggregate Bars (OHLC) Snapshots Analytics Unusual Activity Trades & Quotes Trades Last Trade Quotes Admin & FLEX Messages Technical Indicators Market Operations Futures Indices Forex Crypto Economy Alternative Partners Loading... Did you find this page helpful? Yes No Do you still need help with something? Knowledge Base Contact Support Massive Massive Changelog Quotes GET /v3/quotes/{optionsTicker} Copy this page's markdown — spec, plan access, and sample. Paste into any chat. Copy for LLM View as Markdown Open the .md URL in a new tab — share, bookmark, or paste the URL into an AI tool. OpenAPI spec Open the full OpenAPI document in a new tab. Quotes GET /v3/quotes/{optionsTicker} Copy this page's markdown — spec, plan access, and sample. Paste into any chat. Copy for LLM View as Markdown Open the .md URL in a new tab — share, bookmark, or paste the URL into an AI tool. OpenAPI spec Open the full OpenAPI document in a new tab. Retrieve historical quotes for a specified options contract over a defined time range. Each record provides bid and ask prices, sizes, exchange identifiers, and precise timestamps, reflecting the options market conditions at each captured moment. By examining this data, users can analyze price movements, evaluate market interest in specific strikes and expirations, and refine their options trading or research strategies. Use Cases: Historical quote analysis, market interest evaluation, algorithmic backtesting, strategy refinement. Individual Plans Business Plans Options Basic Free Options Starter $29/mo Options Developer $79/mo Options Advanced $199/mo Options Business $1,999/mo Options Business + Expansion Contact sales Plan Access Included in select Options plans Individual Plans Business Plans Options Basic Free Not included Options Starter $29/mo Not included Options Developer $79/mo Not included Options Advanced $199/mo Real-time Options Business $1,999/mo End-of-day Options Business + Expansion Contact sales Real-time Plan Recency End-of-day or real-time Individual Plans Business Plans Options Basic Free Not included Options Starter $29/mo Not included Options Developer $79/mo Not included Options Advanced $199/mo All history Options Business $1,999/mo All history Options Business + Expansion Contact sales All history Plan History Records date back to March 7, 2022 Path Parameters Reset values optionsTicker string required The ticker symbol to get quotes for. Query Parameters timestamp string Query by timestamp. Either a date with the format YYYY-MM-DD or a nanosecond timestamp. Show filter modifiers order enum (string) Select Order results based on the `sort` field. limit integer Limit the number of results returned, default is 1000 and max is 50000. sort enum (string) Select Sort field used for ordering. Response Attributes next_url string optional If present, this value can be used to fetch the next page of data. request_id string optional A request id assigned by the server. results array (object) optional An array of results containing the requested data. Hide child attributes ask_exchange integer optional The ask exchange ID ask_price number optional The ask price. ask_size number optional The ask size. This represents the number of contracts sellers are offering at the given ask price. bid_exchange integer optional The bid exchange ID bid_price number optional The bid price. bid_size number optional The bid size. This represents the number of contracts buyers are bidding for at the given bid price. sequence_number integer The sequence number represents the sequence in which quote events happened.
+These are increasing and unique per ticker symbol, but will not always be
+sequential (e.g., 1, 2, 6, 9, 10, 11). sip_timestamp integer The nanosecond accuracy SIP Unix Timestamp. This is the timestamp of when the SIP received this quote from the exchange which produced it. status string The status of this request's response. Code Examples Shell Python Go JavaScript Kotlin Shell Copied curl -X GET "https://api.massive.com/v3/quotes/O:SPY280121C00750000?order=asc&limit=10&sort=timestamp&apiKey=YOUR_API_KEY" from massive import RESTClient
+
+client = RESTClient("YOUR_API_KEY")
+
+quotes = []
+for t in client.list_quotes(
+	ticker="O:SPY280121C00750000",
+	order="asc",
+	limit=10,
+	sort="timestamp",
+	):
+    quotes.append(t)
+
+print(quotes) package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"github.com/massive-com/client-go/v3/rest"
+	"github.com/massive-com/client-go/v3/rest/gen"
+)
+
+func main() {
+
+	c := rest.NewWithOptions("YOUR_API_KEY",
+		rest.WithTrace(false),
+		rest.WithPagination(true),
+	)
+	ctx := context.Background()
+
+	params := &gen.GetOptionsQuotesParams{
+		Order: rest.Ptr(gen.GetOptionsQuotesParamsOrder("asc")),
+		Limit: rest.Ptr(10),
+		Sort: rest.Ptr(gen.GetOptionsQuotesParamsSort("timestamp")),
+	}
+
+	resp, err := c.GetOptionsQuotesWithResponse(
+		ctx,
+		"O:SPY280121C00750000",
+		params,
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if err := rest.CheckResponse(resp); err != nil {
+		log.Fatal(err)
+	}
+	
+	iter := rest.NewIteratorFromResponse(c, resp)
+	for iter.Next() {
+		item := iter.Item()
+		fmt.Printf("%+v\n", item)
+	}
+	if err := iter.Err(); err != nil {
+		log.Fatal(err)
+	}
+} import { restClient } from '@massive.com/client-js';
+
+const apiKey = "YOUR_API_KEY";
+const rest = restClient(apiKey, 'https://api.massive.com');
+
+async function example_getOptionsQuotes() {
+  try {
+    const response = await rest.getOptionsQuotes(
+      {
+        optionsTicker: "O:SPY280121C00750000",
+        order: "asc",
+        limit: "10",
+        sort: "timestamp"
+      }
+    );
+    console.log('Response:', response);
+  } catch (e) {
+    console.error('An error happened:', e);
+  }
+}
+
+example_getOptionsQuotes(); package org.openapitools.client
+
+import org.openapitools.client.apis.DefaultApi
+import org.openapitools.client.apis.DefaultApi.*
+import org.openapitools.client.infrastructure.*
+import org.openapitools.client.models.*
+
+fun main() {
+    ApiClient.apiKey["apiKey"] = "YOUR_API_KEY"
+
+    val api = DefaultApi()
+    try {
+        val result = api.GetOptionsQuotes(
+            optionsTicker = "O:SPY280121C00750000",
+            order = "asc",
+            limit = "10",
+            sort = "timestamp"
+        )
+        println(result)
+    } catch (e: Exception) {
+        println("Error calling GetOptionsQuotes: ${e.message}")
+        e.printStackTrace()
+    }
+} Query URL GET https://api.massive.com/v3/quotes/{optionsTicker}?apiKey=YOUR_API_KEY Copied Run query unavailable Create account or sign in to Massive Run Query Scroll to see updated query response Response Object Sample Response Query Response Copied { "next_url" : "https://api.massive.com/v3/quotes/O:SPY241220P00720000?cursor=YXA9NzY5Nzg0NzAxJmFzPSZsaW1pdD0xMCZvcmRlcj1kZXNjJnNvcnQ9dGltZXN0YW1wJnRpbWVzdGFtcC5sdGU9MjAyMi0wMi0xN1QxNyUzQTI1JTNBMTMuMDA5MzU2MDMyWg" , "request_id" : "a47d1beb8c11b6ae897ab76cdbbf35a3" , "results" : [ { "ask_exchange" : 323 , "ask_price" : 282 , "ask_size" : 10 , "bid_exchange" : 316 , "bid_price" : 277.5 , "bid_size" : 1 , "sequence_number" : 789539218 , "sip_timestamp" : 1645119125346243600 }, { "ask_exchange" : 301 , "ask_price" : 282 , "ask_size" : 1 , "bid_exchange" : 323 , "bid_price" : 277.5 , "bid_size" : 10 , "sequence_number" : 788994206 , "sip_timestamp" : 1645119118474271000 } ], "status" : "OK" } // Run a query to see a response

@@ -1,0 +1,14 @@
+[
+  {
+    "timestamp": "20260616_232550",
+    "generated_at": "2026-06-16T23:25:50.290621",
+    "file_path": "output/SOXL\\json\\option_flow_SOXL_20260616_232550.json",
+    "source_snapshot_file": "output/SOXL\\json\\option_snapshot_SOXL_20260616_232550.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-17"
+    ]
+  }
+]

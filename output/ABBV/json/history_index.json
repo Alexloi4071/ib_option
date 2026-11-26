@@ -1,0 +1,47 @@
+[
+  {
+    "timestamp": "20260227_141614",
+    "file_path": "output/ABBV\\json\\report_ABBV_20260227_141614.json",
+    "summary": {
+      "price": 224.69,
+      "direction": "Call",
+      "score": 70
+    }
+  },
+  {
+    "timestamp": "20260328_151137",
+    "file_path": "output/ABBV\\json\\report_ABBV_20260328_151137.json",
+    "summary": {
+      "price": 209.4,
+      "direction": "Put",
+      "score": 70
+    }
+  },
+  {
+    "timestamp": "20260329_121742",
+    "file_path": "output/ABBV\\json\\report_ABBV_20260329_121742.json",
+    "summary": {
+      "price": 209.4,
+      "direction": "Put",
+      "score": 70
+    }
+  },
+  {
+    "timestamp": "20260329_140755",
+    "file_path": "output/ABBV\\json\\report_ABBV_20260329_140755.json",
+    "summary": {
+      "price": 209.4,
+      "direction": "Put",
+      "score": 70
+    }
+  },
+  {
+    "timestamp": "20260427_214233",
+    "file_path": "output/ABBV\\json\\report_ABBV_20260427_214233.json",
+    "summary": {
+      "price": 199.59,
+      "direction": "Put",
+      "score": 70
+    }
+  }
+]

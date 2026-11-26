@@ -1,0 +1,110 @@
+[
+  {
+    "timestamp": "20260421_211516",
+    "generated_at": "2026-04-21T21:15:16.568805",
+    "file_path": "output\\QQQ\\json\\option_flow_QQQ_20260421_211516.json",
+    "source_snapshot_file": "output/QQQ\\json\\option_snapshot_QQQ_20260421_211516.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260504_165720",
+    "generated_at": "2026-05-04T16:57:20.190507",
+    "file_path": "output\\QQQ\\json\\option_flow_QQQ_20260504_165720.json",
+    "source_snapshot_file": "output/QQQ\\json\\option_snapshot_QQQ_20260504_165720.json",
+    "comparison_available": true,
+    "directional_bias": "bullish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260504_172445",
+    "generated_at": "2026-05-04T17:24:45.652847",
+    "file_path": "output\\QQQ\\json\\option_flow_QQQ_20260504_172445.json",
+    "source_snapshot_file": "output/QQQ\\json\\option_snapshot_QQQ_20260504_172445.json",
+    "comparison_available": true,
+    "directional_bias": "bearish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260504_173009",
+    "generated_at": "2026-05-04T17:30:09.042143",
+    "file_path": "output\\QQQ\\json\\option_flow_QQQ_20260504_173009.json",
+    "source_snapshot_file": "output/QQQ\\json\\option_snapshot_QQQ_20260504_173009.json",
+    "comparison_available": true,
+    "directional_bias": "bullish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260506_223751",
+    "generated_at": "2026-05-06T22:37:51.118180",
+    "file_path": "output\\QQQ\\json\\option_flow_QQQ_20260506_223751.json",
+    "source_snapshot_file": "output/QQQ\\json\\option_snapshot_QQQ_20260506_223751.json",
+    "comparison_available": true,
+    "directional_bias": "bullish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260507_214821",
+    "generated_at": "2026-05-07T21:48:21.504943",
+    "file_path": "output\\QQQ\\json\\option_flow_QQQ_20260507_214821.json",
+    "source_snapshot_file": "output/QQQ\\json\\option_snapshot_QQQ_20260507_214821.json",
+    "comparison_available": true,
+    "directional_bias": "bearish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260528_122617",
+    "generated_at": "2026-05-28T12:26:17.989734",
+    "file_path": "output\\QQQ\\json\\option_flow_QQQ_20260528_122617.json",
+    "source_snapshot_file": "output/QQQ\\json\\option_snapshot_QQQ_20260528_122617.json",
+    "comparison_available": true,
+    "directional_bias": "bearish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260706_215350",
+    "generated_at": "2026-07-06T21:53:50.469822",
+    "file_path": "output/QQQ\\json\\option_flow_QQQ_20260706_215350.json",
+    "source_snapshot_file": "output/QQQ\\json\\option_snapshot_QQQ_20260706_215350.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-31"
+    ]
+  },
+  {
+    "timestamp": "20260707_002156",
+    "generated_at": "2026-07-07T00:21:56.346624",
+    "file_path": "output/QQQ\\json\\option_flow_QQQ_20260707_002156.json",
+    "source_snapshot_file": "output/QQQ\\json\\option_snapshot_QQQ_20260707_002156.json",
+    "comparison_available": true,
+    "directional_bias": "neutral",
+    "confidence": "low",
+    "expirations": [
+      "2026-07-31"
+    ]
+  }
+]

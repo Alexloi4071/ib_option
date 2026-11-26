@@ -1,0 +1,200 @@
+[
+  {
+    "timestamp": "20260403_002030",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260403_002030.json",
+    "summary": {
+      "price": 42.74,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260403_002737",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260403_002737.json",
+    "summary": {
+      "price": 42.59,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260403_004202",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260403_004202.json",
+    "summary": {
+      "price": 42.67,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260403_225721",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260403_225721.json",
+    "summary": {
+      "price": 43.33,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260403_231657",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260403_231657.json",
+    "summary": {
+      "price": 43.34,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260403_232454",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260403_232454.json",
+    "summary": {
+      "price": 43.34,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260404_012143",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260404_012143.json",
+    "summary": {
+      "price": 43.34,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260404_013852",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260404_013852.json",
+    "summary": {
+      "price": 43.34,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260404_222348",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260404_222348.json",
+    "summary": {
+      "price": 43.33,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260406_181238",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260406_181238.json",
+    "summary": {
+      "price": 43.33,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260406_182016",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260406_182016.json",
+    "summary": {
+      "price": 43.33,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260406_182233",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260406_182233.json",
+    "summary": {
+      "price": 43.33,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260406_182530",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260406_182530.json",
+    "summary": {
+      "price": 43.33,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260406_182804",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260406_182804.json",
+    "summary": {
+      "price": 43.33,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260406_190330",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260406_190330.json",
+    "summary": {
+      "price": 43.33,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260406_190609",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260406_190609.json",
+    "summary": {
+      "price": 43.33,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260406_220323",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260406_220323.json",
+    "summary": {
+      "price": 44.15,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260407_154524",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260407_154524.json",
+    "summary": {
+      "price": 44.1,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260407_183816",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260407_183816.json",
+    "summary": {
+      "price": 44.1,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260407_194305",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260407_194305.json",
+    "summary": {
+      "price": 44.1,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260428_222347",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260428_222347.json",
+    "summary": {
+      "price": 60.98,
+      "direction": "Call",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260616_232824",
+    "file_path": "output/TQQQ\\json\\report_TQQQ_20260616_232824.json",
+    "summary": {
+      "price": 82.1,
+      "direction": "Call",
+      "score": null
+    }
+  }
+]

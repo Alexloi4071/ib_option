@@ -1,0 +1,14 @@
+[
+  {
+    "timestamp": "20260421_212519",
+    "generated_at": "2026-04-21T21:25:19.147984",
+    "file_path": "output\\SVIX\\json\\option_flow_SVIX_20260421_212519.json",
+    "source_snapshot_file": "output/SVIX\\json\\option_snapshot_SVIX_20260421_212519.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-06-18"
+    ]
+  }
+]

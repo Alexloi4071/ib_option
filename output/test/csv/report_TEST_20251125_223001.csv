@@ -1,0 +1,19 @@
+﻿模塊,指標,數值
+module1_support_resistance_multi,stock_price,175.0
+module1_support_resistance_multi,implied_volatility,25.0
+module1_support_resistance_multi,days_to_expiration,30
+module1_support_resistance_multi,results,"{'68%': {'z_score': 1.0, 'price_move': 5.0, 'support': 170.0, 'resistance': 180.0, 'move_percentage': 2.86}, '90%': {'z_score': 1.645, 'price_move': 8.2, 'support': 166.8, 'resistance': 183.2, 'move_percentage': 4.69}}"
+module21_momentum_filter,momentum_score,0.72
+module21_momentum_filter,recommendation,強動量 - 不建議逆勢做空
+module21_momentum_filter,price_momentum,0.78
+module21_momentum_filter,volume_momentum,0.65
+module21_momentum_filter,relative_strength,0.7
+module21_momentum_filter,price_change_1m,12.5
+module21_momentum_filter,price_change_3m,22.3
+module22_optimal_strike,long_call,"{'best_strike': 175.0, 'top_recommendations': [{'composite_score': 85.5, 'delta': 0.52, 'premium': 8.5, 'liquidity_score': 90}]}"
+module23_dynamic_iv_threshold,current_iv,25.0
+module23_dynamic_iv_threshold,high_threshold,35.0
+module23_dynamic_iv_threshold,low_threshold,18.0
+module23_dynamic_iv_threshold,iv_status,normal
+module23_dynamic_iv_threshold,data_quality,sufficient
+module23_dynamic_iv_threshold,trading_suggestion,"{'action': 'Hold', 'reason': 'IV在正常範圍內'}"

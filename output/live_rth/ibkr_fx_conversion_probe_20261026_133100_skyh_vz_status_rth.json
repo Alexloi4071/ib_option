@@ -1,0 +1,576 @@
+{
+  "schema_version": "ibkr_fx_conversion_probe_v1",
+  "captured_at": "2026-10-26T13:33:17+00:00",
+  "read_only": true,
+  "order_submitted": false,
+  "mode": "live",
+  "host": "127.0.0.1",
+  "port": 4001,
+  "client_id": 2554,
+  "connected": true,
+  "status": "available",
+  "market_data": {
+    "data_type": "Live",
+    "code": 1,
+    "is_rth": true,
+    "timestamp": "2026-10-26T13:33:31.589415+00:00"
+  },
+  "base_currency": "HKD",
+  "currencies": [
+    "USD"
+  ],
+  "fx_conversion": {
+    "status": "available",
+    "source": "ibkr_forex_reqMktData_snapshot",
+    "read_only": true,
+    "base_currency": "HKD",
+    "rates": {
+      "HKD": 1.0,
+      "USD": 7.844865
+    },
+    "rate_metadata": {
+      "USD": {
+        "pair": "USDHKD",
+        "bid": 7.84485,
+        "ask": 7.84488,
+        "midpoint": 7.844865,
+        "bid_exchange": "",
+        "ask_exchange": "",
+        "observed_at": "2026-10-26T13:33:31+00:00",
+        "market_data_type": 1,
+        "outside_rth": false,
+        "direction": "direct",
+        "currency_to_base_rate": 7.844865,
+        "provider_as_of_status": "unavailable"
+      }
+    },
+    "requested_currencies": [
+      "HKD",
+      "USD"
+    ],
+    "missing_currencies": [],
+    "warnings": [],
+    "as_of": null,
+    "provider_as_of_status": "unavailable",
+    "observed_at": "2026-10-26T13:33:29+00:00",
+    "market_data_type": 1,
+    "outside_rth": false
+  },
+  "margin_snapshot": {
+    "status": "available",
+    "source": "ibkr_account_summary",
+    "read_only": true,
+    "values": {
+      "AvailableFunds": {
+        "value": 96082.2,
+        "currency": "HKD",
+        "account": "U7825368"
+      },
+      "BuyingPower": {
+        "value": 96082.2,
+        "currency": "HKD",
+        "account": "U7825368"
+      },
+      "ExcessLiquidity": {
+        "value": 96082.2,
+        "currency": "HKD",
+        "account": "U7825368"
+      },
+      "InitMarginReq": {
+        "value": 0.0,
+        "currency": "HKD",
+        "account": "U7825368"
+      },
+      "MaintMarginReq": {
+        "value": 0.0,
+        "currency": "HKD",
+        "account": "U7825368"
+      },
+      "NetLiquidation": {
+        "value": 143915.81,
+        "currency": "HKD",
+        "account": "U7825368"
+      }
+    },
+    "values_by_currency": {
+      "AvailableFunds": {
+        "HKD": {
+          "value": 96082.2,
+          "currency": "HKD",
+          "account": "U7825368"
+        }
+      },
+      "BuyingPower": {
+        "HKD": {
+          "value": 96082.2,
+          "currency": "HKD",
+          "account": "U7825368"
+        }
+      },
+      "ExcessLiquidity": {
+        "HKD": {
+          "value": 96082.2,
+          "currency": "HKD",
+          "account": "U7825368"
+        }
+      },
+      "InitMarginReq": {
+        "HKD": {
+          "value": 0.0,
+          "currency": "HKD",
+          "account": "U7825368"
+        }
+      },
+      "MaintMarginReq": {
+        "HKD": {
+          "value": 0.0,
+          "currency": "HKD",
+          "account": "U7825368"
+        }
+      },
+      "NetLiquidation": {
+        "HKD": {
+          "value": 143915.81,
+          "currency": "HKD",
+          "account": "U7825368"
+        }
+      }
+    },
+    "base_currency": "HKD",
+    "warnings": []
+  },
+  "position_count": 15,
+  "option_position_count": 1,
+  "positions": [
+    {
+      "symbol": "SPY",
+      "security_type": "STK",
+      "quantity": 1.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 756733
+    },
+    {
+      "symbol": "VIPS",
+      "security_type": "STK",
+      "quantity": 10.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 104863799
+    },
+    {
+      "symbol": "TDOC",
+      "security_type": "STK",
+      "quantity": 7.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 198563873
+    },
+    {
+      "symbol": "LKFT",
+      "security_type": "STK",
+      "quantity": 12.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 80374116
+    },
+    {
+      "symbol": "GOOG",
+      "security_type": "STK",
+      "quantity": 1.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 208813720
+    },
+    {
+      "symbol": "METU",
+      "security_type": "STK",
+      "quantity": 30.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 707923160
+    },
+    {
+      "symbol": "TSLL",
+      "security_type": "STK",
+      "quantity": 20.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 578561429
+    },
+    {
+      "symbol": "TQQQ",
+      "security_type": "STK",
+      "quantity": 10.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 72539702
+    },
+    {
+      "symbol": "QQQ",
+      "security_type": "STK",
+      "quantity": 1.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 320227571
+    },
+    {
+      "symbol": "HIMZ",
+      "security_type": "STK",
+      "quantity": 7.1429,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 865203888
+    },
+    {
+      "symbol": "SKUU",
+      "security_type": "STK",
+      "quantity": 100.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 900743021
+    },
+    {
+      "symbol": "SKUU",
+      "security_type": "OPT",
+      "quantity": -1.0,
+      "expiration": "20261120",
+      "strike": 20.0,
+      "option_type": "C",
+      "currency": "USD",
+      "multiplier": 100,
+      "con_id": 925400561
+    },
+    {
+      "symbol": "CBRG",
+      "security_type": "STK",
+      "quantity": 100.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 883665407
+    },
+    {
+      "symbol": "CMG",
+      "security_type": "STK",
+      "quantity": 10.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 37655664
+    },
+    {
+      "symbol": "MTLS",
+      "security_type": "STK",
+      "quantity": 20.0,
+      "expiration": "",
+      "strike": 0.0,
+      "option_type": "",
+      "currency": "USD",
+      "multiplier": 1,
+      "con_id": 158060524
+    }
+  ],
+  "option_positions": [
+    {
+      "symbol": "SKUU",
+      "security_type": "OPT",
+      "quantity": -1.0,
+      "expiration": "20261120",
+      "strike": 20.0,
+      "option_type": "C",
+      "currency": "USD",
+      "multiplier": 100,
+      "con_id": 925400561
+    }
+  ],
+  "portfolio_risk": {
+    "status": "available",
+    "before": {
+      "delta": -30.89531229252514,
+      "gamma": -6.437704219188323,
+      "vega": -1.448300352008347,
+      "theta": 3.8576853242212272
+    },
+    "after": {
+      "delta": -30.89531229252514,
+      "gamma": -6.437704219188323,
+      "vega": -1.448300352008347,
+      "theta": 3.8576853242212272
+    },
+    "change": {
+      "delta": 0.0,
+      "gamma": 0.0,
+      "vega": 0.0,
+      "theta": 0.0
+    },
+    "assignment_capital_required": 0.0,
+    "assignment_capital_currency": null,
+    "assignment_capital_base": null,
+    "assignment_capital_base_currency": "USD",
+    "estimated_margin_requirement": 0.0,
+    "largest_position_concentration": 0.25139927529416267,
+    "concentration_by_currency": {
+      "USD": 0.25139927529416267
+    },
+    "notional_by_currency": {
+      "USD": 6272.89
+    },
+    "notional_by_currency_base": {
+      "USD": 6272.89
+    },
+    "before_total_notional": 6272.89,
+    "after_total_notional": 6272.89,
+    "candidate_notional": 0.0,
+    "option_position_count": 1,
+    "greek_status": "available",
+    "position_greek_status": "available",
+    "greek_coverage_status": "complete",
+    "partial_option_greek_position_count": 0,
+    "delayed_or_frozen_option_position_count": 0,
+    "zero_quantity_option_position_count": 0,
+    "greek_coverage": {
+      "delta": {
+        "available_count": 1,
+        "total_option_positions": 1,
+        "coverage_pct": 100.0
+      },
+      "gamma": {
+        "available_count": 1,
+        "total_option_positions": 1,
+        "coverage_pct": 100.0
+      },
+      "vega": {
+        "available_count": 1,
+        "total_option_positions": 1,
+        "coverage_pct": 100.0
+      },
+      "theta": {
+        "available_count": 1,
+        "total_option_positions": 1,
+        "coverage_pct": 100.0
+      }
+    },
+    "greek_source_counts": {
+      "ibkr_snapshot": 1
+    },
+    "greek_exposure_by_currency": {
+      "USD": {
+        "before": {
+          "delta": -30.89531229252514,
+          "gamma": -6.437704219188323,
+          "vega": -1.448300352008347,
+          "theta": 3.8576853242212272
+        },
+        "after": {
+          "delta": -30.89531229252514,
+          "gamma": -6.437704219188323,
+          "vega": -1.448300352008347,
+          "theta": 3.8576853242212272
+        },
+        "change": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        }
+      }
+    },
+    "risk_scope": "us_equity_options_usd",
+    "scope_currency": "USD",
+    "out_of_scope_position_count": 0,
+    "out_of_scope_currencies": [],
+    "currency_conversion_available": true,
+    "greek_currency": "USD",
+    "base_currency": "USD",
+    "fx_conversion": {
+      "status": "not_required",
+      "base_currency": "USD",
+      "rates": {
+        "USD": 1.0
+      },
+      "requested_currencies": [
+        "USD"
+      ],
+      "missing_currencies": [],
+      "source": "system_us_options_scope",
+      "as_of": null,
+      "provider_as_of_status": "not_required",
+      "warnings": [],
+      "explicit": false,
+      "ignored_input": true
+    },
+    "greek_exposure_base": {
+      "before": {
+        "delta": -30.89531229252514,
+        "gamma": -6.437704219188323,
+        "vega": -1.448300352008347,
+        "theta": 3.8576853242212272
+      },
+      "after": {
+        "delta": -30.89531229252514,
+        "gamma": -6.437704219188323,
+        "vega": -1.448300352008347,
+        "theta": 3.8576853242212272
+      },
+      "change": {
+        "delta": 0.0,
+        "gamma": 0.0,
+        "vega": 0.0,
+        "theta": 0.0
+      }
+    },
+    "risk_warnings": [
+      "fx_conversion_ignored_us_options_scope"
+    ],
+    "risk_breaches": [],
+    "risk_status": "within_limits",
+    "position_count": 15,
+    "read_only": true,
+    "manual_review_required": true,
+    "ibkr_margin_snapshot": {
+      "status": "available",
+      "source": "ibkr_account_summary",
+      "read_only": true,
+      "values": {
+        "AvailableFunds": {
+          "value": 96082.2,
+          "currency": "HKD",
+          "account": "U7825368"
+        },
+        "BuyingPower": {
+          "value": 96082.2,
+          "currency": "HKD",
+          "account": "U7825368"
+        },
+        "ExcessLiquidity": {
+          "value": 96082.2,
+          "currency": "HKD",
+          "account": "U7825368"
+        },
+        "InitMarginReq": {
+          "value": 0.0,
+          "currency": "HKD",
+          "account": "U7825368"
+        },
+        "MaintMarginReq": {
+          "value": 0.0,
+          "currency": "HKD",
+          "account": "U7825368"
+        },
+        "NetLiquidation": {
+          "value": 143915.81,
+          "currency": "HKD",
+          "account": "U7825368"
+        }
+      },
+      "values_by_currency": {
+        "AvailableFunds": {
+          "HKD": {
+            "value": 96082.2,
+            "currency": "HKD",
+            "account": "U7825368"
+          }
+        },
+        "BuyingPower": {
+          "HKD": {
+            "value": 96082.2,
+            "currency": "HKD",
+            "account": "U7825368"
+          }
+        },
+        "ExcessLiquidity": {
+          "HKD": {
+            "value": 96082.2,
+            "currency": "HKD",
+            "account": "U7825368"
+          }
+        },
+        "InitMarginReq": {
+          "HKD": {
+            "value": 0.0,
+            "currency": "HKD",
+            "account": "U7825368"
+          }
+        },
+        "MaintMarginReq": {
+          "HKD": {
+            "value": 0.0,
+            "currency": "HKD",
+            "account": "U7825368"
+          }
+        },
+        "NetLiquidation": {
+          "HKD": {
+            "value": 143915.81,
+            "currency": "HKD",
+            "account": "U7825368"
+          }
+        }
+      },
+      "base_currency": "HKD",
+      "warnings": []
+    },
+    "broker_margin_context": {
+      "status": "available",
+      "available_funds": 96082.2,
+      "excess_liquidity": 96082.2,
+      "buying_power": 96082.2,
+      "initial_margin_requirement": 0.0,
+      "source": "ibkr_account_summary",
+      "base_currency": "HKD",
+      "read_only": true
+    },
+    "broker_margin_delta": {
+      "status": "unavailable",
+      "source": "ibkr_what_if_order",
+      "read_only": true,
+      "order_submitted": false,
+      "warnings": [
+        "broker_margin_delta_not_requested"
+      ]
+    },
+    "margin_headroom_currency": "HKD",
+    "margin_headroom_before_estimate": 96082.2,
+    "margin_headroom_after_estimate": 96082.2,
+    "margin_headroom_status": "within_limits"
+  },
+  "warnings": []
+}

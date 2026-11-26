@@ -1,0 +1,16 @@
+{
+  "status": "pending_review",
+  "reviewer": null,
+  "reviewed_at": "2026-10-14T15:52:40+00:00",
+  "original_recommendation": {},
+  "approved_terms": {},
+  "decision_history": [
+    {
+      "status": "pending_review",
+      "reviewer": null,
+      "reviewed_at": "2026-10-14T15:52:40+00:00",
+      "approved_terms": {}
+    }
+  ],
+  "audit_version": "manual_review_v2"
+}

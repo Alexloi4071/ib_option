@@ -1,0 +1,273 @@
+{
+  "schema_version": "option_model_benchmark_v1",
+  "status": "pass",
+  "calibrated_probability_claim": false,
+  "checks": [
+    {
+      "name": "european_call_no_dividend",
+      "status": "pass",
+      "actual": 8.639265692360432,
+      "expected": 8.639265692360432,
+      "tolerance": 1e-10,
+      "detail": null
+    },
+    {
+      "name": "european_call_no_dividend_delta",
+      "status": "pass",
+      "actual": 0.5209713572836323,
+      "expected": 0.5209713572836323,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_call_no_dividend_gamma",
+      "status": "pass",
+      "actual": 0.017037860843820567,
+      "expected": 0.017037860843820567,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_call_no_dividend_theta",
+      "status": "pass",
+      "actual": -0.03240438265552667,
+      "expected": -0.03240438265552667,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_call_no_dividend_vega",
+      "status": "pass",
+      "actual": 0.3450166820873664,
+      "expected": 0.3450166820873664,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_call_no_dividend_rho",
+      "status": "pass",
+      "actual": 0.32593402527002097,
+      "expected": 0.32593402527002097,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_no_dividend",
+      "status": "pass",
+      "actual": 10.154649353122444,
+      "expected": 10.154649353122444,
+      "tolerance": 1e-10,
+      "detail": null
+    },
+    {
+      "name": "european_put_no_dividend_delta",
+      "status": "pass",
+      "actual": -0.4790286427163677,
+      "expected": -0.4790286427163677,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_no_dividend_gamma",
+      "status": "pass",
+      "actual": 0.017037860843820567,
+      "expected": 0.017037860843820567,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_no_dividend_theta",
+      "status": "pass",
+      "actual": -0.014276635573247747,
+      "expected": -0.014276635573247747,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_no_dividend_vega",
+      "status": "pass",
+      "actual": 0.3450166820873664,
+      "expected": 0.3450166820873664,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_no_dividend_rho",
+      "status": "pass",
+      "actual": -0.4354313521856941,
+      "expected": -0.4354313521856941,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_call_continuous_dividend",
+      "status": "pass",
+      "actual": 7.701148463539667,
+      "expected": 7.701148463539674,
+      "tolerance": 1e-10,
+      "detail": null
+    },
+    {
+      "name": "european_call_continuous_dividend_delta",
+      "status": "pass",
+      "actual": 0.47990903999396756,
+      "expected": 0.47990903999396745,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_call_continuous_dividend_gamma",
+      "status": "pass",
+      "actual": 0.01673814336755854,
+      "expected": 0.016738143367558536,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_call_continuous_dividend_theta",
+      "status": "pass",
+      "actual": -0.026644125621443398,
+      "expected": -0.026644125621443398,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_call_continuous_dividend_vega",
+      "status": "pass",
+      "actual": 0.3389474031930604,
+      "expected": 0.3389474031930603,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_call_continuous_dividend_rho",
+      "status": "pass",
+      "actual": 0.3021731665189281,
+      "expected": 0.30217316651892806,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_continuous_dividend",
+      "status": "pass",
+      "actual": 11.07406334952396,
+      "expected": 11.074063349523954,
+      "tolerance": 1e-10,
+      "detail": null
+    },
+    {
+      "name": "european_put_continuous_dividend_delta",
+      "status": "pass",
+      "actual": -0.5015156477538096,
+      "expected": -0.5015156477538096,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_continuous_dividend_gamma",
+      "status": "pass",
+      "actual": 0.01673814336755854,
+      "expected": 0.016738143367558536,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_continuous_dividend_theta",
+      "status": "pass",
+      "actual": -0.018252734568408292,
+      "expected": -0.01825273456840829,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_continuous_dividend_vega",
+      "status": "pass",
+      "actual": 0.3389474031930604,
+      "expected": 0.3389474031930603,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "european_put_continuous_dividend_rho",
+      "status": "pass",
+      "actual": -0.45919221093678686,
+      "expected": -0.459192210936787,
+      "tolerance": 1e-10,
+      "detail": "European formula; theta is USD/trading day and vega/rho are USD per percentage point"
+    },
+    {
+      "name": "put_call_parity_reference",
+      "status": "pass",
+      "actual": -3.3729148859842795,
+      "expected": -3.3729148859842866,
+      "tolerance": 1e-12,
+      "detail": null
+    },
+    {
+      "name": "european_iv_round_trip",
+      "status": "pass",
+      "actual": 0.31,
+      "expected": 0.31,
+      "tolerance": 0.0002,
+      "detail": "converged=True"
+    },
+    {
+      "name": "european_iv_converged",
+      "status": "pass",
+      "actual": true,
+      "expected": true,
+      "tolerance": null,
+      "detail": null
+    },
+    {
+      "name": "american_call_no_dividend_crr_convergence",
+      "status": "pass",
+      "actual": 8.642820825259546,
+      "expected": 8.639265692360432,
+      "tolerance": 0.05,
+      "detail": null
+    },
+    {
+      "name": "american_put_early_exercise_nonnegative",
+      "status": "pass",
+      "actual": 20.364057006096896,
+      "expected": 19.29210927106763,
+      "tolerance": 0.0,
+      "detail": "American value must not be below its European lower bound"
+    },
+    {
+      "name": "standard_contract_multiplier",
+      "status": "pass",
+      "actual": 100.0,
+      "expected": 100.0,
+      "tolerance": 0.0,
+      "detail": "status=valid"
+    },
+    {
+      "name": "premium_to_contract_cost",
+      "status": "pass",
+      "actual": 235.0,
+      "expected": 235.0,
+      "tolerance": 1e-12,
+      "detail": null
+    },
+    {
+      "name": "same_day_expiry_positive_before_close",
+      "status": "pass",
+      "actual": 5.7077625570776254e-05,
+      "expected": 5.7077625570776254e-05,
+      "tolerance": 1e-12,
+      "detail": null
+    },
+    {
+      "name": "same_day_expiry_zero_after_close",
+      "status": "pass",
+      "actual": 0.0,
+      "expected": 0.0,
+      "tolerance": 1e-12,
+      "detail": null
+    }
+  ],
+  "passed_count": 33,
+  "failed_count": 0
+}

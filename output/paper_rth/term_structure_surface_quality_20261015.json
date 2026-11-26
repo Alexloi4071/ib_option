@@ -1,0 +1,133 @@
+{
+  "schema_version": "paper_term_structure_surface_quality_v1",
+  "source_artifact": "output\\cross_ticker_rankings\\paper_20261015_rth_followup_identity.json",
+  "valuation_date": "2026-10-15",
+  "read_only": true,
+  "order_submitted": false,
+  "market_data": {
+    "data_type": "Live",
+    "code": 1,
+    "is_rth": true,
+    "timestamp": "2026-10-15T15:08:17.346543+00:00"
+  },
+  "tickers": {
+    "AAPL": {
+      "spot": 344.98,
+      "raw_valid_iv_observation_count": 140,
+      "surface_fit": {
+        "status": "available",
+        "fit_mode": "surface",
+        "data_points": 70,
+        "unique_dtes": 2,
+        "unique_moneyness_points": 35,
+        "min_dte": 36.0,
+        "max_dte": 64.0,
+        "atm_surface_iv_status": "interpolated",
+        "atm_surface_iv_warnings": [],
+        "atm_surface_iv_dte": 36.0,
+        "atm_surface_iv": 0.25575226966857906,
+        "atm_surface_iv_percent": 25.58
+      },
+      "fit_succeeded": true,
+      "expiries": {
+        "2026-11-20": {
+          "dte_days": 36,
+          "iv_observation_count": 70,
+          "atm_band_observation_count": 14,
+          "atm_iv_median_decimal": 0.25572757720947265,
+          "atm_iv_median_percent": 25.5728,
+          "ibkr_iv_source_count": 62,
+          "ibkr_greeks_source_count": 62,
+          "complete_quality_count": 62,
+          "surface_atm_query": {
+            "iv": 0.255752269668579,
+            "status": "smile_only",
+            "warnings": []
+          }
+        },
+        "2026-12-18": {
+          "dte_days": 64,
+          "iv_observation_count": 70,
+          "atm_band_observation_count": 14,
+          "atm_iv_median_decimal": 0.24367979049682617,
+          "atm_iv_median_percent": 24.368,
+          "ibkr_iv_source_count": 59,
+          "ibkr_greeks_source_count": 59,
+          "complete_quality_count": 59,
+          "surface_atm_query": {
+            "iv": 0.2436990885162353,
+            "status": "smile_only",
+            "warnings": []
+          }
+        }
+      },
+      "term_structure_status": "available",
+      "warnings": [
+        "quote_conditions_unavailable_from_reqMktData",
+        "open_interest_asof_unavailable",
+        "forecast_volatility_unavailable_for_ranking"
+      ],
+      "forecast_volatility_source": null,
+      "ranking_volatility_input_source": "iv_fallback"
+    },
+    "MSFT": {
+      "spot": 538.02,
+      "raw_valid_iv_observation_count": 216,
+      "surface_fit": {
+        "status": "available",
+        "fit_mode": "surface",
+        "data_points": 108,
+        "unique_dtes": 2,
+        "unique_moneyness_points": 54,
+        "min_dte": 36.0,
+        "max_dte": 64.0,
+        "atm_surface_iv_status": "interpolated",
+        "atm_surface_iv_warnings": [],
+        "atm_surface_iv_dte": 36.0,
+        "atm_surface_iv": 0.30606012603759764,
+        "atm_surface_iv_percent": 30.61
+      },
+      "fit_succeeded": true,
+      "expiries": {
+        "2026-11-20": {
+          "dte_days": 36,
+          "iv_observation_count": 108,
+          "atm_band_observation_count": 20,
+          "atm_iv_median_decimal": 0.30623382568359375,
+          "atm_iv_median_percent": 30.6234,
+          "ibkr_iv_source_count": 108,
+          "ibkr_greeks_source_count": 108,
+          "complete_quality_count": 108,
+          "surface_atm_query": {
+            "iv": 0.3060601260375977,
+            "status": "smile_only",
+            "warnings": []
+          }
+        },
+        "2026-12-18": {
+          "dte_days": 64,
+          "iv_observation_count": 108,
+          "atm_band_observation_count": 20,
+          "atm_iv_median_decimal": 0.2860304069519043,
+          "atm_iv_median_percent": 28.603,
+          "ibkr_iv_source_count": 107,
+          "ibkr_greeks_source_count": 107,
+          "complete_quality_count": 85,
+          "surface_atm_query": {
+            "iv": 0.2858865888977051,
+            "status": "smile_only",
+            "warnings": []
+          }
+        }
+      },
+      "term_structure_status": "available",
+      "warnings": [
+        "quote_conditions_unavailable_from_reqMktData",
+        "open_interest_asof_unavailable",
+        "forecast_volatility_unavailable_for_ranking"
+      ],
+      "forecast_volatility_source": null,
+      "ranking_volatility_input_source": "iv_fallback"
+    }
+  }
+}

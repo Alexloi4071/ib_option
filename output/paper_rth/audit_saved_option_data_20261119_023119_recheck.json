@@ -1,0 +1,139 @@
+{
+  "schema_version": "saved_option_lineage_audit_v1",
+  "audited_at": "2026-11-18T18:58:05+00:00",
+  "status": "numeric_lineage_pass_with_limitations",
+  "counts": {
+    "chains": 1,
+    "contracts": 86,
+    "iv_pairs_checked": 86,
+    "volume_zero": 15,
+    "open_interest_positive": 75,
+    "two_sided_non_crossed": 86,
+    "per_contract_stock_quote_context": 86,
+    "model_computation_timestamp_unavailable": 85,
+    "provider_quote_timestamp_unavailable": 86,
+    "volume_positive": 71,
+    "open_interest_zero": 11
+  },
+  "error_counts": {},
+  "limitation_counts": {
+    "theta_day_basis_unverified": 85,
+    "oi_asof_unavailable": 86,
+    "quote_condition_unavailable": 86,
+    "share_deliverable_unverified": 86
+  },
+  "examples": {
+    "theta_day_basis_unverified": [
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972335,
+        "strike": 80.0,
+        "right": "C"
+      },
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972364,
+        "strike": 85.0,
+        "right": "C"
+      },
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972410,
+        "strike": 90.0,
+        "right": "C"
+      }
+    ],
+    "oi_asof_unavailable": [
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972335,
+        "strike": 80.0,
+        "right": "C"
+      },
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972364,
+        "strike": 85.0,
+        "right": "C"
+      },
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972410,
+        "strike": 90.0,
+        "right": "C"
+      }
+    ],
+    "quote_condition_unavailable": [
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972335,
+        "strike": 80.0,
+        "right": "C"
+      },
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972364,
+        "strike": 85.0,
+        "right": "C"
+      },
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972410,
+        "strike": 90.0,
+        "right": "C"
+      }
+    ],
+    "share_deliverable_unverified": [
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972335,
+        "strike": 80.0,
+        "right": "C"
+      },
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972364,
+        "strike": 85.0,
+        "right": "C"
+      },
+      {
+        "chain": "NVDA:2026-12-31",
+        "con_id": 944972410,
+        "strike": 90.0,
+        "right": "C"
+      }
+    ]
+  },
+  "fetch_counts": {
+    "NVDA:2026-12-31": 1
+  },
+  "chain_observation_ranges": {
+    "NVDA:2026-12-31": {
+      "first": "2026-11-18T18:31:27+00:00",
+      "last": "2026-11-18T18:31:33+00:00"
+    }
+  },
+  "option_model_vs_stock_price_difference_pct": {
+    "min": -0.09916734859834554,
+    "max": -0.0630712653252686,
+    "count": 85,
+    "interpretation": "different_observations_not_verified_provider_price_error"
+  },
+  "stock_option_observation_gap_seconds": {
+    "min": 0.0,
+    "max": 1.0
+  },
+  "iv_alias_precision": {
+    "relative_tolerance": 2e-07,
+    "absolute_tolerance_percent_points": 1e-07,
+    "max_observed_abs_difference_percent_points": 4.5299530029296875e-06,
+    "basis": "independent_float32_alias_storage"
+  },
+  "scope": "internal_contract_identity_explicit_units_and_saved_fetch_counts",
+  "provider_price_truth_verified": false,
+  "execution_quality_accepted": false,
+  "empirical_probability_accepted": false,
+  "external_network_requests": 0,
+  "source_file": "D:\\option_trading_system\\output\\cross_ticker_rankings\\paper_20261119_023119_rth_evidence.json",
+  "source_sha256": "9d542a0d046e7c958ca8f3cbc836be00e7cc4cc19da043a1e2049844a4a6c56c"
+}

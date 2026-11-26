@@ -1,0 +1,791 @@
+{
+  "read_only": true,
+  "order_submission": "disabled",
+  "captured_at": "2026-09-23T17:03:47.936780+00:00",
+  "gateway": {
+    "host": "127.0.0.1",
+    "port": 4002,
+    "mode": "paper"
+  },
+  "candidates": [
+    {
+      "candidate": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 250.0,
+        "right": "C",
+        "strategy": "long_call",
+        "quantity": 1,
+        "bid": 87.75,
+        "ask": 89.85,
+        "greeks": {
+          "delta": 0.9802782230369493,
+          "gamma": 0.0009213891161607094,
+          "vega": 0.06871083889465979,
+          "theta": -0.051715774565366246
+        },
+        "data_source": "ibkr_snapshot"
+      },
+      "what_if": {
+        "status": "available",
+        "source": "ibkr_what_if_order",
+        "read_only": true,
+        "order_submitted": false,
+        "values": {
+          "init_margin_change": -44763.679999999935,
+          "maint_margin_change": 0.0,
+          "equity_with_loan_change": -69845.18000000063,
+          "commission": 1.7976931348623157e+308,
+          "max_commission": 1.5473,
+          "min_commission": 0.5553
+        },
+        "warnings": [],
+        "contract": {
+          "ticker": "AAPL",
+          "expiration": "2026-11-20",
+          "strike": 250.0,
+          "right": "C",
+          "action": "BUY",
+          "quantity": 1,
+          "order_type": "market",
+          "limit_price": null
+        }
+      },
+      "portfolio_risk": {
+        "status": "available",
+        "before": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "after": {
+          "delta": 0.9802782230369493,
+          "gamma": 0.0009213891161607094,
+          "vega": 0.06871083889465979,
+          "theta": -0.051715774565366246
+        },
+        "change": {
+          "delta": 0.9802782230369493,
+          "gamma": 0.0009213891161607094,
+          "vega": 0.06871083889465979,
+          "theta": -0.051715774565366246
+        },
+        "assignment_capital_required": 0.0,
+        "estimated_margin_requirement": 0.0,
+        "largest_position_concentration": 0.8695203027700474,
+        "before_total_notional": 2911030.36,
+        "after_total_notional": 2911030.36,
+        "candidate_notional": 0.0,
+        "option_position_count": 0,
+        "greek_coverage": {
+          "delta": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "gamma": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "vega": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "theta": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          }
+        },
+        "risk_warnings": [],
+        "risk_breaches": [
+          "concentration_limit"
+        ],
+        "risk_status": "blocked",
+        "position_count": 4,
+        "read_only": true,
+        "manual_review_required": true,
+        "ibkr_margin_snapshot": {
+          "status": "available",
+          "source": "ibkr_account_summary",
+          "read_only": true,
+          "values": {
+            "AvailableFunds": {
+              "value": 7372840.89,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "BuyingPower": {
+              "value": 29491363.57,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "ExcessLiquidity": {
+              "value": 7526667.52,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "InitMarginReq": {
+              "value": 1063648.75,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "MaintMarginReq": {
+              "value": 909822.13,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "NetLiquidation": {
+              "value": 8453620.98,
+              "currency": "HKD",
+              "account": "DU3359499"
+            }
+          },
+          "warnings": []
+        },
+        "broker_margin_context": {
+          "status": "available",
+          "available_funds": 7372840.89,
+          "excess_liquidity": 7526667.52,
+          "buying_power": 29491363.57,
+          "initial_margin_requirement": 1063648.75,
+          "source": "ibkr_account_summary",
+          "read_only": true
+        },
+        "broker_margin_delta": {
+          "status": "available",
+          "source": "ibkr_what_if_order",
+          "read_only": true,
+          "order_submitted": false,
+          "values": {
+            "init_margin_change": -44763.679999999935,
+            "maint_margin_change": 0.0,
+            "equity_with_loan_change": -69845.18000000063,
+            "commission": 1.7976931348623157e+308,
+            "max_commission": 1.5473,
+            "min_commission": 0.5553
+          },
+          "warnings": [],
+          "contract": {
+            "ticker": "AAPL",
+            "expiration": "2026-11-20",
+            "strike": 250.0,
+            "right": "C",
+            "action": "BUY",
+            "quantity": 1,
+            "order_type": "market",
+            "limit_price": null
+          }
+        },
+        "margin_headroom_before_estimate": 7526667.52,
+        "margin_headroom_after_estimate": 7526667.52,
+        "margin_headroom_status": "within_limits",
+        "broker_margin_delta_status": "available",
+        "broker_initial_margin_change": -44763.679999999935,
+        "margin_headroom_after_broker_delta": 7571431.199999999
+      }
+    },
+    {
+      "candidate": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 250.0,
+        "right": "C",
+        "strategy": "short_call",
+        "quantity": 1,
+        "bid": 87.75,
+        "ask": 89.85,
+        "greeks": {
+          "delta": 0.9802782230369493,
+          "gamma": 0.0009213891161607094,
+          "vega": 0.06871083889465979,
+          "theta": -0.051715774565366246
+        },
+        "data_source": "ibkr_snapshot"
+      },
+      "what_if": {
+        "status": "available",
+        "source": "ibkr_what_if_order",
+        "read_only": true,
+        "order_submitted": false,
+        "values": {
+          "init_margin_change": 122204.54000000004,
+          "maint_margin_change": 122718.93999999994,
+          "equity_with_loan_change": 69819.43999999948,
+          "commission": 1.7976931348623157e+308,
+          "max_commission": 1.7976931348623157e+308,
+          "min_commission": 1.7976931348623157e+308
+        },
+        "warnings": [
+          "ibkr_error_201"
+        ],
+        "error_code": 201,
+        "error": "Order rejected - reason:You are not able to submit this order because you do not have trading permissions for this options strategy.",
+        "contract": {
+          "ticker": "AAPL",
+          "expiration": "2026-11-20",
+          "strike": 250.0,
+          "right": "C",
+          "action": "SELL",
+          "quantity": 1,
+          "order_type": "market",
+          "limit_price": null
+        }
+      },
+      "portfolio_risk": {
+        "status": "available",
+        "before": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "after": {
+          "delta": 0.9802782230369493,
+          "gamma": 0.0009213891161607094,
+          "vega": 0.06871083889465979,
+          "theta": -0.051715774565366246
+        },
+        "change": {
+          "delta": 0.9802782230369493,
+          "gamma": 0.0009213891161607094,
+          "vega": 0.06871083889465979,
+          "theta": -0.051715774565366246
+        },
+        "assignment_capital_required": 25000.0,
+        "estimated_margin_requirement": 5000.0,
+        "largest_position_concentration": 0.8695203027700474,
+        "before_total_notional": 2911030.36,
+        "after_total_notional": 2911030.36,
+        "candidate_notional": 0.0,
+        "option_position_count": 0,
+        "greek_coverage": {
+          "delta": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "gamma": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "vega": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "theta": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          }
+        },
+        "risk_warnings": [],
+        "risk_breaches": [
+          "concentration_limit"
+        ],
+        "risk_status": "blocked",
+        "position_count": 4,
+        "read_only": true,
+        "manual_review_required": true,
+        "ibkr_margin_snapshot": {
+          "status": "available",
+          "source": "ibkr_account_summary",
+          "read_only": true,
+          "values": {
+            "AvailableFunds": {
+              "value": 7372840.89,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "BuyingPower": {
+              "value": 29491363.57,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "ExcessLiquidity": {
+              "value": 7526667.52,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "InitMarginReq": {
+              "value": 1063648.75,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "MaintMarginReq": {
+              "value": 909822.13,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "NetLiquidation": {
+              "value": 8453620.98,
+              "currency": "HKD",
+              "account": "DU3359499"
+            }
+          },
+          "warnings": []
+        },
+        "broker_margin_context": {
+          "status": "available",
+          "available_funds": 7372840.89,
+          "excess_liquidity": 7526667.52,
+          "buying_power": 29491363.57,
+          "initial_margin_requirement": 1063648.75,
+          "source": "ibkr_account_summary",
+          "read_only": true
+        },
+        "broker_margin_delta": {
+          "status": "available",
+          "source": "ibkr_what_if_order",
+          "read_only": true,
+          "order_submitted": false,
+          "values": {
+            "init_margin_change": 122204.54000000004,
+            "maint_margin_change": 122718.93999999994,
+            "equity_with_loan_change": 69819.43999999948,
+            "commission": 1.7976931348623157e+308,
+            "max_commission": 1.7976931348623157e+308,
+            "min_commission": 1.7976931348623157e+308
+          },
+          "warnings": [
+            "ibkr_error_201"
+          ],
+          "error_code": 201,
+          "error": "Order rejected - reason:You are not able to submit this order because you do not have trading permissions for this options strategy.",
+          "contract": {
+            "ticker": "AAPL",
+            "expiration": "2026-11-20",
+            "strike": 250.0,
+            "right": "C",
+            "action": "SELL",
+            "quantity": 1,
+            "order_type": "market",
+            "limit_price": null
+          }
+        },
+        "margin_headroom_before_estimate": 7526667.52,
+        "margin_headroom_after_estimate": 7521667.52,
+        "margin_headroom_status": "within_limits",
+        "broker_margin_delta_status": "available",
+        "broker_initial_margin_change": 122204.54000000004,
+        "margin_headroom_after_broker_delta": 7404462.9799999995
+      }
+    },
+    {
+      "candidate": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 250.0,
+        "right": "P",
+        "strategy": "long_put",
+        "quantity": 1,
+        "bid": 0.4,
+        "ask": 0.42,
+        "greeks": {
+          "delta": -0.019863950495817045,
+          "gamma": 0.0009282628275063682,
+          "vega": 0.0688037534371943,
+          "theta": -0.022085258769138527
+        },
+        "data_source": "ibkr_snapshot"
+      },
+      "what_if": {
+        "status": "available",
+        "source": "ibkr_what_if_order",
+        "read_only": true,
+        "order_submitted": false,
+        "values": {
+          "init_margin_change": -316.44999999995343,
+          "maint_margin_change": 0.0,
+          "equity_with_loan_change": -816.089999999851,
+          "commission": 1.7976931348623157e+308,
+          "max_commission": 1.5473,
+          "min_commission": 0.5553
+        },
+        "warnings": [],
+        "contract": {
+          "ticker": "AAPL",
+          "expiration": "2026-11-20",
+          "strike": 250.0,
+          "right": "P",
+          "action": "BUY",
+          "quantity": 1,
+          "order_type": "market",
+          "limit_price": null
+        }
+      },
+      "portfolio_risk": {
+        "status": "available",
+        "before": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "after": {
+          "delta": -0.019863950495817045,
+          "gamma": 0.0009282628275063682,
+          "vega": 0.0688037534371943,
+          "theta": -0.022085258769138527
+        },
+        "change": {
+          "delta": -0.019863950495817045,
+          "gamma": 0.0009282628275063682,
+          "vega": 0.0688037534371943,
+          "theta": -0.022085258769138527
+        },
+        "assignment_capital_required": 0.0,
+        "estimated_margin_requirement": 0.0,
+        "largest_position_concentration": 0.8695203027700474,
+        "before_total_notional": 2911030.36,
+        "after_total_notional": 2911030.36,
+        "candidate_notional": 0.0,
+        "option_position_count": 0,
+        "greek_coverage": {
+          "delta": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "gamma": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "vega": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "theta": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          }
+        },
+        "risk_warnings": [],
+        "risk_breaches": [
+          "concentration_limit"
+        ],
+        "risk_status": "blocked",
+        "position_count": 4,
+        "read_only": true,
+        "manual_review_required": true,
+        "ibkr_margin_snapshot": {
+          "status": "available",
+          "source": "ibkr_account_summary",
+          "read_only": true,
+          "values": {
+            "AvailableFunds": {
+              "value": 7372840.89,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "BuyingPower": {
+              "value": 29491363.57,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "ExcessLiquidity": {
+              "value": 7526667.52,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "InitMarginReq": {
+              "value": 1063648.75,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "MaintMarginReq": {
+              "value": 909822.13,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "NetLiquidation": {
+              "value": 8453620.98,
+              "currency": "HKD",
+              "account": "DU3359499"
+            }
+          },
+          "warnings": []
+        },
+        "broker_margin_context": {
+          "status": "available",
+          "available_funds": 7372840.89,
+          "excess_liquidity": 7526667.52,
+          "buying_power": 29491363.57,
+          "initial_margin_requirement": 1063648.75,
+          "source": "ibkr_account_summary",
+          "read_only": true
+        },
+        "broker_margin_delta": {
+          "status": "available",
+          "source": "ibkr_what_if_order",
+          "read_only": true,
+          "order_submitted": false,
+          "values": {
+            "init_margin_change": -316.44999999995343,
+            "maint_margin_change": 0.0,
+            "equity_with_loan_change": -816.089999999851,
+            "commission": 1.7976931348623157e+308,
+            "max_commission": 1.5473,
+            "min_commission": 0.5553
+          },
+          "warnings": [],
+          "contract": {
+            "ticker": "AAPL",
+            "expiration": "2026-11-20",
+            "strike": 250.0,
+            "right": "P",
+            "action": "BUY",
+            "quantity": 1,
+            "order_type": "market",
+            "limit_price": null
+          }
+        },
+        "margin_headroom_before_estimate": 7526667.52,
+        "margin_headroom_after_estimate": 7526667.52,
+        "margin_headroom_status": "within_limits",
+        "broker_margin_delta_status": "available",
+        "broker_initial_margin_change": -316.44999999995343,
+        "margin_headroom_after_broker_delta": 7526983.97
+      }
+    },
+    {
+      "candidate": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 250.0,
+        "right": "P",
+        "strategy": "short_put",
+        "quantity": 1,
+        "bid": 0.4,
+        "ask": 0.42,
+        "greeks": {
+          "delta": -0.019863950495817045,
+          "gamma": 0.0009282628275063682,
+          "vega": 0.0688037534371943,
+          "theta": -0.022085258769138527
+        },
+        "data_source": "ibkr_snapshot"
+      },
+      "what_if": {
+        "status": "available",
+        "source": "ibkr_what_if_order",
+        "read_only": true,
+        "order_submitted": false,
+        "values": {
+          "init_margin_change": 316.4399999999441,
+          "maint_margin_change": 19924.959999999963,
+          "equity_with_loan_change": 304.27999999932945,
+          "commission": 1.7976931348623157e+308,
+          "max_commission": 1.5514211,
+          "min_commission": 0.5594211
+        },
+        "warnings": [],
+        "contract": {
+          "ticker": "AAPL",
+          "expiration": "2026-11-20",
+          "strike": 250.0,
+          "right": "P",
+          "action": "SELL",
+          "quantity": 1,
+          "order_type": "market",
+          "limit_price": null
+        }
+      },
+      "portfolio_risk": {
+        "status": "available",
+        "before": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "after": {
+          "delta": -0.019863950495817045,
+          "gamma": 0.0009282628275063682,
+          "vega": 0.0688037534371943,
+          "theta": -0.022085258769138527
+        },
+        "change": {
+          "delta": -0.019863950495817045,
+          "gamma": 0.0009282628275063682,
+          "vega": 0.0688037534371943,
+          "theta": -0.022085258769138527
+        },
+        "assignment_capital_required": 25000.0,
+        "estimated_margin_requirement": 5000.0,
+        "largest_position_concentration": 0.8695203027700474,
+        "before_total_notional": 2911030.36,
+        "after_total_notional": 2911030.36,
+        "candidate_notional": 0.0,
+        "option_position_count": 0,
+        "greek_coverage": {
+          "delta": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "gamma": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "vega": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          },
+          "theta": {
+            "available_count": 0,
+            "total_option_positions": 0,
+            "coverage_pct": 100.0
+          }
+        },
+        "risk_warnings": [],
+        "risk_breaches": [
+          "concentration_limit"
+        ],
+        "risk_status": "blocked",
+        "position_count": 4,
+        "read_only": true,
+        "manual_review_required": true,
+        "ibkr_margin_snapshot": {
+          "status": "available",
+          "source": "ibkr_account_summary",
+          "read_only": true,
+          "values": {
+            "AvailableFunds": {
+              "value": 7372840.89,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "BuyingPower": {
+              "value": 29491363.57,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "ExcessLiquidity": {
+              "value": 7526667.52,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "InitMarginReq": {
+              "value": 1063648.75,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "MaintMarginReq": {
+              "value": 909822.13,
+              "currency": "HKD",
+              "account": "DU3359499"
+            },
+            "NetLiquidation": {
+              "value": 8453620.98,
+              "currency": "HKD",
+              "account": "DU3359499"
+            }
+          },
+          "warnings": []
+        },
+        "broker_margin_context": {
+          "status": "available",
+          "available_funds": 7372840.89,
+          "excess_liquidity": 7526667.52,
+          "buying_power": 29491363.57,
+          "initial_margin_requirement": 1063648.75,
+          "source": "ibkr_account_summary",
+          "read_only": true
+        },
+        "broker_margin_delta": {
+          "status": "available",
+          "source": "ibkr_what_if_order",
+          "read_only": true,
+          "order_submitted": false,
+          "values": {
+            "init_margin_change": 316.4399999999441,
+            "maint_margin_change": 19924.959999999963,
+            "equity_with_loan_change": 304.27999999932945,
+            "commission": 1.7976931348623157e+308,
+            "max_commission": 1.5514211,
+            "min_commission": 0.5594211
+          },
+          "warnings": [],
+          "contract": {
+            "ticker": "AAPL",
+            "expiration": "2026-11-20",
+            "strike": 250.0,
+            "right": "P",
+            "action": "SELL",
+            "quantity": 1,
+            "order_type": "market",
+            "limit_price": null
+          }
+        },
+        "margin_headroom_before_estimate": 7526667.52,
+        "margin_headroom_after_estimate": 7521667.52,
+        "margin_headroom_status": "within_limits",
+        "broker_margin_delta_status": "available",
+        "broker_initial_margin_change": 316.4399999999441,
+        "margin_headroom_after_broker_delta": 7526351.08
+      }
+    }
+  ],
+  "connected": true,
+  "position_summary": {
+    "count": 4,
+    "option_count": 0
+  },
+  "margin_snapshot": {
+    "status": "available",
+    "source": "ibkr_account_summary",
+    "read_only": true,
+    "values": {
+      "AvailableFunds": {
+        "value": 7372840.89,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "BuyingPower": {
+        "value": 29491363.57,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "ExcessLiquidity": {
+        "value": 7526667.52,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "InitMarginReq": {
+        "value": 1063648.75,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "MaintMarginReq": {
+        "value": 909822.13,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "NetLiquidation": {
+        "value": 8453620.98,
+        "currency": "HKD",
+        "account": "DU3359499"
+      }
+    },
+    "warnings": []
+  },
+  "summary": {
+    "candidate_count": 4,
+    "risk_statuses": {
+      "within_limits": 0,
+      "blocked": 4
+    },
+    "option_position_count": 0
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "audited_at": "2026-11-17T15:30:28.451583+00:00",
+  "status": "repair_batch_checks_pass",
+  "counts": {
+    "contracts": 204,
+    "stock_contexts": 204,
+    "ranked_rows_checked": 12,
+    "arithmetic_fields_checked": 72
+  },
+  "errors": [],
+  "stock_monitor_requests": {
+    "AAPL": {
+      "status": "subscribed",
+      "ticker": "AAPL",
+      "requests": 1
+    }
+  },
+  "scope": "saved_ingestion_and_selected_row_payoff_arithmetic",
+  "provider_price_truth_verified": false,
+  "all_formulas_verified": false,
+  "empirical_probability_verified": false,
+  "external_requests": 0,
+  "source_file": "D:\\option_trading_system\\output\\cross_ticker_rankings\\paper_20261117_232857_rth_evidence.json",
+  "source_sha256": "3834def642de4c95b8002461154f95db7ab65473f5ae8c12189da3d4b5259908"
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "timestamp": "20260420_215314",
+    "file_path": "output/METU\\json\\report_METU_20260420_215314.json",
+    "summary": {
+      "price": 30.59,
+      "direction": "Call",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260420_215414",
+    "file_path": "output/METU\\json\\report_METU_20260420_215414.json",
+    "summary": {
+      "price": 30.62,
+      "direction": "Call",
+      "score": null
+    }
+  }
+]

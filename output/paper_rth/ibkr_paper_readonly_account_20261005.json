@@ -1,0 +1,221 @@
+{
+  "schema_version": "ibkr_paper_readonly_account_validation_v1",
+  "captured_at": "2026-10-05T11:37:30+00:00",
+  "mode": "paper",
+  "read_only": true,
+  "order_submitted": false,
+  "ibkr_context": {
+    "host": "127.0.0.1",
+    "port": 4002,
+    "client_id": 1995,
+    "connection": "connected",
+    "market_data": {
+      "data_type": "Frozen",
+      "code": 2,
+      "is_rth": false,
+      "timestamp": "2026-10-05T11:37:30.952173+00:00"
+    },
+    "rth": false
+  },
+  "margin_snapshot": {
+    "status": "available",
+    "source": "ibkr_account_summary",
+    "read_only": true,
+    "values": {
+      "AvailableFunds": {
+        "value": 7301912.14,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "BuyingPower": {
+        "value": 29207648.55,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "ExcessLiquidity": {
+        "value": 7459142.5,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "InitMarginReq": {
+        "value": 1075935.7,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "MaintMarginReq": {
+        "value": 918797.84,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "NetLiquidation": {
+        "value": 8403575.99,
+        "currency": "HKD",
+        "account": "DU3359499"
+      }
+    },
+    "values_by_currency": {
+      "AvailableFunds": {
+        "HKD": {
+          "value": 7301912.14,
+          "currency": "HKD",
+          "account": "DU3359499"
+        }
+      },
+      "BuyingPower": {
+        "HKD": {
+          "value": 29207648.55,
+          "currency": "HKD",
+          "account": "DU3359499"
+        }
+      },
+      "ExcessLiquidity": {
+        "HKD": {
+          "value": 7459142.5,
+          "currency": "HKD",
+          "account": "DU3359499"
+        }
+      },
+      "InitMarginReq": {
+        "HKD": {
+          "value": 1075935.7,
+          "currency": "HKD",
+          "account": "DU3359499"
+        }
+      },
+      "MaintMarginReq": {
+        "HKD": {
+          "value": 918797.84,
+          "currency": "HKD",
+          "account": "DU3359499"
+        }
+      },
+      "NetLiquidation": {
+        "HKD": {
+          "value": 8403575.99,
+          "currency": "HKD",
+          "account": "DU3359499"
+        }
+      }
+    },
+    "base_currency": "HKD",
+    "warnings": []
+  },
+  "positions_summary": {
+    "position_count": 4,
+    "option_position_count": 0,
+    "security_type_counts": {
+      "STK": 4
+    },
+    "currency_position_counts": {
+      "USD": 3,
+      "JPY": 1
+    },
+    "position_symbols": [
+      "9984",
+      "BX",
+      "GOOG",
+      "WMT"
+    ]
+  },
+  "option_greeks": {
+    "requested_option_contract_count": 0,
+    "source_counts": {},
+    "coverage": {
+      "delta": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      },
+      "gamma": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      },
+      "vega": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      },
+      "theta": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      }
+    },
+    "quality_warnings": [
+      "multi_currency_exposure_not_converted"
+    ]
+  },
+  "portfolio_risk_summary": {
+    "status": "available",
+    "risk_status": "blocked",
+    "risk_breaches": [
+      "multi_currency_conversion_unavailable"
+    ],
+    "risk_warnings": [
+      "multi_currency_exposure_not_converted"
+    ],
+    "notional_by_currency": {
+      "USD": 382617.01,
+      "JPY": 2596000.0
+    },
+    "currency_conversion_available": false,
+    "greek_exposure_by_currency": {
+      "USD": {
+        "before": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "after": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "change": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        }
+      },
+      "JPY": {
+        "before": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "after": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "change": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        }
+      }
+    },
+    "broker_margin_context": {
+      "status": "available",
+      "available_funds": 7301912.14,
+      "excess_liquidity": 7459142.5,
+      "buying_power": 29207648.55,
+      "initial_margin_requirement": 1075935.7,
+      "source": "ibkr_account_summary",
+      "base_currency": "HKD",
+      "read_only": true
+    },
+    "margin_headroom_currency": "HKD",
+    "margin_headroom_before_estimate": 7459142.5,
+    "margin_headroom_after_estimate": 7459142.5,
+    "margin_headroom_status": "within_limits"
+  },
+  "status": "available"
+}

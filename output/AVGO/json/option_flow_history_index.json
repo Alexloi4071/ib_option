@@ -1,0 +1,14 @@
+[
+  {
+    "timestamp": "20260421_210414",
+    "generated_at": "2026-04-21T21:04:14.682003",
+    "file_path": "output\\AVGO\\json\\option_flow_AVGO_20260421_210414.json",
+    "source_snapshot_file": "output/AVGO\\json\\option_snapshot_AVGO_20260421_210414.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-06-18"
+    ]
+  }
+]

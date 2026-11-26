@@ -1,0 +1,119 @@
+{
+  "generated_at": "2026-11-25T13:24:48.518116+00:00",
+  "tickers": [
+    "NVDA"
+  ],
+  "expirations": [
+    "2026-12-31"
+  ],
+  "mode": "paper",
+  "dry_run": false,
+  "read_only": true,
+  "execution_blocked": true,
+  "execution_blocked_reason": "order_submission_disabled_read_only",
+  "order_submission": "disabled",
+  "expiry_selection": {
+    "mode": "explicit",
+    "minimum_calendar_days": null,
+    "maximum_calendar_days": null,
+    "requested": [
+      "2026-12-31"
+    ],
+    "selected": [
+      "2026-12-31"
+    ],
+    "provider": "user_explicit_input"
+  },
+  "strike_scan": {
+    "requested_scope": "all_listed",
+    "include_all_strikes": true,
+    "provider": "IBKR option chain"
+  },
+  "status": "blocked",
+  "screening": {
+    "tickers": [
+      "NVDA"
+    ],
+    "source": "cli",
+    "read_only": true
+  },
+  "ibkr_context": {
+    "host": "127.0.0.1",
+    "port": 4002,
+    "client_id": 1621,
+    "market_data": {
+      "data_type": "Frozen",
+      "code": 2,
+      "is_rth": false,
+      "timestamp": "2026-11-25T13:24:51.929502+00:00"
+    },
+    "underlying_prices": {},
+    "underlying_price_sources": {},
+    "underlying_price_freshness": {
+      "NVDA": "unknown"
+    },
+    "underlying_price_context": {
+      "NVDA": {
+        "ticker": "NVDA",
+        "price": 147.3,
+        "source": "ibkr_stock_last",
+        "status": "available",
+        "reason": null,
+        "observed_at": "2026-11-25T13:24:51+00:00",
+        "source_timestamp": null,
+        "source_timestamp_status": "unavailable_from_ticker",
+        "price_timestamp_status": "ibkr_tick_observation_only",
+        "freshness": "unknown",
+        "freshness_reason": "provider_timestamp_unavailable",
+        "data_age_seconds": 0.929,
+        "freshness_max_age_seconds": 900,
+        "realtime_eligible": false,
+        "quote_usable_for_execution": false,
+        "market_data_type": 2,
+        "outside_rth": true,
+        "read_only": true,
+        "quote_fields": {
+          "last": 147.3,
+          "close": 155.380005,
+          "bid": 147.22,
+          "ask": 147.3,
+          "market_price": 147.3
+        },
+        "quote_observed_at": "2026-11-25T13:24:51+00:00",
+        "quote_freshness_warning": "delayed_or_frozen_market_data"
+      }
+    },
+    "read_only": true
+  },
+  "requested_count": 1,
+  "snapshot_count": 0,
+  "candidate_count": 0,
+  "ranked": [],
+  "fetch_errors": [
+    {
+      "key": "NVDA:2026-12-31",
+      "ticker": "NVDA",
+      "expiration": "2026-12-31",
+      "error": "underlying_quote_unavailable",
+      "reason": "no_execution_eligible_underlying_snapshot"
+    }
+  ],
+  "governance_warnings": [
+    "underlying_quote_unavailable_option_chain_not_requested",
+    "no_diagnostic_ranking_generated_without_underlying_price"
+  ],
+  "unavailable_tickers": [
+    "NVDA"
+  ],
+  "collection_batch": {
+    "path": "output\\paper_rth\\collection_20261125_212000_nvda_premarket.json",
+    "captured_count": 0,
+    "schema_version": "paper_ranking_collection_v1"
+  },
+  "artifacts": {
+    "ranking": "output\\cross_ticker_rankings\\paper_20261125_212000_nvda_premarket.json",
+    "ranking_markdown": "output\\cross_ticker_rankings\\paper_20261125_212000_nvda_premarket.md",
+    "user_report": "output\\NVDA\\report_NVDA_20261125_212000.txt"
+  },
+  "user_report": "output\\NVDA\\report_NVDA_20261125_212000.txt"
+}

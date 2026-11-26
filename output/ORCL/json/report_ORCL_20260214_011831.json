@@ -1,0 +1,6029 @@
+{
+  "metadata": {
+    "system": "Options Trading Analysis System",
+    "version": "2.0",
+    "generated_at": "2026-02-14T01:18:31.702502",
+    "ticker": "ORCL",
+    "analysis_date": "2026-02-14"
+  },
+  "raw_data": {
+    "ticker": "ORCL",
+    "timestamp": "2026-02-14T01:17:09.414842",
+    "analysis_date": "2026-02-14",
+    "current_price": 160.63,
+    "stock_open": 155.45,
+    "stock_high": 160.75,
+    "stock_low": 155.29,
+    "volume": null,
+    "market_cap": 449737780245.62994,
+    "pe_ratio": 0,
+    "eps": null,
+    "company_name": "Oracle Corp",
+    "sector": "Technology",
+    "industry": "Technology",
+    "annual_dividend": 0,
+    "dividend_rate": 0,
+    "insider_own": 40.56,
+    "inst_own": 44.52,
+    "short_float": 2.03,
+    "avg_volume": 29080000.0,
+    "forward_pe": 20.25,
+    "peg_ratio": 0.98,
+    "roe": 70.6,
+    "roa": 8.73,
+    "profit_margin": 25.28,
+    "operating_margin": 31.94,
+    "debt_eq": 4.4,
+    "atr": 8.77,
+    "rsi": 42.63,
+    "beta": 1.64,
+    "target_price": 276.47,
+    "expiration_date": "2026-02-27",
+    "days_to_expiration": 9,
+    "implied_volatility": 30.0,
+    "option_chain": {
+      "calls": [
+        {
+          "contractSymbol": "ORCL",
+          "strike": 121.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 39.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 122.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 38.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 123.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 37.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 124.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 36.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 125.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 35.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 126.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 34.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 127.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 33.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 128.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 32.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 129.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 31.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 130.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 30.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 131.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 29.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 132.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 28.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 133.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 27.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 134.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 26.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 135.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 25.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 136.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 24.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 137.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 23.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 138.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 22.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 139.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 21.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 140.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 20.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 141.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 19.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 142.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 18.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 143.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 17.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 144.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 16.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 145.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 15.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 146.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 14.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 147.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 13.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 148.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 12.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 149.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 11.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 150.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 10.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 152.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 7.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 155.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 5.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 157.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 160.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 0.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 162.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 165.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 5.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 167.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 7.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 170.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 10.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 172.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 12.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 175.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 15.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 177.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 17.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 180.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 20.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 182.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 22.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 185.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 25.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 187.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 27.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 190.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 30.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 192.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 32.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 195.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 35.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 197.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 37.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 200.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 40.0
+        }
+      ],
+      "puts": [
+        {
+          "contractSymbol": "ORCL",
+          "strike": 121.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 39.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 122.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 38.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 123.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 37.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 124.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 36.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 125.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 35.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 126.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 34.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 127.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 33.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 128.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 32.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 129.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 31.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 130.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 30.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 131.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 29.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 132.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 28.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 133.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 27.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 134.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 26.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 135.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 25.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 136.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 24.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 137.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 23.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 138.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 22.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 139.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 21.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 140.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 20.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 141.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 19.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 142.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 18.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 143.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 17.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 144.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 16.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 145.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 15.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 146.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 14.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 147.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 13.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 148.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 12.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 149.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 11.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 150.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 10.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 152.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 7.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 155.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 5.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 157.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 160.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 0.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 162.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 2.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 165.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 5.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 167.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 7.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 170.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 10.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 172.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 12.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 175.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 15.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 177.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 17.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 180.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 20.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 182.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 22.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 185.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 25.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 187.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 27.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 190.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 30.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 192.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 32.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 195.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 35.0
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 197.5,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 37.5
+        },
+        {
+          "contractSymbol": "ORCL",
+          "strike": 200.0,
+          "currency": "USD",
+          "lastPrice": 0.0,
+          "bid": 0.0,
+          "ask": 0.0,
+          "volume": 0,
+          "openInterest": 0,
+          "impliedVolatility": null,
+          "delta": null,
+          "gamma": null,
+          "theta": null,
+          "vega": null,
+          "inTheMoney": false,
+          "expiration": "2026-02-27",
+          "distance": 40.0
+        }
+      ],
+      "expiration": "2026-02-27",
+      "data_source": "ibkr_snapshot"
+    },
+    "atm_option": {
+      "strike": 160.0,
+      "call": {
+        "contractSymbol": "ORCL",
+        "strike": 160.0,
+        "currency": "USD",
+        "lastPrice": 0.0,
+        "bid": 0.0,
+        "ask": 0.0,
+        "volume": 0,
+        "openInterest": 0,
+        "impliedVolatility": null,
+        "delta": null,
+        "gamma": null,
+        "theta": null,
+        "vega": null,
+        "inTheMoney": false,
+        "expiration": "2026-02-27"
+      },
+      "put": {
+        "contractSymbol": "ORCL",
+        "strike": 160.0,
+        "currency": "USD",
+        "lastPrice": 0.0,
+        "bid": 0.0,
+        "ask": 0.0,
+        "volume": 0,
+        "openInterest": 0,
+        "impliedVolatility": null,
+        "delta": null,
+        "gamma": null,
+        "theta": null,
+        "vega": null,
+        "inTheMoney": false,
+        "expiration": "2026-02-27"
+      }
+    },
+    "risk_free_rate": 4.18,
+    "vix": 19.399999618530273,
+    "next_earnings_date": "2026-03-09",
+    "earnings_call_time": "amc",
+    "eps_estimate": 1.7402,
+    "ex_dividend_date": "",
+    "dividend_payment_date": "",
+    "dividend_frequency": "",
+    "historical_data": [
+      {
+        "Open": 173.0,
+        "High": 174.3800048828125,
+        "Low": 172.10000610351562,
+        "Close": 173.86000061035156,
+        "Volume": 6421700
+      },
+      {
+        "Open": 174.25,
+        "High": 175.02999877929688,
+        "Low": 172.80999755859375,
+        "Close": 174.16000366210938,
+        "Volume": 7260900
+      },
+      {
+        "Open": 176.75,
+        "High": 182.24000549316406,
+        "Low": 176.08999633789062,
+        "Close": 179.8000030517578,
+        "Volume": 11430500
+      },
+      {
+        "Open": 178.5800018310547,
+        "High": 181.67999267578125,
+        "Low": 175.6999969482422,
+        "Close": 181.52000427246094,
+        "Volume": 8688500
+      },
+      {
+        "Open": 179.80999755859375,
+        "High": 180.27000427246094,
+        "Low": 174.42999267578125,
+        "Close": 176.0,
+        "Volume": 8737000
+      },
+      {
+        "Open": 176.1199951171875,
+        "High": 176.8800048828125,
+        "Low": 167.5500030517578,
+        "Close": 167.80999755859375,
+        "Volume": 9713900
+      },
+      {
+        "Open": 173.57000732421875,
+        "High": 174.1699981689453,
+        "Low": 164.66000366210938,
+        "Close": 169.9600067138672,
+        "Volume": 10639100
+      },
+      {
+        "Open": 169.2899932861328,
+        "High": 170.60000610351562,
+        "Low": 164.44000244140625,
+        "Close": 168.5399932861328,
+        "Volume": 8316100
+      },
+      {
+        "Open": 170.97999572753906,
+        "High": 173.8699951171875,
+        "Low": 169.1300048828125,
+        "Close": 172.47000122070312,
+        "Volume": 6915100
+      },
+      {
+        "Open": 173.0,
+        "High": 174.86000061035156,
+        "Low": 164.5800018310547,
+        "Close": 164.75999450683594,
+        "Volume": 7436800
+      },
+      {
+        "Open": 163.11000061035156,
+        "High": 166.14999389648438,
+        "Low": 160.80999755859375,
+        "Close": 166.05999755859375,
+        "Volume": 12843300
+      },
+      {
+        "Open": 166.9499969482422,
+        "High": 167.1199951171875,
+        "Low": 161.1300048828125,
+        "Close": 162.02000427246094,
+        "Volume": 8081800
+      },
+      {
+        "Open": 159.22000122070312,
+        "High": 159.75999450683594,
+        "Low": 153.52000427246094,
+        "Close": 157.47000122070312,
+        "Volume": 13171900
+      },
+      {
+        "Open": 158.05999755859375,
+        "High": 162.49000549316406,
+        "Low": 157.0500030517578,
+        "Close": 161.55999755859375,
+        "Volume": 7141000
+      },
+      {
+        "Open": 157.16000366210938,
+        "High": 157.16000366210938,
+        "Low": 149.72999572753906,
+        "Close": 150.94000244140625,
+        "Volume": 12321200
+      },
+      {
+        "Open": 150.6199951171875,
+        "High": 156.47999572753906,
+        "Low": 148.5,
+        "Close": 155.16000366210938,
+        "Volume": 12646500
+      },
+      {
+        "Open": 150.52999877929688,
+        "High": 152.52000427246094,
+        "Low": 146.8000030517578,
+        "Close": 148.7899932861328,
+        "Volume": 21486100
+      },
+      {
+        "Open": 143.4199981689453,
+        "High": 145.77999877929688,
+        "Low": 137.6999969482422,
+        "Close": 144.17999267578125,
+        "Volume": 27200200
+      },
+      {
+        "Open": 146.22999572753906,
+        "High": 152.22999572753906,
+        "Low": 145.00999450683594,
+        "Close": 150.88999938964844,
+        "Volume": 15373900
+      },
+      {
+        "Open": 149.7899932861328,
+        "High": 150.1699981689453,
+        "Low": 145.47999572753906,
+        "Close": 147.66000366210938,
+        "Volume": 14187700
+      },
+      {
+        "Open": 148.9199981689453,
+        "High": 150.8800048828125,
+        "Low": 147.8800048828125,
+        "Close": 149.27000427246094,
+        "Volume": 9330000
+      },
+      {
+        "Open": 150.39999389648438,
+        "High": 155.75,
+        "Low": 150.39999389648438,
+        "Close": 154.00999450683594,
+        "Volume": 9885000
+      },
+      {
+        "Open": 152.3699951171875,
+        "High": 152.4199981689453,
+        "Low": 148.6300048828125,
+        "Close": 149.4499969482422,
+        "Volume": 9402500
+      },
+      {
+        "Open": 150.05999755859375,
+        "High": 154.07000732421875,
+        "Low": 150.0,
+        "Close": 152.4499969482422,
+        "Volume": 6909500
+      },
+      {
+        "Open": 151.5800018310547,
+        "High": 154.49000549316406,
+        "Low": 150.82000732421875,
+        "Close": 152.72000122070312,
+        "Volume": 7051600
+      },
+      {
+        "Open": 151.64999389648438,
+        "High": 153.83999633789062,
+        "Low": 150.11000061035156,
+        "Close": 152.22999572753906,
+        "Volume": 17620200
+      },
+      {
+        "Open": 156.33999633789062,
+        "High": 156.60000610351562,
+        "Low": 154.02999877929688,
+        "Close": 154.8699951171875,
+        "Volume": 7848300
+      },
+      {
+        "Open": 154.50999450683594,
+        "High": 155.60000610351562,
+        "Low": 153.0500030517578,
+        "Close": 153.92999267578125,
+        "Volume": 8521200
+      },
+      {
+        "Open": 152.88999938964844,
+        "High": 153.02999877929688,
+        "Low": 146.55999755859375,
+        "Close": 147.8000030517578,
+        "Volume": 13210000
+      },
+      {
+        "Open": 145.85000610351562,
+        "High": 147.0399932861328,
+        "Low": 144.9199981689453,
+        "Close": 145.77999877929688,
+        "Volume": 9148300
+      },
+      {
+        "Open": 143.77999877929688,
+        "High": 145.64999389648438,
+        "Low": 139.11000061035156,
+        "Close": 140.8699951171875,
+        "Volume": 13144500
+      },
+      {
+        "Open": 138.63999938964844,
+        "High": 140.58999633789062,
+        "Low": 136.75999450683594,
+        "Close": 139.80999755859375,
+        "Volume": 15509900
+      },
+      {
+        "Open": 139.75999450683594,
+        "High": 143.25,
+        "Low": 138.75999450683594,
+        "Close": 141.94000244140625,
+        "Volume": 9518500
+      },
+      {
+        "Open": 139.86000061035156,
+        "High": 147.88999938964844,
+        "Low": 139.86000061035156,
+        "Close": 145.86000061035156,
+        "Volume": 11594400
+      },
+      {
+        "Open": 139.25,
+        "High": 141.39999389648438,
+        "Low": 136.63999938964844,
+        "Close": 137.22999572753906,
+        "Volume": 14433800
+      },
+      {
+        "Open": 132.91000366210938,
+        "High": 133.82000732421875,
+        "Low": 126.94999694824219,
+        "Close": 128.27000427246094,
+        "Volume": 14986900
+      },
+      {
+        "Open": 118.86000061035156,
+        "High": 134.11000061035156,
+        "Low": 118.86000061035156,
+        "Close": 127.16000366210938,
+        "Volume": 19482700
+      },
+      {
+        "Open": 132.5399932861328,
+        "High": 132.99000549316406,
+        "Low": 121.69999694824219,
+        "Close": 124.5,
+        "Volume": 11950300
+      },
+      {
+        "Open": 123.4000015258789,
+        "High": 140.58999633789062,
+        "Low": 123.4000015258789,
+        "Close": 139.69000244140625,
+        "Volume": 17762000
+      },
+      {
+        "Open": 136.64999389648438,
+        "High": 136.64999389648438,
+        "Low": 129.25999450683594,
+        "Close": 133.35000610351562,
+        "Volume": 12401600
+      },
+      {
+        "Open": 132.11000061035156,
+        "High": 133.0,
+        "Low": 128.83999633789062,
+        "Close": 132.35000610351562,
+        "Volume": 10190200
+      },
+      {
+        "Open": 136.8000030517578,
+        "High": 136.8000030517578,
+        "Low": 132.8699951171875,
+        "Close": 134.63999938964844,
+        "Volume": 8217700
+      },
+      {
+        "Open": 134.75999450683594,
+        "High": 136.47999572753906,
+        "Low": 133.72000122070312,
+        "Close": 133.94000244140625,
+        "Volume": 8630000
+      },
+      {
+        "Open": 132.27999877929688,
+        "High": 132.5399932861328,
+        "Low": 127.8499984741211,
+        "Close": 129.75999450683594,
+        "Volume": 8295200
+      },
+      {
+        "Open": 130.89999389648438,
+        "High": 131.3000030517578,
+        "Low": 128.44000244140625,
+        "Close": 128.6199951171875,
+        "Volume": 8925500
+      },
+      {
+        "Open": 126.88999938964844,
+        "High": 127.19999694824219,
+        "Low": 121.23999786376953,
+        "Close": 122.81999969482422,
+        "Volume": 12201200
+      },
+      {
+        "Open": 124.5,
+        "High": 127.98999786376953,
+        "Low": 123.38999938964844,
+        "Close": 127.23999786376953,
+        "Volume": 11233700
+      },
+      {
+        "Open": 134.91000366210938,
+        "High": 135.8699951171875,
+        "Low": 130.99000549316406,
+        "Close": 131.39999389648438,
+        "Volume": 9528900
+      },
+      {
+        "Open": 132.50999450683594,
+        "High": 137.86000061035156,
+        "Low": 132.0,
+        "Close": 137.50999450683594,
+        "Volume": 7305900
+      },
+      {
+        "Open": 137.49000549316406,
+        "High": 139.0,
+        "Low": 136.75999450683594,
+        "Close": 138.49000549316406,
+        "Volume": 5476400
+      },
+      {
+        "Open": 139.64999389648438,
+        "High": 140.6699981689453,
+        "Low": 138.0800018310547,
+        "Close": 140.13999938964844,
+        "Volume": 6985100
+      },
+      {
+        "Open": 139.80999755859375,
+        "High": 141.16000366210938,
+        "Low": 139.5500030517578,
+        "Close": 140.7899932861328,
+        "Volume": 4851500
+      },
+      {
+        "Open": 138.47999572753906,
+        "High": 141.3000030517578,
+        "Low": 135.57000732421875,
+        "Close": 140.72000122070312,
+        "Volume": 9443500
+      },
+      {
+        "Open": 146.55999755859375,
+        "High": 148.63999938964844,
+        "Low": 145.33999633789062,
+        "Close": 145.49000549316406,
+        "Volume": 11525800
+      },
+      {
+        "Open": 148.3300018310547,
+        "High": 153.05999755859375,
+        "Low": 148.3300018310547,
+        "Close": 150.72999572753906,
+        "Volume": 11346000
+      },
+      {
+        "Open": 149.44000244140625,
+        "High": 150.82000732421875,
+        "Low": 148.52000427246094,
+        "Close": 149.2899932861328,
+        "Volume": 5187400
+      },
+      {
+        "Open": 146.97999572753906,
+        "High": 148.94000244140625,
+        "Low": 145.72000122070312,
+        "Close": 147.6999969482422,
+        "Volume": 5108600
+      },
+      {
+        "Open": 147.5,
+        "High": 149.89999389648438,
+        "Low": 147.24000549316406,
+        "Close": 149.3699951171875,
+        "Volume": 6049600
+      },
+      {
+        "Open": 149.0500030517578,
+        "High": 151.80999755859375,
+        "Low": 148.61000061035156,
+        "Close": 150.3000030517578,
+        "Volume": 6113600
+      },
+      {
+        "Open": 150.0399932861328,
+        "High": 151.8000030517578,
+        "Low": 149.7899932861328,
+        "Close": 150.33999633789062,
+        "Volume": 4707100
+      },
+      {
+        "Open": 156.30999755859375,
+        "High": 157.42999267578125,
+        "Low": 154.4199981689453,
+        "Close": 157.22000122070312,
+        "Volume": 7875500
+      },
+      {
+        "Open": 158.22000122070312,
+        "High": 163.22000122070312,
+        "Low": 157.57000732421875,
+        "Close": 162.27000427246094,
+        "Volume": 11955200
+      },
+      {
+        "Open": 162.36000061035156,
+        "High": 163.41000366210938,
+        "Low": 161.05999755859375,
+        "Close": 162.9499969482422,
+        "Volume": 7499400
+      },
+      {
+        "Open": 161.36000061035156,
+        "High": 161.74000549316406,
+        "Low": 158.91000366210938,
+        "Close": 159.39999389648438,
+        "Volume": 10169200
+      },
+      {
+        "Open": 160.0,
+        "High": 160.83999633789062,
+        "Low": 158.52000427246094,
+        "Close": 160.49000549316406,
+        "Volume": 8515500
+      },
+      {
+        "Open": 158.3000030517578,
+        "High": 161.97000122070312,
+        "Low": 157.8300018310547,
+        "Close": 159.63999938964844,
+        "Volume": 10268900
+      },
+      {
+        "Open": 158.6300048828125,
+        "High": 160.36000061035156,
+        "Low": 157.52999877929688,
+        "Close": 160.30999755859375,
+        "Volume": 7576400
+      },
+      {
+        "Open": 158.35000610351562,
+        "High": 160.89999389648438,
+        "Low": 156.4600067138672,
+        "Close": 157.17999267578125,
+        "Volume": 6011000
+      },
+      {
+        "Open": 156.97999572753906,
+        "High": 159.19000244140625,
+        "Low": 156.82000732421875,
+        "Close": 157.30999755859375,
+        "Volume": 7603300
+      },
+      {
+        "Open": 154.99000549316406,
+        "High": 157.3800048828125,
+        "Low": 154.25999450683594,
+        "Close": 155.97000122070312,
+        "Volume": 6527500
+      },
+      {
+        "Open": 159.32000732421875,
+        "High": 162.39999389648438,
+        "Low": 158.9199981689453,
+        "Close": 161.91000366210938,
+        "Volume": 6976800
+      },
+      {
+        "Open": 161.8699951171875,
+        "High": 164.32000732421875,
+        "Low": 161.27999877929688,
+        "Close": 163.85000610351562,
+        "Volume": 8090700
+      },
+      {
+        "Open": 165.0,
+        "High": 165.32000732421875,
+        "Low": 161.49000549316406,
+        "Close": 162.89999389648438,
+        "Volume": 6994700
+      },
+      {
+        "Open": 163.42999267578125,
+        "High": 165.75,
+        "Low": 161.5500030517578,
+        "Close": 165.52999877929688,
+        "Volume": 17547900
+      },
+      {
+        "Open": 164.1699981689453,
+        "High": 167.0,
+        "Low": 162.60000610351562,
+        "Close": 166.57000732421875,
+        "Volume": 7166000
+      },
+      {
+        "Open": 166.8000030517578,
+        "High": 169.3300018310547,
+        "Low": 166.58999633789062,
+        "Close": 169.13999938964844,
+        "Volume": 7155300
+      },
+      {
+        "Open": 169.7100067138672,
+        "High": 170.47999572753906,
+        "Low": 167.57000732421875,
+        "Close": 168.10000610351562,
+        "Volume": 6375800
+      },
+      {
+        "Open": 169.0,
+        "High": 172.25999450683594,
+        "Low": 168.75999450683594,
+        "Close": 171.13999938964844,
+        "Volume": 7707800
+      },
+      {
+        "Open": 174.0,
+        "High": 174.7899932861328,
+        "Low": 172.66000366210938,
+        "Close": 174.02000427246094,
+        "Volume": 6833700
+      },
+      {
+        "Open": 174.86000061035156,
+        "High": 178.72000122070312,
+        "Low": 173.7899932861328,
+        "Close": 177.14999389648438,
+        "Volume": 9668900
+      },
+      {
+        "Open": 177.7100067138672,
+        "High": 177.85000610351562,
+        "Low": 174.27999877929688,
+        "Close": 177.47999572753906,
+        "Volume": 11056700
+      },
+      {
+        "Open": 177.5500030517578,
+        "High": 179.5500030517578,
+        "Low": 176.1999969482422,
+        "Close": 176.3800048828125,
+        "Volume": 18002900
+      },
+      {
+        "Open": 189.9600067138672,
+        "High": 202.49000549316406,
+        "Low": 188.8800048828125,
+        "Close": 199.86000061035156,
+        "Volume": 54610000
+      },
+      {
+        "Open": 201.5800018310547,
+        "High": 216.60000610351562,
+        "Low": 201.1999969482422,
+        "Close": 215.22000122070312,
+        "Volume": 53707400
+      },
+      {
+        "Open": 213.1999969482422,
+        "High": 215.1699981689453,
+        "Low": 209.97999572753906,
+        "Close": 211.10000610351562,
+        "Volume": 22665300
+      },
+      {
+        "Open": 210.66000366210938,
+        "High": 215.8800048828125,
+        "Low": 207.47999572753906,
+        "Close": 208.17999267578125,
+        "Volume": 17819200
+      },
+      {
+        "Open": 211.08999633789062,
+        "High": 214.72000122070312,
+        "Low": 209.57000732421875,
+        "Close": 210.8699951171875,
+        "Volume": 15055400
+      },
+      {
+        "Open": 213.35000610351562,
+        "High": 213.8000030517578,
+        "Low": 204.63999938964844,
+        "Close": 205.1699981689453,
+        "Volume": 20879100
+      },
+      {
+        "Open": 205.50999450683594,
+        "High": 207.27000427246094,
+        "Low": 202.5399932861328,
+        "Close": 207.0399932861328,
+        "Volume": 13418400
+      },
+      {
+        "Open": 209.99000549316406,
+        "High": 216.3699951171875,
+        "Low": 208.5500030517578,
+        "Close": 215.27000427246094,
+        "Volume": 19030600
+      },
+      {
+        "Open": 214.94000244140625,
+        "High": 216.92999267578125,
+        "Low": 210.22999572753906,
+        "Close": 210.72000122070312,
+        "Volume": 11804600
+      },
+      {
+        "Open": 212.0,
+        "High": 214.4199981689453,
+        "Low": 210.36000061035156,
+        "Close": 212.82000732421875,
+        "Volume": 10531100
+      },
+      {
+        "Open": 213.69000244140625,
+        "High": 214.64999389648438,
+        "Low": 209.9600067138672,
+        "Close": 210.24000549316406,
+        "Volume": 14127500
+      },
+      {
+        "Open": 226.5,
+        "High": 228.22000122070312,
+        "Low": 218.3800048828125,
+        "Close": 218.6300048828125,
+        "Volume": 31844200
+      },
+      {
+        "Open": 219.3000030517578,
+        "High": 223.1699981689453,
+        "Low": 216.30999755859375,
+        "Close": 218.9600067138672,
+        "Volume": 16962200
+      },
+      {
+        "Open": 217.67999267578125,
+        "High": 231.89999389648438,
+        "Low": 216.72000122070312,
+        "Close": 229.97999572753906,
+        "Volume": 22326900
+      },
+      {
+        "Open": 233.22000122070312,
+        "High": 237.99000549316406,
+        "Low": 231.1999969482422,
+        "Close": 237.32000732421875,
+        "Volume": 18441400
+      },
+      {
+        "Open": 235.11000061035156,
+        "High": 235.25,
+        "Low": 229.5,
+        "Close": 232.25999450683594,
+        "Volume": 16584300
+      },
+      {
+        "Open": 237.1300048828125,
+        "High": 241.44000244140625,
+        "Low": 233.19000244140625,
+        "Close": 234.5,
+        "Volume": 20401800
+      },
+      {
+        "Open": 235.50999450683594,
+        "High": 236.50999450683594,
+        "Low": 232.0,
+        "Close": 235.80999755859375,
+        "Volume": 10871600
+      },
+      {
+        "Open": 239.94000244140625,
+        "High": 240.05999755859375,
+        "Low": 233.5,
+        "Close": 235.0,
+        "Volume": 11486300
+      },
+      {
+        "Open": 231.3699951171875,
+        "High": 234.0,
+        "Low": 229.8699951171875,
+        "Close": 230.55999755859375,
+        "Volume": 10208200
+      },
+      {
+        "Open": 229.4499969482422,
+        "High": 230.63999938964844,
+        "Low": 225.1199951171875,
+        "Close": 229.27999877929688,
+        "Volume": 11337000
+      },
+      {
+        "Open": 232.41000366210938,
+        "High": 235.60000610351562,
+        "Low": 229.1999969482422,
+        "Close": 234.9600067138672,
+        "Volume": 10728800
+      },
+      {
+        "Open": 235.5,
+        "High": 241.3300018310547,
+        "Low": 233.19000244140625,
+        "Close": 241.3000030517578,
+        "Volume": 12597500
+      },
+      {
+        "Open": 243.33999633789062,
+        "High": 251.60000610351562,
+        "Low": 242.00999450683594,
+        "Close": 248.75,
+        "Volume": 17631300
+      },
+      {
+        "Open": 248.5,
+        "High": 249.67999267578125,
+        "Low": 245.0,
+        "Close": 245.4499969482422,
+        "Volume": 9678100
+      },
+      {
+        "Open": 245.30999755859375,
+        "High": 246.8000030517578,
+        "Low": 243.24000549316406,
+        "Close": 243.5399932861328,
+        "Volume": 7348400
+      },
+      {
+        "Open": 241.97999572753906,
+        "High": 242.2899932861328,
+        "Low": 235.41000366210938,
+        "Close": 238.11000061035156,
+        "Volume": 11380900
+      },
+      {
+        "Open": 239.9499969482422,
+        "High": 243.4199981689453,
+        "Low": 238.66000366210938,
+        "Close": 241.89999389648438,
+        "Volume": 7255800
+      },
+      {
+        "Open": 242.41000366210938,
+        "High": 244.0800018310547,
+        "Low": 240.55999755859375,
+        "Close": 242.8300018310547,
+        "Volume": 8237900
+      },
+      {
+        "Open": 242.33999633789062,
+        "High": 245.47000122070312,
+        "Low": 241.42999267578125,
+        "Close": 245.1199951171875,
+        "Volume": 7149600
+      },
+      {
+        "Open": 246.0,
+        "High": 247.77999877929688,
+        "Low": 243.4199981689453,
+        "Close": 247.7100067138672,
+        "Volume": 6756800
+      },
+      {
+        "Open": 248.6999969482422,
+        "High": 253.07000732421875,
+        "Low": 246.58999633789062,
+        "Close": 249.97999572753906,
+        "Volume": 8415300
+      },
+      {
+        "Open": 248.63999938964844,
+        "High": 251.0500030517578,
+        "Low": 245.60000610351562,
+        "Close": 250.60000610351562,
+        "Volume": 8441400
+      },
+      {
+        "Open": 255.77000427246094,
+        "High": 260.8699951171875,
+        "Low": 253.32000732421875,
+        "Close": 253.77000427246094,
+        "Volume": 15548700
+      },
+      {
+        "Open": 247.8300018310547,
+        "High": 248.41000366210938,
+        "Low": 242.0,
+        "Close": 244.4199981689453,
+        "Volume": 12718200
+      },
+      {
+        "Open": 245.89999389648438,
+        "High": 252.91000366210938,
+        "Low": 245.89999389648438,
+        "Close": 252.52999877929688,
+        "Volume": 8614800
+      },
+      {
+        "Open": 255.41000366210938,
+        "High": 258.489990234375,
+        "Low": 251.3699951171875,
+        "Close": 255.6699981689453,
+        "Volume": 11197300
+      },
+      {
+        "Open": 256.8399963378906,
+        "High": 256.8399963378906,
+        "Low": 251.72000122070312,
+        "Close": 256.42999267578125,
+        "Volume": 9930200
+      },
+      {
+        "Open": 257.7099914550781,
+        "High": 257.760009765625,
+        "Low": 246.52000427246094,
+        "Close": 249.38999938964844,
+        "Volume": 11954200
+      },
+      {
+        "Open": 250.02999877929688,
+        "High": 250.88999938964844,
+        "Low": 247.86000061035156,
+        "Close": 250.0500030517578,
+        "Volume": 8313300
+      },
+      {
+        "Open": 248.39999389648438,
+        "High": 254.69000244140625,
+        "Low": 245.55999755859375,
+        "Close": 252.67999267578125,
+        "Volume": 9012100
+      },
+      {
+        "Open": 252.5800018310547,
+        "High": 257.8699951171875,
+        "Low": 251.0800018310547,
+        "Close": 253.86000061035156,
+        "Volume": 9998400
+      },
+      {
+        "Open": 257.1700134277344,
+        "High": 257.6700134277344,
+        "Low": 242.63999938964844,
+        "Close": 244.17999267578125,
+        "Volume": 14182100
+      },
+      {
+        "Open": 244.9499969482422,
+        "High": 248.9199981689453,
+        "Low": 242.57000732421875,
+        "Close": 244.9600067138672,
+        "Volume": 10285600
+      },
+      {
+        "Open": 246.9199981689453,
+        "High": 250.6300048828125,
+        "Low": 242.92999267578125,
+        "Close": 248.27999877929688,
+        "Volume": 11554000
+      },
+      {
+        "Open": 246.1999969482422,
+        "High": 249.16000366210938,
+        "Low": 243.6199951171875,
+        "Close": 249.07000732421875,
+        "Volume": 6759900
+      },
+      {
+        "Open": 249.25,
+        "High": 249.25,
+        "Low": 232.22999572753906,
+        "Close": 234.6199951171875,
+        "Volume": 16819300
+      },
+      {
+        "Open": 232.17999267578125,
+        "High": 235.8800048828125,
+        "Low": 228.25,
+        "Close": 235.05999755859375,
+        "Volume": 11256400
+      },
+      {
+        "Open": 233.0500030517578,
+        "High": 235.9199981689453,
+        "Low": 232.42999267578125,
+        "Close": 233.16000366210938,
+        "Volume": 7403100
+      },
+      {
+        "Open": 234.05999755859375,
+        "High": 238.5,
+        "Low": 231.4600067138672,
+        "Close": 236.3699951171875,
+        "Volume": 9343600
+      },
+      {
+        "Open": 237.35000610351562,
+        "High": 239.02999877929688,
+        "Low": 235.27000427246094,
+        "Close": 235.41000366210938,
+        "Volume": 6308600
+      },
+      {
+        "Open": 235.0,
+        "High": 236.91000366210938,
+        "Low": 232.7100067138672,
+        "Close": 234.2100067138672,
+        "Volume": 11805200
+      },
+      {
+        "Open": 235.0,
+        "High": 236.52999877929688,
+        "Low": 232.67999267578125,
+        "Close": 235.80999755859375,
+        "Volume": 5637600
+      },
+      {
+        "Open": 235.5399932861328,
+        "High": 241.9499969482422,
+        "Low": 235.1199951171875,
+        "Close": 240.32000732421875,
+        "Volume": 8691500
+      },
+      {
+        "Open": 237.61000061035156,
+        "High": 238.22000122070312,
+        "Low": 223.11000061035156,
+        "Close": 226.1300048828125,
+        "Volume": 16618600
+      },
+      {
+        "Open": 222.0,
+        "High": 225.4499969482422,
+        "Low": 218.7899932861328,
+        "Close": 225.3000030517578,
+        "Volume": 10461900
+      },
+      {
+        "Open": 225.89999389648438,
+        "High": 225.89999389648438,
+        "Low": 221.75,
+        "Close": 223.4499969482422,
+        "Volume": 8900800
+      },
+      {
+        "Open": 222.0,
+        "High": 223.57000732421875,
+        "Low": 219.55999755859375,
+        "Close": 223.0,
+        "Volume": 10303100
+      },
+      {
+        "Open": 232.5500030517578,
+        "High": 234.6199951171875,
+        "Low": 225.88999938964844,
+        "Close": 232.8000030517578,
+        "Volume": 15386100
+      },
+      {
+        "Open": 239.88999938964844,
+        "High": 242.4199981689453,
+        "Low": 235.30999755859375,
+        "Close": 238.47999572753906,
+        "Volume": 18803000
+      },
+      {
+        "Open": 239.94000244140625,
+        "High": 243.49000549316406,
+        "Low": 234.55999755859375,
+        "Close": 241.50999450683594,
+        "Volume": 41178700
+      },
+      {
+        "Open": 319.19000244140625,
+        "High": 345.7200012207031,
+        "Low": 312.0899963378906,
+        "Close": 328.3299865722656,
+        "Volume": 131618100
+      },
+      {
+        "Open": 330.3399963378906,
+        "High": 331.0,
+        "Low": 304.6000061035156,
+        "Close": 307.8599853515625,
+        "Volume": 69986000
+      },
+      {
+        "Open": 305.7900085449219,
+        "High": 307.9700012207031,
+        "Low": 291.75,
+        "Close": 292.17999267578125,
+        "Volume": 51781900
+      },
+      {
+        "Open": 306.45001220703125,
+        "High": 307.0299987792969,
+        "Low": 297.2900085449219,
+        "Close": 302.1400146484375,
+        "Volume": 40004000
+      },
+      {
+        "Open": 314.05999755859375,
+        "High": 319.9700012207031,
+        "Low": 302.2699890136719,
+        "Close": 306.6499938964844,
+        "Volume": 51923300
+      },
+      {
+        "Open": 307.69000244140625,
+        "High": 308.6600036621094,
+        "Low": 295.0299987792969,
+        "Close": 301.4100036621094,
+        "Volume": 27707900
+      },
+      {
+        "Open": 303.0400085449219,
+        "High": 303.82000732421875,
+        "Low": 292.0,
+        "Close": 296.6199951171875,
+        "Volume": 24673100
+      },
+      {
+        "Open": 299.0,
+        "High": 311.1099853515625,
+        "Low": 297.32000732421875,
+        "Close": 308.6600036621094,
+        "Volume": 40776200
+      },
+      {
+        "Open": 309.6300048828125,
+        "High": 329.5,
+        "Low": 306.9200134277344,
+        "Close": 328.1499938964844,
+        "Volume": 44437500
+      },
+      {
+        "Open": 324.0,
+        "High": 325.0,
+        "Low": 310.04998779296875,
+        "Close": 313.8299865722656,
+        "Volume": 35280200
+      },
+      {
+        "Open": 311.8599853515625,
+        "High": 312.4700012207031,
+        "Low": 300.0299987792969,
+        "Close": 308.4599914550781,
+        "Volume": 33765300
+      },
+      {
+        "Open": 295.2699890136719,
+        "High": 298.75,
+        "Low": 288.54998779296875,
+        "Close": 291.3299865722656,
+        "Volume": 39274900
+      },
+      {
+        "Open": 293.0,
+        "High": 294.0,
+        "Low": 283.0,
+        "Close": 283.4599914550781,
+        "Volume": 25990700
+      },
+      {
+        "Open": 284.6000061035156,
+        "High": 285.9800109863281,
+        "Low": 279.6099853515625,
+        "Close": 282.760009765625,
+        "Volume": 25778500
+      },
+      {
+        "Open": 283.69000244140625,
+        "High": 284.0,
+        "Low": 275.8999938964844,
+        "Close": 281.239990234375,
+        "Volume": 23880800
+      },
+      {
+        "Open": 278.79998779296875,
+        "High": 289.989990234375,
+        "Low": 277.8800048828125,
+        "Close": 289.010009765625,
+        "Volume": 23378300
+      },
+      {
+        "Open": 291.79998779296875,
+        "High": 294.9700012207031,
+        "Low": 286.04998779296875,
+        "Close": 288.7799987792969,
+        "Volume": 16215500
+      },
+      {
+        "Open": 289.6000061035156,
+        "High": 294.6400146484375,
+        "Low": 284.0,
+        "Close": 286.1400146484375,
+        "Volume": 13688400
+      },
+      {
+        "Open": 292.3800048828125,
+        "High": 296.67999267578125,
+        "Low": 290.79998779296875,
+        "Close": 291.5899963378906,
+        "Volume": 14076800
+      },
+      {
+        "Open": 293.2200012207031,
+        "High": 293.2200012207031,
+        "Low": 271.0,
+        "Close": 284.239990234375,
+        "Volume": 31723400
+      },
+      {
+        "Open": 285.4200134277344,
+        "High": 291.5299987792969,
+        "Low": 283.6000061035156,
+        "Close": 288.6300048828125,
+        "Volume": 18982100
+      },
+      {
+        "Open": 291.54998779296875,
+        "High": 300.9700012207031,
+        "Low": 287.260009765625,
+        "Close": 296.9599914550781,
+        "Volume": 26479800
+      },
+      {
+        "Open": 300.2799987792969,
+        "High": 307.7200012207031,
+        "Low": 292.010009765625,
+        "Close": 292.9599914550781,
+        "Volume": 28895300
+      },
+      {
+        "Open": 298.70001220703125,
+        "High": 310.70001220703125,
+        "Low": 297.739990234375,
+        "Close": 308.010009765625,
+        "Volume": 21703700
+      },
+      {
+        "Open": 303.57000732421875,
+        "High": 304.4200134277344,
+        "Low": 291.9800109863281,
+        "Close": 299.0,
+        "Volume": 17346200
+      },
+      {
+        "Open": 304.8999938964844,
+        "High": 311.010009765625,
+        "Low": 298.9200134277344,
+        "Close": 303.6199951171875,
+        "Volume": 13698900
+      },
+      {
+        "Open": 305.6000061035156,
+        "High": 322.5400085449219,
+        "Low": 303.07000732421875,
+        "Close": 313.0,
+        "Volume": 32500900
+      },
+      {
+        "Open": 303.75,
+        "High": 304.2799987792969,
+        "Low": 287.5,
+        "Close": 291.30999755859375,
+        "Volume": 37653000
+      },
+      {
+        "Open": 288.95001220703125,
+        "High": 289.239990234375,
+        "Low": 275.30999755859375,
+        "Close": 277.17999267578125,
+        "Volume": 32810700
+      },
+      {
+        "Open": 278.1099853515625,
+        "High": 280.29998779296875,
+        "Low": 272.260009765625,
+        "Close": 275.1499938964844,
+        "Volume": 18370800
+      },
+      {
+        "Open": 274.82000732421875,
+        "High": 277.20001220703125,
+        "Low": 269.25,
+        "Close": 272.6600036621094,
+        "Volume": 16474000
+      },
+      {
+        "Open": 272.9599914550781,
+        "High": 283.1000061035156,
+        "Low": 272.3900146484375,
+        "Close": 280.07000732421875,
+        "Volume": 16872200
+      },
+      {
+        "Open": 285.9200134277344,
+        "High": 287.19000244140625,
+        "Low": 282.25,
+        "Close": 283.3299865722656,
+        "Volume": 13194900
+      },
+      {
+        "Open": 286.57000732421875,
+        "High": 287.0,
+        "Low": 279.80999755859375,
+        "Close": 281.3999938964844,
+        "Volume": 13855800
+      },
+      {
+        "Open": 283.0,
+        "High": 285.4599914550781,
+        "Low": 280.5400085449219,
+        "Close": 280.8299865722656,
+        "Volume": 12448500
+      },
+      {
+        "Open": 281.4599914550781,
+        "High": 281.6199951171875,
+        "Low": 271.3500061035156,
+        "Close": 275.29998779296875,
+        "Volume": 18007100
+      },
+      {
+        "Open": 268.739990234375,
+        "High": 269.760009765625,
+        "Low": 256.2799987792969,
+        "Close": 256.8900146484375,
+        "Volume": 27954200
+      },
+      {
+        "Open": 259.510009765625,
+        "High": 265.80999755859375,
+        "Low": 256.7099914550781,
+        "Close": 262.6099853515625,
+        "Volume": 16898700
+      },
+      {
+        "Open": 265.239990234375,
+        "High": 265.6199951171875,
+        "Low": 255.22999572753906,
+        "Close": 257.8500061035156,
+        "Volume": 15709200
+      },
+      {
+        "Open": 249.97999572753906,
+        "High": 255.27999877929688,
+        "Low": 245.19000244140625,
+        "Close": 248.1699981689453,
+        "Volume": 19772600
+      },
+      {
+        "Open": 247.91000366210938,
+        "High": 252.39999389648438,
+        "Low": 247.02999877929688,
+        "Close": 250.30999755859375,
+        "Volume": 11991500
+      },
+      {
+        "Open": 247.94000244140625,
+        "High": 249.07000732421875,
+        "Low": 239.2899932861328,
+        "Close": 243.8000030517578,
+        "Volume": 18678300
+      },
+      {
+        "Open": 239.0,
+        "High": 240.39999389648438,
+        "Low": 232.35000610351562,
+        "Close": 239.25999450683594,
+        "Volume": 20969300
+      },
+      {
+        "Open": 245.9499969482422,
+        "High": 247.24000549316406,
+        "Low": 237.07000732421875,
+        "Close": 240.8300018310547,
+        "Volume": 16698700
+      },
+      {
+        "Open": 236.22999572753906,
+        "High": 237.4499969482422,
+        "Low": 228.88999938964844,
+        "Close": 236.14999389648438,
+        "Volume": 20686600
+      },
+      {
+        "Open": 236.74000549316406,
+        "High": 236.80999755859375,
+        "Low": 226.1699981689453,
+        "Close": 226.99000549316406,
+        "Volume": 24195000
+      },
+      {
+        "Open": 224.99000549316406,
+        "High": 225.16000366210938,
+        "Low": 215.22000122070312,
+        "Close": 217.57000732421875,
+        "Volume": 30009000
+      },
+      {
+        "Open": 210.8300018310547,
+        "High": 227.0500030517578,
+        "Low": 210.77000427246094,
+        "Close": 222.85000610351562,
+        "Volume": 36053800
+      },
+      {
+        "Open": 218.2100067138672,
+        "High": 222.8000030517578,
+        "Low": 215.55999755859375,
+        "Close": 219.86000061035156,
+        "Volume": 16143800
+      },
+      {
+        "Open": 216.2100067138672,
+        "High": 223.6999969482422,
+        "Low": 214.5,
+        "Close": 220.49000549316406,
+        "Volume": 21098300
+      },
+      {
+        "Open": 219.05999755859375,
+        "High": 228.14999389648438,
+        "Low": 217.30999755859375,
+        "Close": 225.52999877929688,
+        "Volume": 21679500
+      },
+      {
+        "Open": 231.16000366210938,
+        "High": 234.0,
+        "Low": 210.3000030517578,
+        "Close": 210.69000244140625,
+        "Volume": 27459600
+      },
+      {
+        "Open": 207.0800018310547,
+        "High": 208.30999755859375,
+        "Low": 193.5500030517578,
+        "Close": 198.75999450683594,
+        "Volume": 44834100
+      },
+      {
+        "Open": 196.86000061035156,
+        "High": 203.82000732421875,
+        "Low": 194.3000030517578,
+        "Close": 200.27999877929688,
+        "Volume": 31144700
+      },
+      {
+        "Open": 194.0800018310547,
+        "High": 199.41000366210938,
+        "Low": 185.6300048828125,
+        "Close": 197.02999877929688,
+        "Volume": 29595000
+      },
+      {
+        "Open": 209.5,
+        "High": 210.0,
+        "Low": 202.24000549316406,
+        "Close": 204.9600067138672,
+        "Volume": 26544100
+      },
+      {
+        "Open": 199.50999450683594,
+        "High": 202.33999633789062,
+        "Low": 197.61000061035156,
+        "Close": 201.9499969482422,
+        "Volume": 13848500
+      },
+      {
+        "Open": 200.5,
+        "High": 203.5,
+        "Low": 196.6999969482422,
+        "Close": 200.94000244140625,
+        "Volume": 13461200
+      },
+      {
+        "Open": 205.13999938964844,
+        "High": 209.6999969482422,
+        "Low": 200.0,
+        "Close": 201.10000610351562,
+        "Volume": 19664500
+      },
+      {
+        "Open": 200.3300018310547,
+        "High": 207.9199981689453,
+        "Low": 199.39999389648438,
+        "Close": 207.72999572753906,
+        "Volume": 19060500
+      },
+      {
+        "Open": 207.86000061035156,
+        "High": 215.41000366210938,
+        "Low": 206.32000732421875,
+        "Close": 214.3300018310547,
+        "Volume": 23316900
+      },
+      {
+        "Open": 219.0,
+        "High": 219.5,
+        "Low": 213.6199951171875,
+        "Close": 217.5800018310547,
+        "Volume": 24208700
+      },
+      {
+        "Open": 221.35000610351562,
+        "High": 224.75,
+        "Low": 216.91000366210938,
+        "Close": 220.5399932861328,
+        "Volume": 24711200
+      },
+      {
+        "Open": 220.02999877929688,
+        "High": 222.6199951171875,
+        "Low": 218.27999877929688,
+        "Close": 221.52999877929688,
+        "Volume": 17643600
+      },
+      {
+        "Open": 221.8000030517578,
+        "High": 225.32000732421875,
+        "Low": 217.5800018310547,
+        "Close": 223.00999450683594,
+        "Volume": 47928000
+      },
+      {
+        "Open": 190.6199951171875,
+        "High": 201.99000549316406,
+        "Low": 186.22999572753906,
+        "Close": 198.85000610351562,
+        "Volume": 100612700
+      },
+      {
+        "Open": 196.3699951171875,
+        "High": 197.85000610351562,
+        "Low": 185.97999572753906,
+        "Close": 189.97000122070312,
+        "Volume": 55201600
+      },
+      {
+        "Open": 188.2899932861328,
+        "High": 188.97000122070312,
+        "Low": 181.39999389648438,
+        "Close": 184.9199981689453,
+        "Volume": 43897500
+      },
+      {
+        "Open": 184.6999969482422,
+        "High": 189.8000030517578,
+        "Low": 184.49000549316406,
+        "Close": 188.64999389648438,
+        "Volume": 32433500
+      },
+      {
+        "Open": 183.30999755859375,
+        "High": 186.5,
+        "Low": 177.07000732421875,
+        "Close": 178.4600067138672,
+        "Volume": 50222000
+      },
+      {
+        "Open": 182.72000122070312,
+        "High": 184.75999450683594,
+        "Low": 178.5800018310547,
+        "Close": 180.02999877929688,
+        "Volume": 36297300
+      },
+      {
+        "Open": 188.38999938964844,
+        "High": 195.1199951171875,
+        "Low": 188.1199951171875,
+        "Close": 191.97000122070312,
+        "Volume": 77008600
+      },
+      {
+        "Open": 196.82000732421875,
+        "High": 198.8000030517578,
+        "Low": 192.8300018310547,
+        "Close": 198.3800048828125,
+        "Volume": 27148000
+      },
+      {
+        "Open": 196.42999267578125,
+        "High": 197.1999969482422,
+        "Low": 192.19000244140625,
+        "Close": 195.33999633789062,
+        "Volume": 18301600
+      },
+      {
+        "Open": 195.0,
+        "High": 198.27999877929688,
+        "Low": 194.4199981689453,
+        "Close": 197.49000549316406,
+        "Volume": 9282700
+      },
+      {
+        "Open": 198.05999755859375,
+        "High": 200.3699951171875,
+        "Low": 196.11000061035156,
+        "Close": 197.99000549316406,
+        "Volume": 11262000
+      },
+      {
+        "Open": 194.16000366210938,
+        "High": 198.50999450683594,
+        "Low": 192.63999938964844,
+        "Close": 195.3800048828125,
+        "Volume": 14748100
+      },
+      {
+        "Open": 196.05999755859375,
+        "High": 198.3800048828125,
+        "Low": 195.7100067138672,
+        "Close": 197.2100067138672,
+        "Volume": 14197400
+      },
+      {
+        "Open": 196.4199981689453,
+        "High": 197.1999969482422,
+        "Low": 194.72999572753906,
+        "Close": 194.91000366210938,
+        "Volume": 10341500
+      },
+      {
+        "Open": 197.47000122070312,
+        "High": 198.58999633789062,
+        "Low": 194.2100067138672,
+        "Close": 195.7100067138672,
+        "Volume": 14540700
+      },
+      {
+        "Open": 198.33999633789062,
+        "High": 201.69000244140625,
+        "Low": 192.3300018310547,
+        "Close": 192.58999633789062,
+        "Volume": 22635500
+      },
+      {
+        "Open": 192.55999755859375,
+        "High": 194.8800048828125,
+        "Low": 190.6999969482422,
+        "Close": 193.75,
+        "Volume": 16474500
+      },
+      {
+        "Open": 195.3000030517578,
+        "High": 195.6699981689453,
+        "Low": 192.0,
+        "Close": 192.83999633789062,
+        "Volume": 11171200
+      },
+      {
+        "Open": 190.8800048828125,
+        "High": 190.9499969482422,
+        "Low": 186.14999389648438,
+        "Close": 189.64999389648438,
+        "Volume": 19468500
+      },
+      {
+        "Open": 191.66000366210938,
+        "High": 200.17999267578125,
+        "Low": 188.77999877929688,
+        "Close": 198.52000427246094,
+        "Volume": 26152700
+      },
+      {
+        "Open": 197.60000610351562,
+        "High": 206.60000610351562,
+        "Low": 197.00999450683594,
+        "Close": 204.67999267578125,
+        "Volume": 25428500
+      },
+      {
+        "Open": 205.0,
+        "High": 207.8000030517578,
+        "Low": 200.66000366210938,
+        "Close": 202.2899932861328,
+        "Volume": 15857400
+      },
+      {
+        "Open": 201.67999267578125,
+        "High": 201.67999267578125,
+        "Low": 190.80999755859375,
+        "Close": 193.61000061035156,
+        "Volume": 22473200
+      },
+      {
+        "Open": 195.00999450683594,
+        "High": 195.00999450683594,
+        "Low": 189.38999938964844,
+        "Close": 189.85000610351562,
+        "Volume": 16418600
+      },
+      {
+        "Open": 189.91000366210938,
+        "High": 191.8699951171875,
+        "Low": 186.52999877929688,
+        "Close": 191.08999633789062,
+        "Volume": 19224700
+      },
+      {
+        "Open": 187.19000244140625,
+        "High": 187.19000244140625,
+        "Low": 179.36000061035156,
+        "Close": 179.9199981689453,
+        "Volume": 29129500
+      },
+      {
+        "Open": 179.67999267578125,
+        "High": 180.60000610351562,
+        "Low": 170.60000610351562,
+        "Close": 173.8800048828125,
+        "Volume": 38190000
+      },
+      {
+        "Open": 179.3699951171875,
+        "High": 180.16000366210938,
+        "Low": 176.5,
+        "Close": 178.17999267578125,
+        "Volume": 21141900
+      },
+      {
+        "Open": 172.6199951171875,
+        "High": 179.64999389648438,
+        "Low": 172.0,
+        "Close": 177.16000366210938,
+        "Volume": 23011300
+      },
+      {
+        "Open": 179.10000610351562,
+        "High": 185.30999755859375,
+        "Low": 178.52999877929688,
+        "Close": 182.44000244140625,
+        "Volume": 21100400
+      },
+      {
+        "Open": 179.19000244140625,
+        "High": 179.72000122070312,
+        "Low": 173.67999267578125,
+        "Close": 174.89999389648438,
+        "Volume": 27093700
+      },
+      {
+        "Open": 174.9199981689453,
+        "High": 181.67999267578125,
+        "Low": 171.86000061035156,
+        "Close": 172.8000030517578,
+        "Volume": 35882700
+      },
+      {
+        "Open": 170.14999389648438,
+        "High": 170.22999572753906,
+        "Low": 161.52000427246094,
+        "Close": 169.00999450683594,
+        "Volume": 37254500
+      },
+      {
+        "Open": 168.1699981689453,
+        "High": 168.89999389648438,
+        "Low": 163.24000549316406,
+        "Close": 164.5800018310547,
+        "Volume": 27362400
+      },
+      {
+        "Open": 170.9199981689453,
+        "High": 171.1999969482422,
+        "Low": 160.0,
+        "Close": 160.05999755859375,
+        "Volume": 47421000
+      },
+      {
+        "Open": 158.25999450683594,
+        "High": 159.3800048828125,
+        "Low": 151.89999389648438,
+        "Close": 154.6699981689453,
+        "Volume": 43260100
+      },
+      {
+        "Open": 153.88999938964844,
+        "High": 153.94000244140625,
+        "Low": 144.42999267578125,
+        "Close": 146.6699981689453,
+        "Volume": 42323400
+      },
+      {
+        "Open": 145.60000610351562,
+        "High": 146.5500030517578,
+        "Low": 135.25,
+        "Close": 136.47999572753906,
+        "Volume": 42789000
+      },
+      {
+        "Open": 139.75,
+        "High": 143.1999969482422,
+        "Low": 138.91000366210938,
+        "Close": 142.82000732421875,
+        "Volume": 29962400
+      },
+      {
+        "Open": 148.49000549316406,
+        "High": 159.75,
+        "Low": 147.0,
+        "Close": 156.58999633789062,
+        "Volume": 49936500
+      },
+      {
+        "Open": 160.0,
+        "High": 165.38999938964844,
+        "Low": 156.9600067138672,
+        "Close": 159.88999938964844,
+        "Volume": 40092200
+      },
+      {
+        "Open": 163.66000366210938,
+        "High": 163.66000366210938,
+        "Low": 154.0,
+        "Close": 157.16000366210938,
+        "Volume": 24538900
+      },
+      {
+        "Open": 157.92999267578125,
+        "High": 159.0399932861328,
+        "Low": 152.5,
+        "Close": 156.47999572753906,
+        "Volume": 23236500
+      },
+      {
+        "Open": 159.25,
+        "High": 160.77000427246094,
+        "Low": 155.2899932861328,
+        "Close": 160.77000427246094,
+        "Volume": 8136581
+      }
+    ],
+    "dividend_yield": 0.0
+  },
+  "calculations": {
+    "module1_support_resistance_multi": {
+      "stock_price": 160.63,
+      "implied_volatility": 30.0,
+      "days_to_expiration": 9,
+      "time_factor": 0.189,
+      "results": {
+        "68%": {
+          "z_score": 1.0,
+          "price_move": 9.11,
+          "support": 151.52,
+          "resistance": 169.74,
+          "move_percentage": 5.67
+        },
+        "80%": {
+          "z_score": 1.28,
+          "price_move": 11.66,
+          "support": 148.97,
+          "resistance": 172.29,
+          "move_percentage": 7.26
+        },
+        "90%": {
+          "z_score": 1.645,
+          "price_move": 14.98,
+          "support": 145.65,
+          "resistance": 175.61,
+          "move_percentage": 9.33
+        },
+        "95%": {
+          "z_score": 1.96,
+          "price_move": 17.85,
+          "support": 142.78,
+          "resistance": 178.48,
+          "move_percentage": 11.11
+        },
+        "99%": {
+          "z_score": 2.58,
+          "price_move": 23.5,
+          "support": 137.13,
+          "resistance": 184.13,
+          "move_percentage": 14.63
+        }
+      },
+      "calculation_date": "2026-02-14"
+    },
+    "module1_support_resistance": {
+      "stock_price": 160.63,
+      "implied_volatility": 30.0,
+      "days_to_expiration": 9,
+      "z_score": 1.645,
+      "confidence_level": "90% (1.645 σ)",
+      "price_move": 14.98,
+      "support_level": 145.65,
+      "resistance_level": 175.61,
+      "volatility_percentage": 9.33,
+      "calculation_date": "2026-02-14"
+    },
+    "module2_fair_value": {
+      "stock_price": 160.63,
+      "risk_free_rate": 4.18,
+      "days_to_expiration": 9,
+      "expected_dividend": 0,
+      "time_factor": 0.0247,
+      "fair_value": 160.8,
+      "forward_price": 160.8,
+      "difference": 0.17,
+      "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+      "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+      "calculation_date": "2026-02-14"
+    },
+    "strike_selection": {
+      "strike_price": 160.0,
+      "current_price": 160.63,
+      "difference": 0.6299999999999955,
+      "moneyness": "ATM（平價）",
+      "note": "選擇最接近當前股價的行使價"
+    },
+    "module5_rate_pe_relation": {
+      "long_term_rate": 4.18,
+      "reasonable_pe": 23.92,
+      "current_pe": 20.25,
+      "pe_difference": -3.67,
+      "valuation": "低於利率基準 (<-2倍); 低於Technology行業範圍 (<25倍，當前20.2倍)",
+      "rate_change_impact": "利率正常，PE處於合理水平",
+      "calculation_date": "2026-02-14",
+      "行業": "Technology",
+      "行業PE範圍": "25-40",
+      "行業比較": "* PE 20.2 低於行業範圍（25-40）",
+      "peg_ratio": 0.98,
+      "PEG評估": "* PEG=1.0<1.0，估值吸引",
+      "評估框架": "利率基準 PE=23.9 | 行業範圍=25-40 | PEG=1.0",
+      "說明": "基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）"
+    },
+    "module6_hedge_quantity": {
+      "stock_quantity": 1000,
+      "stock_price": 160.63,
+      "portfolio_value": 160630.0,
+      "option_multiplier": 100,
+      "hedge_contracts": 10,
+      "coverage_percentage": 100.0,
+      "calculation_date": "2026-02-14"
+    },
+    "module11_synthetic_stock": {
+      "strike_price": 160.0,
+      "call_premium": 0.0,
+      "put_premium": 0.0,
+      "synthetic_price": 159.76,
+      "current_stock_price": 160.63,
+      "difference": 0.87,
+      "arbitrage_opportunity": true,
+      "strategy": "沽出實股，買入合成空",
+      "calculation_date": "2026-02-14",
+      "pv_strike": 159.76,
+      "dividend_yield_used": 0,
+      "data_source": "Finviz/Yahoo Finance (降級模式)"
+    },
+    "module12_annual_yield": {
+      "status": "skipped",
+      "reason": "數據不足: strike=160.0, premium=0.0, days=9"
+    },
+    "module13_position_analysis": {
+      "volume": 0,
+      "open_interest": 0,
+      "price_change": 3.33,
+      "volume_oi_ratio": 0,
+      "market_sentiment": "弱漲 (低成交量，上升)",
+      "position_strength": "弱 (低成交/未平倉比)",
+      "trend_analysis": "趨勢中等 - 需等待突破信號",
+      "calculation_date": "2026-02-14",
+      "call_volume": null,
+      "call_open_interest": null,
+      "put_volume": null,
+      "put_open_interest": null,
+      "put_call_ratio": null,
+      "insider_ownership": 40.56,
+      "insider_note": "⚠️ 內部人持股高（>10%），可能有重大消息",
+      "institutional_ownership": 44.52,
+      "inst_note": "✓ 機構持股正常（40-70%）",
+      "short_float": 2.03,
+      "short_note": "✓ 做空比例低（<5%）"
+    },
+    "module15_black_scholes": {
+      "call": {
+        "stock_price": 160.63,
+        "strike_price": 160.0,
+        "risk_free_rate": 0.0418,
+        "time_to_expiration": 0.0357,
+        "volatility": 0.3,
+        "option_type": "call",
+        "d1": 0.123993,
+        "d2": 0.067299,
+        "option_price": 4.0737,
+        "calculation_date": "2026-02-14",
+        "model": "Black-Scholes",
+        "iv_source": "ATM IV (Module 17)",
+        "dividend_yield": 0,
+        "dividend_adjusted": false
+      },
+      "put": {
+        "stock_price": 160.63,
+        "strike_price": 160.0,
+        "risk_free_rate": 0.0418,
+        "time_to_expiration": 0.0357,
+        "volatility": 0.3,
+        "option_type": "put",
+        "d1": 0.123993,
+        "d2": 0.067299,
+        "option_price": 3.205,
+        "calculation_date": "2026-02-14",
+        "model": "Black-Scholes",
+        "iv_source": "ATM IV (Module 17)",
+        "dividend_yield": 0,
+        "dividend_adjusted": false
+      },
+      "parameters": {
+        "stock_price": 160.63,
+        "strike_price": 160.0,
+        "risk_free_rate": 0.0418,
+        "time_to_expiration": 0.03571428571428571,
+        "volatility": 0.3,
+        "dividend_yield": 0
+      },
+      "data_source": "Self-Calculated",
+      "dividend_adjusted": false,
+      "call_atm_iv": {
+        "stock_price": 160.63,
+        "strike_price": 160.0,
+        "risk_free_rate": 0.0418,
+        "time_to_expiration": 0.0357,
+        "volatility": 0.3,
+        "option_type": "call",
+        "d1": 0.123993,
+        "d2": 0.067299,
+        "option_price": 4.0737,
+        "calculation_date": "2026-02-14",
+        "model": "Black-Scholes",
+        "iv_source": "ATM IV (Module 17)",
+        "dividend_yield": 0,
+        "dividend_adjusted": false
+      },
+      "put_atm_iv": {
+        "stock_price": 160.63,
+        "strike_price": 160.0,
+        "risk_free_rate": 0.0418,
+        "time_to_expiration": 0.0357,
+        "volatility": 0.3,
+        "option_type": "put",
+        "d1": 0.123993,
+        "d2": 0.067299,
+        "option_price": 3.205,
+        "calculation_date": "2026-02-14",
+        "model": "Black-Scholes",
+        "iv_source": "ATM IV (Module 17)",
+        "dividend_yield": 0,
+        "dividend_adjusted": false
+      },
+      "atm_iv_used": 0.3,
+      "atm_iv_source": "Module 17 (ATM Call IV)"
+    },
+    "module16_greeks": {
+      "call": {
+        "stock_price": 160.63,
+        "strike_price": 160.0,
+        "risk_free_rate": 0.0418,
+        "time_to_expiration": 0.0357,
+        "volatility": 0.3,
+        "option_type": "call",
+        "delta": 0.54934,
+        "gamma": 0.043471,
+        "theta": -0.147924,
+        "vega": 0.120176,
+        "rho": 3.005955,
+        "calculation_date": "2026-02-14",
+        "data_source": "Self-Calculated",
+        "model": "Black-Scholes Greeks"
+      },
+      "put": {
+        "stock_price": 160.63,
+        "strike_price": 160.0,
+        "risk_free_rate": 0.0418,
+        "time_to_expiration": 0.0357,
+        "volatility": 0.3,
+        "option_type": "put",
+        "delta": -0.45066,
+        "gamma": 0.043471,
+        "theta": -0.129628,
+        "vega": 0.120176,
+        "rho": -2.699806,
+        "calculation_date": "2026-02-14",
+        "data_source": "Self-Calculated",
+        "model": "Black-Scholes Greeks"
+      },
+      "data_source": "Self-Calculated (ATM IV)",
+      "iv_source": "ATM IV (Module 17)",
+      "iv_used": 0.3,
+      "iv_used_pct": 30.0,
+      "market_iv": 0.3,
+      "market_iv_pct": 30.0
+    },
+    "module17_implied_volatility": {
+      "call": {
+        "implied_volatility": 0.3,
+        "converged": true,
+        "iterations": 0,
+        "market_price": 0.0,
+        "source": "Market IV (Finnhub)",
+        "note": "使用 Finnhub 提供的 Market IV，因為期權鏈未提供 IV"
+      }
+    },
+    "iv_warning": null,
+    "iv_comparison": {
+      "market_iv": 30.0,
+      "atm_iv": 30.0,
+      "difference_pct": 0.0,
+      "warning_threshold": 20,
+      "has_warning": false
+    },
+    "module18_historical_volatility": {
+      "hv_results": {
+        "10": {
+          "historical_volatility": 0.817052,
+          "historical_volatility_percent": 81.71,
+          "window_days": 10,
+          "data_points": 9,
+          "start_date": "2026-02-02",
+          "end_date": "2026-02-13",
+          "mean_return": 0.00049179,
+          "std_return": 0.05146946,
+          "calculation_date": "2026-02-14"
+        },
+        "20": {
+          "historical_volatility": 0.646022,
+          "historical_volatility_percent": 64.6,
+          "window_days": 20,
+          "data_points": 19,
+          "start_date": "2026-01-16",
+          "end_date": "2026-02-13",
+          "mean_return": -0.00909314,
+          "std_return": 0.04069556,
+          "calculation_date": "2026-02-14"
+        },
+        "30": {
+          "historical_volatility": 0.570426,
+          "historical_volatility_percent": 57.04,
+          "window_days": 30,
+          "data_points": 29,
+          "start_date": "2026-01-02",
+          "end_date": "2026-02-13",
+          "mean_return": -0.00678135,
+          "std_return": 0.03593344,
+          "calculation_date": "2026-02-14"
+        }
+      },
+      "iv_hv_comparison": {
+        "implied_volatility": 0.3,
+        "implied_volatility_percent": 30.0,
+        "historical_volatility": 0.570426,
+        "historical_volatility_percent": 57.04,
+        "iv_hv_ratio": 0.5259,
+        "assessment": "IV 低估",
+        "recommendation": "買入期權策略（如 Long Straddle, Debit Spread）",
+        "calculation_date": "2026-02-14",
+        "iv_source": "ATM IV (Module 17)",
+        "iv_used": 0.3,
+        "iv_used_pct": 30.0
+      },
+      "iv_rank_details": {
+        "error": "歷史 IV 數據不足",
+        "data_points_available": 0,
+        "data_points_required": 200
+      }
+    },
+    "module21_momentum_filter": {
+      "ticker": "ORCL",
+      "momentum_score": 0.4854,
+      "price_momentum": 0.1728,
+      "volume_momentum": 0.9965,
+      "relative_strength": 0.5,
+      "recommendation": "中等動量 - 謹慎做空",
+      "confidence": "Medium",
+      "calculation_date": "2026-02-14",
+      "details": {
+        "price_change_1m": -15.32,
+        "price_change_3m": -26.11,
+        "volume_trend": 49.65,
+        "rs_vs_spy": null
+      }
+    },
+    "module3_arbitrage_spread": {
+      "status": "skipped",
+      "reason": "缺少前置條件: 市場期權價格",
+      "market_price": 0.0,
+      "module15_available": true,
+      "degradation_note": "! 降級: 套戥水位計算需要市場價格和期權理論價"
+    },
+    "module20_fundamental_health": {
+      "ticker": "ORCL",
+      "health_score": 80,
+      "max_score": 100,
+      "grade": "A - 優秀",
+      "score_percentage": 80.0,
+      "warnings": [
+        "負債過高（Debt/Eq 4.40 > 2）"
+      ],
+      "strengths": [
+        "估值低估（PEG 0.98 < 1）",
+        "ROE 優秀（70.6% > 20%）",
+        "利潤率優秀（25.3% > 20%）",
+        "機構持股正常（44.5%）"
+      ],
+      "calculation_date": "2026-02-14",
+      "details": {
+        "peg_ratio": 0.98,
+        "roe": 70.6,
+        "profit_margin": 25.28,
+        "debt_eq": 4.4,
+        "institutional_ownership": 44.52
+      },
+      "data_source": "Finviz",
+      "available_metrics": 5,
+      "required_metrics": 3,
+      "missing_metrics": []
+    },
+    "module23_dynamic_iv_threshold": {
+      "current_iv": 30.0,
+      "high_threshold": 30.0,
+      "low_threshold": 18.0,
+      "median_iv": 24.0,
+      "status": "NORMAL (VIX基準範圍內)",
+      "data_quality": "insufficient",
+      "historical_days": 0,
+      "calculation_date": "2026-02-14 01:17:29",
+      "percentile_75": 30.0,
+      "percentile_25": 18.0,
+      "iv_min": 18.0,
+      "iv_max": 30.0,
+      "reliability": "unreliable",
+      "warning": "歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用",
+      "iv_source": "ATM IV (Module 17)",
+      "iv_used": 30.0,
+      "iv_used_decimal": 0.3,
+      "market_iv": 30.0,
+      "atm_iv_available": true,
+      "trading_suggestion": {
+        "action": "Neutral",
+        "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+        "strategies": [
+          "Calendar Spread",
+          "Butterfly",
+          "觀望"
+        ],
+        "confidence": "Low"
+      }
+    },
+    "module22_optimal_strike": {
+      "long_call": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-02-14 01:17:29",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "long_put": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-02-14 01:17:29",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "short_call": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-02-14 01:17:29",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "short_put": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-02-14 01:17:29",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      }
+    },
+    "module32_complex_strategies": {
+      "status": "error",
+      "reason": "bad operand type for abs(): 'NoneType'"
+    },
+    "module24_technical_direction": {
+      "ticker": "ORCL",
+      "daily_trend": {
+        "trend": "Neutral",
+        "rsi": 43.32,
+        "macd": {
+          "macd": -9.7845,
+          "signal": -10.8348,
+          "histogram": 1.0503
+        },
+        "sma": {
+          "sma20": 164.77,
+          "sma50": 184.86,
+          "sma200": 220.61
+        },
+        "adx": 48.21,
+        "price": 160.63,
+        "price_vs_sma": {
+          "above_sma20": false,
+          "above_sma50": false,
+          "above_sma200": false
+        },
+        "signals": [
+          "RSI 43.3 偏弱",
+          "MACD 金叉，動量向上",
+          "價格在 SMA 200 之下（長期下降趨勢）",
+          "價格在 SMA 50 之下（中期下降）",
+          "價格在 SMA 20 之下（短期下降）",
+          "ADX 48.2 趨勢明確"
+        ],
+        "score": -15.0
+      },
+      "intraday_signal": {
+        "signal": "Hold",
+        "rsi": 69.25,
+        "macd": {
+          "macd": 0.9323,
+          "signal": 0.8704,
+          "histogram": 0.0619
+        },
+        "stochastic": {
+          "k": 98.54,
+          "d": 94.26
+        },
+        "ema": {
+          "ema9": 159.67,
+          "ema21": 158.71
+        },
+        "bollinger": {
+          "upper": 160.96,
+          "middle": 158.53,
+          "lower": 156.11
+        },
+        "price": 160.7,
+        "signals": [
+          "RSI 69.2 中性區間",
+          "Stochastic K=98.5 超買",
+          "MACD 金叉",
+          "日線趨勢不明確，建議觀望"
+        ],
+        "available": true
+      },
+      "combined_direction": "Neutral",
+      "confidence": "Low",
+      "recommendation": "技術面中性，建議觀望或中性策略。建議觀望，等待更明確的信號",
+      "entry_timing": "建議觀望，等待更明確的信號",
+      "calculation_date": "2026-02-14 01:17:38",
+      "data_source": "Finnhub"
+    },
+    "module25_volatility_smile": {
+      "atm_strike": 160.63,
+      "atm_iv": 30.0,
+      "current_price": 160.63,
+      "skew": 0.0,
+      "skew_type": "neutral",
+      "skew_25delta": 0.0,
+      "smile_curve": 0.0,
+      "smile_shape": "neutral",
+      "smile_steepness": 0.0,
+      "call_ivs": [],
+      "put_ivs": [],
+      "moneyness_buckets": [],
+      "call_iv_mean": 0.0,
+      "call_iv_std": 0.0,
+      "put_iv_mean": 0.0,
+      "put_iv_std": 0.0,
+      "iv_environment": "neutral",
+      "mean_reversion_signal": "neutral",
+      "pricing_anomalies": [],
+      "anomaly_count": 0,
+      "trading_recommendations": [],
+      "recommendation_confidence": 0.0,
+      "calculation_date": "2026-02-14 01:17:38"
+    },
+    "module26_long_option_analysis": {
+      "long_call": {
+        "strategy": "Long Call",
+        "status": "success",
+        "input": {
+          "stock_price": 160.63,
+          "strike_price": 160.0,
+          "premium": 1.0,
+          "days_to_expiration": 9,
+          "delta": 0.5,
+          "theta": 0,
+          "iv": 30.0,
+          "contract_size": 100
+        },
+        "cost_analysis": {
+          "premium_per_share": 1.0,
+          "total_cost": 100.0,
+          "max_loss": 100.0,
+          "max_loss_pct": 100.0
+        },
+        "breakeven": {
+          "price": 161.0,
+          "distance_from_current": 0.37000000000000455,
+          "distance_pct": 0.2303430243416576,
+          "interpretation": "✅ 容易達到 - 股價只需小幅上漲"
+        },
+        "leverage": {
+          "effective_leverage": 80.31,
+          "capital_efficiency": 160.63,
+          "delta": 0.5,
+          "rating": "🚀 超高槓桿",
+          "warning": "⚠️ 高風險高回報，注意倉位控制",
+          "explanation": "股價每變動1%，期權約變動80.3%"
+        },
+        "scenarios": [
+          {
+            "stock_change_pct": -20,
+            "stock_price": 128.5,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -10,
+            "stock_price": 144.57,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -5,
+            "stock_price": 152.6,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 0,
+            "stock_price": 160.63,
+            "intrinsic_value": 0.63,
+            "total_value": 63.0,
+            "profit_loss": -37.0,
+            "profit_loss_pct": -37.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 5,
+            "stock_price": 168.66,
+            "intrinsic_value": 8.66,
+            "total_value": 866.15,
+            "profit_loss": 766.15,
+            "profit_loss_pct": 766.1,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 10,
+            "stock_price": 176.69,
+            "intrinsic_value": 16.69,
+            "total_value": 1669.3,
+            "profit_loss": 1569.3,
+            "profit_loss_pct": 1569.3,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 15,
+            "stock_price": 184.72,
+            "intrinsic_value": 24.72,
+            "total_value": 2472.45,
+            "profit_loss": 2372.45,
+            "profit_loss_pct": 2372.4,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 20,
+            "stock_price": 192.76,
+            "intrinsic_value": 32.76,
+            "total_value": 3275.6,
+            "profit_loss": 3175.6,
+            "profit_loss_pct": 3175.6,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 30,
+            "stock_price": 208.82,
+            "intrinsic_value": 48.82,
+            "total_value": 4881.9,
+            "profit_loss": 4781.9,
+            "profit_loss_pct": 4781.9,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 50,
+            "stock_price": 240.94,
+            "intrinsic_value": 80.94,
+            "total_value": 8094.5,
+            "profit_loss": 7994.5,
+            "profit_loss_pct": 7994.5,
+            "result": "🟢 獲利"
+          }
+        ],
+        "theta_analysis": {
+          "theta_per_share": 0,
+          "daily_decay_dollar": 0,
+          "weekly_decay_dollar": 0,
+          "daily_decay_pct": 0.0,
+          "days_to_expiration": 9,
+          "estimated_decay_to_expiry": 0,
+          "risk_level": "🟢 極低風險",
+          "warning": "時間衰減影響小",
+          "suggestion": "🟡 接近到期，注意時間價值流失"
+        },
+        "iv_analysis": {
+          "current_iv": 30.0,
+          "iv_level": "🟡 中等 IV",
+          "assessment": "期權價格合理",
+          "buy_timing": "🟡 可以買入",
+          "vega_risk": "IV 上升會增加期權價值"
+        },
+        "score": {
+          "total_score": 100,
+          "grade": "A",
+          "grade_description": "優秀 - 強烈推薦",
+          "factors": [
+            [
+              "盈虧平衡點",
+              "+25",
+              "容易達到"
+            ],
+            [
+              "槓桿倍數",
+              "+20",
+              "80.3x 超高槓桿"
+            ],
+            [
+              "Theta 風險",
+              "+15",
+              "極低衰減"
+            ],
+            [
+              "IV 水平",
+              "+10",
+              "中等 IV"
+            ],
+            [
+              "到期天數",
+              "+0",
+              "9天，時間緊迫"
+            ]
+          ]
+        },
+        "recommendation": {
+          "action": "BUY",
+          "confidence": "HIGH",
+          "recommendations": [
+            "✅ CALL 評分 100 分，可以考慮買入",
+            "📈 槓桿 80.3x，適合以小博大"
+          ],
+          "warnings": [],
+          "position_suggestion": "建議倉位: 1-2 張 (成本 $100-$200)"
+        },
+        "analysis_time": "2026-02-14 01:17:38"
+      },
+      "long_put": {
+        "strategy": "Long Put",
+        "status": "success",
+        "input": {
+          "stock_price": 160.63,
+          "strike_price": 160.0,
+          "premium": 1.0,
+          "days_to_expiration": 9,
+          "delta": -0.5,
+          "theta": 0,
+          "iv": 30.0,
+          "contract_size": 100
+        },
+        "cost_analysis": {
+          "premium_per_share": 1.0,
+          "total_cost": 100.0,
+          "max_loss": 100.0,
+          "max_loss_pct": 100.0
+        },
+        "breakeven": {
+          "price": 159.0,
+          "distance_from_current": 1.6299999999999955,
+          "distance_pct": 1.014754404532152,
+          "interpretation": "✅ 容易達到 - 股價只需小幅下跌"
+        },
+        "leverage": {
+          "effective_leverage": 80.31,
+          "capital_efficiency": 160.63,
+          "delta": 0.5,
+          "rating": "🚀 超高槓桿",
+          "warning": "⚠️ 高風險高回報，注意倉位控制",
+          "explanation": "股價每變動1%，期權約變動80.3%"
+        },
+        "scenarios": [
+          {
+            "stock_change_pct": 50,
+            "stock_price": 240.94,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 30,
+            "stock_price": 208.82,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 20,
+            "stock_price": 192.76,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 15,
+            "stock_price": 184.72,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 10,
+            "stock_price": 176.69,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 5,
+            "stock_price": 168.66,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 0,
+            "stock_price": 160.63,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -5,
+            "stock_price": 152.6,
+            "intrinsic_value": 7.4,
+            "total_value": 740.15,
+            "profit_loss": 640.15,
+            "profit_loss_pct": 640.1,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": -10,
+            "stock_price": 144.57,
+            "intrinsic_value": 15.43,
+            "total_value": 1543.3,
+            "profit_loss": 1443.3,
+            "profit_loss_pct": 1443.3,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": -20,
+            "stock_price": 128.5,
+            "intrinsic_value": 31.5,
+            "total_value": 3149.6,
+            "profit_loss": 3049.6,
+            "profit_loss_pct": 3049.6,
+            "result": "🟢 獲利"
+          }
+        ],
+        "theta_analysis": {
+          "theta_per_share": 0,
+          "daily_decay_dollar": 0,
+          "weekly_decay_dollar": 0,
+          "daily_decay_pct": 0.0,
+          "days_to_expiration": 9,
+          "estimated_decay_to_expiry": 0,
+          "risk_level": "🟢 極低風險",
+          "warning": "時間衰減影響小",
+          "suggestion": "🟡 接近到期，注意時間價值流失"
+        },
+        "iv_analysis": {
+          "current_iv": 30.0,
+          "iv_level": "🟡 中等 IV",
+          "assessment": "期權價格合理",
+          "buy_timing": "🟡 可以買入",
+          "vega_risk": "IV 上升會增加期權價值"
+        },
+        "score": {
+          "total_score": 100,
+          "grade": "A",
+          "grade_description": "優秀 - 強烈推薦",
+          "factors": [
+            [
+              "盈虧平衡點",
+              "+25",
+              "容易達到"
+            ],
+            [
+              "槓桿倍數",
+              "+20",
+              "80.3x 超高槓桿"
+            ],
+            [
+              "Theta 風險",
+              "+15",
+              "極低衰減"
+            ],
+            [
+              "IV 水平",
+              "+10",
+              "中等 IV"
+            ],
+            [
+              "到期天數",
+              "+0",
+              "9天，時間緊迫"
+            ]
+          ]
+        },
+        "recommendation": {
+          "action": "BUY",
+          "confidence": "HIGH",
+          "recommendations": [
+            "✅ PUT 評分 100 分，可以考慮買入",
+            "📈 槓桿 80.3x，適合以小博大"
+          ],
+          "warnings": [],
+          "position_suggestion": "建議倉位: 1-2 張 (成本 $100-$200)"
+        },
+        "analysis_time": "2026-02-14 01:17:38"
+      },
+      "comparison": {
+        "call_score": 100,
+        "put_score": 100,
+        "better_choice": "兩者相近",
+        "reason": "Long Call (100) 和 Long Put (100) 評分接近，根據方向判斷選擇"
+      },
+      "analysis_time": "2026-02-14 01:17:38"
+    },
+    "module27_multi_expiry_comparison": {
+      "status": "error",
+      "reason": "'NoneType' object has no attribute 'get'"
+    },
+    "module28_position_calculator": {
+      "status": "skipped",
+      "reason": "無法獲取期權權利金"
+    },
+    "module30_unusual_activity": {
+      "status": "success",
+      "calls": [],
+      "puts": [],
+      "total_signals": 0
+    },
+    "module31_advanced_metrics": {
+      "status": "success",
+      "put_call_ratio": {
+        "oi_ratio": 0.0,
+        "volume_ratio": 0.0,
+        "sentiment": "Bullish"
+      },
+      "max_pain": {
+        "max_pain_strike": 125.0,
+        "total_pain": 0
+      },
+      "gamma_exposure": {
+        "net_gex": 0.0,
+        "zero_gamma_point": null
+      }
+    },
+    "strategy_recommendations": [
+      {
+        "strategy_name": "觀望 / 等待機會",
+        "direction": "Neutral",
+        "confidence": "Low",
+        "reasoning": [
+          "股價處於區間震盪",
+          "未突破關鍵位",
+          "IV Rank 50% 處於中性區間",
+          "建議等待更明確的方向或波動率信號",
+          "風險回報比 2.00:1"
+        ],
+        "key_levels": {
+          "upper": 175.61,
+          "lower": 145.65
+        },
+        "suggested_strike": 161.0,
+        "suggested_expiry": null,
+        "risk_reward_ratio": 2.0,
+        "max_profit": 16.063,
+        "max_loss": 8.0315
+      }
+    ]
+  },
+  "structured_output": {
+    "module1_support_resistance_multi": {
+      "type": "support_resistance",
+      "stock_price": 160.63,
+      "implied_volatility": 30.0,
+      "days_to_expiration": 9,
+      "confidence_levels": [
+        {
+          "level": "68%",
+          "z_score": 1.0,
+          "support": 151.52,
+          "resistance": 169.74,
+          "move_percentage": 5.67
+        },
+        {
+          "level": "80%",
+          "z_score": 1.28,
+          "support": 148.97,
+          "resistance": 172.29,
+          "move_percentage": 7.26
+        },
+        {
+          "level": "90%",
+          "z_score": 1.645,
+          "support": 145.65,
+          "resistance": 175.61,
+          "move_percentage": 9.33
+        },
+        {
+          "level": "95%",
+          "z_score": 1.96,
+          "support": 142.78,
+          "resistance": 178.48,
+          "move_percentage": 11.11
+        },
+        {
+          "level": "99%",
+          "z_score": 2.58,
+          "support": 137.13,
+          "resistance": 184.13,
+          "move_percentage": 14.63
+        }
+      ]
+    },
+    "module1_support_resistance": {
+      "stock_price": 160.63,
+      "implied_volatility": 30.0,
+      "days_to_expiration": 9,
+      "z_score": 1.645,
+      "confidence_level": "90% (1.645 σ)",
+      "price_move": 14.98,
+      "support_level": 145.65,
+      "resistance_level": 175.61,
+      "volatility_percentage": 9.33,
+      "calculation_date": "2026-02-14"
+    },
+    "module2_fair_value": {
+      "stock_price": 160.63,
+      "risk_free_rate": 4.18,
+      "days_to_expiration": 9,
+      "expected_dividend": 0,
+      "time_factor": 0.0247,
+      "fair_value": 160.8,
+      "forward_price": 160.8,
+      "difference": 0.17,
+      "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+      "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+      "calculation_date": "2026-02-14"
+    },
+    "strike_selection": {
+      "strike_price": 160.0,
+      "current_price": 160.63,
+      "difference": 0.6299999999999955,
+      "moneyness": "ATM（平價）",
+      "note": "選擇最接近當前股價的行使價"
+    },
+    "module5_rate_pe_relation": {
+      "long_term_rate": 4.18,
+      "reasonable_pe": 23.92,
+      "current_pe": 20.25,
+      "pe_difference": -3.67,
+      "valuation": "低於利率基準 (<-2倍); 低於Technology行業範圍 (<25倍，當前20.2倍)",
+      "rate_change_impact": "利率正常，PE處於合理水平",
+      "calculation_date": "2026-02-14",
+      "行業": "Technology",
+      "行業PE範圍": "25-40",
+      "行業比較": "* PE 20.2 低於行業範圍（25-40）",
+      "peg_ratio": 0.98,
+      "PEG評估": "* PEG=1.0<1.0，估值吸引",
+      "評估框架": "利率基準 PE=23.9 | 行業範圍=25-40 | PEG=1.0",
+      "說明": "基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）"
+    },
+    "module6_hedge_quantity": {
+      "stock_quantity": 1000,
+      "stock_price": 160.63,
+      "portfolio_value": 160630.0,
+      "option_multiplier": 100,
+      "hedge_contracts": 10,
+      "coverage_percentage": 100.0,
+      "calculation_date": "2026-02-14"
+    },
+    "module11_synthetic_stock": {
+      "strike_price": 160.0,
+      "call_premium": 0.0,
+      "put_premium": 0.0,
+      "synthetic_price": 159.76,
+      "current_stock_price": 160.63,
+      "difference": 0.87,
+      "arbitrage_opportunity": true,
+      "strategy": "沽出實股，買入合成空",
+      "calculation_date": "2026-02-14",
+      "pv_strike": 159.76,
+      "dividend_yield_used": 0,
+      "data_source": "Finviz/Yahoo Finance (降級模式)"
+    },
+    "module12_annual_yield": {
+      "status": "skipped",
+      "reason": "數據不足: strike=160.0, premium=0.0, days=9"
+    },
+    "module13_position_analysis": {
+      "volume": 0,
+      "open_interest": 0,
+      "price_change": 3.33,
+      "volume_oi_ratio": 0,
+      "market_sentiment": "弱漲 (低成交量，上升)",
+      "position_strength": "弱 (低成交/未平倉比)",
+      "trend_analysis": "趨勢中等 - 需等待突破信號",
+      "calculation_date": "2026-02-14",
+      "call_volume": null,
+      "call_open_interest": null,
+      "put_volume": null,
+      "put_open_interest": null,
+      "put_call_ratio": null,
+      "insider_ownership": 40.56,
+      "insider_note": "⚠️ 內部人持股高（>10%），可能有重大消息",
+      "institutional_ownership": 44.52,
+      "inst_note": "✓ 機構持股正常（40-70%）",
+      "short_float": 2.03,
+      "short_note": "✓ 做空比例低（<5%）"
+    },
+    "module15_black_scholes": {
+      "type": "black_scholes",
+      "call": {
+        "price": 4.0737,
+        "d1": 0.123993,
+        "d2": 0.067299
+      },
+      "put": {
+        "price": 3.205,
+        "d1": 0.123993,
+        "d2": 0.067299
+      },
+      "parameters": {
+        "stock_price": 160.63,
+        "strike_price": 160.0,
+        "risk_free_rate": 0.0418,
+        "time_to_expiration": 0.03571428571428571,
+        "volatility": 0.3,
+        "dividend_yield": 0
+      }
+    },
+    "module16_greeks": {
+      "type": "greeks",
+      "call": {
+        "delta": 0.54934,
+        "gamma": 0.043471,
+        "theta": -0.147924,
+        "vega": 0.120176,
+        "rho": 3.005955
+      },
+      "put": {
+        "delta": -0.45066,
+        "gamma": 0.043471,
+        "theta": -0.129628,
+        "vega": 0.120176,
+        "rho": -2.699806
+      }
+    },
+    "module17_implied_volatility": {
+      "type": "implied_volatility",
+      "call": {
+        "iv": 0.3,
+        "converged": true,
+        "iterations": 0
+      },
+      "put": null
+    },
+    "iv_warning": null,
+    "iv_comparison": {
+      "market_iv": 30.0,
+      "atm_iv": 30.0,
+      "difference_pct": 0.0,
+      "warning_threshold": 20,
+      "has_warning": false
+    },
+    "module18_historical_volatility": {
+      "type": "historical_volatility",
+      "hv_windows": {
+        "10": null,
+        "20": null,
+        "30": null
+      },
+      "iv_hv_comparison": {
+        "implied_volatility": 0.3,
+        "implied_volatility_percent": 30.0,
+        "historical_volatility": 0.570426,
+        "historical_volatility_percent": 57.04,
+        "iv_hv_ratio": 0.5259,
+        "assessment": "IV 低估",
+        "recommendation": "買入期權策略（如 Long Straddle, Debit Spread）",
+        "calculation_date": "2026-02-14",
+        "iv_source": "ATM IV (Module 17)",
+        "iv_used": 0.3,
+        "iv_used_pct": 30.0
+      }
+    },
+    "module21_momentum_filter": {
+      "ticker": "ORCL",
+      "momentum_score": 0.4854,
+      "price_momentum": 0.1728,
+      "volume_momentum": 0.9965,
+      "relative_strength": 0.5,
+      "recommendation": "中等動量 - 謹慎做空",
+      "confidence": "Medium",
+      "calculation_date": "2026-02-14",
+      "details": {
+        "price_change_1m": -15.32,
+        "price_change_3m": -26.11,
+        "volume_trend": 49.65,
+        "rs_vs_spy": null
+      }
+    },
+    "module3_arbitrage_spread": {
+      "status": "skipped",
+      "reason": "缺少前置條件: 市場期權價格",
+      "market_price": 0.0,
+      "module15_available": true,
+      "degradation_note": "! 降級: 套戥水位計算需要市場價格和期權理論價"
+    },
+    "module20_fundamental_health": {
+      "ticker": "ORCL",
+      "health_score": 80,
+      "max_score": 100,
+      "grade": "A - 優秀",
+      "score_percentage": 80.0,
+      "warnings": [
+        "負債過高（Debt/Eq 4.40 > 2）"
+      ],
+      "strengths": [
+        "估值低估（PEG 0.98 < 1）",
+        "ROE 優秀（70.6% > 20%）",
+        "利潤率優秀（25.3% > 20%）",
+        "機構持股正常（44.5%）"
+      ],
+      "calculation_date": "2026-02-14",
+      "details": {
+        "peg_ratio": 0.98,
+        "roe": 70.6,
+        "profit_margin": 25.28,
+        "debt_eq": 4.4,
+        "institutional_ownership": 44.52
+      },
+      "data_source": "Finviz",
+      "available_metrics": 5,
+      "required_metrics": 3,
+      "missing_metrics": []
+    },
+    "module23_dynamic_iv_threshold": {
+      "current_iv": 30.0,
+      "high_threshold": 30.0,
+      "low_threshold": 18.0,
+      "median_iv": 24.0,
+      "status": "NORMAL (VIX基準範圍內)",
+      "data_quality": "insufficient",
+      "historical_days": 0,
+      "calculation_date": "2026-02-14 01:17:29",
+      "percentile_75": 30.0,
+      "percentile_25": 18.0,
+      "iv_min": 18.0,
+      "iv_max": 30.0,
+      "reliability": "unreliable",
+      "warning": "歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用",
+      "iv_source": "ATM IV (Module 17)",
+      "iv_used": 30.0,
+      "iv_used_decimal": 0.3,
+      "market_iv": 30.0,
+      "atm_iv_available": true,
+      "trading_suggestion": {
+        "action": "Neutral",
+        "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+        "strategies": [
+          "Calendar Spread",
+          "Butterfly",
+          "觀望"
+        ],
+        "confidence": "Low"
+      }
+    },
+    "module22_optimal_strike": {
+      "long_call": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-02-14 01:17:29",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "long_put": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-02-14 01:17:29",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "short_call": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-02-14 01:17:29",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      },
+      "short_put": {
+        "analyzed_strikes": [],
+        "top_recommendations": [],
+        "best_strike": 0,
+        "total_analyzed": 0,
+        "strategy_type": "",
+        "current_price": 0,
+        "strike_range": {
+          "min": 0,
+          "max": 0,
+          "max_strikes_each_side": 20,
+          "total_selected": 0
+        },
+        "analysis_summary": "分析失敗: 沒有符合流動性條件的行使價",
+        "calculation_date": "2026-02-14 01:17:29",
+        "error": "沒有符合流動性條件的行使價",
+        "parity_validation": null,
+        "volatility_smile": null,
+        "iv_environment": "neutral",
+        "iv_trading_suggestion": {
+          "action": "Neutral",
+          "reason": "當前IV 30.0% 在正常範圍 18.0%-30.0%",
+          "strategies": [
+            "Calendar Spread",
+            "Butterfly",
+            "觀望"
+          ],
+          "confidence": "Low"
+        }
+      }
+    },
+    "module32_complex_strategies": {
+      "status": "error",
+      "reason": "bad operand type for abs(): 'NoneType'"
+    },
+    "module24_technical_direction": {
+      "ticker": "ORCL",
+      "daily_trend": {
+        "trend": "Neutral",
+        "rsi": 43.32,
+        "macd": {
+          "macd": -9.7845,
+          "signal": -10.8348,
+          "histogram": 1.0503
+        },
+        "sma": {
+          "sma20": 164.77,
+          "sma50": 184.86,
+          "sma200": 220.61
+        },
+        "adx": 48.21,
+        "price": 160.63,
+        "price_vs_sma": {
+          "above_sma20": false,
+          "above_sma50": false,
+          "above_sma200": false
+        },
+        "signals": [
+          "RSI 43.3 偏弱",
+          "MACD 金叉，動量向上",
+          "價格在 SMA 200 之下（長期下降趨勢）",
+          "價格在 SMA 50 之下（中期下降）",
+          "價格在 SMA 20 之下（短期下降）",
+          "ADX 48.2 趨勢明確"
+        ],
+        "score": -15.0
+      },
+      "intraday_signal": {
+        "signal": "Hold",
+        "rsi": 69.25,
+        "macd": {
+          "macd": 0.9323,
+          "signal": 0.8704,
+          "histogram": 0.0619
+        },
+        "stochastic": {
+          "k": 98.54,
+          "d": 94.26
+        },
+        "ema": {
+          "ema9": 159.67,
+          "ema21": 158.71
+        },
+        "bollinger": {
+          "upper": 160.96,
+          "middle": 158.53,
+          "lower": 156.11
+        },
+        "price": 160.7,
+        "signals": [
+          "RSI 69.2 中性區間",
+          "Stochastic K=98.5 超買",
+          "MACD 金叉",
+          "日線趨勢不明確，建議觀望"
+        ],
+        "available": true
+      },
+      "combined_direction": "Neutral",
+      "confidence": "Low",
+      "recommendation": "技術面中性，建議觀望或中性策略。建議觀望，等待更明確的信號",
+      "entry_timing": "建議觀望，等待更明確的信號",
+      "calculation_date": "2026-02-14 01:17:38",
+      "data_source": "Finnhub"
+    },
+    "module25_volatility_smile": {
+      "atm_strike": 160.63,
+      "atm_iv": 30.0,
+      "current_price": 160.63,
+      "skew": 0.0,
+      "skew_type": "neutral",
+      "skew_25delta": 0.0,
+      "smile_curve": 0.0,
+      "smile_shape": "neutral",
+      "smile_steepness": 0.0,
+      "call_ivs": [],
+      "put_ivs": [],
+      "moneyness_buckets": [],
+      "call_iv_mean": 0.0,
+      "call_iv_std": 0.0,
+      "put_iv_mean": 0.0,
+      "put_iv_std": 0.0,
+      "iv_environment": "neutral",
+      "mean_reversion_signal": "neutral",
+      "pricing_anomalies": [],
+      "anomaly_count": 0,
+      "trading_recommendations": [],
+      "recommendation_confidence": 0.0,
+      "calculation_date": "2026-02-14 01:17:38"
+    },
+    "module26_long_option_analysis": {
+      "long_call": {
+        "strategy": "Long Call",
+        "status": "success",
+        "input": {
+          "stock_price": 160.63,
+          "strike_price": 160.0,
+          "premium": 1.0,
+          "days_to_expiration": 9,
+          "delta": 0.5,
+          "theta": 0,
+          "iv": 30.0,
+          "contract_size": 100
+        },
+        "cost_analysis": {
+          "premium_per_share": 1.0,
+          "total_cost": 100.0,
+          "max_loss": 100.0,
+          "max_loss_pct": 100.0
+        },
+        "breakeven": {
+          "price": 161.0,
+          "distance_from_current": 0.37000000000000455,
+          "distance_pct": 0.2303430243416576,
+          "interpretation": "✅ 容易達到 - 股價只需小幅上漲"
+        },
+        "leverage": {
+          "effective_leverage": 80.31,
+          "capital_efficiency": 160.63,
+          "delta": 0.5,
+          "rating": "🚀 超高槓桿",
+          "warning": "⚠️ 高風險高回報，注意倉位控制",
+          "explanation": "股價每變動1%，期權約變動80.3%"
+        },
+        "scenarios": [
+          {
+            "stock_change_pct": -20,
+            "stock_price": 128.5,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -10,
+            "stock_price": 144.57,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -5,
+            "stock_price": 152.6,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 0,
+            "stock_price": 160.63,
+            "intrinsic_value": 0.63,
+            "total_value": 63.0,
+            "profit_loss": -37.0,
+            "profit_loss_pct": -37.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 5,
+            "stock_price": 168.66,
+            "intrinsic_value": 8.66,
+            "total_value": 866.15,
+            "profit_loss": 766.15,
+            "profit_loss_pct": 766.1,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 10,
+            "stock_price": 176.69,
+            "intrinsic_value": 16.69,
+            "total_value": 1669.3,
+            "profit_loss": 1569.3,
+            "profit_loss_pct": 1569.3,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 15,
+            "stock_price": 184.72,
+            "intrinsic_value": 24.72,
+            "total_value": 2472.45,
+            "profit_loss": 2372.45,
+            "profit_loss_pct": 2372.4,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 20,
+            "stock_price": 192.76,
+            "intrinsic_value": 32.76,
+            "total_value": 3275.6,
+            "profit_loss": 3175.6,
+            "profit_loss_pct": 3175.6,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 30,
+            "stock_price": 208.82,
+            "intrinsic_value": 48.82,
+            "total_value": 4881.9,
+            "profit_loss": 4781.9,
+            "profit_loss_pct": 4781.9,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": 50,
+            "stock_price": 240.94,
+            "intrinsic_value": 80.94,
+            "total_value": 8094.5,
+            "profit_loss": 7994.5,
+            "profit_loss_pct": 7994.5,
+            "result": "🟢 獲利"
+          }
+        ],
+        "theta_analysis": {
+          "theta_per_share": 0,
+          "daily_decay_dollar": 0,
+          "weekly_decay_dollar": 0,
+          "daily_decay_pct": 0.0,
+          "days_to_expiration": 9,
+          "estimated_decay_to_expiry": 0,
+          "risk_level": "🟢 極低風險",
+          "warning": "時間衰減影響小",
+          "suggestion": "🟡 接近到期，注意時間價值流失"
+        },
+        "iv_analysis": {
+          "current_iv": 30.0,
+          "iv_level": "🟡 中等 IV",
+          "assessment": "期權價格合理",
+          "buy_timing": "🟡 可以買入",
+          "vega_risk": "IV 上升會增加期權價值"
+        },
+        "score": {
+          "total_score": 100,
+          "grade": "A",
+          "grade_description": "優秀 - 強烈推薦",
+          "factors": [
+            [
+              "盈虧平衡點",
+              "+25",
+              "容易達到"
+            ],
+            [
+              "槓桿倍數",
+              "+20",
+              "80.3x 超高槓桿"
+            ],
+            [
+              "Theta 風險",
+              "+15",
+              "極低衰減"
+            ],
+            [
+              "IV 水平",
+              "+10",
+              "中等 IV"
+            ],
+            [
+              "到期天數",
+              "+0",
+              "9天，時間緊迫"
+            ]
+          ]
+        },
+        "recommendation": {
+          "action": "BUY",
+          "confidence": "HIGH",
+          "recommendations": [
+            "✅ CALL 評分 100 分，可以考慮買入",
+            "📈 槓桿 80.3x，適合以小博大"
+          ],
+          "warnings": [],
+          "position_suggestion": "建議倉位: 1-2 張 (成本 $100-$200)"
+        },
+        "analysis_time": "2026-02-14 01:17:38"
+      },
+      "long_put": {
+        "strategy": "Long Put",
+        "status": "success",
+        "input": {
+          "stock_price": 160.63,
+          "strike_price": 160.0,
+          "premium": 1.0,
+          "days_to_expiration": 9,
+          "delta": -0.5,
+          "theta": 0,
+          "iv": 30.0,
+          "contract_size": 100
+        },
+        "cost_analysis": {
+          "premium_per_share": 1.0,
+          "total_cost": 100.0,
+          "max_loss": 100.0,
+          "max_loss_pct": 100.0
+        },
+        "breakeven": {
+          "price": 159.0,
+          "distance_from_current": 1.6299999999999955,
+          "distance_pct": 1.014754404532152,
+          "interpretation": "✅ 容易達到 - 股價只需小幅下跌"
+        },
+        "leverage": {
+          "effective_leverage": 80.31,
+          "capital_efficiency": 160.63,
+          "delta": 0.5,
+          "rating": "🚀 超高槓桿",
+          "warning": "⚠️ 高風險高回報，注意倉位控制",
+          "explanation": "股價每變動1%，期權約變動80.3%"
+        },
+        "scenarios": [
+          {
+            "stock_change_pct": 50,
+            "stock_price": 240.94,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 30,
+            "stock_price": 208.82,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 20,
+            "stock_price": 192.76,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 15,
+            "stock_price": 184.72,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 10,
+            "stock_price": 176.69,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 5,
+            "stock_price": 168.66,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": 0,
+            "stock_price": 160.63,
+            "intrinsic_value": 0,
+            "total_value": 0,
+            "profit_loss": -100.0,
+            "profit_loss_pct": -100.0,
+            "result": "🔴 虧損"
+          },
+          {
+            "stock_change_pct": -5,
+            "stock_price": 152.6,
+            "intrinsic_value": 7.4,
+            "total_value": 740.15,
+            "profit_loss": 640.15,
+            "profit_loss_pct": 640.1,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": -10,
+            "stock_price": 144.57,
+            "intrinsic_value": 15.43,
+            "total_value": 1543.3,
+            "profit_loss": 1443.3,
+            "profit_loss_pct": 1443.3,
+            "result": "🟢 獲利"
+          },
+          {
+            "stock_change_pct": -20,
+            "stock_price": 128.5,
+            "intrinsic_value": 31.5,
+            "total_value": 3149.6,
+            "profit_loss": 3049.6,
+            "profit_loss_pct": 3049.6,
+            "result": "🟢 獲利"
+          }
+        ],
+        "theta_analysis": {
+          "theta_per_share": 0,
+          "daily_decay_dollar": 0,
+          "weekly_decay_dollar": 0,
+          "daily_decay_pct": 0.0,
+          "days_to_expiration": 9,
+          "estimated_decay_to_expiry": 0,
+          "risk_level": "🟢 極低風險",
+          "warning": "時間衰減影響小",
+          "suggestion": "🟡 接近到期，注意時間價值流失"
+        },
+        "iv_analysis": {
+          "current_iv": 30.0,
+          "iv_level": "🟡 中等 IV",
+          "assessment": "期權價格合理",
+          "buy_timing": "🟡 可以買入",
+          "vega_risk": "IV 上升會增加期權價值"
+        },
+        "score": {
+          "total_score": 100,
+          "grade": "A",
+          "grade_description": "優秀 - 強烈推薦",
+          "factors": [
+            [
+              "盈虧平衡點",
+              "+25",
+              "容易達到"
+            ],
+            [
+              "槓桿倍數",
+              "+20",
+              "80.3x 超高槓桿"
+            ],
+            [
+              "Theta 風險",
+              "+15",
+              "極低衰減"
+            ],
+            [
+              "IV 水平",
+              "+10",
+              "中等 IV"
+            ],
+            [
+              "到期天數",
+              "+0",
+              "9天，時間緊迫"
+            ]
+          ]
+        },
+        "recommendation": {
+          "action": "BUY",
+          "confidence": "HIGH",
+          "recommendations": [
+            "✅ PUT 評分 100 分，可以考慮買入",
+            "📈 槓桿 80.3x，適合以小博大"
+          ],
+          "warnings": [],
+          "position_suggestion": "建議倉位: 1-2 張 (成本 $100-$200)"
+        },
+        "analysis_time": "2026-02-14 01:17:38"
+      },
+      "comparison": {
+        "call_score": 100,
+        "put_score": 100,
+        "better_choice": "兩者相近",
+        "reason": "Long Call (100) 和 Long Put (100) 評分接近，根據方向判斷選擇"
+      },
+      "analysis_time": "2026-02-14 01:17:38"
+    },
+    "module27_multi_expiry_comparison": {
+      "status": "error",
+      "reason": "'NoneType' object has no attribute 'get'"
+    },
+    "module28_position_calculator": {
+      "status": "skipped",
+      "reason": "無法獲取期權權利金"
+    },
+    "module30_unusual_activity": {
+      "status": "success",
+      "calls": [],
+      "puts": [],
+      "total_signals": 0
+    },
+    "module31_advanced_metrics": {
+      "status": "success",
+      "put_call_ratio": {
+        "oi_ratio": 0.0,
+        "volume_ratio": 0.0,
+        "sentiment": "Bullish"
+      },
+      "max_pain": {
+        "max_pain_strike": 125.0,
+        "total_pain": 0
+      },
+      "gamma_exposure": {
+        "net_gex": 0.0,
+        "zero_gamma_point": null
+      }
+    },
+    "strategy_recommendations": [
+      {
+        "strategy_name": "觀望 / 等待機會",
+        "direction": "Neutral",
+        "confidence": "Low",
+        "reasoning": [
+          "股價處於區間震盪",
+          "未突破關鍵位",
+          "IV Rank 50% 處於中性區間",
+          "建議等待更明確的方向或波動率信號",
+          "風險回報比 2.00:1"
+        ],
+        "key_levels": {
+          "upper": 175.61,
+          "lower": 145.65
+        },
+        "suggested_strike": 161.0,
+        "suggested_expiry": null,
+        "risk_reward_ratio": 2.0,
+        "max_profit": 16.063,
+        "max_loss": 8.0315
+      }
+    ]
+  },
+  "api_status": {
+    "api_failures": {
+      "yfinance": [
+        {
+          "timestamp": "2026-02-14T01:17:04.442544",
+          "error": "get_historical_data: Yahoo API requires curl_cffi session not <class 'requests.sessions.Session'>. Solution: stop setting session, let YF handle."
+        },
+        {
+          "timestamp": "2026-02-14T01:17:30.202907",
+          "error": "get_historical_data: Yahoo API requires curl_cffi session not <class 'requests.sessions.Session'>. Solution: stop setting session, let YF handle."
+        },
+        {
+          "timestamp": "2026-02-14T01:17:30.891075",
+          "error": "get_historical_data: Yahoo API requires curl_cffi session not <class 'requests.sessions.Session'>. Solution: stop setting session, let YF handle."
+        }
+      ],
+      "Finnhub": [
+        {
+          "timestamp": "2026-02-14T01:17:29.945533",
+          "error": "stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource."
+        },
+        {
+          "timestamp": "2026-02-14T01:17:30.544716",
+          "error": "stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource."
+        }
+      ]
+    },
+    "fallback_used": {
+      "stock_info": [
+        "Finnhub"
+      ],
+      "historical_data": [
+        "Yahoo Finance V2"
+      ],
+      "risk_free_rate": [
+        "FRED"
+      ],
+      "vix": [
+        "Yahoo Finance"
+      ],
+      "earnings_calendar": [
+        "finnhub"
+      ],
+      "dividend_yield": [],
+      "option_greeks": [
+        "IBKR"
+      ],
+      "candles_D": [
+        "Yahoo Finance"
+      ],
+      "candles_15": [
+        "Yahoo Finance"
+      ],
+      "option_expirations": [
+        "ibkr"
+      ]
+    },
+    "ibkr_enabled": true,
+    "ibkr_connected": true,
+    "statistics": {
+      "total_fallback_calls": 9,
+      "total_api_failures": 5,
+      "self_calculated_count": 0,
+      "self_calculated_percentage": 0.0,
+      "self_calculated_types": [],
+      "api_failure_counts": {
+        "yfinance": 3,
+        "Finnhub": 2
+      },
+      "fallback_by_type": {
+        "stock_info": {
+          "sources_used": [
+            "Finnhub"
+          ],
+          "call_count": 1
+        },
+        "historical_data": {
+          "sources_used": [
+            "Yahoo Finance V2"
+          ],
+          "call_count": 1
+        },
+        "risk_free_rate": {
+          "sources_used": [
+            "FRED"
+          ],
+          "call_count": 1
+        },
+        "vix": {
+          "sources_used": [
+            "Yahoo Finance"
+          ],
+          "call_count": 1
+        },
+        "earnings_calendar": {
+          "sources_used": [
+            "finnhub"
+          ],
+          "call_count": 1
+        },
+        "dividend_yield": {
+          "sources_used": [],
+          "call_count": 0
+        },
+        "option_greeks": {
+          "sources_used": [
+            "IBKR"
+          ],
+          "call_count": 1
+        },
+        "candles_D": {
+          "sources_used": [
+            "Yahoo Finance"
+          ],
+          "call_count": 1
+        },
+        "candles_15": {
+          "sources_used": [
+            "Yahoo Finance"
+          ],
+          "call_count": 1
+        },
+        "option_expirations": {
+          "sources_used": [
+            "ibkr"
+          ],
+          "call_count": 1
+        }
+      }
+    },
+    "success_rates": {
+      "Finnhub": {
+        "total_attempts": 6,
+        "successes": 6,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "IBKR": {
+        "total_attempts": 5,
+        "successes": 2,
+        "failures": 3,
+        "success_rate": 40.0
+      },
+      "yfinance": {
+        "total_attempts": 3,
+        "successes": 0,
+        "failures": 3,
+        "success_rate": 0.0
+      },
+      "Yahoo Finance V2": {
+        "total_attempts": 3,
+        "successes": 3,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "FRED": {
+        "total_attempts": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "Yahoo Finance": {
+        "total_attempts": 3,
+        "successes": 3,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "finnhub": {
+        "total_attempts": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 100.0
+      },
+      "ibkr": {
+        "total_attempts": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 100.0
+      }
+    },
+    "fallback_statistics": {
+      "stock_info": {
+        "total_operations": 6,
+        "total_attempts": 6,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "Finnhub": {
+            "attempts": 6,
+            "successes": 6,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "historical_data": {
+        "total_operations": 3,
+        "total_attempts": 9,
+        "total_failures": 6,
+        "average_attempts_per_operation": 3.0,
+        "source_statistics": {
+          "IBKR": {
+            "attempts": 3,
+            "successes": 0,
+            "failures": 3,
+            "success_rate": 0.0
+          },
+          "yfinance": {
+            "attempts": 3,
+            "successes": 0,
+            "failures": 3,
+            "success_rate": 0.0
+          },
+          "Yahoo Finance V2": {
+            "attempts": 3,
+            "successes": 3,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "risk_free_rate": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "FRED": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "vix": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "Yahoo Finance": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "earnings_calendar": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "finnhub": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "dividend_yield": {
+        "total_operations": 0
+      },
+      "option_greeks": {
+        "total_operations": 2,
+        "total_attempts": 2,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "IBKR": {
+            "attempts": 2,
+            "successes": 2,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "candles_D": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "Yahoo Finance": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "candles_15": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "Yahoo Finance": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      },
+      "option_expirations": {
+        "total_operations": 1,
+        "total_attempts": 1,
+        "total_failures": 0,
+        "average_attempts_per_operation": 1.0,
+        "source_statistics": {
+          "ibkr": {
+            "attempts": 1,
+            "successes": 1,
+            "failures": 0,
+            "success_rate": 100.0
+          }
+        }
+      }
+    },
+    "health_score": {
+      "score": 85.0,
+      "status": "healthy",
+      "status_text": "健康",
+      "issues": [
+        "主要數據源成功率低: 70.0%"
+      ],
+      "timestamp": "2026-02-14T01:18:31.702395"
+    },
+    "self_calculation_available": {
+      "bs_calculator": true,
+      "greeks_calculator": true,
+      "iv_calculator": true
+    }
+  }
+}

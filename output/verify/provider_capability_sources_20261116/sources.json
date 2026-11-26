@@ -1,0 +1,46 @@
+[
+  {
+    "name": "ibkr_ticks",
+    "url": "https://interactivebrokers.github.io/tws-api/tick_types.html",
+    "status": 200,
+    "excerpts": [
+      {
+        "term": "open interest",
+        "text": "days. Multiplier of 100. For stocks only. IBApi.EWrapper.tickSize 165 Open Interest 22 (Deprecated, not currently in use) Total number of options that are not closed. IBApi.EWrapper.tickSize - Option Historical Volatility 23 The 30-day historical volatility (currently for stocks). IBApi.EWrapper.tickGeneric 104 Option Implied Vo"
+      },
+      {
+        "term": "day",
+        "text": "t the last price. IBApi.EWrapper.tickSize - High 6 High price for the day. IBApi.EWrapper.tickPrice - Low 7 Low price for the day. IBApi.EWrapper.tickPrice - Volume 8 Trading volume for the day for the selected contract (US Stocks: multiplier 100). IBApi.EWrapper.tickSize - Close Price 9 The last available closing price for the "
+      },
+      {
+        "term": "condition",
+        "text": "at while the TWS Time & Sales Window also has information about trade conditions available with data points, this data is not available through the API. So for instance, the 'unreportable' trade status displayed with points in the Time & Sales Window is not available through the API, and that trade data will appear in the API ju"
+      }
+    ]
+  },
+  {
+    "name": "ibkr_option_computations",
+    "url": "https://interactivebrokers.github.io/tws-api/option_computations.html",
+    "status": 200,
+    "excerpts": [
+      {
+        "term": "theta",
+        "text": "Market data related to options The option greek values- delta, gamma, theta, vega- are returned by default following a reqMktData() request for the option. See Available Tick Types Tick types \"Bid Option Computation\" (#10), \"Ask Option Computation\" (#11), \"Last Option Computation\" (#12), and \"Model Option Computation\" (#13) retu"
+      },
+      {
+        "term": "vega",
+        "text": "data related to options The option greek values- delta, gamma, theta, vega- are returned by default following a reqMktData() request for the option. See Available Tick Types Tick types \"Bid Option Computation\" (#10), \"Ask Option Computation\" (#11), \"Last Option Computation\" (#12), and \"Model Option Computation\" (#13) return all "
+      },
+      {
+        "term": "day",
+        "text": "ion prices is returned in tick 24. See Available Tick Types The IB 30-day volatility is the at-market volatility estimated for a maturity thirty calendar days forward of the current trading day, and is based on option prices from two consecutive expiration months. Calculating option prices and historical volatility The implied v"
+      }
+    ]
+  },
+  {
+    "name": "ibkr_theta",
+    "url": "https://www.interactivebrokers.com/campus/glossary-terms/theta/",
+    "status": 403,
+    "excerpts": []
+  }
+]

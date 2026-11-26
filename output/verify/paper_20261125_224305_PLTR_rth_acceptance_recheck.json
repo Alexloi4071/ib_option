@@ -1,0 +1,1395 @@
+{
+  "schema_version": "saved_rth_acceptance_audit_v1",
+  "status": "PARTIAL",
+  "audited_at": "2026-11-25T14:48:34+00:00",
+  "source": "D:\\option_trading_system\\output\\cross_ticker_rankings\\paper_20261125_224305_PLTR_20261231_rth.json",
+  "source_sha256": "ba361c8ff692019174b5d3f0677f60614500cc092a3ad769ef101f780ba120d8",
+  "report": "D:\\option_trading_system\\output\\PLTR\\report_PLTR_20261125_224305.txt",
+  "internal_consistency": {
+    "status": "PARTIAL",
+    "errors": [],
+    "lineage": {
+      "schema_version": "saved_option_lineage_audit_v1",
+      "audited_at": "2026-11-25T14:48:33+00:00",
+      "status": "numeric_lineage_pass_with_limitations",
+      "counts": {
+        "chains": 1,
+        "contracts": 70,
+        "iv_pairs_checked": 66,
+        "volume_zero": 46,
+        "open_interest_positive": 57,
+        "two_sided_non_crossed": 68,
+        "per_contract_stock_quote_context": 70,
+        "model_computation_timestamp_unavailable": 66,
+        "provider_quote_timestamp_unavailable": 70,
+        "open_interest_zero": 12,
+        "volume_positive": 23,
+        "quote_side_incomplete_or_crossed": 2,
+        "volume_missing": 1,
+        "open_interest_missing": 1
+      },
+      "error_counts": {},
+      "limitation_counts": {
+        "theta_day_basis_unverified": 66,
+        "oi_asof_unavailable": 70,
+        "quote_condition_unavailable": 70,
+        "share_deliverable_unverified": 70,
+        "explicit_iv_unit_pair_unavailable": 4
+      },
+      "examples": {
+        "theta_day_basis_unverified": [
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944985981,
+            "strike": 80.0,
+            "right": "C"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944985992,
+            "strike": 85.0,
+            "right": "C"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944986009,
+            "strike": 90.0,
+            "right": "C"
+          }
+        ],
+        "oi_asof_unavailable": [
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944985981,
+            "strike": 80.0,
+            "right": "C"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944985992,
+            "strike": 85.0,
+            "right": "C"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944986009,
+            "strike": 90.0,
+            "right": "C"
+          }
+        ],
+        "quote_condition_unavailable": [
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944985981,
+            "strike": 80.0,
+            "right": "C"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944985992,
+            "strike": 85.0,
+            "right": "C"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944986009,
+            "strike": 90.0,
+            "right": "C"
+          }
+        ],
+        "share_deliverable_unverified": [
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944985981,
+            "strike": 80.0,
+            "right": "C"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944985992,
+            "strike": 85.0,
+            "right": "C"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944986009,
+            "strike": 90.0,
+            "right": "C"
+          }
+        ],
+        "explicit_iv_unit_pair_unavailable": [
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944564109,
+            "strike": 225.0,
+            "right": "P"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944564241,
+            "strike": 235.0,
+            "right": "P"
+          },
+          {
+            "chain": "PLTR:2026-12-31",
+            "con_id": 944564304,
+            "strike": 240.0,
+            "right": "P"
+          }
+        ]
+      },
+      "fetch_counts": {
+        "PLTR:2026-12-31": 1
+      },
+      "chain_observation_ranges": {
+        "PLTR:2026-12-31": {
+          "first": "2026-11-25T14:43:43+00:00",
+          "last": "2026-11-25T14:43:44+00:00"
+        }
+      },
+      "option_model_vs_stock_price_difference_pct": {
+        "min": 0.3495267418041208,
+        "max": 0.3495267418041208,
+        "count": 66,
+        "interpretation": "different_observations_not_verified_provider_price_error"
+      },
+      "stock_option_observation_gap_seconds": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "iv_alias_precision": {
+        "relative_tolerance": 2e-07,
+        "absolute_tolerance_percent_points": 1e-07,
+        "max_observed_abs_difference_percent_points": 5.245208740234375e-06,
+        "basis": "independent_float32_alias_storage"
+      },
+      "scope": "internal_contract_identity_explicit_units_and_saved_fetch_counts",
+      "provider_price_truth_verified": false,
+      "execution_quality_accepted": false,
+      "empirical_probability_accepted": false,
+      "external_network_requests": 0
+    },
+    "selected_payoff": {
+      "audited_at": "2026-11-25T14:48:34.221984+00:00",
+      "status": "repair_batch_checks_pass",
+      "counts": {
+        "contracts": 70,
+        "stock_contexts": 70,
+        "ranked_rows_checked": 20,
+        "arithmetic_fields_checked": 120
+      },
+      "errors": [],
+      "stock_monitor_requests": {
+        "PLTR": {
+          "status": "subscribed",
+          "ticker": "PLTR",
+          "requests": 1
+        }
+      },
+      "scope": "saved_ingestion_and_selected_row_payoff_arithmetic",
+      "provider_price_truth_verified": false,
+      "all_formulas_verified": false,
+      "empirical_probability_verified": false,
+      "external_requests": 0
+    },
+    "full_candidate_arithmetic": {
+      "status": "PARTIAL",
+      "source_contracts": 70,
+      "expected_candidate_count": 140,
+      "recomputed_candidate_count": 140,
+      "compared_persisted_rows": 140,
+      "persisted_full_candidate_rows": 140,
+      "full_candidate_rows_available": true,
+      "formula_fields_checked": 959,
+      "strategy_counts_reconstructed": {
+        "long_call": 35,
+        "long_put": 35,
+        "short_call": 35,
+        "short_put": 35
+      },
+      "limitations": {
+        "missing_numeric_payoff_input": 3,
+        "persisted_full_candidate_rows": 140
+      },
+      "errors": [],
+      "scope": "full_saved_candidate_rows_compared_field_by_field_and_payoffs_cross_checked_against_independent_formulas"
+    },
+    "ranked_rows": {
+      "status": "PASS",
+      "displayed_copies_checked": 44,
+      "unique_ranked_rows": 20,
+      "copies_by_view": {
+        "ranked": 20,
+        "top_3_by_strategy.long_call": 3,
+        "top_3_by_strategy.long_put": 3,
+        "top_3_by_strategy.short_call": 3,
+        "top_3_by_strategy.short_put": 3,
+        "strategy_rankings.long_call.top_3": 3,
+        "strategy_rankings.long_put.top_3": 3,
+        "strategy_rankings.short_call.top_3": 3,
+        "strategy_rankings.short_put.top_3": 3
+      },
+      "strategy_counts": {
+        "long_call": 5,
+        "long_put": 5,
+        "short_call": 5,
+        "short_put": 5
+      },
+      "errors": [],
+      "exchange_resolution_by_snapshot": {
+        "missing": 70
+      },
+      "exchange_resolution_semantics": "Resolved exchange lists identify the exchange(s) posting the quoted bid/ask/last. They do not identify or guarantee the venue of a future execution.",
+      "scope": "persisted_rankings_only_not_the_full_candidate_universe"
+    },
+    "four_strategies_in_saved_rankings": {
+      "long_call": true,
+      "long_put": true,
+      "short_call": true,
+      "short_put": true
+    }
+  },
+  "execution_quality": {
+    "status": "all_blocked",
+    "scope": "full_candidate_universe_quote_quality_gate",
+    "candidate_count": 140,
+    "review_candidate_count": 0,
+    "diagnostic_only_count": 140,
+    "blocker_counts": {
+      "entry_price_below_intrinsic": 16,
+      "exchange_provenance_missing": 140,
+      "invalid_or_missing_entry_quote": 4,
+      "invalid_quote_value": 104,
+      "one_sided_or_missing_quote": 4,
+      "open_interest_not_fresh": 140,
+      "quote_condition_unverified": 140,
+      "stock_and_option_model_underlying_are_different_snapshots": 132,
+      "wide_spread": 50
+    },
+    "blocker_counts_by_strategy": {
+      "long_call": {
+        "exchange_provenance_missing": 35,
+        "invalid_or_missing_entry_quote": 1,
+        "invalid_quote_value": 27,
+        "one_sided_or_missing_quote": 1,
+        "open_interest_not_fresh": 35,
+        "quote_condition_unverified": 35,
+        "stock_and_option_model_underlying_are_different_snapshots": 35,
+        "wide_spread": 14
+      },
+      "long_put": {
+        "exchange_provenance_missing": 35,
+        "invalid_or_missing_entry_quote": 1,
+        "invalid_quote_value": 25,
+        "one_sided_or_missing_quote": 1,
+        "open_interest_not_fresh": 35,
+        "quote_condition_unverified": 35,
+        "stock_and_option_model_underlying_are_different_snapshots": 31,
+        "wide_spread": 11
+      },
+      "short_call": {
+        "entry_price_below_intrinsic": 3,
+        "exchange_provenance_missing": 35,
+        "invalid_or_missing_entry_quote": 1,
+        "invalid_quote_value": 27,
+        "one_sided_or_missing_quote": 1,
+        "open_interest_not_fresh": 35,
+        "quote_condition_unverified": 35,
+        "stock_and_option_model_underlying_are_different_snapshots": 35,
+        "wide_spread": 14
+      },
+      "short_put": {
+        "entry_price_below_intrinsic": 13,
+        "exchange_provenance_missing": 35,
+        "invalid_or_missing_entry_quote": 1,
+        "invalid_quote_value": 25,
+        "one_sided_or_missing_quote": 1,
+        "open_interest_not_fresh": 35,
+        "quote_condition_unverified": 35,
+        "stock_and_option_model_underlying_are_different_snapshots": 31,
+        "wide_spread": 11
+      }
+    },
+    "blocker_combinations": {
+      "entry_price_below_intrinsic|exchange_provenance_missing|invalid_quote_value|open_interest_not_fresh|quote_condition_unverified": 4,
+      "entry_price_below_intrinsic|exchange_provenance_missing|invalid_quote_value|open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots": 12,
+      "exchange_provenance_missing|invalid_or_missing_entry_quote|invalid_quote_value|one_sided_or_missing_quote|open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots": 4,
+      "exchange_provenance_missing|invalid_quote_value|open_interest_not_fresh|quote_condition_unverified": 4,
+      "exchange_provenance_missing|invalid_quote_value|open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots": 50,
+      "exchange_provenance_missing|invalid_quote_value|open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots|wide_spread": 30,
+      "exchange_provenance_missing|open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots": 16,
+      "exchange_provenance_missing|open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots|wide_spread": 20
+    },
+    "provider_evidence_only_blocked_count": 0,
+    "other_blocked_count": 140,
+    "unclassified_blocked_count": 0,
+    "counterfactual_review_candidate_count_after_removing_provider_evidence_gates": 0,
+    "counterfactual_is_diagnostic_only": true,
+    "by_strategy": {
+      "long_call": {
+        "candidate_count": 35,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 35,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 35,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "exchange_provenance_missing": 35,
+          "invalid_or_missing_entry_quote": 1,
+          "invalid_quote_value": 27,
+          "one_sided_or_missing_quote": 1,
+          "open_interest_not_fresh": 35,
+          "quote_condition_unverified": 35,
+          "stock_and_option_model_underlying_are_different_snapshots": 35,
+          "wide_spread": 14
+        }
+      },
+      "long_put": {
+        "candidate_count": 35,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 35,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 35,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "exchange_provenance_missing": 35,
+          "invalid_or_missing_entry_quote": 1,
+          "invalid_quote_value": 25,
+          "one_sided_or_missing_quote": 1,
+          "open_interest_not_fresh": 35,
+          "quote_condition_unverified": 35,
+          "stock_and_option_model_underlying_are_different_snapshots": 31,
+          "wide_spread": 11
+        }
+      },
+      "short_call": {
+        "candidate_count": 35,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 35,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 35,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 3,
+          "exchange_provenance_missing": 35,
+          "invalid_or_missing_entry_quote": 1,
+          "invalid_quote_value": 27,
+          "one_sided_or_missing_quote": 1,
+          "open_interest_not_fresh": 35,
+          "quote_condition_unverified": 35,
+          "stock_and_option_model_underlying_are_different_snapshots": 35,
+          "wide_spread": 14
+        }
+      },
+      "short_put": {
+        "candidate_count": 35,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 35,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 35,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 13,
+          "exchange_provenance_missing": 35,
+          "invalid_or_missing_entry_quote": 1,
+          "invalid_quote_value": 25,
+          "one_sided_or_missing_quote": 1,
+          "open_interest_not_fresh": 35,
+          "quote_condition_unverified": 35,
+          "stock_and_option_model_underlying_are_different_snapshots": 31,
+          "wide_spread": 11
+        }
+      }
+    },
+    "meaning": "Quote-quality review status only; it does not authorize order submission or establish account suitability.",
+    "counterfactual_meaning": "Sensitivity count only. Removing missing provider-evidence blockers is not an approved policy change and does not make these rows recommendations."
+  },
+  "decision": {
+    "PLTR:2026-12-31": {
+      "status": "available",
+      "action": "NO_TRADE",
+      "selected_candidate": null,
+      "selection_scope": "independent_strategies",
+      "forecast_source": "volatility_forecast_ensemble",
+      "forecast_volatility_decimal": 0.547072,
+      "probability_calibrated": false,
+      "ranking_basis": "within_strategy_feature_rank_with_shared_forecast_payoffs_before_costs",
+      "direction_bias": "bearish",
+      "direction_status": "available",
+      "direction_reason": null,
+      "direction_context": {
+        "source": "daily_price_technical_only",
+        "technical_status": "available",
+        "trend": "Bearish",
+        "score": -50.0,
+        "daily_data_source": "IBKR",
+        "last_completed_session": "2026-11-24",
+        "news_sentiment_included": false
+      },
+      "strategy_summary": {
+        "long_call": {
+          "candidate_count": 35,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_call",
+            "expiration": "2026-12-31",
+            "strike": 150.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 14.550000190734863,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 944561400,
+              "localSymbol": "PLTR  261231C00150000",
+              "tradingClass": "PLTR",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "PLTR",
+              "expiration": "2026-12-31",
+              "strike": 150.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.547072,
+              "horizon_years": 0.09934575973068874,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -278.61885917547085,
+              "expected_return_on_max_loss": -0.19149062235263029,
+              "max_loss_per_contract": 1455.0000190734863,
+              "max_profit_per_contract": null,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 1455.0000190734863,
+              "entry_debit_per_contract": 1455.0000190734863,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 164.55000019073486,
+              "probability_of_profit_at_expiry": 0.300725144690027,
+              "probability_of_finishing_itm": 0.5058183299555561,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": null,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "against",
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 64.0012,
+            "delta": 0.5845621228218079
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 150.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 14.550000190734863,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944561400,
+                "localSymbol": "PLTR  261231C00150000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 150.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -278.61885917547085,
+                "expected_return_on_max_loss": -0.19149062235263029,
+                "max_loss_per_contract": 1455.0000190734863,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1455.0000190734863,
+                "entry_debit_per_contract": 1455.0000190734863,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 164.55000019073486,
+                "probability_of_profit_at_expiry": 0.300725144690027,
+                "probability_of_finishing_itm": 0.5058183299555561,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 64.0012,
+              "delta": 0.5845621228218079
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 140.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 21.350000381469727,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944561310,
+                "localSymbol": "PLTR  261231C00140000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 140.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -375.0902486527295,
+                "expected_return_on_max_loss": -0.1756862959957045,
+                "max_loss_per_contract": 2135.0000381469727,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2135.0000381469727,
+                "entry_debit_per_contract": 2135.0000381469727,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 161.35000038146973,
+                "probability_of_profit_at_expiry": 0.3414809139794668,
+                "probability_of_finishing_itm": 0.6608192783497618,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 58.9568,
+              "delta": 0.7148898243904114
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 160.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 9.25,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944561504,
+                "localSymbol": "PLTR  261231C00160000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 160.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -179.72429482423138,
+                "expected_return_on_max_loss": -0.194296534945115,
+                "max_loss_per_contract": 925.0,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 925.0,
+                "entry_debit_per_contract": 925.0,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 169.25,
+                "probability_of_profit_at_expiry": 0.2464699330428044,
+                "probability_of_finishing_itm": 0.35953653903666705,
+                "probability_of_touch_strike": 0.7656528096468196,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 58.5374,
+              "delta": 0.4417518973350525
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 35,
+            "共同模型預期損益不為正": 35
+          }
+        },
+        "long_put": {
+          "candidate_count": 35,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_put",
+            "expiration": "2026-12-31",
+            "strike": 165.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 18.850000381469727,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 944563397,
+              "localSymbol": "PLTR  261231P00165000",
+              "tradingClass": "PLTR",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "PLTR",
+              "expiration": "2026-12-31",
+              "strike": 165.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.547072,
+              "horizon_years": 0.09934575973068874,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -66.120433363686,
+              "expected_return_on_max_loss": -0.035077152268222195,
+              "max_loss_per_contract": 1885.0000381469727,
+              "max_profit_per_contract": 14614.999961853027,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 1885.0000381469727,
+              "entry_debit_per_contract": 1885.0000381469727,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 146.14999961853027,
+              "probability_of_profit_at_expiry": 0.4343228386093496,
+              "probability_of_finishing_itm": 0.704764675779526,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "aligned",
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 66.1571,
+            "delta": -0.63248211145401
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 165.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 18.850000381469727,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944563397,
+                "localSymbol": "PLTR  261231P00165000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 165.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -66.120433363686,
+                "expected_return_on_max_loss": -0.035077152268222195,
+                "max_loss_per_contract": 1885.0000381469727,
+                "max_profit_per_contract": 14614.999961853027,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1885.0000381469727,
+                "entry_debit_per_contract": 1885.0000381469727,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 146.14999961853027,
+                "probability_of_profit_at_expiry": 0.4343228386093496,
+                "probability_of_finishing_itm": 0.704764675779526,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 66.1571,
+              "delta": -0.63248211145401
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 160.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 15.649999618530273,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944563339,
+                "localSymbol": "PLTR  261231P00160000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 160.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -82.72425667725827,
+                "expected_return_on_max_loss": -0.0528589512419599,
+                "max_loss_per_contract": 1564.9999618530273,
+                "max_profit_per_contract": 14435.000038146973,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1564.9999618530273,
+                "entry_debit_per_contract": 1564.9999618530273,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 144.35000038146973,
+                "probability_of_profit_at_expiry": 0.40623213509137557,
+                "probability_of_finishing_itm": 0.640463460963333,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 65.5394,
+              "delta": -0.5618478059768677
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 170.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 22.350000381469727,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944563443,
+                "localSymbol": "PLTR  261231P00170000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 170.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -49.21668961029155,
+                "expected_return_on_max_loss": -0.02202088983009453,
+                "max_loss_per_contract": 2235.0000381469727,
+                "max_profit_per_contract": 14764.999961853027,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2235.0000381469727,
+                "entry_debit_per_contract": 2235.0000381469727,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 147.64999961853027,
+                "probability_of_profit_at_expiry": 0.4577273233073131,
+                "probability_of_finishing_itm": 0.7615454075941893,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 65.5289,
+              "delta": -0.6971372961997986
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 34,
+            "共同模型預期損益不為正": 34,
+            "損益或到期時間輸入無效": 1
+          }
+        },
+        "short_call": {
+          "candidate_count": 35,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_call",
+            "expiration": "2026-12-31",
+            "strike": 180.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 2.4700000286102295,
+            "entry_price_source": "bid",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 944561732,
+              "localSymbol": "PLTR  261231C00180000",
+              "tradingClass": "PLTR",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "PLTR",
+              "expiration": "2026-12-31",
+              "strike": 180.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.547072,
+              "horizon_years": 0.09934575973068874,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -10.887775618050455,
+              "expected_return_on_max_loss": null,
+              "max_loss_per_contract": null,
+              "max_profit_per_contract": 247.00000286102295,
+              "max_loss_is_unlimited": true,
+              "capital_required_per_contract": null,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 247.00000286102295,
+              "breakeven": 182.47000002861023,
+              "probability_of_profit_at_expiry": 0.8690272160255024,
+              "probability_of_finishing_itm": 0.14852849710783045,
+              "probability_of_touch_strike": 0.311384093020054,
+              "probability_of_max_profit_at_expiry": 0.8514715028921696,
+              "comparability_reasons": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+              ],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "aligned",
+              "selection_blockers": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 54.2678,
+            "delta": 0.19794154167175293
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 180.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 2.4700000286102295,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944561732,
+                "localSymbol": "PLTR  261231C00180000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 180.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -10.887775618050455,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 247.00000286102295,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 247.00000286102295,
+                "breakeven": 182.47000002861023,
+                "probability_of_profit_at_expiry": 0.8690272160255024,
+                "probability_of_finishing_itm": 0.14852849710783045,
+                "probability_of_touch_strike": 0.311384093020054,
+                "probability_of_max_profit_at_expiry": 0.8514715028921696,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 54.2678,
+              "delta": 0.19794154167175293
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 175.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 3.3499999046325684,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944561684,
+                "localSymbol": "PLTR  261231C00175000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 175.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -7.101994413640256,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 334.99999046325684,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 334.99999046325684,
+                "breakeven": 178.34999990463257,
+                "probability_of_profit_at_expiry": 0.838756303616015,
+                "probability_of_finishing_itm": 0.18959439044452453,
+                "probability_of_touch_strike": 0.3987374657391576,
+                "probability_of_max_profit_at_expiry": 0.8104056095554755,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 52.9883,
+              "delta": 0.2518422603607178
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 100.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 53.0,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944985896,
+                "localSymbol": "PLTR  261231C00100000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 100.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 32.069741638436255,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 5300.0,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 5300.0,
+                "breakeven": 153.0,
+                "probability_of_profit_at_expiry": 0.5399301951008648,
+                "probability_of_finishing_itm": 0.991009939255034,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.008990060744966,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 51.4968,
+              "delta": 0.9682731032371521
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "裸賣看漲損失無上限，不能使用有限風險回報率排序": 31,
+            "報價或指派執行條件未通過": 31,
+            "共同模型預期損益不為正": 15,
+            "報價無效或單位衝突": 3,
+            "損益或到期時間輸入無效": 1
+          }
+        },
+        "short_put": {
+          "candidate_count": 35,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_put",
+            "expiration": "2026-12-31",
+            "strike": 120.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 1.940000057220459,
+            "entry_price_source": "bid",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 944562728,
+              "localSymbol": "PLTR  261231P00120000",
+              "tradingClass": "PLTR",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "PLTR",
+              "expiration": "2026-12-31",
+              "strike": 120.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.547072,
+              "horizon_years": 0.09934575973068874,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 107.69066947431955,
+              "expected_return_on_max_loss": 0.00912168977863072,
+              "max_loss_per_contract": 11805.999994277954,
+              "max_profit_per_contract": 194.0000057220459,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 12000.0,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 194.0000057220459,
+              "breakeven": 118.05999994277954,
+              "probability_of_profit_at_expiry": 0.9197213409716738,
+              "probability_of_finishing_itm": 0.09532189194863099,
+              "probability_of_touch_strike": 0.18345133920995144,
+              "probability_of_max_profit_at_expiry": 0.9046781080513691,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "against",
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 61.6125,
+            "delta": -0.11128044128417969
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 120.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 1.940000057220459,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944562728,
+                "localSymbol": "PLTR  261231P00120000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 120.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 107.69066947431955,
+                "expected_return_on_max_loss": 0.00912168977863072,
+                "max_loss_per_contract": 11805.999994277954,
+                "max_profit_per_contract": 194.0000057220459,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 12000.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 194.0000057220459,
+                "breakeven": 118.05999994277954,
+                "probability_of_profit_at_expiry": 0.9197213409716738,
+                "probability_of_finishing_itm": 0.09532189194863099,
+                "probability_of_touch_strike": 0.18345133920995144,
+                "probability_of_max_profit_at_expiry": 0.9046781080513691,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 61.6125,
+              "delta": -0.11128044128417969
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 130.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 3.450000047683716,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944562889,
+                "localSymbol": "PLTR  261231P00130000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 130.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 115.01400749364059,
+                "expected_return_on_max_loss": 0.00908842414357784,
+                "max_loss_per_contract": 12654.999995231628,
+                "max_profit_per_contract": 345.0000047683716,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 13000.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 345.0000047683716,
+                "breakeven": 126.54999995231628,
+                "probability_of_profit_at_expiry": 0.8414572735516243,
+                "probability_of_finishing_itm": 0.1992007014395037,
+                "probability_of_touch_strike": 0.3807101723194126,
+                "probability_of_max_profit_at_expiry": 0.8007992985604964,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 60.7174,
+              "delta": -0.18506395816802979
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 125.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 2.4700000286102295,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944562808,
+                "localSymbol": "PLTR  261231P00125000",
+                "tradingClass": "PLTR",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "PLTR",
+                "expiration": "2026-12-31",
+                "strike": 125.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.547072,
+                "horizon_years": 0.09934575973068874,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 101.8572416740124,
+                "expected_return_on_max_loss": 0.008312841075475037,
+                "max_loss_per_contract": 12252.999997138977,
+                "max_profit_per_contract": 247.00000286102295,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 12500.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 247.00000286102295,
+                "breakeven": 122.52999997138977,
+                "probability_of_profit_at_expiry": 0.8825198614157743,
+                "probability_of_finishing_itm": 0.14187458260124794,
+                "probability_of_touch_strike": 0.2721377443075352,
+                "probability_of_max_profit_at_expiry": 0.858125417398752,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 59.6184,
+              "delta": -0.14536520838737488
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 21,
+            "報價無效或單位衝突": 13,
+            "共同模型預期損益不為正": 6,
+            "損益或到期時間輸入無效": 1
+          }
+        }
+      },
+      "limitations": [
+        "四策略分別分析及排名；不合併 Long Call 與 Short Put，也不產生跨策略優勝者。",
+        "方向判斷目前只使用日線價格技術資料；公司新聞／消息情緒尚未接入共同決策。",
+        "機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。",
+        "回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。",
+        "備兌看漲按現價計入持股資本與到期股價損益；提前指派仍由獨立風險閘門處理。"
+      ],
+      "reason": null,
+      "diagnostic_candidate": null,
+      "top_candidates": [],
+      "eligible_count": 0,
+      "underlying_price_basis": {
+        "price": 152.63,
+        "source": "ibkr_stock_bid_ask_mid",
+        "observed_at": "2026-11-25T14:43:44+00:00",
+        "selection_rule": "earliest_saved_stock_observation_then_contract_id"
+      }
+    }
+  },
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "report_disclosure": {
+    "status": "PASS",
+    "errors": [],
+    "report_sha256": "c8e3e439db6b6f6b94f661feb0b2ba65fbccc61e4be191cf66dd4431f34f65a2",
+    "no_trade_surfaces_block": true,
+    "probability_calibration_labeled": true,
+    "scope": "saved_txt_decision_disclosure_only"
+  },
+  "interpretation": "Full candidate rows were persisted and compared field by field. The listed limitations identify which inputs or payoffs could not be verified. The audit recomputes the full candidate set from saved quotes, cross-checks deterministic payoffs against independent formulas, checks saved identifiers and inputs, and checks TXT disclosures when requested. It does not authenticate provider prices or validate quote conditions, OI effective dates, or empirical win rates."
+}

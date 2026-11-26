@@ -1,0 +1,33 @@
+{
+  "read_only": true,
+  "order_submission": "disabled",
+  "contract": {
+    "symbol": "AAPL",
+    "expiration": "2026-11-20",
+    "strike": 340.0,
+    "right": "C"
+  },
+  "requests": [
+    {
+      "tick_type": "BidAsk",
+      "tick_count": 0,
+      "sample": [],
+      "error_code": 10189,
+      "error": "Failed to request tick-by-tick data.BidAsk tick-by-tick requests are not supported for AAPL  261120C00340000."
+    },
+    {
+      "tick_type": "MidPoint",
+      "tick_count": 0,
+      "sample": [],
+      "error_code": 10189,
+      "error": "Failed to request tick-by-tick data.MidPoint tick-by-tick requests are not supported for AAPL  261120C00340000."
+    }
+  ],
+  "connected": true,
+  "market_data": {
+    "data_type": "Live",
+    "code": 1,
+    "is_rth": true,
+    "timestamp": "2026-09-23T16:53:15.677600+00:00"
+  }
+}

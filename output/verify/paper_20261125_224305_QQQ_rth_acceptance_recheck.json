@@ -1,0 +1,1372 @@
+{
+  "schema_version": "saved_rth_acceptance_audit_v1",
+  "status": "PARTIAL",
+  "audited_at": "2026-11-25T14:48:36+00:00",
+  "source": "D:\\option_trading_system\\output\\cross_ticker_rankings\\paper_20261125_224305_QQQ_20261231_rth.json",
+  "source_sha256": "bc18bde338402a73992de62f378912bdc91ad71e216f9d81321cb867f76bcb2d",
+  "report": "D:\\option_trading_system\\output\\QQQ\\report_QQQ_20261125_224305.txt",
+  "internal_consistency": {
+    "status": "PARTIAL",
+    "errors": [],
+    "lineage": {
+      "schema_version": "saved_option_lineage_audit_v1",
+      "audited_at": "2026-11-25T14:48:34+00:00",
+      "status": "numeric_lineage_pass_with_limitations",
+      "counts": {
+        "chains": 1,
+        "contracts": 566,
+        "iv_pairs_checked": 563,
+        "volume_zero": 306,
+        "open_interest_positive": 381,
+        "two_sided_non_crossed": 472,
+        "per_contract_stock_quote_context": 566,
+        "model_computation_timestamp_unavailable": 558,
+        "provider_quote_timestamp_unavailable": 566,
+        "open_interest_missing": 61,
+        "volume_positive": 190,
+        "volume_missing": 70,
+        "quote_side_incomplete_or_crossed": 94,
+        "open_interest_zero": 124
+      },
+      "error_counts": {},
+      "limitation_counts": {
+        "theta_day_basis_unverified": 558,
+        "oi_asof_unavailable": 566,
+        "quote_condition_unavailable": 566,
+        "share_deliverable_unverified": 566,
+        "explicit_iv_unit_pair_unavailable": 3
+      },
+      "examples": {
+        "theta_day_basis_unverified": [
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377689,
+            "strike": 405.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377774,
+            "strike": 410.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377836,
+            "strike": 415.0,
+            "right": "C"
+          }
+        ],
+        "oi_asof_unavailable": [
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377689,
+            "strike": 405.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377774,
+            "strike": 410.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377836,
+            "strike": 415.0,
+            "right": "C"
+          }
+        ],
+        "quote_condition_unavailable": [
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377689,
+            "strike": 405.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377774,
+            "strike": 410.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377836,
+            "strike": 415.0,
+            "right": "C"
+          }
+        ],
+        "share_deliverable_unverified": [
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377689,
+            "strike": 405.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377774,
+            "strike": 410.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 869377836,
+            "strike": 415.0,
+            "right": "C"
+          }
+        ],
+        "explicit_iv_unit_pair_unavailable": [
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 927887418,
+            "strike": 834.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 877185810,
+            "strike": 835.0,
+            "right": "C"
+          },
+          {
+            "chain": "QQQ:2026-12-31",
+            "con_id": 927887437,
+            "strike": 836.0,
+            "right": "C"
+          }
+        ]
+      },
+      "fetch_counts": {
+        "QQQ:2026-12-31": 1
+      },
+      "chain_observation_ranges": {
+        "QQQ:2026-12-31": {
+          "first": "2026-11-25T14:44:06+00:00",
+          "last": "2026-11-25T14:44:40+00:00"
+        }
+      },
+      "option_model_vs_stock_price_difference_pct": {
+        "min": 0.12103998544220607,
+        "max": 0.3296100816015764,
+        "count": 558,
+        "interpretation": "different_observations_not_verified_provider_price_error"
+      },
+      "stock_option_observation_gap_seconds": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "iv_alias_precision": {
+        "relative_tolerance": 2e-07,
+        "absolute_tolerance_percent_points": 1e-07,
+        "max_observed_abs_difference_percent_points": 5.9604644775390625e-06,
+        "basis": "independent_float32_alias_storage"
+      },
+      "scope": "internal_contract_identity_explicit_units_and_saved_fetch_counts",
+      "provider_price_truth_verified": false,
+      "execution_quality_accepted": false,
+      "empirical_probability_accepted": false,
+      "external_network_requests": 0
+    },
+    "selected_payoff": {
+      "audited_at": "2026-11-25T14:48:36.823505+00:00",
+      "status": "repair_batch_checks_pass",
+      "counts": {
+        "contracts": 566,
+        "stock_contexts": 566,
+        "ranked_rows_checked": 20,
+        "arithmetic_fields_checked": 120
+      },
+      "errors": [],
+      "stock_monitor_requests": {
+        "QQQ": {
+          "status": "subscribed",
+          "ticker": "QQQ",
+          "requests": 1
+        }
+      },
+      "scope": "saved_ingestion_and_selected_row_payoff_arithmetic",
+      "provider_price_truth_verified": false,
+      "all_formulas_verified": false,
+      "empirical_probability_verified": false,
+      "external_requests": 0
+    },
+    "full_candidate_arithmetic": {
+      "status": "PARTIAL",
+      "source_contracts": 566,
+      "expected_candidate_count": 1132,
+      "recomputed_candidate_count": 1132,
+      "compared_persisted_rows": 1132,
+      "persisted_full_candidate_rows": 1132,
+      "full_candidate_rows_available": true,
+      "formula_fields_checked": 6776,
+      "strategy_counts_reconstructed": {
+        "long_call": 283,
+        "long_put": 283,
+        "short_call": 283,
+        "short_put": 283
+      },
+      "limitations": {
+        "missing_numeric_payoff_input": 164,
+        "persisted_full_candidate_rows": 1132
+      },
+      "errors": [],
+      "scope": "full_saved_candidate_rows_compared_field_by_field_and_payoffs_cross_checked_against_independent_formulas"
+    },
+    "ranked_rows": {
+      "status": "PASS",
+      "displayed_copies_checked": 44,
+      "unique_ranked_rows": 20,
+      "copies_by_view": {
+        "ranked": 20,
+        "top_3_by_strategy.long_call": 3,
+        "top_3_by_strategy.long_put": 3,
+        "top_3_by_strategy.short_call": 3,
+        "top_3_by_strategy.short_put": 3,
+        "strategy_rankings.long_call.top_3": 3,
+        "strategy_rankings.long_put.top_3": 3,
+        "strategy_rankings.short_call.top_3": 3,
+        "strategy_rankings.short_put.top_3": 3
+      },
+      "strategy_counts": {
+        "long_call": 5,
+        "long_put": 5,
+        "short_call": 5,
+        "short_put": 5
+      },
+      "errors": [],
+      "exchange_resolution_by_snapshot": {
+        "missing": 566
+      },
+      "exchange_resolution_semantics": "Resolved exchange lists identify the exchange(s) posting the quoted bid/ask/last. They do not identify or guarantee the venue of a future execution.",
+      "scope": "persisted_rankings_only_not_the_full_candidate_universe"
+    },
+    "four_strategies_in_saved_rankings": {
+      "long_call": true,
+      "long_put": true,
+      "short_call": true,
+      "short_put": true
+    }
+  },
+  "execution_quality": {
+    "status": "all_blocked",
+    "scope": "full_candidate_universe_quote_quality_gate",
+    "candidate_count": 1132,
+    "review_candidate_count": 0,
+    "diagnostic_only_count": 1132,
+    "blocker_counts": {
+      "entry_price_below_intrinsic": 180,
+      "exchange_provenance_missing": 1132,
+      "invalid_or_missing_entry_quote": 188,
+      "invalid_quote_value": 798,
+      "one_sided_or_missing_quote": 188,
+      "open_interest_not_fresh": 1132,
+      "quote_condition_unverified": 1132,
+      "stock_and_option_model_underlying_are_different_snapshots": 8,
+      "wide_spread": 116
+    },
+    "blocker_counts_by_strategy": {
+      "long_call": {
+        "exchange_provenance_missing": 283,
+        "invalid_or_missing_entry_quote": 94,
+        "invalid_quote_value": 184,
+        "one_sided_or_missing_quote": 94,
+        "open_interest_not_fresh": 283,
+        "quote_condition_unverified": 283,
+        "stock_and_option_model_underlying_are_different_snapshots": 4,
+        "wide_spread": 58
+      },
+      "long_put": {
+        "exchange_provenance_missing": 283,
+        "invalid_quote_value": 215,
+        "open_interest_not_fresh": 283,
+        "quote_condition_unverified": 283
+      },
+      "short_call": {
+        "exchange_provenance_missing": 283,
+        "invalid_or_missing_entry_quote": 94,
+        "invalid_quote_value": 184,
+        "one_sided_or_missing_quote": 94,
+        "open_interest_not_fresh": 283,
+        "quote_condition_unverified": 283,
+        "stock_and_option_model_underlying_are_different_snapshots": 4,
+        "wide_spread": 58
+      },
+      "short_put": {
+        "entry_price_below_intrinsic": 180,
+        "exchange_provenance_missing": 283,
+        "invalid_quote_value": 215,
+        "open_interest_not_fresh": 283,
+        "quote_condition_unverified": 283
+      }
+    },
+    "blocker_combinations": {
+      "entry_price_below_intrinsic|exchange_provenance_missing|invalid_quote_value|open_interest_not_fresh|quote_condition_unverified": 170,
+      "entry_price_below_intrinsic|exchange_provenance_missing|open_interest_not_fresh|quote_condition_unverified": 10,
+      "exchange_provenance_missing|invalid_or_missing_entry_quote|invalid_quote_value|one_sided_or_missing_quote|open_interest_not_fresh|quote_condition_unverified": 180,
+      "exchange_provenance_missing|invalid_or_missing_entry_quote|invalid_quote_value|one_sided_or_missing_quote|open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots": 8,
+      "exchange_provenance_missing|invalid_quote_value|open_interest_not_fresh|quote_condition_unverified": 374,
+      "exchange_provenance_missing|invalid_quote_value|open_interest_not_fresh|quote_condition_unverified|wide_spread": 66,
+      "exchange_provenance_missing|open_interest_not_fresh|quote_condition_unverified": 274,
+      "exchange_provenance_missing|open_interest_not_fresh|quote_condition_unverified|wide_spread": 50
+    },
+    "provider_evidence_only_blocked_count": 0,
+    "other_blocked_count": 1132,
+    "unclassified_blocked_count": 0,
+    "counterfactual_review_candidate_count_after_removing_provider_evidence_gates": 0,
+    "counterfactual_is_diagnostic_only": true,
+    "by_strategy": {
+      "long_call": {
+        "candidate_count": 283,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 283,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 283,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "exchange_provenance_missing": 283,
+          "invalid_or_missing_entry_quote": 94,
+          "invalid_quote_value": 184,
+          "one_sided_or_missing_quote": 94,
+          "open_interest_not_fresh": 283,
+          "quote_condition_unverified": 283,
+          "stock_and_option_model_underlying_are_different_snapshots": 4,
+          "wide_spread": 58
+        }
+      },
+      "long_put": {
+        "candidate_count": 283,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 283,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 283,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "exchange_provenance_missing": 283,
+          "invalid_quote_value": 215,
+          "open_interest_not_fresh": 283,
+          "quote_condition_unverified": 283
+        }
+      },
+      "short_call": {
+        "candidate_count": 283,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 283,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 283,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "exchange_provenance_missing": 283,
+          "invalid_or_missing_entry_quote": 94,
+          "invalid_quote_value": 184,
+          "one_sided_or_missing_quote": 94,
+          "open_interest_not_fresh": 283,
+          "quote_condition_unverified": 283,
+          "stock_and_option_model_underlying_are_different_snapshots": 4,
+          "wide_spread": 58
+        }
+      },
+      "short_put": {
+        "candidate_count": 283,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 283,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 283,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 180,
+          "exchange_provenance_missing": 283,
+          "invalid_quote_value": 215,
+          "open_interest_not_fresh": 283,
+          "quote_condition_unverified": 283
+        }
+      }
+    },
+    "meaning": "Quote-quality review status only; it does not authorize order submission or establish account suitability.",
+    "counterfactual_meaning": "Sensitivity count only. Removing missing provider-evidence blockers is not an approved policy change and does not make these rows recommendations."
+  },
+  "decision": {
+    "QQQ:2026-12-31": {
+      "status": "available",
+      "action": "NO_TRADE",
+      "selected_candidate": null,
+      "selection_scope": "independent_strategies",
+      "forecast_source": "volatility_forecast_ensemble",
+      "forecast_volatility_decimal": 0.294634,
+      "probability_calibrated": false,
+      "ranking_basis": "within_strategy_feature_rank_with_shared_forecast_payoffs_before_costs",
+      "direction_bias": "bearish",
+      "direction_status": "available",
+      "direction_reason": null,
+      "direction_context": {
+        "source": "daily_price_technical_only",
+        "technical_status": "available",
+        "trend": "Bearish",
+        "score": -50.0,
+        "daily_data_source": "IBKR",
+        "last_completed_session": "2026-11-24",
+        "news_sentiment_included": false
+      },
+      "strategy_summary": {
+        "long_call": {
+          "candidate_count": 283,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_call",
+            "expiration": "2026-12-31",
+            "strike": 600.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 34.93000030517578,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 843099441,
+              "localSymbol": "QQQ   261231C00600000",
+              "tradingClass": "QQQ",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "QQQ",
+              "expiration": "2026-12-31",
+              "strike": 600.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.294634,
+              "horizon_years": 0.09934394712576104,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -793.2850083005974,
+              "expected_return_on_max_loss": -0.22710707167759506,
+              "max_loss_per_contract": 3493.000030517578,
+              "max_profit_per_contract": null,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 3493.000030517578,
+              "entry_debit_per_contract": 3493.000030517578,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 634.9300003051758,
+              "probability_of_profit_at_expiry": 0.30824659495499673,
+              "probability_of_finishing_itm": 0.5431995826719774,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": null,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "against",
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 69.6947,
+            "delta": 0.586365282535553
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 600.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 34.93000030517578,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843099441,
+                "localSymbol": "QQQ   261231C00600000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 600.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -793.2850083005974,
+                "expected_return_on_max_loss": -0.22710707167759506,
+                "max_loss_per_contract": 3493.000030517578,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 3493.000030517578,
+                "entry_debit_per_contract": 3493.000030517578,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 634.9300003051758,
+                "probability_of_profit_at_expiry": 0.30824659495499673,
+                "probability_of_finishing_itm": 0.5431995826719774,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 69.6947,
+              "delta": 0.586365282535553
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 615.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 26.030000686645508,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843099605,
+                "localSymbol": "QQQ   261231C00615000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 615.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -638.3711022974808,
+                "expected_return_on_max_loss": -0.24524436629192722,
+                "max_loss_per_contract": 2603.000068664551,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2603.000068664551,
+                "entry_debit_per_contract": 2603.000068664551,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 641.0300006866455,
+                "probability_of_profit_at_expiry": 0.27299246163491997,
+                "probability_of_finishing_itm": 0.4374651083270056,
+                "probability_of_touch_strike": 0.906875403099004,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 68.9491,
+              "delta": 0.49686485528945923
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 610.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 28.850000381469727,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843099550,
+                "localSymbol": "QQQ   261231C00610000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 610.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -692.9566031281468,
+                "expected_return_on_max_loss": -0.24019292685113128,
+                "max_loss_per_contract": 2885.0000381469727,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2885.0000381469727,
+                "entry_debit_per_contract": 2885.0000381469727,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 638.8500003814697,
+                "probability_of_profit_at_expiry": 0.2853215689084737,
+                "probability_of_finishing_itm": 0.4722980445737084,
+                "probability_of_touch_strike": 0.9805312274264141,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 68.8185,
+              "delta": 0.5318804979324341
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 213,
+            "共同模型預期損益不為正": 146,
+            "損益或到期時間輸入無效": 70
+          }
+        },
+        "long_put": {
+          "candidate_count": 283,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_put",
+            "expiration": "2026-12-31",
+            "strike": 635.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 40.970001220703125,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 843104482,
+              "localSymbol": "QQQ   261231P00635000",
+              "tradingClass": "QQQ",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "QQQ",
+              "expiration": "2026-12-31",
+              "strike": 635.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.294634,
+              "horizon_years": 0.09934394712576104,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -244.0279125184304,
+              "expected_return_on_max_loss": -0.05956258365819068,
+              "max_loss_per_contract": 4097.0001220703125,
+              "max_profit_per_contract": 59402.99987792969,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 4097.0001220703125,
+              "entry_debit_per_contract": 4097.0001220703125,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 594.0299987792969,
+              "probability_of_profit_at_expiry": 0.4144241790823516,
+              "probability_of_finishing_itm": 0.6921710499770277,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "aligned",
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 76.6873,
+            "delta": -0.6296668648719788
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 635.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 40.970001220703125,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843104482,
+                "localSymbol": "QQQ   261231P00635000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 635.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -244.0279125184304,
+                "expected_return_on_max_loss": -0.05956258365819068,
+                "max_loss_per_contract": 4097.0001220703125,
+                "max_profit_per_contract": 59402.99987792969,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 4097.0001220703125,
+                "entry_debit_per_contract": 4097.0001220703125,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 594.0299987792969,
+                "probability_of_profit_at_expiry": 0.4144241790823516,
+                "probability_of_finishing_itm": 0.6921710499770277,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 76.6873,
+              "delta": -0.6296668648719788
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 630.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 38.06999969482422,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843104415,
+                "localSymbol": "QQQ   261231P00630000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 630.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -292.5353613975915,
+                "expected_return_on_max_loss": -0.07684144043672345,
+                "max_loss_per_contract": 3806.999969482422,
+                "max_profit_per_contract": 59193.00003051758,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 3806.999969482422,
+                "entry_debit_per_contract": 3806.999969482422,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 591.9300003051758,
+                "probability_of_profit_at_expiry": 0.39962648966101455,
+                "probability_of_finishing_itm": 0.6616200072711543,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 76.618,
+              "delta": -0.5981122851371765
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 625.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 35.47999954223633,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843104348,
+                "localSymbol": "QQQ   261231P00625000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 625.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -356.4210601298157,
+                "expected_return_on_max_loss": -0.100456895357488,
+                "max_loss_per_contract": 3547.999954223633,
+                "max_profit_per_contract": 58952.00004577637,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 3547.999954223633,
+                "entry_debit_per_contract": 3547.999954223633,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 589.5200004577637,
+                "probability_of_profit_at_expiry": 0.38275779286430733,
+                "probability_of_finishing_itm": 0.6297098488460209,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 75.9324,
+              "delta": -0.5673192739486694
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 283,
+            "共同模型預期損益不為正": 171
+          }
+        },
+        "short_call": {
+          "candidate_count": 283,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_call",
+            "expiration": "2026-12-31",
+            "strike": 655.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 8.859999656677246,
+            "entry_price_source": "bid",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 843100139,
+              "localSymbol": "QQQ   261231C00655000",
+              "tradingClass": "QQQ",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "QQQ",
+              "expiration": "2026-12-31",
+              "strike": 655.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.294634,
+              "horizon_years": 0.09934394712576104,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 168.46393852830204,
+              "expected_return_on_max_loss": null,
+              "max_loss_per_contract": null,
+              "max_profit_per_contract": 885.9999656677246,
+              "max_loss_is_unlimited": true,
+              "capital_required_per_contract": null,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 885.9999656677246,
+              "breakeven": 663.8599996566772,
+              "probability_of_profit_at_expiry": 0.836610857223474,
+              "probability_of_finishing_itm": 0.20159414318620583,
+              "probability_of_touch_strike": 0.41414303487835724,
+              "probability_of_max_profit_at_expiry": 0.7984058568137942,
+              "comparability_reasons": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+              ],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "aligned",
+              "selection_blockers": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                "報價或指派執行條件未通過"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 65.7699,
+            "delta": 0.260876327753067
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 655.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 8.859999656677246,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843100139,
+                "localSymbol": "QQQ   261231C00655000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 655.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 168.46393852830204,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 885.9999656677246,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 885.9999656677246,
+                "breakeven": 663.8599996566772,
+                "probability_of_profit_at_expiry": 0.836610857223474,
+                "probability_of_finishing_itm": 0.20159414318620583,
+                "probability_of_touch_strike": 0.41414303487835724,
+                "probability_of_max_profit_at_expiry": 0.7984058568137942,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 65.7699,
+              "delta": 0.260876327753067
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 660.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 7.489999771118164,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843100204,
+                "localSymbol": "QQQ   261231C00660000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 660.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 126.6274593440528,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 748.9999771118164,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 748.9999771118164,
+                "breakeven": 667.4899997711182,
+                "probability_of_profit_at_expiry": 0.8506777519713768,
+                "probability_of_finishing_itm": 0.17935416358815703,
+                "probability_of_touch_strike": 0.36813821380915884,
+                "probability_of_max_profit_at_expiry": 0.820645836411843,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 65.5606,
+              "delta": 0.23177576065063477
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 664.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 6.550000190734863,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 927884737,
+                "localSymbol": "QQQ   261231C00664000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 664.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 101.02689016628403,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 655.0000190734863,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 655.0000190734863,
+                "breakeven": 670.5500001907349,
+                "probability_of_profit_at_expiry": 0.861834235860224,
+                "probability_of_finishing_itm": 0.1628296870630127,
+                "probability_of_touch_strike": 0.33400234293486897,
+                "probability_of_max_profit_at_expiry": 0.8371703129369873,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 63.8003,
+              "delta": 0.20644636452198029
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "裸賣看漲損失無上限，不能使用有限風險回報率排序": 189,
+            "報價或指派執行條件未通過": 189,
+            "共同模型預期損益不為正": 84,
+            "損益或到期時間輸入無效": 94
+          }
+        },
+        "short_put": {
+          "candidate_count": 283,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_put",
+            "expiration": "2026-12-31",
+            "strike": 520.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 6.940000057220459,
+            "entry_price_source": "bid",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 843102976,
+              "localSymbol": "QQQ   261231P00520000",
+              "tradingClass": "QQQ",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "QQQ",
+              "expiration": "2026-12-31",
+              "strike": 520.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.294634,
+              "horizon_years": 0.09934394712576104,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 597.5678946148545,
+              "expected_return_on_max_loss": 0.011647134734368299,
+              "max_loss_per_contract": 51305.999994277954,
+              "max_profit_per_contract": 694.0000057220459,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 52000.0,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 694.0000057220459,
+              "breakeven": 513.0599999427795,
+              "probability_of_profit_at_expiry": 0.9636038581860257,
+              "probability_of_finishing_itm": 0.049527936787488555,
+              "probability_of_touch_strike": 0.0972014098998388,
+              "probability_of_max_profit_at_expiry": 0.9504720632125114,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "against",
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 82.5267,
+            "delta": -0.134571373462677
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 520.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 6.940000057220459,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843102976,
+                "localSymbol": "QQQ   261231P00520000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 520.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 597.5678946148545,
+                "expected_return_on_max_loss": 0.011647134734368299,
+                "max_loss_per_contract": 51305.999994277954,
+                "max_profit_per_contract": 694.0000057220459,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 52000.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 694.0000057220459,
+                "breakeven": 513.0599999427795,
+                "probability_of_profit_at_expiry": 0.9636038581860257,
+                "probability_of_finishing_itm": 0.049527936787488555,
+                "probability_of_touch_strike": 0.0972014098998388,
+                "probability_of_max_profit_at_expiry": 0.9504720632125114,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 82.5267,
+              "delta": -0.134571373462677
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 525.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 7.510000228881836,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843103036,
+                "localSymbol": "QQQ   261231P00525000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 525.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 627.0090705787784,
+                "expected_return_on_max_loss": 0.012116351443624026,
+                "max_loss_per_contract": 51748.99997711182,
+                "max_profit_per_contract": 751.0000228881836,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 52500.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 751.0000228881836,
+                "breakeven": 517.4899997711182,
+                "probability_of_profit_at_expiry": 0.9555802711309515,
+                "probability_of_finishing_itm": 0.06100381361293122,
+                "probability_of_touch_strike": 0.11964589480092122,
+                "probability_of_max_profit_at_expiry": 0.9389961863870688,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 81.7857,
+              "delta": -0.14613224565982819
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 515.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 6.409999847412109,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 843102925,
+                "localSymbol": "QQQ   261231P00515000",
+                "tradingClass": "QQQ",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "QQQ",
+                "expiration": "2026-12-31",
+                "strike": 515.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.294634,
+                "horizon_years": 0.09934394712576104,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 566.8215330035458,
+                "expected_return_on_max_loss": 0.011144960239750826,
+                "max_loss_per_contract": 50859.00001525879,
+                "max_profit_per_contract": 640.9999847412109,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 51500.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 640.9999847412109,
+                "breakeven": 508.5900001525879,
+                "probability_of_profit_at_expiry": 0.9705111719542068,
+                "probability_of_finishing_itm": 0.039758945438626715,
+                "probability_of_touch_strike": 0.07807753259108544,
+                "probability_of_max_profit_at_expiry": 0.9602410545613733,
+                "comparability_reasons": [],
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 81.5462,
+              "delta": -0.12505663931369781
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 103,
+            "共同模型預期損益不為正": 48,
+            "報價無效或單位衝突": 180
+          }
+        }
+      },
+      "limitations": [
+        "四策略分別分析及排名；不合併 Long Call 與 Short Put，也不產生跨策略優勝者。",
+        "方向判斷目前只使用日線價格技術資料；公司新聞／消息情緒尚未接入共同決策。",
+        "機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。",
+        "回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。",
+        "備兌看漲按現價計入持股資本與到期股價損益；提前指派仍由獨立風險閘門處理。"
+      ],
+      "reason": null,
+      "diagnostic_candidate": null,
+      "top_candidates": [],
+      "eligible_count": 0,
+      "underlying_price_basis": {
+        "price": 608.6949999999999,
+        "source": "ibkr_stock_bid_ask_mid",
+        "observed_at": "2026-11-25T14:44:07+00:00",
+        "selection_rule": "earliest_saved_stock_observation_then_contract_id"
+      }
+    }
+  },
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "report_disclosure": {
+    "status": "PASS",
+    "errors": [],
+    "report_sha256": "a8c6d39f19118653b9488bd9b605a250fa8e4a5fc9e66af5ae77466614f3af6a",
+    "no_trade_surfaces_block": true,
+    "probability_calibration_labeled": true,
+    "scope": "saved_txt_decision_disclosure_only"
+  },
+  "interpretation": "Full candidate rows were persisted and compared field by field. The listed limitations identify which inputs or payoffs could not be verified. The audit recomputes the full candidate set from saved quotes, cross-checks deterministic payoffs against independent formulas, checks saved identifiers and inputs, and checks TXT disclosures when requested. It does not authenticate provider prices or validate quote conditions, OI effective dates, or empirical win rates."
+}

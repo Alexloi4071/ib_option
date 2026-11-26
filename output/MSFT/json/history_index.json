@@ -1,0 +1,173 @@
+[
+  {
+    "timestamp": "20260211_235052",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260211_235052.json",
+    "summary": {
+      "price": 404.43,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260212_001533",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260212_001533.json",
+    "summary": {
+      "price": 403.91,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260328_144054",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260328_144054.json",
+    "summary": {
+      "price": 356.77,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260329_115838",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260329_115838.json",
+    "summary": {
+      "price": 356.77,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260329_132748",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260329_132748.json",
+    "summary": {
+      "price": 356.77,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260402_222712",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260402_222712.json",
+    "summary": {
+      "price": 365.91,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260415_221320",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260415_221320.json",
+    "summary": {
+      "price": 404.87,
+      "direction": "Neutral",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260415_224915",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260415_224915.json",
+    "summary": {
+      "price": 405.8,
+      "direction": "Neutral",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260611_145543",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260611_145543.json",
+    "summary": {
+      "price": 397.36,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260611_215745",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260611_215745.json",
+    "summary": {
+      "price": 392.35,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260612_014342",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260612_014342.json",
+    "summary": {
+      "price": 389.13009644,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260612_022052",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260612_022052.json",
+    "summary": {
+      "price": 389.13000488,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260612_022904",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260612_022904.json",
+    "summary": {
+      "price": 388.8500061,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260612_220030",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260612_220030.json",
+    "summary": {
+      "price": 383.54998779,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260616_234920",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260616_234920.json",
+    "summary": {
+      "price": 393.05499268,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260616_235554",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260616_235554.json",
+    "summary": {
+      "price": 393.36999512,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260616_235607",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260616_235607.json",
+    "summary": {
+      "price": 393.23999023,
+      "direction": "Put",
+      "score": 95
+    }
+  },
+  {
+    "timestamp": "20260706_214906",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260706_214906.json",
+    "summary": {
+      "price": 384.55499268,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260707_001737",
+    "file_path": "output/MSFT\\json\\report_MSFT_20260707_001737.json",
+    "summary": {
+      "price": 384.32000732,
+      "direction": "Put",
+      "score": null
+    }
+  }
+]

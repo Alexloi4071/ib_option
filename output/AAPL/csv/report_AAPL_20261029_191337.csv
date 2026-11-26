@@ -1,0 +1,2028 @@
+模塊,指標,數值
+portfolio_risk,status,available
+portfolio_risk,before.delta,0.0
+portfolio_risk,before.gamma,0.0
+portfolio_risk,before.vega,0.0
+portfolio_risk,before.theta,0.0
+portfolio_risk,after.delta,0.0
+portfolio_risk,after.gamma,0.0
+portfolio_risk,after.vega,0.0
+portfolio_risk,after.theta,0.0
+portfolio_risk,change.delta,0.0
+portfolio_risk,change.gamma,0.0
+portfolio_risk,change.vega,0.0
+portfolio_risk,change.theta,0.0
+portfolio_risk,assignment_capital_required,0.0
+portfolio_risk,assignment_capital_currency,None
+portfolio_risk,assignment_capital_base,None
+portfolio_risk,assignment_capital_base_currency,USD
+portfolio_risk,estimated_margin_requirement,0.0
+portfolio_risk,largest_position_concentration,0.8567928180820663
+portfolio_risk,concentration_by_currency.USD,0.8567928180820663
+portfolio_risk,concentration_by_currency.JPY,1.0
+portfolio_risk,notional_by_currency.USD,336289.0
+portfolio_risk,notional_by_currency.JPY,1898200.0
+portfolio_risk,notional_by_currency_base.USD,336289.0
+portfolio_risk,notional_by_currency_base.JPY,None
+portfolio_risk,before_total_notional,336289.0
+portfolio_risk,after_total_notional,336289.0
+portfolio_risk,candidate_notional,0.0
+portfolio_risk,option_position_count,0
+portfolio_risk,greek_status,no_option_positions
+portfolio_risk,position_greek_status,no_option_positions
+portfolio_risk,greek_coverage_status,not_applicable
+portfolio_risk,partial_option_greek_position_count,0
+portfolio_risk,delayed_or_frozen_option_position_count,0
+portfolio_risk,zero_quantity_option_position_count,0
+portfolio_risk,greek_coverage.delta.available_count,0
+portfolio_risk,greek_coverage.delta.total_option_positions,0
+portfolio_risk,greek_coverage.delta.coverage_pct,100.0
+portfolio_risk,greek_coverage.gamma.available_count,0
+portfolio_risk,greek_coverage.gamma.total_option_positions,0
+portfolio_risk,greek_coverage.gamma.coverage_pct,100.0
+portfolio_risk,greek_coverage.vega.available_count,0
+portfolio_risk,greek_coverage.vega.total_option_positions,0
+portfolio_risk,greek_coverage.vega.coverage_pct,100.0
+portfolio_risk,greek_coverage.theta.available_count,0
+portfolio_risk,greek_coverage.theta.total_option_positions,0
+portfolio_risk,greek_coverage.theta.coverage_pct,100.0
+portfolio_risk,greek_exposure_by_currency.USD.before.delta,0.0
+portfolio_risk,greek_exposure_by_currency.USD.before.gamma,0.0
+portfolio_risk,greek_exposure_by_currency.USD.before.vega,0.0
+portfolio_risk,greek_exposure_by_currency.USD.before.theta,0.0
+portfolio_risk,greek_exposure_by_currency.USD.after.delta,0.0
+portfolio_risk,greek_exposure_by_currency.USD.after.gamma,0.0
+portfolio_risk,greek_exposure_by_currency.USD.after.vega,0.0
+portfolio_risk,greek_exposure_by_currency.USD.after.theta,0.0
+portfolio_risk,greek_exposure_by_currency.USD.change.delta,0.0
+portfolio_risk,greek_exposure_by_currency.USD.change.gamma,0.0
+portfolio_risk,greek_exposure_by_currency.USD.change.vega,0.0
+portfolio_risk,greek_exposure_by_currency.USD.change.theta,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.before.delta,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.before.gamma,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.before.vega,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.before.theta,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.after.delta,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.after.gamma,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.after.vega,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.after.theta,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.change.delta,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.change.gamma,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.change.vega,0.0
+portfolio_risk,greek_exposure_by_currency.JPY.change.theta,0.0
+portfolio_risk,risk_scope,us_equity_options_usd
+portfolio_risk,scope_currency,USD
+portfolio_risk,out_of_scope_position_count,1
+portfolio_risk,out_of_scope_currencies,['JPY']
+portfolio_risk,currency_conversion_available,True
+portfolio_risk,greek_currency,USD
+portfolio_risk,base_currency,USD
+portfolio_risk,fx_conversion.status,not_required
+portfolio_risk,fx_conversion.base_currency,USD
+portfolio_risk,fx_conversion.rates.USD,1.0
+portfolio_risk,fx_conversion.requested_currencies,['USD']
+portfolio_risk,fx_conversion.missing_currencies,[]
+portfolio_risk,fx_conversion.source,system_us_options_scope
+portfolio_risk,fx_conversion.as_of,None
+portfolio_risk,fx_conversion.provider_as_of_status,not_required
+portfolio_risk,fx_conversion.warnings,[]
+portfolio_risk,fx_conversion.explicit,False
+portfolio_risk,fx_conversion.ignored_input,False
+portfolio_risk,greek_exposure_base.before.delta,0.0
+portfolio_risk,greek_exposure_base.before.gamma,0.0
+portfolio_risk,greek_exposure_base.before.vega,0.0
+portfolio_risk,greek_exposure_base.before.theta,0.0
+portfolio_risk,greek_exposure_base.after.delta,0.0
+portfolio_risk,greek_exposure_base.after.gamma,0.0
+portfolio_risk,greek_exposure_base.after.vega,0.0
+portfolio_risk,greek_exposure_base.after.theta,0.0
+portfolio_risk,greek_exposure_base.change.delta,0.0
+portfolio_risk,greek_exposure_base.change.gamma,0.0
+portfolio_risk,greek_exposure_base.change.vega,0.0
+portfolio_risk,greek_exposure_base.change.theta,0.0
+portfolio_risk,risk_warnings,"['out_of_scope_positions:JPY', 'out_of_scope_positions_informational_only', 'candidate_greeks_incomplete']"
+portfolio_risk,risk_breaches,['concentration_limit']
+portfolio_risk,risk_status,blocked
+portfolio_risk,position_count,4
+portfolio_risk,read_only,True
+portfolio_risk,manual_review_required,True
+portfolio_risk,ibkr_margin_snapshot.status,available
+portfolio_risk,ibkr_margin_snapshot.source,ibkr_account_summary
+portfolio_risk,ibkr_margin_snapshot.read_only,True
+portfolio_risk,ibkr_margin_snapshot.values.AvailableFunds.value,7888427.74
+portfolio_risk,ibkr_margin_snapshot.values.AvailableFunds.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values.AvailableFunds.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values.BuyingPower.value,31553710.94
+portfolio_risk,ibkr_margin_snapshot.values.BuyingPower.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values.BuyingPower.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values.ExcessLiquidity.value,8022097.78
+portfolio_risk,ibkr_margin_snapshot.values.ExcessLiquidity.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values.ExcessLiquidity.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values.InitMarginReq.value,932376.53
+portfolio_risk,ibkr_margin_snapshot.values.InitMarginReq.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values.InitMarginReq.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values.MaintMarginReq.value,798746.49
+portfolio_risk,ibkr_margin_snapshot.values.MaintMarginReq.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values.MaintMarginReq.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values.NetLiquidation.value,8844173.58
+portfolio_risk,ibkr_margin_snapshot.values.NetLiquidation.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values.NetLiquidation.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.AvailableFunds.HKD.value,7888427.74
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.AvailableFunds.HKD.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.AvailableFunds.HKD.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.BuyingPower.HKD.value,31553710.94
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.BuyingPower.HKD.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.BuyingPower.HKD.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.ExcessLiquidity.HKD.value,8022097.78
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.ExcessLiquidity.HKD.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.ExcessLiquidity.HKD.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.InitMarginReq.HKD.value,932376.53
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.InitMarginReq.HKD.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.InitMarginReq.HKD.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.MaintMarginReq.HKD.value,798746.49
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.MaintMarginReq.HKD.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.MaintMarginReq.HKD.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.NetLiquidation.HKD.value,8844173.58
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.NetLiquidation.HKD.currency,HKD
+portfolio_risk,ibkr_margin_snapshot.values_by_currency.NetLiquidation.HKD.account,DU3359499
+portfolio_risk,ibkr_margin_snapshot.base_currency,HKD
+portfolio_risk,ibkr_margin_snapshot.warnings,[]
+portfolio_risk,broker_margin_context.status,available
+portfolio_risk,broker_margin_context.available_funds,7888427.74
+portfolio_risk,broker_margin_context.excess_liquidity,8022097.78
+portfolio_risk,broker_margin_context.buying_power,31553710.94
+portfolio_risk,broker_margin_context.initial_margin_requirement,932376.53
+portfolio_risk,broker_margin_context.source,ibkr_account_summary
+portfolio_risk,broker_margin_context.base_currency,HKD
+portfolio_risk,broker_margin_context.read_only,True
+portfolio_risk,broker_margin_delta.status,unavailable
+portfolio_risk,broker_margin_delta.source,ibkr_what_if_order
+portfolio_risk,broker_margin_delta.read_only,True
+portfolio_risk,broker_margin_delta.order_submitted,False
+portfolio_risk,broker_margin_delta.warnings,['broker_margin_delta_not_requested']
+portfolio_risk,margin_headroom_currency,HKD
+portfolio_risk,margin_headroom_before_estimate,8022097.78
+portfolio_risk,margin_headroom_after_estimate,8022097.78
+portfolio_risk,margin_headroom_status,within_limits
+module1_support_resistance_multi,stock_price,343.83
+module1_support_resistance_multi,implied_volatility,25.0034065246582
+module1_support_resistance_multi,days_to_expiration,36
+module1_support_resistance_multi,time_factor,0.3715
+module1_support_resistance_multi,results.68%.z_score,1.0
+module1_support_resistance_multi,results.68%.price_move,31.93
+module1_support_resistance_multi,results.68%.support,311.9
+module1_support_resistance_multi,results.68%.resistance,375.76
+module1_support_resistance_multi,results.68%.move_percentage,9.29
+module1_support_resistance_multi,results.80%.z_score,1.28
+module1_support_resistance_multi,results.80%.price_move,40.88
+module1_support_resistance_multi,results.80%.support,302.95
+module1_support_resistance_multi,results.80%.resistance,384.71
+module1_support_resistance_multi,results.80%.move_percentage,11.89
+module1_support_resistance_multi,results.90%.z_score,1.645
+module1_support_resistance_multi,results.90%.price_move,52.53
+module1_support_resistance_multi,results.90%.support,291.3
+module1_support_resistance_multi,results.90%.resistance,396.36
+module1_support_resistance_multi,results.90%.move_percentage,15.28
+module1_support_resistance_multi,results.95%.z_score,1.96
+module1_support_resistance_multi,results.95%.price_move,62.59
+module1_support_resistance_multi,results.95%.support,281.24
+module1_support_resistance_multi,results.95%.resistance,406.42
+module1_support_resistance_multi,results.95%.move_percentage,18.2
+module1_support_resistance_multi,results.99%.z_score,2.58
+module1_support_resistance_multi,results.99%.price_move,82.39
+module1_support_resistance_multi,results.99%.support,261.44
+module1_support_resistance_multi,results.99%.resistance,426.22
+module1_support_resistance_multi,results.99%.move_percentage,23.96
+module1_support_resistance_multi,calculation_date,2026-10-29
+module1_support_resistance_multi,trading_days_to_expiration,36
+module1_support_resistance_multi,calendar_days_to_expiration,50
+module1_support_resistance_multi,day_count_basis,trading_days
+module1_support_resistance_multi,time_to_expiration_years,0.1379887840483257
+module1_support_resistance_multi,pricing_time_basis,actual_365_to_option_expiration_close
+module1_support_resistance_multi,pricing_time_status,available
+module1_support_resistance_multi,days_to_expiration_basis,trading_days
+module1_support_resistance,stock_price,343.83
+module1_support_resistance,implied_volatility,25.0
+module1_support_resistance,days_to_expiration,36
+module1_support_resistance,z_score,1.645
+module1_support_resistance,confidence_level,90% (1.645 σ)
+module1_support_resistance,price_move,52.53
+module1_support_resistance,support_level,291.3
+module1_support_resistance,resistance_level,396.36
+module1_support_resistance,volatility_percentage,15.28
+module1_support_resistance,calculation_date,2026-10-29
+module1_support_resistance,trading_days_to_expiration,36
+module1_support_resistance,calendar_days_to_expiration,50
+module1_support_resistance,day_count_basis,trading_days
+module1_support_resistance,time_to_expiration_years,0.1379887840483257
+module1_support_resistance,pricing_time_basis,actual_365_to_option_expiration_close
+module1_support_resistance,pricing_time_status,available
+module1_support_resistance,days_to_expiration_basis,trading_days
+module2_fair_value,stock_price,343.83
+module2_fair_value,risk_free_rate,4.99
+module2_fair_value,days_to_expiration,50
+module2_fair_value,expected_dividend,0
+module2_fair_value,time_factor,0.137
+module2_fair_value,fair_value,346.19
+module2_fair_value,forward_price,346.19
+module2_fair_value,difference,2.36
+module2_fair_value,calculation_method,Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)
+module2_fair_value,note,此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)
+module2_fair_value,calculation_date,2026-10-29
+strike_selection,strike_price,345.0
+strike_selection,current_price,343.83
+strike_selection,difference,-1.170000000000016
+strike_selection,moneyness,ATM（平價）
+strike_selection,note,選擇最接近當前股價的行使價
+module6_hedge_quantity,stock_quantity,1000
+module6_hedge_quantity,stock_price,343.83
+module6_hedge_quantity,portfolio_value,343830.0
+module6_hedge_quantity,option_multiplier,100
+module6_hedge_quantity,hedge_contracts,10
+module6_hedge_quantity,coverage_percentage,100.0
+module6_hedge_quantity,calculation_date,2026-10-29
+module6_hedge_quantity,delta_hedge.delta_used,0.5339
+module6_hedge_quantity,delta_hedge.hedge_contracts,18
+module6_hedge_quantity,delta_hedge.coverage_percentage,96.09
+module6_hedge_quantity,delta_hedge.note,使用 Delta=0.5339 計算對沖量
+module12_annual_yield,status,skipped
+module12_annual_yield,reason,"數據不足: strike=345.0, premium=nan, days=50"
+module13_position_analysis,volume,0
+module13_position_analysis,open_interest,0
+module13_position_analysis,price_change,-0.9
+module13_position_analysis,volume_oi_ratio,0
+module13_position_analysis,market_sentiment,弱跌 (低成交量，下降)
+module13_position_analysis,position_strength,弱 (低成交/未平倉比)
+module13_position_analysis,trend_analysis,趨勢中等 - 需等待突破信號
+module13_position_analysis,calculation_date,2026-10-29
+module13_position_analysis,call_volume,None
+module13_position_analysis,call_open_interest,None
+module13_position_analysis,put_volume,None
+module13_position_analysis,put_open_interest,None
+module13_position_analysis,put_call_ratio,None
+module13_position_analysis,stock_volume_note,缺少股票平均成交量，無法計算股票量比
+module13_position_analysis,option_volume_note,期權成交量/未平倉量數據不可用
+module14_monitoring_posts,stock_price,343.83
+module14_monitoring_posts,option_premium,nan
+module14_monitoring_posts,iv,25.0
+module14_monitoring_posts,delta,0.5301
+module14_monitoring_posts,open_interest,0
+module14_monitoring_posts,volume,0
+module14_monitoring_posts,bid_ask_spread,0.0
+module14_monitoring_posts,atr,3.68
+module14_monitoring_posts,total_alerts,3
+module14_monitoring_posts,risk_level,中風險
+module14_monitoring_posts,calculation_date,2026-10-29
+module14_monitoring_posts,post1_stock_price_status,OK 正常
+module14_monitoring_posts,post2_option_premium_status,OK 正常
+module14_monitoring_posts,post3_iv_status,OK 正常
+module14_monitoring_posts,post4_delta_status,! 警報
+module14_monitoring_posts,post5_open_interest_status,! 嚴重警報
+module14_monitoring_posts,post6_volume_status,! 嚴重警報
+module14_monitoring_posts,post7_bid_ask_spread_status,OK 正常
+module14_monitoring_posts,post8_atr_status,OK 正常
+module14_monitoring_posts,post9_dividend_date_status,OK 正常
+module14_monitoring_posts,post10_earnings_date_status,OK 正常
+module14_monitoring_posts,post11_expiration_date_status,✓ 最佳範圍
+module14_monitoring_posts,post12_vix_status,OK 正常
+module14_monitoring_posts,post13_iv_rank_status,! 數據不足
+module14_monitoring_posts,post_details.post1.name,正股價格監察
+module14_monitoring_posts,post_details.post1.value,343.83
+module14_monitoring_posts,post_details.post1.threshold,±5%
+module14_monitoring_posts,post_details.post1.status,OK 正常
+module14_monitoring_posts,post_details.post2.name,期權金監察
+module14_monitoring_posts,post_details.post2.value,nan
+module14_monitoring_posts,post_details.post2.threshold,±20%
+module14_monitoring_posts,post_details.post2.status,OK 正常
+module14_monitoring_posts,post_details.post3.name,隱含波動率監察
+module14_monitoring_posts,post_details.post3.value,25.003406405448914
+module14_monitoring_posts,post_details.post3.threshold,30.0
+module14_monitoring_posts,post_details.post3.status,OK 正常
+module14_monitoring_posts,post_details.post3.note,動態閾值 (VIX 20.0% + 10%)
+module14_monitoring_posts,post_details.post4.name,Delta監察
+module14_monitoring_posts,post_details.post4.value,0.530081
+module14_monitoring_posts,post_details.post4.threshold,0.1-0.15
+module14_monitoring_posts,post_details.post4.otm_threshold,0.2
+module14_monitoring_posts,post_details.post4.status,! 警報
+module14_monitoring_posts,post_details.post4.note,Delta 不在建議區間 0.1-0.15
+module14_monitoring_posts,post_details.post5.name,未平倉合約監察
+module14_monitoring_posts,post_details.post5.value,0
+module14_monitoring_posts,post_details.post5.threshold_recommended,500
+module14_monitoring_posts,post_details.post5.threshold_minimum,100
+module14_monitoring_posts,post_details.post5.status,! 嚴重警報
+module14_monitoring_posts,post_details.post5.note,美股標準：推薦≥500，最低≥100（三不買原則）
+module14_monitoring_posts,post_details.post6.name,成交量監察
+module14_monitoring_posts,post_details.post6.value,0
+module14_monitoring_posts,post_details.post6.threshold_recommended,100
+module14_monitoring_posts,post_details.post6.threshold_minimum,10
+module14_monitoring_posts,post_details.post6.status,! 嚴重警報
+module14_monitoring_posts,post_details.post6.note,美股標準：推薦≥100，最低≥10（三不買原則）
+module14_monitoring_posts,post_details.post7.name,買賣盤差價監察
+module14_monitoring_posts,post_details.post7.value,0.0
+module14_monitoring_posts,post_details.post7.spread_percentage,0.0
+module14_monitoring_posts,post_details.post7.threshold_recommended,5.0%
+module14_monitoring_posts,post_details.post7.threshold_maximum,10.0%
+module14_monitoring_posts,post_details.post7.status,OK 正常
+module14_monitoring_posts,post_details.post7.note,美股標準：推薦<5%，最高<10%（三不買原則）
+module14_monitoring_posts,post_details.post8.name,ATR波幅監察
+module14_monitoring_posts,post_details.post8.value,3.680000000000007
+module14_monitoring_posts,post_details.post8.threshold,17.1915
+module14_monitoring_posts,post_details.post8.status,OK 正常
+module14_monitoring_posts,post_details.post9.name,派息日監察
+module14_monitoring_posts,post_details.post9.value,N/A
+module14_monitoring_posts,post_details.post9.threshold,7天內
+module14_monitoring_posts,post_details.post9.status,OK 正常
+module14_monitoring_posts,post_details.post9.days_remaining,None
+module14_monitoring_posts,post_details.post10.name,業績公佈監察
+module14_monitoring_posts,post_details.post10.value,N/A
+module14_monitoring_posts,post_details.post10.threshold,7天內
+module14_monitoring_posts,post_details.post10.status,OK 正常
+module14_monitoring_posts,post_details.post10.days_remaining,None
+module14_monitoring_posts,post_details.post11.name,到期日監察
+module14_monitoring_posts,post_details.post11.value,2026-12-18
+module14_monitoring_posts,post_details.post11.days_remaining,49
+module14_monitoring_posts,post_details.post11.category,最佳範圍（30-90天）
+module14_monitoring_posts,post_details.post11.status,✓ 最佳範圍
+module14_monitoring_posts,post_details.post11.theta_warning,金曹老師推薦的最佳交易窗口
+module14_monitoring_posts,post_details.post11.optimal_range,30-90天（金曹老師推薦）
+module14_monitoring_posts,post_details.post11.note,< 7天：極快衰減 | 7-30天：短線 | 30-90天：最佳 | > 90天：時間價值高
+module14_monitoring_posts,post_details.post12.name,市場情緒監察(VIX)
+module14_monitoring_posts,post_details.post12.value,20.0
+module14_monitoring_posts,post_details.post12.threshold,25.0
+module14_monitoring_posts,post_details.post12.status,OK 正常
+module14_monitoring_posts,post_details.post13.name,IV Rank 歷史判斷
+module14_monitoring_posts,post_details.post13.value,None
+module14_monitoring_posts,post_details.post13.threshold,30%-70%
+module14_monitoring_posts,post_details.post13.status,! 數據不足
+module14_monitoring_posts,post_details.post13.note,需要252天歷史IV數據計算IV Rank
+module14_monitoring_posts,post_details.post13.strategy_suggestion,無法提供策略建議
+module14_monitoring_posts,post_details.post13.iv_environment,未知
+module15_black_scholes,call.option_price,13.3269
+module15_black_scholes,call.intrinsic_value,0.0
+module15_black_scholes,call.time_value,13.3269
+module15_black_scholes,call.early_exercise_premium,0.0059
+module15_black_scholes,call.european_price,13.3211
+module15_black_scholes,call.model_used,binomial
+module15_black_scholes,call.iv_source,Module 17 (ATM Call IV)
+module15_black_scholes,put.option_price,12.3221
+module15_black_scholes,put.intrinsic_value,1.17
+module15_black_scholes,put.time_value,11.1521
+module15_black_scholes,put.early_exercise_premium,0.1984
+module15_black_scholes,put.european_price,12.1237
+module15_black_scholes,put.model_used,binomial
+module15_black_scholes,put.iv_source,Module 17 (ATM Call IV)
+module15_black_scholes,parameters.stock_price,343.83
+module15_black_scholes,parameters.strike_price,345.0
+module15_black_scholes,parameters.risk_free_rate,0.0499
+module15_black_scholes,parameters.time_to_expiration,0.1379887840483257
+module15_black_scholes,parameters.volatility,0.250034
+module15_black_scholes,parameters.dividend_yield,0.0
+module15_black_scholes,parameters.volatility_source,Module 17 (ATM Call IV)
+module15_black_scholes,data_source,Self-Calculated (American/CRR binomial)
+module15_black_scholes,dividend_adjusted,False
+module15_black_scholes,call_atm_iv.option_price,13.3269
+module15_black_scholes,call_atm_iv.intrinsic_value,0.0
+module15_black_scholes,call_atm_iv.time_value,13.3269
+module15_black_scholes,call_atm_iv.early_exercise_premium,0.0059
+module15_black_scholes,call_atm_iv.european_price,13.3211
+module15_black_scholes,call_atm_iv.model_used,binomial
+module15_black_scholes,call_atm_iv.iv_source,Module 17 (ATM Call IV)
+module15_black_scholes,put_atm_iv.option_price,12.3221
+module15_black_scholes,put_atm_iv.intrinsic_value,1.17
+module15_black_scholes,put_atm_iv.time_value,11.1521
+module15_black_scholes,put_atm_iv.early_exercise_premium,0.1984
+module15_black_scholes,put_atm_iv.european_price,12.1237
+module15_black_scholes,put_atm_iv.model_used,binomial
+module15_black_scholes,put_atm_iv.iv_source,Module 17 (ATM Call IV)
+module15_black_scholes,atm_iv_used,0.250034
+module15_black_scholes,atm_iv_source,Module 17 (ATM Call IV)
+module16_greeks,call.stock_price,343.83
+module16_greeks,call.strike_price,345.0
+module16_greeks,call.risk_free_rate,0.0499
+module16_greeks,call.time_to_expiration,0.138
+module16_greeks,call.volatility,0.25
+module16_greeks,call.option_type,call
+module16_greeks,call.delta,0.530081
+module16_greeks,call.gamma,0.012473
+module16_greeks,call.theta,-0.216069
+module16_greeks,call.vega,0.507915
+module16_greeks,call.rho,0.234382
+module16_greeks,call.calculation_date,2026-10-29
+module16_greeks,call.data_source,Self-Calculated
+module16_greeks,call.model,American Greeks (binomial approximation)
+module16_greeks,call.theta_unit,USD per trading day
+module16_greeks,call.vega_unit,USD per volatility point
+module16_greeks,call.theta_day_count_basis,252 trading days
+module16_greeks,call.vega_basis,1 volatility point
+module16_greeks,put.stock_price,343.83
+module16_greeks,put.strike_price,345.0
+module16_greeks,put.risk_free_rate,0.0499
+module16_greeks,put.time_to_expiration,0.138
+module16_greeks,put.volatility,0.25
+module16_greeks,put.option_type,put
+module16_greeks,put.delta,-0.480217
+module16_greeks,put.gamma,0.012946
+module16_greeks,put.theta,-0.154402
+module16_greeks,put.vega,0.506175
+module16_greeks,put.rho,-0.189262
+module16_greeks,put.calculation_date,2026-10-29
+module16_greeks,put.data_source,Self-Calculated
+module16_greeks,put.model,American Greeks (binomial approximation)
+module16_greeks,put.theta_unit,USD per trading day
+module16_greeks,put.vega_unit,USD per volatility point
+module16_greeks,put.theta_day_count_basis,252 trading days
+module16_greeks,put.vega_basis,1 volatility point
+module16_greeks,data_source,Self-Calculated (ATM IV)
+module16_greeks,iv_source,ATM IV (Module 17)
+module16_greeks,iv_used,0.250034
+module16_greeks,iv_used_pct,25.0
+module16_greeks,market_iv,0.250034
+module16_greeks,market_iv_pct,25.0
+module17_implied_volatility,call.implied_volatility,0.25003406405448914
+module17_implied_volatility,call.converged,True
+module17_implied_volatility,call.iterations,0
+module17_implied_volatility,call.market_price,nan
+module17_implied_volatility,call.source,IBKR model IV
+module17_implied_volatility,call.note,ATM IV from IBKR model IV
+module17_implied_volatility,put.implied_volatility,0.25003406405448914
+module17_implied_volatility,put.converged,True
+module17_implied_volatility,put.iterations,0
+module17_implied_volatility,put.market_price,nan
+module17_implied_volatility,put.source,IBKR model IV
+module17_implied_volatility,put.note,ATM IV from IBKR model IV
+iv_comparison,market_iv,25.0
+iv_comparison,atm_iv,25.0
+iv_comparison,difference_pct,0.0
+iv_comparison,warning_threshold,20
+iv_comparison,has_warning,False
+module18_historical_volatility,hv_results.10.historical_volatility,0.152652
+module18_historical_volatility,hv_results.10.historical_volatility_percent,15.27
+module18_historical_volatility,hv_results.10.window_days,10
+module18_historical_volatility,hv_results.10.data_points,9
+module18_historical_volatility,hv_results.10.start_date,2026-10-15
+module18_historical_volatility,hv_results.10.end_date,2026-10-28
+module18_historical_volatility,hv_results.10.mean_return,0.00059296
+module18_historical_volatility,hv_results.10.std_return,0.00961615
+module18_historical_volatility,hv_results.10.calculation_date,2026-10-29
+module18_historical_volatility,hv_results.10.primary_estimator,close_to_close
+module18_historical_volatility,hv_results.10.input_type,ohlc
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.close_to_close.historical_volatility,0.152652
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.close_to_close.historical_volatility_percent,15.27
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.parkinson.historical_volatility,0.161473
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.parkinson.historical_volatility_percent,16.15
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.garman_klass.historical_volatility,0.167889
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.garman_klass.historical_volatility_percent,16.79
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.rogers_satchell.historical_volatility,0.167485
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.rogers_satchell.historical_volatility_percent,16.75
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.yang_zhang.historical_volatility,0.200024
+module18_historical_volatility,hv_results.10.realized_volatility_estimators.yang_zhang.historical_volatility_percent,20.0
+module18_historical_volatility,hv_results.10.available_estimators,"['close_to_close', 'parkinson', 'garman_klass', 'rogers_satchell', 'yang_zhang']"
+module18_historical_volatility,hv_results.10.unavailable_estimators,[]
+module18_historical_volatility,hv_results.20.historical_volatility,0.134809
+module18_historical_volatility,hv_results.20.historical_volatility_percent,13.48
+module18_historical_volatility,hv_results.20.window_days,20
+module18_historical_volatility,hv_results.20.data_points,19
+module18_historical_volatility,hv_results.20.start_date,2026-10-01
+module18_historical_volatility,hv_results.20.end_date,2026-10-28
+module18_historical_volatility,hv_results.20.mean_return,0.00210976
+module18_historical_volatility,hv_results.20.std_return,0.00849218
+module18_historical_volatility,hv_results.20.calculation_date,2026-10-29
+module18_historical_volatility,hv_results.20.primary_estimator,close_to_close
+module18_historical_volatility,hv_results.20.input_type,ohlc
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.close_to_close.historical_volatility,0.134809
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.close_to_close.historical_volatility_percent,13.48
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.parkinson.historical_volatility,0.162436
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.parkinson.historical_volatility_percent,16.24
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.garman_klass.historical_volatility,0.17317
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.garman_klass.historical_volatility_percent,17.32
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.rogers_satchell.historical_volatility,0.175585
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.rogers_satchell.historical_volatility_percent,17.56
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.yang_zhang.historical_volatility,0.227925
+module18_historical_volatility,hv_results.20.realized_volatility_estimators.yang_zhang.historical_volatility_percent,22.79
+module18_historical_volatility,hv_results.20.available_estimators,"['close_to_close', 'parkinson', 'garman_klass', 'rogers_satchell', 'yang_zhang']"
+module18_historical_volatility,hv_results.20.unavailable_estimators,[]
+module18_historical_volatility,hv_results.30.historical_volatility,0.223359
+module18_historical_volatility,hv_results.30.historical_volatility_percent,22.34
+module18_historical_volatility,hv_results.30.window_days,30
+module18_historical_volatility,hv_results.30.data_points,29
+module18_historical_volatility,hv_results.30.start_date,2026-09-17
+module18_historical_volatility,hv_results.30.end_date,2026-10-28
+module18_historical_volatility,hv_results.30.mean_return,0.00069188
+module18_historical_volatility,hv_results.30.std_return,0.00988015
+module18_historical_volatility,hv_results.30.calculation_date,2026-10-29 (IBKR Tick 104)
+module18_historical_volatility,hv_results.30.primary_estimator,close_to_close
+module18_historical_volatility,hv_results.30.input_type,ohlc
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.close_to_close.historical_volatility,0.223359
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.close_to_close.historical_volatility_percent,22.34
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.parkinson.historical_volatility,0.174759
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.parkinson.historical_volatility_percent,17.48
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.garman_klass.historical_volatility,0.184858
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.garman_klass.historical_volatility_percent,18.49
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.rogers_satchell.historical_volatility,0.191527
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.rogers_satchell.historical_volatility_percent,19.15
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.yang_zhang.historical_volatility,0.225467
+module18_historical_volatility,hv_results.30.realized_volatility_estimators.yang_zhang.historical_volatility_percent,22.55
+module18_historical_volatility,hv_results.30.available_estimators,"['close_to_close', 'parkinson', 'garman_klass', 'rogers_satchell', 'yang_zhang']"
+module18_historical_volatility,hv_results.30.unavailable_estimators,[]
+module18_historical_volatility,iv_hv_comparison.implied_volatility,0.250034
+module18_historical_volatility,iv_hv_comparison.implied_volatility_percent,25.0
+module18_historical_volatility,iv_hv_comparison.historical_volatility,0.223359
+module18_historical_volatility,iv_hv_comparison.historical_volatility_percent,22.34
+module18_historical_volatility,iv_hv_comparison.iv_hv_ratio,1.1194
+module18_historical_volatility,iv_hv_comparison.assessment,IV near historical volatility
+module18_historical_volatility,iv_hv_comparison.recommendation,Volatility is near neutral; strategy choice should depend on direction and structure.
+module18_historical_volatility,iv_hv_comparison.calculation_date,2026-10-29
+module18_historical_volatility,iv_hv_comparison.iv_source,ATM IV (Module 17)
+module18_historical_volatility,iv_hv_comparison.iv_used,0.250034
+module18_historical_volatility,iv_hv_comparison.iv_used_pct,25.0
+module18_historical_volatility,iv_rank,None
+module18_historical_volatility,iv_percentile,None
+module18_historical_volatility,iv_recommendation,None
+module18_historical_volatility,historical_iv_metadata.mode,local_observed_iv
+module18_historical_volatility,historical_iv_metadata.source,local_report_history_atm_iv
+module18_historical_volatility,historical_iv_metadata.supports_iv_rank,False
+module18_historical_volatility,historical_iv_metadata.data_points,135
+module18_historical_volatility,historical_iv_metadata.data_points_available,135
+module18_historical_volatility,historical_iv_metadata.data_points_required,200
+module18_historical_volatility,historical_iv_metadata.message,"Observed ATM IV history is available locally, but sample is too short. Do not compute IV Rank/Percentile yet."
+module18_historical_volatility,iv_rank_details.mode,local_observed_iv
+module18_historical_volatility,iv_rank_details.source,local_report_history_atm_iv
+module18_historical_volatility,iv_rank_details.supports_iv_rank,False
+module18_historical_volatility,iv_rank_details.data_points,135
+module18_historical_volatility,iv_rank_details.data_points_available,135
+module18_historical_volatility,iv_rank_details.data_points_required,200
+module18_historical_volatility,iv_rank_details.message,"Observed ATM IV history is available locally, but sample is too short. Do not compute IV Rank/Percentile yet."
+module18_historical_volatility,iv_rank_details.error,"Observed ATM IV history is available locally, but sample is too short. Do not compute IV Rank/Percentile yet."
+module47_event_vol_crush,status,unavailable
+module47_event_vol_crush,model_name,event_vol_crush_v1
+module47_event_vol_crush,event_context.status,unavailable
+module47_event_vol_crush,event_context.has_event,False
+module47_event_vol_crush,event_context.event_type,None
+module47_event_vol_crush,event_context.earnings_date,
+module47_event_vol_crush,event_context.valuation_date,2026-10-29
+module47_event_vol_crush,event_context.days_to_event,None
+module47_event_vol_crush,event_context.event_within_expiry,False
+module47_event_vol_crush,event_context.passes_through_event,False
+module47_event_vol_crush,event_context.pre_event_window,False
+module47_event_vol_crush,event_context.event_window_severity,none
+module47_event_vol_crush,event_context.vol_crush_risk,none
+module47_event_vol_crush,event_context.event_iv_richness,None
+module47_event_vol_crush,event_context.expected_crush_bias,0.0
+module47_event_vol_crush,event_iv_richness,unavailable
+module47_event_vol_crush,expected_crush_percent_points,0.0
+module47_event_vol_crush,notes,['No usable equity event date is available for event-volatility analysis.']
+module42_volatility_forecast,status,available
+module42_volatility_forecast,forecast_horizon_days,50
+module42_volatility_forecast,forecast_volatility,0.207711
+module42_volatility_forecast,forecast_volatility_percent,20.77
+module42_volatility_forecast,confidence,Low
+module42_volatility_forecast,model_name,volatility_forecast_ensemble
+module42_volatility_forecast,components.realized_anchor,0.152652
+module42_volatility_forecast,components.current_iv,0.250034
+module42_volatility_forecast,components.smile_anchor,None
+module42_volatility_forecast,components.surface_anchor,0.251159
+module42_volatility_forecast,components.surface_fit_mode,smile_fallback
+module42_volatility_forecast,components.surface_query_status,smile_only
+module42_volatility_forecast,components.surface_query_dte,50.365906177638884
+module42_volatility_forecast,components.surface_warnings,[]
+module42_volatility_forecast,components.surface_gap,-0.001124
+module42_volatility_forecast,components.variance_ratio,1.1194
+module42_volatility_forecast,components.curve_regime,unavailable
+module42_volatility_forecast,components.expiry_bias,0.0
+module42_volatility_forecast,components.expiration_context,None
+module42_volatility_forecast,components.event_volatility_context.status,unavailable
+module42_volatility_forecast,components.event_volatility_context.has_event,False
+module42_volatility_forecast,components.event_volatility_context.event_type,None
+module42_volatility_forecast,components.event_volatility_context.earnings_date,
+module42_volatility_forecast,components.event_volatility_context.valuation_date,2026-10-29
+module42_volatility_forecast,components.event_volatility_context.days_to_event,None
+module42_volatility_forecast,components.event_volatility_context.event_within_expiry,False
+module42_volatility_forecast,components.event_volatility_context.passes_through_event,False
+module42_volatility_forecast,components.event_volatility_context.pre_event_window,False
+module42_volatility_forecast,components.event_volatility_context.event_window_severity,none
+module42_volatility_forecast,components.event_volatility_context.vol_crush_risk,none
+module42_volatility_forecast,components.event_volatility_context.event_iv_richness,None
+module42_volatility_forecast,components.event_volatility_context.expected_crush_bias,0.0
+module42_volatility_forecast,components.event_vol_crush_module.status,unavailable
+module42_volatility_forecast,components.event_vol_crush_module.model_name,event_vol_crush_v1
+module42_volatility_forecast,components.event_vol_crush_module.event_context.status,unavailable
+module42_volatility_forecast,components.event_vol_crush_module.event_context.has_event,False
+module42_volatility_forecast,components.event_vol_crush_module.event_context.event_type,None
+module42_volatility_forecast,components.event_vol_crush_module.event_context.earnings_date,
+module42_volatility_forecast,components.event_vol_crush_module.event_context.valuation_date,2026-10-29
+module42_volatility_forecast,components.event_vol_crush_module.event_context.days_to_event,None
+module42_volatility_forecast,components.event_vol_crush_module.event_context.event_within_expiry,False
+module42_volatility_forecast,components.event_vol_crush_module.event_context.passes_through_event,False
+module42_volatility_forecast,components.event_vol_crush_module.event_context.pre_event_window,False
+module42_volatility_forecast,components.event_vol_crush_module.event_context.event_window_severity,none
+module42_volatility_forecast,components.event_vol_crush_module.event_context.vol_crush_risk,none
+module42_volatility_forecast,components.event_vol_crush_module.event_context.event_iv_richness,None
+module42_volatility_forecast,components.event_vol_crush_module.event_context.expected_crush_bias,0.0
+module42_volatility_forecast,components.event_vol_crush_module.event_iv_richness,unavailable
+module42_volatility_forecast,components.event_vol_crush_module.expected_crush_percent_points,0.0
+module42_volatility_forecast,components.event_vol_crush_module.notes,['No usable equity event date is available for event-volatility analysis.']
+module21_momentum_filter,ticker,AAPL
+module21_momentum_filter,momentum_score,0.5605
+module21_momentum_filter,price_momentum,0.6078
+module21_momentum_filter,volume_momentum,0.5221
+module21_momentum_filter,relative_strength,0.5
+module21_momentum_filter,recommendation,中等動量 - 謹慎做空
+module21_momentum_filter,confidence,Medium
+module21_momentum_filter,calculation_date,2026-10-29
+module21_momentum_filter,details.price_change_1m,3.25
+module21_momentum_filter,details.price_change_3m,11.3
+module21_momentum_filter,details.volume_trend,2.21
+module21_momentum_filter,details.rs_vs_spy,None
+module3_arbitrage_spread,status,skipped
+module3_arbitrage_spread,reason,缺少前置條件: 
+module3_arbitrage_spread,market_price,nan
+module3_arbitrage_spread,module15_available,True
+module3_arbitrage_spread,degradation_note,! 降級: 套戥水位計算需要市場價格和期權理論價
+module20_fundamental_health,status,skipped
+module20_fundamental_health,reason,數據不足 (僅 0/5 個指標)
+module20_fundamental_health,available_metrics,0
+module20_fundamental_health,required_metrics,3
+module20_fundamental_health,missing_metrics,"['peg_ratio', 'roe', 'profit_margin', 'debt_eq', 'inst_own']"
+module20_fundamental_health,degradation_note,! 降級: 基本面健康檢查需要至少3個指標才能執行
+module23_dynamic_iv_threshold,current_iv,25.0
+module23_dynamic_iv_threshold,high_threshold,25.0
+module23_dynamic_iv_threshold,low_threshold,15.0
+module23_dynamic_iv_threshold,median_iv,20.0
+module23_dynamic_iv_threshold,status,NORMAL (VIX基準範圍內)
+module23_dynamic_iv_threshold,data_quality,insufficient
+module23_dynamic_iv_threshold,historical_days,0
+module23_dynamic_iv_threshold,calculation_date,2026-10-29 19:13:17
+module23_dynamic_iv_threshold,percentile_75,25.0
+module23_dynamic_iv_threshold,percentile_25,15.0
+module23_dynamic_iv_threshold,iv_min,15.0
+module23_dynamic_iv_threshold,iv_max,25.0
+module23_dynamic_iv_threshold,reliability,unreliable
+module23_dynamic_iv_threshold,warning,歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用
+module23_dynamic_iv_threshold,iv_source,ATM IV (Module 17)
+module23_dynamic_iv_threshold,iv_used,25.0
+module23_dynamic_iv_threshold,iv_used_decimal,0.250034
+module23_dynamic_iv_threshold,market_iv,25.003406405448914
+module23_dynamic_iv_threshold,atm_iv_available,True
+module23_dynamic_iv_threshold,historical_iv_metadata.mode,local_observed_iv
+module23_dynamic_iv_threshold,historical_iv_metadata.source,local_report_history_atm_iv
+module23_dynamic_iv_threshold,historical_iv_metadata.supports_iv_rank,False
+module23_dynamic_iv_threshold,historical_iv_metadata.data_points,135
+module23_dynamic_iv_threshold,historical_iv_metadata.data_points_available,135
+module23_dynamic_iv_threshold,historical_iv_metadata.data_points_required,200
+module23_dynamic_iv_threshold,historical_iv_metadata.message,"Observed ATM IV history is available locally, but sample is too short. Do not compute IV Rank/Percentile yet."
+module23_dynamic_iv_threshold,historical_iv_supports_rank,False
+module23_dynamic_iv_threshold,trading_suggestion.action,Neutral
+module23_dynamic_iv_threshold,trading_suggestion.reason,當前IV 25.0% 在正常範圍 15.0%-25.0%
+module23_dynamic_iv_threshold,trading_suggestion.strategies,"['Calendar Spread', 'Butterfly', '觀望']"
+module23_dynamic_iv_threshold,trading_suggestion.confidence,Low
+strike_surface_diagnostics,ticker,AAPL
+strike_surface_diagnostics,expiration_date,2026-12-18
+strike_surface_diagnostics,current_report_generated_at,2026-10-29T19:13:17.805552
+strike_surface_diagnostics,previous_report_generated_at,2026-10-29T19:10:27.556872
+strike_surface_diagnostics,underlying_price,343.83
+strike_surface_diagnostics,comparison_available,True
+strike_surface_diagnostics,selection_policy.nearby_strikes_each_side,2
+strike_surface_diagnostics,selection_policy.extra_top_open_interest_strikes,3
+strike_surface_diagnostics,selection_policy.description,"ATM plus nearby strikes, expanded by open-interest concentrations"
+strike_surface_diagnostics,reference_context.reference_iv_percent,25.0034
+strike_surface_diagnostics,reference_context.reference_iv_source,raw_data.implied_volatility
+strike_surface_diagnostics,reference_context.risk_free_rate_percent,4.99
+strike_surface_diagnostics,reference_context.dividend_yield_percent,0.0
+strike_surface_diagnostics,reference_context.time_to_expiration_years,0.142857
+strike_surface_diagnostics,analysis_notes,[]
+strike_surface_diagnostics,sides.call.atm_strike,345.0
+strike_surface_diagnostics,sides.call.total_rows,34
+strike_surface_diagnostics,sides.call.total_open_interest,9040.0
+strike_surface_diagnostics,sides.call.focus_rows_count,8
+strike_surface_diagnostics,sides.call.top_open_interest_count,3
+strike_surface_diagnostics,sides.call.top_changes,[]
+strike_surface_diagnostics,sides.call.reference_iv_source,raw_data.implied_volatility
+strike_surface_diagnostics,sides.put.atm_strike,345.0
+strike_surface_diagnostics,sides.put.total_rows,34
+strike_surface_diagnostics,sides.put.total_open_interest,85428.0
+strike_surface_diagnostics,sides.put.focus_rows_count,8
+strike_surface_diagnostics,sides.put.top_open_interest_count,3
+strike_surface_diagnostics,sides.put.top_changes,[]
+strike_surface_diagnostics,sides.put.reference_iv_source,raw_data.implied_volatility
+strike_surface_diagnostics,unusual_activity_signals.calls_count,3
+strike_surface_diagnostics,unusual_activity_signals.puts_count,2
+canonical_option_context,long_put.strategy_key,long_put
+canonical_option_context,long_put.option_type,put
+canonical_option_context,long_put.entry_side,buy
+canonical_option_context,long_put.selection_source,module22_best_strike
+canonical_option_context,long_put.strike,260.0
+canonical_option_context,long_put.expiration,None
+canonical_option_context,long_put.premium_per_share,0.255403
+canonical_option_context,long_put.premium_basis,mark
+canonical_option_context,long_put.bid,None
+canonical_option_context,long_put.ask,None
+canonical_option_context,long_put.last_price,None
+canonical_option_context,long_put.mark_price,0.2554030120372772
+canonical_option_context,long_put.open_interest,14479
+canonical_option_context,long_put.volume,0
+canonical_option_context,long_put.module22_score,None
+canonical_option_context,long_put.module22_reason,None
+canonical_option_context,long_put.contract.strike,260.0
+canonical_option_context,long_put.contract.bid,None
+canonical_option_context,long_put.contract.ask,None
+canonical_option_context,long_put.contract.mid_price,None
+canonical_option_context,long_put.contract.mark_price,0.2554030120372772
+canonical_option_context,long_put.contract.last_price,None
+canonical_option_context,long_put.contract.market_price,0.2554030120372772
+canonical_option_context,long_put.contract.volume,0
+canonical_option_context,long_put.contract.open_interest,14479
+canonical_option_context,long_put.contract.open_interest_source,ibkr_ticker_putOpenInterest
+canonical_option_context,long_put.contract.open_interest_as_of,nan
+canonical_option_context,long_put.contract.open_interest_as_of_status,unavailable
+canonical_option_context,long_put.contract.open_interest_observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,long_put.contract.open_interest_age_days,None
+canonical_option_context,long_put.contract.implied_volatility,36.6218147277832
+canonical_option_context,long_put.contract.impliedVolatility,36.6218147277832
+canonical_option_context,long_put.contract.implied_volatility_percent,36.6218147277832
+canonical_option_context,long_put.contract.implied_volatility_decimal,0.3662181496620178
+canonical_option_context,long_put.contract.iv_source,ibkr_snapshot
+canonical_option_context,long_put.contract.iv_source_raw,ibkr_snapshot
+canonical_option_context,long_put.contract.iv_source_effective,ibkr_snapshot
+canonical_option_context,long_put.contract.delta,-0.015133037231862545
+canonical_option_context,long_put.contract.gamma,0.0008113498915918171
+canonical_option_context,long_put.contract.theta,-0.015328784473240376
+canonical_option_context,long_put.contract.vega,0.04746828228235245
+canonical_option_context,long_put.contract.rho,None
+canonical_option_context,long_put.contract.pvDividend,0.2696172297000885
+canonical_option_context,long_put.contract.pv_dividend,0.2696172297000885
+canonical_option_context,long_put.contract.greeks_source,ibkr_snapshot
+canonical_option_context,long_put.contract.greeks_source_raw,ibkr_snapshot
+canonical_option_context,long_put.contract.greeks_source_effective,ibkr_snapshot
+canonical_option_context,long_put.contract.raw_greeks_missing_fields,[]
+canonical_option_context,long_put.contract.greeks_missing_fields,[]
+canonical_option_context,long_put.contract.greeks_were_calculated,False
+canonical_option_context,long_put.contract.data_source,ibkr_snapshot
+canonical_option_context,long_put.contract.option_chain_source,ibkr_snapshot
+canonical_option_context,long_put.contract.source_timestamp,nan
+canonical_option_context,long_put.contract.observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,long_put.contract.quote_observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,long_put.contract.quote_age_seconds,None
+canonical_option_context,long_put.contract.data_age_seconds,None
+canonical_option_context,long_put.contract.freshness,None
+canonical_option_context,long_put.contract.freshness_reason,None
+canonical_option_context,long_put.contract.bid_ask_source,None
+canonical_option_context,long_put.contract.bid_ask_estimated,False
+canonical_option_context,long_put.contract.data_quality,low_liquidity
+canonical_option_context,long_put.contract.market_data_type,2
+canonical_option_context,long_put.contract.outside_rth,True
+canonical_option_context,long_put.contract.exchange,nan
+canonical_option_context,long_put.contract.primaryExchange,None
+canonical_option_context,long_put.contract.bid_exchange,nan
+canonical_option_context,long_put.contract.ask_exchange,nan
+canonical_option_context,long_put.contract.last_exchange,nan
+canonical_option_context,long_put.contract.quote_condition,nan
+canonical_option_context,long_put.contract.quote_condition_source,not_available_from_reqMktData
+canonical_option_context,long_put.contract.quote_condition_available,False
+canonical_option_context,long_put.contract.warnings,"['IBKR market data is frozen', 'Option snapshot was collected outside regular trading hours']"
+canonical_option_context,long_put.contract.quote_quality.source_priority,ibkr
+canonical_option_context,long_put.contract.quote_quality.greeks_priority,ibkr_then_self_calculated
+canonical_option_context,long_put.contract.quote_quality.bid_ask_estimated,False
+canonical_option_context,long_put.contract.quote_quality.bid_ask_source,None
+canonical_option_context,long_put.contract.quote_quality.quote_execution_status,unverified
+canonical_option_context,long_put.contract.quote_quality.exchange,None
+canonical_option_context,long_put.contract.quote_quality.exchange_provenance_status,missing
+canonical_option_context,long_put.contract.quote_quality.bid_exchange,nan
+canonical_option_context,long_put.contract.quote_quality.ask_exchange,nan
+canonical_option_context,long_put.contract.quote_quality.last_exchange,nan
+canonical_option_context,long_put.contract.quote_quality.quote_condition,None
+canonical_option_context,long_put.contract.quote_quality.quote_condition_available,False
+canonical_option_context,long_put.contract.quote_quality.quote_condition_source,not_available_from_reqMktData
+canonical_option_context,long_put.contract.quote_quality.quote_condition_status,unavailable
+canonical_option_context,long_put.contract.quote_quality.quote_age_seconds,None
+canonical_option_context,long_put.contract.quote_quality.source_timestamp,None
+canonical_option_context,long_put.contract.quote_quality.quote_observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,long_put.contract.quote_quality.quote_freshness,invalid
+canonical_option_context,long_put.contract.quote_quality.quote_freshness_reason,provider_timestamp_invalid
+canonical_option_context,long_put.contract.quote_quality.quote_age_limit_seconds,900
+canonical_option_context,long_put.contract.quote_quality.data_age_seconds,33.783
+canonical_option_context,long_put.contract.quote_quality.open_interest,14479
+canonical_option_context,long_put.contract.quote_quality.open_interest_source,ibkr_ticker_putOpenInterest
+canonical_option_context,long_put.contract.quote_quality.open_interest_as_of,None
+canonical_option_context,long_put.contract.quote_quality.open_interest_as_of_status,unavailable
+canonical_option_context,long_put.contract.quote_quality.open_interest_observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,long_put.contract.quote_quality.open_interest_age_days,None
+canonical_option_context,long_put.contract.quote_quality.open_interest_freshness,unknown
+canonical_option_context,long_put.contract.quote_quality.spread_pct,None
+canonical_option_context,long_put.contract.quote_quality.warnings,"['open_interest_age_unavailable', 'invalid_quote_timestamp', 'delayed_or_frozen_market_data', 'outside_rth', 'exchange_provenance_missing', 'one_sided_or_missing_quote']"
+canonical_option_context,long_put.contract.quote_quality.status,degraded
+canonical_option_context,long_put.contract.quote_quality.iv_source,ibkr_snapshot
+canonical_option_context,long_put.contract.quote_quality.greeks_source,ibkr_snapshot
+canonical_option_context,long_put.contract.quote_quality.greeks_reliability,ibkr_authoritative
+canonical_option_context,long_put.contract.quote_quality.iv_reliability,ibkr_authoritative
+canonical_option_context,long_put.contract.quote_quality_status,degraded
+canonical_option_context,long_put.contract.quote_quality_warnings,"['open_interest_age_unavailable', 'invalid_quote_timestamp', 'delayed_or_frozen_market_data', 'outside_rth', 'exchange_provenance_missing', 'one_sided_or_missing_quote']"
+canonical_option_context,long_put.contract.spread_pct,None
+canonical_option_context,long_put.contract.open_interest_freshness,unknown
+canonical_option_context,long_put.contract.exchange_provenance_status,missing
+canonical_option_context,long_put.contract.quote_condition_status,unavailable
+canonical_option_context,long_put.contract.quote_execution_status,unverified
+canonical_option_context,long_put.contract.quote_freshness,invalid
+canonical_option_context,long_put.contract.quote_freshness_reason,provider_timestamp_invalid
+canonical_option_context,long_put.contract.quote_age_limit_seconds,900
+canonical_option_context,long_put.contract.iv_reliability,ibkr_authoritative
+canonical_option_context,long_put.contract.greeks_reliability,ibkr_authoritative
+canonical_option_context,long_put.contract.markPrice,0.2554030120372772
+canonical_option_context,long_put.contract.openInterest,14479
+canonical_option_context,long_put.contract.option_type,put
+canonical_option_context,short_put.strategy_key,short_put
+canonical_option_context,short_put.option_type,put
+canonical_option_context,short_put.entry_side,sell
+canonical_option_context,short_put.selection_source,module22_best_strike
+canonical_option_context,short_put.strike,260.0
+canonical_option_context,short_put.expiration,None
+canonical_option_context,short_put.premium_per_share,0.255403
+canonical_option_context,short_put.premium_basis,mark
+canonical_option_context,short_put.bid,None
+canonical_option_context,short_put.ask,None
+canonical_option_context,short_put.last_price,None
+canonical_option_context,short_put.mark_price,0.2554030120372772
+canonical_option_context,short_put.open_interest,14479
+canonical_option_context,short_put.volume,0
+canonical_option_context,short_put.module22_score,None
+canonical_option_context,short_put.module22_reason,None
+canonical_option_context,short_put.contract.strike,260.0
+canonical_option_context,short_put.contract.bid,None
+canonical_option_context,short_put.contract.ask,None
+canonical_option_context,short_put.contract.mid_price,None
+canonical_option_context,short_put.contract.mark_price,0.2554030120372772
+canonical_option_context,short_put.contract.last_price,None
+canonical_option_context,short_put.contract.market_price,0.2554030120372772
+canonical_option_context,short_put.contract.volume,0
+canonical_option_context,short_put.contract.open_interest,14479
+canonical_option_context,short_put.contract.open_interest_source,ibkr_ticker_putOpenInterest
+canonical_option_context,short_put.contract.open_interest_as_of,nan
+canonical_option_context,short_put.contract.open_interest_as_of_status,unavailable
+canonical_option_context,short_put.contract.open_interest_observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,short_put.contract.open_interest_age_days,None
+canonical_option_context,short_put.contract.implied_volatility,36.6218147277832
+canonical_option_context,short_put.contract.impliedVolatility,36.6218147277832
+canonical_option_context,short_put.contract.implied_volatility_percent,36.6218147277832
+canonical_option_context,short_put.contract.implied_volatility_decimal,0.3662181496620178
+canonical_option_context,short_put.contract.iv_source,ibkr_snapshot
+canonical_option_context,short_put.contract.iv_source_raw,ibkr_snapshot
+canonical_option_context,short_put.contract.iv_source_effective,ibkr_snapshot
+canonical_option_context,short_put.contract.delta,-0.015133037231862545
+canonical_option_context,short_put.contract.gamma,0.0008113498915918171
+canonical_option_context,short_put.contract.theta,-0.015328784473240376
+canonical_option_context,short_put.contract.vega,0.04746828228235245
+canonical_option_context,short_put.contract.rho,None
+canonical_option_context,short_put.contract.pvDividend,0.2696172297000885
+canonical_option_context,short_put.contract.pv_dividend,0.2696172297000885
+canonical_option_context,short_put.contract.greeks_source,ibkr_snapshot
+canonical_option_context,short_put.contract.greeks_source_raw,ibkr_snapshot
+canonical_option_context,short_put.contract.greeks_source_effective,ibkr_snapshot
+canonical_option_context,short_put.contract.raw_greeks_missing_fields,[]
+canonical_option_context,short_put.contract.greeks_missing_fields,[]
+canonical_option_context,short_put.contract.greeks_were_calculated,False
+canonical_option_context,short_put.contract.data_source,ibkr_snapshot
+canonical_option_context,short_put.contract.option_chain_source,ibkr_snapshot
+canonical_option_context,short_put.contract.source_timestamp,nan
+canonical_option_context,short_put.contract.observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,short_put.contract.quote_observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,short_put.contract.quote_age_seconds,None
+canonical_option_context,short_put.contract.data_age_seconds,None
+canonical_option_context,short_put.contract.freshness,None
+canonical_option_context,short_put.contract.freshness_reason,None
+canonical_option_context,short_put.contract.bid_ask_source,None
+canonical_option_context,short_put.contract.bid_ask_estimated,False
+canonical_option_context,short_put.contract.data_quality,low_liquidity
+canonical_option_context,short_put.contract.market_data_type,2
+canonical_option_context,short_put.contract.outside_rth,True
+canonical_option_context,short_put.contract.exchange,nan
+canonical_option_context,short_put.contract.primaryExchange,None
+canonical_option_context,short_put.contract.bid_exchange,nan
+canonical_option_context,short_put.contract.ask_exchange,nan
+canonical_option_context,short_put.contract.last_exchange,nan
+canonical_option_context,short_put.contract.quote_condition,nan
+canonical_option_context,short_put.contract.quote_condition_source,not_available_from_reqMktData
+canonical_option_context,short_put.contract.quote_condition_available,False
+canonical_option_context,short_put.contract.warnings,"['IBKR market data is frozen', 'Option snapshot was collected outside regular trading hours']"
+canonical_option_context,short_put.contract.quote_quality.source_priority,ibkr
+canonical_option_context,short_put.contract.quote_quality.greeks_priority,ibkr_then_self_calculated
+canonical_option_context,short_put.contract.quote_quality.bid_ask_estimated,False
+canonical_option_context,short_put.contract.quote_quality.bid_ask_source,None
+canonical_option_context,short_put.contract.quote_quality.quote_execution_status,unverified
+canonical_option_context,short_put.contract.quote_quality.exchange,None
+canonical_option_context,short_put.contract.quote_quality.exchange_provenance_status,missing
+canonical_option_context,short_put.contract.quote_quality.bid_exchange,nan
+canonical_option_context,short_put.contract.quote_quality.ask_exchange,nan
+canonical_option_context,short_put.contract.quote_quality.last_exchange,nan
+canonical_option_context,short_put.contract.quote_quality.quote_condition,None
+canonical_option_context,short_put.contract.quote_quality.quote_condition_available,False
+canonical_option_context,short_put.contract.quote_quality.quote_condition_source,not_available_from_reqMktData
+canonical_option_context,short_put.contract.quote_quality.quote_condition_status,unavailable
+canonical_option_context,short_put.contract.quote_quality.quote_age_seconds,None
+canonical_option_context,short_put.contract.quote_quality.source_timestamp,None
+canonical_option_context,short_put.contract.quote_quality.quote_observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,short_put.contract.quote_quality.quote_freshness,invalid
+canonical_option_context,short_put.contract.quote_quality.quote_freshness_reason,provider_timestamp_invalid
+canonical_option_context,short_put.contract.quote_quality.quote_age_limit_seconds,900
+canonical_option_context,short_put.contract.quote_quality.data_age_seconds,33.783
+canonical_option_context,short_put.contract.quote_quality.open_interest,14479
+canonical_option_context,short_put.contract.quote_quality.open_interest_source,ibkr_ticker_putOpenInterest
+canonical_option_context,short_put.contract.quote_quality.open_interest_as_of,None
+canonical_option_context,short_put.contract.quote_quality.open_interest_as_of_status,unavailable
+canonical_option_context,short_put.contract.quote_quality.open_interest_observed_at,2026-10-29T11:12:44+00:00
+canonical_option_context,short_put.contract.quote_quality.open_interest_age_days,None
+canonical_option_context,short_put.contract.quote_quality.open_interest_freshness,unknown
+canonical_option_context,short_put.contract.quote_quality.spread_pct,None
+canonical_option_context,short_put.contract.quote_quality.warnings,"['open_interest_age_unavailable', 'invalid_quote_timestamp', 'delayed_or_frozen_market_data', 'outside_rth', 'exchange_provenance_missing', 'one_sided_or_missing_quote']"
+canonical_option_context,short_put.contract.quote_quality.status,degraded
+canonical_option_context,short_put.contract.quote_quality.iv_source,ibkr_snapshot
+canonical_option_context,short_put.contract.quote_quality.greeks_source,ibkr_snapshot
+canonical_option_context,short_put.contract.quote_quality.greeks_reliability,ibkr_authoritative
+canonical_option_context,short_put.contract.quote_quality.iv_reliability,ibkr_authoritative
+canonical_option_context,short_put.contract.quote_quality_status,degraded
+canonical_option_context,short_put.contract.quote_quality_warnings,"['open_interest_age_unavailable', 'invalid_quote_timestamp', 'delayed_or_frozen_market_data', 'outside_rth', 'exchange_provenance_missing', 'one_sided_or_missing_quote']"
+canonical_option_context,short_put.contract.spread_pct,None
+canonical_option_context,short_put.contract.open_interest_freshness,unknown
+canonical_option_context,short_put.contract.exchange_provenance_status,missing
+canonical_option_context,short_put.contract.quote_condition_status,unavailable
+canonical_option_context,short_put.contract.quote_execution_status,unverified
+canonical_option_context,short_put.contract.quote_freshness,invalid
+canonical_option_context,short_put.contract.quote_freshness_reason,provider_timestamp_invalid
+canonical_option_context,short_put.contract.quote_age_limit_seconds,900
+canonical_option_context,short_put.contract.iv_reliability,ibkr_authoritative
+canonical_option_context,short_put.contract.greeks_reliability,ibkr_authoritative
+canonical_option_context,short_put.contract.markPrice,0.2554030120372772
+canonical_option_context,short_put.contract.openInterest,14479
+canonical_option_context,short_put.contract.option_type,put
+module8_long_put,scenarios_count,4
+module8_long_put,multi_contract.strike_price,260.0
+module8_long_put,multi_contract.option_premium,0.26
+module8_long_put,multi_contract.stock_price_at_expiry,343.83
+module8_long_put,multi_contract.intrinsic_value,0
+module8_long_put,multi_contract.profit_loss,-0.26
+module8_long_put,multi_contract.breakeven_price,259.74
+module8_long_put,multi_contract.max_profit,259.74
+module8_long_put,multi_contract.max_loss,0.26
+module8_long_put,multi_contract.return_percentage,-100.0
+module8_long_put,multi_contract.calculation_date,2026-10-29
+module8_long_put,multi_contract.num_contracts,1
+module8_long_put,multi_contract.multiplier,100
+module8_long_put,multi_contract.total_cost,25.54
+module8_long_put,multi_contract.total_profit_loss,-25.54
+module8_long_put,multi_contract.total_return_percentage,-100.0
+module8_long_put,current_pnl.position_type,Long Put
+module8_long_put,current_pnl.strike_price,260.0
+module8_long_put,current_pnl.entry_premium,0.26
+module8_long_put,current_pnl.current_stock_price,343.83
+module8_long_put,current_pnl.current_option_price,0.26
+module8_long_put,current_pnl.intrinsic_value,0
+module8_long_put,current_pnl.time_value,0.26
+module8_long_put,current_pnl.unrealized_pnl_per_share,0.0
+module8_long_put,current_pnl.num_contracts,1
+module8_long_put,current_pnl.total_cost,25.54
+module8_long_put,current_pnl.total_current_value,25.54
+module8_long_put,current_pnl.total_unrealized_pnl,0.0
+module8_long_put,current_pnl.return_percentage,0.0
+module8_long_put,current_pnl.calculation_date,2026-10-29
+module8_long_put,contract_context.strategy_key,long_put
+module8_long_put,contract_context.option_type,put
+module8_long_put,contract_context.entry_side,buy
+module8_long_put,contract_context.selection_source,module22_best_strike
+module8_long_put,contract_context.strike,260.0
+module8_long_put,contract_context.expiration,None
+module8_long_put,contract_context.premium_per_share,0.255403
+module8_long_put,contract_context.premium_basis,mark
+module8_long_put,contract_context.bid,None
+module8_long_put,contract_context.ask,None
+module8_long_put,contract_context.last_price,None
+module8_long_put,contract_context.mark_price,0.2554030120372772
+module8_long_put,contract_context.open_interest,14479
+module8_long_put,contract_context.volume,0
+module8_long_put,contract_context.module22_score,None
+module8_long_put,contract_context.module22_reason,None
+module8_long_put,contract_context.contract.strike,260.0
+module8_long_put,contract_context.contract.bid,None
+module8_long_put,contract_context.contract.ask,None
+module8_long_put,contract_context.contract.mid_price,None
+module8_long_put,contract_context.contract.mark_price,0.2554030120372772
+module8_long_put,contract_context.contract.last_price,None
+module8_long_put,contract_context.contract.market_price,0.2554030120372772
+module8_long_put,contract_context.contract.volume,0
+module8_long_put,contract_context.contract.open_interest,14479
+module8_long_put,contract_context.contract.open_interest_source,ibkr_ticker_putOpenInterest
+module8_long_put,contract_context.contract.open_interest_as_of,nan
+module8_long_put,contract_context.contract.open_interest_as_of_status,unavailable
+module8_long_put,contract_context.contract.open_interest_observed_at,2026-10-29T11:12:44+00:00
+module8_long_put,contract_context.contract.open_interest_age_days,None
+module8_long_put,contract_context.contract.implied_volatility,36.6218147277832
+module8_long_put,contract_context.contract.impliedVolatility,36.6218147277832
+module8_long_put,contract_context.contract.implied_volatility_percent,36.6218147277832
+module8_long_put,contract_context.contract.implied_volatility_decimal,0.3662181496620178
+module8_long_put,contract_context.contract.iv_source,ibkr_snapshot
+module8_long_put,contract_context.contract.iv_source_raw,ibkr_snapshot
+module8_long_put,contract_context.contract.iv_source_effective,ibkr_snapshot
+module8_long_put,contract_context.contract.delta,-0.015133037231862545
+module8_long_put,contract_context.contract.gamma,0.0008113498915918171
+module8_long_put,contract_context.contract.theta,-0.015328784473240376
+module8_long_put,contract_context.contract.vega,0.04746828228235245
+module8_long_put,contract_context.contract.rho,None
+module8_long_put,contract_context.contract.pvDividend,0.2696172297000885
+module8_long_put,contract_context.contract.pv_dividend,0.2696172297000885
+module8_long_put,contract_context.contract.greeks_source,ibkr_snapshot
+module8_long_put,contract_context.contract.greeks_source_raw,ibkr_snapshot
+module8_long_put,contract_context.contract.greeks_source_effective,ibkr_snapshot
+module8_long_put,contract_context.contract.raw_greeks_missing_fields,[]
+module8_long_put,contract_context.contract.greeks_missing_fields,[]
+module8_long_put,contract_context.contract.greeks_were_calculated,False
+module8_long_put,contract_context.contract.data_source,ibkr_snapshot
+module8_long_put,contract_context.contract.option_chain_source,ibkr_snapshot
+module8_long_put,contract_context.contract.source_timestamp,nan
+module8_long_put,contract_context.contract.observed_at,2026-10-29T11:12:44+00:00
+module8_long_put,contract_context.contract.quote_observed_at,2026-10-29T11:12:44+00:00
+module8_long_put,contract_context.contract.quote_age_seconds,None
+module8_long_put,contract_context.contract.data_age_seconds,None
+module8_long_put,contract_context.contract.freshness,None
+module8_long_put,contract_context.contract.freshness_reason,None
+module8_long_put,contract_context.contract.bid_ask_source,None
+module8_long_put,contract_context.contract.bid_ask_estimated,False
+module8_long_put,contract_context.contract.data_quality,low_liquidity
+module8_long_put,contract_context.contract.market_data_type,2
+module8_long_put,contract_context.contract.outside_rth,True
+module8_long_put,contract_context.contract.exchange,nan
+module8_long_put,contract_context.contract.primaryExchange,None
+module8_long_put,contract_context.contract.bid_exchange,nan
+module8_long_put,contract_context.contract.ask_exchange,nan
+module8_long_put,contract_context.contract.last_exchange,nan
+module8_long_put,contract_context.contract.quote_condition,nan
+module8_long_put,contract_context.contract.quote_condition_source,not_available_from_reqMktData
+module8_long_put,contract_context.contract.quote_condition_available,False
+module8_long_put,contract_context.contract.warnings,"['IBKR market data is frozen', 'Option snapshot was collected outside regular trading hours']"
+module8_long_put,contract_context.contract.quote_quality.source_priority,ibkr
+module8_long_put,contract_context.contract.quote_quality.greeks_priority,ibkr_then_self_calculated
+module8_long_put,contract_context.contract.quote_quality.bid_ask_estimated,False
+module8_long_put,contract_context.contract.quote_quality.bid_ask_source,None
+module8_long_put,contract_context.contract.quote_quality.quote_execution_status,unverified
+module8_long_put,contract_context.contract.quote_quality.exchange,None
+module8_long_put,contract_context.contract.quote_quality.exchange_provenance_status,missing
+module8_long_put,contract_context.contract.quote_quality.bid_exchange,nan
+module8_long_put,contract_context.contract.quote_quality.ask_exchange,nan
+module8_long_put,contract_context.contract.quote_quality.last_exchange,nan
+module8_long_put,contract_context.contract.quote_quality.quote_condition,None
+module8_long_put,contract_context.contract.quote_quality.quote_condition_available,False
+module8_long_put,contract_context.contract.quote_quality.quote_condition_source,not_available_from_reqMktData
+module8_long_put,contract_context.contract.quote_quality.quote_condition_status,unavailable
+module8_long_put,contract_context.contract.quote_quality.quote_age_seconds,None
+module8_long_put,contract_context.contract.quote_quality.source_timestamp,None
+module8_long_put,contract_context.contract.quote_quality.quote_observed_at,2026-10-29T11:12:44+00:00
+module8_long_put,contract_context.contract.quote_quality.quote_freshness,invalid
+module8_long_put,contract_context.contract.quote_quality.quote_freshness_reason,provider_timestamp_invalid
+module8_long_put,contract_context.contract.quote_quality.quote_age_limit_seconds,900
+module8_long_put,contract_context.contract.quote_quality.data_age_seconds,33.783
+module8_long_put,contract_context.contract.quote_quality.open_interest,14479
+module8_long_put,contract_context.contract.quote_quality.open_interest_source,ibkr_ticker_putOpenInterest
+module8_long_put,contract_context.contract.quote_quality.open_interest_as_of,None
+module8_long_put,contract_context.contract.quote_quality.open_interest_as_of_status,unavailable
+module8_long_put,contract_context.contract.quote_quality.open_interest_observed_at,2026-10-29T11:12:44+00:00
+module8_long_put,contract_context.contract.quote_quality.open_interest_age_days,None
+module8_long_put,contract_context.contract.quote_quality.open_interest_freshness,unknown
+module8_long_put,contract_context.contract.quote_quality.spread_pct,None
+module8_long_put,contract_context.contract.quote_quality.warnings,"['open_interest_age_unavailable', 'invalid_quote_timestamp', 'delayed_or_frozen_market_data', 'outside_rth', 'exchange_provenance_missing', 'one_sided_or_missing_quote']"
+module8_long_put,contract_context.contract.quote_quality.status,degraded
+module8_long_put,contract_context.contract.quote_quality.iv_source,ibkr_snapshot
+module8_long_put,contract_context.contract.quote_quality.greeks_source,ibkr_snapshot
+module8_long_put,contract_context.contract.quote_quality.greeks_reliability,ibkr_authoritative
+module8_long_put,contract_context.contract.quote_quality.iv_reliability,ibkr_authoritative
+module8_long_put,contract_context.contract.quote_quality_status,degraded
+module8_long_put,contract_context.contract.quote_quality_warnings,"['open_interest_age_unavailable', 'invalid_quote_timestamp', 'delayed_or_frozen_market_data', 'outside_rth', 'exchange_provenance_missing', 'one_sided_or_missing_quote']"
+module8_long_put,contract_context.contract.spread_pct,None
+module8_long_put,contract_context.contract.open_interest_freshness,unknown
+module8_long_put,contract_context.contract.exchange_provenance_status,missing
+module8_long_put,contract_context.contract.quote_condition_status,unavailable
+module8_long_put,contract_context.contract.quote_execution_status,unverified
+module8_long_put,contract_context.contract.quote_freshness,invalid
+module8_long_put,contract_context.contract.quote_freshness_reason,provider_timestamp_invalid
+module8_long_put,contract_context.contract.quote_age_limit_seconds,900
+module8_long_put,contract_context.contract.iv_reliability,ibkr_authoritative
+module8_long_put,contract_context.contract.greeks_reliability,ibkr_authoritative
+module8_long_put,contract_context.contract.markPrice,0.2554030120372772
+module8_long_put,contract_context.contract.openInterest,14479
+module8_long_put,contract_context.contract.option_type,put
+module32_complex_strategies,report_context.scope,candidate_reference_only
+module32_complex_strategies,report_context.final_strategy,Observe / Wait
+module32_complex_strategies,report_context.final_action,WAIT
+module32_complex_strategies,report_context.final_status,NO_TRADE
+module32_complex_strategies,report_context.note,"Candidate analysis only; final decision is Observe / Wait, action=WAIT, status=NO_TRADE."
+module32_complex_strategies,status,success
+module32_complex_strategies,vertical_spreads.bull_put_count,2
+module32_complex_strategies,vertical_spreads.bear_call_count,2
+module32_complex_strategies,iron_condors_count,1
+module32_complex_strategies,straddles_count,1
+module32_complex_strategies,strangles_count,1
+quote_based_payoff,status,success
+quote_based_payoff,strategies.long_call.strategy_name,Long Call
+quote_based_payoff,strategies.long_call.status,unavailable
+quote_based_payoff,strategies.long_call.reason,No executable debit quote is available
+quote_based_payoff,strategies.long_put.strategy_name,Long Put
+quote_based_payoff,strategies.long_put.status,unavailable
+quote_based_payoff,strategies.long_put.reason,No executable debit quote is available
+quote_based_payoff,strategies.short_call.strategy_name,Short Call
+quote_based_payoff,strategies.short_call.status,unavailable
+quote_based_payoff,strategies.short_call.reason,No executable debit quote is available
+quote_based_payoff,strategies.short_put.strategy_name,Short Put
+quote_based_payoff,strategies.short_put.status,unavailable
+quote_based_payoff,strategies.short_put.reason,No executable debit quote is available
+quote_based_payoff,strategies.bull_put_spread.strategy_name,Bull Put Spread
+quote_based_payoff,strategies.bull_put_spread.status,unavailable
+quote_based_payoff,strategies.bull_put_spread.reason,No quote-based spread candidate is available
+quote_based_payoff,strategies.bear_call_spread.strategy_name,Bear Call Spread
+quote_based_payoff,strategies.bear_call_spread.status,unavailable
+quote_based_payoff,strategies.bear_call_spread.reason,No quote-based spread candidate is available
+module24_technical_direction,ticker,AAPL
+module24_technical_direction,daily_trend.trend,Bullish
+module24_technical_direction,daily_trend.rsi,56.11
+module24_technical_direction,daily_trend.macd.macd,3.9164
+module24_technical_direction,daily_trend.macd.signal,4.062
+module24_technical_direction,daily_trend.macd.histogram,-0.1456
+module24_technical_direction,daily_trend.sma.sma20,340.61
+module24_technical_direction,daily_trend.sma.sma50,331.73
+module24_technical_direction,daily_trend.sma.sma99,320.62
+module24_technical_direction,daily_trend.sma.sma200,295.69
+module24_technical_direction,daily_trend.adx,23.47
+module24_technical_direction,daily_trend.price,343.83
+module24_technical_direction,daily_trend.price_vs_sma.above_sma20,True
+module24_technical_direction,daily_trend.price_vs_sma.above_sma50,True
+module24_technical_direction,daily_trend.price_vs_sma.above_sma99,True
+module24_technical_direction,daily_trend.price_vs_sma.above_sma200,True
+module24_technical_direction,daily_trend.signals,"['RSI 56.1 偏強', 'MACD 死叉，動量向下', '價格在 SMA 200 之上（長期上升趨勢）', '價格在 SMA 50 之上（中期上升）', '價格在 SMA 99 之上（中長期上升）', '價格在 SMA 20 之上（短期上升）', '均線呈現完美多頭排列 (Price > 50 > 99 > 200)', 'ADX 23.5 趨勢不明確']"
+module24_technical_direction,daily_trend.score,35.0
+module24_technical_direction,intraday_signal.signal,Wait_Pullback
+module24_technical_direction,intraday_signal.rsi,24.92
+module24_technical_direction,intraday_signal.macd.macd,-0.4521
+module24_technical_direction,intraday_signal.macd.signal,-0.4257
+module24_technical_direction,intraday_signal.macd.histogram,-0.0265
+module24_technical_direction,intraday_signal.stochastic.k,19.51
+module24_technical_direction,intraday_signal.stochastic.d,18.56
+module24_technical_direction,intraday_signal.ema.ema9,344.45
+module24_technical_direction,intraday_signal.ema.ema21,344.9
+module24_technical_direction,intraday_signal.bollinger.upper,346.28
+module24_technical_direction,intraday_signal.bollinger.middle,345.05
+module24_technical_direction,intraday_signal.bollinger.lower,343.81
+module24_technical_direction,intraday_signal.price,343.86
+module24_technical_direction,intraday_signal.signals,"['RSI 24.9 短線超賣', 'Stochastic K=19.5 超賣', 'MACD 死叉', '等待更好的入場點']"
+module24_technical_direction,intraday_signal.available,True
+module24_technical_direction,combined_direction,Call
+module24_technical_direction,confidence,Medium
+module24_technical_direction,recommendation,技術面看漲，建議 Call 方向。建議等待回調後再入場
+module24_technical_direction,entry_timing,建議等待回調後再入場
+module24_technical_direction,calculation_date,2026-10-29 19:13:20
+module24_technical_direction,daily_data_source,IBKR
+module24_technical_direction,intraday_data_source,IBKR
+module24_technical_direction,data_source,IBKR
+module24_technical_direction,intraday_timeframe,15m
+module25_volatility_smile,atm_strike,345.0
+module25_volatility_smile,atm_iv,25.0
+module25_volatility_smile,current_price,343.83
+module25_volatility_smile,skew,6.16
+module25_volatility_smile,skew_type,put_skew
+module25_volatility_smile,skew_25delta,6.84
+module25_volatility_smile,smile_curve,0.6
+module25_volatility_smile,smile_shape,skew
+module25_volatility_smile,smile_steepness,0.465
+module25_volatility_smile,call_ivs,"[(260.0, 36.62), (265.0, 35.67), (270.0, 34.76), (275.0, 33.9), (280.0, 33.07), (285.0, 32.28), (290.0, 31.51), (295.0, 30.77), (300.0, 30.05), (305.0, 29.35), (310.0, 28.68), (315.0, 28.04), (320.0, "
+module25_volatility_smile,put_ivs,"[(260.0, 36.62), (265.0, 35.67), (270.0, 34.76), (275.0, 33.9), (280.0, 33.07), (285.0, 32.28), (290.0, 31.51), (295.0, 30.77), (300.0, 30.05), (305.0, 29.35), (310.0, 28.68), (315.0, 28.04), (320.0, "
+module25_volatility_smile,moneyness_buckets_count,7
+module25_volatility_smile,call_iv_mean,26.92
+module25_volatility_smile,call_iv_std,4.35
+module25_volatility_smile,put_iv_mean,26.92
+module25_volatility_smile,put_iv_std,4.35
+module25_volatility_smile,iv_environment,steep_smile
+module25_volatility_smile,mean_reversion_signal,neutral
+module25_volatility_smile,pricing_anomalies_count,12
+module25_volatility_smile,anomaly_count,12
+module25_volatility_smile,trading_recommendations,"['IV 微笑陡峭 - 考慮 Strangle/Straddle 策略', '檢測到 8 個定價異常 - 尋找套利機會']"
+module25_volatility_smile,recommendation_confidence,0.85
+module25_volatility_smile,data_quality,sufficient
+module25_volatility_smile,data_quality_reason,
+module25_volatility_smile,valid_data_points,68
+module25_volatility_smile,calculation_date,2026-10-29 19:13:20
+module41_volatility_surface,status,available
+module41_volatility_surface,fit_mode,smile_fallback
+module41_volatility_surface,data_points,34
+module41_volatility_surface,unique_dtes,1
+module41_volatility_surface,unique_moneyness_points,34
+module41_volatility_surface,min_dte,50.365906177638884
+module41_volatility_surface,max_dte,50.365906177638884
+module41_volatility_surface,atm_surface_iv_status,smile_only
+module41_volatility_surface,atm_surface_iv_warnings,[]
+module41_volatility_surface,atm_surface_iv_dte,50.365906177638884
+module41_volatility_surface,atm_surface_iv,0.2511585451126098
+module41_volatility_surface,atm_surface_iv_percent,25.12
+module26_long_option_analysis,report_context.scope,candidate_reference_only
+module26_long_option_analysis,report_context.final_strategy,Observe / Wait
+module26_long_option_analysis,report_context.final_action,WAIT
+module26_long_option_analysis,report_context.final_status,NO_TRADE
+module26_long_option_analysis,report_context.note,"Candidate analysis only; final decision is Observe / Wait, action=WAIT, status=NO_TRADE."
+module26_long_option_analysis,long_call.strategy,Long Call
+module26_long_option_analysis,long_call.status,success
+module26_long_option_analysis,long_call.input.stock_price,343.83
+module26_long_option_analysis,long_call.input.strike_price,345.0
+module26_long_option_analysis,long_call.input.premium,1.0
+module26_long_option_analysis,long_call.input.days_to_expiration,50
+module26_long_option_analysis,long_call.input.delta,0.530081
+module26_long_option_analysis,long_call.input.theta,-0.216069
+module26_long_option_analysis,long_call.input.iv,0.25003406405448914
+module26_long_option_analysis,long_call.input.contract_size,100
+module26_long_option_analysis,long_call.input.selection_source,None
+module26_long_option_analysis,long_call.input.premium_basis,None
+module26_long_option_analysis,long_call.input.contract_expiration,None
+module26_long_option_analysis,long_call.input.contract_open_interest,None
+module26_long_option_analysis,long_call.input.contract_volume,None
+module26_long_option_analysis,long_call.input.contract_bid,None
+module26_long_option_analysis,long_call.input.contract_ask,None
+module26_long_option_analysis,long_call.input.contract_last_price,None
+module26_long_option_analysis,long_call.input.contract_mark_price,None
+module26_long_option_analysis,long_call.cost_analysis.premium_per_share,1.0
+module26_long_option_analysis,long_call.cost_analysis.total_cost,100.0
+module26_long_option_analysis,long_call.cost_analysis.max_loss,100.0
+module26_long_option_analysis,long_call.cost_analysis.max_loss_pct,100.0
+module26_long_option_analysis,long_call.breakeven.price,346.0
+module26_long_option_analysis,long_call.breakeven.distance_from_current,2.170000000000016
+module26_long_option_analysis,long_call.breakeven.distance_pct,0.6311258470755943
+module26_long_option_analysis,long_call.breakeven.interpretation,✅ 容易達到 - 股價只需小幅上漲
+module26_long_option_analysis,long_call.leverage.effective_leverage,182.26
+module26_long_option_analysis,long_call.leverage.capital_efficiency,343.83
+module26_long_option_analysis,long_call.leverage.delta,0.530081
+module26_long_option_analysis,long_call.leverage.rating,🚀 超高槓桿
+module26_long_option_analysis,long_call.leverage.warning,⚠️ 高風險高回報，注意倉位控制
+module26_long_option_analysis,long_call.leverage.explanation,股價每變動1%，期權約變動182.3%
+module26_long_option_analysis,long_call.scenarios_count,10
+module26_long_option_analysis,long_call.theta_analysis.theta_per_share,-0.216069
+module26_long_option_analysis,long_call.theta_analysis.daily_decay_dollar,21.61
+module26_long_option_analysis,long_call.theta_analysis.weekly_decay_dollar,108.03
+module26_long_option_analysis,long_call.theta_analysis.daily_decay_pct,21.61
+module26_long_option_analysis,long_call.theta_analysis.days_to_expiration,50
+module26_long_option_analysis,long_call.theta_analysis.estimated_decay_to_expiry,648.21
+module26_long_option_analysis,long_call.theta_analysis.risk_level,🔴 高風險
+module26_long_option_analysis,long_call.theta_analysis.warning,時間衰減嚴重，建議短期持有或選擇更長到期日
+module26_long_option_analysis,long_call.theta_analysis.suggestion,✅ 到期日較遠，Theta 影響較小
+module26_long_option_analysis,long_call.iv_analysis.current_iv,25.003406405448914
+module26_long_option_analysis,long_call.iv_analysis.iv_level,🟡 中等 IV
+module26_long_option_analysis,long_call.iv_analysis.assessment,期權價格合理
+module26_long_option_analysis,long_call.iv_analysis.vega_risk,IV 上升會增加期權價值
+module26_long_option_analysis,long_call.iv_analysis.buy_timing_status,withheld_final_decision_not_trade
+module26_long_option_analysis,long_call.score.total_score,100
+module26_long_option_analysis,long_call.score.grade,A
+module26_long_option_analysis,long_call.score.grade_description,Candidate score grade only; not a final trade recommendation.
+module26_long_option_analysis,long_call.score.factors,"[('盈虧平衡點', '+25', '容易達到'), ('槓桿倍數', '+20', '182.3x 超高槓桿'), ('Theta 風險', '-15', '高衰減'), ('IV 水平', '+10', '中等 IV'), ('到期天數', '+10', '50天，時間充裕'), ('方向一致性', '+10', 'Long Call 與主方向一致')]"
+module26_long_option_analysis,long_call.score.base_score,100
+module26_long_option_analysis,long_call.score.directional_adjustment,10
+module26_long_option_analysis,long_call.score.direction_bias,bullish
+module26_long_option_analysis,long_call.score.direction_confidence,Medium
+module26_long_option_analysis,long_call.recommendation.recommendations,[]
+module26_long_option_analysis,long_call.recommendation.warnings,[]
+module26_long_option_analysis,long_call.recommendation.diagnostic_action,BUY
+module26_long_option_analysis,long_call.recommendation.action,CANDIDATE_ONLY
+module26_long_option_analysis,long_call.recommendation.authorization_status,not_authorized
+module26_long_option_analysis,long_call.recommendation.diagnostic_recommendation_count,2
+module26_long_option_analysis,long_call.recommendation.position_suggestion_status,withheld_final_decision_not_trade
+module26_long_option_analysis,long_call.recommendation.diagnostic_confidence,HIGH
+module26_long_option_analysis,long_call.analysis_time,2026-10-29 19:13:20
+module26_long_option_analysis,long_put.strategy,Long Put
+module26_long_option_analysis,long_put.status,success
+module26_long_option_analysis,long_put.input.stock_price,343.83
+module26_long_option_analysis,long_put.input.strike_price,345.0
+module26_long_option_analysis,long_put.input.premium,0.255403
+module26_long_option_analysis,long_put.input.days_to_expiration,50
+module26_long_option_analysis,long_put.input.delta,-0.480217
+module26_long_option_analysis,long_put.input.theta,-0.154402
+module26_long_option_analysis,long_put.input.iv,0.25003406405448914
+module26_long_option_analysis,long_put.input.contract_size,100
+module26_long_option_analysis,long_put.input.selection_source,module22_best_strike
+module26_long_option_analysis,long_put.input.premium_basis,mark
+module26_long_option_analysis,long_put.input.contract_expiration,None
+module26_long_option_analysis,long_put.input.contract_open_interest,14479
+module26_long_option_analysis,long_put.input.contract_volume,0
+module26_long_option_analysis,long_put.input.contract_bid,None
+module26_long_option_analysis,long_put.input.contract_ask,None
+module26_long_option_analysis,long_put.input.contract_last_price,None
+module26_long_option_analysis,long_put.input.contract_mark_price,0.2554030120372772
+module26_long_option_analysis,long_put.cost_analysis.premium_per_share,0.255403
+module26_long_option_analysis,long_put.cost_analysis.total_cost,25.5403
+module26_long_option_analysis,long_put.cost_analysis.max_loss,25.5403
+module26_long_option_analysis,long_put.cost_analysis.max_loss_pct,100.0
+module26_long_option_analysis,long_put.breakeven.price,344.744597
+module26_long_option_analysis,long_put.breakeven.distance_from_current,-0.9145970000000148
+module26_long_option_analysis,long_put.breakeven.distance_pct,-0.2660026757409228
+module26_long_option_analysis,long_put.breakeven.interpretation,✅ 容易達到 - 股價只需小幅下跌
+module26_long_option_analysis,long_put.leverage.effective_leverage,646.48
+module26_long_option_analysis,long_put.leverage.capital_efficiency,1346.23
+module26_long_option_analysis,long_put.leverage.delta,0.480217
+module26_long_option_analysis,long_put.leverage.rating,🚀 超高槓桿
+module26_long_option_analysis,long_put.leverage.warning,⚠️ 高風險高回報，注意倉位控制
+module26_long_option_analysis,long_put.leverage.explanation,股價每變動1%，期權約變動646.5%
+module26_long_option_analysis,long_put.scenarios_count,10
+module26_long_option_analysis,long_put.theta_analysis.theta_per_share,-0.154402
+module26_long_option_analysis,long_put.theta_analysis.daily_decay_dollar,15.44
+module26_long_option_analysis,long_put.theta_analysis.weekly_decay_dollar,77.2
+module26_long_option_analysis,long_put.theta_analysis.daily_decay_pct,60.45
+module26_long_option_analysis,long_put.theta_analysis.days_to_expiration,50
+module26_long_option_analysis,long_put.theta_analysis.estimated_decay_to_expiry,463.21
+module26_long_option_analysis,long_put.theta_analysis.risk_level,🔴 高風險
+module26_long_option_analysis,long_put.theta_analysis.warning,時間衰減嚴重，建議短期持有或選擇更長到期日
+module26_long_option_analysis,long_put.theta_analysis.suggestion,✅ 到期日較遠，Theta 影響較小
+module26_long_option_analysis,long_put.iv_analysis.current_iv,25.003406405448914
+module26_long_option_analysis,long_put.iv_analysis.iv_level,🟡 中等 IV
+module26_long_option_analysis,long_put.iv_analysis.assessment,期權價格合理
+module26_long_option_analysis,long_put.iv_analysis.vega_risk,IV 上升會增加期權價值
+module26_long_option_analysis,long_put.iv_analysis.buy_timing_status,withheld_final_decision_not_trade
+module26_long_option_analysis,long_put.score.total_score,90
+module26_long_option_analysis,long_put.score.grade,A
+module26_long_option_analysis,long_put.score.grade_description,Candidate score grade only; not a final trade recommendation.
+module26_long_option_analysis,long_put.score.factors,"[('盈虧平衡點', '+25', '容易達到'), ('槓桿倍數', '+20', '646.5x 超高槓桿'), ('Theta 風險', '-15', '高衰減'), ('IV 水平', '+10', '中等 IV'), ('到期天數', '+10', '50天，時間充裕'), ('方向一致性', '-10', 'Long Put 與主方向相反')]"
+module26_long_option_analysis,long_put.score.base_score,100
+module26_long_option_analysis,long_put.score.directional_adjustment,-10
+module26_long_option_analysis,long_put.score.direction_bias,bullish
+module26_long_option_analysis,long_put.score.direction_confidence,Medium
+module26_long_option_analysis,long_put.recommendation.recommendations,[]
+module26_long_option_analysis,long_put.recommendation.warnings,[]
+module26_long_option_analysis,long_put.recommendation.diagnostic_action,BUY
+module26_long_option_analysis,long_put.recommendation.action,CANDIDATE_ONLY
+module26_long_option_analysis,long_put.recommendation.authorization_status,not_authorized
+module26_long_option_analysis,long_put.recommendation.diagnostic_recommendation_count,2
+module26_long_option_analysis,long_put.recommendation.position_suggestion_status,withheld_final_decision_not_trade
+module26_long_option_analysis,long_put.recommendation.diagnostic_confidence,HIGH
+module26_long_option_analysis,long_put.analysis_time,2026-10-29 19:13:20
+module26_long_option_analysis,comparison.call_score,100
+module26_long_option_analysis,comparison.put_score,90
+module26_long_option_analysis,comparison.reason,Long Call (100) 和 Long Put (90) 評分接近，根據方向判斷選擇
+module26_long_option_analysis,comparison.direction_bias,bullish
+module26_long_option_analysis,comparison.direction_confidence,Medium
+module26_long_option_analysis,comparison.call_directional_adjustment,10
+module26_long_option_analysis,comparison.put_directional_adjustment,-10
+module26_long_option_analysis,comparison.highest_scoring_candidate,兩者相近
+module26_long_option_analysis,analysis_time,2026-10-29 19:13:20
+module26_long_option_analysis,contract_context.long_call.premium_per_share,None
+module26_long_option_analysis,contract_context.long_call.premium_basis,None
+module26_long_option_analysis,contract_context.long_put.strategy_key,long_put
+module26_long_option_analysis,contract_context.long_put.option_type,put
+module26_long_option_analysis,contract_context.long_put.entry_side,buy
+module26_long_option_analysis,contract_context.long_put.selection_source,module22_best_strike
+module26_long_option_analysis,contract_context.long_put.strike,260.0
+module26_long_option_analysis,contract_context.long_put.expiration,None
+module26_long_option_analysis,contract_context.long_put.premium_per_share,0.255403
+module26_long_option_analysis,contract_context.long_put.premium_basis,mark
+module26_long_option_analysis,contract_context.long_put.bid,None
+module26_long_option_analysis,contract_context.long_put.ask,None
+module26_long_option_analysis,contract_context.long_put.last_price,None
+module26_long_option_analysis,contract_context.long_put.mark_price,0.2554030120372772
+module26_long_option_analysis,contract_context.long_put.open_interest,14479
+module26_long_option_analysis,contract_context.long_put.volume,0
+module26_long_option_analysis,contract_context.long_put.module22_score,None
+module26_long_option_analysis,contract_context.long_put.module22_reason,None
+module26_long_option_analysis,contract_context.long_put.contract.strike,260.0
+module26_long_option_analysis,contract_context.long_put.contract.bid,None
+module26_long_option_analysis,contract_context.long_put.contract.ask,None
+module26_long_option_analysis,contract_context.long_put.contract.mid_price,None
+module26_long_option_analysis,contract_context.long_put.contract.mark_price,0.2554030120372772
+module26_long_option_analysis,contract_context.long_put.contract.last_price,None
+module26_long_option_analysis,contract_context.long_put.contract.market_price,0.2554030120372772
+module26_long_option_analysis,contract_context.long_put.contract.volume,0
+module26_long_option_analysis,contract_context.long_put.contract.open_interest,14479
+module26_long_option_analysis,contract_context.long_put.contract.open_interest_source,ibkr_ticker_putOpenInterest
+module26_long_option_analysis,contract_context.long_put.contract.open_interest_as_of,nan
+module26_long_option_analysis,contract_context.long_put.contract.open_interest_as_of_status,unavailable
+module26_long_option_analysis,contract_context.long_put.contract.open_interest_observed_at,2026-10-29T11:12:44+00:00
+module26_long_option_analysis,contract_context.long_put.contract.open_interest_age_days,None
+module26_long_option_analysis,contract_context.long_put.contract.implied_volatility,36.6218147277832
+module26_long_option_analysis,contract_context.long_put.contract.impliedVolatility,36.6218147277832
+module26_long_option_analysis,contract_context.long_put.contract.implied_volatility_percent,36.6218147277832
+module26_long_option_analysis,contract_context.long_put.contract.implied_volatility_decimal,0.3662181496620178
+module26_long_option_analysis,contract_context.long_put.contract.iv_source,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.iv_source_raw,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.iv_source_effective,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.delta,-0.015133037231862545
+module26_long_option_analysis,contract_context.long_put.contract.gamma,0.0008113498915918171
+module26_long_option_analysis,contract_context.long_put.contract.theta,-0.015328784473240376
+module26_long_option_analysis,contract_context.long_put.contract.vega,0.04746828228235245
+module26_long_option_analysis,contract_context.long_put.contract.rho,None
+module26_long_option_analysis,contract_context.long_put.contract.pvDividend,0.2696172297000885
+module26_long_option_analysis,contract_context.long_put.contract.pv_dividend,0.2696172297000885
+module26_long_option_analysis,contract_context.long_put.contract.greeks_source,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.greeks_source_raw,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.greeks_source_effective,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.raw_greeks_missing_fields,[]
+module26_long_option_analysis,contract_context.long_put.contract.greeks_missing_fields,[]
+module26_long_option_analysis,contract_context.long_put.contract.greeks_were_calculated,False
+module26_long_option_analysis,contract_context.long_put.contract.data_source,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.option_chain_source,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.source_timestamp,nan
+module26_long_option_analysis,contract_context.long_put.contract.observed_at,2026-10-29T11:12:44+00:00
+module26_long_option_analysis,contract_context.long_put.contract.quote_observed_at,2026-10-29T11:12:44+00:00
+module26_long_option_analysis,contract_context.long_put.contract.quote_age_seconds,None
+module26_long_option_analysis,contract_context.long_put.contract.data_age_seconds,None
+module26_long_option_analysis,contract_context.long_put.contract.freshness,None
+module26_long_option_analysis,contract_context.long_put.contract.freshness_reason,None
+module26_long_option_analysis,contract_context.long_put.contract.bid_ask_source,None
+module26_long_option_analysis,contract_context.long_put.contract.bid_ask_estimated,False
+module26_long_option_analysis,contract_context.long_put.contract.data_quality,low_liquidity
+module26_long_option_analysis,contract_context.long_put.contract.market_data_type,2
+module26_long_option_analysis,contract_context.long_put.contract.outside_rth,True
+module26_long_option_analysis,contract_context.long_put.contract.exchange,nan
+module26_long_option_analysis,contract_context.long_put.contract.primaryExchange,None
+module26_long_option_analysis,contract_context.long_put.contract.bid_exchange,nan
+module26_long_option_analysis,contract_context.long_put.contract.ask_exchange,nan
+module26_long_option_analysis,contract_context.long_put.contract.last_exchange,nan
+module26_long_option_analysis,contract_context.long_put.contract.quote_condition,nan
+module26_long_option_analysis,contract_context.long_put.contract.quote_condition_source,not_available_from_reqMktData
+module26_long_option_analysis,contract_context.long_put.contract.quote_condition_available,False
+module26_long_option_analysis,contract_context.long_put.contract.warnings,"['IBKR market data is frozen', 'Option snapshot was collected outside regular trading hours']"
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.source_priority,ibkr
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.greeks_priority,ibkr_then_self_calculated
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.bid_ask_estimated,False
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.bid_ask_source,None
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_execution_status,unverified
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.exchange,None
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.exchange_provenance_status,missing
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.bid_exchange,nan
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.ask_exchange,nan
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.last_exchange,nan
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_condition,None
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_condition_available,False
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_condition_source,not_available_from_reqMktData
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_condition_status,unavailable
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_age_seconds,None
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.source_timestamp,None
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_observed_at,2026-10-29T11:12:44+00:00
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_freshness,invalid
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_freshness_reason,provider_timestamp_invalid
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.quote_age_limit_seconds,900
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.data_age_seconds,33.783
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.open_interest,14479
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.open_interest_source,ibkr_ticker_putOpenInterest
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.open_interest_as_of,None
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.open_interest_as_of_status,unavailable
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.open_interest_observed_at,2026-10-29T11:12:44+00:00
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.open_interest_age_days,None
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.open_interest_freshness,unknown
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.spread_pct,None
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.warnings,"['open_interest_age_unavailable', 'invalid_quote_timestamp', 'delayed_or_frozen_market_data', 'outside_rth', 'exchange_provenance_missing', 'one_sided_or_missing_quote']"
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.status,degraded
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.iv_source,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.greeks_source,ibkr_snapshot
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.greeks_reliability,ibkr_authoritative
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality.iv_reliability,ibkr_authoritative
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality_status,degraded
+module26_long_option_analysis,contract_context.long_put.contract.quote_quality_warnings,"['open_interest_age_unavailable', 'invalid_quote_timestamp', 'delayed_or_frozen_market_data', 'outside_rth', 'exchange_provenance_missing', 'one_sided_or_missing_quote']"
+module26_long_option_analysis,contract_context.long_put.contract.spread_pct,None
+module26_long_option_analysis,contract_context.long_put.contract.open_interest_freshness,unknown
+module26_long_option_analysis,contract_context.long_put.contract.exchange_provenance_status,missing
+module26_long_option_analysis,contract_context.long_put.contract.quote_condition_status,unavailable
+module26_long_option_analysis,contract_context.long_put.contract.quote_execution_status,unverified
+module26_long_option_analysis,contract_context.long_put.contract.quote_freshness,invalid
+module26_long_option_analysis,contract_context.long_put.contract.quote_freshness_reason,provider_timestamp_invalid
+module26_long_option_analysis,contract_context.long_put.contract.quote_age_limit_seconds,900
+module26_long_option_analysis,contract_context.long_put.contract.iv_reliability,ibkr_authoritative
+module26_long_option_analysis,contract_context.long_put.contract.greeks_reliability,ibkr_authoritative
+module26_long_option_analysis,contract_context.long_put.contract.markPrice,0.2554030120372772
+module26_long_option_analysis,contract_context.long_put.contract.openInterest,14479
+module26_long_option_analysis,contract_context.long_put.contract.option_type,put
+option_candidate_comparison,status,success
+option_candidate_comparison,reason,None
+option_candidate_comparison,current_price,343.83
+option_candidate_comparison,direction_bias,bullish
+option_candidate_comparison,direction_strength,0.4
+option_candidate_comparison,scope.expiration_count,1
+option_candidate_comparison,scope.expiration_dates,['2026-12-18']
+option_candidate_comparison,scope.contract_candidate_count,4
+option_candidate_comparison,scope.probabilities_calibrated,False
+option_candidate_comparison,scope.probability_definition,model probability of contractual profit at expiration after entry premium
+option_candidate_comparison,scope.touch_definition,uncalibrated path estimate: call underlying reaches or exceeds strike; put underlying reaches or falls below strike at any time through expiration
+option_candidate_comparison,scope.maximum_profit_probability_definition,short option: expires out of the money and keeps the full entry credit; long call has no finite maximum; long put reaches its finite maximum only at zero underlying
+option_candidate_comparison,scope.entry_quote_rule,long enters at ask; short enters at bid; mark/last is reference only
+option_candidate_comparison,scope.ranking_rule,"contractual expected value divided by maximum defined loss, then model profit probability"
+option_candidate_comparison,scope.short_call_note,excluded from overall preference because naked-call maximum loss is unlimited
+option_candidate_comparison,scope.transaction_costs_included,False
+option_candidate_comparison,scope.transaction_cost_note,"broker commissions, taxes, and additional slippage are not included"
+option_candidate_comparison,scope.scan_mode,explicit_expirations
+option_candidate_comparison,scope.requested_horizon_days,None
+option_candidate_comparison,strategy_summary.long_call.candidate_count,2
+option_candidate_comparison,strategy_summary.long_call.executable_quote_count,0
+option_candidate_comparison,strategy_summary.long_call.review_required_quote_count,0
+option_candidate_comparison,strategy_summary.long_call.skipped_count,100
+option_candidate_comparison,strategy_summary.long_call.best_risk_adjusted_candidate,None
+option_candidate_comparison,strategy_summary.long_call.best_model_candidate,None
+option_candidate_comparison,strategy_summary.long_call.lowest_debit_candidate,None
+option_candidate_comparison,strategy_summary.long_call.highest_credit_candidate,None
+option_candidate_comparison,strategy_summary.long_call.maximum_profit_candidate,None
+option_candidate_comparison,strategy_summary.long_call.maximum_profit_probability_candidate,None
+option_candidate_comparison,strategy_summary.long_call.maximum_profit_is_unlimited,False
+option_candidate_comparison,strategy_summary.long_call.top_candidates,[]
+option_candidate_comparison,strategy_summary.long_put.candidate_count,0
+option_candidate_comparison,strategy_summary.long_put.executable_quote_count,0
+option_candidate_comparison,strategy_summary.long_put.review_required_quote_count,0
+option_candidate_comparison,strategy_summary.long_put.skipped_count,102
+option_candidate_comparison,strategy_summary.long_put.best_risk_adjusted_candidate,None
+option_candidate_comparison,strategy_summary.long_put.best_model_candidate,None
+option_candidate_comparison,strategy_summary.long_put.lowest_debit_candidate,None
+option_candidate_comparison,strategy_summary.long_put.highest_credit_candidate,None
+option_candidate_comparison,strategy_summary.long_put.maximum_profit_candidate,None
+option_candidate_comparison,strategy_summary.long_put.maximum_profit_probability_candidate,None
+option_candidate_comparison,strategy_summary.long_put.maximum_profit_is_unlimited,False
+option_candidate_comparison,strategy_summary.long_put.top_candidates,[]
+option_candidate_comparison,strategy_summary.short_call.candidate_count,2
+option_candidate_comparison,strategy_summary.short_call.executable_quote_count,0
+option_candidate_comparison,strategy_summary.short_call.review_required_quote_count,0
+option_candidate_comparison,strategy_summary.short_call.skipped_count,100
+option_candidate_comparison,strategy_summary.short_call.best_risk_adjusted_candidate,None
+option_candidate_comparison,strategy_summary.short_call.best_model_candidate,None
+option_candidate_comparison,strategy_summary.short_call.lowest_debit_candidate,None
+option_candidate_comparison,strategy_summary.short_call.highest_credit_candidate,None
+option_candidate_comparison,strategy_summary.short_call.maximum_profit_candidate,None
+option_candidate_comparison,strategy_summary.short_call.maximum_profit_probability_candidate,None
+option_candidate_comparison,strategy_summary.short_call.maximum_profit_is_unlimited,False
+option_candidate_comparison,strategy_summary.short_call.top_candidates,[]
+option_candidate_comparison,strategy_summary.short_put.candidate_count,0
+option_candidate_comparison,strategy_summary.short_put.executable_quote_count,0
+option_candidate_comparison,strategy_summary.short_put.review_required_quote_count,0
+option_candidate_comparison,strategy_summary.short_put.skipped_count,102
+option_candidate_comparison,strategy_summary.short_put.best_risk_adjusted_candidate,None
+option_candidate_comparison,strategy_summary.short_put.best_model_candidate,None
+option_candidate_comparison,strategy_summary.short_put.lowest_debit_candidate,None
+option_candidate_comparison,strategy_summary.short_put.highest_credit_candidate,None
+option_candidate_comparison,strategy_summary.short_put.maximum_profit_candidate,None
+option_candidate_comparison,strategy_summary.short_put.maximum_profit_probability_candidate,None
+option_candidate_comparison,strategy_summary.short_put.maximum_profit_is_unlimited,False
+option_candidate_comparison,strategy_summary.short_put.top_candidates,[]
+option_candidate_comparison,overall_preferred_candidate,None
+option_candidate_comparison,overall_model_candidate,None
+option_candidate_comparison,overall_top_candidates,[]
+option_candidate_comparison,candidates_count,4
+option_candidate_comparison,coverage.requested_expirations,['2026-12-18']
+option_candidate_comparison,coverage.analyzed_expirations,['2026-12-18']
+option_candidate_comparison,coverage.missing_expirations,[]
+option_candidate_comparison,coverage.strike_scope_by_expiration.2026-12-18,all_available
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.source,DataSource.IBKR_SNAPSHOT
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.market_data_type,2
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.total_contracts,204
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.quote_liquidity_pending,204
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.quote_data_count,191
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.liquidity_tick_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.model_greeks_count,191
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.model_iv_count,191
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.two_sided_quote_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.wide_spread_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.mark_only_count,2
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.open_interest_source_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.open_interest_as_of_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.open_interest_as_of_unavailable_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.quote_condition_available_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.quote_condition_unavailable_count,204
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.exchange_provenance_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.requested_contract_count,204
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.snapshot_contract_count,204
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.failed_contract_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.failed_batch_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.batch_size,80
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.batch_count,3
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.quote_coverage_pct,93.63
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.model_greeks_rate_pct,93.63
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.model_iv_rate_pct,93.63
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.wait_seconds,11.94
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.local_iv_fallback_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.local_greeks_fallback_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.local_calculation_failed_count,0
+option_candidate_comparison,coverage.option_chain_quality_by_expiration.2026-12-18.local_calculation_enabled,True
+option_candidate_comparison,coverage.all_analyzed_expirations_have_full_strike_scope,True
+module27_multi_expiry_comparison,report_context.scope,candidate_reference_only
+module27_multi_expiry_comparison,report_context.final_strategy,Observe / Wait
+module27_multi_expiry_comparison,report_context.final_action,WAIT
+module27_multi_expiry_comparison,report_context.final_status,NO_TRADE
+module27_multi_expiry_comparison,report_context.note,"Candidate analysis only; final decision is Observe / Wait, action=WAIT, status=NO_TRADE."
+module27_multi_expiry_comparison,status,success
+module27_multi_expiry_comparison,ticker,AAPL
+module27_multi_expiry_comparison,current_price,343.83
+module27_multi_expiry_comparison,analysis_date,2026-10-29 19:13:35
+module27_multi_expiry_comparison,total_expirations_available,23
+module27_multi_expiry_comparison,expirations_within_90_days,12
+module27_multi_expiry_comparison,expirations_within_90_days_market,12
+module27_multi_expiry_comparison,expirations_selected_for_analysis,1
+module27_multi_expiry_comparison,expirations_analyzed,1
+module27_multi_expiry_comparison,expirations_requested_for_analysis,1
+module27_multi_expiry_comparison,strike_scope_by_expiration.2026-12-18,all_available
+module27_multi_expiry_comparison,strategies_analyzed,"['long_call', 'long_put', 'short_call', 'short_put']"
+module27_multi_expiry_comparison,strategy_results.long_call.status,success
+module27_multi_expiry_comparison,strategy_results.long_call.ticker,AAPL
+module27_multi_expiry_comparison,strategy_results.long_call.current_price,343.83
+module27_multi_expiry_comparison,strategy_results.long_call.strategy_type,long_call
+module27_multi_expiry_comparison,strategy_results.long_call.analysis_date,2026-10-29 19:13:20
+module27_multi_expiry_comparison,strategy_results.long_call.expirations_analyzed,1
+module27_multi_expiry_comparison,strategy_results.long_call.expiration_details,[]
+module27_multi_expiry_comparison,strategy_results.long_call.comparison_table,[]
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation,None
+module27_multi_expiry_comparison,strategy_results.long_call.volatility_curve_context.historical_volatility,0.223359
+module27_multi_expiry_comparison,strategy_results.long_call.volatility_curve_context.iv_hv_ratio,1.1194
+module27_multi_expiry_comparison,strategy_results.long_call.volatility_curve_context.iv_rank,None
+module27_multi_expiry_comparison,strategy_results.long_call.volatility_curve_context.iv_percentile,None
+module27_multi_expiry_comparison,strategy_results.long_call.theta_analysis.status,no_data
+module27_multi_expiry_comparison,strategy_results.long_put.status,success
+module27_multi_expiry_comparison,strategy_results.long_put.ticker,AAPL
+module27_multi_expiry_comparison,strategy_results.long_put.current_price,343.83
+module27_multi_expiry_comparison,strategy_results.long_put.strategy_type,long_put
+module27_multi_expiry_comparison,strategy_results.long_put.analysis_date,2026-10-29 19:13:20
+module27_multi_expiry_comparison,strategy_results.long_put.expirations_analyzed,1
+module27_multi_expiry_comparison,strategy_results.long_put.expiration_details,[]
+module27_multi_expiry_comparison,strategy_results.long_put.comparison_table,[]
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation,None
+module27_multi_expiry_comparison,strategy_results.long_put.volatility_curve_context.historical_volatility,0.223359
+module27_multi_expiry_comparison,strategy_results.long_put.volatility_curve_context.iv_hv_ratio,1.1194
+module27_multi_expiry_comparison,strategy_results.long_put.volatility_curve_context.iv_rank,None
+module27_multi_expiry_comparison,strategy_results.long_put.volatility_curve_context.iv_percentile,None
+module27_multi_expiry_comparison,strategy_results.long_put.theta_analysis.status,no_data
+module27_multi_expiry_comparison,strategy_results.short_call.status,success
+module27_multi_expiry_comparison,strategy_results.short_call.ticker,AAPL
+module27_multi_expiry_comparison,strategy_results.short_call.current_price,343.83
+module27_multi_expiry_comparison,strategy_results.short_call.strategy_type,short_call
+module27_multi_expiry_comparison,strategy_results.short_call.analysis_date,2026-10-29 19:13:20
+module27_multi_expiry_comparison,strategy_results.short_call.expirations_analyzed,1
+module27_multi_expiry_comparison,strategy_results.short_call.expiration_details,[]
+module27_multi_expiry_comparison,strategy_results.short_call.comparison_table,[]
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation,None
+module27_multi_expiry_comparison,strategy_results.short_call.volatility_curve_context.historical_volatility,0.223359
+module27_multi_expiry_comparison,strategy_results.short_call.volatility_curve_context.iv_hv_ratio,1.1194
+module27_multi_expiry_comparison,strategy_results.short_call.volatility_curve_context.iv_rank,None
+module27_multi_expiry_comparison,strategy_results.short_call.volatility_curve_context.iv_percentile,None
+module27_multi_expiry_comparison,strategy_results.short_call.theta_analysis.status,no_data
+module27_multi_expiry_comparison,strategy_results.short_put.status,success
+module27_multi_expiry_comparison,strategy_results.short_put.ticker,AAPL
+module27_multi_expiry_comparison,strategy_results.short_put.current_price,343.83
+module27_multi_expiry_comparison,strategy_results.short_put.strategy_type,short_put
+module27_multi_expiry_comparison,strategy_results.short_put.analysis_date,2026-10-29 19:13:20
+module27_multi_expiry_comparison,strategy_results.short_put.expirations_analyzed,1
+module27_multi_expiry_comparison,strategy_results.short_put.expiration_details,[]
+module27_multi_expiry_comparison,strategy_results.short_put.comparison_table,[]
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation,None
+module27_multi_expiry_comparison,strategy_results.short_put.volatility_curve_context.historical_volatility,0.223359
+module27_multi_expiry_comparison,strategy_results.short_put.volatility_curve_context.iv_hv_ratio,1.1194
+module27_multi_expiry_comparison,strategy_results.short_put.volatility_curve_context.iv_rank,None
+module27_multi_expiry_comparison,strategy_results.short_put.volatility_curve_context.iv_percentile,None
+module27_multi_expiry_comparison,strategy_results.short_put.theta_analysis.status,no_data
+module27_multi_expiry_comparison,expiration_list,['2026-12-18']
+module28_position_calculator,report_context.scope,candidate_reference_only
+module28_position_calculator,report_context.final_strategy,Observe / Wait
+module28_position_calculator,report_context.final_action,WAIT
+module28_position_calculator,report_context.final_status,NO_TRADE
+module28_position_calculator,report_context.note,"Candidate analysis only; final decision is Observe / Wait, action=WAIT, status=NO_TRADE."
+module28_position_calculator,status,skipped
+module28_position_calculator,reason,無法獲取期權權利金
+module30_unusual_activity,status,skipped
+module30_unusual_activity,reason,非交易時段 (premarket): Volume 異動基線不可靠，請在交易時段運行
+module30_unusual_activity,session_type,premarket
+module31_advanced_metrics,status,degraded
+module31_advanced_metrics,warnings,['Put/Call volume ratio unavailable: option chain missing volume data']
+module31_advanced_metrics,session_type,premarket
+module31_advanced_metrics,execution_mode,quote_only
+module31_advanced_metrics,option_chain_session_type,premarket
+module31_advanced_metrics,put_call_ratio.oi_ratio,9.45
+module31_advanced_metrics,put_call_ratio.oi_ratio_status,available
+module31_advanced_metrics,put_call_ratio.oi_ratio_reason,None
+module31_advanced_metrics,put_call_ratio.volume_ratio,None
+module31_advanced_metrics,put_call_ratio.volume_ratio_status,unavailable
+module31_advanced_metrics,put_call_ratio.volume_ratio_reason,Put/Call volume ratio unavailable: option chain missing volume data
+module31_advanced_metrics,put_call_ratio.sentiment,Bearish
+module31_advanced_metrics,put_call_ratio.sentiment_basis,open_interest
+module31_advanced_metrics,put_call_ratio.sentiment_reason,None
+module31_advanced_metrics,max_pain.status,available
+module31_advanced_metrics,max_pain.reason,None
+module31_advanced_metrics,max_pain.max_pain_strike,410.0
+module31_advanced_metrics,max_pain.total_pain,None
+module31_advanced_metrics,gamma_exposure.status,available
+module31_advanced_metrics,gamma_exposure.reason,None
+module31_advanced_metrics,gamma_exposure.net_gex,-17300361.0
+module31_advanced_metrics,gamma_exposure.profile.410.0,283386.68
+module31_advanced_metrics,gamma_exposure.profile.415.0,19042.06
+module31_advanced_metrics,gamma_exposure.profile.420.0,231133.61
+module31_advanced_metrics,gamma_exposure.profile.260.0,-403915.5
+module31_advanced_metrics,gamma_exposure.profile.300.0,-3162263.55
+module31_advanced_metrics,gamma_exposure.profile.305.0,-1117439.53
+module31_advanced_metrics,gamma_exposure.profile.310.0,-3004054.73
+module31_advanced_metrics,gamma_exposure.profile.320.0,-2448584.36
+module31_advanced_metrics,gamma_exposure.profile.325.0,-1558036.89
+module31_advanced_metrics,gamma_exposure.profile.335.0,-3069397.2
+module31_advanced_metrics,gamma_exposure.profile.340.0,-2775114.94
+module31_advanced_metrics,gamma_exposure.profile.365.0,-78057.57
+module31_advanced_metrics,gamma_exposure.profile.370.0,-168030.42
+module31_advanced_metrics,gamma_exposure.profile.375.0,-46397.12
+module31_advanced_metrics,gamma_exposure.profile.385.0,-828.91
+module31_advanced_metrics,gamma_exposure.profile.390.0,-1406.88
+module31_advanced_metrics,gamma_exposure.profile.395.0,-249.62
+module31_advanced_metrics,gamma_exposure.profile.400.0,-145.84
+module31_advanced_metrics,gamma_exposure.zero_gamma_point,None
+phase8_intraday_context,status,available
+phase8_intraday_context,selected_bar_size,15 mins
+phase8_intraday_context,duration,1 D
+phase8_intraday_context,attempts_count,1
+phase8_intraday_context,timeframe_policy,15m_default_with_30m_and_1h_fallback
+module34_volume_profile,status,success
+module34_volume_profile,data_source,historical_ohlcv
+module34_volume_profile,ticker,AAPL
+module34_volume_profile,poc,272.66
+module34_volume_profile,val,248.84
+module34_volume_profile,vah,311.66
+module34_volume_profile,hvn_levels,"[259.67, 311.66]"
+module34_volume_profile,current_price,343.83
+module34_volume_profile,calculation_date,2026-10-29 19:13:37
+module35_large_orders,status,unavailable
+module35_large_orders,reason,tick_stream_not_requested_or_not_returned
+module35_large_orders,data_source,unavailable
+module36_liquidity,status,degraded
+module36_liquidity,data_source,intraday_ohlcv
+module36_liquidity,bar_size,15 mins
+module36_liquidity,bar_minutes,15.0
+module36_liquidity,window_basis,bar_count_rounded_up_to_minutes
+module36_liquidity,ticker,AAPL
+module36_liquidity,timestamp,2026-10-29T19:13:37.229390
+module36_liquidity,volume_3min,2882454
+module36_liquidity,volume_5min,2882454
+module36_liquidity,volume_10min,2882454
+module36_liquidity,acceleration_ratio,3.333333333333333
+module36_liquidity,breakout_confirmed,False
+module36_liquidity,exhaustion_signal,False
+module36_liquidity,avg_volume_baseline,531767
+module36_liquidity,volume_monotonic,True
+module37_short_interest,status,unavailable
+module37_short_interest,reason,IBKR shortable_difficulty_or_shares_missing
+module37_short_interest,data_source,unavailable
+execution_quality_context,status,blocked
+execution_quality_context,option_data_status,quote_only
+execution_quality_context,option_chain_execution_mode,quote_only
+execution_quality_context,ibkr_market_data_type,2
+execution_quality_context,ibkr_bad_quote_rate_pct,100.0
+execution_quality_context,ibkr_wide_spread_rate_pct,0.0
+execution_quality_context,ibkr_mark_only_rate_pct,32.35
+execution_quality_context,option_liquidity_status,unknown
+execution_quality_context,option_liquidity_score,None
+execution_quality_context,short_term_liquidity_status,healthy
+execution_quality_context,acceleration_ratio,3.3333
+execution_quality_context,squeeze_risk,unknown
+execution_quality_context,squeeze_score,None
+execution_quality_context,shortable_difficulty,None
+execution_quality_context,large_order_bias,unknown
+execution_quality_context,significant_large_orders,0
+execution_quality_context,large_order_value_total,None
+execution_quality_context,volume_profile_status,away_from_poc
+execution_quality_context,reasons,[]
+execution_quality_context,warnings,[]
+execution_quality_context,blockers,['Option-chain execution mode is quote_only']
+bullish_structure_comparator,status,available
+bullish_structure_comparator,thesis,bullish rebound
+bullish_structure_comparator,preferred_structure,Buy Stock
+bullish_structure_comparator,preferred_reason,"Bullish bias is present, but IV is not skewed enough to strongly favor paying up for convexity or selling premium to wait. Direct stock keeps the thesis simple and avoids option-specific drag."
+bullish_structure_comparator,why_not_other_structures.Long Call,the rebound path is not explosive enough to require theta-paying convexity.
+bullish_structure_comparator,why_not_other_structures.Short Put,stock ownership is cleaner here than waiting for assignment.
+bullish_structure_comparator,market_context.trend,Up
+bullish_structure_comparator,market_context.valuation,Fair
+bullish_structure_comparator,market_context.iv_regime,neutral
+bullish_structure_comparator,market_context.iv_reason,IV Rank/Percentile unavailable; IV/HV ratio 1.12 is near fair value
+bullish_structure_comparator,market_context.near_support,False
+bullish_structure_comparator,market_context.support_level,291.3
+bullish_structure_comparator,market_context.resistance_level,396.36
+bullish_structure_comparator,market_context.days_to_expiry,50
+bullish_structure_comparator,market_context.upside_room_pct,15.28
+bullish_structure_comparator,structure_evidence.Buy Stock.entry_reference,343.83
+bullish_structure_comparator,structure_evidence.Buy Stock.capital_profile,full_notional
+bullish_structure_comparator,structure_evidence.Long Call.available,False
+bullish_structure_comparator,structure_evidence.Long Call.strike,None
+bullish_structure_comparator,structure_evidence.Long Call.module22_score,None
+bullish_structure_comparator,structure_evidence.Long Call.delta,None
+bullish_structure_comparator,structure_evidence.Short Put.available,False
+bullish_structure_comparator,structure_evidence.Short Put.strike,None
+bullish_structure_comparator,structure_evidence.Short Put.module22_score,None
+bullish_structure_comparator,structure_evidence.Short Put.assignment_risk_level,None
+bullish_structure_comparator,structure_evidence.Short Put.assignment_penalty,0.0
+bearish_structure_comparator,status,not_applicable
+bearish_structure_comparator,reason,Comparator applies only when the setup is directionally bearish or fade-biased.
+bearish_structure_comparator,market_context.trend,Up
+bearish_structure_comparator,market_context.valuation,Fair
+bearish_structure_comparator,market_context.iv_regime,neutral
+bearish_structure_comparator,market_context.iv_reason,IV Rank/Percentile unavailable; IV/HV ratio 1.12 is near fair value
+bearish_structure_comparator,market_context.near_resistance,False
+bearish_structure_comparator,market_context.support_level,291.3
+bearish_structure_comparator,market_context.resistance_level,396.36
+bearish_structure_comparator,market_context.days_to_expiry,50
+bearish_structure_comparator,market_context.downside_room_pct,15.28
+neutral_structure_comparator,status,not_applicable
+neutral_structure_comparator,reason,Comparator applies only when the setup is range-bound and not pressing either boundary.
+neutral_structure_comparator,market_context.trend,Up
+neutral_structure_comparator,market_context.valuation,Fair
+neutral_structure_comparator,market_context.iv_regime,neutral
+neutral_structure_comparator,market_context.iv_reason,IV Rank/Percentile unavailable; IV/HV ratio 1.12 is near fair value
+neutral_structure_comparator,market_context.support_level,291.3
+neutral_structure_comparator,market_context.resistance_level,396.36
+neutral_structure_comparator,market_context.near_support,False
+neutral_structure_comparator,market_context.near_resistance,False
+neutral_structure_comparator,market_context.days_to_expiry,50
+neutral_structure_comparator,market_context.midpoint,343.83
+neutral_structure_comparator,market_context.distance_to_midpoint_pct,0.0
+neutral_structure_comparator,market_context.range_width_pct,30.56
+module66_probability_calibration,status,disabled
+module66_probability_calibration,model_name,reliability_bucket_calibrator_v1
+module66_probability_calibration,min_bucket_samples,5
+module66_probability_calibration,isotonic_min_samples,30
+module66_probability_calibration,labeled_sample_count,0
+module66_probability_calibration,warnings,"['Low confidence bucket has only 0 labeled samples; using conservative prior.', 'Calibration fit remains diagnostic until reviewed labels and the validation gate are approved; confidence remains heuri"
+module66_probability_calibration,diagnostics.status,unavailable
+module66_probability_calibration,diagnostics.sample_count,0
+module66_probability_calibration,diagnostics.brier_score,None
+module66_probability_calibration,diagnostics.calibration_curve,[]
+module66_probability_calibration,fit_status,available
+module66_probability_calibration,fit_labeled_sample_count,25
+module66_probability_calibration,validation_gate_approved,False
+strategy_recommendations_場景1,strategy_name,Observe / Wait
+strategy_recommendations_場景1,direction,Neutral
+strategy_recommendations_場景1,confidence,Low
+strategy_recommendations_場景1,reasoning,"['IV Rank/Percentile unavailable; IV/HV ratio 1.12 is near fair value', 'Conditions are not strong enough for a high-quality trade setup', 'IV Rank/Percentile unavailable; decision falls back to IV/HV ratio', 'Module 22 skipped; executable strike withheld until a tradable session is available (Non-primary session detected: premarket; IBKR option bad quote rate is 100.0%; Market price coverage is only 32.4%; Bid/ask coverage is only 0.0%; Positive volume coverage is only 0.0%)']"
+strategy_recommendations_場景1,key_levels,{'current': 343.83}
+strategy_recommendations_場景1,suggested_strike,None
+strategy_recommendations_場景1,suggested_expiry,None
+strategy_recommendations_場景1,risk_reward_ratio,None
+strategy_recommendations_場景1,max_profit,None
+strategy_recommendations_場景1,max_loss,None
+strategy_recommendations_場景1,risk_model,None
+strategy_recommendations_場景1,pricing_requirements,None
+strategy_recommendations_場景1,thesis_type,None
+strategy_recommendations_場景1,trade_intent,None
+strategy_recommendations_場景1,book_principles,None
+strategy_recommendations_場景1,rule_source_ids,"['OPT_EXEC_001', 'ML_VALIDATION_001']"
+strategy_recommendations_場景1,rule_source_metadata,"[{'rule_id': 'OPT_EXEC_001', 'concept_id': 'execution-quality-and-liquidity-filter', 'title': 'Theoretical edge is invalid without executable liquidity', 'source_books': ['Positional Option Trading - Euan Sinclair', 'Trading Options Greeks - Dan Passarelli'], 'ibkr_inputs': ['bid', 'ask', 'volume', 'open_interest', 'short_interest', 'borrow_status'], 'confidence_effect': 'none_source_only'}, {'rule_id': 'ML_VALIDATION_001', 'concept_id': 'purged-validation-and-confidence-calibration', 'title': 'Recommendation confidence needs empirical validation', 'source_books': ['Advances in Financial Machine Learning - Marcos Lopez de Prado'], 'ibkr_inputs': ['historical_snapshots', 'realized_prices', 'recommendation_labels'], 'confidence_effect': 'calibration_only_not_source_attribution'}]"
+strategy_recommendations_場景1,structure_comparison,None
+strategy_recommendations_場景1,execution_quality_context,"{'status': 'blocked', 'option_data_status': 'quote_only', 'option_chain_execution_mode': 'quote_only', 'ibkr_market_data_type': 2, 'ibkr_bad_quote_rate_pct': 100.0, 'ibkr_wide_spread_rate_pct': 0.0, 'ibkr_mark_only_rate_pct': 32.35, 'option_liquidity_status': 'unknown', 'option_liquidity_score': None, 'short_term_liquidity_status': 'healthy', 'acceleration_ratio': 3.3333, 'squeeze_risk': 'unknown', 'squeeze_score': None, 'shortable_difficulty': None, 'large_order_bias': 'unknown', 'significant_large_orders': 0, 'large_order_value_total': None, 'volume_profile_status': 'away_from_poc', 'reasons': [], 'warnings': [], 'blockers': ['Option-chain execution mode is quote_only']}"
+strategy_recommendations_場景1,execution_gate_status,not_applicable
+strategy_recommendations_場景1,execution_gate_reasons,['Observe / Wait is a non-trade waiting plan; no order execution is authorized']
+strategy_recommendations_場景1,heuristic_confidence,Low
+strategy_recommendations_場景1,raw_confidence_probability,0.42
+strategy_recommendations_場景1,calibrated_probability,None
+strategy_recommendations_場景1,calibration_status,disabled
+strategy_recommendations_場景1,calibration_source,disabled
+strategy_recommendations_場景1,calibration_sample_count,0
+strategy_recommendations_場景1,calibration_confidence_interval,None
+strategy_recommendations_場景1,calibration_warning,Calibration is disabled until the documented validation gate is approved; confidence remains heuristic.
+book_rule_metadata,status,available
+book_rule_metadata,metadata_version,book_rule_metadata_v2
+book_rule_metadata,runtime_book_access,False
+book_rule_metadata,book_corpus_present,True
+book_rule_metadata,rule_count,14
+book_rule_metadata,strategy_mapping_count,12
+book_rule_metadata,declared_book_count,9
+book_rule_metadata,book_coverage_status.active,0
+book_rule_metadata,book_coverage_status.partial,8
+book_rule_metadata,book_coverage_status.external_blocked,1
+book_rule_metadata,book_coverage_status.not_implemented,0
+book_rule_metadata,note,Runtime uses static rule metadata; missing book corpus does not block analysis.
+book_rule_metadata,runtime_source,static_rule_metadata
+book_rule_metadata,source_books_covered,"['Advances in Financial Machine Learning - Marcos Lopez de Prado', 'Option Pricing: A Simplified Approach', 'Option Volatility and Pricing - Sheldon Natenberg', 'Options as a Strategic Investment - La"
+book_rule_metadata,book_coverage_count,9
+book_rule_metadata,book_coverage_summary.active,0
+book_rule_metadata,book_coverage_summary.partial,8
+book_rule_metadata,book_coverage_summary.external_blocked,1
+book_rule_metadata,book_coverage_summary.not_implemented,0
+book_rule_metadata,book_coverage_summary.declared_book_count,9
+book_rule_metadata,active_rule_groups_count,5
+book_rule_metadata,confidence_policy,Book-derived source attribution is explanatory metadata only; it is not live market evidence and does not raise recommendation confidence.
+module_vwap,status,skipped
+module_vwap,bar_size,15 mins
+module_vwap,bar_minutes,15.0
+module_vwap,reason,VWAP 至少需要 2 條 1 分鐘 K 線，當前僅有 0 條
+module_orb,status,skipped
+module_orb,reason,ORB(15m) 開盤區間尚未完成，至少需要 15 條 1 分鐘 K 線，當前僅有 0 條
+module_0dte,ticker,AAPL
+module_0dte,current_price,343.83
+module_0dte,analysis_date,2026-10-29
+module_0dte,recommended_expiry,2026-10-30
+module_0dte,recommended_dte,1
+module_0dte,recommended_calendar_dte,1
+module_0dte,recommended_trading_dte,1
+module_0dte,day_count_basis,calendar_days
+module_0dte,recommendation_reason,1DTE [morning]: 1DTE 提供較低 Theta 壓力，適合作為 0DTE 替代
+module_0dte,current_hour_et,7
+module_0dte,time_period,morning
+module_0dte,time_note,開盤時段 (9:30-11:00): 若 ORB/VWAP 方向明確，可優先觀察 0DTE；若信號不明確，避免追價。
+module_0dte,vwap_signal,None
+module_0dte,orb_signal,None
+module_0dte,combined_signal,neutral
+module_0dte,time_analysis.current_hour_et,7
+module_0dte,time_analysis.time_period,morning
+module_0dte,time_analysis.note,開盤時段 (9:30-11:00): 若 ORB/VWAP 方向明確，可優先觀察 0DTE；若信號不明確，避免追價。
+module_0dte,signals.vwap,None
+module_0dte,signals.orb,None
+module_0dte,signals.combined,neutral
+module_0dte,expirations_assessed_count,23
+module_0dte,expirations_count,23
+data_fetch_ledger,"_runtime_stock_info_cache:('AAPL', False, 30, 10000).fetch_count",1
+data_fetch_ledger,"_runtime_stock_info_cache:('AAPL', False, 30, 10000).cache_hit_count",1
+data_fetch_ledger,"_runtime_stock_info_cache:('AAPL', False, 30, 10000).events_count",2
+data_fetch_ledger,_runtime_historical_cache:historical:AAPL:1d:1d.fetch_count,1
+data_fetch_ledger,_runtime_historical_cache:historical:AAPL:1d:1d.cache_hit_count,1
+data_fetch_ledger,_runtime_historical_cache:historical:AAPL:1d:1d.events_count,2
+data_fetch_ledger,"_runtime_option_chain_cache:('AAPL', '2026-12-18', 30.0, False, False, 343.83).fetch_count",1
+data_fetch_ledger,"_runtime_option_chain_cache:('AAPL', '2026-12-18', 30.0, False, False, 343.83).cache_hit_count",1
+data_fetch_ledger,"_runtime_option_chain_cache:('AAPL', '2026-12-18', 30.0, False, False, 343.83).events_count",2
+data_fetch_ledger,_runtime_risk_free_cache:risk_free_rate:US10Y.fetch_count,1
+data_fetch_ledger,_runtime_risk_free_cache:risk_free_rate:US10Y.cache_hit_count,2
+data_fetch_ledger,_runtime_risk_free_cache:risk_free_rate:US10Y.events_count,3
+data_fetch_ledger,_runtime_historical_cache:historical:AAPL:1y:1d.fetch_count,1
+data_fetch_ledger,_runtime_historical_cache:historical:AAPL:1y:1d.cache_hit_count,1
+data_fetch_ledger,_runtime_historical_cache:historical:AAPL:1y:1d.events_count,2
+data_fetch_ledger,_runtime_dividend_yield_cache:AAPL.fetch_count,1
+data_fetch_ledger,_runtime_dividend_yield_cache:AAPL.cache_hit_count,1
+data_fetch_ledger,_runtime_dividend_yield_cache:AAPL.events_count,2
+data_fetch_ledger,_runtime_discrete_dividends_cache:AAPL.fetch_count,1
+data_fetch_ledger,_runtime_discrete_dividends_cache:AAPL.cache_hit_count,1
+data_fetch_ledger,_runtime_discrete_dividends_cache:AAPL.events_count,2
+data_fetch_ledger,"_runtime_historical_iv_cache:('AAPL', 252).fetch_count",1
+data_fetch_ledger,"_runtime_historical_iv_cache:('AAPL', 252).cache_hit_count",1
+data_fetch_ledger,"_runtime_historical_iv_cache:('AAPL', 252).events_count",2
+data_fetch_ledger,_runtime_historical_cache:historical:AAPL:5d:15m.fetch_count,1
+data_fetch_ledger,_runtime_historical_cache:historical:AAPL:5d:15m.cache_hit_count,1
+data_fetch_ledger,_runtime_historical_cache:historical:AAPL:5d:15m.events_count,2
+data_fetch_ledger,_runtime_candles_cache:candles:intraday:AAPL:15:5.fetch_count,1
+data_fetch_ledger,_runtime_candles_cache:candles:intraday:AAPL:15:5.cache_hit_count,1
+data_fetch_ledger,_runtime_candles_cache:candles:intraday:AAPL:15:5.events_count,2
+data_fetch_ledger,_runtime_expiration_cache:expirations:AAPL.fetch_count,1
+data_fetch_ledger,_runtime_expiration_cache:expirations:AAPL.cache_hit_count,2
+data_fetch_ledger,_runtime_expiration_cache:expirations:AAPL.events_count,3
+data_fetch_ledger,"_runtime_option_chain_cache:('AAPL', '2026-12-18', 30.0, False, True, 343.83).fetch_count",1
+data_fetch_ledger,"_runtime_option_chain_cache:('AAPL', '2026-12-18', 30.0, False, True, 343.83).cache_hit_count",1
+data_fetch_ledger,"_runtime_option_chain_cache:('AAPL', '2026-12-18', 30.0, False, True, 343.83).events_count",2
+data_fetch_ledger,_runtime_candles_cache:ibkr_bars:AAPL:15 mins:1 D.fetch_count,1
+data_fetch_ledger,_runtime_candles_cache:ibkr_bars:AAPL:15 mins:1 D.cache_hit_count,1
+data_fetch_ledger,_runtime_candles_cache:ibkr_bars:AAPL:15 mins:1 D.events_count,2
+option_snapshot_tracking,status,saved
+option_snapshot_tracking,ticker,AAPL
+option_snapshot_tracking,expiration_date,2026-12-18
+option_snapshot_tracking,snapshot_file,output/AAPL\json\option_snapshot_AAPL_20261029_191337.json
+option_snapshot_tracking,index_file,output/AAPL\json\option_snapshot_index.json
+option_snapshot_tracking,flow_history_file,output/AAPL\json\option_flow_AAPL_20261029_191337.json
+option_snapshot_tracking,flow_history_index_file,output/AAPL\json\option_flow_history_index.json
+option_snapshot_tracking,report_json_file,output/AAPL\json\report_AAPL_20261029_191337.json
+option_snapshot_tracking,comparison_available,True
+option_snapshot_tracking,current_snapshot_generated_at,2026-10-29T19:13:37.454197
+option_snapshot_tracking,previous_snapshot_generated_at,2026-10-29T19:10:27.500347
+option_snapshot_tracking,recommendation_drift.status,available
+option_snapshot_tracking,recommendation_drift.comparison_available,True
+option_snapshot_tracking,recommendation_drift.current_generated_at,2026-10-29T19:13:37.454197
+option_snapshot_tracking,recommendation_drift.previous_generated_at,2026-10-29T19:10:27.500347
+option_snapshot_tracking,recommendation_drift.current_strategy_name,Observe / Wait
+option_snapshot_tracking,recommendation_drift.previous_strategy_name,Observe / Wait
+option_snapshot_tracking,recommendation_drift.strategy_changed,False
+option_snapshot_tracking,recommendation_drift.current_selected_reference,None
+option_snapshot_tracking,recommendation_drift.previous_selected_reference,None
+option_snapshot_tracking,recommendation_drift.selected_reference_changed,False
+option_snapshot_tracking,recommendation_drift.current_execution_mode,quote_only
+option_snapshot_tracking,recommendation_drift.previous_execution_mode,quote_only
+option_snapshot_tracking,recommendation_drift.execution_mode_changed,False
+option_snapshot_tracking,recommendation_drift.current_premium_per_share,None
+option_snapshot_tracking,recommendation_drift.previous_premium_per_share,None
+option_snapshot_tracking,recommendation_drift.premium_change,None
+option_snapshot_tracking,recommendation_drift.current_breakeven,None
+option_snapshot_tracking,recommendation_drift.previous_breakeven,None
+option_snapshot_tracking,recommendation_drift.breakeven_change,None
+option_snapshot_tracking,recommendation_drift.notes,"['Primary strategy, contract reference, and execution mode are unchanged versus the previous snapshot.']"
+option_snapshot_tracking,option_flow_history.status,available
+option_snapshot_tracking,option_flow_history.comparison_available,True
+option_snapshot_tracking,option_flow_history.total_contracts,68
+option_snapshot_tracking,option_flow_history.comparable_contracts,24
+option_snapshot_tracking,option_flow_history.expirations,['2026-12-18']
+option_snapshot_tracking,option_flow_history.call_opening_build_count,0
+option_snapshot_tracking,option_flow_history.put_opening_build_count,0
+option_snapshot_tracking,option_flow_history.call_closing_flow_count,0
+option_snapshot_tracking,option_flow_history.put_closing_flow_count,0
+option_snapshot_tracking,option_flow_history.volume_supported_flow_count,0
+option_snapshot_tracking,option_flow_history.bullish_flow_score,0.0
+option_snapshot_tracking,option_flow_history.bearish_flow_score,0.0
+option_snapshot_tracking,option_flow_history.net_flow_score,0.0
+option_snapshot_tracking,option_flow_history.directional_bias,neutral
+option_snapshot_tracking,option_flow_history.confidence,low
+option_snapshot_tracking,option_flow_history.confidence_reason,No material OI build or unwind was detected.
+option_snapshot_tracking,option_flow_history.top_call_builds,[]
+option_snapshot_tracking,option_flow_history.top_put_builds,[]
+option_snapshot_tracking,option_flow_history.top_call_unwinds,[]
+option_snapshot_tracking,option_flow_history.top_put_unwinds,[]
+option_snapshot_tracking,option_flow_history.warnings,"['Session type is premarket; treat flow as planning-only.', 'Option data status is quote_only; do not use flow history as an execution trigger.', 'Some contracts use frozen or delayed IBKR market data"
+option_snapshot_tracking,option_flow_history.interpretation_notes,"['Open-interest changes are confirmed only after OI refreshes; same-day volume alone is not proof of new opening.', 'A call or put OI build can be bought or sold premium, so directional bias is tentat"
+review_reference,status,pending_review
+review_reference,path,output\AAPL\reviews\review_AAPL_20261029_191337.json
+review_reference,audit_version,manual_review_v2
+,,
+API狀態,數據源,
+API狀態,IBKR啟用,True
+API狀態,IBKR連接,True
+API狀態,降級使用-stock_fundamentals,
+API狀態,降級使用-stock_info,yfinance
+API狀態,降級使用-historical_data,IBKR
+API狀態,降級使用-risk_free_rate,FRED local cache
+API狀態,降級使用-vix,
+API狀態,降級使用-earnings_calendar,
+API狀態,降級使用-dividend_calendar,
+API狀態,降級使用-finviz_data,Partial data (1/11 fields)
+API狀態,降級使用-discrete_dividends,IBKR
+API狀態,降級使用-option_greeks,IBKR
+API狀態,降級使用-candles_15,IBKR
+API狀態,降級使用-option_expirations,IBKR

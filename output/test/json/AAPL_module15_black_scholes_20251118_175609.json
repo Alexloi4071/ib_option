@@ -1,0 +1,21 @@
+{
+  "metadata": {
+    "export_time": "2025-11-18T17:56:09.509039",
+    "export_count": 1,
+    "exporter_version": "1.0"
+  },
+  "data": [
+    {
+      "module_name": "module15_black_scholes",
+      "ticker": "AAPL",
+      "data": {
+        "call": {
+          "option_price": 10.5
+        },
+        "put": {
+          "option_price": 8.2
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "captured_at": "2026-11-16T12:37:39.743465+00:00",
+  "scope": "offline_independent_unit_reproduction_before_fix",
+  "iv_shift_decimal": 0.0001,
+  "vega_per_volatility_point": 0.19748575204953678,
+  "expected_price_change_per_share_central_difference": 0.0019748575197162666,
+  "actual_per_share": 1.974857520495368e-05,
+  "actual_to_reference_ratio": 0.010000000003945101,
+  "contract_count": 3,
+  "multiplier": 100,
+  "status": "fail"
+}

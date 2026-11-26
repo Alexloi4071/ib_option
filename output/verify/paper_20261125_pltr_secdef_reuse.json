@@ -1,0 +1,20 @@
+{
+  "ticker": "PLTR",
+  "expiration": "2026-12-31",
+  "captured_at": "2026-11-25T14:52:47.418833+00:00",
+  "read_only": true,
+  "security_definition_requests": 1,
+  "option_quote_subscriptions": 0,
+  "connected": true,
+  "market_data": {
+    "data_type": "Live",
+    "code": 1,
+    "is_rth": true,
+    "timestamp": "2026-11-25T14:52:47.632800+00:00"
+  },
+  "requested_expiration_listed": true,
+  "calls": 35,
+  "puts": 35,
+  "disconnected": true,
+  "passed": true
+}

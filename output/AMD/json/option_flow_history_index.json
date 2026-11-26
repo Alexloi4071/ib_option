@@ -1,0 +1,14 @@
+[
+  {
+    "timestamp": "20260421_205925",
+    "generated_at": "2026-04-21T20:59:25.148559",
+    "file_path": "output\\AMD\\json\\option_flow_AMD_20260421_205925.json",
+    "source_snapshot_file": "output/AMD\\json\\option_snapshot_AMD_20260421_205925.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-06-18"
+    ]
+  }
+]

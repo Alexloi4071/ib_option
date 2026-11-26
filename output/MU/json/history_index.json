@@ -1,0 +1,83 @@
+[
+  {
+    "timestamp": "20260611_145121",
+    "file_path": "output/MU\\json\\report_MU_20260611_145121.json",
+    "summary": {
+      "price": 891.88,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260611_215408",
+    "file_path": "output/MU\\json\\report_MU_20260611_215408.json",
+    "summary": {
+      "price": 914.66,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260612_014009",
+    "file_path": "output/MU\\json\\report_MU_20260612_014009.json",
+    "summary": {
+      "price": 940.41998291,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260612_021712",
+    "file_path": "output/MU\\json\\report_MU_20260612_021712.json",
+    "summary": {
+      "price": 949.10998535,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260612_022551",
+    "file_path": "output/MU\\json\\report_MU_20260612_022551.json",
+    "summary": {
+      "price": 950.07000732,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260612_213224",
+    "file_path": "output/MU\\json\\report_MU_20260612_213224.json",
+    "summary": {
+      "price": 964.54,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260612_215328",
+    "file_path": "output/MU\\json\\report_MU_20260612_215328.json",
+    "summary": {
+      "price": 976.07000732,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260612_215547",
+    "file_path": "output/MU\\json\\report_MU_20260612_215547.json",
+    "summary": {
+      "price": 980.28997803,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260613_000513",
+    "file_path": "output/MU\\json\\report_MU_20260613_000513.json",
+    "summary": {
+      "price": 985.99,
+      "direction": "Call",
+      "score": 100
+    }
+  }
+]

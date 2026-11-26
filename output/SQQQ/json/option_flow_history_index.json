@@ -1,0 +1,74 @@
+[
+  {
+    "timestamp": "20260420_213413",
+    "generated_at": "2026-04-20T21:34:13.542438",
+    "file_path": "output\\SQQQ\\json\\option_flow_SQQQ_20260420_213413.json",
+    "source_snapshot_file": "output/SQQQ\\json\\option_snapshot_SQQQ_20260420_213413.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-04-24"
+    ]
+  },
+  {
+    "timestamp": "20260420_214002",
+    "generated_at": "2026-04-20T21:40:02.315539",
+    "file_path": "output\\SQQQ\\json\\option_flow_SQQQ_20260420_214002.json",
+    "source_snapshot_file": "output/SQQQ\\json\\option_snapshot_SQQQ_20260420_214002.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-05-08"
+    ]
+  },
+  {
+    "timestamp": "20260420_214704",
+    "generated_at": "2026-04-20T21:47:04.159747",
+    "file_path": "output\\SQQQ\\json\\option_flow_SQQQ_20260420_214704.json",
+    "source_snapshot_file": "output/SQQQ\\json\\option_snapshot_SQQQ_20260420_214704.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-05-22"
+    ]
+  },
+  {
+    "timestamp": "20260421_222235",
+    "generated_at": "2026-04-21T22:22:35.979310",
+    "file_path": "output\\SQQQ\\json\\option_flow_SQQQ_20260421_222235.json",
+    "source_snapshot_file": "output/SQQQ\\json\\option_snapshot_SQQQ_20260421_222235.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260421_222747",
+    "generated_at": "2026-04-21T22:27:47.943533",
+    "file_path": "output\\SQQQ\\json\\option_flow_SQQQ_20260421_222747.json",
+    "source_snapshot_file": "output/SQQQ\\json\\option_snapshot_SQQQ_20260421_222747.json",
+    "comparison_available": true,
+    "directional_bias": "neutral",
+    "confidence": "low",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260428_223830",
+    "generated_at": "2026-04-28T22:38:30.896584",
+    "file_path": "output\\SQQQ\\json\\option_flow_SQQQ_20260428_223830.json",
+    "source_snapshot_file": "output/SQQQ\\json\\option_snapshot_SQQQ_20260428_223830.json",
+    "comparison_available": true,
+    "directional_bias": "neutral",
+    "confidence": "low",
+    "expirations": [
+      "2026-06-18"
+    ]
+  }
+]

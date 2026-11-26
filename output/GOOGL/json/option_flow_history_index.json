@@ -1,0 +1,362 @@
+[
+  {
+    "timestamp": "20260419_110919",
+    "generated_at": "2026-04-19T11:09:19.888553",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260419_110919.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260419_110919.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260419_113340",
+    "generated_at": "2026-04-19T11:33:40.659332",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260419_113340.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260419_113340.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260419_151418",
+    "generated_at": "2026-04-19T15:14:18.343771",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260419_151418.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260419_151418.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260419_161327",
+    "generated_at": "2026-04-19T16:13:27.890084",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260419_161327.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260419_161327.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260420_210136",
+    "generated_at": "2026-04-20T21:01:36.434480",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260420_210136.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260420_210136.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260420_211804",
+    "generated_at": "2026-04-20T21:18:04.872871",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260420_211804.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260420_211804.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260427_222117",
+    "generated_at": "2026-04-27T22:21:17.201854",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260427_222117.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260427_222117.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260427_230324",
+    "generated_at": "2026-04-27T23:03:24.328331",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260427_230324.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260427_230324.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260428_002321",
+    "generated_at": "2026-04-28T00:23:21.852009",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260428_002321.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260428_002321.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260511_162928",
+    "generated_at": "2026-05-11T16:29:28.903838",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260511_162928.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260511_162928.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260511_163442",
+    "generated_at": "2026-05-11T16:34:42.917420",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260511_163442.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260511_163442.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260526_184159",
+    "generated_at": "2026-05-26T18:41:59.151528",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260526_184159.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260526_184159.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260528_111242",
+    "generated_at": "2026-05-28T11:12:42.194970",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260528_111242.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260528_111242.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260528_131434",
+    "generated_at": "2026-05-28T13:14:34.346048",
+    "file_path": "output\\GOOGL\\json\\option_flow_GOOGL_20260528_131434.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260528_131434.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260922_231526",
+    "generated_at": "2026-09-22T23:15:26.723896",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20260922_231526.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260922_231526.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260926_174651",
+    "generated_at": "2026-09-26T17:46:51.769441",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20260926_174651.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260926_174651.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20260927_001016",
+    "generated_at": "2026-09-27T00:10:16.119211",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20260927_001016.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20260927_001016.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_155107",
+    "generated_at": "2026-10-05T15:51:07.776894",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261005_155107.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261005_155107.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_164030",
+    "generated_at": "2026-10-05T16:40:30.442854",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261005_164030.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261005_164030.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_183354",
+    "generated_at": "2026-10-05T18:33:54.428735",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261005_183354.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261005_183354.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_185157",
+    "generated_at": "2026-10-05T18:51:57.900770",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261005_185157.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261005_185157.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_211043",
+    "generated_at": "2026-10-05T21:10:43.139215",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261005_211043.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261005_211043.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_224040",
+    "generated_at": "2026-10-05T22:40:40.674839",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261005_224040.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261005_224040.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261005_233911",
+    "generated_at": "2026-10-05T23:39:11.232533",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261005_233911.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261005_233911.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261014_003613",
+    "generated_at": "2026-10-14T00:36:13.743178",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261014_003613.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261014_003613.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261014_225514",
+    "generated_at": "2026-10-14T22:55:14.934646",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261014_225514.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261014_225514.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261019_155710",
+    "generated_at": "2026-10-19T15:57:10.399534",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261019_155710.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261019_155710.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261020_113312",
+    "generated_at": "2026-10-20T11:33:12.034211",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261020_113312.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261020_113312.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261026_193057",
+    "generated_at": "2026-10-26T19:30:57.150841",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261026_193057.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261026_193057.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261026_195906",
+    "generated_at": "2026-10-26T19:59:06.490369",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261026_195906.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261026_195906.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261028_145001",
+    "generated_at": "2026-10-28T14:50:01.012714",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261028_145001.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261028_145001.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261030_030050",
+    "generated_at": "2026-10-30T03:00:50.347726",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261030_030050.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261030_030050.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261030_033630",
+    "generated_at": "2026-10-30T03:36:30.897524",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261030_033630.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261030_033630.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261104_232454",
+    "generated_at": "2026-11-04T23:24:54.542606",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261104_232454.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261104_232454.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261105_015024",
+    "generated_at": "2026-11-05T01:50:24.446534",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261105_015024.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261105_015024.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  },
+  {
+    "timestamp": "20261105_020504",
+    "generated_at": "2026-11-05T02:05:04.791871",
+    "file_path": "output/GOOGL\\json\\option_flow_GOOGL_20261105_020504.json",
+    "source_snapshot_file": "output/GOOGL\\json\\option_snapshot_GOOGL_20261105_020504.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": []
+  }
+]

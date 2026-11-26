@@ -1,0 +1,65 @@
+[
+  {
+    "timestamp": "20260328_151508",
+    "file_path": "output/NVDA\\json\\report_NVDA_20260328_151508.json",
+    "summary": {
+      "price": 167.52,
+      "direction": "Put",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260329_121951",
+    "file_path": "output/NVDA\\json\\report_NVDA_20260329_121951.json",
+    "summary": {
+      "price": 167.52,
+      "direction": "Put",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260329_142723",
+    "file_path": "output/NVDA\\json\\report_NVDA_20260329_142723.json",
+    "summary": {
+      "price": 167.52,
+      "direction": "Put",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260410_162938",
+    "file_path": "output/NVDA\\json\\report_NVDA_20260410_162938.json",
+    "summary": {
+      "price": 183.91,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260421_205314",
+    "file_path": "output/NVDA\\json\\report_NVDA_20260421_205314.json",
+    "summary": {
+      "price": 202.06,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260421_205613",
+    "file_path": "output/NVDA\\json\\report_NVDA_20260421_205613.json",
+    "summary": {
+      "price": 202.06,
+      "direction": "Call",
+      "score": 100
+    }
+  },
+  {
+    "timestamp": "20260528_123252",
+    "file_path": "output/NVDA\\json\\report_NVDA_20260528_123252.json",
+    "summary": {
+      "price": 212.6,
+      "direction": "Call",
+      "score": 100
+    }
+  }
+]

@@ -1,0 +1,407 @@
+{
+  "metadata": {
+    "system": "Options Trading Analysis System",
+    "version": "2.0",
+    "generated_at": "2026-05-28T11:35:31.755753",
+    "ticker": "TEST",
+    "analysis_date": "2024-01-01"
+  },
+  "raw_data": {
+    "stock_price": 356.12431256192366,
+    "current_price": 356.12431256192366,
+    "eps": 5.0,
+    "pe_ratio": 20.0,
+    "forward_pe": 18.0,
+    "calls": [],
+    "puts": [],
+    "risk_free_rate": 0.05,
+    "dividend_yield": 0.0,
+    "implied_volatility": 25.0,
+    "option_chain": {
+      "calls": [
+        {
+          "strike": 316.12431256192366,
+          "lastPrice": 6.0,
+          "bid": 4.7,
+          "ask": 7.3,
+          "impliedVolatility": 0.26123203291351943,
+          "delta": 0.5561601645675971,
+          "theta": -0.05224640658270389,
+          "volume": 100,
+          "openInterest": 500
+        },
+        {
+          "strike": 321.12431256192366,
+          "lastPrice": 5.5,
+          "bid": 4.300000000000001,
+          "ask": 6.7,
+          "impliedVolatility": 0.2598280287993295,
+          "delta": 0.5491401439966475,
+          "theta": -0.0519656057598659,
+          "volume": 110,
+          "openInterest": 550
+        },
+        {
+          "strike": 326.12431256192366,
+          "lastPrice": 5.0,
+          "bid": 3.9,
+          "ask": 6.1,
+          "impliedVolatility": 0.25842402468513953,
+          "delta": 0.5421201234256978,
+          "theta": -0.051684804937027914,
+          "volume": 120,
+          "openInterest": 600
+        },
+        {
+          "strike": 331.12431256192366,
+          "lastPrice": 4.5,
+          "bid": 3.5,
+          "ask": 5.5,
+          "impliedVolatility": 0.25702002057094964,
+          "delta": 0.5351001028547482,
+          "theta": -0.05140400411418993,
+          "volume": 130,
+          "openInterest": 650
+        },
+        {
+          "strike": 336.12431256192366,
+          "lastPrice": 4.0,
+          "bid": 3.1,
+          "ask": 4.9,
+          "impliedVolatility": 0.2556160164567597,
+          "delta": 0.5280800822837985,
+          "theta": -0.05112320329135194,
+          "volume": 140,
+          "openInterest": 700
+        },
+        {
+          "strike": 341.12431256192366,
+          "lastPrice": 3.5,
+          "bid": 2.7,
+          "ask": 4.3,
+          "impliedVolatility": 0.2542120123425698,
+          "delta": 0.5210600617128489,
+          "theta": -0.05084240246851396,
+          "volume": 150,
+          "openInterest": 750
+        },
+        {
+          "strike": 346.12431256192366,
+          "lastPrice": 3.0,
+          "bid": 2.3,
+          "ask": 3.7,
+          "impliedVolatility": 0.25280800822837984,
+          "delta": 0.5140400411418993,
+          "theta": -0.050561601645675976,
+          "volume": 160,
+          "openInterest": 800
+        },
+        {
+          "strike": 351.12431256192366,
+          "lastPrice": 2.5,
+          "bid": 1.9,
+          "ask": 3.1,
+          "impliedVolatility": 0.25140400411418995,
+          "delta": 0.5070200205709496,
+          "theta": -0.050280800822837986,
+          "volume": 170,
+          "openInterest": 850
+        },
+        {
+          "strike": 356.12431256192366,
+          "lastPrice": 2.0,
+          "bid": 1.5,
+          "ask": 2.5,
+          "impliedVolatility": 0.25,
+          "delta": 0.5,
+          "theta": -0.05,
+          "volume": 180,
+          "openInterest": 900
+        },
+        {
+          "strike": 361.12431256192366,
+          "lastPrice": 2.5,
+          "bid": 1.9,
+          "ask": 3.1,
+          "impliedVolatility": 0.25140400411418995,
+          "delta": 0.49297997942905036,
+          "theta": -0.050280800822837986,
+          "volume": 190,
+          "openInterest": 950
+        },
+        {
+          "strike": 366.12431256192366,
+          "lastPrice": 3.0,
+          "bid": 2.3,
+          "ask": 3.7,
+          "impliedVolatility": 0.25280800822837984,
+          "delta": 0.4859599588581007,
+          "theta": -0.050561601645675976,
+          "volume": 200,
+          "openInterest": 1000
+        },
+        {
+          "strike": 371.12431256192366,
+          "lastPrice": 3.5,
+          "bid": 2.7,
+          "ask": 4.3,
+          "impliedVolatility": 0.2542120123425698,
+          "delta": 0.4789399382871511,
+          "theta": -0.05084240246851396,
+          "volume": 210,
+          "openInterest": 1050
+        },
+        {
+          "strike": 376.12431256192366,
+          "lastPrice": 4.0,
+          "bid": 3.1,
+          "ask": 4.9,
+          "impliedVolatility": 0.2556160164567597,
+          "delta": 0.47191991771620145,
+          "theta": -0.05112320329135194,
+          "volume": 220,
+          "openInterest": 1100
+        },
+        {
+          "strike": 381.12431256192366,
+          "lastPrice": 4.5,
+          "bid": 3.5,
+          "ask": 5.5,
+          "impliedVolatility": 0.25702002057094964,
+          "delta": 0.4648998971452518,
+          "theta": -0.05140400411418993,
+          "volume": 230,
+          "openInterest": 1150
+        },
+        {
+          "strike": 386.12431256192366,
+          "lastPrice": 5.0,
+          "bid": 3.9,
+          "ask": 6.1,
+          "impliedVolatility": 0.25842402468513953,
+          "delta": 0.45787987657430224,
+          "theta": -0.051684804937027914,
+          "volume": 240,
+          "openInterest": 1200
+        },
+        {
+          "strike": 391.12431256192366,
+          "lastPrice": 5.5,
+          "bid": 4.300000000000001,
+          "ask": 6.7,
+          "impliedVolatility": 0.2598280287993295,
+          "delta": 0.4508598560033526,
+          "theta": -0.0519656057598659,
+          "volume": 250,
+          "openInterest": 1250
+        },
+        {
+          "strike": 396.12431256192366,
+          "lastPrice": 6.0,
+          "bid": 4.7,
+          "ask": 7.3,
+          "impliedVolatility": 0.26123203291351943,
+          "delta": 0.44383983543240296,
+          "theta": -0.05224640658270389,
+          "volume": 260,
+          "openInterest": 1300
+        }
+      ],
+      "puts": [
+        {
+          "strike": 316.12431256192366,
+          "lastPrice": 6.0,
+          "bid": 4.7,
+          "ask": 7.3,
+          "impliedVolatility": 0.26123203291351943,
+          "delta": 0.5561601645675971,
+          "theta": -0.05224640658270389,
+          "volume": 100,
+          "openInterest": 500
+        },
+        {
+          "strike": 321.12431256192366,
+          "lastPrice": 5.5,
+          "bid": 4.300000000000001,
+          "ask": 6.7,
+          "impliedVolatility": 0.2598280287993295,
+          "delta": 0.5491401439966475,
+          "theta": -0.0519656057598659,
+          "volume": 110,
+          "openInterest": 550
+        },
+        {
+          "strike": 326.12431256192366,
+          "lastPrice": 5.0,
+          "bid": 3.9,
+          "ask": 6.1,
+          "impliedVolatility": 0.25842402468513953,
+          "delta": 0.5421201234256978,
+          "theta": -0.051684804937027914,
+          "volume": 120,
+          "openInterest": 600
+        },
+        {
+          "strike": 331.12431256192366,
+          "lastPrice": 4.5,
+          "bid": 3.5,
+          "ask": 5.5,
+          "impliedVolatility": 0.25702002057094964,
+          "delta": 0.5351001028547482,
+          "theta": -0.05140400411418993,
+          "volume": 130,
+          "openInterest": 650
+        },
+        {
+          "strike": 336.12431256192366,
+          "lastPrice": 4.0,
+          "bid": 3.1,
+          "ask": 4.9,
+          "impliedVolatility": 0.2556160164567597,
+          "delta": 0.5280800822837985,
+          "theta": -0.05112320329135194,
+          "volume": 140,
+          "openInterest": 700
+        },
+        {
+          "strike": 341.12431256192366,
+          "lastPrice": 3.5,
+          "bid": 2.7,
+          "ask": 4.3,
+          "impliedVolatility": 0.2542120123425698,
+          "delta": 0.5210600617128489,
+          "theta": -0.05084240246851396,
+          "volume": 150,
+          "openInterest": 750
+        },
+        {
+          "strike": 346.12431256192366,
+          "lastPrice": 3.0,
+          "bid": 2.3,
+          "ask": 3.7,
+          "impliedVolatility": 0.25280800822837984,
+          "delta": 0.5140400411418993,
+          "theta": -0.050561601645675976,
+          "volume": 160,
+          "openInterest": 800
+        },
+        {
+          "strike": 351.12431256192366,
+          "lastPrice": 2.5,
+          "bid": 1.9,
+          "ask": 3.1,
+          "impliedVolatility": 0.25140400411418995,
+          "delta": 0.5070200205709496,
+          "theta": -0.050280800822837986,
+          "volume": 170,
+          "openInterest": 850
+        },
+        {
+          "strike": 356.12431256192366,
+          "lastPrice": 2.0,
+          "bid": 1.5,
+          "ask": 2.5,
+          "impliedVolatility": 0.25,
+          "delta": 0.5,
+          "theta": -0.05,
+          "volume": 180,
+          "openInterest": 900
+        },
+        {
+          "strike": 361.12431256192366,
+          "lastPrice": 2.5,
+          "bid": 1.9,
+          "ask": 3.1,
+          "impliedVolatility": 0.25140400411418995,
+          "delta": 0.49297997942905036,
+          "theta": -0.050280800822837986,
+          "volume": 190,
+          "openInterest": 950
+        },
+        {
+          "strike": 366.12431256192366,
+          "lastPrice": 3.0,
+          "bid": 2.3,
+          "ask": 3.7,
+          "impliedVolatility": 0.25280800822837984,
+          "delta": 0.4859599588581007,
+          "theta": -0.050561601645675976,
+          "volume": 200,
+          "openInterest": 1000
+        },
+        {
+          "strike": 371.12431256192366,
+          "lastPrice": 3.5,
+          "bid": 2.7,
+          "ask": 4.3,
+          "impliedVolatility": 0.2542120123425698,
+          "delta": 0.4789399382871511,
+          "theta": -0.05084240246851396,
+          "volume": 210,
+          "openInterest": 1050
+        },
+        {
+          "strike": 376.12431256192366,
+          "lastPrice": 4.0,
+          "bid": 3.1,
+          "ask": 4.9,
+          "impliedVolatility": 0.2556160164567597,
+          "delta": 0.47191991771620145,
+          "theta": -0.05112320329135194,
+          "volume": 220,
+          "openInterest": 1100
+        },
+        {
+          "strike": 381.12431256192366,
+          "lastPrice": 4.5,
+          "bid": 3.5,
+          "ask": 5.5,
+          "impliedVolatility": 0.25702002057094964,
+          "delta": 0.4648998971452518,
+          "theta": -0.05140400411418993,
+          "volume": 230,
+          "openInterest": 1150
+        },
+        {
+          "strike": 386.12431256192366,
+          "lastPrice": 5.0,
+          "bid": 3.9,
+          "ask": 6.1,
+          "impliedVolatility": 0.25842402468513953,
+          "delta": 0.45787987657430224,
+          "theta": -0.051684804937027914,
+          "volume": 240,
+          "openInterest": 1200
+        },
+        {
+          "strike": 391.12431256192366,
+          "lastPrice": 5.5,
+          "bid": 4.300000000000001,
+          "ask": 6.7,
+          "impliedVolatility": 0.2598280287993295,
+          "delta": 0.4508598560033526,
+          "theta": -0.0519656057598659,
+          "volume": 250,
+          "openInterest": 1250
+        },
+        {
+          "strike": 396.12431256192366,
+          "lastPrice": 6.0,
+          "bid": 4.7,
+          "ask": 7.3,
+          "impliedVolatility": 0.26123203291351943,
+          "delta": 0.44383983543240296,
+          "theta": -0.05224640658270389,
+          "volume": 260,
+          "openInterest": 1300
+        }
+      ]
+    },
+    "days_to_expiration": 30,
+    "expiration_date": "2024-12-31",
+    "analysis_date": "2024-01-01",
+    "requested_expiration": "2024-12-31",
+    "selected_expirations": [
+      "2024-12-31"
+    ],
+    "discrete_dividends": 

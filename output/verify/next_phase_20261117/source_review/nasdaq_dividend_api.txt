@@ -1,0 +1,5 @@
+URL: https://api.nasdaq.com/api/company/AAPL/dividends?limit=20
+STATUS: 404
+CONTENT_TYPE: None
+
+

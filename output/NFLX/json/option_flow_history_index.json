@@ -1,0 +1,62 @@
+[
+  {
+    "timestamp": "20260421_210950",
+    "generated_at": "2026-04-21T21:09:50.598150",
+    "file_path": "output\\NFLX\\json\\option_flow_NFLX_20260421_210950.json",
+    "source_snapshot_file": "output/NFLX\\json\\option_snapshot_NFLX_20260421_210950.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260429_225712",
+    "generated_at": "2026-04-29T22:57:12.700736",
+    "file_path": "output\\NFLX\\json\\option_flow_NFLX_20260429_225712.json",
+    "source_snapshot_file": "output/NFLX\\json\\option_snapshot_NFLX_20260429_225712.json",
+    "comparison_available": true,
+    "directional_bias": "bearish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260612_215851",
+    "generated_at": "2026-06-12T21:58:51.848579",
+    "file_path": "output/NFLX\\json\\option_flow_NFLX_20260612_215851.json",
+    "source_snapshot_file": "output/NFLX\\json\\option_snapshot_NFLX_20260612_215851.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-17"
+    ]
+  },
+  {
+    "timestamp": "20260616_215103",
+    "generated_at": "2026-06-16T21:51:03.007563",
+    "file_path": "output/NFLX\\json\\option_flow_NFLX_20260616_215103.json",
+    "source_snapshot_file": "output/NFLX\\json\\option_snapshot_NFLX_20260616_215103.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-10"
+    ]
+  },
+  {
+    "timestamp": "20260616_215644",
+    "generated_at": "2026-06-16T21:56:44.072551",
+    "file_path": "output/NFLX\\json\\option_flow_NFLX_20260616_215644.json",
+    "source_snapshot_file": "output/NFLX\\json\\option_snapshot_NFLX_20260616_215644.json",
+    "comparison_available": true,
+    "directional_bias": "neutral",
+    "confidence": "low",
+    "expirations": [
+      "2026-07-10"
+    ]
+  }
+]

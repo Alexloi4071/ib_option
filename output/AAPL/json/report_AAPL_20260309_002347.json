@@ -1,0 +1,581 @@
+{
+  "metadata": {
+    "system": "Options Trading Analysis System",
+    "version": "2.0",
+    "generated_at": "2026-03-09T00:23:47.048144",
+    "ticker": "AAPL",
+    "analysis_date": "2024-01-01"
+  },
+  "raw_data": {
+    "stock_price": 100.0,
+    "current_price": 100.0,
+    "eps": 5.0,
+    "pe_ratio": 20.0,
+    "forward_pe": 18.0,
+    "calls": [],
+    "puts": [],
+    "risk_free_rate": 0.05,
+    "dividend_yield": 0.0,
+    "implied_volatility": 25.0,
+    "option_chain": {
+      "calls": [],
+      "puts": []
+    },
+    "days_to_expiration": 30,
+    "expiration_date": "2025-01-31",
+    "analysis_date": "2024-01-01"
+  },
+  "calculations": {
+    "module1_support_resistance_multi": {
+      "stock_price": 100.0,
+      "implied_volatility": 25.0,
+      "days_to_expiration": 30,
+      "time_factor": 0.345,
+      "results": {
+        "68%": {
+          "z_score": 1.0,
+          "price_move": 8.63,
+          "support": 91.37,
+          "resistance": 108.63,
+          "move_percentage": 8.63
+        },
+        "80%": {
+          "z_score": 1.28,
+          "price_move": 11.04,
+          "support": 88.96,
+          "resistance": 111.04,
+          "move_percentage": 11.04
+        },
+        "90%": {
+          "z_score": 1.645,
+          "price_move": 14.19,
+          "support": 85.81,
+          "resistance": 114.19,
+          "move_percentage": 14.19
+        },
+        "95%": {
+          "z_score": 1.96,
+          "price_move": 16.91,
+          "support": 83.09,
+          "resistance": 116.91,
+          "move_percentage": 16.91
+        },
+        "99%": {
+          "z_score": 2.58,
+          "price_move": 22.25,
+          "support": 77.75,
+          "resistance": 122.25,
+          "move_percentage": 22.25
+        }
+      },
+      "calculation_date": "2026-03-09"
+    },
+    "module1_support_resistance": {
+      "stock_price": 100.0,
+      "implied_volatility": 25.0,
+      "days_to_expiration": 30,
+      "z_score": 1.645,
+      "confidence_level": "90% (1.645 σ)",
+      "price_move": 14.19,
+      "support_level": 85.81,
+      "resistance_level": 114.19,
+      "volatility_percentage": 14.19,
+      "calculation_date": "2026-03-09"
+    },
+    "module2_fair_value": {
+      "stock_price": 100.0,
+      "risk_free_rate": 0.05,
+      "days_to_expiration": 30,
+      "expected_dividend": 0,
+      "time_factor": 0.0822,
+      "fair_value": 100.0,
+      "forward_price": 100.0,
+      "difference": 0.0,
+      "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+      "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+      "calculation_date": "2024-01-01"
+    },
+    "module4_pe_valuation": {
+      "eps": 5.0,
+      "pe_multiple": 18.0,
+      "estimated_price": 90.0,
+      "current_price": 100.0,
+      "difference": -10.0,
+      "difference_percentage": -10.0,
+      "valuation": "高估 (<-10%)",
+      "calculation_date": "2024-01-01"
+    },
+    "module5_rate_pe_relation": {
+      "long_term_rate": 0.05,
+      "reasonable_pe": 2000.0,
+      "current_pe": 18.0,
+      "pe_difference": -1982.0,
+      "valuation": "低於利率基準 (<-2倍)",
+      "rate_change_impact": "利率極低，PE應明顯上升",
+      "calculation_date": "2024-01-01",
+      "行業": "Unknown",
+      "行業比較": "無行業數據（Unknown 未在映射表中）",
+      "PEG評估": "無 PEG 數據",
+      "評估框架": "利率基準 PE=2000.0",
+      "說明": "基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）"
+    },
+    "module6_hedge_quantity": {
+      "stock_quantity": 1000,
+      "stock_price": 100.0,
+      "portfolio_value": 100000.0,
+      "option_multiplier": 100,
+      "hedge_contracts": 10,
+      "coverage_percentage": 100.0,
+      "calculation_date": "2024-01-01"
+    },
+    "module12_annual_yield": {
+      "status": "skipped",
+      "reason": "數據不足: strike=None, premium=0.0, days=30"
+    },
+    "module13_position_analysis": {
+      "volume": 0,
+      "open_interest": 0,
+      "price_change": 0.0,
+      "volume_oi_ratio": 0,
+      "market_sentiment": "中性 (中等成交量)",
+      "position_strength": "弱 (低成交/未平倉比)",
+      "trend_analysis": "趨勢中等 - 需等待突破信號",
+      "calculation_date": "2024-01-01",
+      "call_volume": null,
+      "call_open_interest": null,
+      "put_volume": null,
+      "put_open_interest": null,
+      "put_call_ratio": null
+    },
+    "module21_momentum_filter": {
+      "status": "skipped",
+      "reason": "歷史數據不足",
+      "momentum_score": 0.5,
+      "note": "使用默認中性動量 (0.5)"
+    },
+    "module3_arbitrage_spread": {
+      "status": "skipped",
+      "reason": "缺少前置條件: 市場期權價格, Module 15 結果",
+      "market_price": 0.0,
+      "module15_available": false,
+      "degradation_note": "! 降級: 套戥水位計算需要市場價格和期權理論價"
+    },
+    "module20_fundamental_health": {
+      "status": "skipped",
+      "reason": "數據不足 (僅 0/5 個指標)",
+      "available_metrics": 0,
+      "required_metrics": 3,
+      "missing_metrics": [
+        "peg_ratio",
+        "roe",
+        "profit_margin",
+        "debt_eq",
+        "inst_own"
+      ],
+      "available_data": {},
+      "degradation_note": "! 降級: 基本面健康檢查需要至少3個指標才能執行"
+    },
+    "module23_dynamic_iv_threshold": {
+      "current_iv": 25.0,
+      "high_threshold": 25.0,
+      "low_threshold": 15.0,
+      "median_iv": 20.0,
+      "status": "NORMAL (VIX基準範圍內)",
+      "data_quality": "insufficient",
+      "historical_days": 0,
+      "calculation_date": "2026-03-09 00:23:47",
+      "percentile_75": 25.0,
+      "percentile_25": 15.0,
+      "iv_min": 15.0,
+      "iv_max": 25.0,
+      "reliability": "unreliable",
+      "warning": "歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用",
+      "iv_source": "Market IV (initial)",
+      "iv_used": 25.0,
+      "iv_used_decimal": 0.25,
+      "market_iv": 25.0,
+      "atm_iv_available": false,
+      "trading_suggestion": {
+        "action": "Neutral",
+        "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+        "strategies": [
+          "Calendar Spread",
+          "Butterfly",
+          "觀望"
+        ],
+        "confidence": "Low"
+      }
+    },
+    "module22_optimal_strike": {
+      "status": "skipped",
+      "reason": "期權鏈數據不足"
+    },
+    "module32_complex_strategies": {
+      "status": "skipped",
+      "reason": "期權鏈數據為空"
+    },
+    "module24_technical_direction": {
+      "status": "skipped",
+      "reason": "日線數據不足"
+    },
+    "module25_volatility_smile": {
+      "atm_strike": 100.0,
+      "atm_iv": 30.0,
+      "current_price": 100.0,
+      "skew": 0.0,
+      "skew_type": "neutral",
+      "skew_25delta": 0.0,
+      "smile_curve": 0.0,
+      "smile_shape": "neutral",
+      "smile_steepness": 0.0,
+      "call_ivs": [],
+      "put_ivs": [],
+      "moneyness_buckets": [],
+      "call_iv_mean": 0.0,
+      "call_iv_std": 0.0,
+      "put_iv_mean": 0.0,
+      "put_iv_std": 0.0,
+      "iv_environment": "neutral",
+      "mean_reversion_signal": "neutral",
+      "pricing_anomalies": [],
+      "anomaly_count": 0,
+      "trading_recommendations": [],
+      "recommendation_confidence": 0.0,
+      "data_quality": "sufficient",
+      "data_quality_reason": "",
+      "valid_data_points": 0,
+      "calculation_date": "2026-03-09 00:23:47"
+    },
+    "module26_long_option_analysis": {
+      "status": "skipped",
+      "reason": "無法獲取指定行使價期權數據"
+    },
+    "module27_multi_expiry_comparison": {
+      "status": "skipped",
+      "reason": "無 ≤90 天的到期日"
+    },
+    "module28_position_calculator": {
+      "status": "skipped",
+      "reason": "無法獲取期權權利金"
+    },
+    "module30_unusual_activity": {
+      "status": "skipped",
+      "reason": "期權鏈數據為空"
+    },
+    "module31_advanced_metrics": {
+      "status": "skipped",
+      "reason": "期權鏈數據為空"
+    },
+    "strategy_recommendations": [
+      {
+        "strategy_name": "觀望 / 等待機會",
+        "direction": "Neutral",
+        "confidence": "Low",
+        "reasoning": [
+          "股價處於區間震盪",
+          "未突破關鍵位",
+          "IV Rank 50% 處於中性區間",
+          "建議等待更明確的方向或波動率信號",
+          "風險回報比 2.00:1"
+        ],
+        "key_levels": {
+          "upper": 114.19,
+          "lower": 85.81
+        },
+        "suggested_strike": 100.0,
+        "suggested_expiry": null,
+        "risk_reward_ratio": 2.0,
+        "max_profit": 10.0,
+        "max_loss": 5.0
+      }
+    ],
+    "module_vwap": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    },
+    "module_orb": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    },
+    "module_0dte": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    }
+  },
+  "structured_output": {
+    "module1_support_resistance_multi": {
+      "type": "support_resistance",
+      "stock_price": 100.0,
+      "implied_volatility": 25.0,
+      "days_to_expiration": 30,
+      "confidence_levels": [
+        {
+          "level": "68%",
+          "z_score": 1.0,
+          "support": 91.37,
+          "resistance": 108.63,
+          "move_percentage": 8.63
+        },
+        {
+          "level": "80%",
+          "z_score": 1.28,
+          "support": 88.96,
+          "resistance": 111.04,
+          "move_percentage": 11.04
+        },
+        {
+          "level": "90%",
+          "z_score": 1.645,
+          "support": 85.81,
+          "resistance": 114.19,
+          "move_percentage": 14.19
+        },
+        {
+          "level": "95%",
+          "z_score": 1.96,
+          "support": 83.09,
+          "resistance": 116.91,
+          "move_percentage": 16.91
+        },
+        {
+          "level": "99%",
+          "z_score": 2.58,
+          "support": 77.75,
+          "resistance": 122.25,
+          "move_percentage": 22.25
+        }
+      ]
+    },
+    "module1_support_resistance": {
+      "stock_price": 100.0,
+      "implied_volatility": 25.0,
+      "days_to_expiration": 30,
+      "z_score": 1.645,
+      "confidence_level": "90% (1.645 σ)",
+      "price_move": 14.19,
+      "support_level": 85.81,
+      "resistance_level": 114.19,
+      "volatility_percentage": 14.19,
+      "calculation_date": "2026-03-09"
+    },
+    "module2_fair_value": {
+      "stock_price": 100.0,
+      "risk_free_rate": 0.05,
+      "days_to_expiration": 30,
+      "expected_dividend": 0,
+      "time_factor": 0.0822,
+      "fair_value": 100.0,
+      "forward_price": 100.0,
+      "difference": 0.0,
+      "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+      "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+      "calculation_date": "2024-01-01"
+    },
+    "module4_pe_valuation": {
+      "eps": 5.0,
+      "pe_multiple": 18.0,
+      "estimated_price": 90.0,
+      "current_price": 100.0,
+      "difference": -10.0,
+      "difference_percentage": -10.0,
+      "valuation": "高估 (<-10%)",
+      "calculation_date": "2024-01-01"
+    },
+    "module5_rate_pe_relation": {
+      "long_term_rate": 0.05,
+      "reasonable_pe": 2000.0,
+      "current_pe": 18.0,
+      "pe_difference": -1982.0,
+      "valuation": "低於利率基準 (<-2倍)",
+      "rate_change_impact": "利率極低，PE應明顯上升",
+      "calculation_date": "2024-01-01",
+      "行業": "Unknown",
+      "行業比較": "無行業數據（Unknown 未在映射表中）",
+      "PEG評估": "無 PEG 數據",
+      "評估框架": "利率基準 PE=2000.0",
+      "說明": "基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）"
+    },
+    "module6_hedge_quantity": {
+      "stock_quantity": 1000,
+      "stock_price": 100.0,
+      "portfolio_value": 100000.0,
+      "option_multiplier": 100,
+      "hedge_contracts": 10,
+      "coverage_percentage": 100.0,
+      "calculation_date": "2024-01-01"
+    },
+    "module12_annual_yield": {
+      "status": "skipped",
+      "reason": "數據不足: strike=None, premium=0.0, days=30"
+    },
+    "module13_position_analysis": {
+      "volume": 0,
+      "open_interest": 0,
+      "price_change": 0.0,
+      "volume_oi_ratio": 0,
+      "market_sentiment": "中性 (中等成交量)",
+      "position_strength": "弱 (低成交/未平倉比)",
+      "trend_analysis": "趨勢中等 - 需等待突破信號",
+      "calculation_date": "2024-01-01",
+      "call_volume": null,
+      "call_open_interest": null,
+      "put_volume": null,
+      "put_open_interest": null,
+      "put_call_ratio": null
+    },
+    "module21_momentum_filter": {
+      "status": "skipped",
+      "reason": "歷史數據不足",
+      "momentum_score": 0.5,
+      "note": "使用默認中性動量 (0.5)"
+    },
+    "module3_arbitrage_spread": {
+      "status": "skipped",
+      "reason": "缺少前置條件: 市場期權價格, Module 15 結果",
+      "market_price": 0.0,
+      "module15_available": false,
+      "degradation_note": "! 降級: 套戥水位計算需要市場價格和期權理論價"
+    },
+    "module20_fundamental_health": {
+      "status": "skipped",
+      "reason": "數據不足 (僅 0/5 個指標)",
+      "available_metrics": 0,
+      "required_metrics": 3,
+      "missing_metrics": [
+        "peg_ratio",
+        "roe",
+        "profit_margin",
+        "debt_eq",
+        "inst_own"
+      ],
+      "available_data": {},
+      "degradation_note": "! 降級: 基本面健康檢查需要至少3個指標才能執行"
+    },
+    "module23_dynamic_iv_threshold": {
+      "current_iv": 25.0,
+      "high_threshold": 25.0,
+      "low_threshold": 15.0,
+      "median_iv": 20.0,
+      "status": "NORMAL (VIX基準範圍內)",
+      "data_quality": "insufficient",
+      "historical_days": 0,
+      "calculation_date": "2026-03-09 00:23:47",
+      "percentile_75": 25.0,
+      "percentile_25": 15.0,
+      "iv_min": 15.0,
+      "iv_max": 25.0,
+      "reliability": "unreliable",
+      "warning": "歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用",
+      "iv_source": "Market IV (initial)",
+      "iv_used": 25.0,
+      "iv_used_decimal": 0.25,
+      "market_iv": 25.0,
+      "atm_iv_available": false,
+      "trading_suggestion": {
+        "action": "Neutral",
+        "reason": "當前IV 25.0% 在正常範圍 15.0%-25.0%",
+        "strategies": [
+          "Calendar Spread",
+          "Butterfly",
+          "觀望"
+        ],
+        "confidence": "Low"
+      }
+    },
+    "module22_optimal_strike": {
+      "status": "skipped",
+      "reason": "期權鏈數據不足"
+    },
+    "module32_complex_strategies": {
+      "status": "skipped",
+      "reason": "期權鏈數據為空"
+    },
+    "module24_technical_direction": {
+      "status": "skipped",
+      "reason": "日線數據不足"
+    },
+    "module25_volatility_smile": {
+      "atm_strike": 100.0,
+      "atm_iv": 30.0,
+      "current_price": 100.0,
+      "skew": 0.0,
+      "skew_type": "neutral",
+      "skew_25delta": 0.0,
+      "smile_curve": 0.0,
+      "smile_shape": "neutral",
+      "smile_steepness": 0.0,
+      "call_ivs": [],
+      "put_ivs": [],
+      "moneyness_buckets": [],
+      "call_iv_mean": 0.0,
+      "call_iv_std": 0.0,
+      "put_iv_mean": 0.0,
+      "put_iv_std": 0.0,
+      "iv_environment": "neutral",
+      "mean_reversion_signal": "neutral",
+      "pricing_anomalies": [],
+      "anomaly_count": 0,
+      "trading_recommendations": [],
+      "recommendation_confidence": 0.0,
+      "data_quality": "sufficient",
+      "data_quality_reason": "",
+      "valid_data_points": 0,
+      "calculation_date": "2026-03-09 00:23:47"
+    },
+    "module26_long_option_analysis": {
+      "status": "skipped",
+      "reason": "無法獲取指定行使價期權數據"
+    },
+    "module27_multi_expiry_comparison": {
+      "status": "skipped",
+      "reason": "無 ≤90 天的到期日"
+    },
+    "module28_position_calculator": {
+      "status": "skipped",
+      "reason": "無法獲取期權權利金"
+    },
+    "module30_unusual_activity": {
+      "status": "skipped",
+      "reason": "期權鏈數據為空"
+    },
+    "module31_advanced_metrics": {
+      "status": "skipped",
+      "reason": "期權鏈數據為空"
+    },
+    "strategy_recommendations": [
+      {
+        "strategy_name": "觀望 / 等待機會",
+        "direction": "Neutral",
+        "confidence": "Low",
+        "reasoning": [
+          "股價處於區間震盪",
+          "未突破關鍵位",
+          "IV Rank 50% 處於中性區間",
+          "建議等待更明確的方向或波動率信號",
+          "風險回報比 2.00:1"
+        ],
+        "key_levels": {
+          "upper": 114.19,
+          "lower": 85.81
+        },
+        "suggested_strike": 100.0,
+        "suggested_expiry": null,
+        "risk_reward_ratio": 2.0,
+        "max_profit": 10.0,
+        "max_loss": 5.0
+      }
+    ],
+    "module_vwap": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    },
+    "module_orb": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    },
+    "module_0dte": {
+      "status": "skipped",
+      "reason": "非盤中時段或數據不足"
+    }
+  },
+  "api_status": 

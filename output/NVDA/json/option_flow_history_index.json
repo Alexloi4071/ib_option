@@ -1,0 +1,38 @@
+[
+  {
+    "timestamp": "20260421_205314",
+    "generated_at": "2026-04-21T20:53:14.954702",
+    "file_path": "output\\NVDA\\json\\option_flow_NVDA_20260421_205314.json",
+    "source_snapshot_file": "output/NVDA\\json\\option_snapshot_NVDA_20260421_205314.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260421_205613",
+    "generated_at": "2026-04-21T20:56:13.751560",
+    "file_path": "output\\NVDA\\json\\option_flow_NVDA_20260421_205613.json",
+    "source_snapshot_file": "output/NVDA\\json\\option_snapshot_NVDA_20260421_205613.json",
+    "comparison_available": true,
+    "directional_bias": "bullish",
+    "confidence": "medium",
+    "expirations": [
+      "2026-06-18"
+    ]
+  },
+  {
+    "timestamp": "20260528_123252",
+    "generated_at": "2026-05-28T12:32:52.228712",
+    "file_path": "output\\NVDA\\json\\option_flow_NVDA_20260528_123252.json",
+    "source_snapshot_file": "output/NVDA\\json\\option_snapshot_NVDA_20260528_123252.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-05-29"
+    ]
+  }
+]

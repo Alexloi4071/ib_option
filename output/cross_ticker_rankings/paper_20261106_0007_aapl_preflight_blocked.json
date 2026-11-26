@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-11-06T00:15:25.846270",
+  "tickers": [
+    "AAPL"
+  ],
+  "expirations": [
+    "2026-12-11",
+    "2026-12-18",
+    "2026-12-24",
+    "2027-01-15"
+  ],
+  "mode": "paper",
+  "dry_run": false,
+  "read_only": true,
+  "execution_blocked": true,
+  "order_submission": "disabled",
+  "status": "blocked",
+  "screening": {
+    "tickers": [
+      "AAPL"
+    ],
+    "source": "cli",
+    "read_only": true
+  },
+  "ibkr_context": {
+    "host": "127.0.0.1",
+    "port": 4002,
+    "client_id": 1799,
+    "market_data": {
+      "data_type": "Live",
+      "code": 1,
+      "is_rth": true,
+      "timestamp": "2026-11-05T16:15:30.143753+00:00"
+    },
+    "underlying_prices": {},
+    "underlying_price_sources": {},
+    "underlying_price_freshness": {
+      "AAPL": "unknown"
+    },
+    "underlying_price_context": {
+      "AAPL": {
+        "ticker": "AAPL",
+        "price": null,
+        "source": null,
+        "status": "unavailable",
+        "reason": "no_positive_stock_quote_after_snapshot_wait",
+        "observed_at": null,
+        "source_timestamp": null,
+        "source_timestamp_status": "unavailable_from_ticker",
+        "price_timestamp_status": "timestamp_unavailable",
+        "freshness": "unknown",
+        "freshness_reason": "provider_timestamp_unavailable",
+        "data_age_seconds": null,
+        "freshness_max_age_seconds": 900,
+        "realtime_eligible": false,
+        "quote_usable_for_execution": false,
+        "market_data_type": 1,
+        "outside_rth": false,
+        "read_only": true,
+        "quote_fields": {
+          "last": null,
+          "close": null,
+          "bid": null,
+          "ask": null,
+          "market_price": null
+        }
+      }
+    },
+    "read_only": true
+  },
+  "requested_count": 4,
+  "snapshot_count": 0,
+  "candidate_count": 0,
+  "ranked": [],
+  "fetch_errors": [
+    {
+      "key": "AAPL:2026-12-11",
+      "ticker": "AAPL",
+      "expiration": "2026-12-11",
+      "error": "underlying_quote_unavailable",
+      "reason": "no_positive_stock_quote_after_snapshot_wait"
+    },
+    {
+      "key": "AAPL:2026-12-18",
+      "ticker": "AAPL",
+      "expiration": "2026-12-18",
+      "error": "underlying_quote_unavailable",
+      "reason": "no_positive_stock_quote_after_snapshot_wait"
+    },
+    {
+      "key": "AAPL:2026-12-24",
+      "ticker": "AAPL",
+      "expiration": "2026-12-24",
+      "error": "underlying_quote_unavailable",
+      "reason": "no_positive_stock_quote_after_snapshot_wait"
+    },
+    {
+      "key": "AAPL:2027-01-15",
+      "ticker": "AAPL",
+      "expiration": "2027-01-15",
+      "error": "underlying_quote_unavailable",
+      "reason": "no_positive_stock_quote_after_snapshot_wait"
+    }
+  ],
+  "governance_warnings": [
+    "underlying_quote_unavailable_option_chain_not_requested",
+    "no_diagnostic_ranking_generated_without_underlying_price"
+  ],
+  "unavailable_tickers": [
+    "AAPL"
+  ]
+}

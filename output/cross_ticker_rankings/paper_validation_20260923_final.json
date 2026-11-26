@@ -1,0 +1,200 @@
+{
+  "snapshots": {
+    "AAPL:2026-11-20": {
+      "calls": "   ticker  strike  ...         quote_condition_source quote_condition_available\n0    AAPL   260.0  ...  not_available_from_reqMktData                     False\n1    AAPL   265.0  ...  not_available_from_reqMktData                     False\n2    AAPL   270.0  ...  not_available_from_reqMktData                     False\n3    AAPL   275.0  ...  not_available_from_reqMktData                     False\n4    AAPL   280.0  ...  not_available_from_reqMktData                     False\n5    AAPL   285.0  ...  not_available_from_reqMktData                     False\n6    AAPL   290.0  ...  not_available_from_reqMktData                     False\n7    AAPL   295.0  ...  not_available_from_reqMktData                     False\n8    AAPL   300.0  ...  not_available_from_reqMktData                     False\n9    AAPL   305.0  ...  not_available_from_reqMktData                     False\n10   AAPL   310.0  ...  not_available_from_reqMktData                     False\n11   AAPL   315.0  ...  not_available_from_reqMktData                     False\n12   AAPL   320.0  ...  not_available_from_reqMktData                     False\n13   AAPL   325.0  ...  not_available_from_reqMktData                     False\n14   AAPL   330.0  ...  not_available_from_reqMktData                     False\n15   AAPL   335.0  ...  not_available_from_reqMktData                     False\n16   AAPL   340.0  ...  not_available_from_reqMktData                     False\n17   AAPL   345.0  ...  not_available_from_reqMktData                     False\n18   AAPL   350.0  ...  not_available_from_reqMktData                     False\n19   AAPL   355.0  ...  not_available_from_reqMktData                     False\n20   AAPL   360.0  ...  not_available_from_reqMktData                     False\n21   AAPL   365.0  ...  not_available_from_reqMktData                     False\n22   AAPL   370.0  ...  not_available_from_reqMktData                     False\n23   AAPL   375.0  ...  not_available_from_reqMktData                     False\n24   AAPL   380.0  ...  not_available_from_reqMktData                     False\n25   AAPL   385.0  ...  not_available_from_reqMktData                     False\n26   AAPL   390.0  ...  not_available_from_reqMktData                     False\n27   AAPL   395.0  ...  not_available_from_reqMktData                     False\n28   AAPL   400.0  ...  not_available_from_reqMktData                     False\n29   AAPL   405.0  ...  not_available_from_reqMktData                     False\n30   AAPL   410.0  ...  not_available_from_reqMktData                     False\n31   AAPL   415.0  ...  not_available_from_reqMktData                     False\n32   AAPL   420.0  ...  not_available_from_reqMktData                     False\n33   AAPL   425.0  ...  not_available_from_reqMktData                     False\n\n[34 rows x 47 columns]",
+      "puts": "   ticker  strike  ...         quote_condition_source quote_condition_available\n0    AAPL   260.0  ...  not_available_from_reqMktData                     False\n1    AAPL   265.0  ...  not_available_from_reqMktData                     False\n2    AAPL   270.0  ...  not_available_from_reqMktData                     False\n3    AAPL   275.0  ...  not_available_from_reqMktData                     False\n4    AAPL   280.0  ...  not_available_from_reqMktData                     False\n5    AAPL   285.0  ...  not_available_from_reqMktData                     False\n6    AAPL   290.0  ...  not_available_from_reqMktData                     False\n7    AAPL   295.0  ...  not_available_from_reqMktData                     False\n8    AAPL   300.0  ...  not_available_from_reqMktData                     False\n9    AAPL   305.0  ...  not_available_from_reqMktData                     False\n10   AAPL   310.0  ...  not_available_from_reqMktData                     False\n11   AAPL   315.0  ...  not_available_from_reqMktData                     False\n12   AAPL   320.0  ...  not_available_from_reqMktData                     False\n13   AAPL   325.0  ...  not_available_from_reqMktData                     False\n14   AAPL   330.0  ...  not_available_from_reqMktData                     False\n15   AAPL   335.0  ...  not_available_from_reqMktData                     False\n16   AAPL   340.0  ...  not_available_from_reqMktData                     False\n17   AAPL   345.0  ...  not_available_from_reqMktData                     False\n18   AAPL   350.0  ...  not_available_from_reqMktData                     False\n19   AAPL   355.0  ...  not_available_from_reqMktData                     False\n20   AAPL   360.0  ...  not_available_from_reqMktData                     False\n21   AAPL   365.0  ...  not_available_from_reqMktData                     False\n22   AAPL   370.0  ...  not_available_from_reqMktData                     False\n23   AAPL   375.0  ...  not_available_from_reqMktData                     False\n24   AAPL   380.0  ...  not_available_from_reqMktData                     False\n25   AAPL   385.0  ...  not_available_from_reqMktData                     False\n26   AAPL   390.0  ...  not_available_from_reqMktData                     False\n27   AAPL   395.0  ...  not_available_from_reqMktData                     False\n28   AAPL   400.0  ...  not_available_from_reqMktData                     False\n29   AAPL   405.0  ...  not_available_from_reqMktData                     False\n30   AAPL   410.0  ...  not_available_from_reqMktData                     False\n31   AAPL   415.0  ...  not_available_from_reqMktData                     False\n32   AAPL   420.0  ...  not_available_from_reqMktData                     False\n33   AAPL   425.0  ...  not_available_from_reqMktData                     False\n\n[34 rows x 47 columns]",
+      "expiration": "2026-11-20",
+      "data_source": "ibkr_snapshot",
+      "ibkr_available": true,
+      "session_type": "primary",
+      "liquidity_warnings": [],
+      "option_chain_quality": {
+        "source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "model_greeks_count": 68,
+        "model_greeks_rate_pct": 100.0,
+        "model_iv_count": 68,
+        "model_iv_rate_pct": 100.0,
+        "two_sided_quote_count": 68,
+        "wide_spread_count": 1,
+        "mark_only_count": 0,
+        "quote_data_count": 68,
+        "liquidity_tick_count": 68,
+        "wait_seconds": 3.02
+      },
+      "ibkr_market_data_quality": {
+        "source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "model_greeks_count": 68,
+        "model_greeks_rate_pct": 100.0,
+        "model_iv_count": 68,
+        "model_iv_rate_pct": 100.0,
+        "two_sided_quote_count": 68,
+        "wide_spread_count": 1,
+        "mark_only_count": 0,
+        "quote_data_count": 68,
+        "liquidity_tick_count": 68,
+        "wait_seconds": 3.02
+      },
+      "market_data_type": 1
+    }
+  },
+  "fetch_counts": {
+    "AAPL:2026-11-20": 1
+  },
+  "fetch_errors": [],
+  "snapshot_count": 1,
+  "requested_count": 1,
+  "read_only": true,
+  "candidate_count": 136,
+  "ranked": [
+    {
+      "ticker": "AAPL",
+      "expiration": "2026-11-20",
+      "strike": 305.0,
+      "status": "priced",
+      "expected_value": null,
+      "spread_pct": 1.1862395774600722,
+      "data_quality": "complete",
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "option_chain_quality": {
+        "source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "model_greeks_count": 68,
+        "model_greeks_rate_pct": 100.0,
+        "model_iv_count": 68,
+        "model_iv_rate_pct": 100.0,
+        "two_sided_quote_count": 68,
+        "wide_spread_count": 1,
+        "mark_only_count": 0,
+        "quote_data_count": 68,
+        "liquidity_tick_count": 68,
+        "wait_seconds": 3.02
+      },
+      "quote_quality_warnings": [],
+      "execution_blocked": false,
+      "ranking_eligibility": "review_candidate",
+      "strategy": "long_call",
+      "ranking_score": 8.8138,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.1862395774600722
+      }
+    },
+    {
+      "ticker": "AAPL",
+      "expiration": "2026-11-20",
+      "strike": 305.0,
+      "status": "priced",
+      "expected_value": null,
+      "spread_pct": 1.1862395774600722,
+      "data_quality": "complete",
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "option_chain_quality": {
+        "source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "model_greeks_count": 68,
+        "model_greeks_rate_pct": 100.0,
+        "model_iv_count": 68,
+        "model_iv_rate_pct": 100.0,
+        "two_sided_quote_count": 68,
+        "wide_spread_count": 1,
+        "mark_only_count": 0,
+        "quote_data_count": 68,
+        "liquidity_tick_count": 68,
+        "wait_seconds": 3.02
+      },
+      "quote_quality_warnings": [],
+      "execution_blocked": false,
+      "ranking_eligibility": "review_candidate",
+      "strategy": "short_call",
+      "ranking_score": 8.8138,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.1862395774600722
+      }
+    },
+    {
+      "ticker": "AAPL",
+      "expiration": "2026-11-20",
+      "strike": 335.0,
+      "status": "priced",
+      "expected_value": null,
+      "spread_pct": 1.5384576259515224,
+      "data_quality": "complete",
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "option_chain_quality": {
+        "source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "model_greeks_count": 68,
+        "model_greeks_rate_pct": 100.0,
+        "model_iv_count": 68,
+        "model_iv_rate_pct": 100.0,
+        "two_sided_quote_count": 68,
+        "wide_spread_count": 1,
+        "mark_only_count": 0,
+        "quote_data_count": 68,
+        "liquidity_tick_count": 68,
+        "wait_seconds": 3.02
+      },
+      "quote_quality_warnings": [],
+      "execution_blocked": false,
+      "ranking_eligibility": "review_candidate",
+      "strategy": "long_call",
+      "ranking_score": 8.4615,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.5384576259515224
+      }
+    }
+  ],
+  "summary": {
+    "ticker_count": 1,
+    "by_ticker": [
+      {
+        "ticker": "AAPL",
+        "candidate_count": 3,
+        "strategies": {
+          "long_call": 2,
+          "short_call": 1
+        },
+        "expirations": [
+          "2026-11-20"
+        ]
+      }
+    ]
+  },
+  "screening": {
+    "tickers": [
+      "AAPL"
+    ],
+    "rows": [
+      {
+        "ticker": "AAPL",
+        "screening_source": "finviz",
+        "screening_row": {
+          "ticker": "AAPL",
+          "screening_source": "cli"
+        }
+      }
+    ],
+    "source": "finviz",
+    "count": 1,
+    "read_only": true
+  },
+  "execution_blocked": true,
+  "governance": {
+    "order_submission": "disabled",
+    "ranking_purpose": "diagnostic_review_only",
+    "provider_refresh": "explicit_expiration_snapshot"
+  },
+  "generated_at": "2026-09-23T00:30:37.763700",
+  "mode": "paper",
+  "order_submission": "disabled"
+}

@@ -1,0 +1,3127 @@
+{
+  "data": [
+    {
+      "metadata": {
+        "system": "Options Trading Analysis System",
+        "version": "2.0",
+        "generated_at": "2025-11-25T20:10:59.305459",
+        "ticker": "AAPL",
+        "analysis_date": "2025-11-25"
+      },
+      "raw_data": {
+        "ticker": "AAPL",
+        "timestamp": "2025-11-25T20:10:51.029348",
+        "analysis_date": "2025-11-25",
+        "current_price": 275.92,
+        "stock_open": null,
+        "stock_high": null,
+        "stock_low": null,
+        "volume": 65585796.0,
+        "market_cap": 4077090000000.0,
+        "pe_ratio": 36.99,
+        "eps": 7.45,
+        "company_name": null,
+        "sector": null,
+        "industry": null,
+        "annual_dividend": 1.03,
+        "dividend_rate": null,
+        "insider_own": 0.1,
+        "inst_own": 64.85,
+        "short_float": 0.78,
+        "avg_volume": 51290000.0,
+        "forward_pe": 30.38,
+        "peg_ratio": 3.72,
+        "roe": 171.42,
+        "roa": 30.93,
+        "profit_margin": 26.92,
+        "operating_margin": 31.97,
+        "debt_eq": 1.52,
+        "atr": null,
+        "rsi": 65.04,
+        "beta": 1.1,
+        "target_price": 285.54,
+        "expiration_date": "2025-12-26",
+        "days_to_expiration": 22,
+        "implied_volatility": 10.000000000000002,
+        "option_chain": {
+          "calls": [
+            {
+              "contractSymbol": "AAPL251226C00170000",
+              "lastTradeDate": "2025-11-20T16:37:15+00:00",
+              "strike": 170.0,
+              "lastPrice": 102.53,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00185000",
+              "lastTradeDate": "2025-11-21T14:49:06+00:00",
+              "strike": 185.0,
+              "lastPrice": 85.28,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 1.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00190000",
+              "lastTradeDate": "2025-11-21T18:27:40+00:00",
+              "strike": 190.0,
+              "lastPrice": 81.7,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 16.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00195000",
+              "lastTradeDate": "2025-11-21T14:56:09+00:00",
+              "strike": 195.0,
+              "lastPrice": 74.52,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 15.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00200000",
+              "lastTradeDate": "2025-11-07T14:40:40+00:00",
+              "strike": 200.0,
+              "lastPrice": 70.52,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 2.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00205000",
+              "lastTradeDate": "2025-11-21T18:12:02+00:00",
+              "strike": 205.0,
+              "lastPrice": 67.1,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 3.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00210000",
+              "lastTradeDate": "2025-11-20T20:53:01+00:00",
+              "strike": 210.0,
+              "lastPrice": 57.52,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 3.0,
+              "openInterest": 5,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00215000",
+              "lastTradeDate": "2025-11-21T19:07:02+00:00",
+              "strike": 215.0,
+              "lastPrice": 58.6,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 4.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00220000",
+              "lastTradeDate": "2025-11-24T20:51:28+00:00",
+              "strike": 220.0,
+              "lastPrice": 57.0,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 2.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00225000",
+              "lastTradeDate": "2025-11-21T17:49:51+00:00",
+              "strike": 225.0,
+              "lastPrice": 47.57,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 1.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00230000",
+              "lastTradeDate": "2025-11-24T20:57:47+00:00",
+              "strike": 230.0,
+              "lastPrice": 47.42,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 23.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00235000",
+              "lastTradeDate": "2025-11-24T18:57:51+00:00",
+              "strike": 235.0,
+              "lastPrice": 43.05,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 26.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00240000",
+              "lastTradeDate": "2025-11-24T20:46:51+00:00",
+              "strike": 240.0,
+              "lastPrice": 38.42,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 86.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00245000",
+              "lastTradeDate": "2025-11-24T20:34:46+00:00",
+              "strike": 245.0,
+              "lastPrice": 33.28,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 6.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00250000",
+              "lastTradeDate": "2025-11-24T20:46:51+00:00",
+              "strike": 250.0,
+              "lastPrice": 28.95,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 15.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00255000",
+              "lastTradeDate": "2025-11-24T19:36:10+00:00",
+              "strike": 255.0,
+              "lastPrice": 23.5,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 67.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00260000",
+              "lastTradeDate": "2025-11-24T20:35:47+00:00",
+              "strike": 260.0,
+              "lastPrice": 19.95,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 30.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00265000",
+              "lastTradeDate": "2025-11-24T19:11:01+00:00",
+              "strike": 265.0,
+              "lastPrice": 15.5,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 190.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00270000",
+              "lastTradeDate": "2025-11-24T21:01:42+00:00",
+              "strike": 270.0,
+              "lastPrice": 11.35,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 320.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00275000",
+              "lastTradeDate": "2025-11-24T21:01:42+00:00",
+              "strike": 275.0,
+              "lastPrice": 8.18,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 924.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00280000",
+              "lastTradeDate": "2025-11-24T20:59:21+00:00",
+              "strike": 280.0,
+              "lastPrice": 5.65,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 537.0,
+              "openInterest": 0,
+              "impliedVolatility": 1.5634843750000003,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00285000",
+              "lastTradeDate": "2025-11-24T20:59:57+00:00",
+              "strike": 285.0,
+              "lastPrice": 3.55,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 474.0,
+              "openInterest": 0,
+              "impliedVolatility": 3.12596875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00290000",
+              "lastTradeDate": "2025-11-24T20:57:12+00:00",
+              "strike": 290.0,
+              "lastPrice": 2.12,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 487.0,
+              "openInterest": 2102,
+              "impliedVolatility": 3.12596875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00295000",
+              "lastTradeDate": "2025-11-24T21:01:42+00:00",
+              "strike": 295.0,
+              "lastPrice": 1.24,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 490.0,
+              "openInterest": 0,
+              "impliedVolatility": 6.250937500000001,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00300000",
+              "lastTradeDate": "2025-11-24T20:56:11+00:00",
+              "strike": 300.0,
+              "lastPrice": 0.65,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 510.0,
+              "openInterest": 0,
+              "impliedVolatility": 6.250937500000001,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00305000",
+              "lastTradeDate": "2025-11-24T20:53:07+00:00",
+              "strike": 305.0,
+              "lastPrice": 0.32,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 793.0,
+              "openInterest": 0,
+              "impliedVolatility": 6.250937500000001,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00310000",
+              "lastTradeDate": "2025-11-24T20:05:38+00:00",
+              "strike": 310.0,
+              "lastPrice": 0.21,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 70.0,
+              "openInterest": 243,
+              "impliedVolatility": 6.250937500000001,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00315000",
+              "lastTradeDate": "2025-11-24T20:23:04+00:00",
+              "strike": 315.0,
+              "lastPrice": 0.14,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 60.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00320000",
+              "lastTradeDate": "2025-11-24T19:44:45+00:00",
+              "strike": 320.0,
+              "lastPrice": 0.07,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 7.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00325000",
+              "lastTradeDate": "2025-11-24T15:17:56+00:00",
+              "strike": 325.0,
+              "lastPrice": 0.03,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 3.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00330000",
+              "lastTradeDate": "2025-11-24T20:32:23+00:00",
+              "strike": 330.0,
+              "lastPrice": 0.02,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 156.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00335000",
+              "lastTradeDate": "2025-11-19T15:29:18+00:00",
+              "strike": 335.0,
+              "lastPrice": 0.03,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 1.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00340000",
+              "lastTradeDate": "2025-11-14T17:18:05+00:00",
+              "strike": 340.0,
+              "lastPrice": 0.11,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 1.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00345000",
+              "lastTradeDate": "2025-11-14T19:49:57+00:00",
+              "strike": 345.0,
+              "lastPrice": 0.04,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00350000",
+              "lastTradeDate": "2025-11-14T19:43:27+00:00",
+              "strike": 350.0,
+              "lastPrice": 0.02,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00355000",
+              "lastTradeDate": "2025-11-17T18:37:52+00:00",
+              "strike": 355.0,
+              "lastPrice": 0.04,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 1.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00360000",
+              "lastTradeDate": "2025-11-17T18:37:52+00:00",
+              "strike": 360.0,
+              "lastPrice": 0.01,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00365000",
+              "lastTradeDate": "2025-11-19T17:26:44+00:00",
+              "strike": 365.0,
+              "lastPrice": 0.02,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00380000",
+              "lastTradeDate": "2025-11-18T20:32:44+00:00",
+              "strike": 380.0,
+              "lastPrice": 0.02,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226C00400000",
+              "lastTradeDate": "2025-11-14T17:42:59+00:00",
+              "strike": 400.0,
+              "lastPrice": 0.03,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            }
+          ],
+          "puts": [
+            {
+              "contractSymbol": "AAPL251226P00120000",
+              "lastTradeDate": "2025-11-14T14:57:17+00:00",
+              "strike": 120.0,
+              "lastPrice": 0.02,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 50.0005,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00130000",
+              "lastTradeDate": "2025-11-21T15:08:52+00:00",
+              "strike": 130.0,
+              "lastPrice": 0.02,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 8.0,
+              "openInterest": 0,
+              "impliedVolatility": 50.0005,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00145000",
+              "lastTradeDate": "2025-11-20T20:51:13+00:00",
+              "strike": 145.0,
+              "lastPrice": 0.04,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 199.0,
+              "openInterest": 0,
+              "impliedVolatility": 50.0005,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00150000",
+              "lastTradeDate": "2025-11-13T20:34:27+00:00",
+              "strike": 150.0,
+              "lastPrice": 0.02,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 50.0005,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00155000",
+              "lastTradeDate": "2025-11-20T19:30:58+00:00",
+              "strike": 155.0,
+              "lastPrice": 0.03,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 1.0,
+              "openInterest": 0,
+              "impliedVolatility": 50.0005,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00170000",
+              "lastTradeDate": "2025-11-19T20:27:50+00:00",
+              "strike": 170.0,
+              "lastPrice": 0.03,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00180000",
+              "lastTradeDate": "2025-11-21T19:29:13+00:00",
+              "strike": 180.0,
+              "lastPrice": 0.07,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 1.0,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00185000",
+              "lastTradeDate": "2025-11-21T20:41:58+00:00",
+              "strike": 185.0,
+              "lastPrice": 0.1,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 2.0,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00190000",
+              "lastTradeDate": "2025-11-24T16:05:33+00:00",
+              "strike": 190.0,
+              "lastPrice": 0.06,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 1.0,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00195000",
+              "lastTradeDate": "2025-11-21T16:59:21+00:00",
+              "strike": 195.0,
+              "lastPrice": 0.17,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 9.0,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00200000",
+              "lastTradeDate": "2025-11-24T20:05:19+00:00",
+              "strike": 200.0,
+              "lastPrice": 0.09,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 2.0,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00205000",
+              "lastTradeDate": "2025-11-24T19:28:30+00:00",
+              "strike": 205.0,
+              "lastPrice": 0.12,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 20.0,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00210000",
+              "lastTradeDate": "2025-11-24T17:28:25+00:00",
+              "strike": 210.0,
+              "lastPrice": 0.17,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 14.0,
+              "openInterest": 0,
+              "impliedVolatility": 25.00075,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00215000",
+              "lastTradeDate": "2025-11-24T17:35:28+00:00",
+              "strike": 215.0,
+              "lastPrice": 0.2,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 16.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00220000",
+              "lastTradeDate": "2025-11-24T20:59:33+00:00",
+              "strike": 220.0,
+              "lastPrice": 0.23,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 458.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00225000",
+              "lastTradeDate": "2025-11-24T20:45:07+00:00",
+              "strike": 225.0,
+              "lastPrice": 0.28,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 23.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00230000",
+              "lastTradeDate": "2025-11-24T20:05:47+00:00",
+              "strike": 230.0,
+              "lastPrice": 0.38,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 166.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00235000",
+              "lastTradeDate": "2025-11-24T20:05:47+00:00",
+              "strike": 235.0,
+              "lastPrice": 0.5,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 54.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00240000",
+              "lastTradeDate": "2025-11-24T20:46:05+00:00",
+              "strike": 240.0,
+              "lastPrice": 0.64,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 36.0,
+              "openInterest": 0,
+              "impliedVolatility": 12.500875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00245000",
+              "lastTradeDate": "2025-11-24T20:43:31+00:00",
+              "strike": 245.0,
+              "lastPrice": 0.85,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 351.0,
+              "openInterest": 730,
+              "impliedVolatility": 6.250937500000001,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00250000",
+              "lastTradeDate": "2025-11-24T20:22:10+00:00",
+              "strike": 250.0,
+              "lastPrice": 1.17,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 466.0,
+              "openInterest": 0,
+              "impliedVolatility": 6.250937500000001,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00255000",
+              "lastTradeDate": "2025-11-24T20:58:02+00:00",
+              "strike": 255.0,
+              "lastPrice": 1.64,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 200.0,
+              "openInterest": 0,
+              "impliedVolatility": 6.250937500000001,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00260000",
+              "lastTradeDate": "2025-11-24T20:44:05+00:00",
+              "strike": 260.0,
+              "lastPrice": 2.19,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 464.0,
+              "openInterest": 0,
+              "impliedVolatility": 6.250937500000001,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00265000",
+              "lastTradeDate": "2025-11-24T21:01:41+00:00",
+              "strike": 265.0,
+              "lastPrice": 3.25,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 380.0,
+              "openInterest": 0,
+              "impliedVolatility": 3.12596875,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00270000",
+              "lastTradeDate": "2025-11-24T20:58:17+00:00",
+              "strike": 270.0,
+              "lastPrice": 4.65,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 263.0,
+              "openInterest": 0,
+              "impliedVolatility": 1.5634843750000003,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00275000",
+              "lastTradeDate": "2025-11-24T20:54:48+00:00",
+              "strike": 275.0,
+              "lastPrice": 6.6,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 409.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.39162109375000004,
+              "inTheMoney": false,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00280000",
+              "lastTradeDate": "2025-11-24T20:34:16+00:00",
+              "strike": 280.0,
+              "lastPrice": 8.4,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 75.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00285000",
+              "lastTradeDate": "2025-11-24T20:50:00+00:00",
+              "strike": 285.0,
+              "lastPrice": 11.35,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 40.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00290000",
+              "lastTradeDate": "2025-11-24T19:40:20+00:00",
+              "strike": 290.0,
+              "lastPrice": 15.18,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 4.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00295000",
+              "lastTradeDate": "2025-11-24T17:01:19+00:00",
+              "strike": 295.0,
+              "lastPrice": 20.35,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 3.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00300000",
+              "lastTradeDate": "2025-11-24T20:48:32+00:00",
+              "strike": 300.0,
+              "lastPrice": 23.4,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 3.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00310000",
+              "lastTradeDate": "2025-11-20T17:13:30+00:00",
+              "strike": 310.0,
+              "lastPrice": 41.18,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": 2.0,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00330000",
+              "lastTradeDate": "2025-11-14T20:54:12+00:00",
+              "strike": 330.0,
+              "lastPrice": 57.6,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00335000",
+              "lastTradeDate": "2025-11-13T20:52:50+00:00",
+              "strike": 335.0,
+              "lastPrice": 60.42,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            },
+            {
+              "contractSymbol": "AAPL251226P00365000",
+              "lastTradeDate": "2025-11-18T14:32:49+00:00",
+              "strike": 365.0,
+              "lastPrice": 95.85,
+              "bid": 0.0,
+              "ask": 0.0,
+              "change": 0.0,
+              "percentChange": 0.0,
+              "volume": NaN,
+              "openInterest": 0,
+              "impliedVolatility": 0.0010000000000000002,
+              "inTheMoney": true,
+              "contractSize": "REGULAR",
+              "currency": "USD"
+            }
+          ],
+          "expiration": "2025-12-26",
+          "data_source": "yfinance"
+        },
+        "atm_option": {
+          "strike": 275.0,
+          "call": {
+            "contractSymbol": "AAPL251226C00275000",
+            "lastTradeDate": "2025-11-24T21:01:42+00:00",
+            "strike": 275.0,
+            "lastPrice": 8.18,
+            "bid": 0.0,
+            "ask": 0.0,
+            "change": 0.0,
+            "percentChange": 0.0,
+            "volume": 924.0,
+            "openInterest": 0,
+            "impliedVolatility": 0.0010000000000000002,
+            "inTheMoney": true,
+            "contractSize": "REGULAR",
+            "currency": "USD"
+          },
+          "put": {
+            "contractSymbol": "AAPL251226P00275000",
+            "lastTradeDate": "2025-11-24T20:54:48+00:00",
+            "strike": 275.0,
+            "lastPrice": 6.6,
+            "bid": 0.0,
+            "ask": 0.0,
+            "change": 0.0,
+            "percentChange": 0.0,
+            "volume": 409.0,
+            "openInterest": 0,
+            "impliedVolatility": 0.39162109375000004,
+            "inTheMoney": false,
+            "contractSize": "REGULAR",
+            "currency": "USD"
+          }
+        },
+        "risk_free_rate": 4.06,
+        "vix": 20.610000610351562,
+        "next_earnings_date": "2026-01-28",
+        "earnings_call_time": "amc",
+        "eps_estimate": 2.7172,
+        "ex_dividend_date": "2025-11-10",
+        "dividend_payment_date": "",
+        "dividend_frequency": "季度",
+        "historical_data": [
+          {
+            "Open": 226.26065308481304,
+            "High": 229.07792927219558,
+            "Low": 226.01089520624416,
+            "Close": 226.94000244140625,
+            "Volume": 30983100,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 226.65028173376106,
+            "High": 229.26775474756235,
+            "Low": 224.4724002828088,
+            "Close": 229.08792114257812,
+            "Volume": 54575100,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 228.38860049855515,
+            "High": 230.676376013076,
+            "Low": 228.03893336267103,
+            "Close": 230.26678466796875,
+            "Volume": 31259500,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 230.59647266873003,
+            "High": 233.18396075811214,
+            "Low": 229.11789497993007,
+            "Close": 232.33477783203125,
+            "Volume": 38074700,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 232.28481317583598,
+            "High": 233.15398096397084,
+            "Low": 231.145917853049,
+            "Close": 231.91517639160156,
+            "Volume": 39418400,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 229.02798202980685,
+            "High": 230.62643860177437,
+            "Low": 226.75019132336067,
+            "Close": 229.49752807617188,
+            "Volume": 44075600,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 236.98028515930878,
+            "High": 238.6186963224971,
+            "Low": 234.133039090421,
+            "Close": 238.2390594482422,
+            "Volume": 66427800,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 238.21906152531412,
+            "High": 239.66765417218173,
+            "Low": 236.51072617258424,
+            "Close": 239.5477752685547,
+            "Volume": 47549400,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 239.76756781945676,
+            "High": 241.08629675958926,
+            "Low": 238.25903569310344,
+            "Close": 239.45787048339844,
+            "Volume": 54870400,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 239.06825064349684,
+            "High": 239.91741830634814,
+            "Low": 236.11111057683257,
+            "Close": 237.64962768554688,
+            "Volume": 48999500,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 236.77047435136637,
+            "High": 238.5487492683241,
+            "Low": 233.13400016518182,
+            "Close": 234.123046875,
+            "Volume": 66313900,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 231.96513778704139,
+            "High": 232.19491077497392,
+            "Low": 225.73117543382176,
+            "Close": 226.5703582763672,
+            "Volume": 83440800,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 226.66027725307507,
+            "High": 230.22681187017153,
+            "Low": 226.43048902665416,
+            "Close": 229.80722045898438,
+            "Volume": 50208600,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 228.9980136278554,
+            "High": 234.28288383192944,
+            "Low": 228.79821036620638,
+            "Close": 233.84332275390625,
+            "Volume": 55824200,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 236.77047667310174,
+            "High": 237.95932665324483,
+            "Low": 234.80238330570734,
+            "Close": 236.47076416015625,
+            "Volume": 42699500,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 236.9502954777413,
+            "High": 240.98639147239973,
+            "Low": 236.09114297984144,
+            "Close": 237.9193572998047,
+            "Volume": 63421100,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 238.73857528095925,
+            "High": 239.86748583209587,
+            "Low": 237.4997706474641,
+            "Close": 238.75856018066406,
+            "Volume": 46508000,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 239.737599946219,
+            "High": 240.9664044724694,
+            "Low": 236.4208079152849,
+            "Close": 237.64962768554688,
+            "Volume": 44249600,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 240.99636870073516,
+            "High": 246.06146581163878,
+            "Low": 239.9773675285625,
+            "Close": 245.26223754882812,
+            "Volume": 163741300,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 248.05953649140056,
+            "High": 256.3914711896616,
+            "Low": 247.8797028858207,
+            "Close": 255.8319854736328,
+            "Volume": 105517400,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 255.63220171436936,
+            "High": 257.0907792625319,
+            "Low": 253.33442606621003,
+            "Close": 254.18359375,
+            "Volume": 60275200,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 254.9728287261993,
+            "High": 255.4923293909784,
+            "Low": 250.79686899703333,
+            "Close": 252.06564331054688,
+            "Volume": 42303700,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 252.96477212582877,
+            "High": 256.9209435623003,
+            "Low": 251.466224879955,
+            "Close": 256.6212158203125,
+            "Volume": 55202100,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 253.8539172209246,
+            "High": 257.3505275669758,
+            "Low": 253.5342198150173,
+            "Close": 255.2126007080078,
+            "Volume": 46076300,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 254.31347273152574,
+            "High": 254.75304905914027,
+            "Low": 252.76497075706976,
+            "Close": 254.18359375,
+            "Volume": 40127700,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 254.61318058017173,
+            "High": 255.67215158054225,
+            "Low": 252.8648753735947,
+            "Close": 254.38340759277344,
+            "Volume": 37704300,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 254.7929996074261,
+            "High": 258.53938316103813,
+            "Low": 254.6831055272507,
+            "Close": 255.20260620117188,
+            "Volume": 48713900,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 256.33149581258533,
+            "High": 257.9299523535748,
+            "Low": 253.9038565188199,
+            "Close": 256.8809814453125,
+            "Volume": 42630200,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 254.42336451804394,
+            "High": 258.9889308017334,
+            "Low": 253.70406057825727,
+            "Close": 257.7701110839844,
+            "Volume": 49155600,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 257.7401350456914,
+            "High": 258.819106172963,
+            "Low": 254.80299514816292,
+            "Close": 256.44140625,
+            "Volume": 44664100,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 256.56129542181253,
+            "High": 257.15072039039774,
+            "Low": 255.18262697514498,
+            "Close": 256.23162841796875,
+            "Volume": 31955800,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 256.2715719294531,
+            "High": 258.2696351050741,
+            "Low": 255.8619653198879,
+            "Close": 257.8100891113281,
+            "Volume": 36496900,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 257.5603136690899,
+            "High": 257.75013209688524,
+            "Low": 252.8948383011137,
+            "Close": 253.79396057128906,
+            "Volume": 38322000,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 254.69310389004832,
+            "High": 256.13171175032437,
+            "Low": 243.76369637579657,
+            "Close": 245.032470703125,
+            "Volume": 61999100,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 249.13848619669534,
+            "High": 249.44818352992385,
+            "Low": 245.32217845998096,
+            "Close": 247.42015075683594,
+            "Volume": 38142900,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 246.36117950382103,
+            "High": 248.60900042906025,
+            "Low": 244.46301046499008,
+            "Close": 247.53004455566406,
+            "Volume": 35478000,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 249.24838988167792,
+            "High": 251.5761352503302,
+            "Low": 247.2303418581919,
+            "Close": 249.09852600097656,
+            "Volume": 33893600,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 248.00958596667436,
+            "High": 248.79881419551728,
+            "Low": 244.8926123625184,
+            "Close": 247.21035766601562,
+            "Volume": 39777000,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 247.77980070207627,
+            "High": 253.13461023404025,
+            "Low": 247.03052706557392,
+            "Close": 252.045654296875,
+            "Volume": 49147000,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 255.64218177653177,
+            "High": 264.1239650925819,
+            "Low": 255.3824390623343,
+            "Close": 261.98602294921875,
+            "Volume": 90483000,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 261.6263807259345,
+            "High": 265.03308188579996,
+            "Low": 261.5764108568555,
+            "Close": 262.5155029296875,
+            "Volume": 46695900,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 262.3956210979312,
+            "High": 262.5954395959732,
+            "Low": 255.18261234613632,
+            "Close": 258.19970703125,
+            "Volume": 45015300,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 259.68824995662277,
+            "High": 260.36758405794774,
+            "Low": 257.76012648314656,
+            "Close": 259.3285827636719,
+            "Volume": 32754900,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 260.93706434715574,
+            "High": 263.87421967110856,
+            "Low": 258.9290010880386,
+            "Close": 262.56549072265625,
+            "Volume": 38253700,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 264.6234656652487,
+            "High": 268.8593494221352,
+            "Low": 264.3936774471076,
+            "Close": 268.5496520996094,
+            "Volume": 44888200,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 268.7294713644567,
+            "High": 269.6286240979669,
+            "Low": 267.8902885694659,
+            "Close": 268.7394714355469,
+            "Volume": 41534800,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 269.01920560410514,
+            "High": 271.1471476128123,
+            "Low": 266.85129379808274,
+            "Close": 269.4388122558594,
+            "Volume": 51086700,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 271.72657092903916,
+            "High": 273.87451306817263,
+            "Low": 268.2199910571769,
+            "Close": 271.13714599609375,
+            "Volume": 69886500,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 276.721738255342,
+            "High": 277.05143573891627,
+            "Low": 268.89933466249033,
+            "Close": 270.108154296875,
+            "Volume": 86167100,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 270.15812755648943,
+            "High": 270.5877038096653,
+            "Low": 265.9921525413924,
+            "Close": 268.7894287109375,
+            "Volume": 50194600,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 268.0701070960229,
+            "High": 271.22705027239556,
+            "Low": 267.36080327265466,
+            "Close": 269.7784729003906,
+            "Volume": 49274800,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 268.3498399683747,
+            "High": 271.43687417180433,
+            "Low": 266.67147434431234,
+            "Close": 269.8783874511719,
+            "Volume": 43683100,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 267.6305743388968,
+            "High": 273.1352174017799,
+            "Low": 267.6305743388968,
+            "Close": 269.50872802734375,
+            "Volume": 51204000,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 269.5386899523433,
+            "High": 272.02629915101613,
+            "Low": 266.51162568814635,
+            "Close": 268.2099914550781,
+            "Volume": 48227400,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 268.9599914550781,
+            "High": 273.7300109863281,
+            "Low": 267.4599914550781,
+            "Close": 269.42999267578125,
+            "Volume": 41312400,
+            "Dividends": 0.26,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 269.80999755859375,
+            "High": 275.9100036621094,
+            "Low": 269.79998779296875,
+            "Close": 275.25,
+            "Volume": 46208300,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 275.0,
+            "High": 275.7300109863281,
+            "Low": 271.70001220703125,
+            "Close": 273.4700012207031,
+            "Volume": 48398000,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 274.1099853515625,
+            "High": 276.70001220703125,
+            "Low": 272.0899963378906,
+            "Close": 272.95001220703125,
+            "Volume": 49602800,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 271.04998779296875,
+            "High": 275.9599914550781,
+            "Low": 269.6000061035156,
+            "Close": 272.4100036621094,
+            "Volume": 47431300,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 268.82000732421875,
+            "High": 270.489990234375,
+            "Low": 265.7300109863281,
+            "Close": 267.4599914550781,
+            "Volume": 45018300,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 269.989990234375,
+            "High": 270.7099914550781,
+            "Low": 265.32000732421875,
+            "Close": 267.44000244140625,
+            "Volume": 45677300,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 265.5299987792969,
+            "High": 272.2099914550781,
+            "Low": 265.5,
+            "Close": 268.55999755859375,
+            "Volume": 40424500,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 270.8299865722656,
+            "High": 275.42999267578125,
+            "Low": 265.9200134277344,
+            "Close": 266.25,
+            "Volume": 45823600,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 265.95001220703125,
+            "High": 273.3299865722656,
+            "Low": 265.6700134277344,
+            "Close": 271.489990234375,
+            "Volume": 59030800,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          },
+          {
+            "Open": 270.8999938964844,
+            "High": 277.0,
+            "Low": 270.8999938964844,
+            "Close": 275.9200134277344,
+            "Volume": 65504400,
+            "Dividends": 0.0,
+            "Stock Splits": 0.0
+          }
+        ]
+      },
+      "calculations": {
+        "module1_support_resistance_multi": {
+          "stock_price": 275.92,
+          "implied_volatility": 10.000000000000002,
+          "days_to_expiration": 22,
+          "time_factor": 0.2955,
+          "results": {
+            "68%": {
+              "z_score": 1.0,
+              "price_move": 8.15,
+              "support": 267.77,
+              "resistance": 284.07,
+              "move_percentage": 2.95
+            },
+            "80%": {
+              "z_score": 1.28,
+              "price_move": 10.44,
+              "support": 265.48,
+              "resistance": 286.36,
+              "move_percentage": 3.78
+            },
+            "90%": {
+              "z_score": 1.645,
+              "price_move": 13.41,
+              "support": 262.51,
+              "resistance": 289.33,
+              "move_percentage": 4.86
+            },
+            "95%": {
+              "z_score": 1.96,
+              "price_move": 15.98,
+              "support": 259.94,
+              "resistance": 291.9,
+              "move_percentage": 5.79
+            },
+            "99%": {
+              "z_score": 2.58,
+              "price_move": 21.03,
+              "support": 254.89,
+              "resistance": 296.95,
+              "move_percentage": 7.62
+            }
+          },
+          "calculation_date": "2025-11-25"
+        },
+        "module1_support_resistance": {
+          "stock_price": 275.92,
+          "implied_volatility": 10.0,
+          "days_to_expiration": 22,
+          "z_score": 1.645,
+          "confidence_level": "90% (1.645 σ)",
+          "price_move": 13.41,
+          "support_level": 262.51,
+          "resistance_level": 289.33,
+          "volatility_percentage": 4.86,
+          "calculation_date": "2025-11-25"
+        },
+        "module2_fair_value": {
+          "stock_price": 275.92,
+          "risk_free_rate": 4.06,
+          "days_to_expiration": 22,
+          "expected_dividend": 1.03,
+          "time_factor": 0.0603,
+          "fair_value": 275.57,
+          "forward_price": 275.57,
+          "difference": -0.35,
+          "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+          "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+          "calculation_date": "2025-11-25"
+        },
+        "strike_selection": {
+          "strike_price": 275.0,
+          "current_price": 275.92,
+          "difference": 0.9200000000000159,
+          "moneyness": "ATM（平價）",
+          "note": "選擇最接近當前股價的行使價"
+        },
+        "module4_pe_valuation": {
+          "eps": 7.45,
+          "pe_multiple": 30.38,
+          "estimated_price": 226.33,
+          "current_price": 275.92,
+          "difference": -49.59,
+          "difference_percentage": -17.97,
+          "valuation": "高估 (<-10%)",
+          "calculation_date": "2025-11-25",
+          "peg_ratio": 3.72,
+          "peg_valuation": "高估（PEG > 2）"
+        },
+        "module5_rate_pe_relation": {
+          "long_term_rate": 4.06,
+          "reasonable_pe": 24.63,
+          "current_pe": 30.38,
+          "pe_difference": 5.75,
+          "valuation": "高於利率基準 (>2倍)",
+          "rate_change_impact": "利率正常，PE處於合理水平",
+          "calculation_date": "2025-11-25",
+          "行業": "Unknown",
+          "行業比較": "無行業數據",
+          "peg_ratio": 3.72,
+          "PEG評估": "! PEG=3.7>2.0，估值偏高",
+          "評估框架": "利率基準 PE=24.6 | PEG=3.7",
+          "說明": "基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）"
+        },
+        "module6_hedge_quantity": {
+          "stock_quantity": 1000,
+          "stock_price": 275.92,
+          "portfolio_value": 275920.0,
+          "option_multiplier": 100,
+          "hedge_contracts": 10,
+          "coverage_percentage": 1.0,
+          "calculation_date": "2025-11-25"
+        },
+        "module7_long_call": [
+          {
+            "strike_price": 275.0,
+            "option_premium": 8.18,
+            "stock_price_at_expiry": 248.33,
+            "intrinsic_value": 0,
+            "profit_loss": -8.18,
+            "breakeven_price": 283.18,
+            "max_profit": "無限",
+            "max_loss": 8.18,
+            "return_percentage": -100.0,
+            "calculation_date": "2025-11-25"
+          },
+          {
+            "strike_price": 275.0,
+            "option_premium": 8.18,
+            "stock_price_at_expiry": 275.92,
+            "intrinsic_value": 0.92,
+            "profit_loss": -7.26,
+            "breakeven_price": 283.18,
+            "max_profit": "無限",
+            "max_loss": 8.18,
+            "return_percentage": -88.75,
+            "calculation_date": "2025-11-25"
+          },
+          {
+            "strike_price": 275.0,
+            "option_premium": 8.18,
+            "stock_price_at_expiry": 303.51,
+            "intrinsic_value": 28.51,
+            "profit_loss": 20.33,
+            "breakeven_price": 283.18,
+            "max_profit": "無限",
+            "max_loss": 8.18,
+            "return_percentage": 248.53,
+            "calculation_date": "2025-11-25"
+          }
+        ],
+        "module8_long_put": [
+          {
+            "strike_price": 275.0,
+            "option_premium": 6.6,
+            "stock_price_at_expiry": 248.33,
+            "intrinsic_value": 26.67,
+            "profit_loss": 20.07,
+            "breakeven_price": 268.4,
+            "max_profit": 268.4,
+            "max_loss": 6.6,
+            "return_percentage": 304.09,
+            "calculation_date": "2025-11-25"
+          },
+          {
+            "strike_price": 275.0,
+            "option_premium": 6.6,
+            "stock_price_at_expiry": 275.92,
+            "intrinsic_value": 0,
+            "profit_loss": -6.6,
+            "breakeven_price": 268.4,
+            "max_profit": 268.4,
+            "max_loss": 6.6,
+            "return_percentage": -100.0,
+            "calculation_date": "2025-11-25"
+          },
+          {
+            "strike_price": 275.0,
+            "option_premium": 6.6,
+            "stock_price_at_expiry": 303.51,
+            "intrinsic_value": 0,
+            "profit_loss": -6.6,
+            "breakeven_price": 268.4,
+            "max_profit": 268.4,
+            "max_loss": 6.6,
+            "return_percentage": -100.0,
+            "calculation_date": "2025-11-25"
+          }
+        ],
+        "module9_short_call": [
+          {
+            "strike_price": 275.0,
+            "option_premium": 8.18,
+            "stock_price_at_expiry": 248.33,
+            "intrinsic_value": 0,
+            "profit_loss": 8.18,
+            "breakeven_price": 283.18,
+            "max_profit": 8.18,
+            "max_loss": "無限",
+            "return_percentage": 100.0,
+            "calculation_date": "2025-11-25"
+          },
+          {
+            "strike_price": 275.0,
+            "option_premium": 8.18,
+            "stock_price_at_expiry": 275.92,
+            "intrinsic_value": 0.92,
+            "profit_loss": 7.26,
+            "breakeven_price": 283.18,
+            "max_profit": 8.18,
+            "max_loss": "無限",
+            "return_percentage": 88.75,
+            "calculation_date": "2025-11-25"
+          },
+          {
+            "strike_price": 275.0,
+            "option_premium": 8.18,
+            "stock_price_at_expiry": 303.51,
+            "intrinsic_value": 28.51,
+            "profit_loss": -20.33,
+            "breakeven_price": 283.18,
+            "max_profit": 8.18,
+            "max_loss": "無限",
+            "return_percentage": -248.53,
+            "calculation_date": "2025-11-25"
+          }
+        ],
+        "module10_short_put": [
+          {
+            "strike_price": 275.0,
+            "option_premium": 6.6,
+            "stock_price_at_expiry": 248.33,
+            "intrinsic_value": 26.67,
+            "profit_loss": -20.07,
+            "breakeven_price": 268.4,
+            "max_profit": 6.6,
+            "max_loss": 268.4,
+            "return_percentage": -304.09,
+            "calculation_date": "2025-11-25"
+          },
+          {
+            "strike_price": 275.0,
+            "option_premium": 6.6,
+            "stock_price_at_expiry": 275.92,
+            "intrinsic_value": 0,
+            "profit_loss": 6.6,
+            "breakeven_price": 268.4,
+            "max_profit": 6.6,
+            "max_loss": 268.4,
+            "return_percentage": 100.0,
+            "calculation_date": "2025-11-25"
+          },
+          {
+            "strike_price": 275.0,
+            "option_premium": 6.6,
+            "stock_price_at_expiry": 303.51,
+            "intrinsic_value": 0,
+            "profit_loss": 6.6,
+            "breakeven_price": 268.4,
+            "max_profit": 6.6,
+            "max_loss": 268.4,
+            "return_percentage": 100.0,
+            "calculation_date": "2025-11-25"
+          }
+        ],
+        "module11_synthetic_stock": {
+          "strike_price": 275.0,
+          "call_premium": 8.18,
+          "put_premium": 6.6,
+          "synthetic_price": 275.61,
+          "current_stock_price": 275.92,
+          "difference": 0.31,
+          "arbitrage_opportunity": true,
+          "strategy": "沽出實股，買入合成空",
+          "calculation_date": "2025-11-25"
+        },
+        "module12_annual_yield": {
+          "cost_basis": 275920.0,
+          "annual_dividend": 1030.0,
+          "annual_option_income": 9816.0,
+          "total_annual_income": 10846.0,
+          "annual_yield": 3.93,
+          "dividend_yield": 0.37,
+          "option_yield": 3.56,
+          "calculation_date": "2025-11-25"
+        },
+        "module13_position_analysis": {
+          "volume": 924,
+          "open_interest": 0,
+          "price_change": 0.0,
+          "volume_oi_ratio": 0,
+          "market_sentiment": "中性 (中等成交量)",
+          "position_strength": "弱 (低成交/未平倉比)",
+          "trend_analysis": "趨勢中等 - 需等待突破信號",
+          "calculation_date": "2025-11-25",
+          "insider_ownership": 0.1,
+          "insider_note": "內部人持股低（<5%）",
+          "institutional_ownership": 64.85,
+          "inst_note": "✓ 機構持股正常（40-70%）",
+          "short_float": 0.78,
+          "short_note": "✓ 做空比例低（<5%）",
+          "volume_vs_avg": 0.0,
+          "volume_note": "⚠️ 成交量萎縮（<0.5倍平均）"
+        },
+        "module14_monitoring_posts": {
+          "stock_price": 275.92,
+          "option_premium": 8.18,
+          "iv": 10.0,
+          "delta": 0.5,
+          "open_interest": 0,
+          "volume": 924,
+          "bid_ask_spread": 0.0,
+          "atr": 5.52,
+          "total_alerts": 2,
+          "risk_level": "中風險",
+          "calculation_date": "2025-11-25",
+          "post1_stock_price_status": "OK 正常",
+          "post2_option_premium_status": "OK 正常",
+          "post3_iv_status": "OK 正常",
+          "post4_delta_status": "! 警報",
+          "post5_open_interest_status": "! 嚴重警報",
+          "post6_volume_status": "OK 正常",
+          "post7_bid_ask_spread_status": "OK 正常",
+          "post8_atr_status": "OK 正常",
+          "post9_dividend_date_status": "OK 正常",
+          "post10_earnings_date_status": "OK 正常",
+          "post11_expiration_date_status": "✓ 最佳範圍",
+          "post12_vix_status": "OK 正常",
+          "post_details": {
+            "post1": {
+              "name": "正股價格監察",
+              "value": 275.92,
+              "threshold": "±5%",
+              "status": "OK 正常"
+            },
+            "post2": {
+              "name": "期權金監察",
+              "value": 8.18,
+              "threshold": "±20%",
+              "status": "OK 正常"
+            },
+            "post3": {
+              "name": "隱含波動率監察",
+              "value": 10.000000000000002,
+              "threshold": 30.610000610351562,
+              "status": "OK 正常",
+              "note": "動態閾值 (VIX 20.6% + 10%)"
+            },
+            "post4": {
+              "name": "Delta監察",
+              "value": 0.5,
+              "threshold": "0.1-0.15",
+              "otm_threshold": 0.2,
+              "status": "! 警報",
+              "note": "Delta < 0.20 為深度價外，不建議交易（三不買原則）"
+            },
+            "post5": {
+              "name": "未平倉合約監察",
+              "value": 0,
+              "threshold_recommended": 500,
+              "threshold_minimum": 100,
+              "status": "! 嚴重警報",
+              "note": "美股標準：推薦≥500，最低≥100（三不買原則）"
+            },
+            "post6": {
+              "name": "成交量監察",
+              "value": 924,
+              "threshold_recommended": 100,
+              "threshold_minimum": 10,
+              "status": "OK 正常",
+              "note": "美股標準：推薦≥100，最低≥10（三不買原則）"
+            },
+            "post7": {
+              "name": "買賣盤差價監察",
+              "value": 0.0,
+              "spread_percentage": 0.0,
+              "threshold_recommended": "5.0%",
+              "threshold_maximum": "10.0%",
+              "status": "OK 正常",
+              "note": "美股標準：推薦<5%，最高<10%（三不買原則）"
+            },
+            "post8": {
+              "name": "ATR波幅監察",
+              "value": 5.518400000000001,
+              "threshold": 13.796000000000001,
+              "status": "OK 正常"
+            },
+            "post9": {
+              "name": "派息日監察",
+              "value": "2025-11-10",
+              "threshold": "7天內",
+              "status": "OK 正常",
+              "days_remaining": -16
+            },
+            "post10": {
+              "name": "業績公佈監察",
+              "value": "2026-01-28",
+              "threshold": "7天內",
+              "status": "OK 正常",
+              "days_remaining": 63
+            },
+            "post11": {
+              "name": "到期日監察",
+              "value": "2025-12-26",
+              "days_remaining": 30,
+              "category": "最佳範圍（30-90天）",
+              "status": "✓ 最佳範圍",
+              "theta_warning": "金曹老師推薦的最佳交易窗口",
+              "optimal_range": "30-90天（金曹老師推薦）",
+              "note": "< 7天：極快衰減 | 7-30天：短線 | 30-90天：最佳 | > 90天：時間價值高"
+            },
+            "post12": {
+              "name": "市場情緒監察(VIX)",
+              "value": 20.610000610351562,
+              "threshold": 25.0,
+              "status": "OK 正常"
+            }
+          }
+        },
+        "module15_black_scholes": {
+          "call": {
+            "stock_price": 275.92,
+            "strike_price": 275.0,
+            "risk_free_rate": 0.0406,
+            "time_to_expiration": 0.0873,
+            "volatility": 0.1,
+            "option_type": "call",
+            "d1": 0.24777,
+            "d2": 0.218223,
+            "option_price": 4.2752,
+            "calculation_date": "2025-11-25",
+            "model": "Black-Scholes"
+          },
+          "put": {
+            "stock_price": 275.92,
+            "strike_price": 275.0,
+            "risk_free_rate": 0.0406,
+            "time_to_expiration": 0.0873,
+            "volatility": 0.1,
+            "option_type": "put",
+            "d1": 0.24777,
+            "d2": 0.218223,
+            "option_price": 2.3822,
+            "calculation_date": "2025-11-25",
+            "model": "Black-Scholes"
+          },
+          "parameters": {
+            "stock_price": 275.92,
+            "strike_price": 275.0,
+            "risk_free_rate": 0.0406,
+            "time_to_expiration": 0.0873015873015873,
+            "volatility": 0.10000000000000002
+          },
+          "data_source": "Self-Calculated"
+        },
+        "module16_greeks": {
+          "call": {
+            "delta": 0.5976342424600382,
+            "gamma": 0.04891479615021074,
+            "theta": -25.146362796206866,
+            "vega": 30.608003401604023,
+            "rho": 13.212417963893133,
+            "source": "Self-Calculated (BS Model)"
+          },
+          "put": {
+            "delta": -0.40236575753996184,
+            "gamma": 0.04891479615021074,
+            "theta": -14.018558153547033,
+            "vega": 30.608003401604023,
+            "rho": -9.31502243558017,
+            "source": "Self-Calculated (BS Model)"
+          },
+          "data_source": "API"
+        },
+        "module17_implied_volatility": {
+          "call": {
+            "market_price": 8.18,
+            "implied_volatility": 0.221989,
+            "implied_volatility_percent": 22.2,
+            "iterations": 3,
+            "converged": true,
+            "bs_price": 8.18,
+            "price_difference": 0.0,
+            "initial_guess": 0.2515,
+            "calculation_date": "2025-11-25"
+          },
+          "put": {
+            "market_price": 6.6,
+            "implied_volatility": 0.231703,
+            "implied_volatility_percent": 23.17,
+            "iterations": 3,
+            "converged": true,
+            "bs_price": 6.6,
+            "price_difference": 0.0,
+            "initial_guess": 0.2029,
+            "calculation_date": "2025-11-25"
+          }
+        },
+        "module18_historical_volatility": {
+          "hv_results": {
+            "10": {
+              "historical_volatility": 0.187762,
+              "historical_volatility_percent": 18.78,
+              "window_days": 10,
+              "data_points": 9,
+              "start_date": "2025-11-11",
+              "end_date": "2025-11-24",
+              "mean_return": 0.00027014,
+              "std_return": 0.01182788,
+              "calculation_date": "2025-11-25"
+            },
+            "20": {
+              "historical_volatility": 0.153548,
+              "historical_volatility_percent": 15.35,
+              "window_days": 20,
+              "data_points": 19,
+              "start_date": "2025-10-28",
+              "end_date": "2025-11-24",
+              "mean_return": 0.00138782,
+              "std_return": 0.00967259,
+              "calculation_date": "2025-11-25"
+            },
+            "30": {
+              "historical_volatility": 0.195426,
+              "historical_volatility_percent": 19.54,
+              "window_days": 30,
+              "data_points": 29,
+              "start_date": "2025-10-14",
+              "end_date": "2025-11-24",
+              "mean_return": 0.00374411,
+              "std_return": 0.01231066,
+              "calculation_date": "2025-11-25"
+            }
+          },
+          "iv_hv_comparison": {
+            "implied_volatility": 0.1,
+            "implied_volatility_percent": 10.0,
+            "historical_volatility": 0.195426,
+            "historical_volatility_percent": 19.54,
+            "iv_hv_ratio": 0.5117,
+            "assessment": "IV 低估",
+            "recommendation": "買入期權策略（如 Long Straddle, Debit Spread）",
+            "calculation_date": "2025-11-25"
+          }
+        },
+        "module19_put_call_parity": {
+          "market_prices": {
+            "call_price": 8.18,
+            "put_price": 6.6,
+            "stock_price": 275.92,
+            "strike_price": 275.0,
+            "risk_free_rate": 0.0406,
+            "time_to_expiration": 0.0873,
+            "theoretical_difference": 1.893,
+            "actual_difference": 1.58,
+            "deviation": -0.313,
+            "deviation_percentage": -16.5345,
+            "arbitrage_opportunity": false,
+            "theoretical_profit": 0.0,
+            "strategy": "無套利機會 - Put-Call Parity 成立",
+            "calculation_date": "2025-11-25"
+          },
+          "theoretical_prices": {
+            "call_price": 4.2752,
+            "put_price": 2.3822,
+            "stock_price": 275.92,
+            "strike_price": 275.0,
+            "risk_free_rate": 0.0406,
+            "time_to_expiration": 0.0873,
+            "theoretical_difference": 1.893,
+            "actual_difference": 1.893,
+            "deviation": -0.0,
+            "deviation_percentage": -0.0,
+            "arbitrage_opportunity": false,
+            "theoretical_profit": 0.0,
+            "strategy": "無套利機會 - Put-Call Parity 成立",
+            "calculation_date": "2025-11-25"
+          }
+        },
+        "module21_momentum_filter": {
+          "ticker": "AAPL",
+          "momentum_score": 0.579,
+          "price_momentum": 0.6596,
+          "volume_momentum": 0.4973,
+          "relative_strength": 0.5,
+          "recommendation": "中等動量 - 謹慎做空",
+          "confidence": "Medium",
+          "calculation_date": "2025-11-25",
+          "details": {
+            "price_change_1m": 2.74,
+            "price_change_3m": 19.83,
+            "volume_trend": -0.27,
+            "rs_vs_spy": null
+          }
+        },
+        "module3_arbitrage_spread": {
+          "market_option_price": 8.18,
+          "fair_value": 4.28,
+          "arbitrage_spread": 3.9,
+          "spread_percentage": 91.3361,
+          "recommendation": "⚠️ 謹慎Short - 高估91.3%，但動量中等（0.58），建議輕倉或觀望",
+          "calculation_date": "2025-11-25",
+          "note": "使用 Black-Scholes 期權理論價（非股票遠期價）+ 動量過濾器",
+          "theoretical_price_source": "Module 15 (Black-Scholes)",
+          "momentum_source": "Module 21 (Momentum Filter)",
+          "theoretical_price": 4.28,
+          "market_price": 8.18,
+          "momentum_score": 0.579
+        },
+        "module20_fundamental_health": {
+          "ticker": "AAPL",
+          "health_score": 75,
+          "max_score": 100,
+          "grade": "B - 良好",
+          "score_percentage": 75.0,
+          "warnings": [
+            "估值過高（PEG 3.72 > 3）"
+          ],
+          "strengths": [
+            "ROE 優秀（171.4% > 20%）",
+            "利潤率優秀（26.9% > 20%）",
+            "機構高度認可（64.8% > 60%）"
+          ],
+          "calculation_date": "2025-11-25",
+          "details": {
+            "peg_ratio": 3.72,
+            "roe": 171.42,
+            "profit_margin": 26.92,
+            "debt_eq": 1.52,
+            "institutional_ownership": 64.85
+          },
+          "data_source": "Finviz",
+          "available_metrics": 5,
+          "required_metrics": 3,
+          "missing_metrics": []
+        },
+        "strategy_recommendations": [
+          {
+            "strategy_name": "Calendar Spread (日曆價差)",
+            "direction": "Neutral",
+            "confidence": "Medium",
+            "reasoning": [
+              "股價處於區間震盪",
+              "未突破關鍵位",
+              "IV 低，預期波動率回歸"
+            ],
+            "key_levels": {
+              "pivot": 275.92
+            },
+            "suggested_strike": 275.0,
+            "suggested_expiry": null
+          }
+        ]
+      },
+      "structured_output": {
+        "module1_support_resistance_multi": {
+          "type": "support_resistance",
+          "stock_price": 275.92,
+          "implied_volatility": 10.000000000000002,
+          "days_to_expiration": 22,
+          "confidence_levels": [
+            {
+              "level": "68%",
+              "z_score": 1.0,
+              "support": 267.77,
+              "resistance": 284.07,
+              "move_percentage": 2.95
+            },
+            {
+              "level": "80%",
+              "z_score": 1.28,
+              "support": 265.48,
+              "resistance": 286.36,
+              "move_percentage": 3.78
+            },
+            {
+              "level": "90%",
+              "z_score": 1.645,
+              "support": 262.51,
+              "resistance": 289.33,
+              "move_percentage": 4.86
+            },
+            {
+              "level": "95%",
+              "z_score": 1.96,
+              "support": 259.94,
+              "resistance": 291.9,
+              "move_percentage": 5.79
+            },
+            {
+              "level": "99%",
+              "z_score": 2.58,
+              "support": 254.89,
+              "resistance": 296.95,
+              "move_percentage": 7.62
+            }
+          ]
+        },
+        "module1_support_resistance": {
+          "stock_price": 275.92,
+          "implied_volatility": 10.0,
+          "days_to_expiration": 22,
+          "z_score": 1.645,
+          "confidence_level": "90% (1.645 σ)",
+          "price_move": 13.41,
+          "support_level": 262.51,
+          "resistance_level": 289.33,
+          "volatility_percentage": 4.86,
+          "calculation_date": "2025-11-25"
+        },
+        "module2_fair_value": {
+          "stock_price": 275.92,
+          "risk_free_rate": 4.06,
+          "days_to_expiration": 22,
+          "expected_dividend": 1.03,
+          "time_factor": 0.0603,
+          "fair_value": 275.57,
+          "forward_price": 275.57,
+          "difference": -0.35,
+          "calculation_method": "Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)",
+          "note": "此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)",
+          "calculation_date": "2025-11-25"
+        },
+        "strike_selection": {
+          "strike_price": 275.0,
+          "current_price": 275.92,
+          "difference": 0.9200000000000159,
+          "moneyness": "ATM（平價）",
+          "note": "選擇最接近當前股價的行使價"
+        },
+        "module4_pe_valuation": {
+          "eps": 7.45,
+          "pe_multiple": 30.38,
+          "estimated_price": 226.33,
+          "current_price": 275.92,
+          "difference": -49.59,
+          "difference_percentage": -17.97,
+          "valuation": "高估 (<-10%)",
+          "calculation_date": "2025-11-25",
+          "peg_ratio": 3.72,
+          "peg_valuation": "高估（PEG > 2）"
+        },
+        "module5_rate_pe_relation": {
+          "long_term_rate": 4.06,
+          "reasonable_pe": 24.63,
+          "current_pe": 30.38,
+          "pe_difference": 5.75,
+          "valuation": "高於利率基準 (>2倍)",
+          "rate_change_impact": "利率正常，PE處於合理水平",
+          "calculation_date": "2025-11-25",
+          "行業": "Unknown",
+          "行業比較": "無行業數據",
+          "peg_ratio": 3.72,
+          "PEG評估": "! PEG=3.7>2.0，估值偏高",
+          "評估框架": "利率基準 PE=24.6 | PEG=3.7",
+          "說明": "基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）"
+        },
+        "module6_hedge_quantity": {
+          "stock_quantity": 1000,
+          "stock_price": 275.92,
+          "portfolio_value": 275920.0,
+          "option_multiplier": 100,
+          "hedge_contracts": 10,
+          "coverage_percentage": 1.0,
+          "calculation_date": "2025-11-25"
+        },
+        "module7_long_call": {
+          "type": "strategy",
+          "scenarios": [
+            {
+              "stock_price": 248.33,
+              "profit_loss": -8.18,
+              "return_percentage": -100.0
+            },
+            {
+              "stock_price": 275.92,
+              "profit_loss": -7.26,
+              "return_percentage": -88.75
+            },
+            {
+              "stock_price": 303.51,
+              "profit_loss": 20.33,
+              "return_percentage": 248.53
+            }
+          ]
+        },
+        "module8_long_put": {
+          "type": "strategy",
+          "scenarios": [
+            {
+              "stock_price": 248.33,
+              "profit_loss": 20.07,
+              "return_percentage": 304.09
+            },
+            {
+              "stock_price": 275.92,
+              "profit_loss": -6.6,
+              "return_percentage": -100.0
+            },
+            {
+              "stock_price": 303.51,
+              "profit_loss": -6.6,
+              "return_percentage": -100.0
+            }
+          ]
+        },
+        "module9_short_call": {
+          "type": "strategy",
+          "scenarios": [
+            {
+              "stock_price": 248.33,
+              "profit_loss": 8.18,
+              "return_percentage": 100.0
+            },
+            {
+              "stock_price": 275.92,
+              "profit_loss": 7.26,
+              "return_percentage": 88.75
+            },
+            {
+              "stock_price": 303.51,
+              "profit_loss": -20.33,
+              "return_percentage": -248.53
+            }
+          ]
+        },
+        "module10_short_put": {
+          "type": "strategy",
+          "scenarios": [
+            {
+              "stock_price": 248.33,
+              "profit_loss": -20.07,
+              "return_percentage": -304.09
+            },
+            {
+              "stock_price": 275.92,
+              "profit_loss": 6.6,
+              "return_percentage": 100.0
+            },
+            {
+              "stock_price": 303.51,
+              "profit_loss": 6.6,
+              "return_percentage": 100.0
+            }
+          ]
+        },
+        "module11_synthetic_stock": {
+          "strike_price": 275.0,
+          "call_premium": 8.18,
+          "put_premium": 6.6,
+          "synthetic_price": 275.61,
+          "current_stock_price": 275.92,
+          "difference": 0.31,
+          "arbitrage_opportunity": true,
+          "strategy": "沽出實股，買入合成空",
+          "calculation_date": "2025-11-25"
+        },
+        "module12_annual_yield": {
+          "cost_basis": 275920.0,
+          "annual_dividend": 1030.0,
+          "annual_option_income": 9816.0,
+          "total_annual_income": 10846.0,
+          "annual_yield": 3.93,
+          "dividend_yield": 0.37,
+          "option_yield": 3.56,
+          "calculation_date": "2025-11-25"
+        },
+        "module13_position_analysis": {
+          "volume": 924,
+          "open_interest": 0,
+          "price_change": 0.0,
+          "volume_oi_ratio": 0,
+          "market_sentiment": "中性 (中等成交量)",
+          "position_strength": "弱 (低成交/未平倉比)",
+          "trend_analysis": "趨勢中等 - 需等待突破信號",
+          "calculation_date": "2025-11-25",
+          "insider_ownership": 0.1,
+          "insider_note": "內部人持股低（<5%）",
+          "institutional_ownership": 64.85,
+          "inst_note": "✓ 機構持股正常（40-70%）",
+          "short_float": 0.78,
+          "short_note": "✓ 做空比例低（<5%）",
+          "volume_vs_avg": 0.0,
+          "volume_note": "⚠️ 成交量萎縮（<0.5倍平均）"
+        },
+        "module14_monitoring_posts": {
+          "stock_price": 275.92,
+          "option_premium": 8.18,
+          "iv": 10.0,
+          "delta": 0.5,
+          "open_interest": 0,
+          "volume": 924,
+          "bid_ask_spread": 0.0,
+          "atr": 5.52,
+          "total_alerts": 2,
+          "risk_level": "中風險",
+          "calculation_date": "2025-11-25",
+          "post1_stock_price_status": "OK 正常",
+          "post2_option_premium_status": "OK 正常",
+          "post3_iv_status": "OK 正常",
+          "post4_delta_status": "! 警報",
+          "post5_open_interest_status": "! 嚴重警報",
+          "post6_volume_status": "OK 正常",
+          "post7_bid_ask_spread_status": "OK 正常",
+          "post8_atr_status": "OK 正常",
+          "post9_dividend_date_status": "OK 正常",
+          "post10_earnings_date_status": "OK 正常",
+          "post11_expiration_date_status": "✓ 最佳範圍",
+          "post12_vix_status": "OK 正常",
+          "post_details": {
+            "post1": {
+              "name": "正股價格監察",
+              "value": 275.92,
+              "threshold": "±5%",
+              "status": "OK 正常"
+            },
+            "post2": {
+              "name": "期權金監察",
+              "value": 8.18,
+              "threshold": "±20%",
+              "status": "OK 正常"
+            },
+            "post3": {
+              "name": "隱含波動率監察",
+              "value": 10.000000000000002,
+              "threshold": 30.610000610351562,
+              "status": "OK 正常",
+              "note": "動態閾值 (VIX 20.6% + 10%)"
+            },
+            "post4": {
+              "name": "Delta監察",
+              "value": 0.5,
+              "threshold": "0.1-0.15",
+              "otm_threshold": 0.2,
+              "status": "! 警報",
+              "note": "Delta < 0.20 為深度價外，不建議交易（三不買原則）"
+            },
+            "post5": {
+              "name": "未平倉合約監察",
+              "value": 0,
+              "threshold_recommended": 500,
+              "threshold_minimum": 100,
+              "status": "! 嚴重警報",
+              "note": "美股標準：推薦≥500，最低≥100（三不買原則）"
+            },
+            "post6": {
+              "name": "成交量監察",
+              "value": 924,
+              "threshold_recommended": 100,
+              "threshold_minimum": 10,
+              "status": "OK 正常",
+              "note": "美股標準：推薦≥100，最低≥10（三不買原則）"
+            },
+            "post7": {
+              "name": "買賣盤差價監察",
+              "value": 0.0,
+              "spread_percentage": 0.0,
+              "threshold_recommended": "5.0%",
+              "threshold_maximum": "10.0%",
+              "status": "OK 正常",
+              "note": "美股標準：推薦<5%，最高<10%（三不買原則）"
+            },
+            "post8": {
+              "name": "ATR波幅監察",
+              "value": 5.518400000000001,
+              "threshold": 13.796000000000001,
+              "status": "OK 正常"
+            },
+            "post9": {
+              "name": "派息日監察",
+              "value": "2025-11-10",
+              "threshold": "7天內",
+              "status": "OK 正常",
+              "days_remaining": -16
+            },
+            "post10": {
+              "name": "業績公佈監察",
+              "value": "2026-01-28",
+              "threshold": "7天內",
+              "status": "OK 正常",
+              "days_remaining": 63
+            },
+            "post11": {
+              "name": "到期日監察",
+              "value": "2025-12-26",
+              "days_remaining": 30,
+              "category": "最佳範圍（30-90天）",
+              "status": "✓ 最佳範圍",
+              "theta_warning": "金曹老師推薦的最佳交易窗口",
+              "optimal_range": "30-90天（金曹老師推薦）",
+              "note": "< 7天：極快衰減 | 7-30天：短線 | 30-90天：最佳 | > 90天：時間價值高"
+            },
+            "post12": {
+              "name": "市場情緒監察(VIX)",
+              "value": 20.610000610351562,
+              "threshold": 25.0,
+              "status": "OK 正常"
+            }
+          }
+        },
+        "module15_black_scholes": {
+          "type": "black_scholes",
+          "call": {
+            "price": 4.2752,
+            "d1": 0.24777,
+            "d2": 0.218223
+          },
+          "put": {
+            "price": 2.3822,
+            "d1": 0.24777,
+            "d2": 0.218223
+          },
+          "parameters": {
+            "stock_price": 275.92,
+            "strike_price": 275.0,
+            "risk_free_rate": 0.0406,
+            "time_to_expiration": 0.0873015873015873,
+            "volatility": 0.10000000000000002
+          }
+        },
+        "module16_greeks": {
+          "type": "greeks",
+          "call": {
+            "delta": 0.5976342424600382,
+            "gamma": 0.04891479615021074,
+            "theta": -25.146362796206866,
+            "vega": 30.608003401604023,
+            "rho": 13.212417963893133
+          },
+          "put": {
+            "delta": -0.40236575753996184,
+            "gamma": 0.04891479615021074,
+            "theta": -14.018558153547033,
+            "vega": 30.608003401604023,
+            "rho": -9.31502243558017
+          }
+        },
+        "module17_implied_volatility": {
+          "type": "implied_volatility",
+          "call": {
+            "iv": 0.221989,
+            "converged": true,
+            "iterations": 3
+          },
+          "put": {
+            "iv": 0.231703,
+            "converged": true,
+            "iterations": 3
+          }
+        },
+        "module18_historical_volatility": {
+          "type": "historical_volatility",
+          "hv_windows": {
+            "10": null,
+            "20": null,
+            "30": null
+          },
+          "iv_hv_comparison": {
+            "implied_volatility": 0.1,
+            "implied_volatility_percent": 10.0,
+            "historical_volatility": 0.195426,
+            "historical_volatility_percent": 19.54,
+            "iv_hv_ratio": 0.5117,
+            "assessment": "IV 低估",
+            "recommendation": "買入期權策略（如 Long Straddle, Debit Spread）",
+            "calculation_date": "2025-11-25"
+          }
+        },
+        "module19_put_call_parity": {
+          "type": "put_call_parity",
+          "market": {
+            "deviation": -0.313,
+            "has_arbitrage": false,
+            "profit": 0.0
+          },
+          "theoretical": {
+            "deviation": -0.0,
+            "has_arbitrage": false
+          }
+        },
+        "module21_momentum_filter": {
+          "ticker": "AAPL",
+          "momentum_score": 0.579,
+          "price_momentum": 0.6596,
+          "volume_momentum": 0.4973,
+          "relative_strength": 0.5,
+          "recommendation": "中等動量 - 謹慎做空",
+          "confidence": "Medium",
+          "calculation_date": "2025-11-25",
+          "details": {
+            "price_change_1m": 2.74,
+            "price_change_3m": 19.83,
+            "volume_trend": -0.27,
+            "rs_vs_spy": null
+          }
+        },
+        "module3_arbitrage_spread": {
+          "market_option_price": 8.18,
+          "fair_value": 4.28,
+          "arbitrage_spread": 3.9,
+          "spread_percentage": 91.3361,
+          "recommendation": "⚠️ 謹慎Short - 高估91.3%，但動量中等（0.58），建議輕倉或觀望",
+          "calculation_date": "2025-11-25",
+          "note": "使用 Black-Scholes 期權理論價（非股票遠期價）+ 動量過濾器",
+          "theoretical_price_source": "Module 15 (Black-Scholes)",
+          "momentum_source": "Module 21 (Momentum Filter)",
+          "theoretical_price": 4.28,
+          "market_price": 8.18,
+          "momentum_score": 0.579
+        },
+        "module20_fundamental_health": {
+          "ticker": "AAPL",
+          "health_score": 75,
+          "max_score": 100,
+          "grade": "B - 良好",
+          "score_percentage": 75.0,
+          "warnings": [
+            "估值過高（PEG 3.72 > 3）"
+          ],
+          "strengths": [
+            "ROE 優秀（171.4% > 20%）",
+            "利潤率優秀（26.9% > 20%）",
+            "機構高度認可（64.8% > 60%）"
+          ],
+          "calculation_date": "2025-11-25",
+          "details": {
+            "peg_ratio": 3.72,
+            "roe": 171.42,
+            "profit_margin": 26.92,
+            "debt_eq": 1.52,
+            "institutional_ownership": 64.85
+          },
+          "data_source": "Finviz",
+          "available_metrics": 5,
+          "required_metrics": 3,
+          "missing_metrics": []
+        },
+        "strategy_recommendations": [
+          {
+            "strategy_name": "Calendar Spread (日曆價差)",
+            "direction": "Neutral",
+            "confidence": "Medium",
+            "reasoning": [
+              "股價處於區間震盪",
+              "未突破關鍵位",
+              "IV 低，預期波動率回歸"
+            ],
+            "key_levels": {
+              "pivot": 275.92
+            },
+            "suggested_strike": 275.0,
+            "suggested_expiry": null
+          }
+        ]
+      },
+      "api_status": {
+        "api_failures": {
+          "Yahoo Finance": [
+            {
+              "timestamp": "2025-11-25T20:10:40.905313",
+              "error": "get_option_chain: 401 Client Error: Unauthorized for url: https://query1.finance.yahoo.com/v7/finance/options/AAPL?date=2025-12-26"
+            }
+          ],
+          "Finviz": [
+            {
+              "timestamp": "2025-11-25T20:10:51.033348",
+              "error": "Missing field: atr"
+            }
+          ]
+        },
+        "fallback_used": {
+          "stock_info": [
+            "Finviz"
+          ],
+          "option_chain": [
+            "yfinance"
+          ],
+          "earnings_calendar": [
+            "finnhub"
+          ],
+          "finviz_data": [
+            "Partial data (10/11 fields)"
+          ],
+          "option_greeks": [
+            "self_calculated"
+          ]
+        },
+        "ibkr_enabled": false,
+        "ibkr_connected": false,
+        "statistics": {
+          "total_fallback_calls": 5,
+          "total_api_failures": 2,
+          "self_calculated_count": 1,
+          "self_calculated_percentage": 20.0,
+          "self_calculated_types": [
+            "option_greeks"
+          ],
+          "api_failure_counts": {
+            "Yahoo Finance": 1,
+            "Finviz": 1
+          },
+          "fallback_by_type": {
+            "stock_info": {
+              "sources_used": [
+                "Finviz"
+              ],
+              "call_count": 1
+            },
+            "option_chain": {
+              "sources_used": [
+                "yfinance"
+              ],
+              "call_count": 1
+            },
+            "earnings_calendar": {
+              "sources_used": [
+                "finnhub"
+              ],
+              "call_count": 1
+            },
+            "finviz_data": {
+              "sources_used": [
+                "Partial data (10/11 fields)"
+              ],
+              "call_count": 1
+            },
+            "option_greeks": {
+              "sources_used": [
+                "self_calculated"
+              ],
+              "call_count": 1
+            }
+          }
+        },
+        "self_calculation_available": {
+          "bs_calculator": true,
+          "greeks_calculator": true,
+          "iv_calculator": true
+        }
+      }
+    }
+  ]
+}

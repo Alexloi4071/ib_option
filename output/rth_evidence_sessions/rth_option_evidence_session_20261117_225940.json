@@ -1,0 +1,138 @@
+{
+  "schema_version": "rth_option_evidence_session_v1",
+  "session_id": "20261117_225940",
+  "started_at": "2026-11-17T14:59:40+00:00",
+  "mode": "paper",
+  "tickers": [
+    "AAPL"
+  ],
+  "expirations": [
+    "2026-12-18"
+  ],
+  "dry_run": false,
+  "read_only": true,
+  "order_submission": "disabled",
+  "what_if_requested": false,
+  "automatic_label_apply": false,
+  "artifacts": {
+    "ranking": "output\\cross_ticker_rankings\\paper_20261117_225940_rth_evidence.json",
+    "collection": "output\\paper_rth\\collection_20261117_225940_rth_evidence.json",
+    "account": "embedded_in_ranking_single_client_session",
+    "quality": "embedded_in_ranking_single_client_session",
+    "label_preview": "output\\paper_rth\\label_preview_20261117_225940_rth_evidence.json",
+    "merged_collection": "output\\paper_rth\\collection_20261117_all_replay_merged.json",
+    "empirical_report": "output\\paper_rth\\empirical_20261117_all_replay.json",
+    "reconciliation": "output\\paper_rth\\reconciliation_20261117_225940_rth_evidence.json"
+  },
+  "events": [
+    {
+      "label": "cross_ticker_ranking",
+      "command": [
+        "D:\\anaconda3\\python.exe",
+        "scripts/run_cross_ticker_rank_scan.py",
+        "--tickers",
+        "AAPL",
+        "--limit",
+        "12",
+        "--output",
+        "output\\cross_ticker_rankings\\paper_20261117_225940_rth_evidence.json",
+        "--collection-batch-output",
+        "output\\paper_rth\\collection_20261117_225940_rth_evidence.json",
+        "--with-rth-quality",
+        "--with-account-evidence",
+        "--expiration",
+        "2026-12-18"
+      ],
+      "read_only": true,
+      "order_submitted": false,
+      "started_at": "2026-11-17T14:59:40+00:00",
+      "status": "failed",
+      "returncode": 2,
+      "stdout_tail": [
+        "snapshot_checkpoint=output\\cross_ticker_rankings\\paper_20261117_225940_rth_evidence.partial.json completed_keys=1 last_key=AAPL:2026-12-18",
+        "json=output\\cross_ticker_rankings\\paper_20261117_225940_rth_evidence.json",
+        "markdown=output\\cross_ticker_rankings\\paper_20261117_225940_rth_evidence.md",
+        "ranked=12 execution_blocked=True"
+      ],
+      "stderr_tail": [
+        "2026-11-17 23:03:15,988 - data_layer.data_fetcher - INFO -   Call期權: 102 個",
+        "2026-11-17 23:03:15,988 - data_layer.data_fetcher - INFO -   Put期權: 102 個",
+        "2026-11-17 23:03:16,148 - calculation_layer.module18_historical_volatility - INFO - Hist...ator initialized with 252 trading days",
+        "2026-11-17 23:03:16,148 - data_layer.data_fetcher - INFO - Using IBKR RTH daily bars as the primary volatility source",
+        "2026-11-17 23:03:16,149 - data_layer.ibkr_client - INFO - 開始獲取 AAPL 歷史數據 (IBKR)... (週期: 200d, 間隔: 1d)",
+        "2026-11-17 23:03:16,171 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=13824, symbol='WMT', right='0', primaryExchange='NASDAQ', currency='USD', localSymbol='WMT', tradingClass='NMS'), position=300.0, marketPrice=128.35580445, marketValue=38506.74, averageCost=45.97333335, unrealizedPNL=24714.74, realizedPNL=0.0, account='DU3359499')",
+        "2026-11-17 23:03:16,171 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=14019490, symbol='9984', right='0', primaryExchange='TSEJ', currency='JPY', localSymbol='9984.T', tradingClass='9984'), position=400.0, marketPrice=3397.0, marketValue=1358800.0, averageCost=2577.06, unrealizedPNL=327976.0, realizedPNL=0.0, account='DU3359499')",
+        "2026-11-17 23:03:16,171 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=208813720, symbol='GOOG', right='0', primaryExchange='NASDAQ', currency='USD', localSymbol='GOOG', tradingClass='NMS'), position=-1000.0, marketPrice=280.04000855, marketValue=-280040.01, averageCost=306.797123, unrealizedPNL=26757.11, realizedPNL=0.0, account='DU3359499')",
+        "2026-11-17 23:03:16,172 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=372834689, symbol='BX', right='0', primaryExchange='NYSE', currency='USD', localSymbol='BX', tradingClass='BX'), position=100.0, marketPrice=117.17650605, marketValue=11717.65, averageCost=68.45, unrealizedPNL=4872.65, realizedPNL=0.0, account='DU3359499')",
+        "2026-11-17 23:03:22,105 - ib_insync.wrapper - INFO - Warning 2106, reqId -1: HMDS data farm connection is OK:ushmds",
+        "2026-11-17 23:03:24,676 - data_layer.ibkr_client - INFO - [OK] Fetched 200 IBKR historical bars for AAPL (1 day)",
+        "2026-11-17 23:03:25,428 - data_layer.ibkr_client - INFO - Phase 8: 獲取 AAPL 日內 K 線 (bar=15 mins, duration=1 D)...",
+        "2026-11-17 23:03:25,429 - data_layer.ibkr_client - INFO - 開始獲取 AAPL 歷史數據 (IBKR)... (週期: 1d, 間隔: 15m)",
+        "2026-11-17 23:03:26,553 - data_layer.ibkr_client - INFO - [OK] Fetched 3 IBKR historical bars for AAPL (15 mins)",
+        "2026-11-17 23:03:26,553 - data_layer.ibkr_client - INFO - * Phase 8: 獲取 AAPL 日內 3 條 K 線",
+        "2026-11-17 23:03:32,278 - ib_insync.wrapper - INFO - Warning 2104, reqId -1: Market data farm connection is OK:cashfarm",
+        "2026-11-17 23:03:32,359 - ib_insync.ib - WARNING - Unknown contract: Forex('JPYHKD', exchange='IDEALPRO')",
+        "2026-11-17 23:03:33,484 - ib_insync.ib - INFO - Disconnecting from 127.0.0.1:4002, 37.6 kB sent in 431 messages, 755 kB received in 13243 messages, session time 229 s.",
+        "2026-11-17 23:03:33,485 - ib_insync.client - INFO - Disconnecting",
+        "2026-11-17 23:03:33,485 - data_layer.ibkr_client - INFO - * IBKR 已斷開連接"
+      ],
+      "finished_at": "2026-11-17T15:03:33+00:00"
+    },
+    {
+      "label": "rth_option_quality",
+      "status": "skipped_ranking_failed",
+      "read_only": true
+    },
+    {
+      "label": "account_margin_greeks_fx",
+      "status": "skipped_ranking_failed",
+      "read_only": true
+    },
+    {
+      "label": "quote_replay_preview",
+      "status": "skipped_ranking_failed",
+      "read_only": true,
+      "automatic_label_apply": false
+    },
+    {
+      "label": "refresh_read_only_collection_rollups",
+      "read_only": true,
+      "automatic_label_apply": false,
+      "merged_output": "output\\paper_rth\\collection_20261117_all_replay_merged.json",
+      "empirical_report_output": "output\\paper_rth\\empirical_20261117_all_replay.json",
+      "status": "completed",
+      "source_batch_count": 24,
+      "observation_count": 2864,
+      "duplicate_analysis_id_count": 0,
+      "labeled_count": 0,
+      "calibration_status": "not_calibrated"
+    },
+    {
+      "label": "document_reconciliation",
+      "command": [
+        "D:\\anaconda3\\python.exe",
+        "scripts/audit_option_decision_docs.py",
+        "--output",
+        "output\\paper_rth\\reconciliation_20261117_225940_rth_evidence.json",
+        "--source-collection",
+        "output\\paper_rth\\collection_20261117_225940_rth_evidence.json",
+        "--canonical-merged",
+        "output\\paper_rth\\collection_20261117_all_replay_merged.json",
+        "--empirical-report",
+        "output\\paper_rth\\empirical_20261117_all_replay.json"
+      ],
+      "read_only": true,
+      "order_submitted": false,
+      "started_at": "2026-11-17T15:03:36+00:00",
+      "status": "completed",
+      "returncode": 0,
+      "stdout_tail": [
+        "{\"output\": \"output\\\\paper_rth\\\\reconciliation_20261117_225940_rth_evidence.json\", \"status\": \"consistent\", \"observations\": 2864, \"labeled\": 0, \"mismatches\": []}"
+      ],
+      "stderr_tail": [],
+      "finished_at": "2026-11-17T15:03:37+00:00"
+    }
+  ],
+  "status": "partial_or_blocked",
+  "finished_at": "2026-11-17T15:03:37+00:00"
+}

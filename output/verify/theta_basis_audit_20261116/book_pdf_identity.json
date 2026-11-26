@@ -1,0 +1,242 @@
+[
+  {
+    "file": "book\\Advances_in_Financial_Machine_Learning_-_Marcos_Lopez_de_Prado.pdf",
+    "sha256": "5775b354acaf1f2a704adbe9ac52175cb9c95777cf991b732fda25af045ec8b3",
+    "pages": 481,
+    "metadata": {
+      "/Author": "Marcos Lopez de Prado",
+      "/CreationDate": "D:20240128174127+00'00'",
+      "/Creator": "calibre 7.4.0",
+      "/ModDate": "D:20240128174127+00'00'",
+      "/Producer": "calibre 7.4.0",
+      "/Title": "Advances in Financial Machine Learning"
+    },
+    "first_pages": [
+      {
+        "page": 1,
+        "text": ""
+      },
+      {
+        "page": 2,
+        "text": "Praise for Advances in Financial Machine Learning\nIn his new book Advances in Financial Machine Learning , noted financial scholarMarcos López de Prado strikes a well-aimed karate chop at the naive and oftenstatistically overfit techniques that are so prevalent in the financial world today. Hepoints out that not only are business-as-usual approaches largely impotent in today'shigh-tech finance, but in many cases they are actually prone to lose money. But Lópezde Prado does more than just expose the mathematical and statistical sins of thefinance world. Instead, he offers a technically sound roadmap for financeprofessionals to join the wave of machine learning. What is particularly refreshing isthe author's empirical approach—his focus is on real-world data analysis, not onpurely theoretical methods that may look pretty on paper but which, in many cases,are largely ineffective in practice. The book is geared to finance professionals who arealready familiar with statistical data analysis techniques, but it is well worth the effortfor those who want to do real state-of-the-art work in the field.”\nDr. David H. Bailey , former Complex Systems Lead,\nLawrence Berkeley National Laboratory. Co-discoverer of the\nBBP spigot algorithm\n“Finance has evolved from a compendium of heuristics based on historical financialstatements to a highly sophisticated scientific discipline relying on computer farms toanalyze massive data streams in real time. The recent highly impressive advances inmachine learning (ML) are fraught with both promise and peril when applied tomodern finance. While finance offers up the nonlinearities and large data sets uponwhich ML thrives, it also offers up noisy data and the human element which presentlylie beyond the scope of standard ML techniques. To err is human, but if you reallywant to f**k things up, use a computer. Against this background, Dr. López de Pradohas written the first comprehensive book describing the application of modern ML tofinancial modeling. The book blends the latest technological developments in MLwith critical life lessons learned from the author's decades of financial experience inleading academic and industrial institutions. I"
+      },
+      {
+        "page": 3,
+        "text": "you find a book that can cross that divide. This book is an essential read for bothpractitioners and technologists working on solutions for the investment community.”\nLandon Downs , President and Cofounder, 1QBit\n“Academics who want to understand modern investment management need to readthis book. In it, Marcos López de Prado explains how portfolio managers use machinelearning to derive, test, and employ trading strategies. He does this from a veryunusual combination of an academic perspective and extensive experience in industry,allowing him to both explain in detail what happens in industry and to explain how itworks. I suspect that some readers will find parts of the book that they do notunderstand or that they disagree with, but everyone interested in understanding theapplication of machine learning to finance will benefit from reading this book.”\nProf. David Easley , Cornell University. Chair of the\nNASDAQ-OMX Economic Advisory Board\n“For many decades, finance has relied on overly simplistic statistical techniques toidentify patterns in data. Machine learning promises to change that by allowingresearchers to use modern nonlinear and highly dimensional techniques, similar tothose used in scientific fields like DNA analysis and astrophysics. At the same time,applying those machine learning algorithms to model financial problems would bedangerous. Financial problems require very distinct machine learning solutions. Dr.López de Prado's book is the first one to characterize what makes standard machinelearning tools fail when applied to the field of finance, and the first one to providepractical solutions to unique challenges faced by asset managers. Everyone whowants to understand the future of finance should read this book.”\nProf. Frank Fabozzi, EDHEC Business School. Editor of\nThe Journal of Portfolio Management\n“This is a welcome departure from the knowledge hoarding that plagues quantitativefinance. López de Prado defines for all readers the next era of finance: industrial scalescientific research powered by machines.”\nJohn Fawcett , Founder and CEO, Quantopian\n“Marcos has assembled in one place an invaluable set of lessons and techniques forpractitioners se"
+      },
+      {
+        "page": 4,
+        "text": "Ross Garon , Head of Cubist Systematic Strategies. Managing\nDirector, Point72 Asset Management\n“The first wave of quantitative innovation in finance was led by Markowitzoptimization. Machine Learning is the second wave, and it will touch every aspect offinance. López de Prado's Advances in Financial Machine Learning is essential forreaders who want to be ahead of the technology rather than being replaced by it.”\nProf. Campbell Harvey , Duke University. Former President of\nthe American Finance Association\n“How does one make sense of todays’ financial markets in which complex algorithmsroute orders, financial data is voluminous, and trading speeds are measured innanoseconds? In this important book, Marcos López de Prado sets out a newparadigm for investment management built on machine learning. Far from being a“black box” technique, this book clearly explains the tools and process of financialmachine learning. For academics and practitioners alike, this book fills an importantgap in our understanding of investment management in the machine age.”\nProf. Maureen O'Hara , Cornell University. Former President of\nthe American Finance Association\n“Marcos López de Prado has produced an extremely timely and important book onmachine learning. The author's academic and professional first-rate credentials shinethrough the pages of this book—indeed, I could think of few, if any, authors bettersuited to explaining both the theoretical and the practical aspects of this new and (formost) unfamiliar subject. Both novices and experienced professionals will findinsightful ideas, and will understand how the subject can be applied in novel anduseful ways. The Python code will give the novice readers a running start andwill allow them to gain quickly a hands-on appreciation of the subject. Destined tobecome a classic in this rapidly burgeoning field.”\nProf. Riccardo Rebonato , EDHEC Business School. Former\nGlobal Head of Rates and FX Analytics at PIMCO\n“A tour de force on practical aspects of machine learning in finance, brimming withideas on how to employ cutting-edge techniques, such as fractional differentiation andquantum computers, to gain insight and competitive advantage. A usef"
+      }
+    ]
+  },
+  {
+    "file": "book\\Option Pricing - A Simplified Approach.pdf",
+    "sha256": "dd81435b055857c0cfdd73bc2fe8e6996b66bba47c30e3a443fc2b8e0a99fac5",
+    "pages": 34,
+    "metadata": {
+      "/Producer": "GNU Ghostscript 7.05",
+      "/Title": "Microsoft Word - Option Pricing - A Simplified Approach.doc",
+      "/Creator": "PScript5.dll Version 5.2.2",
+      "/CreationDate": "2/3/2005 13:8:31",
+      "/Author": "luca"
+    },
+    "first_pages": [
+      {
+        "page": 1,
+        "text": "Option Pricing:  A Simplified Approach†  \n \nJohn C. Cox \nMassachusetts Institute of Technology and Stanford University \n \nStephen A. Ross \nYale University \n \nMark Rubinstein \nUniversity of California, Berkeley \n \nMarch 1979 (revised  July 1979) \n(published under the same title in Journal of Financial Economics (September 1979)) \n \n[1978 winner of the Pomeranze Prize of the Chicago Board Options Exchange] \n \n [reprinted in Dynamic Hedging: A Guide to Portfolio Insurance, edited by Don Luskin (John Wiley and \nSons 1988)] \n \n[reprinted in The Handbook of Financial Engineering, edited by Cliff Smith and Charles Smithson \n(Harper and Row 1990)] \n \n [reprinted in Readings in Futures Markets published by the Chicago Board of Trade, Vol. VI (1991)] \n \n[reprinted in Vasicek and Beyond: Approaches to Building and Applying Interest Rate Models, edited by \nRisk Publications, Alan Brace (1996)] \n \n [reprinted in The Debt Market, edited by Stephen Ross and Franco Modigliani (Edward Lear Publishing \n2000)] \n \n [reprinted in The International Library of Critical Writings in Financial Economics: Options Markets \nedited by G.M. Constantinides and A..G. Malliaris (Edward Lear Publishing  2000)] \n \n \nAbstract \n \nThis paper presents a simple discrete-time model for valuing options.  The fundamental \neconomic principles of option pricing by arbitrage methods are particularly clear in this setting.  \nIts development requires only elementary mathematics, yet it contains as a special limiting case \nthe celebrated Black-Scholes model, which has previously been derived only by much more \ndifficult methods.  The basic model readily lends itself to generalization in many ways.  \nMoreover, by its very construction, it gives rise to a simple and efficient numerical procedure for \nvaluing options for which premature exercise may be optimal. \n \n____________________ \n \n†  Our best thanks go to William Sharpe, who first suggested to us the advantages of the discrete-time approach to \noption pricing developed here.  We are also grateful to our students over the past several years.  Their favorable \nreactions to this way of presenting things encouraged us to write this article.  We have received su"
+      },
+      {
+        "page": 2,
+        "text": " 2 \n1.  Introduction \n \nAn option is a security that gives its owner the right to trade in a fixed number of shares of a \nspecified common stock at a fixed price at any time on or before a given date.  The act of making \nthis transaction is referred to as exercising the option.  The fixed price is termed the strike price, \nand the given date, the expiration date.  A call option gives the right to buy the shares; a put \noption gives the right to sell the shares. \n \nOptions have been traded for centuries, but they remained relatively obscure financial \ninstruments until the introduction of a listed options exchange in 1973.  Since then, options \ntrading has enjoyed an expansion unprecedented in American securities markets. \n \nOption pricing theory has a long and illustrious history, but it also underwent a revolutionary \nchange in 1973.  At that time, Fischer Black and Myron Scholes presented the first completely \nsatisfactory equilibrium option pricing model.  In the same year, Robert Merton extended their \nmodel in several important ways.  These path-breaking articles have formed the basis for many \nsubsequent academic studies. \n \nAs these studies have shown, option pricing theory is relevant to almost every area of finance.  \nFor example, virtually all corporate securities can be interpreted as portfolios of puts and calls on \nthe assets of the firm.1  Indeed, the theory applies to a very general class of economic problems \n—  the valuation of contracts where the outcome to each party depends on a quantifiable \nuncertain future event. \n \nUnfortunately, the mathematical tools employed in the Black-Scholes and Merton articles are \nquite advanced and have tended to obscure the underlying economics.  However, thanks to a \nsuggestion by William Sharpe, it is possible to derive the same results using only elementary \nmathematics.2 \n \nIn this article we will present a simple discrete-time option pricing formula.  The fundamental \neconomic principles of option valuation by arbitrage methods are particularly clear in this \nsetting.  Sections 2 and 3 illustrate and develop this model for a call option on a stock that pays \nno dividends.  Section 4 shows exactly how the m"
+      },
+      {
+        "page": 3,
+        "text": " 3 \nOther more general option pricing problems often seem immune to reduction to a simple \nformula.  Instead, numerical procedures must be employed to value these more complex options.  \nMichael Brennan and Eduardo Schwartz (1977) have provided many interesting results along \nthese lines.  However, their techniques are rather complicated and are not directly related to the \neconomic structure of the problem.  Our formulation, by its very construction, leads to an \nalternative numerical procedure that is both simpler, and for many purposes, computationally \nmore efficient. \n \nSection 6 introduces these numerical procedures and extends the model to include puts and calls \non stocks that pay dividends.  Section 7 concludes the paper by showing how the model can be \ngeneralized in other important ways and discussing its essential role in valuation by arbitrage \nmethods. \n \n \n2.  The Basic Idea \n \nSuppose the current price of a stock is  S = $50, and at the end of a period of time, its price must \nbe either  S* = $25  or  S* = $100.  A call on the stock is available with a strike price of  K = $50, \nexpiring at the end of the period.3  It is also possible to borrow and lend at a 25% rate of interest.  \nThe one piece of information left unfurnished is the current value of the call, C.  However, if \nriskless profitable arbitrage is not possible, we can deduce from the given information alone \nwhat the value of the call must be! \n \nConsider the following levered hedge: \n \n \n \n(1)  write 3 calls at  C  each, \n(2)  buy 2 shares at $50 each, and \n(3)  borrow $40 at 25%, to be paid back at  \n       the end of the period. \n \n \n \nTable 1 gives the return from this hedge for each possible level of the stock price at expiration.  \nRegardless of the outcome, the hedge exactly breaks even on the expiration date.  Therefore, to \nprevent profitable riskless arbitrage, its current cost must be zero; that is, \n \n3C –  100 + 40 = 0 \n \nThe current value of the call must then be  C = $20. \n \n                                                \n \n3 To keep matters simple, assume for now that the stock will pay no cash dividends during the life of the call.  We \nalso ignore transaction costs,"
+      },
+      {
+        "page": 4,
+        "text": " 4 \nTable 1 \nArbitrage Table Illustrating the Formation of a Riskless Hedge \n \n         expiration date   \n present date S* = $25 S* = $100 \nwrite 3 calls 3C —  – 150 \nbuy 2 shares – 100   50   200 \nborrow    40 – 50   – 50 \n    \ntotal  —  —  \n \nIf the call were not priced at $20, a sure profit would be possible.  In particular, if  C = $25, the \nabove hedge would yield a current cash inflow of $15 and would experience no further gain or \nloss in the future.  On the other hand, if  C = $15, then the same thing could be accomplished by \nbuying 3 calls, selling short 2 shares, and lending $40. \n \nTable 1 can be interpreted as demonstrating that an appropriately levered position in stock will \nreplicate the future returns of a call.  That is, if we buy shares and borrow against them in the \nright proportion, we can, in effect, duplicate a pure position in calls.  In view of this, it should \nseem less surprising that all we needed to determine the exact value of the call was its strike \nprice, underlying stock price, range of movement in the underlying stock price, and the rate of \ninterest.  What may seem more incredible is what we do not need to know:  among other things, \nwe do not need to know the probability that the stock price will rise or fall.  Bulls and bears must \nagree on the value of the call, relative to its underlying stock price! \n \nThis example is very simple, but it shows several essential features of option pricing.  And we \nwill soon see that it is not as unrealistic as it seems. \n \n \n3.  The Binomial Option Pricing Formula \n \nIn this section, we will develop the framework illustrated in the example into a complete \nvaluation method.  We begin by assuming that the stock price follows a multiplicative binomial \nprocess over discrete periods.  The rate of return on the stock over each period can have two \npossible values:  u –  1 with probability  q, or  d –  1 with probability 1 –  q.  Thus, if the current \nstock price is  S, the stock price at the end of the period will be either  uS  or  dS.  We can \nrepresent this movement with the following diagram: \n \n    uS with probability q \n \n   S \n \n    dS with probability 1 –  q \n \nWe also assume that t"
+      }
+    ]
+  },
+  {
+    "file": "book\\Option_Volatility_n_Pricing_-_Sheldon_Natenberg.pdf",
+    "sha256": "fd648d95ae8b0cb6c15874a2cfbc00a890a32032e3761a85fa4178db2d2b5579",
+    "pages": 288,
+    "metadata": {
+      "/CreationDate": "D:20100616162912+01'00'",
+      "/ModDate": "D:20100616162912+01'00'",
+      "/Producer": "iText 2.1.7 by 1T3XT",
+      "/Creator": "pdfsam-console (Ver. 2.3.0e)"
+    },
+    "first_pages": [
+      {
+        "page": 1,
+        "text": ""
+      },
+      {
+        "page": 2,
+        "text": "A Marketplace Book\nTHE OPTION TRADER’S \nGUIDE TO PROBABILITY,\nVOLATILITY, AND TIMING\nJay Kaeppel\nJohn Wiley & Sons, Inc.\n"
+      },
+      {
+        "page": 3,
+        "text": ""
+      },
+      {
+        "page": 4,
+        "text": "THE OPTION TRADER’S \nGUIDE TO PROBABILITY, \nVOLATILITY, AND TIMING"
+      }
+    ]
+  },
+  {
+    "file": "book\\Options_as_a_Strategic_Investment_-_Lawrence_G_McMillan.pdf",
+    "sha256": "5f632281a91c6aede98cef39f3c50b7d9ddf0f9502468f6c61ab4cd4a5eac3e1",
+    "pages": 1070,
+    "metadata": {
+      "/CreationDate": "D:20190401121648",
+      "/ModDate": "D:20190401121648",
+      "/Producer": "libtiff / tiff2pdf - 20150830"
+    },
+    "first_pages": [
+      {
+        "page": 1,
+        "text": ""
+      },
+      {
+        "page": 2,
+        "text": ""
+      },
+      {
+        "page": 3,
+        "text": ""
+      },
+      {
+        "page": 4,
+        "text": ""
+      }
+    ]
+  },
+  {
+    "file": "book\\Positional_Option_Trading_An_Advanced_Guide_-_Euan_Sinclair.pdf",
+    "sha256": "a24baf7c94993770fd4dcd453cd4317816bed6e387786d32a01ec6fef8d2ad03",
+    "pages": 287,
+    "metadata": {
+      "/Author": "Euan Sinclair",
+      "/CreationDate": "D:20240701134535+00'00'",
+      "/Creator": "calibre 7.4.0",
+      "/ModDate": "D:20240701134535+00'00'",
+      "/Producer": "calibre 7.4.0",
+      "/Title": "Positional Option Trading (Wiley Trading)"
+    },
+    "first_pages": [
+      {
+        "page": 1,
+        "text": ""
+      },
+      {
+        "page": 2,
+        "text": "Table of Contents\nCOVER\nINTRODUCTION\nTrading as a Process\nSummary\nCHAPTER 1: Options\nOption Pricing Models\nOption Trading Theory\nConclusion\nSummary\nCHAPTER 2: The Efficient Market Hypothesis and Its Limitations\nThe Efficient Market Hypothesis\nAside: Alpha Decay\nBehavioral Finance\nHigh-Level Approaches: Technical Analysis and Fundamental\nAnalysis\nConclusion\nSummary\nCHAPTER 3: Forecasting Volatility\nModel-Driven Forecasting and Situational Forecasting\nThe GARCH Family and Trading\nImplied Volatility as a Predictor\nEnsemble Predictions\nConclusion\nSummary\nCHAPTER 4: The Variance Premium\nAside: The Implied Variance Premium\nVariance Premium in Equity Indices"
+      },
+      {
+        "page": 3,
+        "text": "The Implied Skewness Premium\nThe Implied Correlation Premium\nCommodities\nBonds\nThe VIX\nCurrencies\nEquities\nReasons for the Variance Premium\nInsurance\nJump Risk\nTrading Restrictions\nMarket-Maker Inventory Risk\nPath Dependency of Returns\nThe Problem of the Peso Problem\nConclusion\nSummary\nCHAPTER 5: Finding Trades with Positive Expected Value\nAside: Crowding\nTrading Strategies\nOptions and Fundamental Factors\nPost-Earnings Announcement Drift (PEAD)\nConfidence Level Two\nThe Overnight Effect\nFOMC and Volatility\nThe Weekend Effect\nVolatility of Volatility Risk Premia\nConfidence Level One\nEarnings-Induced Reversals\nPre-Earnings Announcement Drift"
+      },
+      {
+        "page": 4,
+        "text": "Conclusion\nSummary\nCHAPTER 6: Volatility Positions\nAside: Adjustment and Position “Repair”\nStraddles and Strangles\nAside: Delta-Hedged Positions\nButterflies and Condors\nAside: Broken Wing Butterflies and Condors\nCalendar Spread\nIncluding Implied Volatility Skew\nStrike Choice\nChoosing a Hedging Strike\nExpiration Choice\nConclusion\nSummary\nCHAPTER 7: Directional Option Trading\nSubjective Option Pricing\nA Theory of Subjective Option Pricing\nDistribution of Option Returns: Summary Statistics\nStrike Choice\nFundamental Considerations\nConclusion\nSummary\nCHAPTER 8: Directional Option Strategy Selection\nLong Stock\nLong Call\nLong Call Spread\nShort Put\nCovered Calls"
+      }
+    ]
+  },
+  {
+    "file": "book\\Python_for_Finance_Mastering_Data-Driven_Finance_-_Yves_Hilpisch.pdf",
+    "sha256": "963267430bf4832bec57e2861d30babe635ea3e994e3f7c1fca73f8f05960112",
+    "pages": 605,
+    "metadata": {
+      "/CreationDate": "D:20141208173107-05'00'",
+      "/Creator": "AH CSS Formatter V6.1 MR2 for Linux64 : 6.1.6.12685 (2013/09/18 10:39JST)",
+      "/ModDate": "D:20150205185236+01'00'",
+      "/Producer": "Antenna House PDF Output Library 6.1.425 (Linux64)",
+      "/Title": "",
+      "/Trapped": "/False"
+    },
+    "first_pages": [
+      {
+        "page": 1,
+        "text": "PYTHON/FINANCE\nPython for Finance\nISBN: 978-1-491-94528-5\nUS $44.99  CAN $47.99\n“\tPython's\treadable\t\nsyntax,\teasy\tintegration\t\nwith\tC/C++,\tand\tthe\t\t\nwide\tvariety\tof\tnumerical\t\ncomputing\ttools\tmake\t\nit\ta\tnatural\tchoice\tfor\t\nfinancial\tanalytics. \t\t\t\nIt's\trapidly\tbecoming\t\t\nthe\tde-facto\treplacement\t\nfor\ta\tpatchwork\tof\t\nlanguages\tand\ttools\t\nat\tleading\tfinancial\t\ninstitutions.”\n—Kirat Singh\ncofounder, President and CTO  \nWashington Square Technologies\nTwitter: @oreillymedia\nfacebook.com/oreilly\nThe financial industry has adopted Python at a tremendous rate, with \nsome of the largest investment banks and hedge funds using it to build \ncore trading and risk management systems. This hands-on guide helps \nboth developers and quantitative analysts get started with Python, and \nguides you through the most important aspects of using Python for \nquantitative finance.\nUsing practical examples throughout the book, author Yves Hilpisch also \nshows you how to develop a full-fledged framework for Monte Carlo \nsimulation-based derivatives and risk analytics, based on a large, realistic \ncase study. Much of the book uses interactive IPython Notebooks, with \ntopics that include:\n ■ Fundamentals: Python data structures, NumPy array handling, \ntime series analysis with pandas, visualization with matplotlib, \nhigh performance I/O operations with PyTables, date/time \ninformation handling, and selected best practices\n ■ Financial topics: Mathematical techniques with NumPy, SciPy, \nand SymPy, such as regression and optimization; stochastics \nfor Monte Carlo simulation, Value-at-Risk, and Credit-Value-at-\nRisk calculations; statistics for normality tests, mean-variance \nportfolio optimization, principal component analysis (PCA), \nand Bayesian regression\n ■ Special topics: Performance Python for financial algorithms, \nsuch as vectorization and parallelization, integrating Python \nwith Excel, and building financial applications based on Web \ntechnologies\nYves Hilpisch  is the founder and managing partner of The Python Quants, an \nanalytics software provider and financial engineering group. Yves also lectures on \nmathematical finance and organizes meetups and conferences about Python for \nQua"
+      },
+      {
+        "page": 2,
+        "text": "PYTHON/FINANCE\nPython for Finance\nISBN: 978-1-491-94528-5\nUS $44.99  CAN $47.99\n“\tPython's\treadable\t\nsyntax,\teasy\tintegration\t\nwith\tC/C++,\tand\tthe\t\t\nwide\tvariety\tof\tnumerical\t\ncomputing\ttools\tmake\t\nit\ta\tnatural\tchoice\tfor\t\nfinancial\tanalytics. \t\t\t\nIt's\trapidly\tbecoming\t\t\nthe\tde-facto\treplacement\t\nfor\ta\tpatchwork\tof\t\nlanguages\tand\ttools\t\nat\tleading\tfinancial\t\ninstitutions.”\n—Kirat Singh\ncofounder, President and CTO  \nWashington Square Technologies\nTwitter: @oreillymedia\nfacebook.com/oreilly\nThe financial industry has adopted Python at a tremendous rate, with \nsome of the largest investment banks and hedge funds using it to build \ncore trading and risk management systems. This hands-on guide helps \nboth developers and quantitative analysts get started with Python, and \nguides you through the most important aspects of using Python for \nquantitative finance.\nUsing practical examples throughout the book, author Yves Hilpisch also \nshows you how to develop a full-fledged framework for Monte Carlo \nsimulation-based derivatives and risk analytics, based on a large, realistic \ncase study. Much of the book uses interactive IPython Notebooks, with \ntopics that include:\n ■ Fundamentals: Python data structures, NumPy array handling, \ntime series analysis with pandas, visualization with matplotlib, \nhigh performance I/O operations with PyTables, date/time \ninformation handling, and selected best practices\n ■ Financial topics: Mathematical techniques with NumPy, SciPy, \nand SymPy, such as regression and optimization; stochastics \nfor Monte Carlo simulation, Value-at-Risk, and Credit-Value-at-\nRisk calculations; statistics for normality tests, mean-variance \nportfolio optimization, principal component analysis (PCA), \nand Bayesian regression\n ■ Special topics: Performance Python for financial algorithms, \nsuch as vectorization and parallelization, integrating Python \nwith Excel, and building financial applications based on Web \ntechnologies\nYves Hilpisch  is the founder and managing partner of The Python Quants, an \nanalytics software provider and financial engineering group. Yves also lectures on \nmathematical finance and organizes meetups and conferences about Python for \nQua"
+      },
+      {
+        "page": 3,
+        "text": "Yves Hilpisch\nPython for Finance"
+      },
+      {
+        "page": 4,
+        "text": "Python for Finance\nby Yves Hilpisch\nCopyright © 2015 Yves Hilpisch. All rights reserved.\nPrinted in the United States of America.\nPublished by O’Reilly Media, Inc., 1005 Gravenstein Highway North, Sebastopol, CA 95472.\nO’Reilly books may be purchased for educational, business, or sales promotional use. Online editions are\nalso available for most titles ( http://safaribooksonline.com). For more information, contact our corporate/\ninstitutional sales department: 800-998-9938 or corporate@oreilly.com.\nEditors: Brian MacDonald and Meghan Blanchette\nProduction Editor: Matthew Hacker\nCopyeditor: Charles Roumeliotis\nProofreader: Rachel Head\nIndexer: Judith McConville\nCover Designer: Ellie Volckhausen\nInterior Designer: David Futato\nIllustrator: Rebecca Demarest\nDecember 2014: First Edition\nRevision History for the First Edition:\n2014-12-09: First release\nSee http://oreilly.com/catalog/errata.csp?isbn=9781491945285 for release details.\nThe O’Reilly logo is a registered trademark of O’Reilly Media, Inc. Python for Finance, the cover image of a\nHispaniolan solenodon, and related trade dress are trademarks of O’Reilly Media, Inc.\nMany of the designations used by manufacturers and sellers to distinguish their products are claimed as\ntrademarks. Where those designations appear in this book, and O’Reilly Media, Inc. was aware of a trademark\nclaim, the designations have been printed in caps or initial caps.\nWhile the publisher and the author have used good faith efforts to ensure that the information and instruc‐\ntions contained in this work are accurate, the publisher and the author disclaim all responsibility for errors\nor omissions, including without limitation responsibility for damages resulting from the use of or reliance\non this work. Use of the information and instructions contained in this work is at your own risk. If any code\nsamples or other technology this work contains or describes is subject to open source licenses or the intel‐\nlectual property rights of others, it is your responsibility to ensure that your use thereof complies with such\nlicenses and/or rights.\nThis book is not intended as financial advice. Please consult a qualified professional if you require "
+      }
+    ]
+  },
+  {
+    "file": "book\\Trading_Options_Greeks_-_Dan_Passarelli.pdf",
+    "sha256": "479bc65c8b6a64150668f0d61350efbdcdf065a6dea047b73fd7d95a2486a815",
+    "pages": 345,
+    "metadata": {
+      "/ModDate": "D:20130802143812+02'00'",
+      "/Creator": "PdfCompressor 3.1.34",
+      "/Producer": "CVISION Technologies",
+      "/CreationDate": "D:20130706092123+04'00'",
+      "/Author": "\u00104<8=8AB@0B>@"
+    },
+    "first_pages": [
+      {
+        "page": 1,
+        "text": "TRADING\nOPTION GREEKS"
+      },
+      {
+        "page": 2,
+        "text": "Since 1996, Bloomberg Press has published books for ﬁnancial professionals\non investing, economics, and policy affecting investors. Titles are written by\nleading practitioners and authorities, and have been translated into more\nthan 20 languages.\nThe Bloomberg Financial Series provides both core reference knowledge\nand actionable information for ﬁnancial professionals. The books are written\nby experts familiar with the work ﬂows, challenges, and demands of invest-\nment professionals who trade the markets, manage money, and analyze\ninvestments in their capacity of growing and protecting wealth, hedging risk,\nand generating revenue.\nFor a list of available titles, please visit our web site at www.wiley.com/\ngo/bloombergpress."
+      },
+      {
+        "page": 3,
+        "text": "TRADING\nOPTION GREEKS\nHow Time, Volatility, and Other Pricing\nFactors Drive Proﬁts\nSecond Edition\nDan Passarelli"
+      },
+      {
+        "page": 4,
+        "text": "Copyright ª 2012 by Dan Passarelli. All rights reserved.\nPublished by John Wiley & Sons, Inc., Hoboken, New Jersey.\nFirst edition was published in 2008 by Bloomberg Press.\nPublished simultaneously in Canada.\nNo part of this publication may be reproduced, stored in a retrieval system, or transmitted in any form or by any\nmeans, electronic, mechanical, photocopying, recording, scanning, or otherwise, except as permitted under\nSection 107 or 108 of the 1976 United States Copyright Act, without either the prior written permission of the\nPublisher, or authorization through payment of the appropriate per-copy fee to the Copyright Clearance Center,\nInc., 222 Rosewood Drive, Danvers, MA 01923, (978) 750-8400, fax (978) 646-8600, or on the Web at www\n.copyright.com. Requests to the Publisher for permission should be addressed to the Permissions Department,\nJohn Wiley & Sons, Inc., 111 River Street, Hoboken, NJ 07030, (201) 748-6011, fax (201) 748-6008, or\nonline at www.wiley.com/go/permissions.\nLimit of Liability/Disclaimer of Warranty: While the publisher and author have used their best efforts\nin preparing this book, they make no representations or warranties with respect to the accuracy or completeness\nof the contents of this book and speciﬁcally disclaim any implied warranties of merchantability or ﬁtness for a\nparticular purpose. No warranty may be created or extended by sales representatives or written sales materials.\nThe advice and strategies contained herein may not be suitable for your situation. You should consult with a\nprofessional where appropriate. Neither the publisher nor author shall be liable for any loss of proﬁt or any other\ncommercial damages, including but not limited to special, incidental, consequential, or other damages.\nLong-Term AnticiPation Securities\ns (LEAPS) is a registered trademark of the Chicago Board Options\nExchange.\nStandard & Poor’s 500 s (S&P 500) and Standard & Poor’s Depository Receipts t (SPDRs) are registered\ntrademarks of the McGraw-Hill Companies, Inc.\nPower Shares QQQ t is a registered trademark of Invesco PowerShares Capital Management LLC.\nNASDAQ-100 Index\ns is a registered trademark of The NASDAQ Stock Market, Inc.\nFor ge"
+      }
+    ]
+  },
+  {
+    "file": "book\\Volatility Trading, + Website-Wiley (2013).pdf",
+    "sha256": "1c32b3c0d846654a84aa4c6498b6155958c4809ba16eab148056221db56abf7e",
+    "pages": 298,
+    "metadata": {
+      "/ModDate": "D:20130727011204+01'00'",
+      "/Creator": "PdfCompressor 3.1.34",
+      "/Producer": "CVISION Technologies",
+      "/CreationDate": "D:20130712204436+04'00'",
+      "/Author": "\u00104<8=8AB@0B>@"
+    },
+    "first_pages": [
+      {
+        "page": 1,
+        "text": "V\nOLATILITY\nT\nRADING"
+      },
+      {
+        "page": 2,
+        "text": "Founded in 1807, John Wiley & Sons is the oldest independent publishing\ncompany in the United States. With ofﬁces in North America, Europe,\nAustralia, and Asia, Wiley is globally committed to developing and marketing\nprint and electronic products and services for our customers’ professional\nand personal knowledge and understanding.\nThe Wiley Trading series features books by traders who have survived\nthe market’s ever changing temperament and have prospered—some by\nreinventing systems, others by getting back to basics. Whether a novice\ntrader, professional, or somewhere in-between, these books will provide\nthe advice and strategies needed to prosper today and well into the future.\nFor a list of available titles, visit our website at www.WileyFinance.com."
+      },
+      {
+        "page": 3,
+        "text": "VOLATILITY\nTRADING\nSECOND EDITION\nEuan Sinclair"
+      },
+      {
+        "page": 4,
+        "text": "Copyright  2013 by Euan Sinclair. All rights reserved.\nPublished by John Wiley & Sons, Inc., Hoboken, New Jersey.\nFirst edition published by John Wiley & Sons, Inc. in 2008.\nPublished simultaneously in Canada.\nNo part of this publication may be reproduced, stored in a retrieval system, or transmitted in any\nform or by any means, electronic, mechanical, photocopying, recording, scanning, or otherwise,\nexcept as permitted under Section 107 or 108 of the 1976 United States Copyright Act, without\neither the prior written permission of the Publisher, or authorization through payment of the\nappropriate per-copy fee to the Copyright Clearance Center, Inc., 222 Rosewood Drive, Danvers,\nMA 01923, (978) 750-8400, fax (978) 646-8600, or on the Web at www.copyright.com. Requests\nto the Publisher for permission should be addressed to the Permissions Department, John Wiley &\nSons, Inc., 111 River Street, Hoboken, NJ 07030, (201) 748-6011, fax (201) 748-6008, or online\nat http://www.wiley.com/go/permissions.\nLimit of Liability/Disclaimer of Warranty: While the publisher and author have used their best\nefforts in preparing this book, they make no representations or warranties with respect to the\naccuracy or completeness of the contents of this book and speciﬁcally disclaim any implied warranties\nof merchantability or ﬁtness for a particular purpose. No warranty may be created or extended by\nsales representatives or written sales materials. The advice and strategies contained herein may not\nbe suitable for your situation. You should consult with a professional where appropriate. Neither\nthe publisher nor author shall be liable for any loss of proﬁt or any other commercial damages,\nincluding but not limited to special, incidental, consequential, or other damages.\nFor general information on our other products and services or for technical support, please contact\nour Customer Care Department within the United States at (800) 762-2974, outside the United\nStates at (317) 572-3993 or fax (317) 572-4002.\nWiley publishes in a variety of print and electronic formats and by print-on-demand. Some material\nincluded with standard print versions of this book may not be included in e-books or"
+      }
+    ]
+  }
+]

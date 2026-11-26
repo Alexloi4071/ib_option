@@ -1,0 +1,23 @@
+[
+  {
+    "timestamp": "20261028_020845",
+    "generated_at": "2026-10-28T02:08:45.436809",
+    "expiration": "2026-12-18",
+    "file_path": "output/GOOG\\json\\option_snapshot_GOOG_20261028_020845.json",
+    "report_json_file": "output/GOOG\\json\\report_GOOG_20261028_020845.json"
+  },
+  {
+    "timestamp": "20261028_022429",
+    "generated_at": "2026-10-28T02:24:29.666580",
+    "expiration": "2026-12-18",
+    "file_path": "output/GOOG\\json\\option_snapshot_GOOG_20261028_022429.json",
+    "report_json_file": "output/GOOG\\json\\report_GOOG_20261028_022429.json"
+  },
+  {
+    "timestamp": "20261028_224555",
+    "generated_at": "2026-10-28T22:45:55.120032",
+    "expiration": "2026-12-18",
+    "file_path": "output/GOOG\\json\\option_snapshot_GOOG_20261028_224555.json",
+    "report_json_file": "output/GOOG\\json\\report_GOOG_20261028_224555.json"
+  }
+]

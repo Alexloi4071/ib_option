@@ -1,0 +1,48 @@
+{
+  "metadata": {
+    "ticker": "TEST",
+    "timestamp": "20261105_030424",
+    "generated_at": "2026-11-05T03:04:24.389183",
+    "flow_history_version": 1,
+    "source_snapshot_file": "output/TEST\\json\\option_snapshot_TEST_20261105_030424.json",
+    "previous_snapshot_generated_at": "2026-11-05T02:07:53.777219"
+  },
+  "market_context": {
+    "ticker": "TEST",
+    "current_price": 100.0,
+    "session_type": "primary",
+    "option_chain_source": null,
+    "expiration_date": "2025-01-31",
+    "requested_expiration": "2025-01-31"
+  },
+  "summary": {
+    "status": "empty",
+    "comparison_available": false,
+    "total_contracts": 0,
+    "comparable_contracts": 0,
+    "expirations": [],
+    "call_opening_build_count": 0,
+    "put_opening_build_count": 0,
+    "call_closing_flow_count": 0,
+    "put_closing_flow_count": 0,
+    "volume_supported_flow_count": 0,
+    "bullish_flow_score": 0.0,
+    "bearish_flow_score": 0.0,
+    "net_flow_score": 0.0,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "confidence_reason": "No previous matching contract OI is available.",
+    "top_call_builds": [],
+    "top_put_builds": [],
+    "top_call_unwinds": [],
+    "top_put_unwinds": [],
+    "warnings": [
+      "Option data status is unavailable; do not use flow history as an execution trigger."
+    ],
+    "interpretation_notes": [
+      "Open-interest changes are confirmed only after OI refreshes; same-day volume alone is not proof of new opening.",
+      "A call or put OI build can be bought or sold premium, so directional bias is tentative unless price, IV, and broader setup agree."
+    ]
+  },
+  "contracts": []
+}

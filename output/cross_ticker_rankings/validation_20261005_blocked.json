@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-10-05T16:12:00.430944",
+  "tickers": [
+    "AAPL",
+    "MSFT"
+  ],
+  "expirations": [
+    "2026-11-20"
+  ],
+  "mode": "paper",
+  "dry_run": false,
+  "read_only": true,
+  "execution_blocked": true,
+  "order_submission": "disabled",
+  "status": "blocked",
+  "screening": {
+    "tickers": [
+      "AAPL",
+      "MSFT"
+    ],
+    "source": "cli",
+    "read_only": true
+  },
+  "ibkr_context": {
+    "host": "127.0.0.1",
+    "port": 4002,
+    "client_id": 1658,
+    "read_only": true,
+    "connection": "failed"
+  },
+  "fetch_errors": [
+    {
+      "key": "ibkr_connection",
+      "error": "IBKR connection failed"
+    }
+  ],
+  "governance_warnings": [
+    "ibkr_connection_failed_no_market_data_collected",
+    "ranking_artifact_is_blocked_and_contains_no_candidates"
+  ],
+  "collection_batch": {
+    "path": "output\\paper_rth\\collection_20261005_blocked.json",
+    "captured_count": 0,
+    "schema_version": "paper_ranking_collection_v1"
+  }
+}

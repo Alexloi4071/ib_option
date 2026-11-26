@@ -1,0 +1,97 @@
+{
+  "schema_version": "rth_option_evidence_session_v1",
+  "session_id": "20261106_234049",
+  "started_at": "2026-11-06T15:40:49+00:00",
+  "mode": "paper",
+  "tickers": [
+    "AAPL"
+  ],
+  "expirations": [],
+  "dry_run": true,
+  "read_only": true,
+  "order_submission": "disabled",
+  "what_if_requested": false,
+  "automatic_label_apply": false,
+  "artifacts": {
+    "ranking": "output\\cross_ticker_rankings\\paper_20261106_234049_rth_evidence.json",
+    "collection": "output\\rth_evidence_20261106\\collection\\collection_20261106_234049_rth_evidence.json",
+    "account": "embedded_in_ranking_single_client_session",
+    "quality": "embedded_in_ranking_single_client_session",
+    "label_preview": "output\\rth_evidence_20261106\\collection\\label_preview_20261106_234049_rth_evidence.json",
+    "merged_collection": "output\\rth_evidence_20261106\\collection\\collection_20261106_all_replay_merged.json",
+    "empirical_report": "output\\rth_evidence_20261106\\collection\\empirical_20261106_all_replay.json",
+    "reconciliation": "output\\rth_evidence_20261106\\collection\\reconciliation_20261106_234049_rth_evidence.json"
+  },
+  "events": [
+    {
+      "label": "cross_ticker_ranking",
+      "command": [
+        "D:\\anaconda3\\python.exe",
+        "scripts/run_cross_ticker_rank_scan.py",
+        "--tickers",
+        "AAPL",
+        "--limit",
+        "3",
+        "--output",
+        "output\\cross_ticker_rankings\\paper_20261106_234049_rth_evidence.json",
+        "--collection-batch-output",
+        "output\\rth_evidence_20261106\\collection\\collection_20261106_234049_rth_evidence.json",
+        "--with-rth-quality",
+        "--with-account-evidence"
+      ],
+      "read_only": true,
+      "order_submitted": false,
+      "started_at": "2026-11-06T15:40:49+00:00",
+      "status": "planned",
+      "returncode": 0,
+      "stdout_tail": [],
+      "stderr_tail": []
+    },
+    {
+      "label": "rth_option_quality",
+      "status": "planned_embedded_in_cross_ticker_ranking_single_client",
+      "read_only": true,
+      "order_submitted": false
+    },
+    {
+      "label": "account_margin_greeks_fx",
+      "status": "planned_embedded_in_cross_ticker_ranking_single_client",
+      "read_only": true,
+      "order_submitted": false
+    },
+    {
+      "label": "quote_replay_preview",
+      "read_only": true,
+      "automatic_label_apply": false,
+      "input": "output\\rth_evidence_20261106\\collection\\collection_20261106_234049_rth_evidence.json",
+      "output": "output\\rth_evidence_20261106\\collection\\label_preview_20261106_234049_rth_evidence.json",
+      "status": "planned"
+    },
+    {
+      "label": "refresh_read_only_collection_rollups",
+      "read_only": true,
+      "automatic_label_apply": false,
+      "merged_output": "output\\rth_evidence_20261106\\collection\\collection_20261106_all_replay_merged.json",
+      "empirical_report_output": "output\\rth_evidence_20261106\\collection\\empirical_20261106_all_replay.json",
+      "status": "planned"
+    },
+    {
+      "label": "document_reconciliation",
+      "command": [
+        "D:\\anaconda3\\python.exe",
+        "scripts/audit_option_decision_docs.py",
+        "--output",
+        "output\\rth_evidence_20261106\\collection\\reconciliation_20261106_234049_rth_evidence.json"
+      ],
+      "read_only": true,
+      "order_submitted": false,
+      "started_at": "2026-11-06T15:40:49+00:00",
+      "status": "planned",
+      "returncode": 0,
+      "stdout_tail": [],
+      "stderr_tail": []
+    }
+  ],
+  "status": "completed",
+  "finished_at": "2026-11-06T15:40:49+00:00"
+}

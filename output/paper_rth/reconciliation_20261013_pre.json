@@ -1,0 +1,62 @@
+{
+  "schema_version": "option_decision_reconciliation_v1",
+  "generated_at": "2026-10-13T21:41:00+08:00",
+  "source_collection_files": [
+    "output\\paper_rth\\collection_20260923_paper.json",
+    "output\\paper_rth\\collection_20260923_paper_quotes.json",
+    "output\\paper_rth\\collection_20260923_rth.json",
+    "output\\paper_rth\\collection_20260923_rth_2.json",
+    "output\\paper_rth\\collection_20260923_rth_full.json",
+    "output\\paper_rth\\collection_20260924_rth.json",
+    "output\\paper_rth\\collection_20260924_rth_followup.json",
+    "output\\paper_rth\\collection_20260924_rth_full.json",
+    "output\\paper_rth\\collection_20260924_rth_timing.json",
+    "output\\paper_rth\\collection_20261005_pre_rth.json",
+    "output\\paper_rth\\collection_20261005_premarket_quality_audit.json",
+    "output\\paper_rth\\collection_20261005_rth_core_audit.json",
+    "output\\paper_rth\\collection_20261013_rth_followup.json"
+  ],
+  "canonical_merged_file": "output\\paper_rth\\collection_20260924_three_session_merged.json",
+  "batch_count": 13,
+  "observation_count": 704,
+  "labeled_count": 0,
+  "unlabeled_count": 704,
+  "duplicate_analysis_ids": [],
+  "captured_at": {
+    "first": "2026-09-23T14:37:42+00:00",
+    "last": "2026-09-23T17:06:17+00:00"
+  },
+  "provenance_coverage": {
+    "quote_rows": 704,
+    "exchange_present": 704,
+    "quote_condition_available": 0,
+    "quote_condition_unavailable": 704,
+    "ibkr_greeks_source": 0,
+    "fallback_greeks_source": 0,
+    "ibkr_iv_source": 0,
+    "open_interest_present": 704
+  },
+  "live_rth_batch_count": 9,
+  "live_rth_batches": [
+    "collection_20260923_rth.json",
+    "collection_20260923_rth_2.json",
+    "collection_20260923_rth_full.json",
+    "collection_20260924_rth.json",
+    "collection_20260924_rth_followup.json",
+    "collection_20260924_rth_full.json",
+    "collection_20260924_rth_timing.json",
+    "collection_20261005_rth_core_audit.json",
+    "collection_20261013_rth_followup.json"
+  ],
+  "latest_empirical_report": "output\\paper_rth\\empirical_20260924_three_session.json",
+  "latest_empirical_report_count": 704,
+  "mismatches": [],
+  "phase_gates": {
+    "phase_8_review_report_sync": "implemented_and_tested",
+    "phase_9_one_day_same_contract_outcome": "blocked_until_later_rth_executable_exit",
+    "calibration": "blocked_until_labeled_sample_gate",
+    "automatic_order_submission": "disabled"
+  },
+  "status": "consistent",
+  "read_only": true
+}

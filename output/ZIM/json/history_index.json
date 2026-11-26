@@ -1,0 +1,38 @@
+[
+  {
+    "timestamp": "20260328_150819",
+    "file_path": "output/ZIM\\json\\report_ZIM_20260328_150819.json",
+    "summary": {
+      "price": 26.19,
+      "direction": "Neutral",
+      "score": 45
+    }
+  },
+  {
+    "timestamp": "20260329_121534",
+    "file_path": "output/ZIM\\json\\report_ZIM_20260329_121534.json",
+    "summary": {
+      "price": 26.19,
+      "direction": "Neutral",
+      "score": 45
+    }
+  },
+  {
+    "timestamp": "20260329_140419",
+    "file_path": "output/ZIM\\json\\report_ZIM_20260329_140419.json",
+    "summary": {
+      "price": 26.19,
+      "direction": "Neutral",
+      "score": 45
+    }
+  },
+  {
+    "timestamp": "20260402_224436",
+    "file_path": "output/ZIM\\json\\report_ZIM_20260402_224436.json",
+    "summary": {
+      "price": 26.3,
+      "direction": "Neutral",
+      "score": 45
+    }
+  }
+]

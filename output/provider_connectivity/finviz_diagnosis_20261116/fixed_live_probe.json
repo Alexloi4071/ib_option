@@ -1,0 +1,23 @@
+{
+  "captured_at": "2026-11-16T12:17:19.642560+00:00",
+  "finviz": {
+    "status": "available",
+    "network_requests": 1,
+    "http_statuses": [
+      200
+    ],
+    "content_encodings": [
+      "gzip"
+    ],
+    "cache_reused": false,
+    "cooldown_remaining_seconds": 0,
+    "finite_fields": [
+      "price",
+      "pe",
+      "eps_ttm",
+      "market_cap",
+      "beta"
+    ],
+    "scope": "supplemental_fundamentals_only"
+  }
+}

@@ -1,0 +1,1722 @@
+{
+  "status": "historical_diagnostic_only",
+  "purpose": "offline_revaluation_of_saved_ibkr_snapshot",
+  "source_file": "D:\\option_trading_system\\output\\cross_ticker_rankings\\paper_20261116_223156_rth_evidence.json",
+  "source_sha256": "c75f13bd4d483a8e95b2dfd0e67770a8cbc9a69cc3e5007d570f5cd7250830a2",
+  "source_generated_at": "2026-11-16T14:31:59.622352+00:00",
+  "source_generated_at_timezone_status": "timezone_encoded",
+  "source_market_data_context": {
+    "data_type": "Live",
+    "code": 1,
+    "is_rth": true,
+    "timestamp": "2026-11-16T14:37:06.774590+00:00"
+  },
+  "evaluation_time": "2026-11-16T14:37:06.774590+00:00",
+  "generated_at": "2026-11-17T10:47:23.344413+00:00",
+  "current_market_data": false,
+  "ibkr_connection_attempted": false,
+  "order_submission": "disabled",
+  "source_snapshot_count": 4,
+  "candidate_count": 1204,
+  "candidate_execution_quality": {
+    "status": "all_blocked",
+    "scope": "full_candidate_universe_quote_quality_gate",
+    "candidate_count": 1204,
+    "review_candidate_count": 0,
+    "diagnostic_only_count": 1204,
+    "blocker_counts": {
+      "entry_price_below_intrinsic": 184,
+      "exchange_provenance_missing": 148,
+      "invalid_or_missing_entry_quote": 370,
+      "one_sided_or_missing_quote": 370,
+      "open_interest_not_fresh": 1204,
+      "quote_condition_unverified": 1204,
+      "stock_and_option_model_underlying_are_different_snapshots": 126,
+      "wide_spread": 196
+    },
+    "blocker_counts_by_strategy": {
+      "long_call": {
+        "exchange_provenance_missing": 45,
+        "invalid_or_missing_entry_quote": 76,
+        "one_sided_or_missing_quote": 76,
+        "open_interest_not_fresh": 301,
+        "quote_condition_unverified": 301,
+        "wide_spread": 28
+      },
+      "long_put": {
+        "exchange_provenance_missing": 29,
+        "invalid_or_missing_entry_quote": 109,
+        "one_sided_or_missing_quote": 109,
+        "open_interest_not_fresh": 301,
+        "quote_condition_unverified": 301,
+        "stock_and_option_model_underlying_are_different_snapshots": 63,
+        "wide_spread": 70
+      },
+      "short_call": {
+        "entry_price_below_intrinsic": 111,
+        "exchange_provenance_missing": 45,
+        "invalid_or_missing_entry_quote": 76,
+        "one_sided_or_missing_quote": 76,
+        "open_interest_not_fresh": 301,
+        "quote_condition_unverified": 301,
+        "wide_spread": 28
+      },
+      "short_put": {
+        "entry_price_below_intrinsic": 73,
+        "exchange_provenance_missing": 29,
+        "invalid_or_missing_entry_quote": 109,
+        "one_sided_or_missing_quote": 109,
+        "open_interest_not_fresh": 301,
+        "quote_condition_unverified": 301,
+        "stock_and_option_model_underlying_are_different_snapshots": 63,
+        "wide_spread": 70
+      }
+    },
+    "blocker_combinations": {
+      "entry_price_below_intrinsic|exchange_provenance_missing|open_interest_not_fresh|quote_condition_unverified": 1,
+      "entry_price_below_intrinsic|open_interest_not_fresh|quote_condition_unverified": 145,
+      "entry_price_below_intrinsic|open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots": 38,
+      "exchange_provenance_missing|invalid_or_missing_entry_quote|one_sided_or_missing_quote|open_interest_not_fresh|quote_condition_unverified": 146,
+      "exchange_provenance_missing|open_interest_not_fresh|quote_condition_unverified": 1,
+      "invalid_or_missing_entry_quote|one_sided_or_missing_quote|open_interest_not_fresh|quote_condition_unverified": 224,
+      "open_interest_not_fresh|quote_condition_unverified": 375,
+      "open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots": 78,
+      "open_interest_not_fresh|quote_condition_unverified|stock_and_option_model_underlying_are_different_snapshots|wide_spread": 10,
+      "open_interest_not_fresh|quote_condition_unverified|wide_spread": 186
+    },
+    "provider_evidence_only_blocked_count": 375,
+    "other_blocked_count": 829,
+    "unclassified_blocked_count": 0,
+    "counterfactual_review_candidate_count_after_removing_provider_evidence_gates": 375,
+    "counterfactual_is_diagnostic_only": true,
+    "by_strategy": {
+      "long_call": {
+        "candidate_count": 301,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 301,
+        "provider_evidence_only_blocked_count": 196,
+        "other_blocked_count": 105,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "exchange_provenance_missing": 45,
+          "invalid_or_missing_entry_quote": 76,
+          "one_sided_or_missing_quote": 76,
+          "open_interest_not_fresh": 301,
+          "quote_condition_unverified": 301,
+          "wide_spread": 28
+        }
+      },
+      "long_put": {
+        "candidate_count": 301,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 301,
+        "provider_evidence_only_blocked_count": 64,
+        "other_blocked_count": 237,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "exchange_provenance_missing": 29,
+          "invalid_or_missing_entry_quote": 109,
+          "one_sided_or_missing_quote": 109,
+          "open_interest_not_fresh": 301,
+          "quote_condition_unverified": 301,
+          "stock_and_option_model_underlying_are_different_snapshots": 63,
+          "wide_spread": 70
+        }
+      },
+      "short_call": {
+        "candidate_count": 301,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 301,
+        "provider_evidence_only_blocked_count": 86,
+        "other_blocked_count": 215,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 111,
+          "exchange_provenance_missing": 45,
+          "invalid_or_missing_entry_quote": 76,
+          "one_sided_or_missing_quote": 76,
+          "open_interest_not_fresh": 301,
+          "quote_condition_unverified": 301,
+          "wide_spread": 28
+        }
+      },
+      "short_put": {
+        "candidate_count": 301,
+        "review_candidate_count": 0,
+        "diagnostic_only_count": 301,
+        "provider_evidence_only_blocked_count": 29,
+        "other_blocked_count": 272,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 73,
+          "exchange_provenance_missing": 29,
+          "invalid_or_missing_entry_quote": 109,
+          "one_sided_or_missing_quote": 109,
+          "open_interest_not_fresh": 301,
+          "quote_condition_unverified": 301,
+          "stock_and_option_model_underlying_are_different_snapshots": 63,
+          "wide_spread": 70
+        }
+      }
+    },
+    "meaning": "Quote-quality review status only; it does not authorize order submission or establish account suitability.",
+    "counterfactual_meaning": "Sensitivity count only. Removing missing provider-evidence blockers is not an approved policy change and does not make these rows recommendations."
+  },
+  "diagnostic_expected_value_coverage": {
+    "available_count": 650,
+    "candidate_count": 1204,
+    "coverage_pct": 53.99,
+    "status": "partial",
+    "scope": "model_diagnostic_only"
+  },
+  "strategy_rankings": {
+    "long_call": {
+      "candidate_count": 301,
+      "review_candidate_count": 0,
+      "top_3": [
+        {
+          "ticker": "AAPL",
+          "expiration": "2026-12-18",
+          "strike": 360.0,
+          "conId": 731508748,
+          "localSymbol": "AAPL  261218C00360000",
+          "delta": 0.4500028192996979,
+          "bid": 7.5,
+          "ask": 7.849999904632568,
+          "entry_basis": "ask",
+          "days_to_expiration": 32,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 7.849999904632568,
+          "comparison_cost_per_contract": 785.0,
+          "comparison_cost_label": "premium_debit",
+          "max_profit_per_contract": null,
+          "max_loss_per_contract": 785.0,
+          "diagnostic_expected_value_per_contract": 55.2,
+          "diagnostic_probability_of_profit": 0.3263,
+          "diagnostic_probability_of_touch": 0.8386,
+          "ranking_score": 63.3316,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        },
+        {
+          "ticker": "AAPL",
+          "expiration": "2027-01-15",
+          "strike": 360.0,
+          "conId": 731112691,
+          "localSymbol": "AAPL  270115C00360000",
+          "delta": 0.48694175481796265,
+          "bid": 11.600000381469727,
+          "ask": 12.0,
+          "entry_basis": "ask",
+          "days_to_expiration": 60,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 12.0,
+          "comparison_cost_per_contract": 1200.0,
+          "comparison_cost_label": "premium_debit",
+          "max_profit_per_contract": null,
+          "max_loss_per_contract": 1200.0,
+          "diagnostic_expected_value_per_contract": 65.0,
+          "diagnostic_probability_of_profit": 0.3263,
+          "diagnostic_probability_of_touch": 0.8832,
+          "ranking_score": 62.9532,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        },
+        {
+          "ticker": "AAPL",
+          "expiration": "2026-12-18",
+          "strike": 350.0,
+          "conId": 692808279,
+          "localSymbol": "AAPL  261218C00350000",
+          "delta": 0.6115527153015137,
+          "bid": 13.100000381469727,
+          "ask": 13.600000381469727,
+          "entry_basis": "ask",
+          "days_to_expiration": 32,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 13.600000381469727,
+          "comparison_cost_per_contract": 1360.0,
+          "comparison_cost_label": "premium_debit",
+          "max_profit_per_contract": null,
+          "max_loss_per_contract": 1360.0,
+          "diagnostic_expected_value_per_contract": 78.81,
+          "diagnostic_probability_of_profit": 0.4013,
+          "diagnostic_probability_of_touch": 1.0,
+          "ranking_score": 61.6767,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        }
+      ],
+      "lowest_cost_candidate": {
+        "ticker": "AAPL",
+        "expiration": "2027-01-15",
+        "strike": 430.0,
+        "conId": 731112774,
+        "localSymbol": "AAPL  270115C00430000",
+        "delta": 0.018073493614792824,
+        "bid": 0.20000000298023224,
+        "ask": 0.20999999344348907,
+        "entry_basis": "ask",
+        "days_to_expiration": 60,
+        "entry_price_below_intrinsic": false,
+        "entry_premium": 0.20999999344348907,
+        "comparison_cost_per_contract": 21.0,
+        "comparison_cost_label": "premium_debit",
+        "max_profit_per_contract": null,
+        "max_loss_per_contract": 21.0,
+        "diagnostic_expected_value_per_contract": 2.11,
+        "diagnostic_probability_of_profit": 0.0157,
+        "diagnostic_probability_of_touch": 0.0323,
+        "ranking_score": 47.0362,
+        "ranking_eligibility": "diagnostic_only",
+        "execution_blocked": true,
+        "execution_block_reasons": [
+          "quote_condition_unverified",
+          "open_interest_not_fresh"
+        ]
+      },
+      "lowest_cost_summary": {
+        "status": "available",
+        "comparable_candidate_count": 196,
+        "minimum_candidate_count": 1
+      }
+    },
+    "long_put": {
+      "candidate_count": 301,
+      "review_candidate_count": 0,
+      "top_3": [
+        {
+          "ticker": "AAPL",
+          "expiration": "2027-01-15",
+          "strike": 350.0,
+          "conId": 731112816,
+          "localSymbol": "AAPL  270115P00350000",
+          "delta": -0.401151567697525,
+          "bid": 10.100000381469727,
+          "ask": 10.199999809265137,
+          "entry_basis": "ask",
+          "days_to_expiration": 60,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 10.199999809265137,
+          "comparison_cost_per_contract": 1020.0,
+          "comparison_cost_label": "premium_debit",
+          "max_profit_per_contract": 33980.0,
+          "max_loss_per_contract": 1020.0,
+          "diagnostic_expected_value_per_contract": 209.61,
+          "diagnostic_probability_of_profit": 0.3631,
+          "diagnostic_probability_of_touch": 0.9066,
+          "ranking_score": 66.5321,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        },
+        {
+          "ticker": "AAPL",
+          "expiration": "2027-01-15",
+          "strike": 355.0,
+          "conId": 882927509,
+          "localSymbol": "AAPL  270115P00355000",
+          "delta": -0.4621568024158478,
+          "bid": 11.899999618530273,
+          "ask": 12.300000190734863,
+          "entry_basis": "ask",
+          "days_to_expiration": 60,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 12.300000190734863,
+          "comparison_cost_per_contract": 1230.0,
+          "comparison_cost_label": "premium_debit",
+          "max_profit_per_contract": 34270.0,
+          "max_loss_per_contract": 1230.0,
+          "diagnostic_expected_value_per_contract": 296.78,
+          "diagnostic_probability_of_profit": 0.4404,
+          "diagnostic_probability_of_touch": 1.0,
+          "ranking_score": 66.2896,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        },
+        {
+          "ticker": "AAPL",
+          "expiration": "2027-01-15",
+          "strike": 360.0,
+          "conId": 731112832,
+          "localSymbol": "AAPL  270115P00360000",
+          "delta": -0.5265138149261475,
+          "bid": 14.199999809265137,
+          "ask": 14.75,
+          "entry_basis": "ask",
+          "days_to_expiration": 60,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 14.75,
+          "comparison_cost_per_contract": 1475.0,
+          "comparison_cost_label": "premium_debit",
+          "max_profit_per_contract": 34525.0,
+          "max_loss_per_contract": 1475.0,
+          "diagnostic_expected_value_per_contract": 388.66,
+          "diagnostic_probability_of_profit": 0.4801,
+          "diagnostic_probability_of_touch": 1.0,
+          "ranking_score": 65.9726,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        }
+      ],
+      "lowest_cost_candidate": {
+        "ticker": "AAPL",
+        "expiration": "2027-01-15",
+        "strike": 275.0,
+        "conId": 882927009,
+        "localSymbol": "AAPL  270115P00275000",
+        "delta": -0.024251986294984818,
+        "bid": 0.46000000834465027,
+        "ask": 0.550000011920929,
+        "entry_basis": "ask",
+        "days_to_expiration": 60,
+        "entry_price_below_intrinsic": false,
+        "entry_premium": 0.550000011920929,
+        "comparison_cost_per_contract": 55.0,
+        "comparison_cost_label": "premium_debit",
+        "max_profit_per_contract": 27445.0,
+        "max_loss_per_contract": 55.0,
+        "diagnostic_expected_value_per_contract": -52.61,
+        "diagnostic_probability_of_profit": 0.003,
+        "diagnostic_probability_of_touch": 0.0063,
+        "ranking_score": 27.99,
+        "ranking_eligibility": "diagnostic_only",
+        "execution_blocked": true,
+        "execution_block_reasons": [
+          "quote_condition_unverified",
+          "open_interest_not_fresh"
+        ]
+      },
+      "lowest_cost_summary": {
+        "status": "available",
+        "comparable_candidate_count": 64,
+        "minimum_candidate_count": 1
+      }
+    },
+    "short_call": {
+      "candidate_count": 301,
+      "review_candidate_count": 0,
+      "top_3": [
+        {
+          "ticker": "AAPL",
+          "expiration": "2026-12-18",
+          "strike": 375.0,
+          "conId": 927347013,
+          "localSymbol": "AAPL  261218C00375000",
+          "delta": 0.21183191239833832,
+          "bid": 2.559999942779541,
+          "ask": 2.690000057220459,
+          "entry_basis": "bid",
+          "days_to_expiration": 32,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 2.559999942779541,
+          "comparison_cost_per_contract": 35464.0,
+          "comparison_cost_label": "covered_share_or_margin_requirement",
+          "max_profit_per_contract": 256.0,
+          "max_loss_per_contract": null,
+          "diagnostic_expected_value_per_contract": 9.13,
+          "diagnostic_probability_of_profit": 0.8532,
+          "diagnostic_probability_of_touch": 0.3728,
+          "ranking_score": 62.8523,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        },
+        {
+          "ticker": "AAPL",
+          "expiration": "2027-01-15",
+          "strike": 375.0,
+          "conId": 882926302,
+          "localSymbol": "AAPL  270115C00375000",
+          "delta": 0.302918016910553,
+          "bid": 5.5,
+          "ask": 5.900000095367432,
+          "entry_basis": "bid",
+          "days_to_expiration": 60,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 5.5,
+          "comparison_cost_per_contract": 35469.5,
+          "comparison_cost_label": "covered_share_or_margin_requirement",
+          "max_profit_per_contract": 550.0,
+          "max_loss_per_contract": null,
+          "diagnostic_expected_value_per_contract": 68.89,
+          "diagnostic_probability_of_profit": 0.8024,
+          "diagnostic_probability_of_touch": 0.5,
+          "ranking_score": 62.2263,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        },
+        {
+          "ticker": "AAPL",
+          "expiration": "2026-12-18",
+          "strike": 370.0,
+          "conId": 731509219,
+          "localSymbol": "AAPL  261218C00370000",
+          "delta": 0.28465747833251953,
+          "bid": 3.75,
+          "ask": 4.0,
+          "entry_basis": "bid",
+          "days_to_expiration": 32,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 3.75,
+          "comparison_cost_per_contract": 35464.0,
+          "comparison_cost_label": "covered_share_or_margin_requirement",
+          "max_profit_per_contract": 375.0,
+          "max_loss_per_contract": null,
+          "diagnostic_expected_value_per_contract": 37.57,
+          "diagnostic_probability_of_profit": 0.8024,
+          "diagnostic_probability_of_touch": 0.4883,
+          "ranking_score": 62.1059,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        }
+      ],
+      "lowest_cost_candidate": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 375.0,
+        "conId": 927347013,
+        "localSymbol": "AAPL  261218C00375000",
+        "delta": 0.21183191239833832,
+        "bid": 2.559999942779541,
+        "ask": 2.690000057220459,
+        "entry_basis": "bid",
+        "days_to_expiration": 32,
+        "entry_price_below_intrinsic": false,
+        "entry_premium": 2.559999942779541,
+        "comparison_cost_per_contract": 35464.0,
+        "comparison_cost_label": "covered_share_or_margin_requirement",
+        "max_profit_per_contract": 256.0,
+        "max_loss_per_contract": null,
+        "diagnostic_expected_value_per_contract": 9.13,
+        "diagnostic_probability_of_profit": 0.8532,
+        "diagnostic_probability_of_touch": 0.3728,
+        "ranking_score": 62.8523,
+        "ranking_eligibility": "diagnostic_only",
+        "execution_blocked": true,
+        "execution_block_reasons": [
+          "quote_condition_unverified",
+          "open_interest_not_fresh"
+        ]
+      },
+      "lowest_cost_summary": {
+        "status": "available",
+        "comparable_candidate_count": 86,
+        "minimum_candidate_count": 23
+      }
+    },
+    "short_put": {
+      "candidate_count": 301,
+      "review_candidate_count": 0,
+      "top_3": [
+        {
+          "ticker": "AAPL",
+          "expiration": "2026-12-18",
+          "strike": 325.0,
+          "conId": 838698398,
+          "localSymbol": "AAPL  261218P00325000",
+          "delta": -0.1355438232421875,
+          "bid": 1.9500000476837158,
+          "ask": 2.0799999237060547,
+          "entry_basis": "bid",
+          "days_to_expiration": 32,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 1.9500000476837158,
+          "comparison_cost_per_contract": 32500.0,
+          "comparison_cost_label": "assignment_capital_required",
+          "max_profit_per_contract": 195.0,
+          "max_loss_per_contract": 32305.0,
+          "diagnostic_expected_value_per_contract": 98.81,
+          "diagnostic_probability_of_profit": 0.9116,
+          "diagnostic_probability_of_touch": 0.1948,
+          "ranking_score": 68.2709,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh",
+            "stock_and_option_model_underlying_are_different_snapshots"
+          ]
+        },
+        {
+          "ticker": "AAPL",
+          "expiration": "2026-12-18",
+          "strike": 330.0,
+          "conId": 692809857,
+          "localSymbol": "AAPL  261218P00330000",
+          "delta": -0.16955143213272095,
+          "bid": 2.559999942779541,
+          "ask": 2.7200000286102295,
+          "entry_basis": "bid",
+          "days_to_expiration": 32,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 2.559999942779541,
+          "comparison_cost_per_contract": 33000.0,
+          "comparison_cost_label": "assignment_capital_required",
+          "max_profit_per_contract": 256.0,
+          "max_loss_per_contract": 32744.0,
+          "diagnostic_expected_value_per_contract": 102.97,
+          "diagnostic_probability_of_profit": 0.875,
+          "diagnostic_probability_of_touch": 0.2824,
+          "ranking_score": 67.3915,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh",
+            "stock_and_option_model_underlying_are_different_snapshots"
+          ]
+        },
+        {
+          "ticker": "AAPL",
+          "expiration": "2027-01-15",
+          "strike": 320.0,
+          "conId": 730296621,
+          "localSymbol": "AAPL  270115P00320000",
+          "delta": -0.14854028820991516,
+          "bid": 3.0,
+          "ask": 3.200000047683716,
+          "entry_basis": "bid",
+          "days_to_expiration": 60,
+          "entry_price_below_intrinsic": false,
+          "entry_premium": 3.0,
+          "comparison_cost_per_contract": 32000.0,
+          "comparison_cost_label": "assignment_capital_required",
+          "max_profit_per_contract": 300.0,
+          "max_loss_per_contract": 31700.0,
+          "diagnostic_expected_value_per_contract": 113.07,
+          "diagnostic_probability_of_profit": 0.8944,
+          "diagnostic_probability_of_touch": 0.2639,
+          "ranking_score": 67.0004,
+          "ranking_eligibility": "diagnostic_only",
+          "execution_blocked": true,
+          "execution_block_reasons": [
+            "quote_condition_unverified",
+            "open_interest_not_fresh"
+          ]
+        }
+      ],
+      "lowest_cost_candidate": {
+        "ticker": "AAPL",
+        "expiration": "2027-01-15",
+        "strike": 275.0,
+        "conId": 882927009,
+        "localSymbol": "AAPL  270115P00275000",
+        "delta": -0.024251986294984818,
+        "bid": 0.46000000834465027,
+        "ask": 0.550000011920929,
+        "entry_basis": "bid",
+        "days_to_expiration": 60,
+        "entry_price_below_intrinsic": false,
+        "entry_premium": 0.46000000834465027,
+        "comparison_cost_per_contract": 27500.0,
+        "comparison_cost_label": "assignment_capital_required",
+        "max_profit_per_contract": 46.0,
+        "max_loss_per_contract": 27454.0,
+        "diagnostic_expected_value_per_contract": 43.71,
+        "diagnostic_probability_of_profit": 0.997,
+        "diagnostic_probability_of_touch": 0.0061,
+        "ranking_score": 56.8094,
+        "ranking_eligibility": "diagnostic_only",
+        "execution_blocked": true,
+        "execution_block_reasons": [
+          "quote_condition_unverified",
+          "open_interest_not_fresh"
+        ]
+      },
+      "lowest_cost_summary": {
+        "status": "available",
+        "comparable_candidate_count": 29,
+        "minimum_candidate_count": 1
+      }
+    }
+  },
+  "joint_decision_by_ticker_expiry": {
+    "AAPL:2026-12-18": {
+      "status": "available",
+      "action": "NO_TRADE",
+      "selected_candidate": null,
+      "forecast_source": "volatility_forecast_ensemble",
+      "forecast_volatility_decimal": 0.225585,
+      "probability_calibrated": false,
+      "ranking_basis": "shared_forecast_EV_divided_by_finite_max_loss_before_costs",
+      "direction_bias": "neutral",
+      "strategy_summary": {
+        "long_call": {
+          "candidate_count": 102,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_call",
+            "expiration": "2026-12-18",
+            "strike": 390.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 0.7400000095367432,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 731509286,
+              "localSymbol": "AAPL  261218C00390000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2026-12-18",
+              "strike": 390.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.225585,
+              "horizon_years": 0.08839970907565957,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 14.047106734653525,
+              "expected_return_on_max_loss": 0.1898257642381293,
+              "max_loss_per_contract": 74.00000095367432,
+              "max_profit_per_contract": null,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 74.00000095367432,
+              "entry_debit_per_contract": 74.00000095367432,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 390.74000000953674,
+              "probability_of_profit_at_expiry": 0.06958958366090706,
+              "probability_of_finishing_itm": 0.07344681538590958,
+              "probability_of_touch_strike": 0.14915124891767356,
+              "probability_of_max_profit_at_expiry": null,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 102,
+            "共同模型預期損益不為正": 96
+          }
+        },
+        "long_put": {
+          "candidate_count": 102,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_put",
+            "expiration": "2026-12-18",
+            "strike": 365.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 15.050000190734863,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 927347062,
+              "localSymbol": "AAPL  261218P00365000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2026-12-18",
+              "strike": 365.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.225585,
+              "horizon_years": 0.08839970907565957,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 62.937153315149885,
+              "expected_return_on_max_loss": 0.04181870599170855,
+              "max_loss_per_contract": 1505.0000190734863,
+              "max_profit_per_contract": 34994.999980926514,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 1505.0000190734863,
+              "entry_debit_per_contract": 1505.0000190734863,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 349.94999980926514,
+              "probability_of_profit_at_expiry": 0.4344901884197703,
+              "probability_of_finishing_itm": 0.6782616939187405,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 102,
+            "共同模型預期損益不為正": 96
+          }
+        },
+        "short_call": {
+          "candidate_count": 102,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": null,
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "invalid_quote_or_conflicting_units": 52,
+            "裸賣看漲損失無上限，不能使用有限風險回報率排序": 30,
+            "報價或指派執行條件未通過": 30,
+            "共同模型預期損益不為正": 11,
+            "invalid_payoff_or_horizon": 20
+          }
+        },
+        "short_put": {
+          "candidate_count": 102,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_put",
+            "expiration": "2026-12-18",
+            "strike": 325.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 1.9500000476837158,
+            "entry_price_source": "bid",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 838698398,
+              "localSymbol": "AAPL  261218P00325000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2026-12-18",
+              "strike": 325.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.225585,
+              "horizon_years": 0.08839970907565957,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 91.65187278160047,
+              "expected_return_on_max_loss": 0.0028370801050960756,
+              "max_loss_per_contract": 32304.99999523163,
+              "max_profit_per_contract": 195.00000476837158,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 32500.0,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 195.00000476837158,
+              "breakeven": 323.0499999523163,
+              "probability_of_profit_at_expiry": 0.9126834784232709,
+              "probability_of_finishing_itm": 0.10244545328257405,
+              "probability_of_touch_strike": 0.20171096404247793,
+              "probability_of_max_profit_at_expiry": 0.897554546717426,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "invalid_payoff_or_horizon": 36,
+            "報價或指派執行條件未通過": 35,
+            "共同模型預期損益不為正": 5,
+            "invalid_quote_or_conflicting_units": 31
+          }
+        }
+      },
+      "limitations": [
+        "共同分布採用同一個有來源的波動率輸入和零預期股價回報基準；技術方向只作方向篩選，不轉成勝率或漂移。",
+        "機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。",
+        "回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。",
+        "備兌看漲按現價計入持股資本與到期股價損益；提前指派仍由獨立風險閘門處理。"
+      ],
+      "reason": null,
+      "diagnostic_candidate": {
+        "strategy": "long_call",
+        "expiration": "2026-12-18",
+        "strike": 390.0,
+        "contract_multiplier": 100.0,
+        "entry_premium_per_share": 0.7400000095367432,
+        "entry_price_source": "ask",
+        "execution_gate": "blocked",
+        "contract_identity": {
+          "conId": 731509286,
+          "localSymbol": "AAPL  261218C00390000",
+          "tradingClass": "AAPL",
+          "currency": "USD",
+          "multiplier": 100,
+          "multiplier_status": "valid",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": "missing",
+          "ticker": "AAPL",
+          "expiration": "2026-12-18",
+          "strike": 390.0,
+          "right": "C"
+        },
+        "joint_metrics": {
+          "status": "available",
+          "position_basis": "single_option",
+          "forecast_volatility_decimal": 0.225585,
+          "horizon_years": 0.08839970907565957,
+          "expected_price_return_annual": 0.0,
+          "expected_value_per_contract": 14.047106734653525,
+          "expected_return_on_max_loss": 0.1898257642381293,
+          "max_loss_per_contract": 74.00000095367432,
+          "max_profit_per_contract": null,
+          "max_loss_is_unlimited": false,
+          "capital_required_per_contract": 74.00000095367432,
+          "entry_debit_per_contract": 74.00000095367432,
+          "entry_credit_per_contract": 0.0,
+          "breakeven": 390.74000000953674,
+          "probability_of_profit_at_expiry": 0.06958958366090706,
+          "probability_of_finishing_itm": 0.07344681538590958,
+          "probability_of_touch_strike": 0.14915124891767356,
+          "probability_of_max_profit_at_expiry": null,
+          "comparability_reasons": [],
+          "probability_calibrated": false,
+          "commissions_funding_and_dividends_included": false,
+          "selection_blockers": [
+            "報價或指派執行條件未通過"
+          ]
+        }
+      },
+      "top_candidates": [],
+      "eligible_count": 0
+    },
+    "AAPL:2026-12-24": {
+      "status": "available",
+      "action": "NO_TRADE",
+      "selected_candidate": null,
+      "forecast_source": "volatility_forecast_ensemble",
+      "forecast_volatility_decimal": 0.226245,
+      "probability_calibrated": false,
+      "ranking_basis": "shared_forecast_EV_divided_by_finite_max_loss_before_costs",
+      "direction_bias": "neutral",
+      "strategy_summary": {
+        "long_call": {
+          "candidate_count": 51,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_call",
+            "expiration": "2026-12-24",
+            "strike": 175.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 182.75,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 942649055,
+              "localSymbol": "AAPL  261224C00175000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2026-12-24",
+              "strike": 175.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.226245,
+              "horizon_years": 0.10449559948661846,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -243.50000000000023,
+              "expected_return_on_max_loss": -0.013324213406292761,
+              "max_loss_per_contract": 18275.0,
+              "max_profit_per_contract": null,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 18275.0,
+              "entry_debit_per_contract": 18275.0,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 357.75,
+              "probability_of_profit_at_expiry": 0.4483022178743612,
+              "probability_of_finishing_itm": 1.0,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": null,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 51,
+            "共同模型預期損益不為正": 51
+          }
+        },
+        "long_put": {
+          "candidate_count": 51,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_put",
+            "expiration": "2026-12-24",
+            "strike": 365.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 15.75,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 942053176,
+              "localSymbol": "AAPL  261224P00365000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2026-12-24",
+              "strike": 365.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.226245,
+              "horizon_years": 0.10449559948661846,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 30.04049900497705,
+              "expected_return_on_max_loss": 0.01907333270157273,
+              "max_loss_per_contract": 1575.0,
+              "max_profit_per_contract": 34925.0,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 1575.0,
+              "entry_debit_per_contract": 1575.0,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 349.25,
+              "probability_of_profit_at_expiry": 0.4211935808633522,
+              "probability_of_finishing_itm": 0.6569957196369258,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 51,
+            "共同模型預期損益不為正": 49
+          }
+        },
+        "short_call": {
+          "candidate_count": 51,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": null,
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "invalid_quote_or_conflicting_units": 25,
+            "裸賣看漲損失無上限，不能使用有限風險回報率排序": 26,
+            "報價或指派執行條件未通過": 26,
+            "共同模型預期損益不為正": 14
+          }
+        },
+        "short_put": {
+          "candidate_count": 51,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_put",
+            "expiration": "2026-12-24",
+            "strike": 325.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 2.200000047683716,
+            "entry_price_source": "bid",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 942052632,
+              "localSymbol": "AAPL  261224P00325000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2026-12-24",
+              "strike": 325.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.226245,
+              "horizon_years": 0.10449559948661846,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 86.08095367839397,
+              "expected_return_on_max_loss": 0.002666696211000922,
+              "max_loss_per_contract": 32279.99999523163,
+              "max_profit_per_contract": 220.00000476837158,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 32500.0,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 220.00000476837158,
+              "breakeven": 322.7999999523163,
+              "probability_of_profit_at_expiry": 0.8989655334410358,
+              "probability_of_finishing_itm": 0.11844280337078777,
+              "probability_of_touch_strike": 0.23276502055419154,
+              "probability_of_max_profit_at_expiry": 0.8815571966292122,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "invalid_payoff_or_horizon": 12,
+            "報價或指派執行條件未通過": 30,
+            "共同模型預期損益不為正": 9,
+            "invalid_quote_or_conflicting_units": 9
+          }
+        }
+      },
+      "limitations": [
+        "共同分布採用同一個有來源的波動率輸入和零預期股價回報基準；技術方向只作方向篩選，不轉成勝率或漂移。",
+        "機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。",
+        "回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。",
+        "備兌看漲按現價計入持股資本與到期股價損益；提前指派仍由獨立風險閘門處理。"
+      ],
+      "reason": null,
+      "diagnostic_candidate": {
+        "strategy": "long_put",
+        "expiration": "2026-12-24",
+        "strike": 365.0,
+        "contract_multiplier": 100.0,
+        "entry_premium_per_share": 15.75,
+        "entry_price_source": "ask",
+        "execution_gate": "blocked",
+        "contract_identity": {
+          "conId": 942053176,
+          "localSymbol": "AAPL  261224P00365000",
+          "tradingClass": "AAPL",
+          "currency": "USD",
+          "multiplier": 100,
+          "multiplier_status": "valid",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": "missing",
+          "ticker": "AAPL",
+          "expiration": "2026-12-24",
+          "strike": 365.0,
+          "right": "P"
+        },
+        "joint_metrics": {
+          "status": "available",
+          "position_basis": "single_option",
+          "forecast_volatility_decimal": 0.226245,
+          "horizon_years": 0.10449559948661846,
+          "expected_price_return_annual": 0.0,
+          "expected_value_per_contract": 30.04049900497705,
+          "expected_return_on_max_loss": 0.01907333270157273,
+          "max_loss_per_contract": 1575.0,
+          "max_profit_per_contract": 34925.0,
+          "max_loss_is_unlimited": false,
+          "capital_required_per_contract": 1575.0,
+          "entry_debit_per_contract": 1575.0,
+          "entry_credit_per_contract": 0.0,
+          "breakeven": 349.25,
+          "probability_of_profit_at_expiry": 0.4211935808633522,
+          "probability_of_finishing_itm": 0.6569957196369258,
+          "probability_of_touch_strike": 1.0,
+          "probability_of_max_profit_at_expiry": 0.0,
+          "comparability_reasons": [],
+          "probability_calibrated": false,
+          "commissions_funding_and_dividends_included": false,
+          "selection_blockers": [
+            "報價或指派執行條件未通過"
+          ]
+        }
+      },
+      "top_candidates": [],
+      "eligible_count": 0
+    },
+    "AAPL:2026-12-31": {
+      "status": "available",
+      "action": "NO_TRADE",
+      "selected_candidate": null,
+      "forecast_source": "volatility_forecast_ensemble",
+      "forecast_volatility_decimal": 0.222331,
+      "probability_calibrated": false,
+      "ranking_basis": "shared_forecast_EV_divided_by_finite_max_loss_before_costs",
+      "direction_bias": "neutral",
+      "strategy_summary": {
+        "long_call": {
+          "candidate_count": 51,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_call",
+            "expiration": "2026-12-31",
+            "strike": 185.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 173.35000610351562,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 944907618,
+              "localSymbol": "AAPL  261231C00185000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2026-12-31",
+              "strike": 185.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.222331,
+              "horizon_years": 0.12401614743182394,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -251.50061035155886,
+              "expected_return_on_max_loss": -0.014508255061806906,
+              "max_loss_per_contract": 17335.000610351562,
+              "max_profit_per_contract": null,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 17335.000610351562,
+              "entry_debit_per_contract": 17335.000610351562,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 358.3500061035156,
+              "probability_of_profit_at_expiry": 0.44863844539821374,
+              "probability_of_finishing_itm": 1.0,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": null,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 7,
+            "共同模型預期損益不為正": 7,
+            "invalid_payoff_or_horizon": 44
+          }
+        },
+        "long_put": {
+          "candidate_count": 51,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_put",
+            "expiration": "2026-12-31",
+            "strike": 360.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 13.149999618530273,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 944454609,
+              "localSymbol": "AAPL  261231P00360000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2026-12-31",
+              "strike": 360.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.222331,
+              "horizon_years": 0.12401614743182394,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 23.255400445131613,
+              "expected_return_on_max_loss": 0.017684715680418236,
+              "max_loss_per_contract": 1314.9999618530273,
+              "max_profit_per_contract": 34685.00003814697,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 1314.9999618530273,
+              "entry_debit_per_contract": 1314.9999618530273,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 346.8500003814697,
+              "probability_of_profit_at_expiry": 0.38686706699913065,
+              "probability_of_finishing_itm": 0.5744734838724598,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "invalid_payoff_or_horizon": 29,
+            "報價或指派執行條件未通過": 22,
+            "共同模型預期損益不為正": 21
+          }
+        },
+        "short_call": {
+          "candidate_count": 51,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": null,
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "invalid_quote_or_conflicting_units": 7,
+            "invalid_payoff_or_horizon": 44
+          }
+        },
+        "short_put": {
+          "candidate_count": 51,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_put",
+            "expiration": "2026-12-31",
+            "strike": 320.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 1.7000000476837158,
+            "entry_price_source": "bid",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 944454406,
+              "localSymbol": "AAPL  261231P00320000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2026-12-31",
+              "strike": 320.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.222331,
+              "horizon_years": 0.12401614743182394,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 63.33168846107675,
+              "expected_return_on_max_loss": 0.001989685468757911,
+              "max_loss_per_contract": 31829.99999523163,
+              "max_profit_per_contract": 170.00000476837158,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 32000.0,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 170.00000476837158,
+              "breakeven": 318.2999999523163,
+              "probability_of_profit_at_expiry": 0.916910929076324,
+              "probability_of_finishing_itm": 0.09399363275830926,
+              "probability_of_touch_strike": 0.18465388063201607,
+              "probability_of_max_profit_at_expiry": 0.9060063672416907,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "invalid_payoff_or_horizon": 29,
+            "報價或指派執行條件未通過": 13,
+            "共同模型預期損益不為正": 9,
+            "invalid_quote_or_conflicting_units": 9
+          }
+        }
+      },
+      "limitations": [
+        "共同分布採用同一個有來源的波動率輸入和零預期股價回報基準；技術方向只作方向篩選，不轉成勝率或漂移。",
+        "機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。",
+        "回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。",
+        "備兌看漲按現價計入持股資本與到期股價損益；提前指派仍由獨立風險閘門處理。"
+      ],
+      "reason": null,
+      "diagnostic_candidate": {
+        "strategy": "long_put",
+        "expiration": "2026-12-31",
+        "strike": 360.0,
+        "contract_multiplier": 100.0,
+        "entry_premium_per_share": 13.149999618530273,
+        "entry_price_source": "ask",
+        "execution_gate": "blocked",
+        "contract_identity": {
+          "conId": 944454609,
+          "localSymbol": "AAPL  261231P00360000",
+          "tradingClass": "AAPL",
+          "currency": "USD",
+          "multiplier": 100,
+          "multiplier_status": "valid",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": "missing",
+          "ticker": "AAPL",
+          "expiration": "2026-12-31",
+          "strike": 360.0,
+          "right": "P"
+        },
+        "joint_metrics": {
+          "status": "available",
+          "position_basis": "single_option",
+          "forecast_volatility_decimal": 0.222331,
+          "horizon_years": 0.12401614743182394,
+          "expected_price_return_annual": 0.0,
+          "expected_value_per_contract": 23.255400445131613,
+          "expected_return_on_max_loss": 0.017684715680418236,
+          "max_loss_per_contract": 1314.9999618530273,
+          "max_profit_per_contract": 34685.00003814697,
+          "max_loss_is_unlimited": false,
+          "capital_required_per_contract": 1314.9999618530273,
+          "entry_debit_per_contract": 1314.9999618530273,
+          "entry_credit_per_contract": 0.0,
+          "breakeven": 346.8500003814697,
+          "probability_of_profit_at_expiry": 0.38686706699913065,
+          "probability_of_finishing_itm": 0.5744734838724598,
+          "probability_of_touch_strike": 1.0,
+          "probability_of_max_profit_at_expiry": 0.0,
+          "comparability_reasons": [],
+          "probability_calibrated": false,
+          "commissions_funding_and_dividends_included": false,
+          "selection_blockers": [
+            "報價或指派執行條件未通過"
+          ]
+        }
+      },
+      "top_candidates": [],
+      "eligible_count": 0
+    },
+    "AAPL:2027-01-15": {
+      "status": "available",
+      "action": "NO_TRADE",
+      "selected_candidate": null,
+      "forecast_source": "volatility_forecast_ensemble",
+      "forecast_volatility_decimal": 0.225528,
+      "probability_calibrated": false,
+      "ranking_basis": "shared_forecast_EV_divided_by_finite_max_loss_before_costs",
+      "direction_bias": "neutral",
+      "strategy_summary": {
+        "long_call": {
+          "candidate_count": 97,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_call",
+            "expiration": "2027-01-15",
+            "strike": 400.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 1.3700000047683716,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 731112732,
+              "localSymbol": "AAPL  270115C00400000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2027-01-15",
+              "strike": 400.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.225528,
+              "horizon_years": 0.16511203784278286,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 16.170631920329015,
+              "expected_return_on_max_loss": 0.11803380922661394,
+              "max_loss_per_contract": 137.00000047683716,
+              "max_profit_per_contract": null,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 137.00000047683716,
+              "entry_debit_per_contract": 137.00000047683716,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 401.3700000047684,
+              "probability_of_profit_at_expiry": 0.08153216364220639,
+              "probability_of_finishing_itm": 0.08730659534816465,
+              "probability_of_touch_strike": 0.17844245650625834,
+              "probability_of_max_profit_at_expiry": null,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 97,
+            "共同模型預期損益不為正": 90
+          }
+        },
+        "long_put": {
+          "candidate_count": 97,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_put",
+            "expiration": "2027-01-15",
+            "strike": 365.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 17.450000762939453,
+            "entry_price_source": "ask",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 882927567,
+              "localSymbol": "AAPL  270115P00365000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2027-01-15",
+              "strike": 365.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.225528,
+              "horizon_years": 0.16511203784278286,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 149.02624392141774,
+              "expected_return_on_max_loss": 0.08540185524686147,
+              "max_loss_per_contract": 1745.0000762939453,
+              "max_profit_per_contract": 34754.999923706055,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 1745.0000762939453,
+              "entry_debit_per_contract": 1745.0000762939453,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 347.54999923706055,
+              "probability_of_profit_at_expiry": 0.4300532102204279,
+              "probability_of_finishing_itm": 0.639953465389351,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 97,
+            "共同模型預期損益不為正": 85
+          }
+        },
+        "short_call": {
+          "candidate_count": 97,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": null,
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "invalid_quote_or_conflicting_units": 27,
+            "裸賣看漲損失無上限，不能使用有限風險回報率排序": 58,
+            "報價或指派執行條件未通過": 58,
+            "共同模型預期損益不為正": 11,
+            "invalid_payoff_or_horizon": 12
+          }
+        },
+        "short_put": {
+          "candidate_count": 97,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_put",
+            "expiration": "2027-01-15",
+            "strike": 310.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 1.9600000381469727,
+            "entry_price_source": "bid",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 728820344,
+              "localSymbol": "AAPL  270115P00310000",
+              "tradingClass": "AAPL",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "AAPL",
+              "expiration": "2027-01-15",
+              "strike": 310.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.225528,
+              "horizon_years": 0.16511203784278286,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 100.68334351192334,
+              "expected_return_on_max_loss": 0.003268515242318911,
+              "max_loss_per_contract": 30803.999996185303,
+              "max_profit_per_contract": 196.00000381469727,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 31000.0,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 196.00000381469727,
+              "breakeven": 308.039999961853,
+              "probability_of_profit_at_expiry": 0.9322950666913532,
+              "probability_of_finishing_itm": 0.07723880754737976,
+              "probability_of_touch_strike": 0.1514028841172509,
+              "probability_of_max_profit_at_expiry": 0.9227611924526202,
+              "comparability_reasons": [],
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            }
+          },
+          "top_candidates": [],
+          "selection_blocker_counts": {
+            "invalid_payoff_or_horizon": 32,
+            "報價或指派執行條件未通過": 41,
+            "共同模型預期損益不為正": 9,
+            "invalid_quote_or_conflicting_units": 24
+          }
+        }
+      },
+      "limitations": [
+        "共同分布採用同一個有來源的波動率輸入和零預期股價回報基準；技術方向只作方向篩選，不轉成勝率或漂移。",
+        "機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。",
+        "回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。",
+        "備兌看漲按現價計入持股資本與到期股價損益；提前指派仍由獨立風險閘門處理。"
+      ],
+      "reason": null,
+      "diagnostic_candidate": {
+        "strategy": "long_call",
+        "expiration": "2027-01-15",
+        "strike": 400.0,
+        "contract_multiplier": 100.0,
+        "entry_premium_per_share": 1.3700000047683716,
+        "entry_price_source": "ask",
+        "execution_gate": "blocked",
+        "contract_identity": {
+          "conId": 731112732,
+          "localSymbol": "AAPL  270115C00400000",
+          "tradingClass": "AAPL",
+          "currency": "USD",
+          "multiplier": 100,
+          "multiplier_status": "valid",
+          "underlying_shares_per_contract": null,
+          "underlying_shares_per_contract_status": "missing",
+          "ticker": "AAPL",
+          "expiration": "2027-01-15",
+          "strike": 400.0,
+          "right": "C"
+        },
+        "joint_metrics": {
+          "status": "available",
+          "position_basis": "single_option",
+          "forecast_volatility_decimal": 0.225528,
+          "horizon_years": 0.16511203784278286,
+          "expected_price_return_annual": 0.0,
+          "expected_value_per_contract": 16.170631920329015,
+          "expected_return_on_max_loss": 0.11803380922661394,
+          "max_loss_per_contract": 137.00000047683716,
+          "max_profit_per_contract": null,
+          "max_loss_is_unlimited": false,
+          "capital_required_per_contract": 137.00000047683716,
+          "entry_debit_per_contract": 137.00000047683716,
+          "entry_credit_per_contract": 0.0,
+          "breakeven": 401.3700000047684,
+          "probability_of_profit_at_expiry": 0.08153216364220639,
+          "probability_of_finishing_itm": 0.08730659534816465,
+          "probability_of_touch_strike": 0.17844245650625834,
+          "probability_of_max_profit_at_expiry": null,
+          "comparability_reasons": [],
+          "probability_calibrated": false,
+          "commissions_funding_and_dividends_included": false,
+          "selection_blockers": [
+            "報價或指派執行條件未通過"
+          ]
+        }
+      },
+      "top_candidates": [],
+      "eligible_count": 0
+    }
+  }
+}

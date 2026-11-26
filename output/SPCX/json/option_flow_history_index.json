@@ -1,0 +1,14 @@
+[
+  {
+    "timestamp": "20260616_232236",
+    "generated_at": "2026-06-16T23:22:36.231590",
+    "file_path": "output/SPCX\\json\\option_flow_SPCX_20260616_232236.json",
+    "source_snapshot_file": "output/SPCX\\json\\option_snapshot_SPCX_20260616_232236.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-17"
+    ]
+  }
+]

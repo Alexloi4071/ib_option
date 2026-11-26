@@ -1,0 +1,2258 @@
+{
+  "metadata": {
+    "ticker": "NFLX",
+    "generated_at": "2026-06-12T21:58:51.848579",
+    "report_timestamp": "20260612_215851",
+    "snapshot_version": 1
+  },
+  "market_context": {
+    "ticker": "NFLX",
+    "expiration_date": "2026-07-17",
+    "requested_expiration": "2026-07-17",
+    "current_price": 79.35500336,
+    "session_type": "primary",
+    "option_chain_source": "ibkr_snapshot",
+    "day_count_basis": "trading_days",
+    "days_to_expiration": 24.0,
+    "trading_days_to_expiration": 24.0,
+    "calendar_days_to_expiration": 35.0,
+    "implied_volatility": 0.4139888882637024,
+    "historical_iv_mode": null,
+    "historical_iv_source": null,
+    "dividend_yield": 0.0,
+    "annual_dividend": 0.0,
+    "ex_dividend_date": null
+  },
+  "top_recommendation": {
+    "strategy_name": "Bull Put Spread",
+    "strategy_key": "bull_put_spread",
+    "confidence": "Medium",
+    "heuristic_confidence": "Medium",
+    "raw_confidence_probability": 0.52,
+    "calibrated_probability": 0.52,
+    "calibration_status": "sparse_fallback",
+    "calibration_source": "conservative_prior",
+    "calibration_sample_count": 2,
+    "calibration_confidence_interval": {
+      "lower": 0.342372,
+      "upper": 1.0
+    },
+    "suggested_strike": 70.0,
+    "thesis_type": "bullish_premium_selling_defined_risk",
+    "trade_intent": "高 IV 環境下收權利金，但先把裸賣風險封頂",
+    "rule_source_ids": [
+      "OPT_VOL_002",
+      "OPT_STRAT_001",
+      "OPT_STRAT_003",
+      "OPT_EVENT_001",
+      "OPT_EXEC_001"
+    ],
+    "rule_source_metadata": [
+      {
+        "rule_id": "OPT_VOL_002",
+        "concept_id": "rich-vol-premium-selling-defined-risk",
+        "title": "Rich IV favors premium selling only with controlled risk",
+        "source_books": [
+          "Option Volatility and Pricing - Sheldon Natenberg",
+          "Options as a Strategic Investment - Lawrence G. McMillan"
+        ],
+        "ibkr_inputs": [
+          "option_iv",
+          "bid",
+          "ask",
+          "delta",
+          "open_interest",
+          "volume"
+        ],
+        "confidence_effect": "none_source_only"
+      },
+      {
+        "rule_id": "OPT_STRAT_001",
+        "concept_id": "short-put-accumulation-assignment",
+        "title": "Short put is an accumulation and assignment-risk trade",
+        "source_books": [
+          "Options as a Strategic Investment - Lawrence G. McMillan",
+          "Trading Options Greeks - Dan Passarelli"
+        ],
+        "ibkr_inputs": [
+          "strike",
+          "premium",
+          "delta",
+          "bid",
+          "ask",
+          "open_interest"
+        ],
+        "confidence_effect": "none_source_only"
+      },
+      {
+        "rule_id": "OPT_STRAT_003",
+        "concept_id": "vertical-spread-cost-and-risk-control",
+        "title": "Vertical spreads trade directional thesis with bounded risk",
+        "source_books": [
+          "Options as a Strategic Investment - Lawrence G. McMillan",
+          "Option Volatility and Pricing - Sheldon Natenberg"
+        ],
+        "ibkr_inputs": [
+          "bid",
+          "ask",
+          "strike_width",
+          "delta",
+          "open_interest",
+          "volume"
+        ],
+        "confidence_effect": "none_source_only"
+      },
+      {
+        "rule_id": "OPT_EVENT_001",
+        "concept_id": "event-iv-crush-and-expected-move",
+        "title": "Event volatility must separate expected move from IV crush",
+        "source_books": [
+          "Option Volatility and Pricing - Sheldon Natenberg",
+          "Volatility Trading - Euan Sinclair"
+        ],
+        "ibkr_inputs": [
+          "option_iv",
+          "expiry_chain",
+          "straddle_mid",
+          "bid",
+          "ask"
+        ],
+        "confidence_effect": "none_source_only"
+      }
+    ],
+    "selected_reference": "short $70.00 / long $65.00",
+    "premium_per_share": null,
+    "premium_basis": null,
+    "breakeven": 69.425
+  },
+  "strategy_recommendations": [
+    {
+      "strategy_name": "Bull Put Spread",
+      "confidence": "Medium",
+      "heuristic_confidence": "Medium",
+      "raw_confidence_probability": 0.52,
+      "calibrated_probability": 0.52,
+      "calibration_status": "sparse_fallback",
+      "calibration_source": "conservative_prior",
+      "calibration_sample_count": 2,
+      "calibration_confidence_interval": {
+        "lower": 0.342372,
+        "upper": 1.0
+      },
+      "suggested_strike": 70.0,
+      "risk_model": "quote_based_live_contracts",
+      "pricing_requirements": "satisfied_from_current_option_chain",
+      "thesis_type": "bullish_premium_selling_defined_risk",
+      "trade_intent": "高 IV 環境下收權利金，但先把裸賣風險封頂",
+      "rule_source_ids": [
+        "OPT_VOL_002",
+        "OPT_STRAT_001",
+        "OPT_STRAT_003",
+        "OPT_EVENT_001",
+        "OPT_EXEC_001"
+      ],
+      "rule_source_metadata": [
+        {
+          "rule_id": "OPT_VOL_002",
+          "concept_id": "rich-vol-premium-selling-defined-risk",
+          "title": "Rich IV favors premium selling only with controlled risk",
+          "source_books": [
+            "Option Volatility and Pricing - Sheldon Natenberg",
+            "Options as a Strategic Investment - Lawrence G. McMillan"
+          ],
+          "ibkr_inputs": [
+            "option_iv",
+            "bid",
+            "ask",
+            "delta",
+            "open_interest",
+            "volume"
+          ],
+          "confidence_effect": "none_source_only"
+        },
+        {
+          "rule_id": "OPT_STRAT_001",
+          "concept_id": "short-put-accumulation-assignment",
+          "title": "Short put is an accumulation and assignment-risk trade",
+          "source_books": [
+            "Options as a Strategic Investment - Lawrence G. McMillan",
+            "Trading Options Greeks - Dan Passarelli"
+          ],
+          "ibkr_inputs": [
+            "strike",
+            "premium",
+            "delta",
+            "bid",
+            "ask",
+            "open_interest"
+          ],
+          "confidence_effect": "none_source_only"
+        },
+        {
+          "rule_id": "OPT_STRAT_003",
+          "concept_id": "vertical-spread-cost-and-risk-control",
+          "title": "Vertical spreads trade directional thesis with bounded risk",
+          "source_books": [
+            "Options as a Strategic Investment - Lawrence G. McMillan",
+            "Option Volatility and Pricing - Sheldon Natenberg"
+          ],
+          "ibkr_inputs": [
+            "bid",
+            "ask",
+            "strike_width",
+            "delta",
+            "open_interest",
+            "volume"
+          ],
+          "confidence_effect": "none_source_only"
+        },
+        {
+          "rule_id": "OPT_EVENT_001",
+          "concept_id": "event-iv-crush-and-expected-move",
+          "title": "Event volatility must separate expected move from IV crush",
+          "source_books": [
+            "Option Volatility and Pricing - Sheldon Natenberg",
+            "Volatility Trading - Euan Sinclair"
+          ],
+          "ibkr_inputs": [
+            "option_iv",
+            "expiry_chain",
+            "straddle_mid",
+            "bid",
+            "ask"
+          ],
+          "confidence_effect": "none_source_only"
+        }
+      ],
+      "max_profit": 57.5,
+      "max_loss": 442.5,
+      "execution_gate_status": "passed",
+      "execution_gate_reasons": [],
+      "reasoning": [
+        "Valuation is attractive",
+        "IV/HV ratio 1.54 is elevated",
+        "Prefer defined-risk premium selling in high IV",
+        "IV Rank/Percentile unavailable; decision falls back to IV/HV ratio",
+        "Risk/reward is withheld here until live option premium and spread width are available"
+      ]
+    },
+    {
+      "strategy_name": "Short Put",
+      "confidence": "Medium",
+      "heuristic_confidence": "Medium",
+      "raw_confidence_probability": 0.52,
+      "calibrated_probability": 0.52,
+      "calibration_status": "sparse_fallback",
+      "calibration_source": "conservative_prior",
+      "calibration_sample_count": 2,
+      "calibration_confidence_interval": {
+        "lower": 0.342372,
+        "upper": 1.0
+      },
+      "suggested_strike": 70.0,
+      "risk_model": "requires_live_option_pricing",
+      "pricing_requirements": "Resolve final strike, premium, and defined-risk width from live option quotes before sizing",
+      "thesis_type": "bullish_accumulation_via_put_sale",
+      "trade_intent": "在高 IV 或估值有吸引力時，以收權利金方式等待接貨",
+      "rule_source_ids": [
+        "OPT_VOL_002",
+        "OPT_STRAT_001",
+        "OPT_EXEC_001"
+      ],
+      "rule_source_metadata": [
+        {
+          "rule_id": "OPT_VOL_002",
+          "concept_id": "rich-vol-premium-selling-defined-risk",
+          "title": "Rich IV favors premium selling only with controlled risk",
+          "source_books": [
+            "Option Volatility and Pricing - Sheldon Natenberg",
+            "Options as a Strategic Investment - Lawrence G. McMillan"
+          ],
+          "ibkr_inputs": [
+            "option_iv",
+            "bid",
+            "ask",
+            "delta",
+            "open_interest",
+            "volume"
+          ],
+          "confidence_effect": "none_source_only"
+        },
+        {
+          "rule_id": "OPT_STRAT_001",
+          "concept_id": "short-put-accumulation-assignment",
+          "title": "Short put is an accumulation and assignment-risk trade",
+          "source_books": [
+            "Options as a Strategic Investment - Lawrence G. McMillan",
+            "Trading Options Greeks - Dan Passarelli"
+          ],
+          "ibkr_inputs": [
+            "strike",
+            "premium",
+            "delta",
+            "bid",
+            "ask",
+            "open_interest"
+          ],
+          "confidence_effect": "none_source_only"
+        },
+        {
+          "rule_id": "OPT_EXEC_001",
+          "concept_id": "execution-quality-and-liquidity-filter",
+          "title": "Theoretical edge is invalid without executable liquidity",
+          "source_books": [
+            "Positional Option Trading - Euan Sinclair",
+            "Trading Options Greeks - Dan Passarelli"
+          ],
+          "ibkr_inputs": [
+            "bid",
+            "ask",
+            "volume",
+            "open_interest",
+            "short_interest",
+            "borrow_status"
+          ],
+          "confidence_effect": "none_source_only"
+        }
+      ],
+      "max_profit": null,
+      "max_loss": null,
+      "execution_gate_status": "passed",
+      "execution_gate_reasons": [],
+      "reasoning": [
+        "Valuation is attractive",
+        "IV/HV ratio 1.54 is elevated",
+        "Use Short Put only if you are willing to take assignment and accumulate shares",
+        "IV Rank/Percentile unavailable; decision falls back to IV/HV ratio",
+        "Risk/reward is withheld here until live option premium and spread width are available"
+      ]
+    },
+    {
+      "strategy_name": "Bear Call Spread",
+      "confidence": "Medium",
+      "heuristic_confidence": "Medium",
+      "raw_confidence_probability": 0.52,
+      "calibrated_probability": 0.52,
+      "calibration_status": "sparse_fallback",
+      "calibration_source": "conservative_prior",
+      "calibration_sample_count": 2,
+      "calibration_confidence_interval": {
+        "lower": 0.342372,
+        "upper": 1.0
+      },
+      "suggested_strike": 90.0,
+      "risk_model": "quote_based_live_contracts",
+      "pricing_requirements": "satisfied_from_current_option_chain",
+      "thesis_type": "bearish_premium_selling_defined_risk",
+      "trade_intent": "高 IV 偏空時收權利金，並限制裸空 Call 風險",
+      "rule_source_ids": [
+        "OPT_VOL_002",
+        "OPT_STRAT_003",
+        "OPT_EVENT_001",
+        "OPT_EXEC_001"
+      ],
+      "rule_source_metadata": [
+        {
+          "rule_id": "OPT_VOL_002",
+          "concept_id": "rich-vol-premium-selling-defined-risk",
+          "title": "Rich IV favors premium selling only with controlled risk",
+          "source_books": [
+            "Option Volatility and Pricing - Sheldon Natenberg",
+            "Options as a Strategic Investment - Lawrence G. McMillan"
+          ],
+          "ibkr_inputs": [
+            "option_iv",
+            "bid",
+            "ask",
+            "delta",
+            "open_interest",
+            "volume"
+          ],
+          "confidence_effect": "none_source_only"
+        },
+        {
+          "rule_id": "OPT_STRAT_003",
+          "concept_id": "vertical-spread-cost-and-risk-control",
+          "title": "Vertical spreads trade directional thesis with bounded risk",
+          "source_books": [
+            "Options as a Strategic Investment - Lawrence G. McMillan",
+            "Option Volatility and Pricing - Sheldon Natenberg"
+          ],
+          "ibkr_inputs": [
+            "bid",
+            "ask",
+            "strike_width",
+            "delta",
+            "open_interest",
+            "volume"
+          ],
+          "confidence_effect": "none_source_only"
+        },
+        {
+          "rule_id": "OPT_EVENT_001",
+          "concept_id": "event-iv-crush-and-expected-move",
+          "title": "Event volatility must separate expected move from IV crush",
+          "source_books": [
+            "Option Volatility and Pricing - Sheldon Natenberg",
+            "Volatility Trading - Euan Sinclair"
+          ],
+          "ibkr_inputs": [
+            "option_iv",
+            "expiry_chain",
+            "straddle_mid",
+            "bid",
+            "ask"
+          ],
+          "confidence_effect": "none_source_only"
+        },
+        {
+          "rule_id": "OPT_EXEC_001",
+          "concept_id": "execution-quality-and-liquidity-filter",
+          "title": "Theoretical edge is invalid without executable liquidity",
+          "source_books": [
+            "Positional Option Trading - Euan Sinclair",
+            "Trading Options Greeks - Dan Passarelli"
+          ],
+          "ibkr_inputs": [
+            "bid",
+            "ask",
+            "volume",
+            "open_interest",
+            "short_interest",
+            "borrow_status"
+          ],
+          "confidence_effect": "none_source_only"
+        }
+      ],
+      "max_profit": 48.0,
+      "max_loss": 452.0,
+      "execution_gate_status": "passed",
+      "execution_gate_reasons": [],
+      "reasoning": [
+        "Trend is down",
+        "IV/HV ratio 1.54 is elevated",
+        "Prefer defined-risk bearish premium selling in high IV",
+        "IV Rank/Percentile unavailable; decision falls back to IV/HV ratio",
+        "Risk/reward is withheld here until live option premium and spread width are available"
+      ]
+    }
+  ],
+  "module22_summary": {
+    "status": "success",
+    "reason": null,
+    "execution_mode": "live_ready",
+    "session_type": "primary",
+    "coverage_audit": {
+      "status": "usable",
+      "execution_mode": "live_ready",
+      "session_type": "primary",
+      "overall": {
+        "completeness_score_pct": 98.75,
+        "avg_bid_ask_coverage_pct": 100.0,
+        "avg_mark_price_coverage_pct": 100.0,
+        "avg_market_price_coverage_pct": 100.0,
+        "avg_open_interest_positive_rate_pct": 100.0,
+        "avg_volume_positive_rate_pct": 87.5,
+        "atm_priced_count": 12,
+        "atm_executable_count": 12,
+        "quote_only_diagnostic_ready": true,
+        "ranking_ready": true
+      },
+      "ibkr_market_data": {
+        "source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "is_delayed": false,
+        "is_frozen": false,
+        "total_contracts": 16,
+        "two_sided_quote_count": 16,
+        "mark_only_count": 0,
+        "bad_quote_count": 0,
+        "wide_spread_count": 0,
+        "mark_only_rate_pct": 0.0,
+        "bad_quote_rate_pct": 0.0,
+        "wide_spread_rate_pct": 0.0,
+        "model_greeks_count": 16,
+        "model_greeks_rate_pct": 100.0,
+        "model_iv_count": 16,
+        "model_iv_rate_pct": 100.0,
+        "wait_seconds": 2.62,
+        "warnings": []
+      },
+      "reasons": [],
+      "calls": {
+        "total_contracts": 8,
+        "bid_ask_coverage_pct": 100.0,
+        "mark_price_coverage_pct": 100.0,
+        "market_price_coverage_pct": 100.0,
+        "open_interest_missing_rate_pct": 0.0,
+        "open_interest_positive_rate_pct": 100.0,
+        "volume_missing_rate_pct": 0.0,
+        "volume_positive_rate_pct": 75.0,
+        "atm_nearby_contracts": [
+          {
+            "strike": 80.0,
+            "bid": 3.9,
+            "ask": 4.0,
+            "mark_price": 3.9135,
+            "market_price": 3.9135,
+            "open_interest": 6556,
+            "volume": 446,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 75.0,
+            "bid": 6.75,
+            "ask": 7.4,
+            "mark_price": 6.7757,
+            "market_price": 6.7757,
+            "open_interest": 8250,
+            "volume": 8,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 85.0,
+            "bid": 2.08,
+            "ask": 2.13,
+            "mark_price": 2.0901,
+            "market_price": 2.0901,
+            "open_interest": 22050,
+            "volume": 451,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 70.0,
+            "bid": 10.5,
+            "ask": 12.7,
+            "mark_price": 10.5379,
+            "market_price": 10.5379,
+            "open_interest": 4309,
+            "volume": 0,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 90.0,
+            "bid": 1.09,
+            "ask": 1.1,
+            "mark_price": 1.09,
+            "market_price": 1.09,
+            "open_interest": 42944,
+            "volume": 1258,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 65.0,
+            "bid": 14.85,
+            "ask": 17.1,
+            "mark_price": 14.9406,
+            "market_price": 14.9406,
+            "open_interest": 157,
+            "volume": 0,
+            "is_priced": true,
+            "is_executable": true
+          }
+        ],
+        "atm_priced_count": 6,
+        "atm_executable_count": 6
+      },
+      "puts": {
+        "total_contracts": 8,
+        "bid_ask_coverage_pct": 100.0,
+        "mark_price_coverage_pct": 100.0,
+        "market_price_coverage_pct": 100.0,
+        "open_interest_missing_rate_pct": 0.0,
+        "open_interest_positive_rate_pct": 100.0,
+        "volume_missing_rate_pct": 0.0,
+        "volume_positive_rate_pct": 100.0,
+        "atm_nearby_contracts": [
+          {
+            "strike": 80.0,
+            "bid": 4.2,
+            "ask": 4.3,
+            "mark_price": 4.2895,
+            "market_price": 4.2895,
+            "open_interest": 41502,
+            "volume": 286,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 75.0,
+            "bid": 2.11,
+            "ask": 2.17,
+            "mark_price": 2.1596,
+            "market_price": 2.1596,
+            "open_interest": 68810,
+            "volume": 544,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 85.0,
+            "bid": 7.3,
+            "ask": 7.5,
+            "mark_price": 7.4817,
+            "market_price": 7.4817,
+            "open_interest": 15823,
+            "volume": 268,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 70.0,
+            "bid": 0.91,
+            "ask": 0.95,
+            "mark_price": 0.9268,
+            "market_price": 0.9268,
+            "open_interest": 20416,
+            "volume": 180,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 90.0,
+            "bid": 11.1,
+            "ask": 11.5,
+            "mark_price": 11.4839,
+            "market_price": 11.4839,
+            "open_interest": 23082,
+            "volume": 225,
+            "is_priced": true,
+            "is_executable": true
+          },
+          {
+            "strike": 65.0,
+            "bid": 0.34,
+            "ask": 0.37,
+            "mark_price": 0.3691,
+            "market_price": 0.3691,
+            "open_interest": 6076,
+            "volume": 11,
+            "is_priced": true,
+            "is_executable": true
+          }
+        ],
+        "atm_priced_count": 6,
+        "atm_executable_count": 6
+      }
+    },
+    "best_strikes": {
+      "long_call": {
+        "strike": 80.0,
+        "score": 69.26,
+        "reason": "流動性優秀、Delta band fit 佳、打和價在預期波幅內"
+      },
+      "long_put": {
+        "strike": 80.0,
+        "score": 68.26,
+        "reason": "流動性優秀、Delta band fit 佳、打和價在預期波幅內"
+      },
+      "short_call": {
+        "strike": 90.0,
+        "score": 80.19,
+        "reason": "流動性優秀、Delta band fit 佳、行使價在預期波幅外"
+      },
+      "short_put": {
+        "strike": 70.0,
+        "score": 73.24,
+        "reason": "安全概率 84.7%、流動性優秀、Delta band fit 佳"
+      }
+    }
+  },
+  "canonical_option_context": {
+    "long_call": {
+      "strategy_key": "long_call",
+      "option_type": "call",
+      "entry_side": "buy",
+      "selection_source": "module22_best_strike",
+      "strike": 80.0,
+      "expiration": null,
+      "premium_per_share": 4.0,
+      "premium_basis": "ask",
+      "bid": 3.9000000953674316,
+      "ask": 4.0,
+      "last_price": 3.950000047683716,
+      "mark_price": 3.913515329360962,
+      "open_interest": 6556,
+      "volume": 446,
+      "module22_score": 69.26,
+      "module22_reason": "流動性優秀、Delta band fit 佳、打和價在預期波幅內",
+      "contract": {
+        "strike": 80.0,
+        "bid": 3.9000000953674316,
+        "ask": 4.0,
+        "mid_price": 3.950000047683716,
+        "mark_price": 3.913515329360962,
+        "last_price": 3.950000047683716,
+        "market_price": 3.913515329360962,
+        "volume": 446,
+        "open_interest": 6556,
+        "implied_volatility": 41.4,
+        "impliedVolatility": 41.4,
+        "implied_volatility_percent": 41.398887634277344,
+        "implied_volatility_decimal": 0.4139888882637024,
+        "delta": 0.5129,
+        "gamma": 0.0389,
+        "theta": -22.6842,
+        "vega": 9.8329,
+        "rho": null,
+        "pvDividend": 0.0,
+        "pv_dividend": 0.0,
+        "greeks_source": "ibkr_snapshot",
+        "greeks_source_raw": "ibkr_snapshot",
+        "greeks_source_effective": "ibkr_snapshot",
+        "raw_greeks_missing_fields": [],
+        "greeks_missing_fields": [],
+        "greeks_were_calculated": false,
+        "data_quality": "complete",
+        "market_data_type": 1,
+        "outside_rth": false,
+        "warnings": [],
+        "lastPrice": 3.950000047683716,
+        "markPrice": 3.913515329360962,
+        "openInterest": 6556,
+        "option_type": "call",
+        "iv_source": "module22_derived",
+        "module22_reason": "流動性優秀、Delta band fit 佳、打和價在預期波幅內",
+        "module22_score": 69.26
+      }
+    },
+    "long_put": {
+      "strategy_key": "long_put",
+      "option_type": "put",
+      "entry_side": "buy",
+      "selection_source": "module22_best_strike",
+      "strike": 80.0,
+      "expiration": null,
+      "premium_per_share": 4.3,
+      "premium_basis": "ask",
+      "bid": 4.199999809265137,
+      "ask": 4.300000190734863,
+      "last_price": 4.210000038146973,
+      "mark_price": 4.2895026206970215,
+      "open_interest": 41502,
+      "volume": 286,
+      "module22_score": 68.26,
+      "module22_reason": "流動性優秀、Delta band fit 佳、打和價在預期波幅內",
+      "contract": {
+        "strike": 80.0,
+        "bid": 4.199999809265137,
+        "ask": 4.300000190734863,
+        "mid_price": 4.25,
+        "mark_price": 4.2895026206970215,
+        "last_price": 4.210000038146973,
+        "market_price": 4.2895026206970215,
+        "volume": 286,
+        "open_interest": 41502,
+        "implied_volatility": 41.4,
+        "impliedVolatility": 41.4,
+        "implied_volatility_percent": 41.398887634277344,
+        "implied_volatility_decimal": 0.4139888882637024,
+        "delta": 0.4903,
+        "gamma": 0.0392,
+        "theta": -20.1509,
+        "vega": 9.8266,
+        "rho": null,
+        "pvDividend": 0.0,
+        "pv_dividend": 0.0,
+        "greeks_source": "ibkr_snapshot",
+        "greeks_source_raw": "ibkr_snapshot",
+        "greeks_source_effective": "ibkr_snapshot",
+        "raw_greeks_missing_fields": [],
+        "greeks_missing_fields": [],
+        "greeks_were_calculated": false,
+        "data_quality": "complete",
+        "market_data_type": 1,
+        "outside_rth": false,
+        "warnings": [],
+        "lastPrice": 4.210000038146973,
+        "markPrice": 4.2895026206970215,
+        "openInterest": 41502,
+        "option_type": "put",
+        "iv_source": "module22_derived",
+        "module22_reason": "流動性優秀、Delta band fit 佳、打和價在預期波幅內",
+        "module22_score": 68.26
+      }
+    },
+    "short_call": {
+      "strategy_key": "short_call",
+      "option_type": "call",
+      "entry_side": "sell",
+      "selection_source": "module22_best_strike",
+      "strike": 90.0,
+      "expiration": null,
+      "premium_per_share": 1.09,
+      "premium_basis": "bid",
+      "bid": 1.090000033378601,
+      "ask": 1.100000023841858,
+      "last_price": 1.090000033378601,
+      "mark_price": 1.090000033378601,
+      "open_interest": 42944,
+      "volume": 1258,
+      "module22_score": 80.19,
+      "module22_reason": "流動性優秀、Delta band fit 佳、行使價在預期波幅外",
+      "contract": {
+        "strike": 90.0,
+        "bid": 1.090000033378601,
+        "ask": 1.100000023841858,
+        "mid_price": 1.0950000286102295,
+        "mark_price": 1.090000033378601,
+        "last_price": 1.090000033378601,
+        "market_price": 1.090000033378601,
+        "volume": 1258,
+        "open_interest": 42944,
+        "implied_volatility": 42.73,
+        "impliedVolatility": 42.73,
+        "implied_volatility_percent": 42.72809600830078,
+        "implied_volatility_decimal": 0.4272809624671936,
+        "delta": 0.1961,
+        "gamma": 0.0263,
+        "theta": -16.4385,
+        "vega": 7.1378,
+        "rho": null,
+        "pvDividend": 0.0,
+        "pv_dividend": 0.0,
+        "greeks_source": "ibkr_snapshot",
+        "greeks_source_raw": "ibkr_snapshot",
+        "greeks_source_effective": "ibkr_snapshot",
+        "raw_greeks_missing_fields": [],
+        "greeks_missing_fields": [],
+        "greeks_were_calculated": false,
+        "data_quality": "complete",
+        "market_data_type": 1,
+        "outside_rth": false,
+        "warnings": [],
+        "lastPrice": 1.090000033378601,
+        "markPrice": 1.090000033378601,
+        "openInterest": 42944,
+        "option_type": "call",
+        "iv_source": "module22_derived",
+        "module22_reason": "流動性優秀、Delta band fit 佳、行使價在預期波幅外",
+        "module22_score": 80.19
+      }
+    },
+    "short_put": {
+      "strategy_key": "short_put",
+      "option_type": "put",
+      "entry_side": "sell",
+      "selection_source": "module22_best_strike",
+      "strike": 70.0,
+      "expiration": null,
+      "premium_per_share": 0.91,
+      "premium_basis": "bid",
+      "bid": 0.9100000262260437,
+      "ask": 0.949999988079071,
+      "last_price": 0.9300000071525574,
+      "mark_price": 0.92676842212677,
+      "open_interest": 20416,
+      "volume": 180,
+      "module22_score": 73.24,
+      "module22_reason": "安全概率 84.7%、流動性優秀、Delta band fit 佳",
+      "contract": {
+        "strike": 70.0,
+        "bid": 0.9100000262260437,
+        "ask": 0.949999988079071,
+        "mid_price": 0.9300000071525574,
+        "mark_price": 0.92676842212677,
+        "last_price": 0.9300000071525574,
+        "market_price": 0.92676842212677,
+        "volume": 180,
+        "open_interest": 20416,
+        "implied_volatility": 43.63,
+        "impliedVolatility": 43.63,
+        "implied_volatility_percent": 43.63376998901367,
+        "implied_volatility_decimal": 0.4363376796245575,
+        "delta": 0.1527,
+        "gamma": 0.0222,
+        "theta": -13.1592,
+        "vega": 6.0191,
+        "rho": null,
+        "pvDividend": 0.0,
+        "pv_dividend": 0.0,
+        "greeks_source": "ibkr_snapshot",
+        "greeks_source_raw": "ibkr_snapshot",
+        "greeks_source_effective": "ibkr_snapshot",
+        "raw_greeks_missing_fields": [],
+        "greeks_missing_fields": [],
+        "greeks_were_calculated": false,
+        "data_quality": "complete",
+        "market_data_type": 1,
+        "outside_rth": false,
+        "warnings": [],
+        "lastPrice": 0.9300000071525574,
+        "markPrice": 0.92676842212677,
+        "openInterest": 20416,
+        "option_type": "put",
+        "iv_source": "module22_derived",
+        "module22_reason": "安全概率 84.7%、流動性優秀、Delta band fit 佳",
+        "module22_score": 73.24
+      }
+    }
+  },
+  "quote_based_payoff": {
+    "long_call": {
+      "strategy_name": "Long Call",
+      "status": "priced",
+      "quote_source": "ask",
+      "premium_basis": "ask",
+      "selection_source": "module22_best_strike",
+      "strike": 80.0,
+      "expiration": null,
+      "bid": 3.9,
+      "ask": 4.0,
+      "mark_price": 3.9135,
+      "last_price": 3.95,
+      "open_interest": 6556,
+      "volume": 446,
+      "premium_per_share": 4.0,
+      "premium_per_contract": 400.0,
+      "credit_or_debit": "debit",
+      "max_profit": "Unlimited",
+      "max_loss": 400.0,
+      "breakeven": 84.0
+    },
+    "long_put": {
+      "strategy_name": "Long Put",
+      "status": "priced",
+      "quote_source": "ask",
+      "premium_basis": "ask",
+      "selection_source": "module22_best_strike",
+      "strike": 80.0,
+      "expiration": null,
+      "bid": 4.2,
+      "ask": 4.3,
+      "mark_price": 4.2895,
+      "last_price": 4.21,
+      "open_interest": 41502,
+      "volume": 286,
+      "premium_per_share": 4.3,
+      "premium_per_contract": 430.0,
+      "credit_or_debit": "debit",
+      "max_profit": 7570.0,
+      "max_loss": 430.0,
+      "breakeven": 75.7
+    },
+    "bull_put_spread": {
+      "strategy_name": "Bull Put Spread",
+      "status": "priced",
+      "selection_source": "module32_top_spread",
+      "short_strike": 70.0,
+      "long_strike": 65.0,
+      "short_leg_premium": 0.93,
+      "long_leg_premium": 0.355,
+      "net_premium": 57.5,
+      "credit_or_debit": "credit",
+      "max_profit": 57.5,
+      "max_loss": 442.5,
+      "breakeven": 69.425,
+      "width": 5.0
+    },
+    "bear_call_spread": {
+      "strategy_name": "Bear Call Spread",
+      "status": "priced",
+      "selection_source": "matched_module22_short_strike",
+      "short_strike": 90.0,
+      "long_strike": 95.0,
+      "short_leg_premium": 1.095,
+      "long_leg_premium": 0.615,
+      "net_premium": 48.0,
+      "credit_or_debit": "credit",
+      "max_profit": 48.0,
+      "max_loss": 452.0,
+      "breakeven": 90.48,
+      "width": 5.0
+    }
+  },
+  "module41_surface": {
+    "status": "available",
+    "fit_mode": "smile_fallback",
+    "data_points": 8,
+    "unique_dtes": 1,
+    "unique_moneyness_points": 8,
+    "min_dte": 24.0,
+    "max_dte": 24.0,
+    "atm_surface_iv": 0.415273540251427,
+    "atm_surface_iv_percent": 41.53
+  },
+  "module42_forecast": {
+    "status": "available",
+    "forecast_horizon_days": 24,
+    "forecast_volatility": 0.333722,
+    "forecast_volatility_percent": 33.37,
+    "confidence": "Medium",
+    "model_name": "volatility_forecast_ensemble",
+    "components": {
+      "realized_anchor": 0.231827,
+      "current_iv": 0.413989,
+      "smile_anchor": null,
+      "surface_anchor": 0.415274,
+      "surface_fit_mode": "smile_fallback",
+      "surface_gap": -0.001285,
+      "variance_ratio": 1.5411,
+      "curve_regime": "unavailable",
+      "expiry_bias": -0.01,
+      "expiration_context": {
+        "best_expiration": "2026-07-02",
+        "best_days": 20,
+        "best_trading_days": 20,
+        "best_calendar_days": 20,
+        "best_score": 69,
+        "best_grade": "B",
+        "best_premium": 2.76,
+        "best_category": "swing",
+        "reasons": [
+          "Score 69 (B) is the strongest expiry candidate.",
+          "IV/HV 1.17 makes long premium expensive versus realized volatility.",
+          "This expiry is near the curve median.",
+          "The IV term structure is relatively flat across analyzed expiries."
+        ],
+        "alternatives": [
+          {
+            "expiration": "2026-07-10",
+            "days": 28,
+            "score": 69,
+            "grade": "B"
+          },
+          {
+            "expiration": "2026-06-26",
+            "days": 14,
+            "score": 64,
+            "grade": "C"
+          }
+        ],
+        "strategy_type": "long_call",
+        "best_selection_source": "preferred_strike",
+        "variance_premium_context": {
+          "iv_hv_ratio": 1.1745,
+          "label": "rich_vs_realized",
+          "score_adjustment": -6,
+          "note": "IV/HV 1.17 makes long premium expensive versus realized volatility."
+        },
+        "term_structure_context": {
+          "label": "neutral_vs_curve",
+          "iv_gap_percent_points": 0.0,
+          "score_adjustment": 0,
+          "note": "This expiry is near the curve median.",
+          "curve_regime": "flat",
+          "curve_note": "The IV term structure is relatively flat across analyzed expiries."
+        },
+        "event_volatility_context": {
+          "status": "available",
+          "has_event": true,
+          "event_type": "earnings",
+          "earnings_date": "2026-07-15",
+          "valuation_date": "2026-06-12",
+          "days_to_event": 33,
+          "event_within_expiry": false,
+          "passes_through_event": false,
+          "pre_event_window": false,
+          "event_window_severity": "distant",
+          "vol_crush_risk": "none",
+          "event_iv_richness": null,
+          "expected_crush_bias": 0.0
+        },
+        "expiry_choice_context": {
+          "preferred_holding_window": "30-60 trading days",
+          "premium_basis": "ask",
+          "delta_available": true,
+          "theta_available": true,
+          "data_missing_fields": [],
+          "data_quality_warnings": []
+        }
+      },
+      "event_volatility_context": {
+        "status": "available",
+        "has_event": true,
+        "event_type": "earnings",
+        "earnings_date": "2026-07-15",
+        "valuation_date": "2026-06-12",
+        "days_to_event": 33,
+        "event_within_expiry": false,
+        "passes_through_event": false,
+        "pre_event_window": false,
+        "event_window_severity": "distant",
+        "vol_crush_risk": "none",
+        "event_iv_richness": null,
+        "expected_crush_bias": 0.0
+      },
+      "event_vol_crush_module": {
+        "status": "available",
+        "model_name": "event_vol_crush_v1",
+        "event_context": {
+          "status": "available",
+          "has_event": true,
+          "event_type": "earnings",
+          "earnings_date": "2026-07-15",
+          "valuation_date": "2026-06-12",
+          "days_to_event": 33,
+          "event_within_expiry": false,
+          "passes_through_event": false,
+          "pre_event_window": false,
+          "event_window_severity": "distant",
+          "vol_crush_risk": "none",
+          "event_iv_richness": null,
+          "expected_crush_bias": 0.0
+        },
+        "event_iv_richness": "unknown",
+        "expected_crush_percent_points": 0.0,
+        "structure_suitability": {
+          "long_premium": "neutral",
+          "short_premium": "neutral",
+          "defined_risk_spread": "neutral",
+          "calendar_spread": "neutral",
+          "preferred_bias": "neutral",
+          "rationale": [
+            "Expiry does not pass through the event."
+          ]
+        },
+        "expected_move_context": {
+          "current_price": 79.355,
+          "option_implied_move_percent": null,
+          "historical_event_move_percent": null,
+          "move_richness": "unavailable"
+        },
+        "notes": [
+          "Event-volatility analysis generated for NFLX."
+        ]
+      }
+    }
+  },
+  "module47_event_vol": {
+    "status": "available",
+    "model_name": "event_vol_crush_v1",
+    "event_context": {
+      "status": "available",
+      "has_event": true,
+      "event_type": "earnings",
+      "earnings_date": "2026-07-15",
+      "valuation_date": "2026-06-12",
+      "days_to_event": 33,
+      "event_within_expiry": false,
+      "passes_through_event": false,
+      "pre_event_window": false,
+      "event_window_severity": "distant",
+      "vol_crush_risk": "none",
+      "event_iv_richness": null,
+      "expected_crush_bias": 0.0
+    },
+    "event_iv_richness": "unknown",
+    "expected_crush_percent_points": 0.0,
+    "structure_suitability": {
+      "long_premium": "neutral",
+      "short_premium": "neutral",
+      "defined_risk_spread": "neutral",
+      "calendar_spread": "neutral",
+      "preferred_bias": "neutral",
+      "rationale": [
+        "Expiry does not pass through the event."
+      ]
+    },
+    "expected_move_context": {
+      "current_price": 79.355,
+      "option_implied_move_percent": null,
+      "historical_event_move_percent": null,
+      "move_richness": "unavailable"
+    },
+    "notes": [
+      "Event-volatility analysis generated for NFLX."
+    ]
+  },
+  "execution_quality_context": {
+    "status": "healthy",
+    "option_data_status": "healthy",
+    "option_chain_execution_mode": "live_ready",
+    "ibkr_market_data_type": 1,
+    "ibkr_bad_quote_rate_pct": 0.0,
+    "ibkr_wide_spread_rate_pct": 0.0,
+    "ibkr_mark_only_rate_pct": 0.0,
+    "option_liquidity_status": "healthy",
+    "option_liquidity_score": 84.33,
+    "short_term_liquidity_status": "unknown",
+    "acceleration_ratio": null,
+    "squeeze_risk": "unknown",
+    "squeeze_score": null,
+    "shortable_difficulty": null,
+    "large_order_bias": "unknown",
+    "significant_large_orders": 0,
+    "large_order_value_total": null,
+    "volume_profile_status": "unknown",
+    "reasons": [],
+    "warnings": [],
+    "blockers": []
+  },
+  "outcome_placeholder": {
+    "status": "unlabeled",
+    "label_timestamp": null,
+    "label_method": null,
+    "label_confidence": null,
+    "horizon_trading_days": null,
+    "entry_price": null,
+    "exit_price": null,
+    "entry_underlying_price": null,
+    "exit_underlying_price": null,
+    "entry_option_price": null,
+    "exit_option_price": null,
+    "entry_price_basis": null,
+    "exit_price_basis": null,
+    "slippage_per_contract": null,
+    "commission_per_contract": null,
+    "realized_pnl": null,
+    "realized_pnl_percent": null,
+    "max_adverse_excursion": null,
+    "max_favorable_excursion": null,
+    "direction_correct": null,
+    "strategy_suitable": null,
+    "expiry_quality": null,
+    "stop_hit": null,
+    "target_hit": null,
+    "trade_outcome_quality": null,
+    "event_window_outcome": {},
+    "notes": []
+  },
+  "strike_surface_summary": {
+    "comparison_available": false,
+    "current_report_generated_at": "2026-06-12T21:58:16.294215",
+    "previous_report_generated_at": null,
+    "call_top_changes": [],
+    "put_top_changes": [],
+    "unusual_activity_signals": {
+      "calls": [],
+      "puts": []
+    }
+  },
+  "contracts": [
+    {
+      "contract_key": "2026-07-17::call::60.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "call",
+      "strike": 60.0,
+      "bid": 19.600000381469727,
+      "ask": 20.350000381469727,
+      "mid_price": 19.975000381469727,
+      "mark_price": 19.715919494628906,
+      "last_price": null,
+      "market_price": 19.715919494628906,
+      "open_interest": 195,
+      "volume": 5,
+      "implied_volatility": 0.5099016571044922,
+      "delta": 0.9694095253944397,
+      "gamma": 0.005538927856832743,
+      "theta": -0.019653085619211197,
+      "vega": 0.019273946061730385,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::call::65.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "call",
+      "strike": 65.0,
+      "bid": 14.850000381469727,
+      "ask": 17.100000381469727,
+      "mid_price": 15.975000381469727,
+      "mark_price": 14.940583229064941,
+      "last_price": null,
+      "market_price": 14.940583229064941,
+      "open_interest": 157,
+      "volume": 0,
+      "implied_volatility": 0.4639757537841797,
+      "delta": 0.9317532777786255,
+      "gamma": 0.011598426848649979,
+      "theta": -0.02844693884253502,
+      "vega": 0.03692207857966423,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::call::70.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "call",
+      "strike": 70.0,
+      "bid": 10.5,
+      "ask": 12.699999809265137,
+      "mid_price": 11.599999904632568,
+      "mark_price": 10.537864685058594,
+      "last_price": null,
+      "market_price": 10.537864685058594,
+      "open_interest": 4309,
+      "volume": 0,
+      "implied_volatility": 0.4363376998901367,
+      "delta": 0.8481565713882446,
+      "gamma": 0.022112485021352768,
+      "theta": -0.04261714220046997,
+      "vega": 0.060140013694763184,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::call::75.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "call",
+      "strike": 75.0,
+      "bid": 6.75,
+      "ask": 7.400000095367432,
+      "mid_price": 7.075000047683716,
+      "mark_price": 6.775660991668701,
+      "last_price": 7.039999961853027,
+      "market_price": 6.775660991668701,
+      "open_interest": 8250,
+      "volume": 8,
+      "implied_volatility": 0.4239475631713867,
+      "delta": 0.6991683840751648,
+      "gamma": 0.033588048070669174,
+      "theta": -0.05501311272382736,
+      "vega": 0.08339698612689972,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::call::80.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "call",
+      "strike": 80.0,
+      "bid": 3.9000000953674316,
+      "ask": 4.0,
+      "mid_price": 3.950000047683716,
+      "mark_price": 3.913515329360962,
+      "last_price": 3.950000047683716,
+      "market_price": 3.913515329360962,
+      "open_interest": 6556,
+      "volume": 446,
+      "implied_volatility": 0.4139888763427734,
+      "delta": 0.512884795665741,
+      "gamma": 0.038855746388435364,
+      "theta": -0.06214853376150131,
+      "vega": 0.09832856804132462,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::call::85.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "call",
+      "strike": 85.0,
+      "bid": 2.0799999237060547,
+      "ask": 2.130000114440918,
+      "mid_price": 2.1050000190734863,
+      "mark_price": 2.090087413787842,
+      "last_price": 2.0999999046325684,
+      "market_price": 2.090087413787842,
+      "open_interest": 22050,
+      "volume": 451,
+      "implied_volatility": 0.4169882583618164,
+      "delta": 0.3319516181945801,
+      "gamma": 0.03535503149032593,
+      "theta": -0.056520648300647736,
+      "vega": 0.09095292538404465,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::call::90.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "call",
+      "strike": 90.0,
+      "bid": 1.090000033378601,
+      "ask": 1.100000023841858,
+      "mid_price": 1.0950000286102295,
+      "mark_price": 1.090000033378601,
+      "last_price": 1.090000033378601,
+      "market_price": 1.090000033378601,
+      "open_interest": 42944,
+      "volume": 1258,
+      "implied_volatility": 0.4272809600830078,
+      "delta": 0.1961303949356079,
+      "gamma": 0.026276055723428726,
+      "theta": -0.04503694549202919,
+      "vega": 0.07137808948755264,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::call::95.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "call",
+      "strike": 95.0,
+      "bid": 0.6000000238418579,
+      "ask": 0.6299999952316284,
+      "mid_price": 0.6150000095367432,
+      "mark_price": 0.6031086444854736,
+      "last_price": 0.6000000238418579,
+      "market_price": 0.6031086444854736,
+      "open_interest": 23179,
+      "volume": 140,
+      "implied_volatility": 0.45108737945556643,
+      "delta": 0.11709564924240112,
+      "gamma": 0.0177021324634552,
+      "theta": -0.03139665722846985,
+      "vega": 0.0474548265337944,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::put::60.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "put",
+      "strike": 60.0,
+      "bid": 0.14000000059604645,
+      "ask": 0.1599999964237213,
+      "mid_price": 0.14999999850988388,
+      "mark_price": 0.15993161499500275,
+      "last_price": 0.12999999523162842,
+      "market_price": 0.15993161499500275,
+      "open_interest": 21235,
+      "volume": 12,
+      "implied_volatility": 0.5099016571044922,
+      "delta": -0.03097900003194809,
+      "gamma": 0.005553202237933874,
+      "theta": -0.013844778761267662,
+      "vega": 0.01928092911839485,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::put::65.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "put",
+      "strike": 65.0,
+      "bid": 0.3400000035762787,
+      "ask": 0.3700000047683716,
+      "mid_price": 0.35500000417232513,
+      "mark_price": 0.36910104751586914,
+      "last_price": 0.27000001072883606,
+      "market_price": 0.36910104751586914,
+      "open_interest": 6076,
+      "volume": 11,
+      "implied_volatility": 0.4639757537841797,
+      "delta": -0.06876715272665024,
+      "gamma": 0.011637362651526928,
+      "theta": -0.02241741679608822,
+      "vega": 0.03694038838148117,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::put::70.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "put",
+      "strike": 70.0,
+      "bid": 0.9100000262260437,
+      "ask": 0.949999988079071,
+      "mid_price": 0.9300000071525574,
+      "mark_price": 0.92676842212677,
+      "last_price": 0.9300000071525574,
+      "market_price": 0.92676842212677,
+      "open_interest": 20416,
+      "volume": 180,
+      "implied_volatility": 0.4363376998901367,
+      "delta": -0.1526881754398346,
+      "gamma": 0.022208023816347122,
+      "theta": -0.036052633076906204,
+      "vega": 0.060190699994564056,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::put::75.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "put",
+      "strike": 75.0,
+      "bid": 2.109999895095825,
+      "ask": 2.1700000762939453,
+      "mid_price": 2.1399999856948853,
+      "mark_price": 2.1595630645751953,
+      "last_price": 2.1500000953674316,
+      "market_price": 2.1595630645751953,
+      "open_interest": 68810,
+      "volume": 544,
+      "implied_volatility": 0.4239475631713867,
+      "delta": -0.3024681508541107,
+      "gamma": 0.03379971534013748,
+      "theta": -0.04825803264975548,
+      "vega": 0.08358576148748398,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::put::80.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "put",
+      "strike": 80.0,
+      "bid": 4.199999809265137,
+      "ask": 4.300000190734863,
+      "mid_price": 4.25,
+      "mark_price": 4.2895026206970215,
+      "last_price": 4.210000038146973,
+      "market_price": 4.2895026206970215,
+      "open_interest": 41502,
+      "volume": 286,
+      "implied_volatility": 0.4139888763427734,
+      "delta": -0.4902570843696594,
+      "gamma": 0.03923206776380539,
+      "theta": -0.05520806834101677,
+      "vega": 0.09826601296663284,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::put::85.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "put",
+      "strike": 85.0,
+      "bid": 7.300000190734863,
+      "ask": 7.5,
+      "mid_price": 7.400000095367432,
+      "mark_price": 7.48165225982666,
+      "last_price": 7.199999809265137,
+      "market_price": 7.48165225982666,
+      "open_interest": 15823,
+      "volume": 268,
+      "implied_volatility": 0.4169882583618164,
+      "delta": -0.6744833588600159,
+      "gamma": 0.03591015189886093,
+      "theta": -0.04941355064511299,
+      "vega": 0.09022502601146698,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::put::90.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "put",
+      "strike": 90.0,
+      "bid": 11.100000381469727,
+      "ask": 11.5,
+      "mid_price": 11.300000190734863,
+      "mark_price": 11.483918190002441,
+      "last_price": 11.350000381469727,
+      "market_price": 11.483918190002441,
+      "open_interest": 23082,
+      "volume": 225,
+      "implied_volatility": 0.4272809600830078,
+      "delta": -0.8120301961898804,
+      "gamma": 0.027022957801818848,
+      "theta": -0.0376119539141655,
+      "vega": 0.06923798471689224,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    },
+    {
+      "contract_key": "2026-07-17::put::95.0000",
+      "contract_symbol": null,
+      "expiration": "2026-07-17",
+      "option_type": "put",
+      "strike": 95.0,
+      "bid": 15.699999809265137,
+      "ask": 16.049999237060547,
+      "mid_price": 15.874999523162842,
+      "mark_price": 16.049999237060547,
+      "last_price": 15.920000076293945,
+      "market_price": 16.049999237060547,
+      "open_interest": 16428,
+      "volume": 19,
+      "implied_volatility": 0.45108737945556643,
+      "delta": -0.8933722972869873,
+      "gamma": 0.018521130084991455,
+      "theta": -0.024176158010959625,
+      "vega": 0.044426269829273224,
+      "rho": null,
+      "greeks_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "outside_rth": false,
+      "data_quality": "complete",
+      "warnings": []
+    }
+  ],
+  "report_reference": {
+    "json_file": "output/NFLX\\json\\report_NFLX_20260612_215851.json",
+    "csv_file": "output/NFLX\\csv\\report_NFLX_20260612_215851.csv",
+    "text_file": "output/NFLX\\report_NFLX_20260612_215851.txt"
+  },
+  "feature_record": {
+    "schema_version": "recommendation_feature_v1",
+    "ticker": "NFLX",
+    "analysis_timestamp": "2026-06-12T21:58:51.848579",
+    "selected_strategy": "Bull Put Spread",
+    "selected_expiry": "2026-07-17",
+    "selected_strike": 70.0,
+    "underlying_price": 79.35500336,
+    "features": {
+      "market_context": {
+        "current_price": 79.35500336,
+        "expiration_date": "2026-07-17",
+        "days_to_expiration": 24.0,
+        "implied_volatility": 41.39888882637024,
+        "session_type": "primary"
+      },
+      "final_recommendation": {
+        "strategy": "Bull Put Spread",
+        "confidence": "Medium",
+        "heuristic_confidence": "Medium",
+        "raw_confidence_probability": 0.52,
+        "calibrated_probability": 0.52,
+        "calibration_status": "sparse_fallback",
+        "calibration_source": "conservative_prior",
+        "calibration_sample_count": 2,
+        "calibration_confidence_interval": {
+          "lower": 0.342372,
+          "upper": 1.0
+        },
+        "direction": "Bullish",
+        "thesis_type": "bullish_premium_selling_defined_risk",
+        "rule_source_ids": [
+          "OPT_VOL_002",
+          "OPT_STRAT_001",
+          "OPT_STRAT_003",
+          "OPT_EVENT_001",
+          "OPT_EXEC_001"
+        ],
+        "rule_source_metadata": [
+          {
+            "rule_id": "OPT_VOL_002",
+            "concept_id": "rich-vol-premium-selling-defined-risk",
+            "title": "Rich IV favors premium selling only with controlled risk",
+            "source_books": [
+              "Option Volatility and Pricing - Sheldon Natenberg",
+              "Options as a Strategic Investment - Lawrence G. McMillan"
+            ],
+            "ibkr_inputs": [
+              "option_iv",
+              "bid",
+              "ask",
+              "delta",
+              "open_interest",
+              "volume"
+            ],
+            "confidence_effect": "none_source_only"
+          },
+          {
+            "rule_id": "OPT_STRAT_001",
+            "concept_id": "short-put-accumulation-assignment",
+            "title": "Short put is an accumulation and assignment-risk trade",
+            "source_books": [
+              "Options as a Strategic Investment - Lawrence G. McMillan",
+              "Trading Options Greeks - Dan Passarelli"
+            ],
+            "ibkr_inputs": [
+              "strike",
+              "premium",
+              "delta",
+              "bid",
+              "ask",
+              "open_interest"
+            ],
+            "confidence_effect": "none_source_only"
+          },
+          {
+            "rule_id": "OPT_STRAT_003",
+            "concept_id": "vertical-spread-cost-and-risk-control",
+            "title": "Vertical spreads trade directional thesis with bounded risk",
+            "source_books": [
+              "Options as a Strategic Investment - Lawrence G. McMillan",
+              "Option Volatility and Pricing - Sheldon Natenberg"
+            ],
+            "ibkr_inputs": [
+              "bid",
+              "ask",
+              "strike_width",
+              "delta",
+              "open_interest",
+              "volume"
+            ],
+            "confidence_effect": "none_source_only"
+          },
+          {
+            "rule_id": "OPT_EVENT_001",
+            "concept_id": "event-iv-crush-and-expected-move",
+            "title": "Event volatility must separate expected move from IV crush",
+            "source_books": [
+              "Option Volatility and Pricing - Sheldon Natenberg",
+              "Volatility Trading - Euan Sinclair"
+            ],
+            "ibkr_inputs": [
+              "option_iv",
+              "expiry_chain",
+              "straddle_mid",
+              "bid",
+              "ask"
+            ],
+            "confidence_effect": "none_source_only"
+          }
+        ],
+        "execution_gate_status": "passed",
+        "reasoning": [
+          "Valuation is attractive",
+          "IV/HV ratio 1.54 is elevated",
+          "Prefer defined-risk premium selling in high IV",
+          "IV Rank/Percentile unavailable; decision falls back to IV/HV ratio",
+          "Risk/reward is withheld here until live option premium and spread width are available",
+          "Quote-based payoff verified via module32_top_spread"
+        ]
+      },
+      "module22": {
+        "status": "success",
+        "execution_mode": "live_ready",
+        "strategy_scores": {
+          "long_call": {
+            "strike": 80.0,
+            "composite_score": 69.26,
+            "liquidity_score": 96.88,
+            "expected_value_score": 100.0,
+            "expected_value_per_contract": 661.44,
+            "surface_context": "surface_fair",
+            "event_volatility_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            },
+            "expected_value_regime_context": {
+              "side": "long",
+              "volatility_regime": "rich_iv",
+              "iv_hv_ratio": 1.5411,
+              "surface_regime": "rich_to_surface",
+              "surface_dislocation_percent_points": 0.0,
+              "event_regime": "none",
+              "curve_regime": "unavailable",
+              "volatility_multiplier": 1.08,
+              "surface_dislocation_adjustment_per_share": -0.0,
+              "event_volatility_adjustment_per_share": 0.0,
+              "variance_premium_adjustment_per_share": -0.1975,
+              "total_overlay_adjustment_per_share": -0.1975
+            }
+          },
+          "long_put": {
+            "strike": 80.0,
+            "composite_score": 68.26,
+            "liquidity_score": 93.47,
+            "expected_value_score": 100.0,
+            "expected_value_per_contract": 747.11,
+            "surface_context": "surface_fair",
+            "event_volatility_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            },
+            "expected_value_regime_context": {
+              "side": "long",
+              "volatility_regime": "rich_iv",
+              "iv_hv_ratio": 1.5411,
+              "surface_regime": "rich_to_surface",
+              "surface_dislocation_percent_points": 0.0,
+              "event_regime": "none",
+              "curve_regime": "unavailable",
+              "volatility_multiplier": 1.08,
+              "surface_dislocation_adjustment_per_share": -1e-06,
+              "event_volatility_adjustment_per_share": 0.0,
+              "variance_premium_adjustment_per_share": -0.2105,
+              "total_overlay_adjustment_per_share": -0.210501
+            }
+          },
+          "short_call": {
+            "strike": 90.0,
+            "composite_score": 80.19,
+            "liquidity_score": 100.0,
+            "expected_value_score": 99.71,
+            "expected_value_per_contract": 114.03,
+            "surface_context": "surface_fair",
+            "event_volatility_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            },
+            "expected_value_regime_context": {
+              "side": "short",
+              "volatility_regime": "rich_iv",
+              "iv_hv_ratio": 1.5411,
+              "surface_regime": "rich_to_surface",
+              "surface_dislocation_percent_points": 0.0,
+              "event_regime": "none",
+              "curve_regime": "unavailable",
+              "volatility_multiplier": 1.08,
+              "surface_dislocation_adjustment_per_share": 0.0,
+              "event_volatility_adjustment_per_share": 0.0,
+              "variance_premium_adjustment_per_share": 0.0654,
+              "total_overlay_adjustment_per_share": 0.0654
+            }
+          },
+          "short_put": {
+            "strike": 70.0,
+            "composite_score": 73.24,
+            "liquidity_score": 84.33,
+            "expected_value_score": 99.04,
+            "expected_value_per_contract": 95.34,
+            "surface_context": "surface_fair",
+            "event_volatility_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            },
+            "expected_value_regime_context": {
+              "side": "short",
+              "volatility_regime": "rich_iv",
+              "iv_hv_ratio": 1.5411,
+              "surface_regime": "cheap_to_surface",
+              "surface_dislocation_percent_points": -0.0,
+              "event_regime": "none",
+              "curve_regime": "unavailable",
+              "volatility_multiplier": 1.08,
+              "surface_dislocation_adjustment_per_share": -0.0,
+              "event_volatility_adjustment_per_share": 0.0,
+              "variance_premium_adjustment_per_share": 0.0558,
+              "total_overlay_adjustment_per_share": 0.0558
+            }
+          }
+        }
+      },
+      "module27": {
+        "status": "success",
+        "recommendations": {
+          "long_call": {
+            "best_expiration": "2026-07-02",
+            "score": null,
+            "curve_regime": null,
+            "event_volatility_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            }
+          },
+          "long_put": {
+            "best_expiration": "2026-07-10",
+            "score": null,
+            "curve_regime": null,
+            "event_volatility_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            }
+          },
+          "short_call": {
+            "best_expiration": "2026-07-17",
+            "score": null,
+            "curve_regime": null,
+            "event_volatility_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            }
+          },
+          "short_put": {
+            "best_expiration": "2026-07-17",
+            "score": null,
+            "curve_regime": null,
+            "event_volatility_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            }
+          }
+        }
+      },
+      "module41_surface": {
+        "status": "available",
+        "fit_mode": "smile_fallback",
+        "data_points": 8,
+        "unique_dtes": 1,
+        "unique_moneyness_points": 8,
+        "min_dte": 24.0,
+        "max_dte": 24.0,
+        "atm_surface_iv": 0.415273540251427,
+        "atm_surface_iv_percent": 41.53
+      },
+      "module42_forecast": {
+        "status": "available",
+        "forecast_horizon_days": 24,
+        "forecast_volatility": 0.333722,
+        "forecast_volatility_percent": 33.37,
+        "confidence": "Medium",
+        "model_name": "volatility_forecast_ensemble",
+        "components": {
+          "realized_anchor": 0.231827,
+          "current_iv": 0.413989,
+          "smile_anchor": null,
+          "surface_anchor": 0.415274,
+          "surface_fit_mode": "smile_fallback",
+          "surface_gap": -0.001285,
+          "variance_ratio": 1.5411,
+          "curve_regime": "unavailable",
+          "expiry_bias": -0.01,
+          "expiration_context": {
+            "best_expiration": "2026-07-02",
+            "best_days": 20,
+            "best_trading_days": 20,
+            "best_calendar_days": 20,
+            "best_score": 69,
+            "best_grade": "B",
+            "best_premium": 2.76,
+            "best_category": "swing",
+            "reasons": [
+              "Score 69 (B) is the strongest expiry candidate.",
+              "IV/HV 1.17 makes long premium expensive versus realized volatility.",
+              "This expiry is near the curve median.",
+              "The IV term structure is relatively flat across analyzed expiries."
+            ],
+            "alternatives": [
+              {
+                "expiration": "2026-07-10",
+                "days": 28,
+                "score": 69,
+                "grade": "B"
+              },
+              {
+                "expiration": "2026-06-26",
+                "days": 14,
+                "score": 64,
+                "grade": "C"
+              }
+            ],
+            "strategy_type": "long_call",
+            "best_selection_source": "preferred_strike",
+            "variance_premium_context": {
+              "iv_hv_ratio": 1.1745,
+              "label": "rich_vs_realized",
+              "score_adjustment": -6,
+              "note": "IV/HV 1.17 makes long premium expensive versus realized volatility."
+            },
+            "term_structure_context": {
+              "label": "neutral_vs_curve",
+              "iv_gap_percent_points": 0.0,
+              "score_adjustment": 0,
+              "note": "This expiry is near the curve median.",
+              "curve_regime": "flat",
+              "curve_note": "The IV term structure is relatively flat across analyzed expiries."
+            },
+            "event_volatility_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            },
+            "expiry_choice_context": {
+              "preferred_holding_window": "30-60 trading days",
+              "premium_basis": "ask",
+              "delta_available": true,
+              "theta_available": true,
+              "data_missing_fields": [],
+              "data_quality_warnings": []
+            }
+          },
+          "event_volatility_context": {
+            "status": "available",
+            "has_event": true,
+            "event_type": "earnings",
+            "earnings_date": "2026-07-15",
+            "valuation_date": "2026-06-12",
+            "days_to_event": 33,
+            "event_within_expiry": false,
+            "passes_through_event": false,
+            "pre_event_window": false,
+            "event_window_severity": "distant",
+            "vol_crush_risk": "none",
+            "event_iv_richness": null,
+            "expected_crush_bias": 0.0
+          },
+          "event_vol_crush_module": {
+            "status": "available",
+            "model_name": "event_vol_crush_v1",
+            "event_context": {
+              "status": "available",
+              "has_event": true,
+              "event_type": "earnings",
+              "earnings_date": "2026-07-15",
+              "valuation_date": "2026-06-12",
+              "days_to_event": 33,
+              "event_within_expiry": false,
+              "passes_through_event": false,
+              "pre_event_window": false,
+              "event_window_severity": "distant",
+              "vol_crush_risk": "none",
+              "event_iv_richness": null,
+              "expected_crush_bias": 0.0
+            },
+            "event_iv_richness": "unknown",
+            "expected_crush_percent_points": 0.0,
+            "structure_suitability": {
+              "long_premium": "neutral",
+              "short_premium": "neutral",
+              "defined_risk_spread": "neutral",
+              "calendar_spread": "neutral",
+              "preferred_bias": "neutral",
+              "rationale": [
+                "Expiry does not pass through the event."
+              ]
+            },
+            "expected_move_context": {
+              "current_price": 79.355,
+              "option_implied_move_percent": null,
+              "historical_event_move_percent": null,
+              "move_richness": "unavailable"
+            },
+            "notes": [
+              "Event-volatility analysis generated for NFLX."
+            ]
+          }
+        }
+      },
+      "module47_event_vol": {
+        "status": "available",
+        "model_name": "event_vol_crush_v1",
+        "event_context": {
+          "status": "available",
+          "has_event": true,
+          "event_type": "earnings",
+          "earnings_date": "2026-07-15",
+          "valuation_date": "2026-06-12",
+          "days_to_event": 33,
+          "event_within_expiry": false,
+          "passes_through_event": false,
+          "pre_event_window": false,
+          "event_window_severity": "distant",
+          "vol_crush_risk": "none",
+          "event_iv_richness": null,
+          "expected_crush_bias": 0.0
+        },
+        "event_iv_richness": "unknown",
+        "expected_crush_percent_points": 0.0,
+        "structure_suitability": {
+          "long_premium": "neutral",
+          "short_premium": "neutral",
+          "defined_risk_spread": "neutral",
+          "calendar_spread": "neutral",
+          "preferred_bias": "neutral",
+          "rationale": [
+            "Expiry does not pass through the event."
+          ]
+        },
+        "expected_move_context": {
+          "current_price": 79.355,
+          "option_implied_move_percent": null,
+          "historical_event_move_percent": null,
+          "move_richness": "unavailable"
+        },
+        "notes": [
+          "Event-volatility analysis generated for NFLX."
+        ]
+      },
+      "execution_quality_context": {
+        "status": "healthy",
+        "option_data_status": "healthy",
+        "option_chain_execution_mode": "live_ready",
+        "ibkr_market_data_type": 1,
+        "ibkr_bad_quote_rate_pct": 0.0,
+        "ibkr_wide_spread_rate_pct": 0.0,
+        "ibkr_mark_only_rate_pct": 0.0,
+        "option_liquidity_status": "healthy",
+        "option_liquidity_score": 84.33,
+        "short_term_liquidity_status": "unknown",
+        "acceleration_ratio": null,
+        "squeeze_risk": "unknown",
+        "squeeze_score": null,
+        "shortable_difficulty": null,
+        "large_order_bias": "unknown",
+        "significant_large_orders": 0,
+        "large_order_value_total": null,
+        "volume_profile_status": "unknown",
+        "reasons": [],
+        "warnings": [],
+        "blockers": []
+      }
+    },
+    "outcome": {
+      "status": "unlabeled",
+      "label_timestamp": null,
+      "label_method": null,
+      "label_confidence": null,
+      "horizon_trading_days": null,
+      "entry_price": null,
+      "exit_price": null,
+      "entry_underlying_price": null,
+      "exit_underlying_price": null,
+      "entry_option_price": null,
+      "exit_option_price": null,
+      "entry_price_basis": null,
+      "exit_price_basis": null,
+      "slippage_per_contract": null,
+      "commission_per_contract": null,
+      "realized_pnl": null,
+      "realized_pnl_percent": null,
+      "max_adverse_excursion": null,
+      "max_favorable_excursion": null,
+      "direction_correct": null,
+      "strategy_suitable": null,
+      "expiry_quality": null,
+      "stop_hit": null,
+      "target_hit": null,
+      "trade_outcome_quality": null,
+      "event_window_outcome": {},
+      "notes": []
+    }
+  }
+}

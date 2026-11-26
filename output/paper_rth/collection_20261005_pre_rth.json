@@ -1,0 +1,1818 @@
+{
+  "schema_version": "paper_ranking_collection_v1",
+  "status": "collected",
+  "captured": [
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-11-20_long_call_0",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-11-20",
+      "strike": 275.0,
+      "strategy": "long_call",
+      "ranking_score": 1.4356,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.5644310530615435
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 275.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 60.25,
+        "ask": 61.20000076293945,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": NaN,
+        "implied_volatility_percent": NaN,
+        "delta": NaN,
+        "gamma": NaN,
+        "theta": NaN,
+        "vega": NaN,
+        "rho": NaN,
+        "pv_dividend": NaN,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.5644310530615435,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 5,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.11
+        },
+        "iv_source": NaN,
+        "greeks_source": NaN,
+        "greeks_reliability": "fallback_or_unknown",
+        "iv_reliability": "fallback_or_unknown",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.4356,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.5644310530615435
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-11-20_short_call_1",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-11-20",
+      "strike": 275.0,
+      "strategy": "short_call",
+      "ranking_score": 1.4356,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.5644310530615435
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 275.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 60.25,
+        "ask": 61.20000076293945,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": NaN,
+        "implied_volatility_percent": NaN,
+        "delta": NaN,
+        "gamma": NaN,
+        "theta": NaN,
+        "vega": NaN,
+        "rho": NaN,
+        "pv_dividend": NaN,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.5644310530615435,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 5,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.11
+        },
+        "iv_source": NaN,
+        "greeks_source": NaN,
+        "greeks_reliability": "fallback_or_unknown",
+        "iv_reliability": "fallback_or_unknown",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.4356,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.5644310530615435
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_long_call_2",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 335.0,
+      "strategy": "long_call",
+      "ranking_score": 1.4252,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.574803149606299
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 335.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 15.75,
+        "ask": 16.0,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": NaN,
+        "implied_volatility_percent": NaN,
+        "delta": NaN,
+        "gamma": NaN,
+        "theta": NaN,
+        "vega": NaN,
+        "rho": NaN,
+        "pv_dividend": NaN,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.574803149606299,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": NaN,
+        "greeks_source": NaN,
+        "greeks_reliability": "fallback_or_unknown",
+        "iv_reliability": "fallback_or_unknown",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.4252,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.574803149606299
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_short_call_3",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 335.0,
+      "strategy": "short_call",
+      "ranking_score": 1.4252,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.574803149606299
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 335.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 15.75,
+        "ask": 16.0,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": NaN,
+        "implied_volatility_percent": NaN,
+        "delta": NaN,
+        "gamma": NaN,
+        "theta": NaN,
+        "vega": NaN,
+        "rho": NaN,
+        "pv_dividend": NaN,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.574803149606299,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": NaN,
+        "greeks_source": NaN,
+        "greeks_reliability": "fallback_or_unknown",
+        "iv_reliability": "fallback_or_unknown",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.4252,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.574803149606299
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_long_call_4",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 330.0,
+      "strategy": "long_call",
+      "ranking_score": 1.3914,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.608575030545703
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 330.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 18.5,
+        "ask": 18.799999237060547,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 25.088424682617188,
+        "implied_volatility_percent": 25.088424682617188,
+        "delta": 0.5882098078727722,
+        "gamma": 0.010163829661905766,
+        "theta": -0.11931606382131577,
+        "vega": 0.5965983867645264,
+        "rho": NaN,
+        "pv_dividend": 0.268830806016922,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.608575030545703,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": "ibkr_snapshot",
+        "greeks_source": "ibkr_snapshot",
+        "greeks_reliability": "ibkr_authoritative",
+        "iv_reliability": "ibkr_authoritative",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.3914,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.608575030545703
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_short_call_5",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 330.0,
+      "strategy": "short_call",
+      "ranking_score": 1.3914,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.608575030545703
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 330.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 18.5,
+        "ask": 18.799999237060547,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 25.088424682617188,
+        "implied_volatility_percent": 25.088424682617188,
+        "delta": 0.5882098078727722,
+        "gamma": 0.010163829661905766,
+        "theta": -0.11931606382131577,
+        "vega": 0.5965983867645264,
+        "rho": NaN,
+        "pv_dividend": 0.268830806016922,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.608575030545703,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": "ibkr_snapshot",
+        "greeks_source": "ibkr_snapshot",
+        "greeks_reliability": "ibkr_authoritative",
+        "iv_reliability": "ibkr_authoritative",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.3914,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.608575030545703
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_long_call_6",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 265.0,
+      "strategy": "long_call",
+      "ranking_score": 1.3264,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.6736465339857867
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 265.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 71.0999984741211,
+        "ask": 72.30000305175781,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 32.408077239990234,
+        "implied_volatility_percent": 32.408077239990234,
+        "delta": 0.9531620740890503,
+        "gamma": 0.001984663074836135,
+        "theta": -0.06396014988422394,
+        "vega": 0.159049853682518,
+        "rho": NaN,
+        "pv_dividend": 0.268830806016922,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.6736465339857867,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": "ibkr_snapshot",
+        "greeks_source": "ibkr_snapshot",
+        "greeks_reliability": "ibkr_authoritative",
+        "iv_reliability": "ibkr_authoritative",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.3264,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.6736465339857867
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_short_call_7",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 265.0,
+      "strategy": "short_call",
+      "ranking_score": 1.3264,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.6736465339857867
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 265.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 71.0999984741211,
+        "ask": 72.30000305175781,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 32.408077239990234,
+        "implied_volatility_percent": 32.408077239990234,
+        "delta": 0.9531620740890503,
+        "gamma": 0.001984663074836135,
+        "theta": -0.06396014988422394,
+        "vega": 0.159049853682518,
+        "rho": NaN,
+        "pv_dividend": 0.268830806016922,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.6736465339857867,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": "ibkr_snapshot",
+        "greeks_source": "ibkr_snapshot",
+        "greeks_reliability": "ibkr_authoritative",
+        "iv_reliability": "ibkr_authoritative",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.3264,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.6736465339857867
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_long_call_8",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 300.0,
+      "strategy": "long_call",
+      "ranking_score": 1.2565,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.7434639342222673
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 300.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 39.79999923706055,
+        "ask": 40.5,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": NaN,
+        "implied_volatility_percent": NaN,
+        "delta": NaN,
+        "gamma": NaN,
+        "theta": NaN,
+        "vega": NaN,
+        "rho": NaN,
+        "pv_dividend": NaN,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.7434639342222673,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": NaN,
+        "greeks_source": NaN,
+        "greeks_reliability": "fallback_or_unknown",
+        "iv_reliability": "fallback_or_unknown",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.2565,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.7434639342222673
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_short_call_9",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 300.0,
+      "strategy": "short_call",
+      "ranking_score": 1.2565,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.7434639342222673
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 300.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 39.79999923706055,
+        "ask": 40.5,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": NaN,
+        "implied_volatility_percent": NaN,
+        "delta": NaN,
+        "gamma": NaN,
+        "theta": NaN,
+        "vega": NaN,
+        "rho": NaN,
+        "pv_dividend": NaN,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.7434639342222673,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": NaN,
+        "greeks_source": NaN,
+        "greeks_reliability": "fallback_or_unknown",
+        "iv_reliability": "fallback_or_unknown",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.2565,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.7434639342222673
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_long_call_10",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 275.0,
+      "strategy": "long_call",
+      "ranking_score": 1.1504,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.8496204905354092
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 275.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 61.599998474121094,
+        "ask": 62.75,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": NaN,
+        "implied_volatility_percent": NaN,
+        "delta": NaN,
+        "gamma": NaN,
+        "theta": NaN,
+        "vega": NaN,
+        "rho": NaN,
+        "pv_dividend": NaN,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.8496204905354092,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": NaN,
+        "greeks_source": NaN,
+        "greeks_reliability": "fallback_or_unknown",
+        "iv_reliability": "fallback_or_unknown",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.1504,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.8496204905354092
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20261005_101016_AAPL_2026-12-18_short_call_11",
+      "ticker": "AAPL",
+      "captured_at": "2026-10-05T10:10:16+00:00",
+      "expiration": "2026-12-18",
+      "strike": 275.0,
+      "strategy": "short_call",
+      "ranking_score": 1.1504,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 0.3,
+        "spread_penalty": 1.8496204905354092
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-12-18",
+        "strike": 275.0,
+        "status": "priced",
+        "currency": "USD",
+        "multiplier": 100,
+        "bid": 61.599998474121094,
+        "ask": 62.75,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": NaN,
+        "bid_exchange": NaN,
+        "ask_exchange": NaN,
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": NaN,
+        "implied_volatility_percent": NaN,
+        "delta": NaN,
+        "gamma": NaN,
+        "theta": NaN,
+        "vega": NaN,
+        "rho": NaN,
+        "pv_dividend": NaN,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.8496204905354092,
+        "data_quality": "low_liquidity",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 2,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 2,
+          "model_greeks_count": 43,
+          "model_greeks_rate_pct": 63.24,
+          "model_iv_count": 43,
+          "model_iv_rate_pct": 63.24,
+          "two_sided_quote_count": 68,
+          "wide_spread_count": 0,
+          "mark_only_count": 0,
+          "quote_data_count": 68,
+          "liquidity_tick_count": 0,
+          "wait_seconds": 12.13
+        },
+        "iv_source": NaN,
+        "greeks_source": NaN,
+        "greeks_reliability": "fallback_or_unknown",
+        "iv_reliability": "fallback_or_unknown",
+        "quote_quality_warnings": [
+          "IBKR market data is frozen",
+          "Option snapshot was collected outside regular trading hours",
+          "IBKR option open-interest tick was not dispatched",
+          "open_interest_age_unavailable",
+          "delayed_or_frozen_market_data",
+          "outside_rth"
+        ],
+        "execution_blocked": true,
+        "ranking_eligibility": "diagnostic_only",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 1.1504,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 0.3,
+          "spread_penalty": 1.8496204905354092
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 2,
+      "quote_quality_warnings": [
+        "IBKR market data is frozen",
+        "Option snapshot was collected outside regular trading hours",
+        "IBKR option open-interest tick was not dispatched",
+        "open_interest_age_unavailable",
+        "delayed_or_frozen_market_data",
+        "outside_rth"
+      ],
+      "ranking_eligibility": "diagnostic_only",
+      "execution_blocked": true,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    }
+  ],
+  "errors": [],
+  "read_only": true,
+  "order_submitted": false,
+  "execution_blocked": true,
+  "collection_reason": "cross_ticker_rank_paper",
+  "screening": {
+    "tickers": [
+      "AAPL",
+      "MSFT"
+    ],
+    "rows": [
+      {
+        "ticker": "AAPL",
+        "screening_source": "finviz",
+        "screening_row": {
+          "ticker": "AAPL",
+          "screening_source": "cli"
+        }
+      },
+      {
+        "ticker": "MSFT",
+        "screening_source": "finviz",
+        "screening_row": {
+          "ticker": "MSFT",
+          "screening_source": "cli"
+        }
+      }
+    ],
+    "source": "finviz",
+    "count": 2,
+    "read_only": true
+  },
+  "ibkr_context": {
+    "host": "127.0.0.1",
+    "port": 4002,
+    "client_id": 1780,
+    "market_data": {
+      "data_type": "Frozen",
+      "code": 2,
+      "is_rth": false,
+      "timestamp": "2026-10-05T10:10:16.233734+00:00"
+    },
+    "underlying_prices": {
+      "AAPL": 332.9,
+      "MSFT": 517.97
+    },
+    "read_only": true
+  }
+}

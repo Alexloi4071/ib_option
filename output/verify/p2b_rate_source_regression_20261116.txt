@@ -1,0 +1,18 @@
+........................                                                 [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\pytz\tzinfo.py:27
+  D:\option_trading_system\.venv\Lib\site-packages\pytz\tzinfo.py:27: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    _epoch = datetime.utcfromtimestamp(0)
+
+.venv\Lib\site-packages\eventkit\util.py:21
+  D:\option_trading_system\.venv\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================= slowest 5 durations =============================
+0.75s call     tests/test_ibkr_local_calculation_fallback.py::test_local_iv_inversion_uses_contract_stock_observation_not_initial_scan_price
+0.73s call     tests/test_ibkr_local_calculation_fallback.py::test_ibkr_snapshot_fallback_recovers_american_iv_and_greeks
+0.56s call     tests/test_ibkr_local_calculation_fallback.py::test_get_option_chain_runs_snapshot_fallback_before_dataframe_normalization
+0.44s call     tests/test_ibkr_local_calculation_fallback.py::test_real_rate_path_preserves_source_and_percent_conversion_in_local_metadata[False]
+0.44s call     tests/test_ibkr_local_calculation_fallback.py::test_real_rate_path_preserves_source_and_percent_conversion_in_local_metadata[True]
+24 passed, 2 warnings in 8.17s

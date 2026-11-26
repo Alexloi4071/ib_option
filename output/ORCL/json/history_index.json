@@ -1,0 +1,65 @@
+[
+  {
+    "timestamp": "20260214_011831",
+    "file_path": "output/ORCL\\json\\report_ORCL_20260214_011831.json",
+    "summary": {
+      "price": 160.63,
+      "direction": "Neutral",
+      "score": 80
+    }
+  },
+  {
+    "timestamp": "20260328_150222",
+    "file_path": "output/ORCL\\json\\report_ORCL_20260328_150222.json",
+    "summary": {
+      "price": 139.66,
+      "direction": "Put",
+      "score": 80
+    }
+  },
+  {
+    "timestamp": "20260329_121122",
+    "file_path": "output/ORCL\\json\\report_ORCL_20260329_121122.json",
+    "summary": {
+      "price": 139.66,
+      "direction": "Put",
+      "score": 80
+    }
+  },
+  {
+    "timestamp": "20260329_135219",
+    "file_path": "output/ORCL\\json\\report_ORCL_20260329_135219.json",
+    "summary": {
+      "price": 139.66,
+      "direction": "Put",
+      "score": 80
+    }
+  },
+  {
+    "timestamp": "20260402_224000",
+    "file_path": "output/ORCL\\json\\report_ORCL_20260402_224000.json",
+    "summary": {
+      "price": 143.33,
+      "direction": "Put",
+      "score": 80
+    }
+  },
+  {
+    "timestamp": "20260707_002610",
+    "file_path": "output/ORCL\\json\\report_ORCL_20260707_002610.json",
+    "summary": {
+      "price": 142.84989929,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260707_011717",
+    "file_path": "output/ORCL\\json\\report_ORCL_20260707_011717.json",
+    "summary": {
+      "price": 144.43,
+      "direction": "Put",
+      "score": null
+    }
+  }
+]

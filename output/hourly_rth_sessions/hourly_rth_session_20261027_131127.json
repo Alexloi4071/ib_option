@@ -1,0 +1,19 @@
+{
+  "session_id": "20261027_131127",
+  "started_at": "2026-10-27T13:11:27.082658",
+  "tickers": [
+    "SKYH"
+  ],
+  "expiration": "2026-11-20",
+  "interval_minutes": 60.0,
+  "dry_run": true,
+  "events": [
+    {
+      "type": "outside_rth_exit",
+      "recorded_at": "2026-10-27T13:11:27.126124",
+      "status": "before_open",
+      "now_et": "2026-10-27T01:11:27.082664-04:00"
+    }
+  ],
+  "finished_at": "2026-10-27T13:11:27.126130"
+}

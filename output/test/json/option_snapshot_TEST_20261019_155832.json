@@ -1,0 +1,650 @@
+{
+  "metadata": {
+    "ticker": "TEST",
+    "generated_at": "2026-10-19T15:58:32.508651",
+    "report_timestamp": "20261019_155832",
+    "snapshot_version": 1
+  },
+  "market_context": {
+    "ticker": "TEST",
+    "expiration_date": "2024-12-31",
+    "requested_expiration": "2024-12-31",
+    "current_price": 100.0,
+    "session_type": "overnight",
+    "option_chain_source": null,
+    "day_count_basis": null,
+    "days_to_expiration": 30.0,
+    "trading_days_to_expiration": null,
+    "calendar_days_to_expiration": null,
+    "implied_volatility": 0.25,
+    "historical_iv_mode": null,
+    "historical_iv_source": null,
+    "dividend_yield": 0.01,
+    "annual_dividend": null,
+    "ex_dividend_date": null
+  },
+  "top_recommendation": {
+    "strategy_name": "Observe / Wait",
+    "strategy_key": null,
+    "confidence": "Low",
+    "heuristic_confidence": "Low",
+    "raw_confidence_probability": 0.42,
+    "calibrated_probability": null,
+    "calibration_status": "unavailable",
+    "calibration_source": "unavailable",
+    "calibration_sample_count": 0,
+    "calibration_confidence_interval": null,
+    "suggested_strike": null,
+    "thesis_type": null,
+    "trade_intent": null,
+    "rule_source_ids": [
+      "OPT_EXEC_001",
+      "ML_VALIDATION_001"
+    ],
+    "rule_source_metadata": [
+      {
+        "rule_id": "OPT_EXEC_001",
+        "concept_id": "execution-quality-and-liquidity-filter",
+        "title": "Theoretical edge is invalid without executable liquidity",
+        "source_books": [
+          "Positional Option Trading - Euan Sinclair",
+          "Trading Options Greeks - Dan Passarelli"
+        ],
+        "ibkr_inputs": [
+          "bid",
+          "ask",
+          "volume",
+          "open_interest",
+          "short_interest",
+          "borrow_status"
+        ],
+        "confidence_effect": "none_source_only"
+      },
+      {
+        "rule_id": "ML_VALIDATION_001",
+        "concept_id": "purged-validation-and-confidence-calibration",
+        "title": "Recommendation confidence needs empirical validation",
+        "source_books": [
+          "Advances in Financial Machine Learning - Marcos Lopez de Prado"
+        ],
+        "ibkr_inputs": [
+          "historical_snapshots",
+          "realized_prices",
+          "recommendation_labels"
+        ],
+        "confidence_effect": "calibration_only_not_source_attribution"
+      }
+    ],
+    "selected_reference": null,
+    "premium_per_share": null,
+    "premium_basis": null,
+    "breakeven": null
+  },
+  "strategy_recommendations": [
+    {
+      "strategy_name": "Observe / Wait",
+      "confidence": "Low",
+      "heuristic_confidence": "Low",
+      "raw_confidence_probability": 0.42,
+      "calibrated_probability": null,
+      "calibration_status": "unavailable",
+      "calibration_source": "unavailable",
+      "calibration_sample_count": 0,
+      "calibration_confidence_interval": null,
+      "suggested_strike": null,
+      "risk_model": null,
+      "pricing_requirements": null,
+      "thesis_type": null,
+      "trade_intent": null,
+      "rule_source_ids": [
+        "OPT_EXEC_001",
+        "ML_VALIDATION_001"
+      ],
+      "rule_source_metadata": [
+        {
+          "rule_id": "OPT_EXEC_001",
+          "concept_id": "execution-quality-and-liquidity-filter",
+          "title": "Theoretical edge is invalid without executable liquidity",
+          "source_books": [
+            "Positional Option Trading - Euan Sinclair",
+            "Trading Options Greeks - Dan Passarelli"
+          ],
+          "ibkr_inputs": [
+            "bid",
+            "ask",
+            "volume",
+            "open_interest",
+            "short_interest",
+            "borrow_status"
+          ],
+          "confidence_effect": "none_source_only"
+        },
+        {
+          "rule_id": "ML_VALIDATION_001",
+          "concept_id": "purged-validation-and-confidence-calibration",
+          "title": "Recommendation confidence needs empirical validation",
+          "source_books": [
+            "Advances in Financial Machine Learning - Marcos Lopez de Prado"
+          ],
+          "ibkr_inputs": [
+            "historical_snapshots",
+            "realized_prices",
+            "recommendation_labels"
+          ],
+          "confidence_effect": "calibration_only_not_source_attribution"
+        }
+      ],
+      "max_profit": null,
+      "max_loss": null,
+      "execution_gate_status": "passed",
+      "execution_gate_reasons": [],
+      "reasoning": [
+        "Price is range-bound",
+        "No clear breakout or breakdown signal",
+        "IV Rank/Percentile unavailable; IV/HV ratio 1.00 is near fair value",
+        "No clear edge in direction or volatility right now",
+        "IV Rank/Percentile unavailable; decision falls back to IV/HV ratio"
+      ]
+    }
+  ],
+  "module22_summary": {
+    "status": "skipped",
+    "reason": "Option chain is empty",
+    "execution_mode": "unavailable",
+    "session_type": "overnight",
+    "coverage_audit": {
+      "status": "insufficient",
+      "execution_mode": "unavailable",
+      "session_type": "overnight",
+      "overall": {
+        "completeness_score_pct": 0.0,
+        "avg_bid_ask_coverage_pct": 0.0,
+        "avg_mark_price_coverage_pct": 0.0,
+        "avg_market_price_coverage_pct": 0.0,
+        "avg_open_interest_positive_rate_pct": 0.0,
+        "avg_volume_positive_rate_pct": 0.0,
+        "atm_priced_count": 0,
+        "atm_executable_count": 0,
+        "quote_only_diagnostic_ready": false,
+        "ranking_ready": false
+      },
+      "ibkr_market_data": {
+        "source": null,
+        "market_data_type": null,
+        "is_delayed": false,
+        "is_frozen": false,
+        "total_contracts": 0,
+        "two_sided_quote_count": 0,
+        "mark_only_count": 0,
+        "bad_quote_count": 0,
+        "wide_spread_count": 0,
+        "mark_only_rate_pct": 0.0,
+        "bad_quote_rate_pct": 0.0,
+        "wide_spread_rate_pct": 0.0,
+        "model_greeks_count": 0,
+        "model_greeks_rate_pct": 0.0,
+        "model_iv_count": 0,
+        "model_iv_rate_pct": 0.0,
+        "wait_seconds": null,
+        "warnings": []
+      },
+      "reasons": [
+        "Non-primary session detected: overnight",
+        "IBKR model Greeks coverage is only 0.0%",
+        "IBKR model IV coverage is only 0.0%",
+        "Market price coverage is only 0.0%",
+        "Bid/ask coverage is only 0.0%",
+        "Positive open interest coverage is only 0.0%",
+        "Positive volume coverage is only 0.0%",
+        "Too few ATM-near contracts have executable quotes"
+      ],
+      "calls": {
+        "total_contracts": 0,
+        "bid_ask_coverage_pct": 0.0,
+        "mark_price_coverage_pct": 0.0,
+        "market_price_coverage_pct": 0.0,
+        "open_interest_missing_rate_pct": 100.0,
+        "open_interest_positive_rate_pct": 0.0,
+        "volume_missing_rate_pct": 100.0,
+        "volume_positive_rate_pct": 0.0,
+        "atm_nearby_contracts": [],
+        "atm_priced_count": 0,
+        "atm_executable_count": 0
+      },
+      "puts": {
+        "total_contracts": 0,
+        "bid_ask_coverage_pct": 0.0,
+        "mark_price_coverage_pct": 0.0,
+        "market_price_coverage_pct": 0.0,
+        "open_interest_missing_rate_pct": 100.0,
+        "open_interest_positive_rate_pct": 0.0,
+        "volume_missing_rate_pct": 100.0,
+        "volume_positive_rate_pct": 0.0,
+        "atm_nearby_contracts": [],
+        "atm_priced_count": 0,
+        "atm_executable_count": 0
+      }
+    },
+    "best_strikes": {}
+  },
+  "canonical_option_context": {},
+  "quote_based_payoff": {
+    "long_call": {
+      "strategy_name": "Long Call",
+      "status": "unavailable",
+      "reason": "No priced contract is available"
+    },
+    "long_put": {
+      "strategy_name": "Long Put",
+      "status": "unavailable",
+      "reason": "No priced contract is available"
+    },
+    "short_call": {
+      "strategy_name": "Short Call",
+      "status": "unavailable",
+      "reason": "No priced contract is available"
+    },
+    "short_put": {
+      "strategy_name": "Short Put",
+      "status": "unavailable",
+      "reason": "No priced contract is available"
+    },
+    "bull_put_spread": {
+      "strategy_name": "Bull Put Spread",
+      "status": "unavailable",
+      "reason": "No quote-based spread candidate is available"
+    },
+    "bear_call_spread": {
+      "strategy_name": "Bear Call Spread",
+      "status": "unavailable",
+      "reason": "No quote-based spread candidate is available"
+    }
+  },
+  "entry_exit_timing": null,
+  "module41_surface": {},
+  "module42_forecast": {},
+  "module47_event_vol": {},
+  "execution_quality_context": {
+    "status": "blocked",
+    "option_data_status": "unavailable",
+    "option_chain_execution_mode": "unavailable",
+    "ibkr_market_data_type": null,
+    "ibkr_bad_quote_rate_pct": 0.0,
+    "ibkr_wide_spread_rate_pct": 0.0,
+    "ibkr_mark_only_rate_pct": 0.0,
+    "option_liquidity_status": "unknown",
+    "option_liquidity_score": null,
+    "short_term_liquidity_status": "unknown",
+    "acceleration_ratio": null,
+    "squeeze_risk": "unknown",
+    "squeeze_score": null,
+    "shortable_difficulty": null,
+    "large_order_bias": "unknown",
+    "significant_large_orders": 0,
+    "large_order_value_total": null,
+    "volume_profile_status": "unknown",
+    "reasons": [],
+    "warnings": [],
+    "blockers": [
+      "Option-chain execution mode is unavailable"
+    ]
+  },
+  "portfolio_risk": {
+    "status": "available",
+    "before": {
+      "delta": 0.0,
+      "gamma": 0.0,
+      "vega": 0.0,
+      "theta": 0.0
+    },
+    "after": {
+      "delta": 0.0,
+      "gamma": 0.0,
+      "vega": 0.0,
+      "theta": 0.0
+    },
+    "change": {
+      "delta": 0.0,
+      "gamma": 0.0,
+      "vega": 0.0,
+      "theta": 0.0
+    },
+    "assignment_capital_required": 0.0,
+    "assignment_capital_currency": null,
+    "assignment_capital_base": null,
+    "assignment_capital_base_currency": "USD",
+    "estimated_margin_requirement": 0.0,
+    "largest_position_concentration": 0.0,
+    "concentration_by_currency": {},
+    "notional_by_currency": {},
+    "notional_by_currency_base": {},
+    "before_total_notional": 0,
+    "after_total_notional": 0.0,
+    "candidate_notional": 0.0,
+    "option_position_count": 0,
+    "greek_status": "no_option_positions",
+    "position_greek_status": "no_option_positions",
+    "greek_coverage_status": "not_applicable",
+    "partial_option_greek_position_count": 0,
+    "delayed_or_frozen_option_position_count": 0,
+    "zero_quantity_option_position_count": 0,
+    "greek_coverage": {
+      "delta": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      },
+      "gamma": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      },
+      "vega": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      },
+      "theta": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      }
+    },
+    "greek_source_counts": {},
+    "greek_exposure_by_currency": {
+      "USD": {
+        "before": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "after": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        },
+        "change": {
+          "delta": 0.0,
+          "gamma": 0.0,
+          "vega": 0.0,
+          "theta": 0.0
+        }
+      }
+    },
+    "risk_scope": "us_equity_options_usd",
+    "scope_currency": "USD",
+    "out_of_scope_position_count": 0,
+    "out_of_scope_currencies": [],
+    "currency_conversion_available": true,
+    "greek_currency": "USD",
+    "base_currency": "USD",
+    "fx_conversion": {
+      "status": "not_required",
+      "base_currency": "USD",
+      "rates": {
+        "USD": 1.0
+      },
+      "requested_currencies": [
+        "USD"
+      ],
+      "missing_currencies": [],
+      "source": "system_us_options_scope",
+      "as_of": null,
+      "provider_as_of_status": "not_required",
+      "warnings": [],
+      "explicit": false,
+      "ignored_input": false
+    },
+    "greek_exposure_base": {
+      "before": {
+        "delta": 0.0,
+        "gamma": 0.0,
+        "vega": 0.0,
+        "theta": 0.0
+      },
+      "after": {
+        "delta": 0.0,
+        "gamma": 0.0,
+        "vega": 0.0,
+        "theta": 0.0
+      },
+      "change": {
+        "delta": 0.0,
+        "gamma": 0.0,
+        "vega": 0.0,
+        "theta": 0.0
+      }
+    },
+    "risk_warnings": [
+      "candidate_greeks_incomplete",
+      "broker_margin_headroom_unavailable",
+      "margin_snapshot_missing"
+    ],
+    "risk_breaches": [],
+    "risk_status": "within_limits",
+    "position_count": 0,
+    "read_only": true,
+    "manual_review_required": true,
+    "ibkr_margin_snapshot": {
+      "status": "unavailable",
+      "warnings": [
+        "margin_snapshot_missing"
+      ],
+      "read_only": true
+    },
+    "broker_margin_context": {
+      "status": "unavailable",
+      "available_funds": null,
+      "excess_liquidity": null,
+      "buying_power": null,
+      "initial_margin_requirement": null,
+      "source": null,
+      "base_currency": null,
+      "read_only": true
+    },
+    "broker_margin_delta": {
+      "status": "unavailable",
+      "source": "ibkr_what_if_order",
+      "read_only": true,
+      "order_submitted": false,
+      "warnings": [
+        "broker_margin_delta_not_requested"
+      ]
+    },
+    "margin_headroom_before_estimate": null,
+    "margin_headroom_after_estimate": null,
+    "margin_headroom_status": "unavailable"
+  },
+  "outcome_placeholder": {
+    "status": "unlabeled",
+    "label_timestamp": null,
+    "label_method": null,
+    "label_confidence": null,
+    "horizon_trading_days": null,
+    "entry_price": null,
+    "exit_price": null,
+    "entry_underlying_price": null,
+    "exit_underlying_price": null,
+    "entry_option_price": null,
+    "exit_option_price": null,
+    "entry_price_basis": null,
+    "exit_price_basis": null,
+    "slippage_per_contract": null,
+    "commission_per_contract": null,
+    "realized_pnl": null,
+    "realized_pnl_percent": null,
+    "max_adverse_excursion": null,
+    "max_favorable_excursion": null,
+    "direction_correct": null,
+    "strategy_suitable": null,
+    "expiry_quality": null,
+    "stop_hit": null,
+    "target_hit": null,
+    "trade_outcome_quality": null,
+    "event_window_outcome": {},
+    "notes": []
+  },
+  "strike_surface_summary": {
+    "comparison_available": false,
+    "current_report_generated_at": "2026-10-19T15:58:31.668649",
+    "previous_report_generated_at": null,
+    "call_top_changes": [],
+    "put_top_changes": [],
+    "unusual_activity_signals": {
+      "calls": [],
+      "puts": []
+    }
+  },
+  "contracts": [],
+  "report_reference": {
+    "json_file": "output/TEST\\json\\report_TEST_20261019_155832.json",
+    "csv_file": "output/TEST\\csv\\report_TEST_20261019_155832.csv",
+    "text_file": "output/TEST\\report_TEST_20261019_155832.txt"
+  },
+  "feature_record": {
+    "schema_version": "recommendation_feature_v1",
+    "ticker": "TEST",
+    "analysis_timestamp": "2026-10-19T15:58:32.508651",
+    "selected_strategy": "Observe / Wait",
+    "selected_expiry": "2024-12-31",
+    "selected_strike": null,
+    "underlying_price": 100.0,
+    "features": {
+      "market_context": {
+        "current_price": 100.0,
+        "expiration_date": "2024-12-31",
+        "days_to_expiration": 30.0,
+        "implied_volatility": 25.0,
+        "session_type": "overnight"
+      },
+      "final_recommendation": {
+        "strategy": "Observe / Wait",
+        "confidence": "Low",
+        "heuristic_confidence": "Low",
+        "raw_confidence_probability": 0.42,
+        "calibrated_probability": null,
+        "calibration_status": "unavailable",
+        "calibration_source": "unavailable",
+        "calibration_sample_count": 0,
+        "calibration_confidence_interval": null,
+        "direction": "Neutral",
+        "thesis_type": null,
+        "rule_source_ids": [
+          "OPT_EXEC_001",
+          "ML_VALIDATION_001"
+        ],
+        "rule_source_metadata": [
+          {
+            "rule_id": "OPT_EXEC_001",
+            "concept_id": "execution-quality-and-liquidity-filter",
+            "title": "Theoretical edge is invalid without executable liquidity",
+            "source_books": [
+              "Positional Option Trading - Euan Sinclair",
+              "Trading Options Greeks - Dan Passarelli"
+            ],
+            "ibkr_inputs": [
+              "bid",
+              "ask",
+              "volume",
+              "open_interest",
+              "short_interest",
+              "borrow_status"
+            ],
+            "confidence_effect": "none_source_only"
+          },
+          {
+            "rule_id": "ML_VALIDATION_001",
+            "concept_id": "purged-validation-and-confidence-calibration",
+            "title": "Recommendation confidence needs empirical validation",
+            "source_books": [
+              "Advances in Financial Machine Learning - Marcos Lopez de Prado"
+            ],
+            "ibkr_inputs": [
+              "historical_snapshots",
+              "realized_prices",
+              "recommendation_labels"
+            ],
+            "confidence_effect": "calibration_only_not_source_attribution"
+          }
+        ],
+        "execution_gate_status": "passed",
+        "reasoning": [
+          "Price is range-bound",
+          "No clear breakout or breakdown signal",
+          "IV Rank/Percentile unavailable; IV/HV ratio 1.00 is near fair value",
+          "No clear edge in direction or volatility right now",
+          "IV Rank/Percentile unavailable; decision falls back to IV/HV ratio",
+          "Module 22 skipped; executable strike withheld until a tradable session is available (Option chain is empty)"
+        ]
+      },
+      "module22": {
+        "status": "skipped",
+        "execution_mode": "unavailable",
+        "strategy_scores": {}
+      },
+      "module27": {
+        "status": "skipped",
+        "recommendations": {}
+      },
+      "module41_surface": {},
+      "module42_forecast": {},
+      "module47_event_vol": {},
+      "execution_quality_context": {
+        "status": "blocked",
+        "option_data_status": "unavailable",
+        "option_chain_execution_mode": "unavailable",
+        "ibkr_market_data_type": null,
+        "ibkr_bad_quote_rate_pct": 0.0,
+        "ibkr_wide_spread_rate_pct": 0.0,
+        "ibkr_mark_only_rate_pct": 0.0,
+        "option_liquidity_status": "unknown",
+        "option_liquidity_score": null,
+        "short_term_liquidity_status": "unknown",
+        "acceleration_ratio": null,
+        "squeeze_risk": "unknown",
+        "squeeze_score": null,
+        "shortable_difficulty": null,
+        "large_order_bias": "unknown",
+        "significant_large_orders": 0,
+        "large_order_value_total": null,
+        "volume_profile_status": "unknown",
+        "reasons": [],
+        "warnings": [],
+        "blockers": [
+          "Option-chain execution mode is unavailable"
+        ]
+      }
+    },
+    "outcome": {
+      "status": "unlabeled",
+      "label_timestamp": null,
+      "label_method": null,
+      "label_confidence": null,
+      "horizon_trading_days": null,
+      "entry_price": null,
+      "exit_price": null,
+      "entry_underlying_price": null,
+      "exit_underlying_price": null,
+      "entry_option_price": null,
+      "exit_option_price": null,
+      "entry_price_basis": null,
+      "exit_price_basis": null,
+      "slippage_per_contract": null,
+      "commission_per_contract": null,
+      "realized_pnl": null,
+      "realized_pnl_percent": null,
+      "max_adverse_excursion": null,
+      "max_favorable_excursion": null,
+      "direction_correct": null,
+      "strategy_suitable": null,
+      "expiry_quality": null,
+      "stop_hit": null,
+      "target_hit": null,
+      "trade_outcome_quality": null,
+      "event_window_outcome": {},
+      "notes": []
+    }
+  }
+}

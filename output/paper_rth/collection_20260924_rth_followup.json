@@ -1,0 +1,2474 @@
+{
+  "schema_version": "paper_ranking_collection_v1",
+  "status": "collected",
+  "captured": [
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_long_put_0",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 465.0,
+      "strategy": "long_put",
+      "ranking_score": 9.0431,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 0.9569414669372972
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 465.0,
+        "status": "priced",
+        "bid": 10.399999618530273,
+        "ask": 10.5,
+        "last": null,
+        "mark": null,
+        "volume": 57,
+        "open_interest": 1119.0,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "N",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 32.29035949707031,
+        "implied_volatility_percent": 32.29035949707031,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 0.9569414669372972,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_put",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 9.0431,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 0.9569414669372972
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_short_put_1",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 465.0,
+      "strategy": "short_put",
+      "ranking_score": 9.0431,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 0.9569414669372972
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 465.0,
+        "status": "priced",
+        "bid": 10.399999618530273,
+        "ask": 10.5,
+        "last": null,
+        "mark": null,
+        "volume": 57,
+        "open_interest": 1119.0,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "N",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 32.29035949707031,
+        "implied_volatility_percent": 32.29035949707031,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 0.9569414669372972,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_put",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 9.0431,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 0.9569414669372972
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_AAPL_2026-11-20_long_call_2",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 305.0,
+      "strategy": "long_call",
+      "ranking_score": 8.9276,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.0723901717442197
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 305.0,
+        "status": "priced",
+        "bid": 37.099998474121094,
+        "ask": 37.5,
+        "last": null,
+        "mark": null,
+        "volume": 31,
+        "open_interest": 3415,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACBEUS",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 28.137203216552734,
+        "implied_volatility_percent": 28.137203216552734,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.0723901717442197,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 64,
+          "model_greeks_rate_pct": 94.12,
+          "model_iv_count": 64,
+          "model_iv_rate_pct": 94.12,
+          "two_sided_quote_count": 66,
+          "wide_spread_count": 1,
+          "mark_only_count": 0,
+          "quote_data_count": 66,
+          "liquidity_tick_count": 66,
+          "wait_seconds": 2.62
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.9276,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.0723901717442197
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_AAPL_2026-11-20_short_call_3",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 305.0,
+      "strategy": "short_call",
+      "ranking_score": 8.9276,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.0723901717442197
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 305.0,
+        "status": "priced",
+        "bid": 37.099998474121094,
+        "ask": 37.5,
+        "last": null,
+        "mark": null,
+        "volume": 31,
+        "open_interest": 3415,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACBEUS",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 28.137203216552734,
+        "implied_volatility_percent": 28.137203216552734,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.0723901717442197,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 64,
+          "model_greeks_rate_pct": 94.12,
+          "model_iv_count": 64,
+          "model_iv_rate_pct": 94.12,
+          "two_sided_quote_count": 66,
+          "wide_spread_count": 1,
+          "mark_only_count": 0,
+          "quote_data_count": 66,
+          "liquidity_tick_count": 66,
+          "wait_seconds": 2.62
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.9276,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.0723901717442197
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_long_call_4",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 525.0,
+      "strategy": "long_call",
+      "ranking_score": 8.4102,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.5898250806696255
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 525.0,
+        "status": "priced",
+        "bid": 15.600000381469727,
+        "ask": 15.850000381469727,
+        "last": null,
+        "mark": null,
+        "volume": 70,
+        "open_interest": 1843,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 31.03112030029297,
+        "implied_volatility_percent": 31.03112030029297,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.5898250806696255,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.4102,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.5898250806696255
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_short_call_5",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 525.0,
+      "strategy": "short_call",
+      "ranking_score": 8.4102,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.5898250806696255
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 525.0,
+        "status": "priced",
+        "bid": 15.600000381469727,
+        "ask": 15.850000381469727,
+        "last": null,
+        "mark": null,
+        "volume": 70,
+        "open_interest": 1843,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 31.03112030029297,
+        "implied_volatility_percent": 31.03112030029297,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.5898250806696255,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.4102,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.5898250806696255
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_long_call_6",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 510.0,
+      "strategy": "long_call",
+      "ranking_score": 8.3815,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.618490053739162
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 510.0,
+        "status": "priced",
+        "bid": 21.450000762939453,
+        "ask": 21.799999237060547,
+        "last": null,
+        "mark": null,
+        "volume": 347,
+        "open_interest": 5011,
+        "bid_exchange": "NBQZWTEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 31.18366813659668,
+        "implied_volatility_percent": 31.18366813659668,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.618490053739162,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.3815,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.618490053739162
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_short_call_7",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 510.0,
+      "strategy": "short_call",
+      "ranking_score": 8.3815,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.618490053739162
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 510.0,
+        "status": "priced",
+        "bid": 21.450000762939453,
+        "ask": 21.799999237060547,
+        "last": null,
+        "mark": null,
+        "volume": 347,
+        "open_interest": 5011,
+        "bid_exchange": "NBQZWTEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 31.18366813659668,
+        "implied_volatility_percent": 31.18366813659668,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.618490053739162,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.3815,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.618490053739162
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_long_call_8",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 375.0,
+      "strategy": "long_call",
+      "ranking_score": 8.3581,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.6419065767797911
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 375.0,
+        "status": "priced",
+        "bid": 126.8499984741211,
+        "ask": 128.9499969482422,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": 843,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 39.81169509887695,
+        "implied_volatility_percent": 39.81169509887695,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.6419065767797911,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.3581,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.6419065767797911
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_short_call_9",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 375.0,
+      "strategy": "short_call",
+      "ranking_score": 8.3581,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.6419065767797911
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 375.0,
+        "status": "priced",
+        "bid": 126.8499984741211,
+        "ask": 128.9499969482422,
+        "last": null,
+        "mark": null,
+        "volume": 0,
+        "open_interest": 843,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 39.81169509887695,
+        "implied_volatility_percent": 39.81169509887695,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.6419065767797911,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.3581,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.6419065767797911
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_long_call_10",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 505.0,
+      "strategy": "long_call",
+      "ranking_score": 8.3193,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.6806706526245738
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 505.0,
+        "status": "priced",
+        "bid": 23.600000381469727,
+        "ask": 24.0,
+        "last": null,
+        "mark": null,
+        "volume": 138,
+        "open_interest": 1772,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 31.250295639038086,
+        "implied_volatility_percent": 31.250295639038086,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.6806706526245738,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.3193,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.6806706526245738
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_short_call_11",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 505.0,
+      "strategy": "short_call",
+      "ranking_score": 8.3193,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.6806706526245738
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 505.0,
+        "status": "priced",
+        "bid": 23.600000381469727,
+        "ask": 24.0,
+        "last": null,
+        "mark": null,
+        "volume": 138,
+        "open_interest": 1772,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 31.250295639038086,
+        "implied_volatility_percent": 31.250295639038086,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.6806706526245738,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.3193,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.6806706526245738
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_AAPL_2026-11-20_long_call_12",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 300.0,
+      "strategy": "long_call",
+      "ranking_score": 8.3173,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.6826941262511645
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 300.0,
+        "status": "priced",
+        "bid": 41.25,
+        "ask": 41.95000076293945,
+        "last": null,
+        "mark": null,
+        "volume": 29,
+        "open_interest": 5537,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 28.70651626586914,
+        "implied_volatility_percent": 28.70651626586914,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.6826941262511645,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 64,
+          "model_greeks_rate_pct": 94.12,
+          "model_iv_count": 64,
+          "model_iv_rate_pct": 94.12,
+          "two_sided_quote_count": 66,
+          "wide_spread_count": 1,
+          "mark_only_count": 0,
+          "quote_data_count": 66,
+          "liquidity_tick_count": 66,
+          "wait_seconds": 2.62
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.3173,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.6826941262511645
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_AAPL_2026-11-20_short_call_13",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 300.0,
+      "strategy": "short_call",
+      "ranking_score": 8.3173,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.6826941262511645
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 300.0,
+        "status": "priced",
+        "bid": 41.25,
+        "ask": 41.95000076293945,
+        "last": null,
+        "mark": null,
+        "volume": 29,
+        "open_interest": 5537,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 28.70651626586914,
+        "implied_volatility_percent": 28.70651626586914,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.6826941262511645,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 64,
+          "model_greeks_rate_pct": 94.12,
+          "model_iv_count": 64,
+          "model_iv_rate_pct": 94.12,
+          "two_sided_quote_count": 66,
+          "wide_spread_count": 1,
+          "mark_only_count": 0,
+          "quote_data_count": 66,
+          "liquidity_tick_count": 66,
+          "wait_seconds": 2.62
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.3173,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.6826941262511645
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_AAPL_2026-11-20_long_call_14",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 270.0,
+      "strategy": "long_call",
+      "ranking_score": 8.2697,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.7303489180176161
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 270.0,
+        "status": "priced",
+        "bid": 68.75,
+        "ask": 69.94999694824219,
+        "last": null,
+        "mark": null,
+        "volume": 24,
+        "open_interest": 6531,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 34.10618209838867,
+        "implied_volatility_percent": 34.10618209838867,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.7303489180176161,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 64,
+          "model_greeks_rate_pct": 94.12,
+          "model_iv_count": 64,
+          "model_iv_rate_pct": 94.12,
+          "two_sided_quote_count": 66,
+          "wide_spread_count": 1,
+          "mark_only_count": 0,
+          "quote_data_count": 66,
+          "liquidity_tick_count": 66,
+          "wait_seconds": 2.62
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.2697,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.7303489180176161
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_AAPL_2026-11-20_short_call_15",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 270.0,
+      "strategy": "short_call",
+      "ranking_score": 8.2697,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.7303489180176161
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 270.0,
+        "status": "priced",
+        "bid": 68.75,
+        "ask": 69.94999694824219,
+        "last": null,
+        "mark": null,
+        "volume": 24,
+        "open_interest": 6531,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 34.10618209838867,
+        "implied_volatility_percent": 34.10618209838867,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.7303489180176161,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 64,
+          "model_greeks_rate_pct": 94.12,
+          "model_iv_count": 64,
+          "model_iv_rate_pct": 94.12,
+          "two_sided_quote_count": 66,
+          "wide_spread_count": 1,
+          "mark_only_count": 0,
+          "quote_data_count": 66,
+          "liquidity_tick_count": 66,
+          "wait_seconds": 2.62
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_call",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.2697,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.7303489180176161
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_long_put_16",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 485.0,
+      "strategy": "long_put",
+      "ranking_score": 8.2507,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.749266727308862
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 485.0,
+        "status": "priced",
+        "bid": 17.0,
+        "ask": 17.299999237060547,
+        "last": null,
+        "mark": null,
+        "volume": 20,
+        "open_interest": 911.0,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 31.652015686035156,
+        "implied_volatility_percent": 31.652015686035156,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.749266727308862,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_put",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.2507,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.749266727308862
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_MSFT_2026-11-20_short_put_17",
+      "ticker": "MSFT",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 485.0,
+      "strategy": "short_put",
+      "ranking_score": 8.2507,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.749266727308862
+      },
+      "quote": {
+        "ticker": "MSFT",
+        "expiration": "2026-11-20",
+        "strike": 485.0,
+        "status": "priced",
+        "bid": 17.0,
+        "ask": 17.299999237060547,
+        "last": null,
+        "mark": null,
+        "volume": 20,
+        "open_interest": 911.0,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 31.652015686035156,
+        "implied_volatility_percent": 31.652015686035156,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.749266727308862,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 88,
+          "model_greeks_rate_pct": 88.0,
+          "model_iv_count": 88,
+          "model_iv_rate_pct": 88.0,
+          "two_sided_quote_count": 100,
+          "wide_spread_count": 2,
+          "mark_only_count": 0,
+          "quote_data_count": 100,
+          "liquidity_tick_count": 93,
+          "wait_seconds": 3.44
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_put",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": true,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.2507,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.749266727308862
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": true,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_AAPL_2026-11-20_long_put_18",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 375.0,
+      "strategy": "long_put",
+      "ranking_score": 8.2051,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.7948639698517628
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 375.0,
+        "status": "priced",
+        "bid": 38.650001525878906,
+        "ask": 39.349998474121094,
+        "last": null,
+        "mark": null,
+        "volume": 0.0,
+        "open_interest": 63.0,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 24.46360969543457,
+        "implied_volatility_percent": 24.46360969543457,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.7948639698517628,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 64,
+          "model_greeks_rate_pct": 94.12,
+          "model_iv_count": 64,
+          "model_iv_rate_pct": 94.12,
+          "two_sided_quote_count": 66,
+          "wide_spread_count": 1,
+          "mark_only_count": 0,
+          "quote_data_count": 66,
+          "liquidity_tick_count": 66,
+          "wait_seconds": 2.62
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "long_put",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.2051,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.7948639698517628
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    },
+    {
+      "schema_version": "paper_ranking_observation_v1",
+      "analysis_id": "rank_20260923_170617_AAPL_2026-11-20_short_put_19",
+      "ticker": "AAPL",
+      "captured_at": "2026-09-23T17:06:17+00:00",
+      "expiration": "2026-11-20",
+      "strike": 375.0,
+      "strategy": "short_put",
+      "ranking_score": 8.2051,
+      "ranking_components": {
+        "expected_value": 0.0,
+        "data_quality": 1.0,
+        "spread_penalty": 1.7948639698517628
+      },
+      "quote": {
+        "ticker": "AAPL",
+        "expiration": "2026-11-20",
+        "strike": 375.0,
+        "status": "priced",
+        "bid": 38.650001525878906,
+        "ask": 39.349998474121094,
+        "last": null,
+        "mark": null,
+        "volume": 0.0,
+        "open_interest": 63.0,
+        "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+        "last_exchange": NaN,
+        "quote_condition": NaN,
+        "quote_condition_available": false,
+        "quote_condition_source": "not_available_from_reqMktData",
+        "expected_value": null,
+        "implied_volatility": 24.46360969543457,
+        "implied_volatility_percent": 24.46360969543457,
+        "realized_volatility_pct": null,
+        "expected_move_pct": null,
+        "spread_pct": 1.7948639698517628,
+        "data_quality": "complete",
+        "snapshot_source": "ibkr_snapshot",
+        "market_data_type": 1,
+        "option_chain_quality": {
+          "source": "ibkr_snapshot",
+          "market_data_type": 1,
+          "model_greeks_count": 64,
+          "model_greeks_rate_pct": 94.12,
+          "model_iv_count": 64,
+          "model_iv_rate_pct": 94.12,
+          "two_sided_quote_count": 66,
+          "wide_spread_count": 1,
+          "mark_only_count": 0,
+          "quote_data_count": 66,
+          "liquidity_tick_count": 66,
+          "wait_seconds": 2.62
+        },
+        "quote_quality_warnings": [],
+        "execution_blocked": false,
+        "ranking_eligibility": "review_candidate",
+        "strategy": "short_put",
+        "entry_exit_timing": {
+          "status": "ready",
+          "entry_action": "consider_entry",
+          "entry_trigger": {
+            "status": "not_available",
+            "value": null
+          },
+          "trend_confirmation": null,
+          "iv_context": {
+            "rank_or_percentile": null,
+            "implied_vs_realized_ratio": null
+          },
+          "exit_rules": {
+            "theta_exit": false,
+            "iv_crush_exit": false,
+            "stop_loss": null,
+            "target_price": null
+          },
+          "roll_conditions": [],
+          "reasons": [],
+          "manual_review_required": true
+        },
+        "ranking_score": 8.2051,
+        "ranking_components": {
+          "expected_value": 0.0,
+          "data_quality": 1.0,
+          "spread_penalty": 1.7948639698517628
+        }
+      },
+      "snapshot_source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "quote_quality_warnings": [],
+      "ranking_eligibility": "review_candidate",
+      "execution_blocked": false,
+      "entry_exit_timing": {
+        "status": "ready",
+        "entry_action": "consider_entry",
+        "entry_trigger": {
+          "status": "not_available",
+          "value": null
+        },
+        "trend_confirmation": null,
+        "iv_context": {
+          "rank_or_percentile": null,
+          "implied_vs_realized_ratio": null
+        },
+        "exit_rules": {
+          "theta_exit": false,
+          "iv_crush_exit": false,
+          "stop_loss": null,
+          "target_price": null
+        },
+        "roll_conditions": [],
+        "reasons": [],
+        "manual_review_required": true
+      },
+      "mode": "paper",
+      "read_only": true,
+      "order_submitted": false,
+      "label_status": "unlabeled",
+      "collection_reason": "cross_ticker_rank_paper",
+      "outcome": null
+    }
+  ],
+  "errors": [],
+  "read_only": true,
+  "order_submitted": false,
+  "execution_blocked": true,
+  "collection_reason": "cross_ticker_rank_paper",
+  "screening": {
+    "tickers": [
+      "AAPL",
+      "MSFT"
+    ],
+    "rows": [
+      {
+        "ticker": "AAPL",
+        "screening_source": "finviz",
+        "screening_row": {
+          "ticker": "AAPL",
+          "screening_source": "cli"
+        }
+      },
+      {
+        "ticker": "MSFT",
+        "screening_source": "finviz",
+        "screening_row": {
+          "ticker": "MSFT",
+          "screening_source": "cli"
+        }
+      }
+    ],
+    "source": "finviz",
+    "count": 2,
+    "read_only": true
+  },
+  "ibkr_context": {
+    "host": "127.0.0.1",
+    "port": 4002,
+    "client_id": 1883,
+    "market_data": {
+      "data_type": "Live",
+      "code": 1,
+      "is_rth": true,
+      "timestamp": "2026-09-23T17:06:17.268686+00:00"
+    },
+    "underlying_prices": {
+      "AAPL": 337.145,
+      "MSFT": 498.89
+    },
+    "read_only": true
+  }
+}

@@ -1,0 +1,1039 @@
+模塊,指標,數值
+module1_support_resistance_multi,stock_price,130.49
+module1_support_resistance_multi,implied_volatility,57.92865753173828
+module1_support_resistance_multi,days_to_expiration,49
+module1_support_resistance_multi,time_factor,0.441
+module1_support_resistance_multi,results.68%.z_score,1.0
+module1_support_resistance_multi,results.68%.price_move,33.33
+module1_support_resistance_multi,results.68%.support,97.16
+module1_support_resistance_multi,results.68%.resistance,163.82
+module1_support_resistance_multi,results.68%.move_percentage,25.54
+module1_support_resistance_multi,results.80%.z_score,1.28
+module1_support_resistance_multi,results.80%.price_move,42.67
+module1_support_resistance_multi,results.80%.support,87.82
+module1_support_resistance_multi,results.80%.resistance,173.16
+module1_support_resistance_multi,results.80%.move_percentage,32.7
+module1_support_resistance_multi,results.90%.z_score,1.645
+module1_support_resistance_multi,results.90%.price_move,54.83
+module1_support_resistance_multi,results.90%.support,75.66
+module1_support_resistance_multi,results.90%.resistance,185.32
+module1_support_resistance_multi,results.90%.move_percentage,42.02
+module1_support_resistance_multi,results.95%.z_score,1.96
+module1_support_resistance_multi,results.95%.price_move,65.33
+module1_support_resistance_multi,results.95%.support,65.16
+module1_support_resistance_multi,results.95%.resistance,195.82
+module1_support_resistance_multi,results.95%.move_percentage,50.07
+module1_support_resistance_multi,results.99%.z_score,2.58
+module1_support_resistance_multi,results.99%.price_move,86.0
+module1_support_resistance_multi,results.99%.support,44.49
+module1_support_resistance_multi,results.99%.resistance,216.49
+module1_support_resistance_multi,results.99%.move_percentage,65.9
+module1_support_resistance_multi,calculation_date,2026-04-10
+module1_support_resistance_multi,trading_days_to_expiration,49
+module1_support_resistance_multi,calendar_days_to_expiration,69
+module1_support_resistance_multi,day_count_basis,trading_days
+module1_support_resistance,stock_price,130.49
+module1_support_resistance,implied_volatility,57.93
+module1_support_resistance,days_to_expiration,49
+module1_support_resistance,z_score,1.645
+module1_support_resistance,confidence_level,90% (1.645 σ)
+module1_support_resistance,price_move,54.83
+module1_support_resistance,support_level,75.66
+module1_support_resistance,resistance_level,185.32
+module1_support_resistance,volatility_percentage,42.02
+module1_support_resistance,calculation_date,2026-04-10
+module1_support_resistance,trading_days_to_expiration,49
+module1_support_resistance,calendar_days_to_expiration,69
+module1_support_resistance,day_count_basis,trading_days
+module2_fair_value,stock_price,130.49
+module2_fair_value,risk_free_rate,4.29
+module2_fair_value,days_to_expiration,49
+module2_fair_value,expected_dividend,0
+module2_fair_value,time_factor,0.1342
+module2_fair_value,fair_value,131.24
+module2_fair_value,forward_price,131.24
+module2_fair_value,difference,0.75
+module2_fair_value,calculation_method,Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)
+module2_fair_value,note,此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)
+module2_fair_value,calculation_date,2026-04-10
+strike_selection,strike_price,130.0
+strike_selection,current_price,130.49
+strike_selection,difference,0.4900000000000091
+strike_selection,moneyness,ATM（平價）
+strike_selection,note,選擇最接近當前股價的行使價
+module4_pe_valuation,eps,0.63
+module4_pe_valuation,pe_multiple,70.73
+module4_pe_valuation,estimated_price,44.56
+module4_pe_valuation,current_price,130.49
+module4_pe_valuation,difference,-85.93
+module4_pe_valuation,difference_percentage,-65.85
+module4_pe_valuation,valuation,高估 (<-10%)
+module4_pe_valuation,calculation_date,2026-04-10
+module4_pe_valuation,peg_ratio,1.36
+module4_pe_valuation,peg_valuation,合理（PEG 1-2）
+module5_rate_pe_relation,long_term_rate,4.29
+module5_rate_pe_relation,reasonable_pe,23.31
+module5_rate_pe_relation,current_pe,70.73
+module5_rate_pe_relation,pe_difference,47.42
+module5_rate_pe_relation,valuation,高於利率基準 (>2倍); 高於Technology行業範圍 (>40倍，當前70.7倍)
+module5_rate_pe_relation,rate_change_impact,利率正常，PE處於合理水平
+module5_rate_pe_relation,calculation_date,2026-04-10
+module5_rate_pe_relation,行業,Technology
+module5_rate_pe_relation,行業PE範圍,25-40
+module5_rate_pe_relation,行業比較,! PE 70.7 高於行業範圍（25-40）
+module5_rate_pe_relation,peg_ratio,1.36
+module5_rate_pe_relation,PEG評估,* PEG=1.4<1.5，估值合理
+module5_rate_pe_relation,評估框架,利率基準 PE=23.3 | 行業範圍=25-40 | PEG=1.4
+module5_rate_pe_relation,說明,基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）
+module6_hedge_quantity,stock_quantity,1000
+module6_hedge_quantity,stock_price,130.49
+module6_hedge_quantity,portfolio_value,130490.0
+module6_hedge_quantity,option_multiplier,100
+module6_hedge_quantity,hedge_contracts,10
+module6_hedge_quantity,coverage_percentage,100.0
+module6_hedge_quantity,calculation_date,2026-04-10
+module6_hedge_quantity,delta_hedge.delta_used,0.5692
+module6_hedge_quantity,delta_hedge.hedge_contracts,17
+module6_hedge_quantity,delta_hedge.coverage_percentage,96.76
+module6_hedge_quantity,delta_hedge.note,使用 Delta=0.5692 計算對沖量
+module7_long_call,scenarios_count,4
+module7_long_call,multi_contract.strike_price,130.0
+module7_long_call,multi_contract.option_premium,13.93
+module7_long_call,multi_contract.stock_price_at_expiry,130.49
+module7_long_call,multi_contract.intrinsic_value,0.49
+module7_long_call,multi_contract.profit_loss,-13.44
+module7_long_call,multi_contract.breakeven_price,143.93
+module7_long_call,multi_contract.max_profit,無限
+module7_long_call,multi_contract.max_loss,13.93
+module7_long_call,multi_contract.return_percentage,-96.48
+module7_long_call,multi_contract.calculation_date,2026-04-10
+module7_long_call,multi_contract.num_contracts,1
+module7_long_call,multi_contract.multiplier,100
+module7_long_call,multi_contract.total_cost,1392.5
+module7_long_call,multi_contract.total_profit_loss,-1343.5
+module7_long_call,multi_contract.total_return_percentage,-96.48
+module7_long_call,current_pnl.position_type,Long Call
+module7_long_call,current_pnl.strike_price,130.0
+module7_long_call,current_pnl.entry_premium,13.93
+module7_long_call,current_pnl.current_stock_price,130.49
+module7_long_call,current_pnl.current_option_price,13.93
+module7_long_call,current_pnl.intrinsic_value,0.49
+module7_long_call,current_pnl.time_value,13.44
+module7_long_call,current_pnl.unrealized_pnl_per_share,0.0
+module7_long_call,current_pnl.num_contracts,1
+module7_long_call,current_pnl.total_cost,1392.5
+module7_long_call,current_pnl.total_current_value,1392.5
+module7_long_call,current_pnl.total_unrealized_pnl,0.0
+module7_long_call,current_pnl.return_percentage,0.0
+module7_long_call,current_pnl.calculation_date,2026-04-10
+module8_long_put,scenarios_count,4
+module8_long_put,multi_contract.strike_price,130.0
+module8_long_put,multi_contract.option_premium,12.43
+module8_long_put,multi_contract.stock_price_at_expiry,130.49
+module8_long_put,multi_contract.intrinsic_value,0
+module8_long_put,multi_contract.profit_loss,-12.43
+module8_long_put,multi_contract.breakeven_price,117.57
+module8_long_put,multi_contract.max_profit,117.57
+module8_long_put,multi_contract.max_loss,12.43
+module8_long_put,multi_contract.return_percentage,-100.0
+module8_long_put,multi_contract.calculation_date,2026-04-10
+module8_long_put,multi_contract.num_contracts,1
+module8_long_put,multi_contract.multiplier,100
+module8_long_put,multi_contract.total_cost,1242.5
+module8_long_put,multi_contract.total_profit_loss,-1242.5
+module8_long_put,multi_contract.total_return_percentage,-100.0
+module8_long_put,current_pnl.position_type,Long Put
+module8_long_put,current_pnl.strike_price,130.0
+module8_long_put,current_pnl.entry_premium,12.43
+module8_long_put,current_pnl.current_stock_price,130.49
+module8_long_put,current_pnl.current_option_price,12.43
+module8_long_put,current_pnl.intrinsic_value,0
+module8_long_put,current_pnl.time_value,12.43
+module8_long_put,current_pnl.unrealized_pnl_per_share,0.0
+module8_long_put,current_pnl.num_contracts,1
+module8_long_put,current_pnl.total_cost,1242.5
+module8_long_put,current_pnl.total_current_value,1242.5
+module8_long_put,current_pnl.total_unrealized_pnl,0.0
+module8_long_put,current_pnl.return_percentage,0.0
+module8_long_put,current_pnl.calculation_date,2026-04-10
+module9_short_call,scenarios_count,4
+module9_short_call,multi_contract.strike_price,130.0
+module9_short_call,multi_contract.option_premium,13.93
+module9_short_call,multi_contract.stock_price_at_expiry,130.49
+module9_short_call,multi_contract.intrinsic_value,0.49
+module9_short_call,multi_contract.profit_loss,13.44
+module9_short_call,multi_contract.breakeven_price,143.93
+module9_short_call,multi_contract.max_profit,13.93
+module9_short_call,multi_contract.max_loss,無限
+module9_short_call,multi_contract.return_percentage,96.48
+module9_short_call,multi_contract.calculation_date,2026-04-10
+module9_short_call,multi_contract.num_contracts,1
+module9_short_call,multi_contract.multiplier,100
+module9_short_call,multi_contract.total_premium_received,1392.5
+module9_short_call,multi_contract.total_profit_loss,1343.5
+module9_short_call,multi_contract.total_return_percentage,96.48
+module9_short_call,current_pnl.position_type,Short Call
+module9_short_call,current_pnl.strike_price,130.0
+module9_short_call,current_pnl.entry_premium,13.93
+module9_short_call,current_pnl.current_stock_price,130.49
+module9_short_call,current_pnl.current_option_price,13.93
+module9_short_call,current_pnl.intrinsic_value,0.49
+module9_short_call,current_pnl.time_value,13.44
+module9_short_call,current_pnl.unrealized_pnl_per_share,0.0
+module9_short_call,current_pnl.num_contracts,1
+module9_short_call,current_pnl.total_premium_received,1392.5
+module9_short_call,current_pnl.total_buyback_cost,1392.5
+module9_short_call,current_pnl.total_unrealized_pnl,0.0
+module9_short_call,current_pnl.return_percentage,0.0
+module9_short_call,current_pnl.calculation_date,2026-04-10
+module10_short_put,scenarios_count,4
+module10_short_put,multi_contract.strike_price,130.0
+module10_short_put,multi_contract.option_premium,12.43
+module10_short_put,multi_contract.stock_price_at_expiry,130.49
+module10_short_put,multi_contract.intrinsic_value,0
+module10_short_put,multi_contract.profit_loss,12.43
+module10_short_put,multi_contract.breakeven_price,117.57
+module10_short_put,multi_contract.max_profit,12.43
+module10_short_put,multi_contract.max_loss,117.57
+module10_short_put,multi_contract.return_percentage,100.0
+module10_short_put,multi_contract.calculation_date,2026-04-10
+module10_short_put,multi_contract.num_contracts,1
+module10_short_put,multi_contract.multiplier,100
+module10_short_put,multi_contract.total_premium_received,1242.5
+module10_short_put,multi_contract.total_profit_loss,1242.5
+module10_short_put,multi_contract.total_return_percentage,100.0
+module10_short_put,current_pnl.position_type,Short Put
+module10_short_put,current_pnl.strike_price,130.0
+module10_short_put,current_pnl.entry_premium,12.43
+module10_short_put,current_pnl.current_stock_price,130.49
+module10_short_put,current_pnl.current_option_price,12.43
+module10_short_put,current_pnl.intrinsic_value,0
+module10_short_put,current_pnl.time_value,12.43
+module10_short_put,current_pnl.unrealized_pnl_per_share,0.0
+module10_short_put,current_pnl.num_contracts,1
+module10_short_put,current_pnl.total_premium_received,1242.5
+module10_short_put,current_pnl.total_buyback_cost,1242.5
+module10_short_put,current_pnl.total_unrealized_pnl,0.0
+module10_short_put,current_pnl.return_percentage,0.0
+module10_short_put,current_pnl.calculation_date,2026-04-10
+module11_synthetic_stock,strike_price,130.0
+module11_synthetic_stock,call_premium,13.93
+module11_synthetic_stock,put_premium,12.43
+module11_synthetic_stock,synthetic_price,130.49
+module11_synthetic_stock,current_stock_price,130.49
+module11_synthetic_stock,difference,0.0
+module11_synthetic_stock,arbitrage_opportunity,False
+module11_synthetic_stock,strategy,美式期權不適用嚴格 C-P 等式；請使用 parity bounds 判讀
+module11_synthetic_stock,calculation_date,2026-04-10
+module11_synthetic_stock,pv_strike,128.92
+module11_synthetic_stock,triggered_by_parity,True
+module11_synthetic_stock,parity_deviation,None
+module11_synthetic_stock,raw_synthetic_price,130.42
+module11_synthetic_stock,raw_difference,0.07
+module12_annual_yield,initial_premium,13.925000190734863
+module12_annual_yield,strike_price,130.0
+module12_annual_yield,stock_price,130.49
+module12_annual_yield,days_to_expiration,49
+module12_annual_yield,annualized_return,79.49
+module12_annual_yield,annualized_return_with_stock,79.49
+module12_annual_yield,break_even_price,116.56
+module12_annual_yield,max_profit,13.93
+module12_annual_yield,max_loss,116.56
+module12_annual_yield,calculation_date,2026-04-10
+module13_position_analysis,volume,0
+module13_position_analysis,open_interest,0
+module13_position_analysis,price_change,-6.39
+module13_position_analysis,volume_oi_ratio,0
+module13_position_analysis,market_sentiment,弱跌 (低成交量，下降)
+module13_position_analysis,position_strength,弱 (低成交/未平倉比)
+module13_position_analysis,trend_analysis,趨勢中等 - 需等待突破信號
+module13_position_analysis,calculation_date,2026-04-10
+module13_position_analysis,call_volume,None
+module13_position_analysis,call_open_interest,None
+module13_position_analysis,put_volume,None
+module13_position_analysis,put_open_interest,None
+module13_position_analysis,put_call_ratio,None
+module13_position_analysis,insider_ownership,8.56
+module13_position_analysis,insider_note,✓ 內部人持股正常（5-10%）
+module13_position_analysis,institutional_ownership,56.04
+module13_position_analysis,inst_note,✓ 機構持股正常（40-70%）
+module13_position_analysis,short_float,2.41
+module13_position_analysis,short_note,✓ 做空比例低（<5%）
+module13_position_analysis,stock_volume_vs_avg,1.84
+module13_position_analysis,stock_volume_note,股票成交量放大（1.5-2倍平均）
+module13_position_analysis,option_volume_note,期權成交量/未平倉量數據不可用
+module13_position_analysis,volume_vs_avg,1.84
+module13_position_analysis,volume_note,股票成交量放大（1.5-2倍平均）
+module14_monitoring_posts,stock_price,130.49
+module14_monitoring_posts,option_premium,13.93
+module14_monitoring_posts,iv,57.93
+module14_monitoring_posts,delta,0.5695
+module14_monitoring_posts,open_interest,0
+module14_monitoring_posts,volume,0
+module14_monitoring_posts,bid_ask_spread,0.25
+module14_monitoring_posts,atr,7.95
+module14_monitoring_posts,total_alerts,5
+module14_monitoring_posts,risk_level,高風險
+module14_monitoring_posts,calculation_date,2026-04-10
+module14_monitoring_posts,post1_stock_price_status,OK 正常
+module14_monitoring_posts,post2_option_premium_status,OK 正常
+module14_monitoring_posts,post3_iv_status,! 警報
+module14_monitoring_posts,post4_delta_status,! 警報
+module14_monitoring_posts,post5_open_interest_status,! 嚴重警報
+module14_monitoring_posts,post6_volume_status,! 嚴重警報
+module14_monitoring_posts,post7_bid_ask_spread_status,OK 正常
+module14_monitoring_posts,post8_atr_status,! 警報
+module14_monitoring_posts,post9_dividend_date_status,OK 正常
+module14_monitoring_posts,post10_earnings_date_status,OK 正常
+module14_monitoring_posts,post11_expiration_date_status,✓ 最佳範圍
+module14_monitoring_posts,post12_vix_status,OK 正常
+module14_monitoring_posts,post13_iv_rank_status,! 數據不足
+module14_monitoring_posts,post_details.post1.name,正股價格監察
+module14_monitoring_posts,post_details.post1.value,130.49
+module14_monitoring_posts,post_details.post1.threshold,±5%
+module14_monitoring_posts,post_details.post1.status,OK 正常
+module14_monitoring_posts,post_details.post2.name,期權金監察
+module14_monitoring_posts,post_details.post2.value,13.925000190734863
+module14_monitoring_posts,post_details.post2.threshold,±20%
+module14_monitoring_posts,post_details.post2.status,OK 正常
+module14_monitoring_posts,post_details.post3.name,隱含波動率監察
+module14_monitoring_posts,post_details.post3.value,57.92865753173828
+module14_monitoring_posts,post_details.post3.threshold,29.59000015258789
+module14_monitoring_posts,post_details.post3.status,! 警報
+module14_monitoring_posts,post_details.post3.note,動態閾值 (VIX 19.6% + 10%)
+module14_monitoring_posts,post_details.post4.name,Delta監察
+module14_monitoring_posts,post_details.post4.value,0.569488
+module14_monitoring_posts,post_details.post4.threshold,0.1-0.15
+module14_monitoring_posts,post_details.post4.otm_threshold,0.2
+module14_monitoring_posts,post_details.post4.status,! 警報
+module14_monitoring_posts,post_details.post4.note,Delta 不在建議區間 0.1-0.15
+module14_monitoring_posts,post_details.post5.name,未平倉合約監察
+module14_monitoring_posts,post_details.post5.value,0
+module14_monitoring_posts,post_details.post5.threshold_recommended,500
+module14_monitoring_posts,post_details.post5.threshold_minimum,100
+module14_monitoring_posts,post_details.post5.status,! 嚴重警報
+module14_monitoring_posts,post_details.post5.note,美股標準：推薦≥500，最低≥100（三不買原則）
+module14_monitoring_posts,post_details.post6.name,成交量監察
+module14_monitoring_posts,post_details.post6.value,0
+module14_monitoring_posts,post_details.post6.threshold_recommended,100
+module14_monitoring_posts,post_details.post6.threshold_minimum,10
+module14_monitoring_posts,post_details.post6.status,! 嚴重警報
+module14_monitoring_posts,post_details.post6.note,美股標準：推薦≥100，最低≥10（三不買原則）
+module14_monitoring_posts,post_details.post7.name,買賣盤差價監察
+module14_monitoring_posts,post_details.post7.value,0.25
+module14_monitoring_posts,post_details.post7.spread_percentage,1.8
+module14_monitoring_posts,post_details.post7.threshold_recommended,5.0%
+module14_monitoring_posts,post_details.post7.threshold_maximum,10.0%
+module14_monitoring_posts,post_details.post7.status,OK 正常
+module14_monitoring_posts,post_details.post7.note,美股標準：推薦<5%，最高<10%（三不買原則）
+module14_monitoring_posts,post_details.post8.name,ATR波幅監察
+module14_monitoring_posts,post_details.post8.value,7.95
+module14_monitoring_posts,post_details.post8.threshold,6.524500000000001
+module14_monitoring_posts,post_details.post8.status,! 警報
+module14_monitoring_posts,post_details.post9.name,派息日監察
+module14_monitoring_posts,post_details.post9.value,N/A
+module14_monitoring_posts,post_details.post9.threshold,7天內
+module14_monitoring_posts,post_details.post9.status,OK 正常
+module14_monitoring_posts,post_details.post9.days_remaining,None
+module14_monitoring_posts,post_details.post10.name,業績公佈監察
+module14_monitoring_posts,post_details.post10.value,2026-05-04
+module14_monitoring_posts,post_details.post10.threshold,7天內
+module14_monitoring_posts,post_details.post10.status,OK 正常
+module14_monitoring_posts,post_details.post10.days_remaining,23
+module14_monitoring_posts,post_details.post11.name,到期日監察
+module14_monitoring_posts,post_details.post11.value,2026-06-18
+module14_monitoring_posts,post_details.post11.days_remaining,68
+module14_monitoring_posts,post_details.post11.category,最佳範圍（30-90天）
+module14_monitoring_posts,post_details.post11.status,✓ 最佳範圍
+module14_monitoring_posts,post_details.post11.theta_warning,金曹老師推薦的最佳交易窗口
+module14_monitoring_posts,post_details.post11.optimal_range,30-90天（金曹老師推薦）
+module14_monitoring_posts,post_details.post11.note,< 7天：極快衰減 | 7-30天：短線 | 30-90天：最佳 | > 90天：時間價值高
+module14_monitoring_posts,post_details.post12.name,市場情緒監察(VIX)
+module14_monitoring_posts,post_details.post12.value,19.59000015258789
+module14_monitoring_posts,post_details.post12.threshold,25.0
+module14_monitoring_posts,post_details.post12.status,OK 正常
+module14_monitoring_posts,post_details.post13.name,IV Rank 歷史判斷
+module14_monitoring_posts,post_details.post13.value,None
+module14_monitoring_posts,post_details.post13.threshold,30%-70%
+module14_monitoring_posts,post_details.post13.status,! 數據不足
+module14_monitoring_posts,post_details.post13.note,需要252天歷史IV數據計算IV Rank
+module14_monitoring_posts,post_details.post13.strategy_suggestion,無法提供策略建議
+module14_monitoring_posts,post_details.post13.iv_environment,未知
+module15_black_scholes,call.option_price,13.9822
+module15_black_scholes,call.intrinsic_value,0.49
+module15_black_scholes,call.time_value,13.4922
+module15_black_scholes,call.early_exercise_premium,0.0006
+module15_black_scholes,call.european_price,13.9816
+module15_black_scholes,call.model_used,binomial
+module15_black_scholes,call.iv_source,Module 17 (ATM Call IV)
+module15_black_scholes,put.option_price,12.4885
+module15_black_scholes,put.intrinsic_value,0.0
+module15_black_scholes,put.time_value,12.4885
+module15_black_scholes,put.early_exercise_premium,0.0768
+module15_black_scholes,put.european_price,12.4117
+module15_black_scholes,put.model_used,binomial
+module15_black_scholes,put.iv_source,Module 17 (ATM Call IV)
+module15_black_scholes,parameters.stock_price,130.49
+module15_black_scholes,parameters.strike_price,130.0
+module15_black_scholes,parameters.risk_free_rate,0.0429
+module15_black_scholes,parameters.time_to_expiration,0.19444444444444445
+module15_black_scholes,parameters.volatility,0.5792865753173828
+module15_black_scholes,parameters.dividend_yield,0
+module15_black_scholes,data_source,Self-Calculated (American/BAW)
+module15_black_scholes,dividend_adjusted,False
+module15_black_scholes,call_atm_iv.option_price,13.9822
+module15_black_scholes,call_atm_iv.intrinsic_value,0.49
+module15_black_scholes,call_atm_iv.time_value,13.4922
+module15_black_scholes,call_atm_iv.early_exercise_premium,0.0006
+module15_black_scholes,call_atm_iv.european_price,13.9816
+module15_black_scholes,call_atm_iv.model_used,binomial
+module15_black_scholes,call_atm_iv.iv_source,Module 17 (ATM Call IV)
+module15_black_scholes,put_atm_iv.option_price,12.4885
+module15_black_scholes,put_atm_iv.intrinsic_value,0.0
+module15_black_scholes,put_atm_iv.time_value,12.4885
+module15_black_scholes,put_atm_iv.early_exercise_premium,0.0768
+module15_black_scholes,put_atm_iv.european_price,12.4117
+module15_black_scholes,put_atm_iv.model_used,binomial
+module15_black_scholes,put_atm_iv.iv_source,Module 17 (ATM Call IV)
+module15_black_scholes,atm_iv_used,0.5793
+module15_black_scholes,atm_iv_source,Module 17 (ATM Call IV)
+module16_greeks,call.stock_price,130.49
+module16_greeks,call.strike_price,130.0
+module16_greeks,call.risk_free_rate,0.0429
+module16_greeks,call.time_to_expiration,0.1944
+module16_greeks,call.volatility,0.5793
+module16_greeks,call.option_type,call
+module16_greeks,call.delta,0.569488
+module16_greeks,call.gamma,0.011797
+module16_greeks,call.theta,-0.144029
+module16_greeks,call.vega,0.225943
+module16_greeks,call.rho,0.117573
+module16_greeks,call.calculation_date,2026-04-10
+module16_greeks,call.data_source,Self-Calculated
+module16_greeks,call.model,American Greeks (binomial approximation)
+module16_greeks,put.stock_price,130.49
+module16_greeks,put.strike_price,130.0
+module16_greeks,put.risk_free_rate,0.0429
+module16_greeks,put.time_to_expiration,0.1944
+module16_greeks,put.volatility,0.5793
+module16_greeks,put.option_type,put
+module16_greeks,put.delta,-0.434216
+module16_greeks,put.gamma,0.01197
+module16_greeks,put.theta,-0.123948
+module16_greeks,put.vega,0.225958
+module16_greeks,put.rho,-0.110933
+module16_greeks,put.calculation_date,2026-04-10
+module16_greeks,put.data_source,Self-Calculated
+module16_greeks,put.model,American Greeks (binomial approximation)
+module16_greeks,data_source,Self-Calculated (ATM IV)
+module16_greeks,iv_source,ATM IV (Module 17)
+module16_greeks,iv_used,0.579287
+module16_greeks,iv_used_pct,57.93
+module16_greeks,market_iv,0.579287
+module16_greeks,market_iv_pct,57.93
+module17_implied_volatility,call.implied_volatility,0.5792865753173828
+module17_implied_volatility,call.converged,True
+module17_implied_volatility,call.iterations,0
+module17_implied_volatility,call.market_price,13.925000190734863
+module17_implied_volatility,call.source,IBKR ATM IV (直接提供)
+module17_implied_volatility,call.note,使用 IBKR 提供的 IV，基於市場買賣價計算
+module17_implied_volatility,put.implied_volatility,0.5792865753173828
+module17_implied_volatility,put.converged,True
+module17_implied_volatility,put.iterations,0
+module17_implied_volatility,put.market_price,12.425000190734863
+module17_implied_volatility,put.source,IBKR ATM IV (直接提供)
+module17_implied_volatility,put.note,使用 IBKR 提供的 IV，基於市場買賣價計算
+iv_comparison,market_iv,57.93
+iv_comparison,atm_iv,57.93
+iv_comparison,difference_pct,0.0
+iv_comparison,warning_threshold,20
+iv_comparison,has_warning,False
+module18_historical_volatility,hv_results.10.historical_volatility,0.683942
+module18_historical_volatility,hv_results.10.historical_volatility_percent,68.39
+module18_historical_volatility,hv_results.10.window_days,10
+module18_historical_volatility,hv_results.10.data_points,9
+module18_historical_volatility,hv_results.10.start_date,2026-03-26
+module18_historical_volatility,hv_results.10.end_date,2026-04-09
+module18_historical_volatility,hv_results.10.mean_return,-0.01365981
+module18_historical_volatility,hv_results.10.std_return,0.04308428
+module18_historical_volatility,hv_results.10.calculation_date,2026-04-10
+module18_historical_volatility,hv_results.20.historical_volatility,0.598294
+module18_historical_volatility,hv_results.20.historical_volatility_percent,59.83
+module18_historical_volatility,hv_results.20.window_days,20
+module18_historical_volatility,hv_results.20.data_points,19
+module18_historical_volatility,hv_results.20.start_date,2026-03-12
+module18_historical_volatility,hv_results.20.end_date,2026-04-09
+module18_historical_volatility,hv_results.20.mean_return,-0.00854758
+module18_historical_volatility,hv_results.20.std_return,0.03768897
+module18_historical_volatility,hv_results.20.calculation_date,2026-04-10
+module18_historical_volatility,hv_results.30.historical_volatility,0.554612
+module18_historical_volatility,hv_results.30.historical_volatility_percent,55.46
+module18_historical_volatility,hv_results.30.window_days,30
+module18_historical_volatility,hv_results.30.data_points,29
+module18_historical_volatility,hv_results.30.start_date,2026-02-26
+module18_historical_volatility,hv_results.30.end_date,2026-04-09
+module18_historical_volatility,hv_results.30.mean_return,-0.00141093
+module18_historical_volatility,hv_results.30.std_return,0.03493725
+module18_historical_volatility,hv_results.30.calculation_date,2026-04-10
+module18_historical_volatility,iv_hv_comparison.implied_volatility,0.579287
+module18_historical_volatility,iv_hv_comparison.implied_volatility_percent,57.93
+module18_historical_volatility,iv_hv_comparison.historical_volatility,0.554612
+module18_historical_volatility,iv_hv_comparison.historical_volatility_percent,55.46
+module18_historical_volatility,iv_hv_comparison.iv_hv_ratio,1.0445
+module18_historical_volatility,iv_hv_comparison.assessment,合理範圍
+module18_historical_volatility,iv_hv_comparison.recommendation,觀望，IV 與 HV 相符
+module18_historical_volatility,iv_hv_comparison.calculation_date,2026-04-10
+module18_historical_volatility,iv_hv_comparison.iv_source,ATM IV (Module 17)
+module18_historical_volatility,iv_hv_comparison.iv_used,0.579287
+module18_historical_volatility,iv_hv_comparison.iv_used_pct,57.93
+module18_historical_volatility,iv_rank_details.error,歷史 IV 數據不足
+module18_historical_volatility,iv_rank_details.data_points_available,4
+module18_historical_volatility,iv_rank_details.data_points_required,200
+module19_put_call_parity,market_prices.call_price,13.925000190734863
+module19_put_call_parity,market_prices.put_price,12.425000190734863
+module19_put_call_parity,market_prices.stock_price,130.49
+module19_put_call_parity,market_prices.strike_price,130.0
+module19_put_call_parity,market_prices.risk_free_rate,0.0429
+module19_put_call_parity,market_prices.time_to_expiration,0.19444444444444445
+module19_put_call_parity,market_prices.option_style,american
+module19_put_call_parity,market_prices.arbitrage_opportunity,False
+module19_put_call_parity,market_prices.strategy,美式期權不適用嚴格 C-P 等式；請使用 parity bounds 判讀
+module19_put_call_parity,market_prices.note,Skipped strict market parity equality check for American options
+module19_put_call_parity,theoretical_prices.call_price,13.9816
+module19_put_call_parity,theoretical_prices.put_price,12.4117
+module19_put_call_parity,theoretical_prices.stock_price,130.49
+module19_put_call_parity,theoretical_prices.strike_price,130.0
+module19_put_call_parity,theoretical_prices.risk_free_rate,0.0429
+module19_put_call_parity,theoretical_prices.time_to_expiration,0.1944
+module19_put_call_parity,theoretical_prices.theoretical_difference,1.5699
+module19_put_call_parity,theoretical_prices.actual_difference,1.5699
+module19_put_call_parity,theoretical_prices.deviation,-0.0
+module19_put_call_parity,theoretical_prices.deviation_percentage,0.0
+module19_put_call_parity,theoretical_prices.arbitrage_opportunity,False
+module19_put_call_parity,theoretical_prices.theoretical_profit,0.0
+module19_put_call_parity,theoretical_prices.strategy,無套利機會 - Put-Call Parity 成立
+module19_put_call_parity,theoretical_prices.calculation_date,2026-04-10
+module19_put_call_parity,theoretical_prices.dividend_yield,0
+module19_put_call_parity,theoretical_prices.dividend_adjusted,False
+module11_synthetic,strike_price,130.0
+module11_synthetic,call_premium,13.93
+module11_synthetic,put_premium,12.43
+module11_synthetic,synthetic_price,130.49
+module11_synthetic,current_stock_price,130.49
+module11_synthetic,difference,0.0
+module11_synthetic,arbitrage_opportunity,False
+module11_synthetic,strategy,美式期權不適用嚴格 C-P 等式；請使用 parity bounds 判讀
+module11_synthetic,calculation_date,2026-04-10
+module11_synthetic,pv_strike,128.92
+module11_synthetic,triggered_by_parity,True
+module11_synthetic,parity_deviation,None
+module11_synthetic,raw_synthetic_price,130.42
+module11_synthetic,raw_difference,0.07
+module21_momentum_filter,ticker,PLTR
+module21_momentum_filter,momentum_score,0.3046
+module21_momentum_filter,price_momentum,0.186
+module21_momentum_filter,volume_momentum,0.372
+module21_momentum_filter,relative_strength,0.5
+module21_momentum_filter,recommendation,弱動量 - 可以考慮做空
+module21_momentum_filter,confidence,Medium
+module21_momentum_filter,calculation_date,2026-04-10
+module21_momentum_filter,details.price_change_1m,-13.92
+module21_momentum_filter,details.price_change_3m,-26.22
+module21_momentum_filter,details.volume_trend,-12.8
+module21_momentum_filter,details.rs_vs_spy,None
+module3_arbitrage_spread,market_option_price,13.93
+module3_arbitrage_spread,fair_value,13.98
+module3_arbitrage_spread,arbitrage_spread,-0.06
+module3_arbitrage_spread,spread_percentage,-0.4047
+module3_arbitrage_spread,recommendation,合理定價 - 理論價在買賣價差內 (無套利空間)
+module3_arbitrage_spread,calculation_date,2026-04-10
+module3_arbitrage_spread,iv_used,0.5793
+module3_arbitrage_spread,iv_used_percent,57.93
+module3_arbitrage_spread,iv_source,ATM IV (Module 17)
+module3_arbitrage_spread,note,使用 ATM IV (Module 17) 計算期權理論價 + 動量過濾器
+module3_arbitrage_spread,theoretical_price_source,Module 15 (Black-Scholes with ATM IV (Module 17))
+module3_arbitrage_spread,momentum_source,Module 21 (Momentum Filter)
+module3_arbitrage_spread,theoretical_price,13.98
+module3_arbitrage_spread,market_price,13.93
+module3_arbitrage_spread,momentum_score,0.3046
+module3_arbitrage_spread,momentum_note,估值合理，動量0.30
+module3_arbitrage_spread,original_recommendation,合理定價 - 理論價在買賣價差內 (無套利空間)
+module3_arbitrage_spread,momentum_adjusted,False
+module20_fundamental_health,ticker,PLTR
+module20_fundamental_health,health_score,90
+module20_fundamental_health,max_score,100
+module20_fundamental_health,grade,A - 優秀
+module20_fundamental_health,score_percentage,90.0
+module20_fundamental_health,warnings,[]
+module20_fundamental_health,strengths,"['估值合理（PEG 1.36）', 'ROE 優秀（26.2% > 20%）', '利潤率優秀（36.3% > 20%）', '財務健康優秀（Debt/Eq 0.03 < 0.5）', '機構持股正常（56.0%）']"
+module20_fundamental_health,calculation_date,2026-04-10
+module20_fundamental_health,details.peg_ratio,1.36
+module20_fundamental_health,details.roe,26.23
+module20_fundamental_health,details.profit_margin,36.31
+module20_fundamental_health,details.debt_eq,0.03
+module20_fundamental_health,details.institutional_ownership,56.04
+module20_fundamental_health,data_source,Finviz
+module20_fundamental_health,available_metrics,5
+module20_fundamental_health,required_metrics,3
+module20_fundamental_health,missing_metrics,[]
+module23_dynamic_iv_threshold,current_iv,57.93
+module23_dynamic_iv_threshold,high_threshold,57.93
+module23_dynamic_iv_threshold,low_threshold,34.76
+module23_dynamic_iv_threshold,median_iv,46.34
+module23_dynamic_iv_threshold,status,NORMAL (VIX基準範圍內)
+module23_dynamic_iv_threshold,data_quality,insufficient
+module23_dynamic_iv_threshold,historical_days,0
+module23_dynamic_iv_threshold,calculation_date,2026-04-10 16:41:56
+module23_dynamic_iv_threshold,percentile_75,57.93
+module23_dynamic_iv_threshold,percentile_25,34.76
+module23_dynamic_iv_threshold,iv_min,34.76
+module23_dynamic_iv_threshold,iv_max,57.93
+module23_dynamic_iv_threshold,reliability,unreliable
+module23_dynamic_iv_threshold,warning,歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用
+module23_dynamic_iv_threshold,iv_source,Module 17 (ATM Call IV)
+module23_dynamic_iv_threshold,iv_used,57.93
+module23_dynamic_iv_threshold,iv_used_decimal,0.579287
+module23_dynamic_iv_threshold,market_iv,57.92865753173828
+module23_dynamic_iv_threshold,atm_iv_available,True
+module23_dynamic_iv_threshold,trading_suggestion.action,Neutral
+module23_dynamic_iv_threshold,trading_suggestion.reason,當前IV 57.9% 在正常範圍 34.8%-57.9%
+module23_dynamic_iv_threshold,trading_suggestion.strategies,"['Calendar Spread', 'Butterfly', '觀望']"
+module23_dynamic_iv_threshold,trading_suggestion.confidence,Low
+module32_complex_strategies,status,success
+module32_complex_strategies,vertical_spreads.bull_put_count,2
+module32_complex_strategies,vertical_spreads.bear_call_count,3
+module32_complex_strategies,iron_condors_count,1
+module32_complex_strategies,straddles_count,1
+module32_complex_strategies,strangles_count,1
+module24_technical_direction,ticker,PLTR
+module24_technical_direction,daily_trend.trend,Bearish
+module24_technical_direction,daily_trend.rsi,35.57
+module24_technical_direction,daily_trend.macd.macd,-2.2744
+module24_technical_direction,daily_trend.macd.signal,-0.6365
+module24_technical_direction,daily_trend.macd.histogram,-1.6379
+module24_technical_direction,daily_trend.sma.sma20,149.03
+module24_technical_direction,daily_trend.sma.sma50,144.92
+module24_technical_direction,daily_trend.sma.sma99,160.37
+module24_technical_direction,daily_trend.sma.sma200,164.23
+module24_technical_direction,daily_trend.adx,35.18
+module24_technical_direction,daily_trend.price,130.49
+module24_technical_direction,daily_trend.price_vs_sma.above_sma20,False
+module24_technical_direction,daily_trend.price_vs_sma.above_sma50,False
+module24_technical_direction,daily_trend.price_vs_sma.above_sma99,False
+module24_technical_direction,daily_trend.price_vs_sma.above_sma200,False
+module24_technical_direction,daily_trend.signals,"['RSI 35.6 偏弱', 'MACD 死叉，動量向下', '價格在 SMA 200 之下（長期下降趨勢）', '價格在 SMA 50 之下（中期下降）', '價格在 SMA 99 之下（中長期下降）', '價格在 SMA 20 之下（短期下降）', '均線呈現完美空頭排列 (Price < 50 < 99 < 200)', 'ADX 35.2 趨勢明確']"
+module24_technical_direction,daily_trend.score,-75.0
+module24_technical_direction,intraday_signal.signal,Wait_Pullback
+module24_technical_direction,intraday_signal.rsi,50.79
+module24_technical_direction,intraday_signal.macd.macd,-0.3552
+module24_technical_direction,intraday_signal.macd.signal,-0.581
+module24_technical_direction,intraday_signal.macd.histogram,0.2258
+module24_technical_direction,intraday_signal.stochastic.k,55.08
+module24_technical_direction,intraday_signal.stochastic.d,37.07
+module24_technical_direction,intraday_signal.ema.ema9,129.63
+module24_technical_direction,intraday_signal.ema.ema21,131.01
+module24_technical_direction,intraday_signal.bollinger.upper,132.0
+module24_technical_direction,intraday_signal.bollinger.middle,130.17
+module24_technical_direction,intraday_signal.bollinger.lower,128.34
+module24_technical_direction,intraday_signal.price,130.49
+module24_technical_direction,intraday_signal.signals,"['RSI 50.8 中性區間', 'MACD 金叉', '等待更好的入場點']"
+module24_technical_direction,intraday_signal.available,True
+module24_technical_direction,combined_direction,Put
+module24_technical_direction,confidence,High
+module24_technical_direction,recommendation,技術面看跌，建議 Put 方向。建議等待回調後再入場
+module24_technical_direction,entry_timing,建議等待回調後再入場
+module24_technical_direction,calculation_date,2026-04-10 16:41:58
+module24_technical_direction,data_source,Finnhub
+module25_volatility_smile,atm_strike,130.0
+module25_volatility_smile,atm_iv,57.93
+module25_volatility_smile,current_price,130.49
+module25_volatility_smile,skew,5.15
+module25_volatility_smile,skew_type,put_skew
+module25_volatility_smile,skew_25delta,5.15
+module25_volatility_smile,smile_curve,0.56
+module25_volatility_smile,smile_shape,skew
+module25_volatility_smile,smile_steepness,0.131
+module25_volatility_smile,call_ivs,"[(100.0, 65.5), (105.0, 63.87), (110.0, 62.39), (115.0, 61.07), (120.0, 59.89), (125.0, 58.84), (130.0, 57.93), (135.0, 57.14), (140.0, 56.47), (145.0, 55.92), (150.0, 55.49), (155.0, 55.19), (160.0, "
+module25_volatility_smile,put_ivs,"[(100.0, 65.5), (105.0, 63.87), (110.0, 62.39), (115.0, 61.07), (120.0, 59.89), (125.0, 58.84), (130.0, 57.93), (135.0, 57.14), (140.0, 56.47), (145.0, 55.92), (150.0, 57.93), (155.0, 57.93), (160.0, "
+module25_volatility_smile,moneyness_buckets_count,7
+module25_volatility_smile,call_iv_mean,58.82
+module25_volatility_smile,call_iv_std,3.48
+module25_volatility_smile,put_iv_mean,59.22
+module25_volatility_smile,put_iv_std,3.17
+module25_volatility_smile,iv_environment,steep_smile
+module25_volatility_smile,mean_reversion_signal,neutral
+module25_volatility_smile,pricing_anomalies_count,4
+module25_volatility_smile,anomaly_count,4
+module25_volatility_smile,trading_recommendations,"['IV 微笑陡峭 - 考慮 Strangle/Straddle 策略', '檢測到 2 個定價異常 - 尋找套利機會']"
+module25_volatility_smile,recommendation_confidence,0.85
+module25_volatility_smile,data_quality,sufficient
+module25_volatility_smile,data_quality_reason,
+module25_volatility_smile,valid_data_points,26
+module25_volatility_smile,calculation_date,2026-04-10 16:41:58
+module26_long_option_analysis,long_call.strategy,Long Call
+module26_long_option_analysis,long_call.status,success
+module26_long_option_analysis,long_call.input.stock_price,130.49
+module26_long_option_analysis,long_call.input.strike_price,130.0
+module26_long_option_analysis,long_call.input.premium,13.925000190734863
+module26_long_option_analysis,long_call.input.days_to_expiration,49
+module26_long_option_analysis,long_call.input.delta,0.569488
+module26_long_option_analysis,long_call.input.theta,-0.144029
+module26_long_option_analysis,long_call.input.iv,0.5792865753173828
+module26_long_option_analysis,long_call.input.contract_size,100
+module26_long_option_analysis,long_call.cost_analysis.premium_per_share,13.925000190734863
+module26_long_option_analysis,long_call.cost_analysis.total_cost,1392.5000190734863
+module26_long_option_analysis,long_call.cost_analysis.max_loss,1392.5000190734863
+module26_long_option_analysis,long_call.cost_analysis.max_loss_pct,100.0
+module26_long_option_analysis,long_call.breakeven.price,143.92500019073486
+module26_long_option_analysis,long_call.breakeven.distance_from_current,13.435000190734854
+module26_long_option_analysis,long_call.breakeven.distance_pct,10.295808254069165
+module26_long_option_analysis,long_call.breakeven.interpretation,🟠 較難達到 - 需要較大漲幅
+module26_long_option_analysis,long_call.leverage.effective_leverage,5.34
+module26_long_option_analysis,long_call.leverage.capital_efficiency,9.37
+module26_long_option_analysis,long_call.leverage.delta,0.569488
+module26_long_option_analysis,long_call.leverage.rating,📈 高槓桿
+module26_long_option_analysis,long_call.leverage.warning,適合以小博大策略
+module26_long_option_analysis,long_call.leverage.explanation,股價每變動1%，期權約變動5.3%
+module26_long_option_analysis,long_call.scenarios_count,10
+module26_long_option_analysis,long_call.theta_analysis.theta_per_share,-0.144029
+module26_long_option_analysis,long_call.theta_analysis.daily_decay_dollar,14.4
+module26_long_option_analysis,long_call.theta_analysis.weekly_decay_dollar,72.01
+module26_long_option_analysis,long_call.theta_analysis.daily_decay_pct,1.03
+module26_long_option_analysis,long_call.theta_analysis.days_to_expiration,49
+module26_long_option_analysis,long_call.theta_analysis.estimated_decay_to_expiry,432.09
+module26_long_option_analysis,long_call.theta_analysis.risk_level,🟡 低風險
+module26_long_option_analysis,long_call.theta_analysis.warning,時間衰減可接受
+module26_long_option_analysis,long_call.theta_analysis.suggestion,✅ 到期日較遠，Theta 影響較小
+module26_long_option_analysis,long_call.iv_analysis.current_iv,57.92865753173828
+module26_long_option_analysis,long_call.iv_analysis.iv_level,🔴 高 IV
+module26_long_option_analysis,long_call.iv_analysis.assessment,期權很貴，IV 回落會造成虧損
+module26_long_option_analysis,long_call.iv_analysis.buy_timing,🔴 不建議買入
+module26_long_option_analysis,long_call.iv_analysis.vega_risk,IV 下降會導致期權價值下跌
+module26_long_option_analysis,long_call.score.total_score,65
+module26_long_option_analysis,long_call.score.grade,B
+module26_long_option_analysis,long_call.score.grade_description,良好 - 可以考慮
+module26_long_option_analysis,long_call.score.factors,"[('盈虧平衡點', '+5', '較難達到'), ('槓桿倍數', '+15', '5.3x 高槓桿'), ('Theta 風險', '+10', '低衰減'), ('IV 水平', '-10', '高 IV，期權貴'), ('到期天數', '+10', '49天，時間充裕'), ('方向一致性', '-15', 'Long Call 與主方向相反')]"
+module26_long_option_analysis,long_call.score.base_score,80
+module26_long_option_analysis,long_call.score.directional_adjustment,-15
+module26_long_option_analysis,long_call.score.direction_bias,bearish
+module26_long_option_analysis,long_call.score.direction_confidence,High
+module26_long_option_analysis,long_call.recommendation.action,BUY
+module26_long_option_analysis,long_call.recommendation.confidence,HIGH
+module26_long_option_analysis,long_call.recommendation.recommendations,"['✅ CALL 評分 80 分，可以考慮買入', '📈 槓桿 5.3x，適合以小博大']"
+module26_long_option_analysis,long_call.recommendation.warnings,"['⚠️ 盈虧平衡點需股價變動 10.3%', '⚠️ IV 57.9% 偏高，注意 IV 回落風險']"
+module26_long_option_analysis,long_call.recommendation.position_suggestion,建議倉位: 1-2 張 (成本 $1393-$2785)
+module26_long_option_analysis,long_call.analysis_time,2026-04-10 16:41:58
+module26_long_option_analysis,long_put.strategy,Long Put
+module26_long_option_analysis,long_put.status,success
+module26_long_option_analysis,long_put.input.stock_price,130.49
+module26_long_option_analysis,long_put.input.strike_price,130.0
+module26_long_option_analysis,long_put.input.premium,12.425000190734863
+module26_long_option_analysis,long_put.input.days_to_expiration,49
+module26_long_option_analysis,long_put.input.delta,-0.434216
+module26_long_option_analysis,long_put.input.theta,-0.123948
+module26_long_option_analysis,long_put.input.iv,0.5792865753173828
+module26_long_option_analysis,long_put.input.contract_size,100
+module26_long_option_analysis,long_put.cost_analysis.premium_per_share,12.425000190734863
+module26_long_option_analysis,long_put.cost_analysis.total_cost,1242.5000190734863
+module26_long_option_analysis,long_put.cost_analysis.max_loss,1242.5000190734863
+module26_long_option_analysis,long_put.cost_analysis.max_loss_pct,100.0
+module26_long_option_analysis,long_put.breakeven.price,117.57499980926514
+module26_long_option_analysis,long_put.breakeven.distance_from_current,12.915000190734872
+module26_long_option_analysis,long_put.breakeven.distance_pct,9.897310284876138
+module26_long_option_analysis,long_put.breakeven.interpretation,🟠 較難達到 - 需要較大跌幅
+module26_long_option_analysis,long_put.leverage.effective_leverage,4.56
+module26_long_option_analysis,long_put.leverage.capital_efficiency,10.5
+module26_long_option_analysis,long_put.leverage.delta,0.434216
+module26_long_option_analysis,long_put.leverage.rating,📊 中等槓桿
+module26_long_option_analysis,long_put.leverage.warning,風險收益較平衡
+module26_long_option_analysis,long_put.leverage.explanation,股價每變動1%，期權約變動4.6%
+module26_long_option_analysis,long_put.scenarios_count,10
+module26_long_option_analysis,long_put.theta_analysis.theta_per_share,-0.123948
+module26_long_option_analysis,long_put.theta_analysis.daily_decay_dollar,12.39
+module26_long_option_analysis,long_put.theta_analysis.weekly_decay_dollar,61.97
+module26_long_option_analysis,long_put.theta_analysis.daily_decay_pct,1.0
+module26_long_option_analysis,long_put.theta_analysis.days_to_expiration,49
+module26_long_option_analysis,long_put.theta_analysis.estimated_decay_to_expiry,371.84
+module26_long_option_analysis,long_put.theta_analysis.risk_level,🟢 極低風險
+module26_long_option_analysis,long_put.theta_analysis.warning,時間衰減影響小
+module26_long_option_analysis,long_put.theta_analysis.suggestion,✅ 到期日較遠，Theta 影響較小
+module26_long_option_analysis,long_put.iv_analysis.current_iv,57.92865753173828
+module26_long_option_analysis,long_put.iv_analysis.iv_level,🔴 高 IV
+module26_long_option_analysis,long_put.iv_analysis.assessment,期權很貴，IV 回落會造成虧損
+module26_long_option_analysis,long_put.iv_analysis.buy_timing,🔴 不建議買入
+module26_long_option_analysis,long_put.iv_analysis.vega_risk,IV 下降會導致期權價值下跌
+module26_long_option_analysis,long_put.score.total_score,90
+module26_long_option_analysis,long_put.score.grade,A
+module26_long_option_analysis,long_put.score.grade_description,優秀 - 強烈推薦
+module26_long_option_analysis,long_put.score.factors,"[('盈虧平衡點', '+5', '較難達到'), ('槓桿倍數', '+10', '4.6x 中等槓桿'), ('Theta 風險', '+10', '低衰減'), ('IV 水平', '-10', '高 IV，期權貴'), ('到期天數', '+10', '49天，時間充裕'), ('方向一致性', '+15', 'Long Put 與主方向一致')]"
+module26_long_option_analysis,long_put.score.base_score,75
+module26_long_option_analysis,long_put.score.directional_adjustment,15
+module26_long_option_analysis,long_put.score.direction_bias,bearish
+module26_long_option_analysis,long_put.score.direction_confidence,High
+module26_long_option_analysis,long_put.recommendation.action,BUY
+module26_long_option_analysis,long_put.recommendation.confidence,MEDIUM
+module26_long_option_analysis,long_put.recommendation.recommendations,['✅ PUT 評分 75 分，可以考慮買入']
+module26_long_option_analysis,long_put.recommendation.warnings,['⚠️ IV 57.9% 偏高，注意 IV 回落風險']
+module26_long_option_analysis,long_put.recommendation.position_suggestion,建議倉位: 1 張 (成本 $1243)
+module26_long_option_analysis,long_put.analysis_time,2026-04-10 16:41:58
+module26_long_option_analysis,comparison.call_score,65
+module26_long_option_analysis,comparison.put_score,90
+module26_long_option_analysis,comparison.better_choice,Long Put
+module26_long_option_analysis,comparison.reason,Long Put 評分 (90) 明顯高於 Long Call (65)
+module26_long_option_analysis,comparison.direction_bias,bearish
+module26_long_option_analysis,comparison.direction_confidence,High
+module26_long_option_analysis,comparison.call_directional_adjustment,-15
+module26_long_option_analysis,comparison.put_directional_adjustment,15
+module26_long_option_analysis,analysis_time,2026-04-10 16:41:58
+module27_multi_expiry_comparison,status,success
+module27_multi_expiry_comparison,ticker,PLTR
+module27_multi_expiry_comparison,current_price,130.49
+module27_multi_expiry_comparison,analysis_date,2026-04-10 16:43:11
+module27_multi_expiry_comparison,total_expirations_available,21
+module27_multi_expiry_comparison,expirations_within_90_days,8
+module27_multi_expiry_comparison,expirations_within_90_days_market,8
+module27_multi_expiry_comparison,expirations_selected_for_analysis,8
+module27_multi_expiry_comparison,expirations_analyzed,5
+module27_multi_expiry_comparison,strategies_analyzed,"['long_call', 'long_put', 'short_call', 'short_put']"
+module27_multi_expiry_comparison,strategy_results.long_call.status,success
+module27_multi_expiry_comparison,strategy_results.long_call.ticker,PLTR
+module27_multi_expiry_comparison,strategy_results.long_call.current_price,130.49
+module27_multi_expiry_comparison,strategy_results.long_call.strategy_type,long_call
+module27_multi_expiry_comparison,strategy_results.long_call.analysis_date,2026-04-10 16:41:58
+module27_multi_expiry_comparison,strategy_results.long_call.expirations_analyzed,5
+module27_multi_expiry_comparison,strategy_results.long_call.expiration_details_count,5
+module27_multi_expiry_comparison,strategy_results.long_call.comparison_table_count,5
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.best_expiration,2026-06-18
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.best_days,49
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.best_trading_days,49
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.best_calendar_days,49
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.best_score,75
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.best_grade,B
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.best_premium,13.93
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.best_category,中期 (30-60天)
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.reasons,"['評分 75 (B) 為最高', '49 天到期，時間充裕且 Theta 衰減適中', 'Theta 衰減 1.0%/天，時間價值流失可控']"
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.alternatives_count,2
+module27_multi_expiry_comparison,strategy_results.long_call.recommendation.strategy_type,long_call
+module27_multi_expiry_comparison,strategy_results.long_call.theta_analysis.theta_curve_count,5
+module27_multi_expiry_comparison,strategy_results.long_call.theta_analysis.acceleration_point,7
+module27_multi_expiry_comparison,strategy_results.long_call.theta_analysis.avg_theta_pct,2.88
+module27_multi_expiry_comparison,strategy_results.long_call.theta_analysis.warning,⚠️ 7 天後 Theta 加速衰減
+module27_multi_expiry_comparison,strategy_results.long_call.theta_analysis.suggestion,極短期期權 Theta 衰減劇烈，Long 策略應避免
+module27_multi_expiry_comparison,strategy_results.long_put.status,success
+module27_multi_expiry_comparison,strategy_results.long_put.ticker,PLTR
+module27_multi_expiry_comparison,strategy_results.long_put.current_price,130.49
+module27_multi_expiry_comparison,strategy_results.long_put.strategy_type,long_put
+module27_multi_expiry_comparison,strategy_results.long_put.analysis_date,2026-04-10 16:41:58
+module27_multi_expiry_comparison,strategy_results.long_put.expirations_analyzed,5
+module27_multi_expiry_comparison,strategy_results.long_put.expiration_details_count,5
+module27_multi_expiry_comparison,strategy_results.long_put.comparison_table_count,5
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.best_expiration,2026-06-18
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.best_days,49
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.best_trading_days,49
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.best_calendar_days,49
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.best_score,80
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.best_grade,A
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.best_premium,12.43
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.best_category,中期 (30-60天)
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.reasons,"['評分 80 (A) 為最高', '49 天到期，時間充裕且 Theta 衰減適中', 'Theta 衰減 1.0%/天，時間價值流失可控']"
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.alternatives_count,2
+module27_multi_expiry_comparison,strategy_results.long_put.recommendation.strategy_type,long_put
+module27_multi_expiry_comparison,strategy_results.long_put.theta_analysis.theta_curve_count,5
+module27_multi_expiry_comparison,strategy_results.long_put.theta_analysis.acceleration_point,7
+module27_multi_expiry_comparison,strategy_results.long_put.theta_analysis.avg_theta_pct,3.05
+module27_multi_expiry_comparison,strategy_results.long_put.theta_analysis.warning,⚠️ 7 天後 Theta 加速衰減
+module27_multi_expiry_comparison,strategy_results.long_put.theta_analysis.suggestion,極短期期權 Theta 衰減劇烈，Long 策略應避免
+module27_multi_expiry_comparison,strategy_results.short_call.status,success
+module27_multi_expiry_comparison,strategy_results.short_call.ticker,PLTR
+module27_multi_expiry_comparison,strategy_results.short_call.current_price,130.49
+module27_multi_expiry_comparison,strategy_results.short_call.strategy_type,short_call
+module27_multi_expiry_comparison,strategy_results.short_call.analysis_date,2026-04-10 16:41:58
+module27_multi_expiry_comparison,strategy_results.short_call.expirations_analyzed,5
+module27_multi_expiry_comparison,strategy_results.short_call.expiration_details_count,5
+module27_multi_expiry_comparison,strategy_results.short_call.comparison_table_count,5
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.best_expiration,2026-05-01
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.best_days,21
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.best_trading_days,21
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.best_calendar_days,21
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.best_score,90
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.best_grade,A
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.best_premium,7.4
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.best_category,中短期 (14-30天)
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.reasons,['評分 90 (A) 為最高']
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.alternatives_count,2
+module27_multi_expiry_comparison,strategy_results.short_call.recommendation.strategy_type,short_call
+module27_multi_expiry_comparison,strategy_results.short_call.theta_analysis.theta_curve_count,5
+module27_multi_expiry_comparison,strategy_results.short_call.theta_analysis.acceleration_point,7
+module27_multi_expiry_comparison,strategy_results.short_call.theta_analysis.avg_theta_pct,2.88
+module27_multi_expiry_comparison,strategy_results.short_call.theta_analysis.warning,⚠️ 7 天後 Theta 加速衰減
+module27_multi_expiry_comparison,strategy_results.short_call.theta_analysis.suggestion,極短期期權 Theta 衰減劇烈，Long 策略應避免
+module27_multi_expiry_comparison,strategy_results.short_put.status,success
+module27_multi_expiry_comparison,strategy_results.short_put.ticker,PLTR
+module27_multi_expiry_comparison,strategy_results.short_put.current_price,130.49
+module27_multi_expiry_comparison,strategy_results.short_put.strategy_type,short_put
+module27_multi_expiry_comparison,strategy_results.short_put.analysis_date,2026-04-10 16:41:58
+module27_multi_expiry_comparison,strategy_results.short_put.expirations_analyzed,5
+module27_multi_expiry_comparison,strategy_results.short_put.expiration_details_count,5
+module27_multi_expiry_comparison,strategy_results.short_put.comparison_table_count,5
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.best_expiration,2026-05-01
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.best_days,21
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.best_trading_days,21
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.best_calendar_days,21
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.best_score,90
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.best_grade,A
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.best_premium,6.55
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.best_category,中短期 (14-30天)
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.reasons,['評分 90 (A) 為最高']
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.alternatives_count,2
+module27_multi_expiry_comparison,strategy_results.short_put.recommendation.strategy_type,short_put
+module27_multi_expiry_comparison,strategy_results.short_put.theta_analysis.theta_curve_count,5
+module27_multi_expiry_comparison,strategy_results.short_put.theta_analysis.acceleration_point,7
+module27_multi_expiry_comparison,strategy_results.short_put.theta_analysis.avg_theta_pct,3.05
+module27_multi_expiry_comparison,strategy_results.short_put.theta_analysis.warning,⚠️ 7 天後 Theta 加速衰減
+module27_multi_expiry_comparison,strategy_results.short_put.theta_analysis.suggestion,極短期期權 Theta 衰減劇烈，Long 策略應避免
+module27_multi_expiry_comparison,expiration_list,"['2026-04-17', '2026-04-24', '2026-05-01', '2026-05-08', '2026-06-18']"
+module28_position_calculator,status,success
+module28_position_calculator,analysis_date,2026-04-10 16:43:11
+module28_position_calculator,capital_info.total_capital,130000
+module28_position_calculator,capital_info.currency,HKD
+module28_position_calculator,capital_info.total_capital_usd,16640.0
+module28_position_calculator,risk_level,moderate
+module28_position_calculator,risk_params.max_single_trade_pct,10
+module28_position_calculator,risk_params.recommended_trade_pct,5
+module28_position_calculator,risk_params.max_total_option_pct,30
+module28_position_calculator,risk_params.stop_loss_pct,50
+module28_position_calculator,option_info.premium_per_share,13.925000190734863
+module28_position_calculator,option_info.contract_size,100
+module28_position_calculator,option_info.cost_per_contract,1392.5
+module28_position_calculator,position_recommendation.recommended_contracts,1
+module28_position_calculator,position_recommendation.max_contracts,1
+module28_position_calculator,position_recommendation.actual_investment_usd,1392.5
+module28_position_calculator,position_recommendation.actual_investment_local,10861.5
+module28_position_calculator,position_recommendation.investment_pct,8.37
+module28_position_calculator,risk_analysis.strategy_type,long
+module28_position_calculator,risk_analysis.max_loss_usd,1392.5
+module28_position_calculator,risk_analysis.max_loss_local,10861.5
+module28_position_calculator,risk_analysis.max_loss_pct,8.37
+module28_position_calculator,risk_analysis.risk_rating,🟠 較高風險
+module28_position_calculator,stop_loss.suggested_stop_loss_pct,50
+module28_position_calculator,stop_loss.stop_loss_price,6.96
+module28_position_calculator,stop_loss.stop_loss_amount_usd,696.25
+module28_position_calculator,warnings,[]
+module28_position_calculator,capital_summary.total_capital,130000
+module28_position_calculator,capital_summary.currency,HKD
+module28_position_calculator,capital_summary.total_capital_usd,16640.0
+module28_position_calculator,capital_summary.exchange_rate,0.128
+module28_position_calculator,capital_summary.risk_budgets.conservative.single_trade_usd,499.2
+module28_position_calculator,capital_summary.risk_budgets.conservative.single_trade_local,3893.76
+module28_position_calculator,capital_summary.risk_budgets.conservative.total_option_usd,2496.0
+module28_position_calculator,capital_summary.risk_budgets.moderate.single_trade_usd,832.0
+module28_position_calculator,capital_summary.risk_budgets.moderate.single_trade_local,6489.6
+module28_position_calculator,capital_summary.risk_budgets.moderate.total_option_usd,4992.0
+module28_position_calculator,capital_summary.risk_budgets.aggressive.single_trade_usd,1664.0
+module28_position_calculator,capital_summary.risk_budgets.aggressive.single_trade_local,12979.2
+module28_position_calculator,capital_summary.risk_budgets.aggressive.total_option_usd,8320.0
+module28_position_calculator,capital_summary.recommendations,"['💡 資金 $15,000-$50,000：可考慮多元化策略', '💡 可開始嘗試 Short Put 接貨策略', '📊 當前資金: HKD 130,000 (≈ USD 16,640)']"
+module30_unusual_activity,status,skipped
+module30_unusual_activity,reason,非交易時段 (premarket): Volume 異動基線不可靠，請在交易時段運行
+module30_unusual_activity,session_type,premarket
+module31_advanced_metrics,status,degraded
+module31_advanced_metrics,warnings,"['Put/Call volume ratio unavailable: option chain missing volume data', 'Put/Call OI ratio unavailable: option chain missing open interest data', 'Max Pain unavailable: option chain missing open inter"
+module31_advanced_metrics,put_call_ratio.oi_ratio,None
+module31_advanced_metrics,put_call_ratio.oi_ratio_status,unavailable
+module31_advanced_metrics,put_call_ratio.oi_ratio_reason,Put/Call OI ratio unavailable: option chain missing open interest data
+module31_advanced_metrics,put_call_ratio.volume_ratio,None
+module31_advanced_metrics,put_call_ratio.volume_ratio_status,unavailable
+module31_advanced_metrics,put_call_ratio.volume_ratio_reason,Put/Call volume ratio unavailable: option chain missing volume data
+module31_advanced_metrics,put_call_ratio.sentiment,Unavailable
+module31_advanced_metrics,put_call_ratio.sentiment_basis,None
+module31_advanced_metrics,put_call_ratio.sentiment_reason,Put/Call OI ratio unavailable: option chain missing open interest data
+module31_advanced_metrics,max_pain.status,unavailable
+module31_advanced_metrics,max_pain.reason,Max Pain unavailable: option chain missing open interest data
+module31_advanced_metrics,max_pain.max_pain_strike,None
+module31_advanced_metrics,max_pain.total_pain,None
+module31_advanced_metrics,gamma_exposure.status,unavailable
+module31_advanced_metrics,gamma_exposure.reason,Gamma exposure unavailable: option chain missing gamma/open interest data
+module31_advanced_metrics,gamma_exposure.net_gex,None
+module31_advanced_metrics,gamma_exposure.zero_gamma_point,None
+strategy_recommendations_場景1,strategy_name,Observe / Wait
+strategy_recommendations_場景1,direction,Neutral
+strategy_recommendations_場景1,confidence,Low
+strategy_recommendations_場景1,reasoning,"['IV Rank missing; IV/HV ratio 1.04 is near fair value', 'Conditions are not strong enough for a high-quality trade setup', 'IV Rank/Percentile unavailable; decision falls back to IV/HV ratio', 'Module 22 skipped; executable strike withheld until a tradable session is available (非交易時段 (premarket): Volume/OI 數據不可靠，請在交易時段運行)']"
+strategy_recommendations_場景1,key_levels,{'current': 130.49}
+strategy_recommendations_場景1,suggested_strike,None
+strategy_recommendations_場景1,suggested_expiry,None
+strategy_recommendations_場景1,risk_reward_ratio,None
+strategy_recommendations_場景1,max_profit,None
+strategy_recommendations_場景1,max_loss,None
+module_vwap,ticker,PLTR
+module_vwap,vwap,130.8655
+module_vwap,current_price,130.49
+module_vwap,price_vs_vwap_pct,-0.2869
+module_vwap,position,below_vwap
+module_vwap,bands.upper_2,134.5451
+module_vwap,bands.upper_1,132.7053
+module_vwap,bands.vwap,130.8655
+module_vwap,bands.lower_1,129.0257
+module_vwap,bands.lower_2,127.1859
+module_vwap,signal,bearish
+module_vwap,signal_strength,moderate
+module_vwap,entry_condition,看跌: 現價 $130.49 在 VWAP $130.87 下方 (-0.29%)；入場條件: 反彈至 VWAP 附近 ($129.03-$130.87) 時買入 Put
+module_vwap,total_volume,65450791
+module_vwap,data_points,390
+module_vwap,calculation_time,2026-04-10 16:43:13
+module_orb,ticker,PLTR
+module_orb,orb_minutes,15
+module_orb,opening_range.high,139.54
+module_orb,opening_range.low,133.61
+module_orb,opening_range.range,5.93
+module_orb,opening_range.range_pct,4.5444
+module_orb,current_price,130.49
+module_orb,status,below_orb
+module_orb,breakout_direction,bearish
+module_orb,breakout_pct,52.6138
+module_orb,targets.target_1,127.68
+module_orb,targets.target_2,121.75
+module_orb,targets.stop_loss,136.575
+module_orb,signal,long_put
+module_orb,confidence,high
+module_orb,reasoning,ORB 下方突破確認 (15分鐘開盤區間: $133.61-$139.54)；突破幅度: 52.6% 開盤區間；風報比: 0.5R
+module_orb,option_suggestion,買入 0DTE/1DTE Put，行使價選 ATM 或輕微 OTM；目標 $127.68，止損回到 ORB 下軌 $136.57
+module_orb,calculation_time,2026-04-10 16:43:13
+module_0dte,ticker,PLTR
+module_0dte,current_price,130.49
+module_0dte,analysis_date,2026-04-10
+module_0dte,recommended_expiry,2026-04-10
+module_0dte,recommended_dte,0
+module_0dte,recommended_calendar_dte,0
+module_0dte,recommended_trading_dte,0
+module_0dte,day_count_basis,calendar_days
+module_0dte,recommendation_reason,0DTE (morning + 強信號): 開盤時段可利用 0DTE 的方向性與流動性，但必須嚴格控風險
+module_0dte,current_hour_et,4
+module_0dte,time_period,morning
+module_0dte,time_note,開盤時段 (9:30-11:00): 若 ORB/VWAP 方向明確，可優先觀察 0DTE；若信號不明確，避免追價。
+module_0dte,vwap_signal,bearish
+module_0dte,orb_signal,long_put
+module_0dte,combined_signal,strong_bearish
+module_0dte,time_analysis.current_hour_et,4
+module_0dte,time_analysis.time_period,morning
+module_0dte,time_analysis.note,開盤時段 (9:30-11:00): 若 ORB/VWAP 方向明確，可優先觀察 0DTE；若信號不明確，避免追價。
+module_0dte,signals.vwap,bearish
+module_0dte,signals.orb,long_put
+module_0dte,signals.combined,strong_bearish
+module_0dte,expirations_assessed_count,21
+module_0dte,expirations_count,21
+,,
+API狀態,數據源,
+API狀態,IBKR啟用,True
+API狀態,IBKR連接,True
+API狀態,降級使用-stock_info,Finnhub
+API狀態,降級使用-risk_free_rate,FRED
+API狀態,降級使用-historical_data,IBKR
+API狀態,降級使用-vix,Yahoo Finance
+API狀態,降級使用-earnings_calendar,finnhub
+API狀態,降級使用-dividend_calendar,
+API狀態,降級使用-discrete_dividends,
+API狀態,降級使用-option_greeks,IBKR
+API狀態,降級使用-candles_D,Yahoo Finance
+API狀態,降級使用-candles_15,Yahoo Finance
+API狀態,降級使用-option_expirations,ibkr

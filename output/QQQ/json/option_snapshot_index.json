@@ -1,0 +1,65 @@
+[
+  {
+    "timestamp": "20260421_211516",
+    "generated_at": "2026-04-21T21:15:16.568805",
+    "expiration": "2026-06-18",
+    "file_path": "output/QQQ\\json\\option_snapshot_QQQ_20260421_211516.json",
+    "report_json_file": "output/QQQ\\json\\report_QQQ_20260421_211516.json"
+  },
+  {
+    "timestamp": "20260504_165720",
+    "generated_at": "2026-05-04T16:57:20.190507",
+    "expiration": "2026-06-18",
+    "file_path": "output/QQQ\\json\\option_snapshot_QQQ_20260504_165720.json",
+    "report_json_file": "output/QQQ\\json\\report_QQQ_20260504_165720.json"
+  },
+  {
+    "timestamp": "20260504_172445",
+    "generated_at": "2026-05-04T17:24:45.652847",
+    "expiration": "2026-06-18",
+    "file_path": "output/QQQ\\json\\option_snapshot_QQQ_20260504_172445.json",
+    "report_json_file": "output/QQQ\\json\\report_QQQ_20260504_172445.json"
+  },
+  {
+    "timestamp": "20260504_173009",
+    "generated_at": "2026-05-04T17:30:09.042143",
+    "expiration": "2026-06-18",
+    "file_path": "output/QQQ\\json\\option_snapshot_QQQ_20260504_173009.json",
+    "report_json_file": "output/QQQ\\json\\report_QQQ_20260504_173009.json"
+  },
+  {
+    "timestamp": "20260506_223751",
+    "generated_at": "2026-05-06T22:37:51.118180",
+    "expiration": "2026-06-18",
+    "file_path": "output/QQQ\\json\\option_snapshot_QQQ_20260506_223751.json",
+    "report_json_file": "output/QQQ\\json\\report_QQQ_20260506_223751.json"
+  },
+  {
+    "timestamp": "20260507_214821",
+    "generated_at": "2026-05-07T21:48:21.504943",
+    "expiration": "2026-06-18",
+    "file_path": "output/QQQ\\json\\option_snapshot_QQQ_20260507_214821.json",
+    "report_json_file": "output/QQQ\\json\\report_QQQ_20260507_214821.json"
+  },
+  {
+    "timestamp": "20260528_122617",
+    "generated_at": "2026-05-28T12:26:17.989734",
+    "expiration": "2026-06-18",
+    "file_path": "output/QQQ\\json\\option_snapshot_QQQ_20260528_122617.json",
+    "report_json_file": "output/QQQ\\json\\report_QQQ_20260528_122617.json"
+  },
+  {
+    "timestamp": "20260706_215350",
+    "generated_at": "2026-07-06T21:53:50.469822",
+    "expiration": "2026-07-31",
+    "file_path": "output/QQQ\\json\\option_snapshot_QQQ_20260706_215350.json",
+    "report_json_file": "output/QQQ\\json\\report_QQQ_20260706_215350.json"
+  },
+  {
+    "timestamp": "20260707_002156",
+    "generated_at": "2026-07-07T00:21:56.346624",
+    "expiration": "2026-07-31",
+    "file_path": "output/QQQ\\json\\option_snapshot_QQQ_20260707_002156.json",
+    "report_json_file": "output/QQQ\\json\\report_QQQ_20260707_002156.json"
+  }
+]

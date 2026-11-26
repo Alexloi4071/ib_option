@@ -1,0 +1,26 @@
+[
+  {
+    "timestamp": "20260707_002610",
+    "generated_at": "2026-07-07T00:26:10.647972",
+    "file_path": "output/ORCL\\json\\option_flow_ORCL_20260707_002610.json",
+    "source_snapshot_file": "output/ORCL\\json\\option_snapshot_ORCL_20260707_002610.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-17"
+    ]
+  },
+  {
+    "timestamp": "20260707_011717",
+    "generated_at": "2026-07-07T01:17:17.073720",
+    "file_path": "output/ORCL\\json\\option_flow_ORCL_20260707_011717.json",
+    "source_snapshot_file": "output/ORCL\\json\\option_snapshot_ORCL_20260707_011717.json",
+    "comparison_available": false,
+    "directional_bias": "insufficient_history",
+    "confidence": "none",
+    "expirations": [
+      "2026-07-10"
+    ]
+  }
+]

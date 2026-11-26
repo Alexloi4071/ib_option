@@ -1,0 +1,16 @@
+[
+  {
+    "timestamp": "20260707_002610",
+    "generated_at": "2026-07-07T00:26:10.647972",
+    "expiration": "2026-07-17",
+    "file_path": "output/ORCL\\json\\option_snapshot_ORCL_20260707_002610.json",
+    "report_json_file": "output/ORCL\\json\\report_ORCL_20260707_002610.json"
+  },
+  {
+    "timestamp": "20260707_011717",
+    "generated_at": "2026-07-07T01:17:17.073720",
+    "expiration": "2026-07-10",
+    "file_path": "output/ORCL\\json\\option_snapshot_ORCL_20260707_011717.json",
+    "report_json_file": "output/ORCL\\json\\report_ORCL_20260707_011717.json"
+  }
+]

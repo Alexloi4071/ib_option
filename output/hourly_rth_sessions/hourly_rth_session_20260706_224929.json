@@ -1,0 +1,36 @@
+{
+  "session_id": "20260706_224929",
+  "started_at": "2026-07-06T22:49:29.351887",
+  "tickers": [
+    "MSFT",
+    "META",
+    "QQQ"
+  ],
+  "expiration": "2026-07-31",
+  "interval_minutes": 60.0,
+  "dry_run": true,
+  "events": [
+    {
+      "type": "scan",
+      "recorded_at": "2026-07-06T22:49:29.351957",
+      "run": 1,
+      "started_at": "2026-07-06T22:49:29.351927",
+      "returncode": 0,
+      "summary_paths": {},
+      "stdout_tail": [
+        "D:\\anaconda3\\python.exe scripts/run_long_call_scan.py --tickers MSFT META QQQ --expiration 2026-07-31 --output-dir output/long_call_scans --paper --use-ibkr"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "type": "validation_report",
+      "recorded_at": "2026-07-06T22:49:29.353266",
+      "returncode": 0,
+      "stdout_tail": [
+        "D:\\anaconda3\\python.exe scripts/validate_recommendation_improvement.py --output-dir output"
+      ],
+      "stderr_tail": []
+    }
+  ],
+  "finished_at": "2026-07-06T22:49:29.353281"
+}

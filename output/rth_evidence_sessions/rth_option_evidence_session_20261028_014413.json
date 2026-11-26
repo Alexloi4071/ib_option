@@ -1,0 +1,202 @@
+{
+  "schema_version": "rth_option_evidence_session_v1",
+  "session_id": "20261028_014413",
+  "started_at": "2026-10-27T17:44:13+00:00",
+  "mode": "paper",
+  "tickers": [
+    "AAPL",
+    "MSFT",
+    "SKYH"
+  ],
+  "expirations": [
+    "2026-11-20",
+    "2026-12-18"
+  ],
+  "dry_run": false,
+  "read_only": true,
+  "order_submission": "disabled",
+  "what_if_requested": false,
+  "automatic_label_apply": false,
+  "artifacts": {
+    "ranking": "output\\cross_ticker_rankings\\paper_20261028_014413_rth_evidence.json",
+    "collection": "output\\paper_rth\\collection_20261028_014413_rth_evidence.json",
+    "account": "output\\paper_rth\\ibkr_paper_readonly_account_20261028_014413_rth_evidence.json",
+    "quality": "output\\rth_evidence_sessions\\rth_option_quality_20261028_014413.json",
+    "label_preview": "output\\paper_rth\\label_preview_20261028_014413_rth_evidence.json",
+    "reconciliation": "output\\paper_rth\\reconciliation_20261028_014413_rth_evidence.json"
+  },
+  "events": [
+    {
+      "label": "cross_ticker_ranking",
+      "command": [
+        "D:\\option_trading_system\\.venv3135\\Scripts\\python.exe",
+        "scripts/run_cross_ticker_rank_scan.py",
+        "--tickers",
+        "AAPL",
+        "MSFT",
+        "SKYH",
+        "--expiration",
+        "2026-11-20",
+        "2026-12-18",
+        "--limit",
+        "40",
+        "--output",
+        "output\\cross_ticker_rankings\\paper_20261028_014413_rth_evidence.json",
+        "--collection-batch-output",
+        "output\\paper_rth\\collection_20261028_014413_rth_evidence.json"
+      ],
+      "read_only": true,
+      "order_submitted": false,
+      "started_at": "2026-10-27T17:44:13+00:00",
+      "status": "completed",
+      "returncode": 0,
+      "stdout_tail": [
+        "json=output\\cross_ticker_rankings\\paper_20261028_014413_rth_evidence.json",
+        "markdown=output\\cross_ticker_rankings\\paper_20261028_014413_rth_evidence.md",
+        "ranked=40 execution_blocked=True"
+      ],
+      "stderr_tail": [
+        "2026-10-28 01:45:41,854 - data_layer.data_fetcher - INFO -   嘗試統計: 2 次嘗試, 1 次失敗",
+        "2026-10-28 01:45:41,893 - data_layer.data_fetcher - INFO - 從 Finnhub 獲取 SKYH K線數據 (resolution=D, days=200)...",
+        "2026-10-28 01:45:42,143 - data_layer.data_fetcher - WARNING -   ! Finnhub K線獲取失敗: FinnhubAPIException(status_code: 403): You don't have access to this resource.",
+        "2026-10-28 01:45:42,143 - data_layer.data_fetcher - WARNING - API 故障: Finnhub | 錯誤: stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource.",
+        "2026-10-28 01:45:42,143 - data_layer.data_fetcher - INFO -   降級到 Yahoo Finance 獲取日線數據...",
+        "2026-10-28 01:45:42,143 - data_layer.data_fetcher - INFO - 開始獲取 SKYH 歷史數據... (週期: 200d, 間隔: 1d)",
+        "2026-10-28 01:45:42,143 - data_layer.data_fetcher - INFO -   使用 Finnhub API (最高優先級 - 技術分析主來源)...",
+        "2026-10-28 01:45:42,144 - data_layer.data_fetcher - INFO - 從 Finnhub 獲取 SKYH K線數據 (resolution=D, days=200)...",
+        "2026-10-28 01:45:42,394 - data_layer.data_fetcher - WARNING -   ! Finnhub K線獲取失敗: FinnhubAPIException(status_code: 403): You don't have access to this resource.",
+        "2026-10-28 01:45:42,394 - data_layer.data_fetcher - WARNING - API 故障: Finnhub | 錯誤: stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource.",
+        "2026-10-28 01:45:42,394 - data_layer.data_fetcher - WARNING - ! Finnhub 返回空數據，降級到 IBKR",
+        "2026-10-28 01:45:42,395 - data_layer.data_fetcher - INFO -   使用 IBKR API (第二優先級)...",
+        "2026-10-28 01:45:42,395 - data_layer.ibkr_client - INFO - 開始獲取 SKYH 歷史數據 (IBKR)... (週期: 200d, 間隔: 1d)",
+        "2026-10-28 01:45:43,073 - data_layer.ibkr_client - INFO - [OK] Fetched 200 IBKR historical bars for SKYH (1 day)",
+        "2026-10-28 01:45:43,073 - data_layer.data_fetcher - INFO - * 成功獲取 SKYH 的 200 條歷史記錄 (IBKR)",
+        "2026-10-28 01:45:43,073 - data_layer.data_fetcher - INFO -   降級路徑 [historical_data]: Finnhub(✗:返回空數據) → IBKR(✓)",
+        "2026-10-28 01:45:43,073 - data_layer.data_fetcher - INFO -   嘗試統計: 2 次嘗試, 1 次失敗",
+        "2026-10-28 01:45:43,271 - ib_insync.ib - INFO - Disconnecting from 127.0.0.1:4002, 75.9 kB sent in 877 messages, 2.00 MB received in 17500 messages, session time 85.1 s.",
+        "2026-10-28 01:45:43,272 - ib_insync.client - INFO - Disconnecting",
+        "2026-10-28 01:45:43,272 - data_layer.ibkr_client - INFO - * IBKR 已斷開連接"
+      ],
+      "finished_at": "2026-10-27T17:45:43+00:00"
+    },
+    {
+      "label": "account_margin_greeks_fx",
+      "command": [
+        "D:\\option_trading_system\\.venv3135\\Scripts\\python.exe",
+        "scripts/probe_ibkr_fx_conversion.py",
+        "--output",
+        "output\\paper_rth\\ibkr_paper_readonly_account_20261028_014413_rth_evidence.json"
+      ],
+      "read_only": true,
+      "order_submitted": false,
+      "started_at": "2026-10-27T17:45:43+00:00",
+      "status": "completed",
+      "returncode": 0,
+      "stdout_tail": [
+        "output=output\\paper_rth\\ibkr_paper_readonly_account_20261028_014413_rth_evidence.json",
+        "status=available fx_status=available"
+      ],
+      "stderr_tail": [
+        "2026-10-28 01:45:45,313 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=372834689, symbol='BX', right='0', primaryExchange='NYSE', currency='USD', localSymbol='BX', tradingClass='BX'), position=100.0, marketPrice=117.5972061, marketValue=11759.72, averageCost=68.45, unrealizedPNL=4914.72, realizedPNL=0.0, account='DU3359499')",
+        "2026-10-28 01:45:45,314 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=208813720, symbol='GOOG', right='0', primaryExchange='NASDAQ', currency='USD', localSymbol='GOOG', tradingClass='NMS'), position=-1000.0, marketPrice=318.4515686, marketValue=-318451.57, averageCost=306.797123, unrealizedPNL=-11654.45, realizedPNL=0.0, account='DU3359499')",
+        "2026-10-28 01:45:45,314 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=13824, symbol='WMT', right='0', primaryExchange='NASDAQ', currency='USD', localSymbol='WMT', tradingClass='NMS'), position=300.0, marketPrice=118.8960037, marketValue=35668.8, averageCost=45.97333335, unrealizedPNL=21876.8, realizedPNL=0.0, account='DU3359499')",
+        "2026-10-28 01:45:45,421 - ib_insync.ib - INFO - Synchronization complete",
+        "2026-10-28 01:45:45,422 - data_layer.ibkr_client - INFO -   Market Data Type �]�m�� 1 (Live) - RTH ����",
+        "2026-10-28 01:45:45,422 - data_layer.ibkr_client - INFO - * IBKR �s�����\\ (paper mode, Client ID: 2491)",
+        "2026-10-28 01:45:45,423 - data_layer.ibkr_client - INFO -   �ƾڷ��t�m:",
+        "2026-10-28 01:45:45,423 - data_layer.ibkr_client - INFO -     - Market Data Type: 1 (Live)",
+        "2026-10-28 01:45:45,423 - data_layer.ibkr_client - INFO -     - Generic Tick Tags: 100,101,104,105,106,165,232,233,236,293,294,295,318,375,411,456,595",
+        "2026-10-28 01:45:45,423 - data_layer.ibkr_client - INFO -     - ���e�O�_ RTH: True",
+        "2026-10-28 01:45:45,480 - ib_insync.wrapper - ERROR - Error 200, reqId 4: No security definition has been found for the request, contract: Forex('JPYHKD', exchange='IDEALPRO')",
+        "2026-10-28 01:45:45,480 - ib_insync.ib - WARNING - Unknown contract: Forex('JPYHKD', exchange='IDEALPRO')",
+        "2026-10-28 01:45:45,490 - ib_insync.wrapper - ERROR - Error 200, reqId 5: No security definition has been found for the request, contract: Forex('JPYHKD', exchange='IDEALPRO')",
+        "2026-10-28 01:45:49,532 - ib_insync.wrapper - ERROR - Error 300, reqId 5: Can't find EId with tickerId:5",
+        "2026-10-28 01:45:49,670 - ib_insync.wrapper - INFO - Warning 2119, reqId -1: Market data farm is connecting:cashfarm",
+        "2026-10-28 01:45:51,248 - ib_insync.wrapper - INFO - Warning 2104, reqId -1: Market data farm connection is OK:cashfarm",
+        "2026-10-28 01:45:51,682 - ib_insync.wrapper - ERROR - Error 300, reqId 7: Can't find EId with tickerId:7",
+        "2026-10-28 01:45:52,910 - ib_insync.ib - INFO - Disconnecting from 127.0.0.1:4002, 1.08 kB sent in 17 messages, 47.7 kB received in 931 messages, session time 7.63 s.",
+        "2026-10-28 01:45:52,911 - ib_insync.client - INFO - Disconnecting",
+        "2026-10-28 01:45:52,911 - data_layer.ibkr_client - INFO - * IBKR �w�_�}�s��"
+      ],
+      "finished_at": "2026-10-27T17:45:53+00:00"
+    },
+    {
+      "label": "rth_option_quality",
+      "command": [
+        "D:\\option_trading_system\\.venv3135\\Scripts\\python.exe",
+        "scripts/probe_rth_option_quality.py",
+        "--ranking",
+        "output\\cross_ticker_rankings\\paper_20261028_014413_rth_evidence.json",
+        "--output",
+        "output\\rth_evidence_sessions\\rth_option_quality_20261028_014413.json",
+        "--tickers",
+        "AAPL",
+        "MSFT",
+        "SKYH"
+      ],
+      "read_only": true,
+      "order_submitted": false,
+      "started_at": "2026-10-27T17:45:53+00:00",
+      "status": "completed",
+      "returncode": 0,
+      "stdout_tail": [
+        "output=output\\rth_evidence_sessions\\rth_option_quality_20261028_014413.json",
+        "status=completed rth=True"
+      ],
+      "stderr_tail": [
+        "2026-10-28 01:46:02,864 - ib_insync.wrapper - ERROR - Error 10189, reqId 22: Failed to request tick-by-tick data.AllLast tick-by-tick requests are not supported for MSFT  261218C00435000., contract: Option(conId=676441455, symbol='MSFT', last...onth='20261218', strike=435.0, right='C', multiplier='100', exchange='SMART', currency='USD', localSymbol='MSFT  261218C00435000', tradingClass='MSFT')",
+        "2026-10-28 01:46:03,881 - ib_insync.wrapper - ERROR - Error 300, reqId 22: Can't find EId with tickerId:22",
+        "2026-10-28 01:46:03,991 - ib_insync.wrapper - ERROR - Error 10189, reqId 24: Failed to request tick-by-tick data.AllLast tick-by-tick requests are not supported for MSFT  261218C00435000., contract: Option(conId=676441455, symbol='MSFT', last...onth='20261218', strike=435.0, right='C', multiplier='100', exchange='SMART', currency='USD', localSymbol='MSFT  261218C00435000', tradingClass='MSFT')",
+        "2026-10-28 01:46:05,014 - ib_insync.wrapper - ERROR - Error 300, reqId 24: Can't find EId with tickerId:24",
+        "2026-10-28 01:46:05,124 - ib_insync.wrapper - ERROR - Error 10189, reqId 26: Failed to request tick-by-tick data.AllLast tick-by-tick requests are not supported for AAPL  261120C00315000., contract: Option(conId=845041749, symbol='AAPL', last...onth='20261120', strike=315.0, right='C', multiplier='100', exchange='SMART', currency='USD', localSymbol='AAPL  261120C00315000', tradingClass='AAPL')",
+        "2026-10-28 01:46:06,142 - ib_insync.wrapper - ERROR - Error 300, reqId 26: Can't find EId with tickerId:26",
+        "2026-10-28 01:46:06,253 - ib_insync.wrapper - ERROR - Error 10189, reqId 28: Failed to request tick-by-tick data.AllLast tick-by-tick requests are not supported for AAPL  261120C00315000., contract: Option(conId=845041749, symbol='AAPL', last...onth='20261120', strike=315.0, right='C', multiplier='100', exchange='SMART', currency='USD', localSymbol='AAPL  261120C00315000', tradingClass='AAPL')",
+        "2026-10-28 01:46:07,271 - ib_insync.wrapper - ERROR - Error 300, reqId 28: Can't find EId with tickerId:28",
+        "2026-10-28 01:46:07,381 - ib_insync.wrapper - ERROR - Error 10189, reqId 30: Failed to request tick-by-tick data.AllLast tick-by-tick requests are not supported for MSFT  261218P00580000., contract: Option(conId=679236683, symbol='MSFT', last...onth='20261218', strike=580.0, right='P', multiplier='100', exchange='SMART', currency='USD', localSymbol='MSFT  261218P00580000', tradingClass='MSFT')",
+        "2026-10-28 01:46:08,397 - ib_insync.wrapper - ERROR - Error 300, reqId 30: Can't find EId with tickerId:30",
+        "2026-10-28 01:46:08,509 - ib_insync.wrapper - ERROR - Error 10189, reqId 32: Failed to request tick-by-tick data.AllLast tick-by-tick requests are not supported for MSFT  261218P00580000., contract: Option(conId=679236683, symbol='MSFT', last...onth='20261218', strike=580.0, right='P', multiplier='100', exchange='SMART', currency='USD', localSymbol='MSFT  261218P00580000', tradingClass='MSFT')",
+        "2026-10-28 01:46:09,538 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 45 data points (mode=smile_fallback, dtes=1).",
+        "2026-10-28 01:46:09,551 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 35 data points (mode=smile_fallback, dtes=1).",
+        "2026-10-28 01:46:09,565 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 64 data points (mode=smile_fallback, dtes=1).",
+        "2026-10-28 01:46:09,570 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 54 data points (mode=smile_fallback, dtes=1).",
+        "2026-10-28 01:46:09,575 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 5 data points (mode=smile_fallback, dtes=1).",
+        "2026-10-28 01:46:09,580 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 5 data points (mode=smile_fallback, dtes=1).",
+        "2026-10-28 01:46:09,580 - ib_insync.ib - INFO - Disconnecting from 127.0.0.1:4002, 2.96 kB sent in 49 messages, 50.2 kB received in 569 messages, session time 14.3 s.",
+        "2026-10-28 01:46:09,581 - ib_insync.client - INFO - Disconnecting",
+        "2026-10-28 01:46:09,581 - data_layer.ibkr_client - INFO - * IBKR �w�_�}�s��"
+      ],
+      "finished_at": "2026-10-27T17:46:09+00:00"
+    },
+    {
+      "label": "quote_replay_preview",
+      "read_only": true,
+      "automatic_label_apply": false,
+      "input": "output\\paper_rth\\collection_20261028_014413_rth_evidence.json",
+      "output": "output\\paper_rth\\label_preview_20261028_014413_rth_evidence.json",
+      "status": "completed",
+      "matched_count": 0,
+      "unlabeled_count": 40
+    },
+    {
+      "label": "document_reconciliation",
+      "command": [
+        "D:\\option_trading_system\\.venv3135\\Scripts\\python.exe",
+        "scripts/audit_option_decision_docs.py",
+        "--output",
+        "output\\paper_rth\\reconciliation_20261028_014413_rth_evidence.json"
+      ],
+      "read_only": true,
+      "order_submitted": false,
+      "started_at": "2026-10-27T17:46:09+00:00",
+      "status": "failed",
+      "returncode": 2,
+      "stdout_tail": [
+        "{\"output\": \"output\\\\paper_rth\\\\reconciliation_20261028_014413_rth_evidence.json\", \"status\": \"needs_document_correction\", \"observations\": 2700, \"labeled\": 0, \"mismatches\": [{\"type\": \"source_batch_not_in_canonical\", \"source_files\": [\"output\\\\paper_rth\\\\collection_20261027_214500_rth_evidence.json\", \"output\\\\paper_rth\\\\collection_20261028_014413_rth_evidence.json\"], \"canonical_merged_file\": \"output\\\\paper_rth\\\\collection_20261019_all_replay_merged.json\"}]}"
+      ],
+      "stderr_tail": [],
+      "finished_at": "2026-10-27T17:46:12+00:00"
+    }
+  ],
+  "status": "partial_or_blocked",
+  "finished_at": "2026-10-27T17:46:12+00:00"
+}

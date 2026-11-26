@@ -1,0 +1,109 @@
+{
+  "read_only": true,
+  "order_submitted": false,
+  "candidate": {
+    "ticker": "MSFT",
+    "expiration": "2026-11-20",
+    "strike": 510.0,
+    "status": "priced",
+    "bid": 21.100000381469727,
+    "ask": 21.350000381469727,
+    "last": null,
+    "mark": null,
+    "volume": 335,
+    "open_interest": 5011,
+    "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+    "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+    "last_exchange": NaN,
+    "quote_condition": NaN,
+    "quote_condition_available": false,
+    "quote_condition_source": "not_available_from_reqMktData",
+    "expected_value": null,
+    "implied_volatility": 30.989381790161133,
+    "implied_volatility_percent": 30.989381790161133,
+    "realized_volatility_pct": null,
+    "expected_move_pct": null,
+    "spread_pct": 1.1778562803620016,
+    "data_quality": "complete",
+    "snapshot_source": "ibkr_snapshot",
+    "market_data_type": 1,
+    "option_chain_quality": {
+      "source": "ibkr_snapshot",
+      "market_data_type": 1,
+      "model_greeks_count": 98,
+      "model_greeks_rate_pct": 98.0,
+      "model_iv_count": 98,
+      "model_iv_rate_pct": 98.0,
+      "two_sided_quote_count": 100,
+      "wide_spread_count": 3,
+      "mark_only_count": 0,
+      "quote_data_count": 100,
+      "liquidity_tick_count": 95,
+      "wait_seconds": 4.04
+    },
+    "quote_quality_warnings": [],
+    "execution_blocked": false,
+    "ranking_eligibility": "review_candidate",
+    "strategy": "long_call",
+    "entry_exit_timing": {
+      "status": "ready",
+      "entry_action": "consider_entry",
+      "entry_trigger": {
+        "status": "not_available",
+        "value": null
+      },
+      "trend_confirmation": null,
+      "iv_context": {
+        "rank_or_percentile": null,
+        "implied_vs_realized_ratio": null
+      },
+      "exit_rules": {
+        "theta_exit": true,
+        "iv_crush_exit": false,
+        "stop_loss": null,
+        "target_price": null
+      },
+      "roll_conditions": [],
+      "reasons": [],
+      "manual_review_required": true
+    },
+    "ranking_score": 8.8221,
+    "ranking_components": {
+      "expected_value": 0.0,
+      "data_quality": 1.0,
+      "spread_penalty": 1.1778562803620016
+    }
+  },
+  "connected": true,
+  "market_data": {
+    "data_type": "Live",
+    "code": 1,
+    "is_rth": true,
+    "timestamp": "2026-09-23T16:46:16.160794+00:00"
+  },
+  "margin_what_if": {
+    "status": "available",
+    "source": "ibkr_what_if_order",
+    "read_only": true,
+    "order_submitted": false,
+    "values": {
+      "init_margin_change": -16450.529999999795,
+      "maint_margin_change": 0.0,
+      "equity_with_loan_change": -16462.669999999925,
+      "commission": 1.7976931348623157e+308,
+      "max_commission": 1.5473,
+      "min_commission": 0.5553
+    },
+    "warnings": [],
+    "contract": {
+      "ticker": "MSFT",
+      "expiration": "2026-11-20",
+      "strike": 510.0,
+      "right": "C",
+      "action": "BUY",
+      "quantity": 1,
+      "order_type": "market",
+      "limit_price": null
+    }
+  }
+}

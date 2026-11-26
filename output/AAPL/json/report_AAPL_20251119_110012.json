@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "metadata": {
+        "system": "Options Trading Analysis System",
+        "version": "2.0",
+        "generated_at": "2025-11-19T11:00:12.215220",
+        "ticker": "AAPL",
+        "analysis_date": "2025-11-19"
+      },
+      "raw_data": {
+        "ticker": "AAPL",
+        "timestamp": 

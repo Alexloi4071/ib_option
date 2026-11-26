@@ -1,0 +1,34 @@
+{
+  "schema_version": "paper_ranking_collection_v1",
+  "status": "blocked",
+  "captured": [],
+  "errors": [
+    {
+      "key": "ibkr_connection",
+      "error": "IBKR connection failed"
+    }
+  ],
+  "read_only": true,
+  "order_submitted": false,
+  "execution_blocked": true,
+  "collection_reason": "cross_ticker_rank_paper",
+  "screening": {
+    "tickers": [
+      "AAPL",
+      "MSFT"
+    ],
+    "source": "cli",
+    "read_only": true
+  },
+  "ibkr_context": {
+    "host": "127.0.0.1",
+    "port": 4002,
+    "client_id": 1658,
+    "read_only": true,
+    "connection": "failed"
+  },
+  "governance_warnings": [
+    "ibkr_connection_failed_no_market_data_collected",
+    "ranking_artifact_is_blocked_and_contains_no_candidates"
+  ]
+}

@@ -64,7 +64,6 @@ env/
 # ============================================================================
 logs/
 *.log
-output/
 cache/
 *.cache
 
@@ -151,3 +150,7 @@ session_input_*.txt
 decode_session_patches.py
 tmp_*_probe.py
 tmp_*_checks.txt
+
+# Version generated analysis artifacts in output/.
+!output/
+!output/**

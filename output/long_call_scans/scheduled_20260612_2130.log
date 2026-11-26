@@ -1,0 +1,1782 @@
+[scan] MU 2026-07-17
+2026-06-12 21:30:05,141 - main - INFO - ======================================================================
+2026-06-12 21:30:05,142 - main - INFO - 期權分析系統啟動
+2026-06-12 21:30:05,142 - main - INFO - 系統版本: 1.0.0
+2026-06-12 21:30:05,142 - main - INFO - 當前時間: 2026-06-12 21:30:05.142560
+2026-06-12 21:30:05,142 - main - INFO - ======================================================================
+2026-06-12 21:30:05,143 - utils.trading_days - INFO - ✓ 交易日曆已載入: NYSE
+2026-06-12 21:30:05,143 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:30:05,143 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:30:05,149 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:30:05,149 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-06-12 21:30:05,149 - calculation_layer.module16_greeks - INFO - * Greeks 計算器已初始化
+2026-06-12 21:30:05,149 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:30:05,149 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:30:05,149 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:30:05,149 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-06-12 21:30:05,149 - calculation_layer.module16_greeks - INFO - * Greeks 計算器已初始化
+2026-06-12 21:30:05,149 - calculation_layer.module17_implied_volatility - INFO - * 隱含波動率計算器已初始化
+2026-06-12 21:30:05,149 - calculation_layer.module17_implied_volatility - INFO -   最大迭代次數: 100
+2026-06-12 21:30:05,149 - calculation_layer.module17_implied_volatility - INFO -   收斂容差: 0.0001
+2026-06-12 21:30:05,150 - calculation_layer.module17_implied_volatility - INFO -   相對誤差容忍度: 0.10%
+2026-06-12 21:30:05,150 - calculation_layer.module17_implied_volatility - INFO -   波動率範圍: 0.1% - 500.0%
+2026-06-12 21:30:05,150 - data_layer.data_fetcher - INFO - * 自主計算模塊已初始化（BS, Greeks, IV）
+2026-06-12 21:30:05,150 - data_layer.data_fetcher - INFO - ==================================================
+2026-06-12 21:30:05,150 - data_layer.data_fetcher - INFO - IBKR 初始化開始
+2026-06-12 21:30:05,150 - data_layer.data_fetcher - INFO -   IBKR_ENABLED (settings): True
+2026-06-12 21:30:05,150 - data_layer.data_fetcher - INFO -   IBKR_AVAILABLE (ib_insync 導入): True
+2026-06-12 21:30:05,150 - data_layer.data_fetcher - INFO -   use_ibkr (最終決定): True
+2026-06-12 21:30:05,150 - data_layer.data_fetcher - INFO -   連接參數:
+2026-06-12 21:30:05,150 - data_layer.data_fetcher - INFO -     主機: 127.0.0.1
+2026-06-12 21:30:05,151 - data_layer.data_fetcher - INFO -     端口: 4002 (Paper Trading)
+2026-06-12 21:30:05,151 - data_layer.data_fetcher - INFO -     Client ID: 1
+2026-06-12 21:30:05,151 - data_layer.data_fetcher - INFO -     模式: paper
+2026-06-12 21:30:05,151 - data_layer.ibkr_client - INFO - Connecting to IB Gateway on 127.0.0.1:4002 (Paper Trading)
+2026-06-12 21:30:05,151 - data_layer.ibkr_client - INFO - IBKR 客戶端初始化: 127.0.0.1:4002 (mode=paper, client_id=1)
+2026-06-12 21:30:05,151 - data_layer.ibkr_client - INFO -   Generic Tick Tags (期權): 100,101,104,105,106,165,232,233,236,293,294,295,318,375,411,456,595
+2026-06-12 21:30:05,151 - data_layer.ibkr_client - INFO - 嘗試連接 IBKR 127.0.0.1:4002 (嘗試 1/3, Client ID: 1)...
+2026-06-12 21:30:05,152 - ib_insync.client - INFO - Connecting to 127.0.0.1:4002 with clientId 1...
+2026-06-12 21:30:05,152 - ib_insync.client - INFO - Connected
+2026-06-12 21:30:05,193 - ib_insync.client - INFO - Logged on to server version 176
+2026-06-12 21:30:05,220 - ib_insync.client - INFO - API connection ready
+2026-06-12 21:30:05,229 - ib_insync.wrapper - INFO - Warning 2104, reqId -1: Market data farm connection is OK:hfarm
+2026-06-12 21:30:05,229 - ib_insync.wrapper - INFO - Warning 2107, reqId -1: HMDS data farm connection is inactive but should be available upon demand.apachmds
+2026-06-12 21:30:05,230 - ib_insync.wrapper - INFO - Warning 2158, reqId -1: Sec-def data farm connection is OK:secdefhk
+2026-06-12 21:30:05,304 - ib_insync.wrapper - INFO - position: Position(account='DU3359499', contract=Stock(conId=208813720, symbol='GOOG', exchange='NASDAQ', currency='USD', localSymbol='GOOG', tradingClass='NMS'), position=-1000.0, avgCost=306.797123)
+2026-06-12 21:30:05,305 - ib_insync.wrapper - INFO - position: Position(account='DU3359499', contract=Stock(conId=372834689, symbol='BX', exchange='NYSE', currency='USD', localSymbol='BX', tradingClass='BX'), position=100.0, avgCost=68.45)
+2026-06-12 21:30:05,305 - ib_insync.wrapper - INFO - position: Position(account='DU3359499', contract=Stock(conId=13824, symbol='WMT', exchange='NASDAQ', currency='USD', localSymbol='WMT', tradingClass='NMS'), position=300.0, avgCost=45.97333335)
+2026-06-12 21:30:05,305 - ib_insync.wrapper - INFO - position: Position(account='DU3359499', contract=Stock(conId=14019490, symbol='9984', exchange='TSEJ', currency='JPY', localSymbol='9984.T', tradingClass='9984'), position=400.0, avgCost=2577.06)
+2026-06-12 21:30:05,625 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=14019490, symbol='9984', right='0', primaryExchange='TSEJ', currency='JPY', localSymbol='9984.T', tradingClass='9984'), position=400.0, marketPrice=6575.10009765, marketValue=2630040.04, averageCost=2577.06, unrealizedPNL=1599216.04, realizedPNL=0.0, account='DU3359499')
+2026-06-12 21:30:05,627 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=372834689, symbol='BX', right='0', primaryExchange='NYSE', currency='USD', localSymbol='BX', tradingClass='BX'), position=100.0, marketPrice=121.90000155, marketValue=12190.0, averageCost=68.45, unrealizedPNL=5345.0, realizedPNL=0.0, account='DU3359499')
+2026-06-12 21:30:05,627 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=208813720, symbol='GOOG', right='0', primaryExchange='NASDAQ', currency='USD', localSymbol='GOOG', tradingClass='NMS'), position=-1000.0, marketPrice=361.2000122, marketValue=-361200.01, averageCost=306.797123, unrealizedPNL=-54402.89, realizedPNL=0.0, account='DU3359499')
+2026-06-12 21:30:05,628 - ib_insync.wrapper - INFO - updatePortfolio: PortfolioItem(contract=Stock(conId=13824, symbol='WMT', right='0', primaryExchange='NASDAQ', currency='USD', localSymbol='WMT', tradingClass='NMS'), position=300.0, marketPrice=120.4700012, marketValue=36141.0, averageCost=45.97333335, unrealizedPNL=22349.0, realizedPNL=0.0, account='DU3359499')
+2026-06-12 21:30:05,719 - ib_insync.ib - INFO - Synchronization complete
+2026-06-12 21:30:05,719 - data_layer.ibkr_client - INFO -   Market Data Type 設置為 1 (Live) - RTH 期間
+2026-06-12 21:30:05,719 - data_layer.ibkr_client - INFO - * IBKR 連接成功 (paper mode, Client ID: 1)
+2026-06-12 21:30:05,719 - data_layer.ibkr_client - INFO -   數據源配置:
+2026-06-12 21:30:05,719 - data_layer.ibkr_client - INFO -     - Market Data Type: 1 (Live)
+2026-06-12 21:30:05,720 - data_layer.ibkr_client - INFO -     - Generic Tick Tags: 100,101,104,105,106,165,232,233,236,293,294,295,318,375,411,456,595
+2026-06-12 21:30:05,720 - data_layer.ibkr_client - INFO -     - 當前是否 RTH: True
+2026-06-12 21:30:05,720 - data_layer.data_fetcher - INFO - * IBKR 客户端已初始化并连接 (Client ID: 1)
+2026-06-12 21:30:05,720 - data_layer.data_fetcher - INFO - ==================================================
+2026-06-12 21:30:05,720 - data_layer.yahoo_finance_v2_client - INFO - 正在獲取新的 Crumb...
+2026-06-12 21:30:08,558 - data_layer.yahoo_finance_v2_client - INFO - ✓ Crumb 獲取成功（主URL）: zXbx.XyQGd...
+2026-06-12 21:30:08,559 - data_layer.yahoo_finance_v2_client - INFO - * Crumb 獲取成功（方法: API 直接獲取）
+2026-06-12 21:30:08,560 - data_layer.yahoo_finance_v2_client - INFO - * 成功獲取 Yahoo Finance Crumb
+2026-06-12 21:30:08,560 - data_layer.yahoo_finance_v2_client - INFO - Yahoo Finance 客户端已初始化（優化版）
+2026-06-12 21:30:08,561 - data_layer.data_fetcher - INFO - * Yahoo Finance 客户端已初始化（優化版，延遲: 12.0s）
+2026-06-12 21:30:08,561 - data_layer.data_fetcher - INFO - * yfinance客户端已初始化（降级方案）
+2026-06-12 21:30:08,562 - data_layer.data_fetcher - INFO - * FRED客户端已初始化
+2026-06-12 21:30:15,781 - data_layer.data_fetcher - INFO - * Finnhub客户端已初始化
+2026-06-12 21:30:18,244 - data_layer.finviz_scraper - INFO - * Finviz 抓取器已初始化（優化版，免費版）
+2026-06-12 21:30:18,245 - data_layer.data_fetcher - INFO - * Finviz 抓取器已初始化
+2026-06-12 21:30:18,257 - data_layer.rapidapi_client - INFO - * RapidAPI 客戶端已初始化 (限制: 500/月)
+2026-06-12 21:30:18,257 - data_layer.data_fetcher - INFO - * RapidAPI 客戶端已初始化
+2026-06-12 21:30:18,267 - data_layer.alpha_vantage_client - INFO - * Alpha Vantage 客戶端已初始化
+2026-06-12 21:30:18,267 - data_layer.alpha_vantage_client - INFO -   請求間隔: 12.0秒
+2026-06-12 21:30:18,267 - data_layer.alpha_vantage_client - INFO -   今日已用請求: 17/500
+2026-06-12 21:30:18,267 - data_layer.data_fetcher - INFO - * Alpha Vantage 客戶端已初始化（技術指標 + 歷史數據）
+2026-06-12 21:30:18,271 - data_layer.massive_api_client - INFO - * Massive API 客戶端已初始化
+2026-06-12 21:30:18,271 - data_layer.massive_api_client - INFO -   請求間隔: 1.0秒
+2026-06-12 21:30:18,271 - data_layer.data_fetcher - INFO - * Massive API 客戶端已初始化（備用數據源）
+2026-06-12 21:30:18,272 - data_layer.data_fetcher - INFO - ================================================================================
+2026-06-12 21:30:18,272 - data_layer.data_fetcher - INFO - API Client Initialization Summary:
+2026-06-12 21:30:18,272 - data_layer.data_fetcher - INFO - ================================================================================
+2026-06-12 21:30:18,272 - data_layer.data_fetcher - INFO - ✓ IBKR Gateway (port 4002)
+2026-06-12 21:30:18,272 - data_layer.data_fetcher - INFO - ✓ YAHOO
+2026-06-12 21:30:18,272 - data_layer.data_fetcher - INFO - ✓ FRED
+2026-06-12 21:30:18,273 - data_layer.data_fetcher - INFO - ✓ FINNHUB
+2026-06-12 21:30:18,273 - data_layer.data_fetcher - INFO - ✓ ALPHA_VANTAGE
+2026-06-12 21:30:18,273 - data_layer.data_fetcher - INFO - ================================================================================
+2026-06-12 21:30:18,273 - data_layer.data_fetcher - INFO - DataFetcher已初始化
+2026-06-12 21:30:18,274 - output_layer.csv_exporter - INFO - * CSV導出器初始化完成，輸出目錄: output\csv
+2026-06-12 21:30:18,274 - output_layer.json_exporter - INFO - * JSON導出器初始化完成，輸出目錄: output\json
+2026-06-12 21:30:18,274 - output_layer.report_generator - INFO - * 報告生成器初始化完成
+2026-06-12 21:30:18,275 - output_layer.report_generator - INFO -   主輸出目錄: output
+2026-06-12 21:30:18,275 - output_layer.report_generator - INFO -   使用 OutputPathManager: 按股票代號分類存儲
+2026-06-12 21:30:18,275 - main - INFO - 
+開始分析 MU
+2026-06-12 21:30:18,275 - main - INFO - → 第1步: 獲取市場數據...
+2026-06-12 21:30:18,275 - data_layer.data_fetcher - INFO - ======================================================================
+2026-06-12 21:30:18,275 - data_layer.data_fetcher - INFO - 開始獲取 MU 的完整分析數據包...
+2026-06-12 21:30:18,276 - data_layer.data_fetcher - INFO - ======================================================================
+2026-06-12 21:30:18,276 - data_layer.data_fetcher - INFO - 
+[步驟1/6] 獲取股票基本信息...
+2026-06-12 21:30:18,276 - data_layer.data_fetcher - INFO - 開始獲取 MU 基本信息...
+2026-06-12 21:30:18,276 - data_layer.data_fetcher - INFO -   使用 Finnhub API...
+2026-06-12 21:30:19,034 - data_layer.data_fetcher - INFO - * 成功獲取 MU 基本信息 (Finnhub)
+2026-06-12 21:30:19,035 - data_layer.data_fetcher - INFO -   當前股價: $968.02
+2026-06-12 21:30:19,036 - data_layer.data_fetcher - INFO -   使用 Alpha Vantage API...
+2026-06-12 21:30:19,036 - data_layer.alpha_vantage_client - INFO - 開始獲取 MU 即時報價 (Alpha Vantage)...
+2026-06-12 21:30:20,166 - data_layer.alpha_vantage_client - INFO - * 成功獲取 MU 報價: $995.87
+2026-06-12 21:30:20,167 - data_layer.alpha_vantage_client - INFO - 開始獲取 MU 公司概況 (Alpha Vantage)...
+2026-06-12 21:30:31,779 - data_layer.alpha_vantage_client - INFO - * 成功獲取 MU 公司概況
+2026-06-12 21:30:31,780 - data_layer.alpha_vantage_client - INFO -   公司: Micron Technology Inc
+2026-06-12 21:30:31,781 - data_layer.alpha_vantage_client - INFO -   PE: 46.95
+2026-06-12 21:30:31,781 - data_layer.alpha_vantage_client - INFO -   EPS: $21.21
+2026-06-12 21:30:31,781 - data_layer.data_fetcher - INFO - * Alpha Vantage 補充完成，保留主來源: Finnhub
+2026-06-12 21:30:31,782 - data_layer.data_fetcher - INFO -   使用 Finviz...
+2026-06-12 21:30:36,959 - data_layer.finviz_scraper - INFO - 開始從 Finviz 獲取 MU 基本面數據...
+2026-06-12 21:30:37,871 - data_layer.finviz_scraper - INFO - * 成功獲取 MU Finviz 數據
+2026-06-12 21:30:37,872 - data_layer.finviz_scraper - INFO -   公司: Micron Technology Inc
+2026-06-12 21:30:37,872 - data_layer.finviz_scraper - INFO -   當前價格: $995.87
+2026-06-12 21:30:37,872 - data_layer.finviz_scraper - INFO -   EPS (TTM): $21.18
+2026-06-12 21:30:37,872 - data_layer.finviz_scraper - INFO -   P/E: 47.02
+2026-06-12 21:30:37,872 - data_layer.finviz_scraper - INFO -   Forward P/E: 9.15
+2026-06-12 21:30:37,872 - data_layer.finviz_scraper - INFO - Finviz data: 11/11 fields available
+2026-06-12 21:30:37,872 - data_layer.data_fetcher - INFO - * Finviz 補充完成，保留主來源: Finnhub
+2026-06-12 21:30:37,872 - data_layer.data_fetcher - INFO -   EPS (TTM): $21.18
+2026-06-12 21:30:37,872 - data_layer.data_fetcher - INFO -   P/E: 47.02
+2026-06-12 21:30:37,873 - data_layer.ibkr_client - INFO - Fix 11: 獲取 MU 完整股票數據 (含 Tick 104/456)...
+2026-06-12 21:30:37,999 - ib_insync.wrapper - INFO - Warning 2119, reqId -1: Market data farm is connecting:usfarm
+2026-06-12 21:30:38,503 - ib_insync.wrapper - INFO - Warning 2119, reqId -1: Market data farm is connecting:usfarm
+2026-06-12 21:30:39,366 - ib_insync.wrapper - INFO - Warning 2106, reqId -1: HMDS data farm connection is OK:ushmds
+2026-06-12 21:30:39,557 - ib_insync.wrapper - INFO - Warning 2104, reqId -1: Market data farm connection is OK:usfarm
+2026-06-12 21:30:40,971 - data_layer.ibkr_client - INFO -   Tick 232 Mark Price: $968.5100
+2026-06-12 21:30:40,972 - data_layer.ibkr_client - INFO -   Tick 104 HV-30: 1.02%  ← 直接使用 IBKR 數據
+2026-06-12 21:30:40,972 - data_layer.ibkr_client - INFO -   Tick 106 IV-30:  1.05%
+2026-06-12 21:30:40,973 - data_layer.ibkr_client - INFO -   Tick 456 Div: $0.4950/年 → Yield 0.05%  ← 直接使用 IBKR 數據
+2026-06-12 21:30:40,974 - data_layer.ibkr_client - INFO - * Fix 11: MU 完整數據獲取成功 (Price=有, HV=有, DivYield=有)
+2026-06-12 21:30:40,975 - data_layer.ibkr_client - INFO - Fix 11: 獲取 MU 完整股票數據 (含 Tick 104/456)...
+2026-06-12 21:30:44,093 - data_layer.ibkr_client - INFO -   Tick 104 HV-30: 1.02%  ← 直接使用 IBKR 數據
+2026-06-12 21:30:44,094 - data_layer.ibkr_client - INFO -   Tick 106 IV-30:  1.05%
+2026-06-12 21:30:44,094 - data_layer.ibkr_client - INFO -   Tick 456 Div: $0.4950/年 → Yield 0.05%  ← 直接使用 IBKR 數據
+2026-06-12 21:30:44,095 - data_layer.ibkr_client - INFO - * Fix 11: MU 完整數據獲取成功 (Price=有, HV=有, DivYield=有)
+2026-06-12 21:30:44,096 - data_layer.data_fetcher - INFO -   * Using IBKR live stock price for intraday analysis: $964.54
+2026-06-12 21:30:44,097 - data_layer.data_fetcher - INFO - 
+[步驟2/6] 確定期權到期日期...
+2026-06-12 21:30:44,097 - data_layer.data_fetcher - INFO - 使用期權到期日: 2026-07-17
+2026-06-12 21:30:44,098 - data_layer.data_fetcher - INFO - 
+[步驟3/6] 獲取期權鏈數據...
+2026-06-12 21:30:44,099 - data_layer.data_fetcher - INFO - 開始獲取 MU 2026-07-17 期權鏈 (IBKR First, 行使價範圍: ±30%)...
+2026-06-12 21:30:44,099 - data_layer.data_fetcher - INFO -   行使價過濾範圍: $675.18 - $1253.90 (中心: $964.54)
+2026-06-12 21:30:44,100 - data_layer.data_fetcher - INFO -   使用 IBKR Snapshot (Center: 964.54)...
+2026-06-12 21:30:44,113 - data_layer.ibkr_client - INFO - 正在獲取 MU 2026-07-17 期權鏈快照（統一 Schema）...
+2026-06-12 21:30:44,114 - data_layer.ibkr_client - INFO - 開始獲取 MU 2026-07-17 期權鏈 (IBKR - 僅合約信息)...
+2026-06-12 21:30:44,965 - data_layer.ibkr_client - INFO -   過濾行使價: 409 -> 142 (股價 $964.54)
+2026-06-12 21:30:44,965 - data_layer.ibkr_client - INFO -   使用 reqContractDetails 獲取期權合約列表...
+2026-06-12 21:30:48,274 - data_layer.ibkr_client - INFO -   找到 456 個期權合約
+2026-06-12 21:30:48,275 - data_layer.ibkr_client - INFO - * 獲取 MU 期權鏈完成: 58 calls, 58 puts
+2026-06-12 21:30:48,276 - data_layer.ibkr_client - INFO - 過濾合約: Calls 58->48, Puts 58->48
+2026-06-12 21:30:48,276 - data_layer.ibkr_client - INFO - 請求 96 個合約的快照數據...
+2026-06-12 21:30:48,288 - ib_insync.wrapper - INFO - Warning 2119, reqId -1: Market data farm is connecting:usopt
+2026-06-12 21:30:48,803 - ib_insync.wrapper - INFO - Warning 2119, reqId -1: Market data farm is connecting:usopt
+2026-06-12 21:30:49,310 - ib_insync.wrapper - INFO - Warning 2119, reqId -1: Market data farm is connecting:usopt
+2026-06-12 21:30:49,690 - ib_insync.wrapper - INFO - Warning 2104, reqId -1: Market data farm connection is OK:usopt
+2026-06-12 21:30:53,141 - data_layer.ibkr_client - INFO - Option snapshot model data coverage: Greeks 100.0%, IV 100.0% after 4.9s
+2026-06-12 21:30:53,144 - data_layer.ibkr_client - INFO - 快照獲取完成。Calls: 48, Puts: 48
+2026-06-12 21:30:53,164 - data_layer.data_fetcher - INFO -   Call 期權過濾: 48 -> 48 個
+2026-06-12 21:30:53,164 - data_layer.data_fetcher - INFO -   Put 期權過濾: 48 -> 48 個
+2026-06-12 21:30:53,202 - data_layer.data_fetcher - INFO - * 成功獲取 MU 2026-07-17 期權鏈 (IBKR Snapshot)
+2026-06-12 21:30:53,203 - data_layer.data_fetcher - INFO -   Call期權: 48 個
+2026-06-12 21:30:53,203 - data_layer.data_fetcher - INFO -   Put期權: 48 個
+2026-06-12 21:30:53,270 - data_layer.data_fetcher - INFO - 
+[步驟4/6] 獲取ATM期權與隱含波動率...
+2026-06-12 21:30:53,270 - data_layer.data_fetcher - INFO - 開始獲取 MU ATM期權...
+2026-06-12 21:30:53,334 - data_layer.data_fetcher - INFO - * MU ATM期權選擇結果:
+2026-06-12 21:30:53,335 - data_layer.data_fetcher - INFO -   當前股價: $964.54
+2026-06-12 21:30:53,335 - data_layer.data_fetcher - INFO -   選擇行使價: $960.00
+2026-06-12 21:30:53,335 - data_layer.data_fetcher - INFO -   價差: $4.54 (0.47%)
+2026-06-12 21:30:53,335 - data_layer.data_fetcher - INFO -   ATM Call IV: 104.15%
+2026-06-12 21:30:53,335 - data_layer.data_fetcher - INFO -   ATM Put IV: 104.15%
+2026-06-12 21:30:53,342 - data_layer.data_fetcher - INFO - 開始獲取無風險利率...
+2026-06-12 21:30:56,013 - data_layer.data_fetcher - INFO - * 10年期國債收益率: 4.55%
+2026-06-12 21:30:56,020 - data_layer.data_fetcher - INFO -   * ATM Call IV: 104.15% (ATM direct IV (call $960.00))
+2026-06-12 21:30:56,020 - data_layer.data_fetcher - INFO - 
+[步驟5/6] 獲取基本面數據...
+2026-06-12 21:30:56,020 - data_layer.data_fetcher - INFO - 開始獲取 MU EPS...
+2026-06-12 21:30:56,482 - data_layer.data_fetcher - INFO - * MU EPS: $21.21
+2026-06-12 21:30:56,482 - data_layer.data_fetcher - INFO - 開始獲取 MU 派息信息...
+2026-06-12 21:30:56,859 - data_layer.data_fetcher - INFO - * MU 年派息: $0.4950
+2026-06-12 21:30:56,859 - data_layer.data_fetcher - INFO -   派息次數: 4
+2026-06-12 21:30:56,859 - data_layer.data_fetcher - INFO - 
+[步驟5.1/6] 獲取歷史數據 (用於HV計算和IV Rank)...
+2026-06-12 21:30:56,859 - data_layer.data_fetcher - INFO - 開始獲取 MU 歷史數據... (週期: 1y, 間隔: 1d)
+2026-06-12 21:30:56,859 - data_layer.data_fetcher - INFO -   使用 Finnhub API (最高優先級 - 技術分析主來源)...
+2026-06-12 21:30:56,859 - data_layer.data_fetcher - INFO - 從 Finnhub 獲取 MU K線數據 (resolution=D, days=365)...
+2026-06-12 21:30:57,149 - data_layer.data_fetcher - WARNING -   ! Finnhub K線獲取失敗: FinnhubAPIException(status_code: 403): You don't have access to this resource.
+2026-06-12 21:30:57,149 - data_layer.data_fetcher - WARNING - API 故障: Finnhub | 錯誤: stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource.
+2026-06-12 21:30:57,149 - data_layer.data_fetcher - WARNING - ! Finnhub 返回空數據，降級到 IBKR
+2026-06-12 21:30:57,149 - data_layer.data_fetcher - INFO -   使用 IBKR API (第二優先級)...
+2026-06-12 21:30:57,149 - data_layer.ibkr_client - INFO - 開始獲取 MU 歷史數據 (IBKR)... (週期: 1y, 間隔: 1d)
+2026-06-12 21:31:01,057 - data_layer.ibkr_client - INFO - [OK] Fetched 251 IBKR historical bars for MU (1 day)
+2026-06-12 21:31:01,057 - data_layer.data_fetcher - INFO - * 成功獲取 MU 的 251 條歷史記錄 (IBKR)
+2026-06-12 21:31:01,058 - data_layer.data_fetcher - INFO -   降級路徑 [historical_data]: Finnhub(✗:返回空數據) → IBKR(✓)
+2026-06-12 21:31:01,058 - data_layer.data_fetcher - INFO -   嘗試統計: 2 次嘗試, 1 次失敗
+2026-06-12 21:31:01,058 - data_layer.data_fetcher - INFO -   * 獲取了 251 條歷史記錄
+2026-06-12 21:31:01,058 - data_layer.data_fetcher - WARNING -   ! 數據不足252天，IV Rank/Percentile 可能不準確
+2026-06-12 21:31:01,058 - data_layer.data_fetcher - INFO - 
+[步驟6/7] 獲取宏觀數據...
+2026-06-12 21:31:01,058 - data_layer.data_fetcher - INFO - 開始獲取無風險利率...
+2026-06-12 21:31:05,664 - data_layer.data_fetcher - INFO - * 10年期國債收益率: 4.55%
+2026-06-12 21:31:05,665 - data_layer.data_fetcher - INFO - 開始獲取VIX指數...
+2026-06-12 21:31:05,762 - data_layer.data_fetcher - INFO - * VIX指數 (Yahoo Finance 實時): 19.34
+2026-06-12 21:31:05,762 - data_layer.data_fetcher - INFO - 
+[步驟7/7] 獲取業績和派息日期...
+2026-06-12 21:31:05,762 - data_layer.data_fetcher - INFO - 開始獲取 MU 業績日期...
+2026-06-12 21:31:05,762 - data_layer.data_fetcher - INFO -   使用 Finnhub API...
+2026-06-12 21:31:06,005 - data_layer.data_fetcher - INFO - * 從 Finnhub 獲取 MU 業績日期: 2026-06-24 (amc)
+2026-06-12 21:31:06,006 - data_layer.data_fetcher - INFO - 開始獲取 MU 派息信息...
+2026-06-12 21:31:06,526 - data_layer.data_fetcher - INFO - * MU 除息日: 2026-03-30
+2026-06-12 21:31:06,755 - data_layer.data_fetcher - INFO - 
+======================================================================
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO - Finviz 數據完整性檢查:
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO - ======================================================================
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO - * 可用字段 (11/11):
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO -   * insider_own: 0.44
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO -   * inst_own: 78.14
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO -   * short_float: 3.34
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO -   * avg_volume: 50870000.0
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO -   * peg_ratio: 0.07
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO -   * roe: 39.82
+2026-06-12 21:31:06,756 - data_layer.data_fetcher - INFO -   * profit_margin: 41.49
+2026-06-12 21:31:06,757 - data_layer.data_fetcher - INFO -   * debt_eq: 0.15
+2026-06-12 21:31:06,757 - data_layer.data_fetcher - INFO -   * atr: 75.27
+2026-06-12 21:31:06,757 - data_layer.data_fetcher - INFO -   * rsi: 62.11
+2026-06-12 21:31:06,757 - data_layer.data_fetcher - INFO -   * beta: 2.173
+2026-06-12 21:31:06,757 - data_layer.data_fetcher - INFO - ======================================================================
+2026-06-12 21:31:06,757 - data_layer.data_fetcher - INFO - 
+======================================================================
+2026-06-12 21:31:06,757 - data_layer.data_fetcher - INFO - * 成功獲取 MU 的完整分析數據
+2026-06-12 21:31:06,757 - data_layer.data_fetcher - INFO - ======================================================================
+2026-06-12 21:31:06,757 - main - INFO - 
+→ 第2步: 驗證數據完整性...
+2026-06-12 21:31:06,758 - data_layer.data_validator - INFO - 開始驗證股票數據...
+2026-06-12 21:31:06,758 - data_layer.data_validator - INFO - * 股票數據驗證通過
+2026-06-12 21:31:06,758 - main - INFO - 
+→ 獲取股息數據...
+2026-06-12 21:31:06,758 - main - INFO -   * Fix 11 ✅ 股息收益率: 0.0006 (0.06%) (來自已獲取數據)
+2026-06-12 21:31:06,758 - data_layer.data_fetcher - INFO - 嘗試從 IBKR 獲取 MU 離散股息時間表...
+2026-06-12 21:31:08,793 - data_layer.ibkr_client - INFO - IBKR 離散股息 MU (SMART): [(0.08213552361396304, 0.15), (0.33127994524298426, 0.15), (0.5804243668720055, 0.15), (0.8295687885010267, 0.15)]
+2026-06-12 21:31:08,794 - main - INFO -   * 離散股息時間表: 4 筆預期派息
+2026-06-12 21:31:08,794 - main - INFO - 
+→ 第3步: 運行計算模塊...
+2026-06-12 21:31:08,795 - calculation_layer.module1_support_resistance - INFO - * 支持/阻力位計算器已初始化
+2026-06-12 21:31:08,796 - calculation_layer.module1_support_resistance - INFO - 開始多信心度計算: 股價=$964.54, IV=104.14925384521484%, 天數=24, 時間因子=0.3086
+2026-06-12 21:31:08,797 - calculation_layer.module1_support_resistance - INFO -   多信心度計算完成: 5個信心度
+2026-06-12 21:31:08,798 - calculation_layer.module1_support_resistance - INFO - 開始計算支持/阻力位...
+2026-06-12 21:31:08,799 - calculation_layer.module1_support_resistance - INFO -   股價: $964.54, IV: 104.15%, 天數: 24, Z值: 1.6450
+2026-06-12 21:31:08,800 - calculation_layer.module1_support_resistance - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,801 - calculation_layer.module1_support_resistance - INFO -   輸入參數驗證通過
+2026-06-12 21:31:08,802 - calculation_layer.module1_support_resistance - INFO -   計算結果:
+2026-06-12 21:31:08,802 - calculation_layer.module1_support_resistance - INFO -     時間因子: 0.3086
+2026-06-12 21:31:08,803 - calculation_layer.module1_support_resistance - INFO -     波動幅度: $509.97
+2026-06-12 21:31:08,803 - calculation_layer.module1_support_resistance - INFO -     支持位: $454.57
+2026-06-12 21:31:08,804 - calculation_layer.module1_support_resistance - INFO -     阻力位: $1474.51
+2026-06-12 21:31:08,804 - calculation_layer.module1_support_resistance - INFO -     信心度: 90% (1.645 σ)
+2026-06-12 21:31:08,805 - calculation_layer.module1_support_resistance - INFO -   支持/阻力位計算完成
+2026-06-12 21:31:08,805 - main - INFO - * 模塊1完成: 多信心度計算 + 單一信心度 (90%), 日曆日模式: False
+2026-06-12 21:31:08,806 - calculation_layer.module2_fair_value - INFO - * 公允值計算器已初始化
+2026-06-12 21:31:08,806 - calculation_layer.module2_fair_value - INFO - 開始計算公允值...
+2026-06-12 21:31:08,807 - calculation_layer.module2_fair_value - INFO -   股價: $964.54
+2026-06-12 21:31:08,807 - calculation_layer.module2_fair_value - INFO -   無風險利率: 4.55%
+2026-06-12 21:31:08,808 - calculation_layer.module2_fair_value - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,808 - calculation_layer.module2_fair_value - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,808 - calculation_layer.module2_fair_value - INFO -   到期交易日數: 24 天
+2026-06-12 21:31:08,809 - calculation_layer.module2_fair_value - INFO -   計算結果:
+2026-06-12 21:31:08,809 - calculation_layer.module2_fair_value - INFO -     到期天數: 24
+2026-06-12 21:31:08,810 - calculation_layer.module2_fair_value - INFO -     時間因子: 0.0658
+2026-06-12 21:31:08,810 - calculation_layer.module2_fair_value - INFO -     公允值: $966.94
+2026-06-12 21:31:08,811 - calculation_layer.module2_fair_value - INFO -     差異: $2.40
+2026-06-12 21:31:08,811 - calculation_layer.module2_fair_value - INFO - * 公允值計算完成
+2026-06-12 21:31:08,812 - main - INFO - * 模塊2完成: 公允值計算
+2026-06-12 21:31:08,812 - main - INFO - * 行使價選擇: $960.00 (ITM（價內 $4.54）)
+2026-06-12 21:31:08,813 - main - INFO -   當前股價: $964.54
+2026-06-12 21:31:08,813 - calculation_layer.module4_pe_valuation - INFO - * PE估值計算器已初始化
+2026-06-12 21:31:08,814 - calculation_layer.module4_pe_valuation - INFO - 開始計算PE估值...
+2026-06-12 21:31:08,814 - calculation_layer.module4_pe_valuation - INFO -   EPS: $21.21
+2026-06-12 21:31:08,815 - calculation_layer.module4_pe_valuation - INFO -   PE倍數: 10.05倍
+2026-06-12 21:31:08,815 - calculation_layer.module4_pe_valuation - INFO -   當前股價: $964.54
+2026-06-12 21:31:08,815 - calculation_layer.module4_pe_valuation - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,816 - calculation_layer.module4_pe_valuation - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,816 - calculation_layer.module4_pe_valuation - INFO -   計算結果:
+2026-06-12 21:31:08,817 - calculation_layer.module4_pe_valuation - INFO -     合理股價: $213.16
+2026-06-12 21:31:08,817 - calculation_layer.module4_pe_valuation - INFO -     差異: $-751.38 (-77.90%)
+2026-06-12 21:31:08,817 - calculation_layer.module4_pe_valuation - INFO -     估值評級: 高估 (<-10%)
+2026-06-12 21:31:08,818 - calculation_layer.module4_pe_valuation - INFO - * PE估值計算完成
+2026-06-12 21:31:08,818 - main - INFO - * 模塊4完成: PE估值（使用真實 PE）
+2026-06-12 21:31:08,818 - calculation_layer.module5_rate_pe_relation - INFO - * 利率與PE關係計算器已初始化（美國市場標準）
+2026-06-12 21:31:08,819 - calculation_layer.module5_rate_pe_relation - INFO - 開始計算利率與PE關係...
+2026-06-12 21:31:08,819 - calculation_layer.module5_rate_pe_relation - INFO -   長期債息: 4.55%
+2026-06-12 21:31:08,819 - calculation_layer.module5_rate_pe_relation - INFO -   當前PE: 10.05倍
+2026-06-12 21:31:08,819 - calculation_layer.module5_rate_pe_relation - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,819 - calculation_layer.module5_rate_pe_relation - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,819 - calculation_layer.module5_rate_pe_relation - INFO -   計算結果:
+2026-06-12 21:31:08,820 - calculation_layer.module5_rate_pe_relation - INFO -     利率小數: 0.0455
+2026-06-12 21:31:08,820 - calculation_layer.module5_rate_pe_relation - INFO -     合理PE: 21.98倍
+2026-06-12 21:31:08,820 - calculation_layer.module5_rate_pe_relation - WARNING - ⚠️ 未知行業 'Semiconductors'，使用默認PE範圍 (15, 25)
+2026-06-12 21:31:08,820 - calculation_layer.module5_rate_pe_relation - INFO -     行業分析: 低於Semiconductors行業範圍 (<15倍，當前10.1倍)
+2026-06-12 21:31:08,820 - calculation_layer.module5_rate_pe_relation - INFO -     PE差異: -11.93倍
+2026-06-12 21:31:08,821 - calculation_layer.module5_rate_pe_relation - INFO -     估值: 低於利率基準 (<-2倍); 低於Semiconductors行業範圍 (<15倍，當前10.1倍)
+2026-06-12 21:31:08,821 - calculation_layer.module5_rate_pe_relation - INFO -     利率影響: 利率正常，PE處於合理水平
+2026-06-12 21:31:08,821 - calculation_layer.module5_rate_pe_relation - INFO - * 利率與PE關係計算完成
+2026-06-12 21:31:08,821 - main - INFO - * 模塊5完成: 利率與PE關係（含 PEG 綜合分析）
+2026-06-12 21:31:08,821 - calculation_layer.module6_hedge_quantity - INFO - * 對沖量計算器已初始化
+2026-06-12 21:31:08,822 - calculation_layer.module6_hedge_quantity - INFO - 開始計算對沖量...
+2026-06-12 21:31:08,822 - calculation_layer.module6_hedge_quantity - INFO -   正股數量: 1000股
+2026-06-12 21:31:08,822 - calculation_layer.module6_hedge_quantity - INFO -   股價: $964.54
+2026-06-12 21:31:08,822 - calculation_layer.module6_hedge_quantity - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,823 - calculation_layer.module6_hedge_quantity - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,823 - calculation_layer.module6_hedge_quantity - INFO -   持倉市值: $964540.00
+2026-06-12 21:31:08,823 - calculation_layer.module6_hedge_quantity - INFO -   計算結果:
+2026-06-12 21:31:08,823 - calculation_layer.module6_hedge_quantity - INFO -     對沖合約數: 10張
+2026-06-12 21:31:08,823 - calculation_layer.module6_hedge_quantity - INFO -     覆蓋率: 100.00%
+2026-06-12 21:31:08,823 - calculation_layer.module6_hedge_quantity - INFO - * 對沖量計算完成
+2026-06-12 21:31:08,824 - calculation_layer.module6_hedge_quantity - INFO - 開始計算對沖量（含 Delta）...
+2026-06-12 21:31:08,824 - calculation_layer.module6_hedge_quantity - INFO -   正股數量: 1000股
+2026-06-12 21:31:08,824 - calculation_layer.module6_hedge_quantity - INFO -   股價: $964.54
+2026-06-12 21:31:08,824 - calculation_layer.module6_hedge_quantity - INFO -   期權 Delta: 0.5764
+2026-06-12 21:31:08,824 - calculation_layer.module6_hedge_quantity - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,825 - calculation_layer.module6_hedge_quantity - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,825 - calculation_layer.module6_hedge_quantity - INFO -   計算結果:
+2026-06-12 21:31:08,825 - calculation_layer.module6_hedge_quantity - INFO -     持倉市值: $964540.00
+2026-06-12 21:31:08,825 - calculation_layer.module6_hedge_quantity - INFO -     對沖合約數: 17張
+2026-06-12 21:31:08,826 - calculation_layer.module6_hedge_quantity - INFO -     等效對沖股數: 980股
+2026-06-12 21:31:08,826 - calculation_layer.module6_hedge_quantity - INFO -     覆蓋率: 97.99%
+2026-06-12 21:31:08,826 - calculation_layer.module6_hedge_quantity - INFO - * 對沖量計算完成（含 Delta）
+2026-06-12 21:31:08,826 - main - INFO -   Delta 對沖: 17張 (Delta=0.5764)
+2026-06-12 21:31:08,826 - main - INFO - * 模塊6完成: 對沖量
+2026-06-12 21:31:08,827 - calculation_layer.module7_long_call - INFO - * Long Call計算器已初始化
+2026-06-12 21:31:08,827 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:08,827 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,827 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,827 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:08,828 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:08,828 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,828 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,828 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:08,828 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:08,829 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,829 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,829 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:08,829 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:08,829 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,829 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,830 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:08,830 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:08,830 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,830 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,830 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:08,831 - calculation_layer.module7_long_call - INFO - 開始計算 Long Call 當前持倉損益...
+2026-06-12 21:31:08,831 - calculation_layer.module7_long_call - INFO - * Long Call 當前持倉損益計算完成
+2026-06-12 21:31:08,831 - main - INFO - * 模塊7完成: Long Call 損益（含多合約和持倉期損益）
+2026-06-12 21:31:08,831 - calculation_layer.module9_short_call - INFO - * Short Call計算器已初始化
+2026-06-12 21:31:08,832 - calculation_layer.module9_short_call - INFO - 開始計算Short Call損益...
+2026-06-12 21:31:08,832 - calculation_layer.module9_short_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,832 - calculation_layer.module9_short_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,832 - calculation_layer.module9_short_call - INFO - * Short Call計算完成
+2026-06-12 21:31:08,832 - calculation_layer.module9_short_call - INFO - 開始計算Short Call損益...
+2026-06-12 21:31:08,832 - calculation_layer.module9_short_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,833 - calculation_layer.module9_short_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,833 - calculation_layer.module9_short_call - INFO - * Short Call計算完成
+2026-06-12 21:31:08,833 - calculation_layer.module9_short_call - INFO - 開始計算Short Call損益...
+2026-06-12 21:31:08,833 - calculation_layer.module9_short_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,833 - calculation_layer.module9_short_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,834 - calculation_layer.module9_short_call - INFO - * Short Call計算完成
+2026-06-12 21:31:08,834 - calculation_layer.module9_short_call - INFO - 開始計算Short Call損益...
+2026-06-12 21:31:08,834 - calculation_layer.module9_short_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,834 - calculation_layer.module9_short_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,834 - calculation_layer.module9_short_call - INFO - * Short Call計算完成
+2026-06-12 21:31:08,835 - calculation_layer.module9_short_call - INFO - 開始計算Short Call損益...
+2026-06-12 21:31:08,835 - calculation_layer.module9_short_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,835 - calculation_layer.module9_short_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,835 - calculation_layer.module9_short_call - INFO - * Short Call計算完成
+2026-06-12 21:31:08,835 - calculation_layer.module9_short_call - INFO - 開始計算 Short Call 當前持倉損益...
+2026-06-12 21:31:08,835 - calculation_layer.module9_short_call - INFO - * Short Call 當前持倉損益計算完成
+2026-06-12 21:31:08,836 - main - INFO - * 模塊9完成: Short Call 損益（含多合約和持倉期損益）
+2026-06-12 21:31:08,836 - main - INFO - * 模塊12完成: 年化收益率 204.74%
+2026-06-12 21:31:08,836 - calculation_layer.module13_position_analysis - INFO - * 倉位分析計算器已初始化
+2026-06-12 21:31:08,837 - calculation_layer.module13_position_analysis - INFO - 開始倉位分析...
+2026-06-12 21:31:08,837 - calculation_layer.module13_position_analysis - INFO -   成交量: 409
+2026-06-12 21:31:08,837 - calculation_layer.module13_position_analysis - INFO -   未平倉: 943
+2026-06-12 21:31:08,837 - calculation_layer.module13_position_analysis - INFO -   價格變化: -0.75%
+2026-06-12 21:31:08,837 - calculation_layer.module13_position_analysis - INFO -   Call 成交量: 409
+2026-06-12 21:31:08,837 - calculation_layer.module13_position_analysis - INFO -   Call 未平倉量: 593
+2026-06-12 21:31:08,838 - calculation_layer.module13_position_analysis - INFO -   Put 未平倉量: 350
+2026-06-12 21:31:08,838 - calculation_layer.module13_position_analysis - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,838 - calculation_layer.module13_position_analysis - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:08,838 - calculation_layer.module13_position_analysis - INFO -   Put/Call 比率: 0.5902
+2026-06-12 21:31:08,838 - calculation_layer.module13_position_analysis - INFO -   分析結果:
+2026-06-12 21:31:08,839 - calculation_layer.module13_position_analysis - INFO -     成交量/未平倉比: 0.4337
+2026-06-12 21:31:08,839 - calculation_layer.module13_position_analysis - INFO -     市場情緒: 弱跌 (低成交量，下降)
+2026-06-12 21:31:08,839 - calculation_layer.module13_position_analysis - INFO -     倉位強度: 中 (中等成交/未平倉比)
+2026-06-12 21:31:08,839 - calculation_layer.module13_position_analysis - INFO -     趨勢分析: 趨勢中等 - 需等待突破信號
+2026-06-12 21:31:08,839 - calculation_layer.module13_position_analysis - INFO - * 倉位分析完成
+2026-06-12 21:31:08,840 - main - INFO - ✓ 模塊13完成: 倉位分析（含所有權結構）
+2026-06-12 21:31:08,840 - main - INFO -   使用 Finviz ATR: 75.27
+2026-06-12 21:31:08,840 - calculation_layer.module14_monitoring_posts - INFO - * 12監察崗位計算器已初始化
+2026-06-12 21:31:08,840 - calculation_layer.module14_monitoring_posts - INFO - 開始12監察崗位分析...
+2026-06-12 21:31:08,840 - calculation_layer.module14_monitoring_posts - INFO -   監察10個關鍵指標...
+2026-06-12 21:31:08,841 - calculation_layer.module14_monitoring_posts - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,841 - calculation_layer.module14_monitoring_posts - INFO -   輸入參數驗證通過
+2026-06-12 21:31:08,841 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位3警報: IV過高 (104.15% > 29.34%)
+2026-06-12 21:31:08,841 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位4警報: Delta不在目標範圍 (0.5764)
+2026-06-12 21:31:08,841 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位8警報: ATR波幅過大 (75.27)
+2026-06-12 21:31:08,842 - calculation_layer.module14_monitoring_posts - INFO -   崗位11: 34天後到期 - 金曹老師推薦的最佳交易窗口
+2026-06-12 21:31:08,842 - calculation_layer.module14_monitoring_posts - INFO -   監察結果:
+2026-06-12 21:31:08,842 - calculation_layer.module14_monitoring_posts - INFO -     警報數: 3
+2026-06-12 21:31:08,842 - calculation_layer.module14_monitoring_posts - INFO -     風險級別: 中風險
+2026-06-12 21:31:08,843 - calculation_layer.module14_monitoring_posts - INFO -   12監察崗位分析完成
+2026-06-12 21:31:08,843 - main - INFO - * 模塊14完成: 12監察崗位
+2026-06-12 21:31:08,843 - main - INFO - 
+→ 運行新增模塊 (Module 15-19)...
+2026-06-12 21:31:08,843 - main - INFO -   時間計算: 使用交易日標準 (24/252 = 0.0952年)
+2026-06-12 21:31:08,844 - main - INFO - 共同參數: risk_free_rate=0.0455, time_to_expiration=0.0952年, volatility=1.0415
+2026-06-12 21:31:08,844 - main - INFO -   使用自主計算 (BAW 美式定價模型 - 美股期權)
+2026-06-12 21:31:08,844 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:08,844 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-06-12 21:31:08,844 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:08,845 - calculation_layer.module15_black_scholes - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:08,845 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:08,845 - calculation_layer.module15_black_scholes - INFO -   波動率: 104.15%, 類型: call
+2026-06-12 21:31:08,845 - calculation_layer.module15_black_scholes - INFO -   股息率: 0.06% (啟用股息調整)
+2026-06-12 21:31:08,845 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,846 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:08,846 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:08,847 - calculation_layer.module15_black_scholes - INFO -     d1 = 0.188689, d2 = -0.132722
+2026-06-12 21:31:08,847 - calculation_layer.module15_black_scholes - INFO -     調整後股價 = $964.48
+2026-06-12 21:31:08,847 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $126.9547
+2026-06-12 21:31:08,847 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:08,864 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:08,864 - calculation_layer.module15_black_scholes - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:08,864 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:08,864 - calculation_layer.module15_black_scholes - INFO -   波動率: 104.15%, 類型: put
+2026-06-12 21:31:08,864 - calculation_layer.module15_black_scholes - INFO -   股息率: 0.06% (啟用股息調整)
+2026-06-12 21:31:08,864 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:08,864 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:08,865 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:08,865 - calculation_layer.module15_black_scholes - INFO -     d1 = 0.188689, d2 = -0.132722
+2026-06-12 21:31:08,865 - calculation_layer.module15_black_scholes - INFO -     調整後股價 = $964.48
+2026-06-12 21:31:08,865 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $118.3188
+2026-06-12 21:31:08,865 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:08,881 - main - INFO - * 模塊15完成: Black-Scholes 定價 (Call=$126.96, Put=$118.58) [Self-Calculated (American/BAW)]
+2026-06-12 21:31:08,881 - data_layer.data_fetcher - INFO - 開始獲取 MU 960.0 C Greeks...
+2026-06-12 21:31:08,881 - data_layer.data_fetcher - INFO -   使用 IBKR...
+2026-06-12 21:31:08,881 - data_layer.ibkr_client - INFO - 開始獲取 MU 960.0 C Greeks (IBKR 優化版)...
+2026-06-12 21:31:08,881 - data_layer.ibkr_client - INFO -   使用 Generic Tick Tags: 100,101,104,105,106,165,232,233,236,293,294,295,318,375,411,456,595
+2026-06-12 21:31:08,900 - data_layer.ibkr_client - INFO -   期權合約已驗證: MU    260717C00960000, conId=876595360
+2026-06-12 21:31:10,405 - data_layer.ibkr_client - INFO -   Greeks 收斂完成，耗時 1.5 秒
+2026-06-12 21:31:10,406 - data_layer.ibkr_client - INFO - * 獲取期權 Greeks 完成: data_quality=complete, converged=True
+2026-06-12 21:31:10,407 - data_layer.data_fetcher - INFO - * 成功獲取 Greeks (IBKR)
+2026-06-12 21:31:10,407 - data_layer.data_fetcher - INFO - 開始獲取 MU 960.0 P Greeks...
+2026-06-12 21:31:10,408 - data_layer.data_fetcher - INFO -   使用 IBKR...
+2026-06-12 21:31:10,408 - data_layer.ibkr_client - INFO - 開始獲取 MU 960.0 P Greeks (IBKR 優化版)...
+2026-06-12 21:31:10,409 - data_layer.ibkr_client - INFO -   使用 Generic Tick Tags: 100,101,104,105,106,165,232,233,236,293,294,295,318,375,411,456,595
+2026-06-12 21:31:10,433 - data_layer.ibkr_client - INFO -   期權合約已驗證: MU    260717P00960000, conId=876595779
+2026-06-12 21:31:11,940 - data_layer.ibkr_client - INFO -   Greeks 收斂完成，耗時 1.5 秒
+2026-06-12 21:31:11,940 - data_layer.ibkr_client - INFO - * 獲取期權 Greeks 完成: data_quality=complete, converged=True
+2026-06-12 21:31:11,940 - data_layer.data_fetcher - INFO - * 成功獲取 Greeks (IBKR)
+2026-06-12 21:31:11,940 - main - INFO -   使用 API 提供的 Greeks
+2026-06-12 21:31:11,941 - main - INFO - * 模塊16完成: Greeks 計算 (Call Delta=0.5764) [API]
+2026-06-12 21:31:11,941 - main - INFO -   Call IV: 1.04% (IBKR 直接提供)
+2026-06-12 21:31:11,941 - main - INFO -   Put IV: 1.04% (IBKR 直接提供)
+2026-06-12 21:31:11,941 - main - INFO - * 模塊17完成: 隱含波動率計算 (Call IV=1.04%, 來源: IBKR ATM IV (直接提供))
+2026-06-12 21:31:11,941 - main - INFO -   ★ volatility_estimate 已更新為 ATM IV: 1.04%
+2026-06-12 21:31:11,941 - main - INFO -     原始 Market IV: 104.15%
+2026-06-12 21:31:11,942 - main - INFO -     差異: 99.0%
+2026-06-12 21:31:11,942 - main - WARNING -   ⚠️ IV 差異警告: ATM IV (1.04%) 與 Market IV (104.15%) 差異 99.0%，超過 20% 閾值
+2026-06-12 21:31:11,942 - main - WARNING -     可能原因: 數據源問題、市場異常波動或波動率微笑/偏斜
+2026-06-12 21:31:11,942 - main - INFO - 
+→ ATM IV 集成: 使用 ATM IV (1.04%) 更新 Module 15 計算...
+2026-06-12 21:31:11,942 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:11,942 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-06-12 21:31:11,942 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:11,942 - calculation_layer.module15_black_scholes - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:11,943 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:11,943 - calculation_layer.module15_black_scholes - INFO -   波動率: 1.04%, 類型: call
+2026-06-12 21:31:11,943 - calculation_layer.module15_black_scholes - INFO -   股息率: 0.06% (啟用股息調整)
+2026-06-12 21:31:11,943 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:11,943 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:11,943 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:11,943 - calculation_layer.module15_black_scholes - INFO -     d1 = 2.799954, d2 = 2.796739
+2026-06-12 21:31:11,944 - calculation_layer.module15_black_scholes - INFO -     調整後股價 = $964.48
+2026-06-12 21:31:11,944 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $8.6382
+2026-06-12 21:31:11,944 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:11,960 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:11,960 - calculation_layer.module15_black_scholes - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:11,960 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:11,960 - calculation_layer.module15_black_scholes - INFO -   波動率: 1.04%, 類型: put
+2026-06-12 21:31:11,960 - calculation_layer.module15_black_scholes - INFO -   股息率: 0.06% (啟用股息調整)
+2026-06-12 21:31:11,960 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:11,960 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:11,961 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:11,961 - calculation_layer.module15_black_scholes - INFO -     d1 = 2.799954, d2 = 2.796739
+2026-06-12 21:31:11,961 - calculation_layer.module15_black_scholes - INFO -     調整後股價 = $964.48
+2026-06-12 21:31:11,961 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $0.0024
+2026-06-12 21:31:11,961 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:11,977 - main - INFO -   * ATM IV 更新完成:
+2026-06-12 21:31:11,977 - main - INFO -     Call 理論價: $8.64 (IV來源: Module 17 (ATM Call IV))
+2026-06-12 21:31:11,977 - main - INFO -     Put 理論價: $0.00 (IV來源: Module 17 (ATM Call IV))
+2026-06-12 21:31:11,978 - main - INFO - 
+→ Module 16 ATM IV 更新: 使用 ATM IV (1.04%) 重新計算 Greeks...
+2026-06-12 21:31:11,978 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:11,978 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:11,978 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-06-12 21:31:11,978 - calculation_layer.module16_greeks - INFO - * Greeks 計算器已初始化
+2026-06-12 21:31:11,978 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-06-12 21:31:11,978 - calculation_layer.module16_greeks - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:11,978 - calculation_layer.module16_greeks - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:11,978 - calculation_layer.module16_greeks - INFO -   波動率: 1.04%, 類型: call
+2026-06-12 21:31:11,978 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:11,978 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:11,979 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-06-12 21:31:11,979 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:11,979 - calculation_layer.module15_black_scholes - INFO -   股價: $964.39, 行使價: $960.00
+2026-06-12 21:31:11,979 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:11,979 - calculation_layer.module15_black_scholes - INFO -   波動率: 1.04%, 類型: call
+2026-06-12 21:31:11,979 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:11,979 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:11,979 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:11,980 - calculation_layer.module15_black_scholes - INFO -     d1 = 2.769524, d2 = 2.766310
+2026-06-12 21:31:11,980 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $8.5442
+2026-06-12 21:31:11,980 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:11,996 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:11,996 - calculation_layer.module15_black_scholes - INFO -   股價: $964.39, 行使價: $960.00
+2026-06-12 21:31:11,997 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:11,997 - calculation_layer.module15_black_scholes - INFO -   波動率: 2.04%, 類型: call
+2026-06-12 21:31:11,997 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:11,997 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:11,997 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:11,997 - calculation_layer.module15_black_scholes - INFO -     d1 = 1.415237, d2 = 1.408937
+2026-06-12 21:31:11,997 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $8.7575
+2026-06-12 21:31:11,997 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:12,014 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:12,014 - calculation_layer.module15_black_scholes - INFO -   股價: $964.39, 行使價: $960.00
+2026-06-12 21:31:12,014 - calculation_layer.module15_black_scholes - INFO -   利率: 5.55%, 時間: 0.0952年
+2026-06-12 21:31:12,014 - calculation_layer.module15_black_scholes - INFO -   波動率: 1.04%, 類型: call
+2026-06-12 21:31:12,014 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,014 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:12,014 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:12,014 - calculation_layer.module15_black_scholes - INFO -     d1 = 3.065876, d2 = 3.062662
+2026-06-12 21:31:12,015 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $9.4525
+2026-06-12 21:31:12,015 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -     Delta = 0.997201
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -     Gamma = 0.002784
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -     Theta = -0.172653 ($/天)
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -     Vega = 0.213347
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -     Rho = 0.908345
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:12,031 - calculation_layer.module16_greeks - INFO -   波動率: 1.04%, 類型: put
+2026-06-12 21:31:12,032 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,032 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:12,032 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-06-12 21:31:12,032 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:12,032 - calculation_layer.module15_black_scholes - INFO -   股價: $964.39, 行使價: $960.00
+2026-06-12 21:31:12,032 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:12,032 - calculation_layer.module15_black_scholes - INFO -   波動率: 1.04%, 類型: put
+2026-06-12 21:31:12,032 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,032 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:12,033 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:12,033 - calculation_layer.module15_black_scholes - INFO -     d1 = 2.769524, d2 = 2.766310
+2026-06-12 21:31:12,033 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $0.0026
+2026-06-12 21:31:12,033 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:12,049 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:12,049 - calculation_layer.module15_black_scholes - INFO -   股價: $964.39, 行使價: $960.00
+2026-06-12 21:31:12,049 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:12,049 - calculation_layer.module15_black_scholes - INFO -   波動率: 2.04%, 類型: put
+2026-06-12 21:31:12,049 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,049 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:12,050 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:12,050 - calculation_layer.module15_black_scholes - INFO -     d1 = 1.415237, d2 = 1.408937
+2026-06-12 21:31:12,050 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $0.2160
+2026-06-12 21:31:12,050 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:12,066 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:12,066 - calculation_layer.module15_black_scholes - INFO -   股價: $964.39, 行使價: $960.00
+2026-06-12 21:31:12,066 - calculation_layer.module15_black_scholes - INFO -   利率: 5.55%, 時間: 0.0952年
+2026-06-12 21:31:12,066 - calculation_layer.module15_black_scholes - INFO -   波動率: 1.04%, 類型: put
+2026-06-12 21:31:12,066 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,066 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:12,067 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:12,067 - calculation_layer.module15_black_scholes - INFO -     d1 = 3.065876, d2 = 3.062662
+2026-06-12 21:31:12,067 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $0.0009
+2026-06-12 21:31:12,067 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:12,083 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-06-12 21:31:12,083 - calculation_layer.module16_greeks - INFO -     Delta = -0.004611
+2026-06-12 21:31:12,083 - calculation_layer.module16_greeks - INFO -     Gamma = 0.005016
+2026-06-12 21:31:12,083 - calculation_layer.module16_greeks - INFO -     Theta = -0.000197 ($/天)
+2026-06-12 21:31:12,083 - calculation_layer.module16_greeks - INFO -     Vega = 0.263432
+2026-06-12 21:31:12,083 - calculation_layer.module16_greeks - INFO -     Rho = -0.002274
+2026-06-12 21:31:12,084 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-06-12 21:31:12,084 - main - INFO -   * Module 16 ATM IV 更新完成:
+2026-06-12 21:31:12,084 - main - INFO -     Call Delta: 0.9972, Gamma: 0.002784
+2026-06-12 21:31:12,084 - main - INFO -     Put Delta: -0.0046, Gamma: 0.005016
+2026-06-12 21:31:12,084 - main - INFO -     IV 來源: ATM IV (Module 17), IV 使用: 1.04%
+2026-06-12 21:31:12,084 - main - INFO - 
+→ Module 1 ATM IV 更新: ATM IV (1.04%) vs 市場 IV (104.15%), 差異 99.0%
+2026-06-12 21:31:12,084 - calculation_layer.module1_support_resistance - INFO - 開始多信心度計算: 股價=$964.54, IV=1.0414925813674927%, 天數=24, 時間因子=0.3086
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO -   多信心度計算完成: 5個信心度
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO - 開始計算支持/阻力位...
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO -   股價: $964.54, IV: 1.04%, 天數: 24, Z值: 1.6450
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO -   輸入參數驗證通過
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO -     日曆日轉交易日: 24 → 16.6
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO -   計算結果:
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO -     時間因子: 0.2564
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO -     波動幅度: $4.24
+2026-06-12 21:31:12,085 - calculation_layer.module1_support_resistance - INFO -     支持位: $960.30
+2026-06-12 21:31:12,086 - calculation_layer.module1_support_resistance - INFO -     阻力位: $968.78
+2026-06-12 21:31:12,086 - calculation_layer.module1_support_resistance - INFO -     信心度: 90% (1.645 σ)
+2026-06-12 21:31:12,086 - calculation_layer.module1_support_resistance - INFO -   支持/阻力位計算完成
+2026-06-12 21:31:12,086 - main - INFO -   * Module 1 已更新: 使用 ATM IV (1.04%) 替代市場 IV (104.15%)
+2026-06-12 21:31:12,086 - main - INFO -     90% 信心度區間: $960.30 - $968.78
+2026-06-12 21:31:12,086 - calculation_layer.module14_monitoring_posts - INFO - * 12監察崗位計算器已初始化
+2026-06-12 21:31:12,086 - calculation_layer.module14_monitoring_posts - INFO - 開始12監察崗位分析...
+2026-06-12 21:31:12,086 - calculation_layer.module14_monitoring_posts - INFO -   監察10個關鍵指標...
+2026-06-12 21:31:12,087 - calculation_layer.module14_monitoring_posts - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,087 - calculation_layer.module14_monitoring_posts - INFO -   輸入參數驗證通過
+2026-06-12 21:31:12,087 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位4警報: Delta不在目標範圍 (0.9972)
+2026-06-12 21:31:12,087 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位8警報: ATR波幅過大 (75.27)
+2026-06-12 21:31:12,087 - calculation_layer.module14_monitoring_posts - INFO -   崗位11: 34天後到期 - 金曹老師推薦的最佳交易窗口
+2026-06-12 21:31:12,087 - calculation_layer.module14_monitoring_posts - INFO -   監察結果:
+2026-06-12 21:31:12,087 - calculation_layer.module14_monitoring_posts - INFO -     警報數: 2
+2026-06-12 21:31:12,087 - calculation_layer.module14_monitoring_posts - INFO -     風險級別: 中風險
+2026-06-12 21:31:12,087 - calculation_layer.module14_monitoring_posts - INFO -   12監察崗位分析完成
+2026-06-12 21:31:12,088 - main - INFO -   Module 14 refreshed with Module 16/17 Delta/IV
+2026-06-12 21:31:12,088 - calculation_layer.module18_historical_volatility - INFO - Hist...ator initialized with 252 trading days
+2026-06-12 21:31:12,105 - main - INFO -   Fix 11 ✅ 取代自算數據，使用 IBKR Tick 104 即時 30 天 HV: 1.02%
+2026-06-12 21:31:12,105 - main - INFO -   計算 IV Rank 和 IV Percentile (52週基準)...
+2026-06-12 21:31:12,105 - data_layer.data_fetcher - INFO - ???? MU ??? IV ???252 ??...
+2026-06-12 21:31:12,533 - data_layer.data_fetcher - INFO - * ??????? ATM IV ??: 5 ?
+2026-06-12 21:31:12,535 - main - INFO -   ! 無法獲取歷史IV數據，跳過IV Rank/Percentile計算
+2026-06-12 21:31:12,536 - main - INFO - * 模塊18完成: 歷史波動率計算 (HV30=1.02%, IV/HV=1.03)
+2026-06-12 21:31:12,536 - calculation_layer.module14_monitoring_posts - INFO -   崗位13: IV Rank 數據不足
+2026-06-12 21:31:12,536 - main - INFO -   崗位13整合完成: IV Rank None% - ! 數據不足
+2026-06-12 21:31:12,536 - main - INFO - * 模塊42完成: volatility forecast 67.49%
+2026-06-12 21:31:12,536 - main - INFO - 
+→ 運行 Module 21: 動量過濾器...
+2026-06-12 21:31:12,537 - main - INFO -   計算動量得分...
+2026-06-12 21:31:12,537 - calculation_layer.module21_momentum_filter - INFO - * 動量過濾器已初始化
+2026-06-12 21:31:12,537 - calculation_layer.module21_momentum_filter - INFO - 開始計算 MU 的動量得分...
+2026-06-12 21:31:12,537 - calculation_layer.module21_momentum_filter - INFO -   動量得分: 0.6827
+2026-06-12 21:31:12,537 - calculation_layer.module21_momentum_filter - INFO -   建議: 中等動量 - 謹慎做空
+2026-06-12 21:31:12,537 - calculation_layer.module21_momentum_filter - INFO - * 動量計算完成
+2026-06-12 21:31:12,538 - main - INFO - * 模塊21完成: 動量過濾器
+2026-06-12 21:31:12,538 - main - INFO -   動量得分: 0.6827
+2026-06-12 21:31:12,538 - main - INFO -   建議: 中等動量 - 謹慎做空
+2026-06-12 21:31:12,538 - main - INFO - 
+→ 運行 Module 3: 套戥水位計算（使用 ATM IV + 動量整合）...
+2026-06-12 21:31:12,538 - main - INFO -   檢查前置條件:
+2026-06-12 21:31:12,538 - main - INFO -     市場期權價格: $129.85
+2026-06-12 21:31:12,538 - main - INFO -     Module 15 結果: * 可用
+2026-06-12 21:31:12,539 - main - INFO -     ATM IV (Module 17): 1.04%
+2026-06-12 21:31:12,539 - main - INFO -     動量得分: 0.6827
+2026-06-12 21:31:12,539 - main - INFO -     期權理論價: $8.64 (IV來源: Module 17 (ATM Call IV))
+2026-06-12 21:31:12,539 - main - INFO -   * 所有前置條件滿足，執行套戥水位計算（ATM IV + 動量整合）...
+2026-06-12 21:31:12,539 - calculation_layer.module3_arbitrage_spread - INFO - * 套戥水位計算器已初始化
+2026-06-12 21:31:12,539 - calculation_layer.module3_arbitrage_spread - INFO - 開始計算套戥水位（使用 ATM IV）...
+2026-06-12 21:31:12,539 - calculation_layer.module3_arbitrage_spread - INFO -   市場期權價格: $129.85
+2026-06-12 21:31:12,539 - calculation_layer.module3_arbitrage_spread - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:12,539 - calculation_layer.module3_arbitrage_spread - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:12,540 - calculation_layer.module3_arbitrage_spread - INFO -   Market IV: 1.04%
+2026-06-12 21:31:12,540 - calculation_layer.module3_arbitrage_spread - INFO -   ATM IV: 1.04%
+2026-06-12 21:31:12,540 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:12,540 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算（支持 ATM IV 和股息調整）...
+2026-06-12 21:31:12,540 - calculation_layer.module15_black_scholes - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:12,540 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:12,540 - calculation_layer.module15_black_scholes - INFO -   Market IV: 1.04%
+2026-06-12 21:31:12,540 - calculation_layer.module15_black_scholes - INFO -   ATM IV: 1.04%
+2026-06-12 21:31:12,540 - calculation_layer.module15_black_scholes - INFO -   → 使用 ATM IV: 1.04%
+2026-06-12 21:31:12,540 - calculation_layer.module15_black_scholes - INFO - 開始 Black-Scholes 定價計算...
+2026-06-12 21:31:12,540 - calculation_layer.module15_black_scholes - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:12,541 - calculation_layer.module15_black_scholes - INFO -   利率: 4.55%, 時間: 0.0952年
+2026-06-12 21:31:12,541 - calculation_layer.module15_black_scholes - INFO -   波動率: 1.04%, 類型: call
+2026-06-12 21:31:12,541 - calculation_layer.module15_black_scholes - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,541 - calculation_layer.module15_black_scholes - INFO - ✓ 輸入參數驗證通過
+2026-06-12 21:31:12,541 - calculation_layer.module15_black_scholes - INFO -   計算結果:
+2026-06-12 21:31:12,541 - calculation_layer.module15_black_scholes - INFO -     d1 = 2.817732, d2 = 2.814518
+2026-06-12 21:31:12,541 - calculation_layer.module15_black_scholes - INFO -     期權價格 = $8.6932
+2026-06-12 21:31:12,541 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成
+2026-06-12 21:31:12,541 - calculation_layer.module15_black_scholes - INFO -   IV 來源: ATM IV (Module 17)
+2026-06-12 21:31:12,542 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 定價計算完成（ATM IV 和股息調整支持）
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO -   理論價格（公允值）: $8.6932
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO -   使用的 IV: 1.04%
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO -   IV 來源: ATM IV (Module 17)
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO -   計算結果:
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO -     套戥水位: $121.16
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO -     套戥百分比: 1393.6921%
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO -     建議: 高估 (Bid > 理論價) - 可直接沽出獲利 (潛在利潤 1343.7%)
+2026-06-12 21:31:12,542 - calculation_layer.module3_arbitrage_spread - INFO - * 套戥水位計算完成（使用 ATM IV）
+2026-06-12 21:31:12,543 - main - INFO - * 模塊3完成: 套戥水位（ATM IV + 動量整合）
+2026-06-12 21:31:12,543 - main - INFO -   市場價: $129.85
+2026-06-12 21:31:12,543 - main - INFO -   理論價: $8.69 (IV來源: ATM IV (Module 17))
+2026-06-12 21:31:12,543 - main - INFO -   價差: $121.16 (1393.69%)
+2026-06-12 21:31:12,543 - main - INFO -   動量得分: 0.6827
+2026-06-12 21:31:12,543 - main - INFO -   建議: ⚠️ 謹慎Short - 高估1393.7%，但動量中等（0.68）
+2026-06-12 21:31:12,543 - main - INFO - 
+→ 運行 Module 20: 基本面健康檢查...
+2026-06-12 21:31:12,544 - main - INFO -   檢查基本面數據可用性:
+2026-06-12 21:31:12,544 - main - INFO -     * peg_ratio: 0.07
+2026-06-12 21:31:12,544 - main - INFO -     * roe: 39.82
+2026-06-12 21:31:12,544 - main - INFO -     * profit_margin: 41.49
+2026-06-12 21:31:12,544 - main - INFO -     * debt_eq: 0.15
+2026-06-12 21:31:12,544 - main - INFO -     * inst_own: 78.14
+2026-06-12 21:31:12,544 - main - INFO -   * 數據充足 (5/5 個指標)，執行基本面健康檢查...
+2026-06-12 21:31:12,545 - calculation_layer.module20_fundamental_health - INFO - ✓ 基本面健康檢查計算器已初始化
+2026-06-12 21:31:12,545 - calculation_layer.module20_fundamental_health - INFO - 開始基本面健康檢查: MU
+2026-06-12 21:31:12,545 - calculation_layer.module20_fundamental_health - INFO -   健康分數: 100/100 (A - 優秀)
+2026-06-12 21:31:12,545 - calculation_layer.module20_fundamental_health - INFO -   優勢: 5 項
+2026-06-12 21:31:12,545 - calculation_layer.module20_fundamental_health - INFO -   警告: 0 項
+2026-06-12 21:31:12,545 - calculation_layer.module20_fundamental_health - INFO - ✓ 基本面健康檢查完成: MU
+2026-06-12 21:31:12,545 - main - INFO - * 模塊20完成: 基本面健康檢查 (使用 5/5 個指標)
+2026-06-12 21:31:12,545 - main - INFO -   健康分數: 100/100, 等級: A - 優秀
+2026-06-12 21:31:12,545 - main - INFO - 
+→ 運行 Module 23: 動態IV閾值計算...
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO - * 動態IV閾值計算器已初始化
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO - 開始動態IV閾值計算...
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO -   當前IV: 1.04%
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO -   無歷史數據，使用靜態閾值
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO - * 靜態IV閾值計算完成 (基於VIX 19.34%, 當前IV 1.04%)
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO -   基準IV: 19.34%
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO -   高閾值: 24.18% (基準 × 1.25)
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO -   低閾值: 14.51% (基準 × 0.75)
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO -   狀態: LOW (低於VIX基準)
+2026-06-12 21:31:12,546 - calculation_layer.module23_dynamic_iv_threshold - INFO -   數據質量: insufficient, 可靠性: unreliable
+2026-06-12 21:31:12,547 - calculation_layer.module23_dynamic_iv_threshold - WARNING -   ⚠️ 歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用
+2026-06-12 21:31:12,547 - main - INFO - * 模塊23完成: 動態IV閾值計算
+2026-06-12 21:31:12,547 - main - INFO -   當前IV: 1.04% (來源: Module 17 (ATM Call IV))
+2026-06-12 21:31:12,547 - main - INFO -   高閾值: 24.18%
+2026-06-12 21:31:12,547 - main - INFO -   低閾值: 14.51%
+2026-06-12 21:31:12,547 - main - INFO -   狀態: LOW (低於VIX基準)
+2026-06-12 21:31:12,547 - main - INFO -   IV環境: low
+2026-06-12 21:31:12,548 - main - INFO -   數據質量: insufficient
+2026-06-12 21:31:12,548 - main - INFO -   歷史數據: 0 天
+2026-06-12 21:31:12,548 - main - INFO -   可靠性: unreliable
+2026-06-12 21:31:12,548 - main - INFO -   Market IV: 1.04% (ATM IV 差異: 0.00%)
+2026-06-12 21:31:12,548 - main - WARNING -   ⚠️ 歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用
+2026-06-12 21:31:12,548 - main - INFO - 
+→ 運行 Module 22: 最佳行使價分析...
+2026-06-12 21:31:12,555 - main - INFO -   轉換 calls DataFrame: 48 個行使價
+2026-06-12 21:31:12,557 - main - INFO -   轉換 puts DataFrame: 48 個行使價
+2026-06-12 21:31:12,557 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價計算器已初始化
+2026-06-12 21:31:12,557 - main - INFO -   使用 Module 1 支持阻力位: 支持 $960.30, 阻力 $968.78
+2026-06-12 21:31:12,557 - calculation_layer.module22_optimal_strike - INFO - Starting optimal strike analysis...
+2026-06-12 21:31:12,558 - calculation_layer.module22_optimal_strike - INFO -   Current price: $964.54
+2026-06-12 21:31:12,558 - calculation_layer.module22_optimal_strike - INFO -   Strategy type: long_call
+2026-06-12 21:31:12,558 - calculation_layer.module22_optimal_strike - INFO -   Days to expiration: 24
+2026-06-12 21:31:12,558 - calculation_layer.module22_optimal_strike - INFO -   IV Rank: N/A, using neutral IV score fallback
+2026-06-12 21:31:12,558 - calculation_layer.module22_optimal_strike - INFO -   Using resistance as target price: $968.78
+2026-06-12 21:31:12,563 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 48 data points (mode=smile_fallback, dtes=1).
+2026-06-12 21:31:12,563 - calculation_layer.module30_unusual_activity - INFO - * Unusual activity analyzer initialized
+2026-06-12 21:31:12,565 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:31:12,571 - calculation_layer.module30_unusual_activity - INFO -   detected 3 unusual signals (calls=3, puts=0)
+2026-06-12 21:31:12,571 - calculation_layer.module22_optimal_strike - INFO -   行使價選取: ATM 上下各最多 20 個
+2026-06-12 21:31:12,571 - calculation_layer.module22_optimal_strike - INFO -   實際選取範圍: $760.00 - $1160.00
+2026-06-12 21:31:12,571 - calculation_layer.module22_optimal_strike - INFO -   選取數量: 41 個
+2026-06-12 21:31:12,571 - calculation_layer.module22_optimal_strike - INFO -   開始批處理分析: 總共 41 個行使價，每批 20 個
+2026-06-12 21:31:12,571 - calculation_layer.module22_optimal_strike - INFO -   處理批次 1/3: 行使價 1-20
+2026-06-12 21:31:12,612 - calculation_layer.module22_optimal_strike - INFO -   處理批次 2/3: 行使價 21-40
+2026-06-12 21:31:12,651 - calculation_layer.module22_optimal_strike - INFO -   處理批次 3/3: 行使價 41-41
+2026-06-12 21:31:12,697 - calculation_layer.module22_optimal_strike - INFO - 開始驗證 ATM 期權的 Put-Call Parity...
+2026-06-12 21:31:12,697 - calculation_layer.module22_optimal_strike - INFO -   ATM 行使價: $960.00 (股價: $964.54)
+2026-06-12 21:31:12,698 - calculation_layer.module22_optimal_strike - INFO -   ATM Call 價格: $129.8500
+2026-06-12 21:31:12,698 - calculation_layer.module22_optimal_strike - INFO -   ATM Put 價格: $nan
+2026-06-12 21:31:12,698 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:12,698 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證器已初始化
+2026-06-12 21:31:12,698 - calculation_layer.module19_put_call_parity - INFO -   交易成本閾值: 0.50%
+2026-06-12 21:31:12,698 - calculation_layer.module19_put_call_parity - INFO - 開始驗證 Put-Call Parity...
+2026-06-12 21:31:12,698 - calculation_layer.module19_put_call_parity - INFO -   Call 價格: $129.8500
+2026-06-12 21:31:12,698 - calculation_layer.module19_put_call_parity - INFO -   Put 價格: $nan
+2026-06-12 21:31:12,698 - calculation_layer.module19_put_call_parity - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:12,698 - calculation_layer.module19_put_call_parity - INFO -   利率: 4.50%, 時間: 0.0658年
+2026-06-12 21:31:12,698 - calculation_layer.module19_put_call_parity - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,699 - calculation_layer.module19_put_call_parity - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:12,699 - calculation_layer.module19_put_call_parity - INFO -   計算結果:
+2026-06-12 21:31:12,699 - calculation_layer.module19_put_call_parity - INFO -     理論差異 (S×e^(-q×T) - K×e^(-r×T)): $7.3763
+2026-06-12 21:31:12,699 - calculation_layer.module19_put_call_parity - INFO -     實際差異 (C - P): $nan
+2026-06-12 21:31:12,699 - calculation_layer.module19_put_call_parity - INFO -     偏離: $nan (nan%)
+2026-06-12 21:31:12,699 - calculation_layer.module19_put_call_parity - INFO -   * Put-Call Parity 成立，無套利機會
+2026-06-12 21:31:12,699 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證完成
+2026-06-12 21:31:12,699 - calculation_layer.module22_optimal_strike - WARNING - ! Put-Call Parity 偏離超過 2%: nan%
+2026-06-12 21:31:12,699 - calculation_layer.module22_optimal_strike - INFO - 開始波動率微笑分析...
+2026-06-12 21:31:12,699 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析器已初始化
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO - 開始波動率微笑分析...
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO -   當前股價: $964.54
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO -   到期時間: 17 天
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO -   ATM 行使價: $960.00
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Skew...
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO -     Skew: 2.23% (neutral)
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO -     25 Delta Skew: 2.76%
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Smile...
+2026-06-12 21:31:12,700 - calculation_layer.module25_volatility_smile - INFO -     Smile 曲線: 0.49%
+2026-06-12 21:31:12,701 - calculation_layer.module25_volatility_smile - INFO -     形狀: neutral
+2026-06-12 21:31:12,701 - calculation_layer.module25_volatility_smile - INFO -     陡峭度: 0.066
+2026-06-12 21:31:12,701 - calculation_layer.module25_volatility_smile - INFO -   分層 IV 數據...
+2026-06-12 21:31:12,701 - calculation_layer.module25_volatility_smile - INFO -   計算 IV 統計...
+2026-06-12 21:31:12,701 - calculation_layer.module25_volatility_smile - INFO -     Call IV: 105.28% ± 2.17%
+2026-06-12 21:31:12,701 - calculation_layer.module25_volatility_smile - INFO -     Put IV: 105.28% ± 2.17%
+2026-06-12 21:31:12,701 - calculation_layer.module25_volatility_smile - INFO -   評估 IV 環境...
+2026-06-12 21:31:12,701 - calculation_layer.module25_volatility_smile - INFO -     環境: put_skew
+2026-06-12 21:31:12,701 - calculation_layer.module25_volatility_smile - INFO -   檢測定價異常...
+2026-06-12 21:31:12,702 - calculation_layer.module25_volatility_smile - WARNING -     發現 18 個定價異常
+2026-06-12 21:31:12,702 - calculation_layer.module25_volatility_smile - INFO -   生成交易建議...
+2026-06-12 21:31:12,702 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析完成
+2026-06-12 21:31:12,702 - calculation_layer.module22_optimal_strike - INFO - * 波動率微笑分析完成
+2026-06-12 21:31:12,702 - calculation_layer.module22_optimal_strike - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:12,702 - calculation_layer.module22_optimal_strike - INFO -   Skew: 2.23%
+2026-06-12 21:31:12,702 - calculation_layer.module22_optimal_strike - INFO -   形狀: neutral
+2026-06-12 21:31:12,702 - calculation_layer.module31_advanced_metrics - INFO - Advanced Metrics analyzer initialized
+2026-06-12 21:31:12,718 - calculation_layer.module31_advanced_metrics - INFO - Advanced metrics calculated: PCR(Vol)=0.04, Max Pain=$890.00, Total GEX=$0.8M
+2026-06-12 21:31:12,719 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價分析完成
+2026-06-12 21:31:12,719 - calculation_layer.module22_optimal_strike - INFO -   分析了 41 個行使價
+2026-06-12 21:31:12,719 - calculation_layer.module22_optimal_strike - INFO -   最佳行使價: $950.00
+2026-06-12 21:31:12,719 - calculation_layer.module22_optimal_strike - INFO -   緩存統計: 命中 0, 未命中 0, 命中率 0.0%
+2026-06-12 21:31:12,758 - main - INFO -   long_call: 最佳行使價 $950.00, 評分 86.1, 期望收益 0%, 建議持倉 0 天
+2026-06-12 21:31:12,759 - calculation_layer.module22_optimal_strike - INFO - Starting optimal strike analysis...
+2026-06-12 21:31:12,759 - calculation_layer.module22_optimal_strike - INFO -   Current price: $964.54
+2026-06-12 21:31:12,759 - calculation_layer.module22_optimal_strike - INFO -   Strategy type: long_put
+2026-06-12 21:31:12,759 - calculation_layer.module22_optimal_strike - INFO -   Days to expiration: 24
+2026-06-12 21:31:12,759 - calculation_layer.module22_optimal_strike - INFO -   IV Rank: N/A, using neutral IV score fallback
+2026-06-12 21:31:12,759 - calculation_layer.module22_optimal_strike - INFO -   Using support as target price: $960.30
+2026-06-12 21:31:12,763 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 48 data points (mode=smile_fallback, dtes=1).
+2026-06-12 21:31:12,766 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:31:12,771 - calculation_layer.module30_unusual_activity - INFO -   detected 3 unusual signals (calls=3, puts=0)
+2026-06-12 21:31:12,771 - calculation_layer.module22_optimal_strike - INFO -   行使價選取: ATM 上下各最多 20 個
+2026-06-12 21:31:12,771 - calculation_layer.module22_optimal_strike - INFO -   實際選取範圍: $760.00 - $1160.00
+2026-06-12 21:31:12,772 - calculation_layer.module22_optimal_strike - INFO -   選取數量: 41 個
+2026-06-12 21:31:12,772 - calculation_layer.module22_optimal_strike - INFO -   開始批處理分析: 總共 41 個行使價，每批 20 個
+2026-06-12 21:31:12,772 - calculation_layer.module22_optimal_strike - INFO -   處理批次 1/3: 行使價 1-20
+2026-06-12 21:31:12,812 - calculation_layer.module22_optimal_strike - INFO -   處理批次 2/3: 行使價 21-40
+2026-06-12 21:31:12,851 - calculation_layer.module22_optimal_strike - INFO -   處理批次 3/3: 行使價 41-41
+2026-06-12 21:31:12,895 - calculation_layer.module22_optimal_strike - INFO - 開始驗證 ATM 期權的 Put-Call Parity...
+2026-06-12 21:31:12,896 - calculation_layer.module22_optimal_strike - INFO -   ATM 行使價: $960.00 (股價: $964.54)
+2026-06-12 21:31:12,896 - calculation_layer.module22_optimal_strike - INFO -   ATM Call 價格: $129.8500
+2026-06-12 21:31:12,896 - calculation_layer.module22_optimal_strike - INFO -   ATM Put 價格: $nan
+2026-06-12 21:31:12,896 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:12,896 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證器已初始化
+2026-06-12 21:31:12,896 - calculation_layer.module19_put_call_parity - INFO -   交易成本閾值: 0.50%
+2026-06-12 21:31:12,896 - calculation_layer.module19_put_call_parity - INFO - 開始驗證 Put-Call Parity...
+2026-06-12 21:31:12,896 - calculation_layer.module19_put_call_parity - INFO -   Call 價格: $129.8500
+2026-06-12 21:31:12,896 - calculation_layer.module19_put_call_parity - INFO -   Put 價格: $nan
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO -   利率: 4.50%, 時間: 0.0658年
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO - 驗證輸入參數...
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO -   計算結果:
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO -     理論差異 (S×e^(-q×T) - K×e^(-r×T)): $7.3763
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO -     實際差異 (C - P): $nan
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO -     偏離: $nan (nan%)
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO -   * Put-Call Parity 成立，無套利機會
+2026-06-12 21:31:12,897 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證完成
+2026-06-12 21:31:12,897 - calculation_layer.module22_optimal_strike - WARNING - ! Put-Call Parity 偏離超過 2%: nan%
+2026-06-12 21:31:12,898 - calculation_layer.module22_optimal_strike - INFO - 開始波動率微笑分析...
+2026-06-12 21:31:12,898 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析器已初始化
+2026-06-12 21:31:12,898 - calculation_layer.module25_volatility_smile - INFO - 開始波動率微笑分析...
+2026-06-12 21:31:12,898 - calculation_layer.module25_volatility_smile - INFO -   當前股價: $964.54
+2026-06-12 21:31:12,898 - calculation_layer.module25_volatility_smile - INFO -   到期時間: 17 天
+2026-06-12 21:31:12,898 - calculation_layer.module25_volatility_smile - INFO -   ATM 行使價: $960.00
+2026-06-12 21:31:12,898 - calculation_layer.module25_volatility_smile - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:12,898 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Skew...
+2026-06-12 21:31:12,898 - calculation_layer.module25_volatility_smile - INFO -     Skew: 2.23% (neutral)
+2026-06-12 21:31:12,898 - calculation_layer.module25_volatility_smile - INFO -     25 Delta Skew: 2.76%
+2026-06-12 21:31:12,899 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Smile...
+2026-06-12 21:31:12,899 - calculation_layer.module25_volatility_smile - INFO -     Smile 曲線: 0.49%
+2026-06-12 21:31:12,899 - calculation_layer.module25_volatility_smile - INFO -     形狀: neutral
+2026-06-12 21:31:12,899 - calculation_layer.module25_volatility_smile - INFO -     陡峭度: 0.066
+2026-06-12 21:31:12,899 - calculation_layer.module25_volatility_smile - INFO -   分層 IV 數據...
+2026-06-12 21:31:12,899 - calculation_layer.module25_volatility_smile - INFO -   計算 IV 統計...
+2026-06-12 21:31:12,899 - calculation_layer.module25_volatility_smile - INFO -     Call IV: 105.28% ± 2.17%
+2026-06-12 21:31:12,899 - calculation_layer.module25_volatility_smile - INFO -     Put IV: 105.28% ± 2.17%
+2026-06-12 21:31:12,899 - calculation_layer.module25_volatility_smile - INFO -   評估 IV 環境...
+2026-06-12 21:31:12,900 - calculation_layer.module25_volatility_smile - INFO -     環境: put_skew
+2026-06-12 21:31:12,900 - calculation_layer.module25_volatility_smile - INFO -   檢測定價異常...
+2026-06-12 21:31:12,900 - calculation_layer.module25_volatility_smile - WARNING -     發現 18 個定價異常
+2026-06-12 21:31:12,900 - calculation_layer.module25_volatility_smile - INFO -   生成交易建議...
+2026-06-12 21:31:12,900 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析完成
+2026-06-12 21:31:12,900 - calculation_layer.module22_optimal_strike - INFO - * 波動率微笑分析完成
+2026-06-12 21:31:12,900 - calculation_layer.module22_optimal_strike - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:12,900 - calculation_layer.module22_optimal_strike - INFO -   Skew: 2.23%
+2026-06-12 21:31:12,900 - calculation_layer.module22_optimal_strike - INFO -   形狀: neutral
+2026-06-12 21:31:12,916 - calculation_layer.module31_advanced_metrics - INFO - Advanced metrics calculated: PCR(Vol)=0.04, Max Pain=$890.00, Total GEX=$0.8M
+2026-06-12 21:31:12,917 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價分析完成
+2026-06-12 21:31:12,917 - calculation_layer.module22_optimal_strike - INFO -   分析了 31 個行使價
+2026-06-12 21:31:12,917 - calculation_layer.module22_optimal_strike - INFO -   最佳行使價: $1050.00
+2026-06-12 21:31:12,917 - calculation_layer.module22_optimal_strike - INFO -   緩存統計: 命中 0, 未命中 0, 命中率 0.0%
+2026-06-12 21:31:12,957 - main - INFO -   long_put: 最佳行使價 $1050.00, 評分 58.3, 期望收益 0%, 建議持倉 0 天
+2026-06-12 21:31:12,957 - calculation_layer.module22_optimal_strike - INFO - Starting optimal strike analysis...
+2026-06-12 21:31:12,957 - calculation_layer.module22_optimal_strike - INFO -   Current price: $964.54
+2026-06-12 21:31:12,957 - calculation_layer.module22_optimal_strike - INFO -   Strategy type: short_call
+2026-06-12 21:31:12,957 - calculation_layer.module22_optimal_strike - INFO -   Days to expiration: 24
+2026-06-12 21:31:12,957 - calculation_layer.module22_optimal_strike - INFO -   IV Rank: N/A, using neutral IV score fallback
+2026-06-12 21:31:12,957 - calculation_layer.module22_optimal_strike - INFO -   Using support as target price: $960.30
+2026-06-12 21:31:12,962 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 48 data points (mode=smile_fallback, dtes=1).
+2026-06-12 21:31:12,964 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:31:12,969 - calculation_layer.module30_unusual_activity - INFO -   detected 3 unusual signals (calls=3, puts=0)
+2026-06-12 21:31:12,970 - calculation_layer.module22_optimal_strike - INFO -   行使價選取: ATM 上下各最多 20 個
+2026-06-12 21:31:12,970 - calculation_layer.module22_optimal_strike - INFO -   實際選取範圍: $760.00 - $1160.00
+2026-06-12 21:31:12,970 - calculation_layer.module22_optimal_strike - INFO -   選取數量: 41 個
+2026-06-12 21:31:12,970 - calculation_layer.module22_optimal_strike - INFO -   開始批處理分析: 總共 41 個行使價，每批 20 個
+2026-06-12 21:31:12,970 - calculation_layer.module22_optimal_strike - INFO -   處理批次 1/3: 行使價 1-20
+2026-06-12 21:31:13,010 - calculation_layer.module22_optimal_strike - INFO -   處理批次 2/3: 行使價 21-40
+2026-06-12 21:31:13,050 - calculation_layer.module22_optimal_strike - INFO -   處理批次 3/3: 行使價 41-41
+2026-06-12 21:31:13,097 - calculation_layer.module22_optimal_strike - INFO - 開始驗證 ATM 期權的 Put-Call Parity...
+2026-06-12 21:31:13,097 - calculation_layer.module22_optimal_strike - INFO -   ATM 行使價: $960.00 (股價: $964.54)
+2026-06-12 21:31:13,097 - calculation_layer.module22_optimal_strike - INFO -   ATM Call 價格: $129.8500
+2026-06-12 21:31:13,097 - calculation_layer.module22_optimal_strike - INFO -   ATM Put 價格: $nan
+2026-06-12 21:31:13,097 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證器已初始化
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO -   交易成本閾值: 0.50%
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO - 開始驗證 Put-Call Parity...
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO -   Call 價格: $129.8500
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO -   Put 價格: $nan
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO -   利率: 4.50%, 時間: 0.0658年
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO -   計算結果:
+2026-06-12 21:31:13,098 - calculation_layer.module19_put_call_parity - INFO -     理論差異 (S×e^(-q×T) - K×e^(-r×T)): $7.3763
+2026-06-12 21:31:13,099 - calculation_layer.module19_put_call_parity - INFO -     實際差異 (C - P): $nan
+2026-06-12 21:31:13,099 - calculation_layer.module19_put_call_parity - INFO -     偏離: $nan (nan%)
+2026-06-12 21:31:13,099 - calculation_layer.module19_put_call_parity - INFO -   * Put-Call Parity 成立，無套利機會
+2026-06-12 21:31:13,099 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證完成
+2026-06-12 21:31:13,099 - calculation_layer.module22_optimal_strike - WARNING - ! Put-Call Parity 偏離超過 2%: nan%
+2026-06-12 21:31:13,099 - calculation_layer.module22_optimal_strike - INFO - 開始波動率微笑分析...
+2026-06-12 21:31:13,099 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析器已初始化
+2026-06-12 21:31:13,099 - calculation_layer.module25_volatility_smile - INFO - 開始波動率微笑分析...
+2026-06-12 21:31:13,099 - calculation_layer.module25_volatility_smile - INFO -   當前股價: $964.54
+2026-06-12 21:31:13,099 - calculation_layer.module25_volatility_smile - INFO -   到期時間: 17 天
+2026-06-12 21:31:13,099 - calculation_layer.module25_volatility_smile - INFO -   ATM 行使價: $960.00
+2026-06-12 21:31:13,100 - calculation_layer.module25_volatility_smile - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:13,100 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Skew...
+2026-06-12 21:31:13,100 - calculation_layer.module25_volatility_smile - INFO -     Skew: 2.23% (neutral)
+2026-06-12 21:31:13,100 - calculation_layer.module25_volatility_smile - INFO -     25 Delta Skew: 2.76%
+2026-06-12 21:31:13,100 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Smile...
+2026-06-12 21:31:13,100 - calculation_layer.module25_volatility_smile - INFO -     Smile 曲線: 0.49%
+2026-06-12 21:31:13,100 - calculation_layer.module25_volatility_smile - INFO -     形狀: neutral
+2026-06-12 21:31:13,100 - calculation_layer.module25_volatility_smile - INFO -     陡峭度: 0.066
+2026-06-12 21:31:13,100 - calculation_layer.module25_volatility_smile - INFO -   分層 IV 數據...
+2026-06-12 21:31:13,101 - calculation_layer.module25_volatility_smile - INFO -   計算 IV 統計...
+2026-06-12 21:31:13,101 - calculation_layer.module25_volatility_smile - INFO -     Call IV: 105.28% ± 2.17%
+2026-06-12 21:31:13,101 - calculation_layer.module25_volatility_smile - INFO -     Put IV: 105.28% ± 2.17%
+2026-06-12 21:31:13,101 - calculation_layer.module25_volatility_smile - INFO -   評估 IV 環境...
+2026-06-12 21:31:13,101 - calculation_layer.module25_volatility_smile - INFO -     環境: put_skew
+2026-06-12 21:31:13,101 - calculation_layer.module25_volatility_smile - INFO -   檢測定價異常...
+2026-06-12 21:31:13,101 - calculation_layer.module25_volatility_smile - WARNING -     發現 18 個定價異常
+2026-06-12 21:31:13,101 - calculation_layer.module25_volatility_smile - INFO -   生成交易建議...
+2026-06-12 21:31:13,101 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析完成
+2026-06-12 21:31:13,102 - calculation_layer.module22_optimal_strike - INFO - * 波動率微笑分析完成
+2026-06-12 21:31:13,102 - calculation_layer.module22_optimal_strike - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:13,102 - calculation_layer.module22_optimal_strike - INFO -   Skew: 2.23%
+2026-06-12 21:31:13,102 - calculation_layer.module22_optimal_strike - INFO -   形狀: neutral
+2026-06-12 21:31:13,117 - calculation_layer.module31_advanced_metrics - INFO - Advanced metrics calculated: PCR(Vol)=0.04, Max Pain=$890.00, Total GEX=$0.8M
+2026-06-12 21:31:13,118 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價分析完成
+2026-06-12 21:31:13,119 - calculation_layer.module22_optimal_strike - INFO -   分析了 41 個行使價
+2026-06-12 21:31:13,119 - calculation_layer.module22_optimal_strike - INFO -   最佳行使價: $950.00
+2026-06-12 21:31:13,119 - calculation_layer.module22_optimal_strike - INFO -   緩存統計: 命中 0, 未命中 0, 命中率 0.0%
+2026-06-12 21:31:13,158 - main - INFO -   short_call: 最佳行使價 $950.00, 評分 61.3, 安全概率 0%, 年化 0%
+2026-06-12 21:31:13,158 - calculation_layer.module22_optimal_strike - INFO - Starting optimal strike analysis...
+2026-06-12 21:31:13,158 - calculation_layer.module22_optimal_strike - INFO -   Current price: $964.54
+2026-06-12 21:31:13,158 - calculation_layer.module22_optimal_strike - INFO -   Strategy type: short_put
+2026-06-12 21:31:13,158 - calculation_layer.module22_optimal_strike - INFO -   Days to expiration: 24
+2026-06-12 21:31:13,158 - calculation_layer.module22_optimal_strike - INFO -   IV Rank: N/A, using neutral IV score fallback
+2026-06-12 21:31:13,158 - calculation_layer.module22_optimal_strike - INFO -   Using resistance as target price: $968.78
+2026-06-12 21:31:13,163 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 48 data points (mode=smile_fallback, dtes=1).
+2026-06-12 21:31:13,165 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:31:13,170 - calculation_layer.module30_unusual_activity - INFO -   detected 3 unusual signals (calls=3, puts=0)
+2026-06-12 21:31:13,170 - calculation_layer.module22_optimal_strike - INFO -   行使價選取: ATM 上下各最多 20 個
+2026-06-12 21:31:13,171 - calculation_layer.module22_optimal_strike - INFO -   實際選取範圍: $760.00 - $1160.00
+2026-06-12 21:31:13,171 - calculation_layer.module22_optimal_strike - INFO -   選取數量: 41 個
+2026-06-12 21:31:13,171 - calculation_layer.module22_optimal_strike - INFO -   開始批處理分析: 總共 41 個行使價，每批 20 個
+2026-06-12 21:31:13,171 - calculation_layer.module22_optimal_strike - INFO -   處理批次 1/3: 行使價 1-20
+2026-06-12 21:31:13,211 - calculation_layer.module22_optimal_strike - INFO -   處理批次 2/3: 行使價 21-40
+2026-06-12 21:31:13,249 - calculation_layer.module22_optimal_strike - INFO -   處理批次 3/3: 行使價 41-41
+2026-06-12 21:31:13,291 - calculation_layer.module22_optimal_strike - INFO - 開始驗證 ATM 期權的 Put-Call Parity...
+2026-06-12 21:31:13,292 - calculation_layer.module22_optimal_strike - INFO -   ATM 行使價: $960.00 (股價: $964.54)
+2026-06-12 21:31:13,292 - calculation_layer.module22_optimal_strike - INFO -   ATM Call 價格: $129.8500
+2026-06-12 21:31:13,292 - calculation_layer.module22_optimal_strike - INFO -   ATM Put 價格: $nan
+2026-06-12 21:31:13,292 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:13,292 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證器已初始化
+2026-06-12 21:31:13,292 - calculation_layer.module19_put_call_parity - INFO -   交易成本閾值: 0.50%
+2026-06-12 21:31:13,292 - calculation_layer.module19_put_call_parity - INFO - 開始驗證 Put-Call Parity...
+2026-06-12 21:31:13,292 - calculation_layer.module19_put_call_parity - INFO -   Call 價格: $129.8500
+2026-06-12 21:31:13,292 - calculation_layer.module19_put_call_parity - INFO -   Put 價格: $nan
+2026-06-12 21:31:13,292 - calculation_layer.module19_put_call_parity - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:31:13,293 - calculation_layer.module19_put_call_parity - INFO -   利率: 4.50%, 時間: 0.0658年
+2026-06-12 21:31:13,293 - calculation_layer.module19_put_call_parity - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,293 - calculation_layer.module19_put_call_parity - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,293 - calculation_layer.module19_put_call_parity - INFO -   計算結果:
+2026-06-12 21:31:13,293 - calculation_layer.module19_put_call_parity - INFO -     理論差異 (S×e^(-q×T) - K×e^(-r×T)): $7.3763
+2026-06-12 21:31:13,293 - calculation_layer.module19_put_call_parity - INFO -     實際差異 (C - P): $nan
+2026-06-12 21:31:13,293 - calculation_layer.module19_put_call_parity - INFO -     偏離: $nan (nan%)
+2026-06-12 21:31:13,293 - calculation_layer.module19_put_call_parity - INFO -   * Put-Call Parity 成立，無套利機會
+2026-06-12 21:31:13,293 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證完成
+2026-06-12 21:31:13,293 - calculation_layer.module22_optimal_strike - WARNING - ! Put-Call Parity 偏離超過 2%: nan%
+2026-06-12 21:31:13,293 - calculation_layer.module22_optimal_strike - INFO - 開始波動率微笑分析...
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析器已初始化
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO - 開始波動率微笑分析...
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO -   當前股價: $964.54
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO -   到期時間: 17 天
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO -   ATM 行使價: $960.00
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Skew...
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO -     Skew: 2.23% (neutral)
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO -     25 Delta Skew: 2.76%
+2026-06-12 21:31:13,294 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Smile...
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -     Smile 曲線: 0.49%
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -     形狀: neutral
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -     陡峭度: 0.066
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -   分層 IV 數據...
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -   計算 IV 統計...
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -     Call IV: 105.28% ± 2.17%
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -     Put IV: 105.28% ± 2.17%
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -   評估 IV 環境...
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -     環境: put_skew
+2026-06-12 21:31:13,295 - calculation_layer.module25_volatility_smile - INFO -   檢測定價異常...
+2026-06-12 21:31:13,296 - calculation_layer.module25_volatility_smile - WARNING -     發現 18 個定價異常
+2026-06-12 21:31:13,296 - calculation_layer.module25_volatility_smile - INFO -   生成交易建議...
+2026-06-12 21:31:13,296 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析完成
+2026-06-12 21:31:13,296 - calculation_layer.module22_optimal_strike - INFO - * 波動率微笑分析完成
+2026-06-12 21:31:13,296 - calculation_layer.module22_optimal_strike - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:13,296 - calculation_layer.module22_optimal_strike - INFO -   Skew: 2.23%
+2026-06-12 21:31:13,296 - calculation_layer.module22_optimal_strike - INFO -   形狀: neutral
+2026-06-12 21:31:13,312 - calculation_layer.module31_advanced_metrics - INFO - Advanced metrics calculated: PCR(Vol)=0.04, Max Pain=$890.00, Total GEX=$0.8M
+2026-06-12 21:31:13,312 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價分析完成
+2026-06-12 21:31:13,313 - calculation_layer.module22_optimal_strike - INFO -   分析了 15 個行使價
+2026-06-12 21:31:13,313 - calculation_layer.module22_optimal_strike - INFO -   最佳行使價: $800.00
+2026-06-12 21:31:13,313 - calculation_layer.module22_optimal_strike - INFO -   緩存統計: 命中 0, 未命中 0, 命中率 0.0%
+2026-06-12 21:31:13,353 - main - INFO -   short_put: 最佳行使價 $800.00, 評分 55.1, 安全概率 0%, 年化 0%
+2026-06-12 21:31:13,366 - calculation_layer.module7_long_call - INFO - * Long Call計算器已初始化
+2026-06-12 21:31:13,366 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,366 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,366 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,366 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,366 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,366 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,366 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,367 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,368 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,368 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,368 - calculation_layer.module7_long_call - INFO - 開始計算 Long Call 當前持倉損益...
+2026-06-12 21:31:13,368 - calculation_layer.module7_long_call - INFO - * Long Call 當前持倉損益計算完成
+2026-06-12 21:31:13,368 - calculation_layer.module8_long_put - INFO - * Long Put計算器已初始化
+2026-06-12 21:31:13,368 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,368 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,368 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,368 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,368 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,368 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,369 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,370 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,370 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,370 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,370 - calculation_layer.module8_long_put - INFO - 開始計算 Long Put 當前持倉損益...
+2026-06-12 21:31:13,370 - calculation_layer.module8_long_put - INFO - * Long Put 當前持倉損益計算完成
+2026-06-12 21:31:13,370 - calculation_layer.module14_monitoring_posts - INFO - * 12監察崗位計算器已初始化
+2026-06-12 21:31:13,370 - calculation_layer.module14_monitoring_posts - INFO - 開始12監察崗位分析...
+2026-06-12 21:31:13,370 - calculation_layer.module14_monitoring_posts - INFO -   監察10個關鍵指標...
+2026-06-12 21:31:13,370 - calculation_layer.module14_monitoring_posts - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,370 - calculation_layer.module14_monitoring_posts - INFO -   輸入參數驗證通過
+2026-06-12 21:31:13,370 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位3警報: IV過高 (104.27% > 29.34%)
+2026-06-12 21:31:13,371 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位4警報: Delta不在目標範圍 (0.5892)
+2026-06-12 21:31:13,371 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位8警報: ATR波幅過大 (75.27)
+2026-06-12 21:31:13,371 - calculation_layer.module14_monitoring_posts - INFO -   崗位11: 34天後到期 - 金曹老師推薦的最佳交易窗口
+2026-06-12 21:31:13,371 - calculation_layer.module14_monitoring_posts - INFO -   監察結果:
+2026-06-12 21:31:13,371 - calculation_layer.module14_monitoring_posts - INFO -     警報數: 3
+2026-06-12 21:31:13,371 - calculation_layer.module14_monitoring_posts - INFO -     風險級別: 中風險
+2026-06-12 21:31:13,371 - calculation_layer.module14_monitoring_posts - INFO -   12監察崗位分析完成
+2026-06-12 21:31:13,371 - main - INFO - * 模塊22完成: 最佳行使價分析
+2026-06-12 21:31:13,371 - main - INFO -   IV環境整合: low
+2026-06-12 21:31:13,372 - main - INFO - 
+→ 運行 Module 32: 高級組合策略分析...
+2026-06-12 21:31:13,372 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:13,372 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:31:13,372 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-06-12 21:31:13,372 - calculation_layer.module16_greeks - INFO - * Greeks 計算器已初始化
+2026-06-12 21:31:13,372 - calculation_layer.module32_complex_strategies - INFO - * 高級組合策略分析器 (Complex Strategy) 已初始化
+2026-06-12 21:31:13,385 - calculation_layer.module30_unusual_activity - INFO - * Unusual activity analyzer initialized
+2026-06-12 21:31:13,474 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:31:13,485 - calculation_layer.module30_unusual_activity - INFO -   detected 12 unusual signals (calls=10, puts=2)
+2026-06-12 21:31:13,491 - calculation_layer.module7_long_call - INFO - * Long Call計算器已初始化
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,492 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - 開始計算 Long Call 當前持倉損益...
+2026-06-12 21:31:13,493 - calculation_layer.module7_long_call - INFO - * Long Call 當前持倉損益計算完成
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - * Long Put計算器已初始化
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,494 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - 開始計算 Long Put 當前持倉損益...
+2026-06-12 21:31:13,495 - calculation_layer.module8_long_put - INFO - * Long Put 當前持倉損益計算完成
+2026-06-12 21:31:13,496 - calculation_layer.module14_monitoring_posts - INFO - * 12監察崗位計算器已初始化
+2026-06-12 21:31:13,496 - calculation_layer.module14_monitoring_posts - INFO - 開始12監察崗位分析...
+2026-06-12 21:31:13,496 - calculation_layer.module14_monitoring_posts - INFO -   監察10個關鍵指標...
+2026-06-12 21:31:13,496 - calculation_layer.module14_monitoring_posts - INFO - 驗證輸入參數...
+2026-06-12 21:31:13,496 - calculation_layer.module14_monitoring_posts - INFO -   輸入參數驗證通過
+2026-06-12 21:31:13,496 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位3警報: IV過高 (104.27% > 29.34%)
+2026-06-12 21:31:13,496 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位4警報: Delta不在目標範圍 (0.5892)
+2026-06-12 21:31:13,496 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位8警報: ATR波幅過大 (75.27)
+2026-06-12 21:31:13,496 - calculation_layer.module14_monitoring_posts - INFO -   崗位11: 34天後到期 - 金曹老師推薦的最佳交易窗口
+2026-06-12 21:31:13,497 - calculation_layer.module14_monitoring_posts - INFO -   監察結果:
+2026-06-12 21:31:13,497 - calculation_layer.module14_monitoring_posts - INFO -     警報數: 3
+2026-06-12 21:31:13,497 - calculation_layer.module14_monitoring_posts - INFO -     風險級別: 中風險
+2026-06-12 21:31:13,497 - calculation_layer.module14_monitoring_posts - INFO -   12監察崗位分析完成
+2026-06-12 21:31:13,527 - main - INFO - * 模塊32完成: 高級組合策略
+2026-06-12 21:31:13,527 - main - INFO -   Bull Put: 3 | Bear Call: 0
+2026-06-12 21:31:13,528 - main - INFO -   Iron Condor: 0
+2026-06-12 21:31:13,528 - main - INFO -   Straddle/Strangle: 1
+2026-06-12 21:31:13,528 - main - INFO - 
+→ 運行 Module 24: 技術方向分析...
+2026-06-12 21:31:13,528 - data_layer.data_fetcher - INFO - 從 Finnhub 獲取 MU K線數據 (resolution=D, days=200)...
+2026-06-12 21:31:13,813 - data_layer.data_fetcher - WARNING -   ! Finnhub K線獲取失敗: FinnhubAPIException(status_code: 403): You don't have access to this resource.
+2026-06-12 21:31:13,814 - data_layer.data_fetcher - WARNING - API 故障: Finnhub | 錯誤: stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource.
+2026-06-12 21:31:13,814 - data_layer.data_fetcher - INFO -   降級到 Yahoo Finance 獲取日線數據...
+2026-06-12 21:31:13,814 - data_layer.data_fetcher - INFO - 開始獲取 MU 歷史數據... (週期: 200d, 間隔: 1d)
+2026-06-12 21:31:13,814 - data_layer.data_fetcher - INFO -   使用 Finnhub API (最高優先級 - 技術分析主來源)...
+2026-06-12 21:31:13,814 - data_layer.data_fetcher - INFO - 從 Finnhub 獲取 MU K線數據 (resolution=D, days=200)...
+2026-06-12 21:31:14,166 - data_layer.data_fetcher - WARNING -   ! Finnhub K線獲取失敗: FinnhubAPIException(status_code: 403): You don't have access to this resource.
+2026-06-12 21:31:14,167 - data_layer.data_fetcher - WARNING - API 故障: Finnhub | 錯誤: stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource.
+2026-06-12 21:31:14,168 - data_layer.data_fetcher - WARNING - ! Finnhub 返回空數據，降級到 IBKR
+2026-06-12 21:31:14,169 - data_layer.data_fetcher - INFO -   使用 IBKR API (第二優先級)...
+2026-06-12 21:31:14,169 - data_layer.ibkr_client - INFO - 開始獲取 MU 歷史數據 (IBKR)... (週期: 200d, 間隔: 1d)
+2026-06-12 21:31:14,689 - data_layer.ibkr_client - INFO - [OK] Fetched 200 IBKR historical bars for MU (1 day)
+2026-06-12 21:31:14,689 - data_layer.data_fetcher - INFO - * 成功獲取 MU 的 200 條歷史記錄 (IBKR)
+2026-06-12 21:31:14,689 - data_layer.data_fetcher - INFO -   降級路徑 [historical_data]: Finnhub(✗:返回空數據) → IBKR(✓)
+2026-06-12 21:31:14,689 - data_layer.data_fetcher - INFO -   嘗試統計: 2 次嘗試, 1 次失敗
+2026-06-12 21:31:14,689 - data_layer.data_fetcher - INFO - 從 Finnhub 獲取 MU K線數據 (resolution=15, days=5)...
+2026-06-12 21:31:14,923 - data_layer.data_fetcher - WARNING -   ! Finnhub K線獲取失敗: FinnhubAPIException(status_code: 403): You don't have access to this resource.
+2026-06-12 21:31:14,924 - data_layer.data_fetcher - WARNING - API 故障: Finnhub | 錯誤: stock_candles: FinnhubAPIException(status_code: 403): You don't have access to this resource.
+2026-06-12 21:31:14,924 - data_layer.data_fetcher - INFO -   降級到 Yahoo Finance 獲取 15 分鐘數據...
+2026-06-12 21:31:14,925 - data_layer.data_fetcher - INFO - 開始獲取 MU 歷史數據... (週期: 5d, 間隔: 15m)
+2026-06-12 21:31:14,925 - data_layer.data_fetcher - INFO -   使用 IBKR API (第二優先級)...
+2026-06-12 21:31:14,926 - data_layer.ibkr_client - INFO - 開始獲取 MU 歷史數據 (IBKR)... (週期: 5d, 間隔: 15m)
+2026-06-12 21:31:15,352 - data_layer.ibkr_client - INFO - [OK] Fetched 105 IBKR historical bars for MU (15 mins)
+2026-06-12 21:31:15,352 - data_layer.data_fetcher - INFO - * 成功獲取 MU 的 105 條歷史記錄 (IBKR)
+2026-06-12 21:31:15,352 - calculation_layer.module24_technical_direction - INFO - * Module 24 技術方向分析器已初始化
+2026-06-12 21:31:15,352 - calculation_layer.module24_technical_direction - INFO - 開始 MU 技術方向分析...
+2026-06-12 21:31:15,353 - calculation_layer.module24_technical_direction - INFO -   使用 Finviz 提供的實時 RSI，跳過日線重算
+2026-06-12 21:31:15,358 - calculation_layer.module24_technical_direction - INFO -   日線趨勢: Bullish (得分: 35.0)
+2026-06-12 21:31:15,363 - calculation_layer.module24_technical_direction - INFO -   15分鐘信號: Wait_Pullback
+2026-06-12 21:31:15,363 - calculation_layer.module24_technical_direction - INFO -   綜合方向: Call (Medium)
+2026-06-12 21:31:15,364 - calculation_layer.module24_technical_direction - INFO - * Module 24 分析完成
+2026-06-12 21:31:15,364 - main - INFO -   日線趨勢: Bullish
+2026-06-12 21:31:15,364 - main - INFO -   綜合方向: Call (Medium)
+2026-06-12 21:31:15,364 - main - INFO - * 模塊24完成: 技術方向分析
+2026-06-12 21:31:15,364 - main - INFO - 
+→ 運行 Module 25: 波動率微笑分析...
+2026-06-12 21:31:15,371 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析器已初始化
+2026-06-12 21:31:15,371 - calculation_layer.module25_volatility_smile - INFO - 開始波動率微笑分析...
+2026-06-12 21:31:15,371 - calculation_layer.module25_volatility_smile - INFO -   當前股價: $964.54
+2026-06-12 21:31:15,371 - calculation_layer.module25_volatility_smile - INFO -   到期時間: 17 天
+2026-06-12 21:31:15,372 - calculation_layer.module25_volatility_smile - INFO -   ATM 行使價: $960.00
+2026-06-12 21:31:15,372 - calculation_layer.module25_volatility_smile - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:15,372 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Skew...
+2026-06-12 21:31:15,372 - calculation_layer.module25_volatility_smile - INFO -     Skew: 2.23% (neutral)
+2026-06-12 21:31:15,372 - calculation_layer.module25_volatility_smile - INFO -     25 Delta Skew: 2.76%
+2026-06-12 21:31:15,372 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Smile...
+2026-06-12 21:31:15,372 - calculation_layer.module25_volatility_smile - INFO -     Smile 曲線: 0.49%
+2026-06-12 21:31:15,373 - calculation_layer.module25_volatility_smile - INFO -     形狀: neutral
+2026-06-12 21:31:15,373 - calculation_layer.module25_volatility_smile - INFO -     陡峭度: 0.066
+2026-06-12 21:31:15,373 - calculation_layer.module25_volatility_smile - INFO -   分層 IV 數據...
+2026-06-12 21:31:15,373 - calculation_layer.module25_volatility_smile - INFO -   計算 IV 統計...
+2026-06-12 21:31:15,373 - calculation_layer.module25_volatility_smile - INFO -     Call IV: 105.28% ± 2.17%
+2026-06-12 21:31:15,373 - calculation_layer.module25_volatility_smile - INFO -     Put IV: 105.28% ± 2.17%
+2026-06-12 21:31:15,373 - calculation_layer.module25_volatility_smile - INFO -   評估 IV 環境...
+2026-06-12 21:31:15,373 - calculation_layer.module25_volatility_smile - INFO -     環境: put_skew
+2026-06-12 21:31:15,373 - calculation_layer.module25_volatility_smile - INFO -   檢測定價異常...
+2026-06-12 21:31:15,374 - calculation_layer.module25_volatility_smile - WARNING -     發現 18 個定價異常
+2026-06-12 21:31:15,374 - calculation_layer.module25_volatility_smile - INFO -   生成交易建議...
+2026-06-12 21:31:15,374 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析完成
+2026-06-12 21:31:15,384 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 48 data points (mode=smile_fallback, dtes=1).
+2026-06-12 21:31:15,384 - main - INFO -   ATM IV: 104.15%
+2026-06-12 21:31:15,384 - main - INFO -   Skew: 2.23% (neutral)
+2026-06-12 21:31:15,384 - main - INFO -   微笑形狀: neutral
+2026-06-12 21:31:15,385 - main - INFO -   IV 環境: put_skew
+2026-06-12 21:31:15,385 - main - WARNING -   定價異常: 18 個
+2026-06-12 21:31:15,385 - main - INFO - * 模塊25完成: 波動率微笑分析
+2026-06-12 21:31:15,385 - main - INFO - 
+→ 運行 Module 26: Long 期權成本效益分析...
+2026-06-12 21:31:15,386 - main - INFO -   Long Call 評分: 80 (A)
+2026-06-12 21:31:15,386 - main - INFO -   Long Put 評分: 50 (C)
+2026-06-12 21:31:15,386 - main - INFO -   推薦: Long Call
+2026-06-12 21:31:15,386 - main - INFO - * 模塊26完成: Long 期權成本效益分析
+2026-06-12 21:31:15,387 - main - INFO - 
+→ 運行 Module 27: 多到期日比較分析（增強版）...
+2026-06-12 21:31:15,387 - data_layer.data_fetcher - INFO - 開始獲取 MU 期權到期日期...
+2026-06-12 21:31:15,387 - data_layer.data_fetcher - INFO -   使用 IBKR API...
+2026-06-12 21:31:15,387 - data_layer.ibkr_client - INFO - 開始獲取 MU 期權到期日列表 (IBKR)...
+2026-06-12 21:31:15,849 - data_layer.ibkr_client - INFO - [OK] Fetched 21 IBKR expirations for MU
+2026-06-12 21:31:15,849 - data_layer.data_fetcher - INFO - ✓ 成功獲取 MU 的 21 個到期日期 (IBKR)
+2026-06-12 21:31:15,849 - main - INFO -   獲取到 21 個可用到期日
+2026-06-12 21:31:15,849 - main - INFO -   過濾後 ≤90 天的到期日: 8 個
+2026-06-12 21:31:15,852 - main - INFO -     ✓ 2026-07-17 (24天): 使用已有數據
+2026-06-12 21:31:17,354 - data_layer.data_fetcher - INFO - 開始獲取 MU 2026-06-18 期權鏈 (IBKR First, 行使價範圍: ±30%)...
+2026-06-12 21:31:17,354 - data_layer.data_fetcher - INFO -   行使價過濾範圍: $675.18 - $1253.90 (中心: $964.54)
+2026-06-12 21:31:17,355 - data_layer.data_fetcher - INFO -   使用 IBKR Snapshot (Center: 964.54)...
+2026-06-12 21:31:17,356 - data_layer.ibkr_client - INFO - 正在獲取 MU 2026-06-18 期權鏈快照（統一 Schema）...
+2026-06-12 21:31:17,356 - data_layer.ibkr_client - INFO - 開始獲取 MU 2026-06-18 期權鏈 (IBKR - 僅合約信息)...
+2026-06-12 21:31:17,773 - data_layer.ibkr_client - INFO -   過濾行使價: 409 -> 142 (股價 $964.54)
+2026-06-12 21:31:17,773 - data_layer.ibkr_client - INFO -   使用 reqContractDetails 獲取期權合約列表...
+2026-06-12 21:31:22,120 - data_layer.ibkr_client - INFO -   找到 654 個期權合約
+2026-06-12 21:31:22,123 - data_layer.ibkr_client - INFO - * 獲取 MU 期權鏈完成: 135 calls, 135 puts
+2026-06-12 21:31:22,124 - data_layer.ibkr_client - INFO - 過濾合約: Calls 135->107, Puts 135->107
+2026-06-12 21:31:22,125 - data_layer.ibkr_client - INFO - 請求 214 個合約的快照數據...
+2026-06-12 21:31:28,411 - data_layer.ibkr_client - INFO - Option snapshot model data coverage: Greeks 97.2%, IV 97.2% after 6.3s
+2026-06-12 21:31:28,417 - data_layer.ibkr_client - INFO - 快照獲取完成。Calls: 107, Puts: 107
+2026-06-12 21:31:28,428 - data_layer.data_fetcher - INFO -   Call 期權過濾: 107 -> 107 個
+2026-06-12 21:31:28,429 - data_layer.data_fetcher - INFO -   Put 期權過濾: 107 -> 107 個
+2026-06-12 21:31:28,452 - data_layer.data_fetcher - INFO - * 成功獲取 MU 2026-06-18 期權鏈 (IBKR Snapshot)
+2026-06-12 21:31:28,452 - data_layer.data_fetcher - INFO -   Call期權: 107 個
+2026-06-12 21:31:28,452 - data_layer.data_fetcher - INFO -   Put期權: 107 個
+2026-06-12 21:31:28,536 - main - INFO -     ✓ 2026-06-18 (6天): ATM Strike $965.00
+2026-06-12 21:31:30,037 - data_layer.data_fetcher - INFO - 開始獲取 MU 2026-06-26 期權鏈 (IBKR First, 行使價範圍: ±30%)...
+2026-06-12 21:31:30,037 - data_layer.data_fetcher - INFO -   行使價過濾範圍: $675.18 - $1253.90 (中心: $964.54)
+2026-06-12 21:31:30,037 - data_layer.data_fetcher - INFO -   使用 IBKR Snapshot (Center: 964.54)...
+2026-06-12 21:31:30,038 - data_layer.ibkr_client - INFO - 正在獲取 MU 2026-06-26 期權鏈快照（統一 Schema）...
+2026-06-12 21:31:30,038 - data_layer.ibkr_client - INFO - 開始獲取 MU 2026-06-26 期權鏈 (IBKR - 僅合約信息)...
+2026-06-12 21:31:35,406 - data_layer.ibkr_client - INFO -   過濾行使價: 409 -> 142 (股價 $964.54)
+2026-06-12 21:31:35,406 - data_layer.ibkr_client - INFO -   使用 reqContractDetails 獲取期權合約列表...
+2026-06-12 21:31:40,512 - data_layer.ibkr_client - INFO -   找到 746 個期權合約
+2026-06-12 21:31:40,515 - data_layer.ibkr_client - INFO - * 獲取 MU 期權鏈完成: 135 calls, 135 puts
+2026-06-12 21:31:40,517 - data_layer.ibkr_client - INFO - 過濾合約: Calls 135->109, Puts 135->109
+2026-06-12 21:31:40,518 - data_layer.ibkr_client - INFO - 請求 218 個合約的快照數據...
+2026-06-12 21:31:46,395 - data_layer.ibkr_client - INFO - Option snapshot model data coverage: Greeks 97.2%, IV 97.2% after 5.9s
+2026-06-12 21:31:46,401 - data_layer.ibkr_client - INFO - 快照獲取完成。Calls: 109, Puts: 109
+2026-06-12 21:31:46,412 - data_layer.data_fetcher - INFO -   Call 期權過濾: 109 -> 109 個
+2026-06-12 21:31:46,413 - data_layer.data_fetcher - INFO -   Put 期權過濾: 109 -> 109 個
+2026-06-12 21:31:46,435 - data_layer.data_fetcher - INFO - * 成功獲取 MU 2026-06-26 期權鏈 (IBKR Snapshot)
+2026-06-12 21:31:46,436 - data_layer.data_fetcher - INFO -   Call期權: 109 個
+2026-06-12 21:31:46,436 - data_layer.data_fetcher - INFO -   Put期權: 109 個
+2026-06-12 21:31:46,523 - main - INFO -     ✓ 2026-06-26 (14天): ATM Strike $965.00
+2026-06-12 21:31:48,024 - data_layer.data_fetcher - INFO - 開始獲取 MU 2026-07-02 期權鏈 (IBKR First, 行使價範圍: ±30%)...
+2026-06-12 21:31:48,024 - data_layer.data_fetcher - INFO -   行使價過濾範圍: $675.18 - $1253.90 (中心: $964.54)
+2026-06-12 21:31:48,024 - data_layer.data_fetcher - INFO -   使用 IBKR Snapshot (Center: 964.54)...
+2026-06-12 21:31:48,024 - data_layer.ibkr_client - INFO - 正在獲取 MU 2026-07-02 期權鏈快照（統一 Schema）...
+2026-06-12 21:31:48,024 - data_layer.ibkr_client - INFO - 開始獲取 MU 2026-07-02 期權鏈 (IBKR - 僅合約信息)...
+2026-06-12 21:31:53,376 - data_layer.ibkr_client - INFO -   過濾行使價: 409 -> 142 (股價 $964.54)
+2026-06-12 21:31:53,376 - data_layer.ibkr_client - INFO -   使用 reqContractDetails 獲取期權合約列表...
+2026-06-12 21:31:57,645 - data_layer.ibkr_client - INFO -   找到 652 個期權合約
+2026-06-12 21:31:57,647 - data_layer.ibkr_client - INFO - * 獲取 MU 期權鏈完成: 105 calls, 105 puts
+2026-06-12 21:31:57,648 - data_layer.ibkr_client - INFO - 過濾合約: Calls 105->91, Puts 105->91
+2026-06-12 21:31:57,648 - data_layer.ibkr_client - INFO - 請求 182 個合約的快照數據...
+2026-06-12 21:32:02,304 - data_layer.ibkr_client - INFO - Option snapshot model data coverage: Greeks 80.8%, IV 80.8% after 4.7s
+2026-06-12 21:32:02,310 - data_layer.ibkr_client - INFO - 快照獲取完成。Calls: 91, Puts: 91
+2026-06-12 21:32:02,323 - data_layer.data_fetcher - INFO -   Call 期權過濾: 91 -> 91 個
+2026-06-12 21:32:02,324 - data_layer.data_fetcher - INFO -   Put 期權過濾: 91 -> 91 個
+2026-06-12 21:32:02,347 - data_layer.data_fetcher - INFO - * 成功獲取 MU 2026-07-02 期權鏈 (IBKR Snapshot)
+2026-06-12 21:32:02,347 - data_layer.data_fetcher - INFO -   Call期權: 91 個
+2026-06-12 21:32:02,347 - data_layer.data_fetcher - INFO -   Put期權: 91 個
+2026-06-12 21:32:02,425 - main - INFO -     ✓ 2026-07-02 (20天): ATM Strike $965.00
+2026-06-12 21:32:03,926 - data_layer.data_fetcher - INFO - 開始獲取 MU 2026-07-10 期權鏈 (IBKR First, 行使價範圍: ±30%)...
+2026-06-12 21:32:03,927 - data_layer.data_fetcher - INFO -   行使價過濾範圍: $675.18 - $1253.90 (中心: $964.54)
+2026-06-12 21:32:03,928 - data_layer.data_fetcher - INFO -   使用 IBKR Snapshot (Center: 964.54)...
+2026-06-12 21:32:03,928 - data_layer.ibkr_client - INFO - 正在獲取 MU 2026-07-10 期權鏈快照（統一 Schema）...
+2026-06-12 21:32:03,929 - data_layer.ibkr_client - INFO - 開始獲取 MU 2026-07-10 期權鏈 (IBKR - 僅合約信息)...
+2026-06-12 21:32:08,640 - data_layer.ibkr_client - INFO -   過濾行使價: 409 -> 142 (股價 $964.54)
+2026-06-12 21:32:08,640 - data_layer.ibkr_client - INFO -   使用 reqContractDetails 獲取期權合約列表...
+2026-06-12 21:32:12,886 - data_layer.ibkr_client - INFO -   找到 650 個期權合約
+2026-06-12 21:32:12,888 - data_layer.ibkr_client - INFO - * 獲取 MU 期權鏈完成: 104 calls, 104 puts
+2026-06-12 21:32:12,888 - data_layer.ibkr_client - INFO - 過濾合約: Calls 104->90, Puts 104->90
+2026-06-12 21:32:12,889 - data_layer.ibkr_client - INFO - 請求 180 個合約的快照數據...
+2026-06-12 21:32:18,350 - data_layer.ibkr_client - INFO - Option snapshot model data coverage: Greeks 90.6%, IV 90.6% after 5.5s
+2026-06-12 21:32:18,355 - data_layer.ibkr_client - INFO - 快照獲取完成。Calls: 90, Puts: 90
+2026-06-12 21:32:18,375 - data_layer.data_fetcher - INFO -   Call 期權過濾: 90 -> 90 個
+2026-06-12 21:32:18,377 - data_layer.data_fetcher - INFO -   Put 期權過濾: 90 -> 90 個
+2026-06-12 21:32:18,421 - data_layer.data_fetcher - INFO - * 成功獲取 MU 2026-07-10 期權鏈 (IBKR Snapshot)
+2026-06-12 21:32:18,421 - data_layer.data_fetcher - INFO -   Call期權: 90 個
+2026-06-12 21:32:18,421 - data_layer.data_fetcher - INFO -   Put期權: 90 個
+2026-06-12 21:32:18,496 - main - INFO -     ✓ 2026-07-10 (28天): ATM Strike $965.00
+2026-06-12 21:32:18,497 - main - INFO -     已達到額外請求限制 (4)，跳過剩餘到期日
+2026-06-12 21:32:18,497 - main - INFO -   成功獲取 5 個到期日的期權數據
+2026-06-12 21:32:18,525 - main - INFO -     long_call: 最佳 2026-07-17 (24天) 評分 59 (C)
+2026-06-12 21:32:18,553 - main - INFO -     long_put: 最佳 2026-07-17 (24天) 評分 61 (C)
+2026-06-12 21:32:18,581 - main - INFO -     short_call: 最佳 2026-06-26 (14天) 評分 100 (A)
+2026-06-12 21:32:18,609 - main - INFO -     short_put: 最佳 2026-06-26 (14天) 評分 100 (A)
+2026-06-12 21:32:18,610 - main - INFO - * 模塊27完成: 分析 5 個到期日 x 4 種策略
+2026-06-12 21:32:18,610 - main - INFO - * 模塊42更新: volatility forecast 50.88%
+2026-06-12 21:32:18,610 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價計算器已初始化
+2026-06-12 21:32:18,610 - calculation_layer.module22_optimal_strike - INFO - Starting optimal strike analysis...
+2026-06-12 21:32:18,610 - calculation_layer.module22_optimal_strike - INFO -   Current price: $964.54
+2026-06-12 21:32:18,610 - calculation_layer.module22_optimal_strike - INFO -   Strategy type: long_call
+2026-06-12 21:32:18,610 - calculation_layer.module22_optimal_strike - INFO -   Days to expiration: 24
+2026-06-12 21:32:18,610 - calculation_layer.module22_optimal_strike - INFO -   IV Rank: N/A, using neutral IV score fallback
+2026-06-12 21:32:18,610 - calculation_layer.module22_optimal_strike - INFO -   Using resistance as target price: $968.78
+2026-06-12 21:32:18,615 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 48 data points (mode=smile_fallback, dtes=1).
+2026-06-12 21:32:18,615 - calculation_layer.module30_unusual_activity - INFO - * Unusual activity analyzer initialized
+2026-06-12 21:32:18,618 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:32:18,618 - calculation_layer.module30_unusual_activity - INFO -   detected 0 unusual signals (calls=0, puts=0)
+2026-06-12 21:32:18,618 - calculation_layer.module22_optimal_strike - INFO -   行使價選取: ATM 上下各最多 20 個
+2026-06-12 21:32:18,618 - calculation_layer.module22_optimal_strike - INFO -   實際選取範圍: $760.00 - $1160.00
+2026-06-12 21:32:18,618 - calculation_layer.module22_optimal_strike - INFO -   選取數量: 41 個
+2026-06-12 21:32:18,619 - calculation_layer.module22_optimal_strike - INFO -   開始批處理分析: 總共 41 個行使價，每批 20 個
+2026-06-12 21:32:18,619 - calculation_layer.module22_optimal_strike - INFO -   處理批次 1/3: 行使價 1-20
+2026-06-12 21:32:18,671 - calculation_layer.module22_optimal_strike - INFO -   處理批次 2/3: 行使價 21-40
+2026-06-12 21:32:18,723 - calculation_layer.module22_optimal_strike - INFO -   處理批次 3/3: 行使價 41-41
+2026-06-12 21:32:18,781 - calculation_layer.module22_optimal_strike - INFO - 開始驗證 ATM 期權的 Put-Call Parity...
+2026-06-12 21:32:18,782 - calculation_layer.module22_optimal_strike - INFO -   ATM 行使價: $960.00 (股價: $964.54)
+2026-06-12 21:32:18,782 - calculation_layer.module22_optimal_strike - INFO -   ATM Call 價格: $128.2250
+2026-06-12 21:32:18,782 - calculation_layer.module22_optimal_strike - INFO -   ATM Put 價格: $119.4750
+2026-06-12 21:32:18,782 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:32:18,782 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證器已初始化
+2026-06-12 21:32:18,782 - calculation_layer.module19_put_call_parity - INFO -   交易成本閾值: 0.50%
+2026-06-12 21:32:18,782 - calculation_layer.module19_put_call_parity - INFO - 開始驗證 Put-Call Parity...
+2026-06-12 21:32:18,782 - calculation_layer.module19_put_call_parity - INFO -   Call 價格: $128.2250
+2026-06-12 21:32:18,782 - calculation_layer.module19_put_call_parity - INFO -   Put 價格: $119.4750
+2026-06-12 21:32:18,782 - calculation_layer.module19_put_call_parity - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:32:18,783 - calculation_layer.module19_put_call_parity - INFO -   利率: 4.50%, 時間: 0.0658年
+2026-06-12 21:32:18,783 - calculation_layer.module19_put_call_parity - INFO - 驗證輸入參數...
+2026-06-12 21:32:18,783 - calculation_layer.module19_put_call_parity - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:18,783 - calculation_layer.module19_put_call_parity - INFO -   計算結果:
+2026-06-12 21:32:18,783 - calculation_layer.module19_put_call_parity - INFO -     理論差異 (S×e^(-q×T) - K×e^(-r×T)): $7.3763
+2026-06-12 21:32:18,783 - calculation_layer.module19_put_call_parity - INFO -     實際差異 (C - P): $8.7500
+2026-06-12 21:32:18,783 - calculation_layer.module19_put_call_parity - INFO -     偏離: $1.3737 (1.11%)
+2026-06-12 21:32:18,783 - calculation_layer.module19_put_call_parity - INFO -   * Put-Call Parity 成立，無套利機會
+2026-06-12 21:32:18,783 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證完成
+2026-06-12 21:32:18,783 - calculation_layer.module22_optimal_strike - INFO - * Put-Call Parity 驗證通過，偏離: 1.11%
+2026-06-12 21:32:18,783 - calculation_layer.module22_optimal_strike - INFO - 開始波動率微笑分析...
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析器已初始化
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO - 開始波動率微笑分析...
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO -   當前股價: $964.54
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO -   到期時間: 17 天
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO -   ATM 行使價: $960.00
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO -   ATM IV: 104.15%
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Skew...
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO -     Skew: 2.23% (neutral)
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO -     25 Delta Skew: 2.76%
+2026-06-12 21:32:18,784 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Smile...
+2026-06-12 21:32:18,785 - calculation_layer.module25_volatility_smile - INFO -     Smile 曲線: 0.49%
+2026-06-12 21:32:18,785 - calculation_layer.module25_volatility_smile - INFO -     形狀: neutral
+2026-06-12 21:32:18,785 - calculation_layer.module25_volatility_smile - INFO -     陡峭度: 0.066
+2026-06-12 21:32:18,785 - calculation_layer.module25_volatility_smile - INFO -   分層 IV 數據...
+2026-06-12 21:32:18,785 - calculation_layer.module25_volatility_smile - INFO -   計算 IV 統計...
+2026-06-12 21:32:18,785 - calculation_layer.module25_volatility_smile - INFO -     Call IV: 105.28% ± 2.17%
+2026-06-12 21:32:18,785 - calculation_layer.module25_volatility_smile - INFO -     Put IV: 105.28% ± 2.17%
+2026-06-12 21:32:18,785 - calculation_layer.module25_volatility_smile - INFO -   評估 IV 環境...
+2026-06-12 21:32:18,785 - calculation_layer.module25_volatility_smile - INFO -     環境: put_skew
+2026-06-12 21:32:18,786 - calculation_layer.module25_volatility_smile - INFO -   檢測定價異常...
+2026-06-12 21:32:18,786 - calculation_layer.module25_volatility_smile - WARNING -     發現 18 個定價異常
+2026-06-12 21:32:18,786 - calculation_layer.module25_volatility_smile - INFO -   生成交易建議...
+2026-06-12 21:32:18,786 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析完成
+2026-06-12 21:32:18,786 - calculation_layer.module22_optimal_strike - INFO - * 波動率微笑分析完成
+2026-06-12 21:32:18,786 - calculation_layer.module22_optimal_strike - INFO -   ATM IV: 104.15%
+2026-06-12 21:32:18,786 - calculation_layer.module22_optimal_strike - INFO -   Skew: 2.23%
+2026-06-12 21:32:18,786 - calculation_layer.module22_optimal_strike - INFO -   形狀: neutral
+2026-06-12 21:32:18,786 - calculation_layer.module31_advanced_metrics - INFO - Advanced Metrics analyzer initialized
+2026-06-12 21:32:18,802 - calculation_layer.module31_advanced_metrics - INFO - Advanced metrics calculated: PCR(Vol)=0.04, Max Pain=$890.00, Total GEX=$0.8M
+2026-06-12 21:32:18,803 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價分析完成
+2026-06-12 21:32:18,803 - calculation_layer.module22_optimal_strike - INFO -   分析了 41 個行使價
+2026-06-12 21:32:18,803 - calculation_layer.module22_optimal_strike - INFO -   最佳行使價: $950.00
+2026-06-12 21:32:18,803 - calculation_layer.module22_optimal_strike - INFO -   緩存統計: 命中 0, 未命中 0, 命中率 0.0%
+2026-06-12 21:32:18,853 - calculation_layer.module22_optimal_strike - INFO - Starting optimal strike analysis...
+2026-06-12 21:32:18,853 - calculation_layer.module22_optimal_strike - INFO -   Current price: $964.54
+2026-06-12 21:32:18,853 - calculation_layer.module22_optimal_strike - INFO -   Strategy type: long_put
+2026-06-12 21:32:18,854 - calculation_layer.module22_optimal_strike - INFO -   Days to expiration: 24
+2026-06-12 21:32:18,854 - calculation_layer.module22_optimal_strike - INFO -   IV Rank: N/A, using neutral IV score fallback
+2026-06-12 21:32:18,854 - calculation_layer.module22_optimal_strike - INFO -   Using support as target price: $960.30
+2026-06-12 21:32:18,858 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 48 data points (mode=smile_fallback, dtes=1).
+2026-06-12 21:32:18,860 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:32:18,860 - calculation_layer.module30_unusual_activity - INFO -   detected 0 unusual signals (calls=0, puts=0)
+2026-06-12 21:32:18,861 - calculation_layer.module22_optimal_strike - INFO -   行使價選取: ATM 上下各最多 20 個
+2026-06-12 21:32:18,861 - calculation_layer.module22_optimal_strike - INFO -   實際選取範圍: $760.00 - $1160.00
+2026-06-12 21:32:18,861 - calculation_layer.module22_optimal_strike - INFO -   選取數量: 41 個
+2026-06-12 21:32:18,861 - calculation_layer.module22_optimal_strike - INFO -   開始批處理分析: 總共 41 個行使價，每批 20 個
+2026-06-12 21:32:18,861 - calculation_layer.module22_optimal_strike - INFO -   處理批次 1/3: 行使價 1-20
+2026-06-12 21:32:18,918 - calculation_layer.module22_optimal_strike - INFO -   處理批次 2/3: 行使價 21-40
+2026-06-12 21:32:18,968 - calculation_layer.module22_optimal_strike - INFO -   處理批次 3/3: 行使價 41-41
+2026-06-12 21:32:19,024 - calculation_layer.module22_optimal_strike - INFO - 開始驗證 ATM 期權的 Put-Call Parity...
+2026-06-12 21:32:19,024 - calculation_layer.module22_optimal_strike - INFO -   ATM 行使價: $960.00 (股價: $964.54)
+2026-06-12 21:32:19,025 - calculation_layer.module22_optimal_strike - INFO -   ATM Call 價格: $128.2250
+2026-06-12 21:32:19,025 - calculation_layer.module22_optimal_strike - INFO -   ATM Put 價格: $119.4750
+2026-06-12 21:32:19,025 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:32:19,025 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證器已初始化
+2026-06-12 21:32:19,025 - calculation_layer.module19_put_call_parity - INFO -   交易成本閾值: 0.50%
+2026-06-12 21:32:19,025 - calculation_layer.module19_put_call_parity - INFO - 開始驗證 Put-Call Parity...
+2026-06-12 21:32:19,025 - calculation_layer.module19_put_call_parity - INFO -   Call 價格: $128.2250
+2026-06-12 21:32:19,025 - calculation_layer.module19_put_call_parity - INFO -   Put 價格: $119.4750
+2026-06-12 21:32:19,025 - calculation_layer.module19_put_call_parity - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:32:19,025 - calculation_layer.module19_put_call_parity - INFO -   利率: 4.50%, 時間: 0.0658年
+2026-06-12 21:32:19,025 - calculation_layer.module19_put_call_parity - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,026 - calculation_layer.module19_put_call_parity - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,026 - calculation_layer.module19_put_call_parity - INFO -   計算結果:
+2026-06-12 21:32:19,026 - calculation_layer.module19_put_call_parity - INFO -     理論差異 (S×e^(-q×T) - K×e^(-r×T)): $7.3763
+2026-06-12 21:32:19,026 - calculation_layer.module19_put_call_parity - INFO -     實際差異 (C - P): $8.7500
+2026-06-12 21:32:19,026 - calculation_layer.module19_put_call_parity - INFO -     偏離: $1.3737 (1.11%)
+2026-06-12 21:32:19,026 - calculation_layer.module19_put_call_parity - INFO -   * Put-Call Parity 成立，無套利機會
+2026-06-12 21:32:19,026 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證完成
+2026-06-12 21:32:19,026 - calculation_layer.module22_optimal_strike - INFO - * Put-Call Parity 驗證通過，偏離: 1.11%
+2026-06-12 21:32:19,026 - calculation_layer.module22_optimal_strike - INFO - 開始波動率微笑分析...
+2026-06-12 21:32:19,026 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析器已初始化
+2026-06-12 21:32:19,026 - calculation_layer.module25_volatility_smile - INFO - 開始波動率微笑分析...
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -   當前股價: $964.54
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -   到期時間: 17 天
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -   ATM 行使價: $960.00
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -   ATM IV: 104.15%
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Skew...
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -     Skew: 2.23% (neutral)
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -     25 Delta Skew: 2.76%
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Smile...
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -     Smile 曲線: 0.49%
+2026-06-12 21:32:19,027 - calculation_layer.module25_volatility_smile - INFO -     形狀: neutral
+2026-06-12 21:32:19,028 - calculation_layer.module25_volatility_smile - INFO -     陡峭度: 0.066
+2026-06-12 21:32:19,028 - calculation_layer.module25_volatility_smile - INFO -   分層 IV 數據...
+2026-06-12 21:32:19,028 - calculation_layer.module25_volatility_smile - INFO -   計算 IV 統計...
+2026-06-12 21:32:19,028 - calculation_layer.module25_volatility_smile - INFO -     Call IV: 105.28% ± 2.17%
+2026-06-12 21:32:19,028 - calculation_layer.module25_volatility_smile - INFO -     Put IV: 105.28% ± 2.17%
+2026-06-12 21:32:19,028 - calculation_layer.module25_volatility_smile - INFO -   評估 IV 環境...
+2026-06-12 21:32:19,028 - calculation_layer.module25_volatility_smile - INFO -     環境: put_skew
+2026-06-12 21:32:19,028 - calculation_layer.module25_volatility_smile - INFO -   檢測定價異常...
+2026-06-12 21:32:19,028 - calculation_layer.module25_volatility_smile - WARNING -     發現 18 個定價異常
+2026-06-12 21:32:19,029 - calculation_layer.module25_volatility_smile - INFO -   生成交易建議...
+2026-06-12 21:32:19,029 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析完成
+2026-06-12 21:32:19,029 - calculation_layer.module22_optimal_strike - INFO - * 波動率微笑分析完成
+2026-06-12 21:32:19,029 - calculation_layer.module22_optimal_strike - INFO -   ATM IV: 104.15%
+2026-06-12 21:32:19,029 - calculation_layer.module22_optimal_strike - INFO -   Skew: 2.23%
+2026-06-12 21:32:19,029 - calculation_layer.module22_optimal_strike - INFO -   形狀: neutral
+2026-06-12 21:32:19,044 - calculation_layer.module31_advanced_metrics - INFO - Advanced metrics calculated: PCR(Vol)=0.04, Max Pain=$890.00, Total GEX=$0.8M
+2026-06-12 21:32:19,045 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價分析完成
+2026-06-12 21:32:19,046 - calculation_layer.module22_optimal_strike - INFO -   分析了 31 個行使價
+2026-06-12 21:32:19,046 - calculation_layer.module22_optimal_strike - INFO -   最佳行使價: $1050.00
+2026-06-12 21:32:19,046 - calculation_layer.module22_optimal_strike - INFO -   緩存統計: 命中 0, 未命中 0, 命中率 0.0%
+2026-06-12 21:32:19,099 - calculation_layer.module22_optimal_strike - INFO - Starting optimal strike analysis...
+2026-06-12 21:32:19,099 - calculation_layer.module22_optimal_strike - INFO -   Current price: $964.54
+2026-06-12 21:32:19,099 - calculation_layer.module22_optimal_strike - INFO -   Strategy type: short_call
+2026-06-12 21:32:19,099 - calculation_layer.module22_optimal_strike - INFO -   Days to expiration: 24
+2026-06-12 21:32:19,099 - calculation_layer.module22_optimal_strike - INFO -   IV Rank: N/A, using neutral IV score fallback
+2026-06-12 21:32:19,100 - calculation_layer.module22_optimal_strike - INFO -   Using support as target price: $960.30
+2026-06-12 21:32:19,104 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 48 data points (mode=smile_fallback, dtes=1).
+2026-06-12 21:32:19,106 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:32:19,106 - calculation_layer.module30_unusual_activity - INFO -   detected 0 unusual signals (calls=0, puts=0)
+2026-06-12 21:32:19,106 - calculation_layer.module22_optimal_strike - INFO -   行使價選取: ATM 上下各最多 20 個
+2026-06-12 21:32:19,106 - calculation_layer.module22_optimal_strike - INFO -   實際選取範圍: $760.00 - $1160.00
+2026-06-12 21:32:19,107 - calculation_layer.module22_optimal_strike - INFO -   選取數量: 41 個
+2026-06-12 21:32:19,107 - calculation_layer.module22_optimal_strike - INFO -   開始批處理分析: 總共 41 個行使價，每批 20 個
+2026-06-12 21:32:19,107 - calculation_layer.module22_optimal_strike - INFO -   處理批次 1/3: 行使價 1-20
+2026-06-12 21:32:19,158 - calculation_layer.module22_optimal_strike - INFO -   處理批次 2/3: 行使價 21-40
+2026-06-12 21:32:19,210 - calculation_layer.module22_optimal_strike - INFO -   處理批次 3/3: 行使價 41-41
+2026-06-12 21:32:19,270 - calculation_layer.module22_optimal_strike - INFO - 開始驗證 ATM 期權的 Put-Call Parity...
+2026-06-12 21:32:19,270 - calculation_layer.module22_optimal_strike - INFO -   ATM 行使價: $960.00 (股價: $964.54)
+2026-06-12 21:32:19,270 - calculation_layer.module22_optimal_strike - INFO -   ATM Call 價格: $128.2250
+2026-06-12 21:32:19,270 - calculation_layer.module22_optimal_strike - INFO -   ATM Put 價格: $119.4750
+2026-06-12 21:32:19,270 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:32:19,270 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證器已初始化
+2026-06-12 21:32:19,270 - calculation_layer.module19_put_call_parity - INFO -   交易成本閾值: 0.50%
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO - 開始驗證 Put-Call Parity...
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO -   Call 價格: $128.2250
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO -   Put 價格: $119.4750
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO -   利率: 4.50%, 時間: 0.0658年
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO -   計算結果:
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO -     理論差異 (S×e^(-q×T) - K×e^(-r×T)): $7.3763
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO -     實際差異 (C - P): $8.7500
+2026-06-12 21:32:19,271 - calculation_layer.module19_put_call_parity - INFO -     偏離: $1.3737 (1.11%)
+2026-06-12 21:32:19,272 - calculation_layer.module19_put_call_parity - INFO -   * Put-Call Parity 成立，無套利機會
+2026-06-12 21:32:19,272 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證完成
+2026-06-12 21:32:19,272 - calculation_layer.module22_optimal_strike - INFO - * Put-Call Parity 驗證通過，偏離: 1.11%
+2026-06-12 21:32:19,272 - calculation_layer.module22_optimal_strike - INFO - 開始波動率微笑分析...
+2026-06-12 21:32:19,272 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析器已初始化
+2026-06-12 21:32:19,272 - calculation_layer.module25_volatility_smile - INFO - 開始波動率微笑分析...
+2026-06-12 21:32:19,272 - calculation_layer.module25_volatility_smile - INFO -   當前股價: $964.54
+2026-06-12 21:32:19,272 - calculation_layer.module25_volatility_smile - INFO -   到期時間: 17 天
+2026-06-12 21:32:19,272 - calculation_layer.module25_volatility_smile - INFO -   ATM 行使價: $960.00
+2026-06-12 21:32:19,272 - calculation_layer.module25_volatility_smile - INFO -   ATM IV: 104.15%
+2026-06-12 21:32:19,272 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Skew...
+2026-06-12 21:32:19,273 - calculation_layer.module25_volatility_smile - INFO -     Skew: 2.23% (neutral)
+2026-06-12 21:32:19,273 - calculation_layer.module25_volatility_smile - INFO -     25 Delta Skew: 2.76%
+2026-06-12 21:32:19,273 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Smile...
+2026-06-12 21:32:19,273 - calculation_layer.module25_volatility_smile - INFO -     Smile 曲線: 0.49%
+2026-06-12 21:32:19,273 - calculation_layer.module25_volatility_smile - INFO -     形狀: neutral
+2026-06-12 21:32:19,273 - calculation_layer.module25_volatility_smile - INFO -     陡峭度: 0.066
+2026-06-12 21:32:19,273 - calculation_layer.module25_volatility_smile - INFO -   分層 IV 數據...
+2026-06-12 21:32:19,273 - calculation_layer.module25_volatility_smile - INFO -   計算 IV 統計...
+2026-06-12 21:32:19,274 - calculation_layer.module25_volatility_smile - INFO -     Call IV: 105.28% ± 2.17%
+2026-06-12 21:32:19,274 - calculation_layer.module25_volatility_smile - INFO -     Put IV: 105.28% ± 2.17%
+2026-06-12 21:32:19,274 - calculation_layer.module25_volatility_smile - INFO -   評估 IV 環境...
+2026-06-12 21:32:19,274 - calculation_layer.module25_volatility_smile - INFO -     環境: put_skew
+2026-06-12 21:32:19,274 - calculation_layer.module25_volatility_smile - INFO -   檢測定價異常...
+2026-06-12 21:32:19,274 - calculation_layer.module25_volatility_smile - WARNING -     發現 18 個定價異常
+2026-06-12 21:32:19,274 - calculation_layer.module25_volatility_smile - INFO -   生成交易建議...
+2026-06-12 21:32:19,274 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析完成
+2026-06-12 21:32:19,274 - calculation_layer.module22_optimal_strike - INFO - * 波動率微笑分析完成
+2026-06-12 21:32:19,275 - calculation_layer.module22_optimal_strike - INFO -   ATM IV: 104.15%
+2026-06-12 21:32:19,275 - calculation_layer.module22_optimal_strike - INFO -   Skew: 2.23%
+2026-06-12 21:32:19,275 - calculation_layer.module22_optimal_strike - INFO -   形狀: neutral
+2026-06-12 21:32:19,290 - calculation_layer.module31_advanced_metrics - INFO - Advanced metrics calculated: PCR(Vol)=0.04, Max Pain=$890.00, Total GEX=$0.8M
+2026-06-12 21:32:19,292 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價分析完成
+2026-06-12 21:32:19,292 - calculation_layer.module22_optimal_strike - INFO -   分析了 41 個行使價
+2026-06-12 21:32:19,292 - calculation_layer.module22_optimal_strike - INFO -   最佳行使價: $950.00
+2026-06-12 21:32:19,292 - calculation_layer.module22_optimal_strike - INFO -   緩存統計: 命中 0, 未命中 0, 命中率 0.0%
+2026-06-12 21:32:19,343 - calculation_layer.module22_optimal_strike - INFO - Starting optimal strike analysis...
+2026-06-12 21:32:19,344 - calculation_layer.module22_optimal_strike - INFO -   Current price: $964.54
+2026-06-12 21:32:19,344 - calculation_layer.module22_optimal_strike - INFO -   Strategy type: short_put
+2026-06-12 21:32:19,344 - calculation_layer.module22_optimal_strike - INFO -   Days to expiration: 24
+2026-06-12 21:32:19,344 - calculation_layer.module22_optimal_strike - INFO -   IV Rank: N/A, using neutral IV score fallback
+2026-06-12 21:32:19,344 - calculation_layer.module22_optimal_strike - INFO -   Using resistance as target price: $968.78
+2026-06-12 21:32:19,348 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 48 data points (mode=smile_fallback, dtes=1).
+2026-06-12 21:32:19,350 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:32:19,351 - calculation_layer.module30_unusual_activity - INFO -   detected 0 unusual signals (calls=0, puts=0)
+2026-06-12 21:32:19,351 - calculation_layer.module22_optimal_strike - INFO -   行使價選取: ATM 上下各最多 20 個
+2026-06-12 21:32:19,351 - calculation_layer.module22_optimal_strike - INFO -   實際選取範圍: $760.00 - $1160.00
+2026-06-12 21:32:19,351 - calculation_layer.module22_optimal_strike - INFO -   選取數量: 41 個
+2026-06-12 21:32:19,351 - calculation_layer.module22_optimal_strike - INFO -   開始批處理分析: 總共 41 個行使價，每批 20 個
+2026-06-12 21:32:19,351 - calculation_layer.module22_optimal_strike - INFO -   處理批次 1/3: 行使價 1-20
+2026-06-12 21:32:19,402 - calculation_layer.module22_optimal_strike - INFO -   處理批次 2/3: 行使價 21-40
+2026-06-12 21:32:19,452 - calculation_layer.module22_optimal_strike - INFO -   處理批次 3/3: 行使價 41-41
+2026-06-12 21:32:19,506 - calculation_layer.module22_optimal_strike - INFO - 開始驗證 ATM 期權的 Put-Call Parity...
+2026-06-12 21:32:19,506 - calculation_layer.module22_optimal_strike - INFO -   ATM 行使價: $960.00 (股價: $964.54)
+2026-06-12 21:32:19,506 - calculation_layer.module22_optimal_strike - INFO -   ATM Call 價格: $128.2250
+2026-06-12 21:32:19,506 - calculation_layer.module22_optimal_strike - INFO -   ATM Put 價格: $119.4750
+2026-06-12 21:32:19,506 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:32:19,506 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證器已初始化
+2026-06-12 21:32:19,506 - calculation_layer.module19_put_call_parity - INFO -   交易成本閾值: 0.50%
+2026-06-12 21:32:19,506 - calculation_layer.module19_put_call_parity - INFO - 開始驗證 Put-Call Parity...
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO -   Call 價格: $128.2250
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO -   Put 價格: $119.4750
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO -   股價: $964.54, 行使價: $960.00
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO -   利率: 4.50%, 時間: 0.0658年
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO -   計算結果:
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO -     理論差異 (S×e^(-q×T) - K×e^(-r×T)): $7.3763
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO -     實際差異 (C - P): $8.7500
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO -     偏離: $1.3737 (1.11%)
+2026-06-12 21:32:19,507 - calculation_layer.module19_put_call_parity - INFO -   * Put-Call Parity 成立，無套利機會
+2026-06-12 21:32:19,508 - calculation_layer.module19_put_call_parity - INFO - * Put-Call Parity 驗證完成
+2026-06-12 21:32:19,508 - calculation_layer.module22_optimal_strike - INFO - * Put-Call Parity 驗證通過，偏離: 1.11%
+2026-06-12 21:32:19,508 - calculation_layer.module22_optimal_strike - INFO - 開始波動率微笑分析...
+2026-06-12 21:32:19,508 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析器已初始化
+2026-06-12 21:32:19,508 - calculation_layer.module25_volatility_smile - INFO - 開始波動率微笑分析...
+2026-06-12 21:32:19,508 - calculation_layer.module25_volatility_smile - INFO -   當前股價: $964.54
+2026-06-12 21:32:19,508 - calculation_layer.module25_volatility_smile - INFO -   到期時間: 17 天
+2026-06-12 21:32:19,508 - calculation_layer.module25_volatility_smile - INFO -   ATM 行使價: $960.00
+2026-06-12 21:32:19,508 - calculation_layer.module25_volatility_smile - INFO -   ATM IV: 104.15%
+2026-06-12 21:32:19,508 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Skew...
+2026-06-12 21:32:19,509 - calculation_layer.module25_volatility_smile - INFO -     Skew: 2.23% (neutral)
+2026-06-12 21:32:19,509 - calculation_layer.module25_volatility_smile - INFO -     25 Delta Skew: 2.76%
+2026-06-12 21:32:19,509 - calculation_layer.module25_volatility_smile - INFO -   計算 IV Smile...
+2026-06-12 21:32:19,509 - calculation_layer.module25_volatility_smile - INFO -     Smile 曲線: 0.49%
+2026-06-12 21:32:19,509 - calculation_layer.module25_volatility_smile - INFO -     形狀: neutral
+2026-06-12 21:32:19,509 - calculation_layer.module25_volatility_smile - INFO -     陡峭度: 0.066
+2026-06-12 21:32:19,509 - calculation_layer.module25_volatility_smile - INFO -   分層 IV 數據...
+2026-06-12 21:32:19,509 - calculation_layer.module25_volatility_smile - INFO -   計算 IV 統計...
+2026-06-12 21:32:19,510 - calculation_layer.module25_volatility_smile - INFO -     Call IV: 105.28% ± 2.17%
+2026-06-12 21:32:19,510 - calculation_layer.module25_volatility_smile - INFO -     Put IV: 105.28% ± 2.17%
+2026-06-12 21:32:19,510 - calculation_layer.module25_volatility_smile - INFO -   評估 IV 環境...
+2026-06-12 21:32:19,510 - calculation_layer.module25_volatility_smile - INFO -     環境: put_skew
+2026-06-12 21:32:19,510 - calculation_layer.module25_volatility_smile - INFO -   檢測定價異常...
+2026-06-12 21:32:19,510 - calculation_layer.module25_volatility_smile - WARNING -     發現 18 個定價異常
+2026-06-12 21:32:19,510 - calculation_layer.module25_volatility_smile - INFO -   生成交易建議...
+2026-06-12 21:32:19,510 - calculation_layer.module25_volatility_smile - INFO - * 波動率微笑分析完成
+2026-06-12 21:32:19,511 - calculation_layer.module22_optimal_strike - INFO - * 波動率微笑分析完成
+2026-06-12 21:32:19,511 - calculation_layer.module22_optimal_strike - INFO -   ATM IV: 104.15%
+2026-06-12 21:32:19,511 - calculation_layer.module22_optimal_strike - INFO -   Skew: 2.23%
+2026-06-12 21:32:19,511 - calculation_layer.module22_optimal_strike - INFO -   形狀: neutral
+2026-06-12 21:32:19,526 - calculation_layer.module31_advanced_metrics - INFO - Advanced metrics calculated: PCR(Vol)=0.04, Max Pain=$890.00, Total GEX=$0.8M
+2026-06-12 21:32:19,527 - calculation_layer.module22_optimal_strike - INFO - * 最佳行使價分析完成
+2026-06-12 21:32:19,527 - calculation_layer.module22_optimal_strike - INFO -   分析了 15 個行使價
+2026-06-12 21:32:19,527 - calculation_layer.module22_optimal_strike - INFO -   最佳行使價: $800.00
+2026-06-12 21:32:19,527 - calculation_layer.module22_optimal_strike - INFO -   緩存統計: 命中 0, 未命中 0, 命中率 0.0%
+2026-06-12 21:32:19,586 - calculation_layer.module7_long_call - INFO - * Long Call計算器已初始化
+2026-06-12 21:32:19,586 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:32:19,586 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,586 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,587 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,588 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:32:19,588 - calculation_layer.module7_long_call - INFO - 開始計算Long Call損益...
+2026-06-12 21:32:19,588 - calculation_layer.module7_long_call - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,588 - calculation_layer.module7_long_call - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,588 - calculation_layer.module7_long_call - INFO - * Long Call計算完成
+2026-06-12 21:32:19,588 - calculation_layer.module7_long_call - INFO - 開始計算 Long Call 當前持倉損益...
+2026-06-12 21:32:19,588 - calculation_layer.module7_long_call - INFO - * Long Call 當前持倉損益計算完成
+2026-06-12 21:32:19,588 - calculation_layer.module8_long_put - INFO - * Long Put計算器已初始化
+2026-06-12 21:32:19,588 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:32:19,588 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:32:19,589 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:32:19,590 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,590 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,590 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:32:19,590 - calculation_layer.module8_long_put - INFO - 開始計算Long Put損益...
+2026-06-12 21:32:19,590 - calculation_layer.module8_long_put - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,590 - calculation_layer.module8_long_put - INFO - * 輸入參數驗證通過
+2026-06-12 21:32:19,590 - calculation_layer.module8_long_put - INFO - * Long Put計算完成
+2026-06-12 21:32:19,590 - calculation_layer.module8_long_put - INFO - 開始計算 Long Put 當前持倉損益...
+2026-06-12 21:32:19,590 - calculation_layer.module8_long_put - INFO - * Long Put 當前持倉損益計算完成
+2026-06-12 21:32:19,590 - calculation_layer.module14_monitoring_posts - INFO - * 12監察崗位計算器已初始化
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - INFO - 開始12監察崗位分析...
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - INFO -   監察10個關鍵指標...
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - INFO - 驗證輸入參數...
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - INFO -   輸入參數驗證通過
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位3警報: IV過高 (104.27% > 29.34%)
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位4警報: Delta不在目標範圍 (0.5892)
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - WARNING - ! 崗位8警報: ATR波幅過大 (75.27)
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - INFO -   崗位11: 34天後到期 - 金曹老師推薦的最佳交易窗口
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - INFO -   監察結果:
+2026-06-12 21:32:19,591 - calculation_layer.module14_monitoring_posts - INFO -     警報數: 3
+2026-06-12 21:32:19,592 - calculation_layer.module14_monitoring_posts - INFO -     風險級別: 中風險
+2026-06-12 21:32:19,592 - calculation_layer.module14_monitoring_posts - INFO -   12監察崗位分析完成
+2026-06-12 21:32:19,592 - main - INFO - * 模塊22更新: refreshed with surface + expiry context
+2026-06-12 21:32:19,592 - main - INFO - 
+→ 運行 Module 28: 資金倉位計算器...
+2026-06-12 21:32:19,592 - main - INFO -   總資金: HKD 130,000
+2026-06-12 21:32:19,592 - main - INFO -   建議張數: 1 張
+2026-06-12 21:32:19,593 - main - INFO -   投入金額: $13545.0
+2026-06-12 21:32:19,593 - main - INFO -   最大虧損: $13545.0 (81.4%)
+2026-06-12 21:32:19,593 - main - INFO -   風險評級: 🔴 高風險
+2026-06-12 21:32:19,593 - main - INFO - * 模塊28完成: 資金倉位計算
+2026-06-12 21:32:19,593 - main - INFO - 
+→ 運行 Module 30: 異動期權分析...
+2026-06-12 21:32:19,593 - calculation_layer.module30_unusual_activity - INFO - * Unusual activity analyzer initialized
+2026-06-12 21:32:19,594 - calculation_layer.module30_unusual_activity - INFO - Analyzing unusual options activity...
+2026-06-12 21:32:19,604 - calculation_layer.module30_unusual_activity - INFO -   detected 2 unusual signals (calls=2, puts=0)
+2026-06-12 21:32:19,604 - main - INFO - * 模塊30完成: 發現 2 個 Call 異動, 0 個 Put 異動
+2026-06-12 21:32:19,605 - main - INFO - 
+→ 運行 Module 31: 高級市場指標...
+2026-06-12 21:32:19,605 - calculation_layer.module31_advanced_metrics - INFO - Advanced Metrics analyzer initialized
+2026-06-12 21:32:19,631 - calculation_layer.module31_advanced_metrics - INFO - Advanced metrics calculated: PCR(Vol)=0.14, Max Pain=$920.00, Total GEX=$0.2M
+2026-06-12 21:32:19,632 - main - INFO -   Put/Call Ratio (OI): 0.95
+2026-06-12 21:32:19,632 - main - INFO -   Max Pain: $920.0
+2026-06-12 21:32:19,632 - main - INFO - * 模塊31完成: 高級市場指標
+2026-06-12 21:32:19,632 - main - INFO - 
+→ 運行 Module 32: 複雜策略分析...
+2026-06-12 21:32:19,633 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:32:19,633 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-06-12 21:32:19,633 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-06-12 21:32:19,633 - calculation_layer.module16_greeks - INFO - * Greeks 計算器已初始化
+2026-06-12 21:32:19,633 - calculation_layer.module32_complex_strategies - INFO - * 高級組合策略分析器 (Complex Strategy) 已初始化
+2026-06-12 21:32:19,693 - main - INFO - * 模塊32完成: 發現 5 個複雜策略
+2026-06-12 21:32:19,693 - main - INFO - 
+→ 運行策略推薦引擎...
+2026-06-12 21:32:19,693 - main - INFO -   趨勢來源: Module 24 技術分析 (Up)
+2026-06-12 21:32:19,693 - main - INFO -   IV Rank: N/A, IV Percentile: N/A, IV/HV: 1.03, ???? Undervalued
+2026-06-12 21:32:19,693 - main - INFO -   ????? $960.30, ????? $968.78
+2026-06-12 21:32:19,694 - calculation_layer.strategy_recommendation - INFO - * Strategy recommendation analysis: Price=$964.54, IV Rank=N/A, IV Percentile=N/A, IV/HV=1.03, Trend=Up
+2026-06-12 21:32:19,694 - calculation_layer.strategy_recommendation - INFO -   IV regime: High=False, Low=False, Neutral=True
+2026-06-12 21:32:19,694 - calculation_layer.strategy_recommendation - INFO -   IV Rank/Percentile unavailable, using IV/HV ratio as fallback
+2026-06-12 21:32:19,694 - calculation_layer.strategy_recommendation - INFO -   No strong setup matched; generating conservative fallback recommendation
+2026-06-12 21:32:19,694 - calculation_layer.strategy_recommendation - INFO - * Strategy recommendation complete: 1 recommendations
+2026-06-12 21:32:19,715 - main - INFO - * 策略推薦完成: 生成 1 個建議
+2026-06-12 21:32:19,715 - main - INFO - 
+→ Phase 8: 日內交易分析 (VWAP / ORB / 0DTE)...
+2026-06-12 21:32:19,716 - data_layer.ibkr_client - INFO - Phase 8: 獲取 MU 日內 K 線 (bar=1 min, duration=1 D)...
+2026-06-12 21:32:19,716 - data_layer.ibkr_client - INFO - 開始獲取 MU 歷史數據 (IBKR)... (週期: 1d, 間隔: 1m)
+2026-06-12 21:32:24,282 - data_layer.ibkr_client - INFO - [OK] Fetched 3 IBKR historical bars for MU (1 min)
+2026-06-12 21:32:24,283 - data_layer.ibkr_client - INFO - * Phase 8: 獲取 MU 日內 3 條 K 線
+2026-06-12 21:32:24,285 - main - INFO -   * 獲取 3 條 1 分鐘 K 線，按模組成熟度執行日內分析...
+2026-06-12 21:32:24,286 - calculation_layer.module_vwap_intraday - INFO - 開始計算 MU VWAP...
+2026-06-12 21:32:24,305 - calculation_layer.module_vwap_intraday - INFO -   VWAP: $967.84 | 現價: $964.54 | 偏差: -0.34% | 信號: bearish (strong)
+2026-06-12 21:32:24,306 - main - INFO -   * VWAP: $967.84 | 信號: bearish (strong)
+2026-06-12 21:32:24,306 - data_layer.data_fetcher - INFO - 開始獲取 MU 期權到期日期...
+2026-06-12 21:32:24,306 - data_layer.data_fetcher - INFO -   使用 IBKR API...
+2026-06-12 21:32:24,306 - data_layer.ibkr_client - INFO - 開始獲取 MU 期權到期日列表 (IBKR)...
+2026-06-12 21:32:24,664 - data_layer.ibkr_client - INFO - [OK] Fetched 21 IBKR expirations for MU
+2026-06-12 21:32:24,664 - data_layer.data_fetcher - INFO - ✓ 成功獲取 MU 的 21 個到期日期 (IBKR)
+2026-06-12 21:32:24,664 - calculation_layer.module_0dte_filter - INFO - Analyzing 0DTE/1DTE expirations for MU
+2026-06-12 21:32:24,665 - calculation_layer.module_0dte_filter - INFO - Recommended expiry 2026-06-12 (calendar=0, trading=0)
+2026-06-12 21:32:24,665 - main - INFO -   * 0DTE: 推薦到期日 2026-06-12 | 綜合信號: bearish
+2026-06-12 21:32:24,665 - main - INFO - * Phase 8 日內分析完成
+2026-06-12 21:32:24,665 - main - INFO - 
+→ 第4步: 生成分析報告...
+2026-06-12 21:32:24,747 - main - INFO - 發現歷史記錄 (2026-06-12T02:25:51.986786)，正在對比...
+2026-06-12 21:32:24,748 - main - INFO - 發現 1 個異動信號!
+2026-06-12 21:32:24,778 - main - INFO - * Option snapshot saved: output/MU\json\option_snapshot_MU_20260612_213224.json
+2026-06-12 21:32:24,778 - output_layer.report_generator - INFO - 開始生成報告...
+2026-06-12 21:32:25,550 - output_layer.report_generator - INFO - * JSON報告已保存: output/MU\json\report_MU_20260612_213224.json
+2026-06-12 21:32:25,567 - output_layer.report_generator - INFO - * CSV報告已保存: output/MU\csv\report_MU_20260612_213224.csv
+2026-06-12 21:32:25,572 - output_layer.report_generator - INFO - * 報告已生成 (按股票代號分類)
+2026-06-12 21:32:25,572 - output_layer.report_generator - INFO -   JSON: output/MU\json\report_MU_20260612_213224.json
+2026-06-12 21:32:25,572 - output_layer.report_generator - INFO -   CSV: output/MU\csv\report_MU_20260612_213224.csv
+2026-06-12 21:32:25,572 - output_layer.report_generator - INFO -   TXT: output/MU\report_MU_20260612_213224.txt
+2026-06-12 21:32:25,573 - output_layer.history_manager - INFO - 已更新歷史索引: MU
+2026-06-12 21:32:25,573 - main - INFO - 
+* 分析完成！結果已生成
+2026-06-12 21:32:25,574 - main - INFO - ======================================================================
+2026-06-12 21:32:25,581 - ib_insync.ib - INFO - Disconnecting from 127.0.0.1:4002, 132 kB sent in 1832 messages, 6.10 MB received in 67738 messages, session time 140 s.
+2026-06-12 21:32:25,581 - ib_insync.client - INFO - Disconnecting
+2026-06-12 21:32:25,581 - data_layer.ibkr_client - INFO - * IBKR 已斷開連接
+Traceback (most recent call last):
+  File "D:\option_trading_system\scripts\run_long_call_scan.py", line 359, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "D:\option_trading_system\scripts\run_long_call_scan.py", line 73, in main
+    results.append(summarize_analysis(ticker, args.expiration, analysis))
+                   ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\option_trading_system\scripts\run_long_call_scan.py", line 116, in summarize_analysis
+    calls = ((raw_data.get("option_chain") or {}).get("calls") or [])
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\anaconda3\Lib\site-packages\pandas\core\generic.py", line 1577, in __nonzero__
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: The truth value of a DataFrame is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all().

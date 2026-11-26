@@ -1,0 +1,486 @@
+======================================================================
+期權交易分析系統 - 完整分析報告
+======================================================================
+
+股票代碼: MSFT
+分析日期: 2025-11-25
+生成時間: 2025-11-25 21:28:59
+
+======================================================================
+數據源狀態
+======================================================================
+IBKR 啟用: 否
+IBKR 連接: 否
+
+降級數據源使用情況:
+  stock_info: Finviz
+  option_chain: yfinance
+  earnings_calendar: finnhub
+  finviz_data: Partial data (10/11 fields)
+  option_greeks: self_calculated
+
+API 故障記錄:
+  Yahoo Finance: 1 次故障
+  Finviz: 1 次故障
+
+======================================================================
+原始市場數據
+======================================================================
+當前股價: $474.00
+隱含波動率: 19.63%
+EPS: $14.08
+派息: $3.40
+無風險利率: 4.06%
+VIX: 20.11
+
+======================================================================
+計算結果詳解
+======================================================================
+
+┌─ Module 1: IV價格區間預測 (多信心度) ────────┐
+│
+│ 股票: MSFT
+│ 當前價格: $474.00
+│ 隱含波動率: 19.6%
+│ 到期天數: 22個交易日
+│
+│ 信心度 | Z值  | 波動幅度  | 支持位    | 阻力位    | 波動%
+│ ───────┼──────┼──────────┼──────────┼──────────┼──────
+│ 68%    | 1.00 | ±$ 27.49 | $ 446.51 | $ 501.49 | ± 5.8%
+│ 80%    | 1.28 | ±$ 35.19 | $ 438.81 | $ 509.19 | ± 7.4%
+│ 90%    | 1.65 | ±$ 45.23 | $ 428.77 | $ 519.23 | ± 9.5%
+│ 95%    | 1.96 | ±$ 53.89 | $ 420.11 | $ 527.89 | ±11.4%
+│ 99%    | 2.58 | ±$ 70.93 | $ 403.07 | $ 544.93 | ±15.0%
+│
+│ 💡 解讀:
+│ - 68%機率股價在 $446.51-$501.49 範圍內
+│ - 90%機率股價在 $428.77-$519.23 範圍內
+│ - 99%機率股價在 $403.07-$544.93 範圍內
+│
+└────────────────────────────────────────────┘
+
+
+module1_support_resistance:
+  stock_price: 474.0
+  implied_volatility: 19.63
+  days_to_expiration: 22
+  z_score: 1.645
+  confidence_level: 90% (1.645 σ)
+  price_move: 45.23
+  support_level: 428.77
+  resistance_level: 519.23
+  volatility_percentage: 9.54
+  calculation_date: 2025-11-25
+
+module2_fair_value:
+  stock_price: 474.0
+  risk_free_rate: 4.06
+  days_to_expiration: 22
+  expected_dividend: 3.4
+  time_factor: 0.0603
+  fair_value: 471.76
+  forward_price: 471.76
+  difference: -2.24
+  calculation_method: Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)
+  note: 此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)
+  calculation_date: 2025-11-25
+
+======================================================================
+期權策略分析 - 行使價選擇
+======================================================================
+
+選擇的行使價: $475.00
+當前股價: $474.00
+價差: $-1.00
+價內程度: ATM（平價）
+選擇邏輯: 選擇最接近當前股價的行使價
+
+💡 說明:
+  - ATM（平價）: 行使價接近當前股價（±$2.50）
+  - ITM（價內）: 行使價低於當前股價（Call 有內在價值）
+  - OTM（價外）: 行使價高於當前股價（Call 無內在價值）
+
+
+module4_pe_valuation:
+  eps: 14.08
+  pe_multiple: 25.25
+  estimated_price: 355.52
+  current_price: 474.0
+  difference: -118.48
+  difference_percentage: -25.0
+  valuation: 高估 (<-10%)
+  calculation_date: 2025-11-25
+  peg_ratio: 1.89
+  peg_valuation: 合理（PEG 1-2）
+
+module5_rate_pe_relation:
+  long_term_rate: 4.06
+  reasonable_pe: 24.63
+  current_pe: 25.25
+  pe_difference: 0.62
+  valuation: 符合利率基準 (±1倍)
+  rate_change_impact: 利率正常，PE處於合理水平
+  calculation_date: 2025-11-25
+  行業: Unknown
+  行業比較: 無行業數據
+  peg_ratio: 1.89
+  PEG評估: ! PEG=1.9<2.0，估值略高
+  評估框架: 利率基準 PE=24.6 | PEG=1.9
+  說明: 基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）
+
+module6_hedge_quantity:
+  stock_quantity: 1000
+  stock_price: 474.0
+  portfolio_value: 474000.0
+  option_multiplier: 100
+  hedge_contracts: 10
+  coverage_percentage: 1.0
+  calculation_date: 2025-11-25
+
+┌─ 📈 Long Call 策略損益分析 ────────────────────┐
+│
+│ 行使價: $475.00
+│ 權利金: $13.52
+│ 盈虧平衡點: $488.52
+│
+│ 到期股價 | 行使價  | 權利金  | 損益    | 收益率
+│ ─────────┼─────────┼─────────┼─────────┼────────
+│ $ 426.60 | $ 475.00 | $  13.52 | $-13.52 | -100.0%
+│ $ 474.00 | $ 475.00 | $  13.52 | $-13.52 | -100.0%
+│ $ 521.40 | $ 475.00 | $  13.52 | +$ 32.88 | + 243.2%
+│
+│ 💡 說明:
+│   - 場景 1: 股價下跌 10%
+│   - 場景 2: 股價維持不變
+│   - 場景 3: 股價上漲 10%
+└────────────────────────────────────────────────┘
+
+┌─ 📉 Long Put 策略損益分析 ────────────────────┐
+│
+│ 行使價: $475.00
+│ 權利金: $11.85
+│ 盈虧平衡點: $463.15
+│
+│ 到期股價 | 行使價  | 權利金  | 損益    | 收益率
+│ ─────────┼─────────┼─────────┼─────────┼────────
+│ $ 426.60 | $ 475.00 | $  11.85 | +$ 36.55 | + 308.4%
+│ $ 474.00 | $ 475.00 | $  11.85 | $-10.85 |  -91.6%
+│ $ 521.40 | $ 475.00 | $  11.85 | $-11.85 | -100.0%
+│
+│ 💡 說明:
+│   - 場景 1: 股價下跌 10%
+│   - 場景 2: 股價維持不變
+│   - 場景 3: 股價上漲 10%
+└────────────────────────────────────────────────┘
+
+┌─ 📊 Short Call 策略損益分析 ────────────────────┐
+│
+│ 行使價: $475.00
+│ 權利金: $13.52
+│ 盈虧平衡點: $488.52
+│
+│ 到期股價 | 行使價  | 權利金  | 損益    | 收益率
+│ ─────────┼─────────┼─────────┼─────────┼────────
+│ $ 426.60 | $ 475.00 | $  13.52 | +$ 13.52 | + 100.0%
+│ $ 474.00 | $ 475.00 | $  13.52 | +$ 13.52 | + 100.0%
+│ $ 521.40 | $ 475.00 | $  13.52 | $-32.88 | -243.2%
+│
+│ 💡 說明:
+│   - 場景 1: 股價下跌 10%
+│   - 場景 2: 股價維持不變
+│   - 場景 3: 股價上漲 10%
+└────────────────────────────────────────────────┘
+
+┌─ 💼 Short Put 策略損益分析 ────────────────────┐
+│
+│ 行使價: $475.00
+│ 權利金: $11.85
+│ 盈虧平衡點: $463.15
+│
+│ 到期股價 | 行使價  | 權利金  | 損益    | 收益率
+│ ─────────┼─────────┼─────────┼─────────┼────────
+│ $ 426.60 | $ 475.00 | $  11.85 | $-36.55 | -308.4%
+│ $ 474.00 | $ 475.00 | $  11.85 | +$ 10.85 | +  91.6%
+│ $ 521.40 | $ 475.00 | $  11.85 | +$ 11.85 | + 100.0%
+│
+│ 💡 說明:
+│   - 場景 1: 股價下跌 10%
+│   - 場景 2: 股價維持不變
+│   - 場景 3: 股價上漲 10%
+└────────────────────────────────────────────────┘
+
+module11_synthetic_stock:
+  strike_price: 475.0
+  call_premium: 13.52
+  put_premium: 11.85
+  synthetic_price: 474.99
+  current_stock_price: 474.0
+  difference: -0.99
+  arbitrage_opportunity: True
+  strategy: 買入實股，沽出合成多
+  calculation_date: 2025-11-25
+
+module12_annual_yield:
+  cost_basis: 474000.0
+  annual_dividend: 3400.0
+  annual_option_income: 16224.0
+  total_annual_income: 19624.0
+  annual_yield: 4.14
+  dividend_yield: 0.72
+  option_yield: 3.42
+  calculation_date: 2025-11-25
+
+┌─ Module 13: 倉位分析（含所有權結構）────────┐
+│
+│ 📊 倉位數據:
+│   成交量: 323
+│   未平倉量: 234
+│   成交量/未平倉比: 1.38
+│
+│ 🏢 所有權結構 (Finviz):
+│   內部人持股: 1.47%
+│   內部人持股低（<5%）
+│   機構持股: 85.21%
+│   ✓ 機構持股高（>70%），股票穩定
+│   做空比例: 0.72%
+│   ✓ 做空比例低（<5%）
+│
+│ 📈 成交量分析:
+│   成交量/平均比: 0.00x
+│   ⚠️ 成交量萎縮（<0.5倍平均）
+│
+│
+│ 📌 數據來源: Finviz (所有權結構數據)
+└────────────────────────────────────────────┘
+
+┌─ Module 14: 12監察崗位（含 RSI/Beta）────────┐
+│
+│ 🔍 監察指標:
+│   Delta: 0.5000
+│   隱含波動率: 19.63%
+│   ATR: $9.48
+│   買賣價差: $0.00
+│
+│ ! 風險等級: 中風險
+│
+│ 💡 解讀:
+│   RSI > 70: 超買，可能回調
+│   RSI < 30: 超賣，可能反彈
+│   Beta > 1: 波動性高於市場
+│   Beta < 1: 波動性低於市場
+└────────────────────────────────────────────┘
+
+┌─ Module 15: Black-Scholes 期權定價 ─────────┐
+│
+│ 參數設置:
+│   股價: $474.00
+│   行使價: $475.00
+│   無風險利率: 4.06%
+│   到期時間: 0.0873年
+│   波動率: 19.63%
+│
+│ 📈 Call 期權:
+│   理論價格: $11.30
+│   d1: 0.053775
+│   d2: -0.004228
+│
+│ 📉 Put 期權:
+│   理論價格: $10.62
+│   d1: 0.053775
+│   d2: -0.004228
+│
+│ 💡 說明: Black-Scholes 模型計算的理論價格
+└────────────────────────────────────────────┘
+
+┌─ Module 16: Greeks 風險指標 ─────────────────┐
+│
+│ 📈 Call Greeks:
+│   Delta:    0.5199  (股價變動敏感度)
+│   Gamma:  0.014936  (Delta 變化率)
+│   Theta:  -74.2235  (時間衰減/天)
+│   Vega:    54.1452  (波動率敏感度)
+│   Rho:     19.3578  (利率敏感度)
+│
+│ 📉 Put Greeks:
+│   Delta:   -0.4801
+│   Gamma:  0.014936
+│   Theta:  -55.0028
+│   Vega:    54.1452
+│   Rho:    -19.5532
+│
+│ 💡 解讀:
+│   Delta: 股價每變動$1，期權價格變動
+│   Gamma: Delta 的變化速度
+│   Theta: 每天時間衰減的價值
+│   Vega: 波動率每變動1%，期權價格變動
+│   Rho: 利率每變動1%，期權價格變動
+└────────────────────────────────────────────┘
+
+┌─ Module 17: 隱含波動率計算 ──────────────────┐
+│
+│ 📈 Call IV:
+│   隱含波動率: 23.61%
+│   收斂狀態: * 成功
+│   迭代次數: 2
+│   市場價格: $13.52
+│
+│ 📉 Put IV:
+│   隱含波動率: 21.83%
+│   收斂狀態: * 成功
+│   迭代次數: 2
+│   市場價格: $11.85
+│
+│ 💡 說明: 從市場價格反推的隱含波動率
+│   用於判斷市場對未來波動的預期
+└────────────────────────────────────────────┘
+
+┌─ Module 18: 歷史波動率分析 ──────────────────┐
+│
+│ 📊 歷史波動率 (HV):
+│   10天窗口:   0.00%
+│   20天窗口:   0.00%
+│   30天窗口:   0.00%
+│
+│ 🔍 IV/HV 比率分析:
+│   比率: 0.00
+│   評估: 合理範圍
+│   建議: 觀望，IV 與 HV 相符
+│
+│ 💡 解讀:
+│   比率 > 1.2: IV 高估，考慮賣出期權
+│   比率 < 0.8: IV 低估，考慮買入期權
+│   0.8-1.2: 合理範圍
+└────────────────────────────────────────────┘
+
+┌─ Module 19: Put-Call Parity 驗證 ────────────┐
+│
+│ 📊 市場價格驗證:
+│   偏離: $0.9894
+│   套利機會: x 不存在
+│
+│ 🧮 理論價格驗證:
+│   偏離: $0.0000
+│   套利機會: x 不存在
+│
+│ 💡 Put-Call Parity 公式:
+│   C - P = S - K×e^(-r×T)
+│   偏離過大表示存在套利機會
+└────────────────────────────────────────────┘
+
+module21_momentum_filter:
+  ticker: MSFT
+  momentum_score: 0.4842
+  price_momentum: 0.3515
+  volume_momentum: 0.6947
+  relative_strength: 0.5
+  recommendation: 中等動量 - 謹慎做空
+  confidence: Medium
+  calculation_date: 2025-11-25
+  details: {'price_change_1m': np.float64(-10.65), 'price_change_3m': np.float64(-6.29), 'volume_trend': np.float64(19.47), 'rs_vs_spy': None}
+
+┌─ Module 3: 套戥水位 ─────────────────────────┐
+│
+│ 💰 價格比較:
+│   市場價格: $13.52
+│   理論價格: $11.30
+│   套戥價差: $2.22 (+19.62%)
+│
+│ 📊 數據來源:
+│   理論價來源: Module 15 (Black-Scholes)
+│   說明: 使用 Black-Scholes 期權理論價（非股票遠期價）+ 動量過濾器
+│
+│ ! 套利機會: 價差超過 5%，可能存在套利機會
+│
+│ 💡 解讀: 使用 Black-Scholes 期權理論價計算
+│   正價差: 市場價 > 理論價（期權可能高估）
+│   負價差: 市場價 < 理論價（期權可能低估）
+└────────────────────────────────────────────┘
+
+┌─ Module 20: 基本面健康檢查 ──────────────────┐
+│
+│ 🏥 健康評分:
+│   分數: 95/100
+│   等級: A - 優秀
+│   使用指標: 5/5
+│
+│ 📊 基本面指標:
+│
+│ 📌 數據來源: Finviz
+│
+│ 💡 等級解讀:
+│   A (90-100): 優秀，基本面非常健康
+│   B (80-89): 良好，基本面健康
+│   C (70-79): 中等，基本面一般
+│   D (60-69): 較差，需謹慎
+│   F (<60): 差，基本面存在問題
+└────────────────────────────────────────────┘
+
+module22_optimal_strike:
+  long_call: {'analyzed_strikes': [{'strike': 500.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 4.11, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 625.0, 'open_interest': 935, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 234.37, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 90.0, 'strategy_suitability': {}, 'max_loss': 4.11, 'breakeven': 504.11, 'potential_profit': 17.29}, {'strike': 505.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 3.1, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 103.0, 'open_interest': 725, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 90.0, 'strategy_suitability': {}, 'max_loss': 3.1, 'breakeven': 508.1, 'potential_profit': 13.3}, {'strike': 510.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 2.25, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 214.0, 'open_interest': 2239, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 90.0, 'strategy_suitability': {}, 'max_loss': 2.25, 'breakeven': 512.25, 'potential_profit': 9.15}, {'strike': 490.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 7.5, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 86.0, 'open_interest': 354, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 234.37, 'liquidity_score': 89.59, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 86.88, 'strategy_suitability': {}, 'max_loss': 7.5, 'breakeven': 497.5, 'potential_profit': 23.9}, {'strike': 495.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 5.67, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 90.0, 'open_interest': 231, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 234.37, 'liquidity_score': 84.33, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 85.3, 'strategy_suitability': {}, 'max_loss': 5.67, 'breakeven': 500.67, 'potential_profit': 20.73}, {'strike': 515.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 1.64, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 98.0, 'open_interest': 280, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 88.56, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 80.0, 'composite_score': 82.57, 'strategy_suitability': {}, 'max_loss': 1.64, 'breakeven': 516.64, 'potential_profit': 4.76}, {'strike': 475.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 13.52, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 323.0, 'open_interest': 234, 'bid_ask_spread_pct': 0.0, 'iv': 19.63, 'iv_rank': 25.0, 'iv_skew': -58.59, 'liquidity_score': 86.7, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 80.0, 'composite_score': 82.01, 'strategy_suitability': {}, 'max_loss': 13.52, 'breakeven': 488.52, 'potential_profit': 32.88}, {'strike': 480.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 11.6, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 209.0, 'open_interest': 213, 'bid_ask_spread_pct': 0.0, 'iv': 78.22, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 85.65, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 80.0, 'composite_score': 81.69, 'strategy_suitability': {}, 'max_loss': 11.6, 'breakeven': 491.6, 'potential_profit': 29.8}, {'strike': 470.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 16.58, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 90.0, 'open_interest': 165, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': -78.12, 'liquidity_score': 81.03, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 80.0, 'composite_score': 80.31, 'strategy_suitability': {}, 'max_loss': 16.58, 'breakeven': 486.58, 'potential_profit': 34.82}, {'strike': 485.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 9.2, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 80.0, 'open_interest': 119, 'bid_ask_spread_pct': 0.0, 'iv': 156.35, 'iv_rank': 25.0, 'iv_skew': 78.12, 'liquidity_score': 76.51, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 80.0, 'composite_score': 78.95, 'strategy_suitability': {}, 'max_loss': 9.2, 'breakeven': 494.2, 'potential_profit': 27.2}, {'strike': 525.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.88, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 181.0, 'open_interest': 721, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 20.0, 'composite_score': 74.0, 'strategy_suitability': {}, 'max_loss': 0.88, 'breakeven': 525.88, 'potential_profit': 0}, {'strike': 530.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.71, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 150.0, 'open_interest': 718, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 20.0, 'composite_score': 74.0, 'strategy_suitability': {}, 'max_loss': 0.71, 'breakeven': 530.71, 'potential_profit': 0}, {'strike': 520.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 1.3, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 177.0, 'open_interest': 388, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 94.4, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 20.0, 'composite_score': 72.32, 'strategy_suitability': {}, 'max_loss': 1.3, 'breakeven': 521.3, 'potential_profit': 0.1}, {'strike': 540.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.42, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 121.0, 'open_interest': 365, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 93.25, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 20.0, 'composite_score': 71.97, 'strategy_suitability': {}, 'max_loss': 0.42, 'breakeven': 540.42, 'potential_profit': 0}, {'strike': 535.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.56, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 147.0, 'open_interest': 342, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 92.1, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 20.0, 'composite_score': 71.63, 'strategy_suitability': {}, 'max_loss': 0.56, 'breakeven': 535.56, 'potential_profit': 0}, {'strike': 545.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.35, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 28.0, 'open_interest': 445, 'bid_ask_spread_pct': 0.0, 'iv': 1250.09, 'iv_rank': 25.0, 'iv_skew': 1171.86, 'liquidity_score': 81.25, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 20.0, 'composite_score': 68.38, 'strategy_suitability': {}, 'max_loss': 0.35, 'breakeven': 545.35, 'potential_profit': 0}], 'top_recommendations': [{'rank': 1, 'strike': 500.0, 'composite_score': 90.0, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'delta': 0.5, 'volume': 625.0, 'open_interest': 935}, {'rank': 2, 'strike': 505.0, 'composite_score': 90.0, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'delta': 0.5, 'volume': 103.0, 'open_interest': 725}, {'rank': 3, 'strike': 510.0, 'composite_score': 90.0, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'delta': 0.5, 'volume': 214.0, 'open_interest': 2239}], 'best_strike': 500.0, 'total_analyzed': 16, 'strategy_type': 'long_call', 'current_price': 474.0, 'analysis_summary': '推薦 買入認購期權 (Long Call) 行使價 $500.00, 綜合評分 90.0/100, Delta 0.50, 流動性評分 100.0', 'calculation_date': '2025-11-25 21:28:59'}
+  long_put: {'analyzed_strikes': [{'strike': 450.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 4.6, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 527.0, 'open_interest': 651, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 312.5, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 90.0, 'strategy_suitability': {}, 'max_loss': 4.6, 'breakeven': 445.4, 'potential_profit': 18.8}, {'strike': 460.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 7.24, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 565.0, 'open_interest': 696, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 312.5, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 90.0, 'strategy_suitability': {}, 'max_loss': 7.24, 'breakeven': 452.76, 'potential_profit': 26.16}, {'strike': 465.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 8.29, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 372.0, 'open_interest': 559, 'bid_ask_spread_pct': 0.0, 'iv': 156.35, 'iv_rank': 25.0, 'iv_skew': 156.25, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 90.0, 'strategy_suitability': {}, 'max_loss': 8.29, 'breakeven': 456.71, 'potential_profit': 30.11}, {'strike': 470.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 9.9, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 223.0, 'open_interest': 514, 'bid_ask_spread_pct': 0.0, 'iv': 78.22, 'iv_rank': 25.0, 'iv_skew': 78.12, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 90.0, 'strategy_suitability': {}, 'max_loss': 9.9, 'breakeven': 460.1, 'potential_profit': 33.5}, {'strike': 475.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 11.85, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 572.0, 'open_interest': 923, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 90.0, 'strategy_suitability': {}, 'max_loss': 11.85, 'breakeven': 463.15, 'potential_profit': 36.55}, {'strike': 480.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 14.15, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 109.0, 'open_interest': 709, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 80.0, 'composite_score': 86.0, 'strategy_suitability': {}, 'max_loss': 14.15, 'breakeven': 465.85, 'potential_profit': 39.25}, {'strike': 455.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 5.96, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 204.0, 'open_interest': 230, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 312.5, 'liquidity_score': 86.5, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 85.95, 'strategy_suitability': {}, 'max_loss': 5.96, 'breakeven': 449.04, 'potential_profit': 22.44}, {'strike': 440.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 3.29, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 144.0, 'open_interest': 220, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 86.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 85.8, 'strategy_suitability': {}, 'max_loss': 3.29, 'breakeven': 436.71, 'potential_profit': 10.11}, {'strike': 445.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 4.0, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 100.0, 'open_interest': 193, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 84.65, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'composite_score': 85.39, 'strategy_suitability': {}, 'max_loss': 4.0, 'breakeven': 441.0, 'potential_profit': 14.4}, {'strike': 435.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 2.75, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 96.0, 'open_interest': 221, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 85.16, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 80.0, 'composite_score': 81.55, 'strategy_suitability': {}, 'max_loss': 2.75, 'breakeven': 432.25, 'potential_profit': 5.65}, {'strike': 510.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 35.17, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 131.0, 'open_interest': 337, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 91.85, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 60.0, 'composite_score': 79.55, 'strategy_suitability': {}, 'max_loss': 35.17, 'breakeven': 474.83, 'potential_profit': 48.23}, {'strike': 485.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 16.94, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 47.0, 'open_interest': 264, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 76.42, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 80.0, 'composite_score': 78.93, 'strategy_suitability': {}, 'max_loss': 16.94, 'breakeven': 468.06, 'potential_profit': 41.46}, {'strike': 490.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 20.8, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 41.0, 'open_interest': 205, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 72.14, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 80.0, 'composite_score': 77.64, 'strategy_suitability': {}, 'max_loss': 20.8, 'breakeven': 469.2, 'potential_profit': 42.6}, {'strike': 500.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 28.0, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 13.0, 'open_interest': 257, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 68.52, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 60.0, 'composite_score': 72.56, 'strategy_suitability': {}, 'max_loss': 28.0, 'breakeven': 472.0, 'potential_profit': 45.4}, {'strike': 495.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 23.32, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 27.0, 'open_interest': 188, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 68.18, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 60.0, 'composite_score': 72.45, 'strategy_suitability': {}, 'max_loss': 23.32, 'breakeven': 471.68, 'potential_profit': 45.08}, {'strike': 520.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 47.5, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 80.0, 'open_interest': 179, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 79.51, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 40.0, 'composite_score': 71.85, 'strategy_suitability': {}, 'max_loss': 47.5, 'breakeven': 472.5, 'potential_profit': 45.9}, {'strike': 430.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 2.26, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 76.0, 'open_interest': 104, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 74.87, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 40.0, 'composite_score': 70.46, 'strategy_suitability': {}, 'max_loss': 2.26, 'breakeven': 427.74, 'potential_profit': 1.14}, {'strike': 425.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 2.0, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 73.0, 'open_interest': 109, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 74.45, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 20.0, 'composite_score': 66.34, 'strategy_suitability': {}, 'max_loss': 2.0, 'breakeven': 423.0, 'potential_profit': 0}, {'strike': 420.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 1.67, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 54.0, 'open_interest': 134, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 71.48, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 20.0, 'composite_score': 65.44, 'strategy_suitability': {}, 'max_loss': 1.67, 'breakeven': 418.33, 'potential_profit': 0}], 'top_recommendations': [{'rank': 1, 'strike': 450.0, 'composite_score': 90.0, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'delta': 0.5, 'volume': 527.0, 'open_interest': 651}, {'rank': 2, 'strike': 460.0, 'composite_score': 90.0, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'delta': 0.5, 'volume': 565.0, 'open_interest': 696}, {'rank': 3, 'strike': 465.0, 'composite_score': 90.0, 'liquidity_score': 100.0, 'greeks_score': 80.0, 'iv_score': 80.0, 'risk_reward_score': 100.0, 'delta': 0.5, 'volume': 372.0, 'open_interest': 559}], 'best_strike': 450.0, 'total_analyzed': 19, 'strategy_type': 'long_put', 'current_price': 474.0, 'analysis_summary': '推薦 買入認沽期權 (Long Put) 行使價 $450.00, 綜合評分 90.0/100, Delta 0.50, 流動性評分 100.0', 'calculation_date': '2025-11-25 21:28:59'}
+  short_call: {'analyzed_strikes': [{'strike': 500.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 4.11, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 625.0, 'open_interest': 935, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 234.37, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 8.67, 'composite_score': 48.73, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 504.11, 'potential_profit': 4.11}, {'strike': 475.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 13.52, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 323.0, 'open_interest': 234, 'bid_ask_spread_pct': 0.0, 'iv': 19.63, 'iv_rank': 25.0, 'iv_skew': -58.59, 'liquidity_score': 86.7, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 28.52, 'composite_score': 48.71, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 488.52, 'potential_profit': 13.52}, {'strike': 505.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 3.1, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 103.0, 'open_interest': 725, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 6.54, 'composite_score': 48.31, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 508.1, 'potential_profit': 3.1}, {'strike': 470.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 16.58, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 90.0, 'open_interest': 165, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': -78.12, 'liquidity_score': 81.03, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 34.98, 'composite_score': 48.3, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 486.58, 'potential_profit': 16.58}, {'strike': 510.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 2.25, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 214.0, 'open_interest': 2239, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 4.75, 'composite_score': 47.95, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 512.25, 'potential_profit': 2.25}, {'strike': 480.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 11.6, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 209.0, 'open_interest': 213, 'bid_ask_spread_pct': 0.0, 'iv': 78.22, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 85.65, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 24.47, 'composite_score': 47.59, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 491.6, 'potential_profit': 11.6}, {'strike': 525.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.88, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 181.0, 'open_interest': 721, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 1.86, 'composite_score': 47.37, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 525.88, 'potential_profit': 0.88}, {'strike': 530.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.71, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 150.0, 'open_interest': 718, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 1.5, 'composite_score': 47.3, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 530.71, 'potential_profit': 0.71}, {'strike': 490.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 7.5, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 86.0, 'open_interest': 354, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 234.37, 'liquidity_score': 89.59, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 15.82, 'composite_score': 47.04, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 497.5, 'potential_profit': 7.5}, {'strike': 520.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 1.3, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 177.0, 'open_interest': 388, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 94.4, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 2.74, 'composite_score': 45.87, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 521.3, 'potential_profit': 1.3}, {'strike': 540.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.42, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 121.0, 'open_interest': 365, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 93.25, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 0.89, 'composite_score': 45.15, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 540.42, 'potential_profit': 0.42}, {'strike': 535.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.56, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 147.0, 'open_interest': 342, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 92.1, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 1.18, 'composite_score': 44.87, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 535.56, 'potential_profit': 0.56}, {'strike': 495.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 5.67, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 90.0, 'open_interest': 231, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 234.37, 'liquidity_score': 84.33, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 11.96, 'composite_score': 44.69, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 500.67, 'potential_profit': 5.67}, {'strike': 515.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 1.64, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 98.0, 'open_interest': 280, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 546.87, 'liquidity_score': 88.56, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 3.46, 'composite_score': 44.26, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 516.64, 'potential_profit': 1.64}, {'strike': 485.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 9.2, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 80.0, 'open_interest': 119, 'bid_ask_spread_pct': 0.0, 'iv': 156.35, 'iv_rank': 25.0, 'iv_skew': 78.12, 'liquidity_score': 76.51, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 19.41, 'composite_score': 43.83, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 494.2, 'potential_profit': 9.2}, {'strike': 545.0, 'option_type': 'call', 'bid': 0, 'ask': 0, 'last_price': 0.35, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 28.0, 'open_interest': 445, 'bid_ask_spread_pct': 0.0, 'iv': 1250.09, 'iv_rank': 25.0, 'iv_skew': 1171.86, 'liquidity_score': 81.25, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 0.74, 'composite_score': 41.52, 'strategy_suitability': {}, 'max_loss': inf, 'breakeven': 545.35, 'potential_profit': 0.35}], 'top_recommendations': [{'rank': 1, 'strike': 500.0, 'composite_score': 48.73, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 8.67, 'delta': 0.5, 'volume': 625.0, 'open_interest': 935}, {'rank': 2, 'strike': 475.0, 'composite_score': 48.71, 'liquidity_score': 86.7, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 28.52, 'delta': 0.5, 'volume': 323.0, 'open_interest': 234}, {'rank': 3, 'strike': 505.0, 'composite_score': 48.31, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 6.54, 'delta': 0.5, 'volume': 103.0, 'open_interest': 725}], 'best_strike': 500.0, 'total_analyzed': 16, 'strategy_type': 'short_call', 'current_price': 474.0, 'analysis_summary': '推薦 賣出認購期權 (Short Call) 行使價 $500.00, 綜合評分 48.7/100, Delta 0.50, 流動性評分 100.0', 'calculation_date': '2025-11-25 21:28:59'}
+  short_put: {'analyzed_strikes': [{'strike': 450.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 4.6, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 527.0, 'open_interest': 651, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 312.5, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 51.0, 'strategy_suitability': {}, 'max_loss': 445.4, 'breakeven': 445.4, 'potential_profit': 4.6}, {'strike': 460.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 7.24, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 565.0, 'open_interest': 696, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 312.5, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 51.0, 'strategy_suitability': {}, 'max_loss': 452.76, 'breakeven': 452.76, 'potential_profit': 7.24}, {'strike': 465.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 8.29, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 372.0, 'open_interest': 559, 'bid_ask_spread_pct': 0.0, 'iv': 156.35, 'iv_rank': 25.0, 'iv_skew': 156.25, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 51.0, 'strategy_suitability': {}, 'max_loss': 456.71, 'breakeven': 456.71, 'potential_profit': 8.29}, {'strike': 470.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 9.9, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 223.0, 'open_interest': 514, 'bid_ask_spread_pct': 0.0, 'iv': 78.22, 'iv_rank': 25.0, 'iv_skew': 78.12, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 51.0, 'strategy_suitability': {}, 'max_loss': 460.1, 'breakeven': 460.1, 'potential_profit': 9.9}, {'strike': 475.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 11.85, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 572.0, 'open_interest': 923, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 51.0, 'strategy_suitability': {}, 'max_loss': 463.15, 'breakeven': 463.15, 'potential_profit': 11.85}, {'strike': 480.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 14.15, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 109.0, 'open_interest': 709, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 51.0, 'strategy_suitability': {}, 'max_loss': 465.85, 'breakeven': 465.85, 'potential_profit': 14.15}, {'strike': 510.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 35.17, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 131.0, 'open_interest': 337, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 91.85, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 48.55, 'strategy_suitability': {}, 'max_loss': 474.83, 'breakeven': 474.83, 'potential_profit': 35.17}, {'strike': 455.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 5.96, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 204.0, 'open_interest': 230, 'bid_ask_spread_pct': 0.0, 'iv': 312.6, 'iv_rank': 25.0, 'iv_skew': 312.5, 'liquidity_score': 86.5, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 46.95, 'strategy_suitability': {}, 'max_loss': 449.04, 'breakeven': 449.04, 'potential_profit': 5.96}, {'strike': 440.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 3.29, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 144.0, 'open_interest': 220, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 86.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 46.8, 'strategy_suitability': {}, 'max_loss': 436.71, 'breakeven': 436.71, 'potential_profit': 3.29}, {'strike': 435.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 2.75, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 96.0, 'open_interest': 221, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 85.16, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 46.55, 'strategy_suitability': {}, 'max_loss': 432.25, 'breakeven': 432.25, 'potential_profit': 2.75}, {'strike': 445.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 4.0, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 100.0, 'open_interest': 193, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 84.65, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 46.39, 'strategy_suitability': {}, 'max_loss': 441.0, 'breakeven': 441.0, 'potential_profit': 4.0}, {'strike': 520.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 47.5, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 80.0, 'open_interest': 179, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 79.51, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 44.85, 'strategy_suitability': {}, 'max_loss': 472.5, 'breakeven': 472.5, 'potential_profit': 47.5}, {'strike': 485.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 16.94, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 47.0, 'open_interest': 264, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 76.42, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 43.93, 'strategy_suitability': {}, 'max_loss': 468.06, 'breakeven': 468.06, 'potential_profit': 16.94}, {'strike': 430.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 2.26, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 76.0, 'open_interest': 104, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 74.87, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 43.46, 'strategy_suitability': {}, 'max_loss': 427.74, 'breakeven': 427.74, 'potential_profit': 2.26}, {'strike': 425.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 2.0, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 73.0, 'open_interest': 109, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 74.45, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 43.34, 'strategy_suitability': {}, 'max_loss': 423.0, 'breakeven': 423.0, 'potential_profit': 2.0}, {'strike': 490.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 20.8, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 41.0, 'open_interest': 205, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 72.14, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 42.64, 'strategy_suitability': {}, 'max_loss': 469.2, 'breakeven': 469.2, 'potential_profit': 20.8}, {'strike': 420.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 1.67, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 54.0, 'open_interest': 134, 'bid_ask_spread_pct': 0.0, 'iv': 625.09, 'iv_rank': 25.0, 'iv_skew': 624.99, 'liquidity_score': 71.48, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 42.44, 'strategy_suitability': {}, 'max_loss': 418.33, 'breakeven': 418.33, 'potential_profit': 1.67}, {'strike': 500.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 28.0, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 13.0, 'open_interest': 257, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 68.52, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 41.55, 'strategy_suitability': {}, 'max_loss': 472.0, 'breakeven': 472.0, 'potential_profit': 28.0}, {'strike': 495.0, 'option_type': 'put', 'bid': 0, 'ask': 0, 'last_price': 23.32, 'theoretical_price': 0.0, 'delta': 0.5, 'gamma': 0, 'theta': 0, 'vega': 0, 'volume': 27.0, 'open_interest': 188, 'bid_ask_spread_pct': 0.0, 'iv': 0.1, 'iv_rank': 25.0, 'iv_skew': 0.0, 'liquidity_score': 68.18, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'composite_score': 41.45, 'strategy_suitability': {}, 'max_loss': 471.68, 'breakeven': 471.68, 'potential_profit': 23.32}], 'top_recommendations': [{'rank': 1, 'strike': 450.0, 'composite_score': 51.0, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'delta': 0.5, 'volume': 527.0, 'open_interest': 651}, {'rank': 2, 'strike': 460.0, 'composite_score': 51.0, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'delta': 0.5, 'volume': 565.0, 'open_interest': 696}, {'rank': 3, 'strike': 465.0, 'composite_score': 51.0, 'liquidity_score': 100.0, 'greeks_score': 30.0, 'iv_score': 40.0, 'risk_reward_score': 20.0, 'delta': 0.5, 'volume': 372.0, 'open_interest': 559}], 'best_strike': 450.0, 'total_analyzed': 19, 'strategy_type': 'short_put', 'current_price': 474.0, 'analysis_summary': '推薦 賣出認沽期權 (Short Put) 行使價 $450.00, 綜合評分 51.0/100, Delta 0.50, 流動性評分 100.0', 'calculation_date': '2025-11-25 21:28:59'}
+
+module23_dynamic_iv_threshold:
+  current_iv: 19.63
+  high_threshold: 30.11
+  low_threshold: 10.11
+  median_iv: 20.11
+  status: 正常範圍
+  data_quality: insufficient
+  historical_days: 0
+  calculation_date: 2025-11-25 21:28:59
+  percentile_75: 30.11
+  percentile_25: 10.11
+  iv_min: 10.11
+  iv_max: 30.11
+  trading_suggestion: {'action': 'Neutral', 'reason': '當前IV 19.6% 在正常範圍 10.1%-30.1%', 'strategies': ['Calendar Spread', 'Butterfly', '觀望'], 'confidence': 'Low'}
+
+strategy_recommendations:
+  場景 1: {'strategy_name': 'Calendar Spread (日曆價差)', 'direction': 'Neutral', 'confidence': 'Medium', 'reasoning': ['股價處於區間震盪', '未突破關鍵位', 'IV 低，預期波動率回歸'], 'key_levels': {'pivot': 474.0}, 'suggested_strike': 475.0, 'suggested_expiry': None}
+
+======================================================================
+數據來源摘要
+======================================================================
+
+📊 Finviz 數據狀態:
+──────────────────────────────────────────────────────────────────────
+* 可用字段 (10/11):
+  • 內部人持股
+  • 機構持股
+  • 做空比例
+  • 平均成交量
+  • PEG 比率
+  • ROE
+  • 淨利潤率
+  • 負債/股本比
+  • RSI
+  • Beta
+
+! 缺失字段 (1/11):
+  • ATR
+
+🏥 Module 20 (基本面健康檢查) 狀態:
+──────────────────────────────────────────────────────────────────────
+狀態: * 執行成功
+健康分數: 95/100
+等級: A - 優秀
+使用指標: 5/5
+數據來源: Finviz
+
+💰 Module 3 (套戥水位) 價格來源:
+──────────────────────────────────────────────────────────────────────
+狀態: * 執行成功
+理論價來源: Module 15 (Black-Scholes)
+市場價格: $13.52
+理論價格: $11.30
+說明: 使用 Black-Scholes 期權理論價（非股票遠期價）+ 動量過濾器
+
+📋 數據完整性總結:
+──────────────────────────────────────────────────────────────────────
+總模塊數: 26
+成功執行: 26
+跳過/錯誤: 0
+完整性: 100.0%
+
+======================================================================

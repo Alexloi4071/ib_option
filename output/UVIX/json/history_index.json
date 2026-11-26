@@ -1,0 +1,20 @@
+[
+  {
+    "timestamp": "20260214_001101",
+    "file_path": "output/UVIX\\json\\report_UVIX_20260214_001101.json",
+    "summary": {
+      "price": 6.11,
+      "direction": "Neutral",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20260214_001450",
+    "file_path": "output/UVIX\\json\\report_UVIX_20260214_001450.json",
+    "summary": {
+      "price": 6.18,
+      "direction": "Call",
+      "score": null
+    }
+  }
+]

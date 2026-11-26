@@ -1,0 +1,69 @@
+{
+  "session_id": "20260706_225022",
+  "started_at": "2026-07-06T22:50:22.251979",
+  "tickers": [
+    "MSFT",
+    "META",
+    "QQQ"
+  ],
+  "expiration": "2026-07-31",
+  "interval_minutes": 60.0,
+  "dry_run": true,
+  "events": [
+    {
+      "type": "scan",
+      "recorded_at": "2026-07-06T22:50:22.252037",
+      "run": 1,
+      "started_at": "2026-07-06T22:50:22.252006",
+      "returncode": 0,
+      "summary_paths": {},
+      "stdout_tail": [
+        "D:\\anaconda3\\python.exe scripts/run_long_call_scan.py --tickers MSFT META QQQ --expiration 2026-07-31 --output-dir output/long_call_scans --paper --use-ibkr"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "type": "quote_replay_dry_run",
+      "recorded_at": "2026-07-06T22:50:22.252060",
+      "run": 1,
+      "ticker": "MSFT",
+      "returncode": 0,
+      "stdout_tail": [
+        "D:\\anaconda3\\python.exe scripts/label_recommendation_outcomes.py --output-dir output --ticker MSFT --auto-option-quote-replay --horizon-days 3 --exit-after-days 0 --limit 20"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "type": "quote_replay_dry_run",
+      "recorded_at": "2026-07-06T22:50:22.252070",
+      "run": 1,
+      "ticker": "META",
+      "returncode": 0,
+      "stdout_tail": [
+        "D:\\anaconda3\\python.exe scripts/label_recommendation_outcomes.py --output-dir output --ticker META --auto-option-quote-replay --horizon-days 3 --exit-after-days 0 --limit 20"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "type": "quote_replay_dry_run",
+      "recorded_at": "2026-07-06T22:50:22.252078",
+      "run": 1,
+      "ticker": "QQQ",
+      "returncode": 0,
+      "stdout_tail": [
+        "D:\\anaconda3\\python.exe scripts/label_recommendation_outcomes.py --output-dir output --ticker QQQ --auto-option-quote-replay --horizon-days 3 --exit-after-days 0 --limit 20"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "type": "validation_report",
+      "recorded_at": "2026-07-06T22:50:22.258171",
+      "returncode": 0,
+      "stdout_tail": [
+        "D:\\anaconda3\\python.exe scripts/validate_recommendation_improvement.py --output-dir output"
+      ],
+      "stderr_tail": []
+    }
+  ],
+  "finished_at": "2026-07-06T22:50:22.258181"
+}

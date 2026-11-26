@@ -1,0 +1,777 @@
+2026-11-25 22:46:09,901 - data_layer.ibkr_client - INFO - Connecting to IB Gateway on 127.0.0.1:4002 (Paper Trading)
+2026-11-25 22:46:09,903 - data_layer.ibkr_client - INFO - IBKR 客戶端初始化: 127.0.0.1:4002 (mode=paper, client_id=1810)
+2026-11-25 22:46:09,903 - data_layer.ibkr_client - INFO -   Generic Tick Tags (期權): 100,101,104,105,106,165,232,233,236,293,294,295,318,375,411,456,595
+2026-11-25 22:46:09,903 - data_layer.ibkr_client - INFO - 嘗試連接 IBKR 127.0.0.1:4002 (嘗試 1/3, Client ID: 1810)...
+2026-11-25 22:46:09,904 - ib_insync.client - INFO - Connecting to 127.0.0.1:4002 with clientId 1810...
+2026-11-25 22:46:09,905 - ib_insync.client - INFO - Connected
+2026-11-25 22:46:09,913 - ib_insync.client - INFO - Logged on to server version 176
+2026-11-25 22:46:09,914 - ib_insync.client - INFO - API connection ready
+2026-11-25 22:46:10,019 - ib_insync.ib - INFO - Synchronization complete
+2026-11-25 22:46:10,020 - data_layer.ibkr_client - INFO -   Market Data Type 設置為 1 (Live) - RTH 期間
+2026-11-25 22:46:10,020 - data_layer.ibkr_client - INFO - * IBKR 連接成功 (paper mode, Client ID: 1810)
+2026-11-25 22:46:10,020 - data_layer.ibkr_client - INFO -   數據源配置:
+2026-11-25 22:46:10,020 - data_layer.ibkr_client - INFO -     - Market Data Type: 1 (Live)
+2026-11-25 22:46:10,020 - data_layer.ibkr_client - INFO -     - Generic Tick Tags: 100,101,104,105,106,165,232,233,236,293,294,295,318,375,411,456,595
+2026-11-25 22:46:10,020 - data_layer.ibkr_client - INFO -     - 當前是否 RTH: True
+2026-11-25 22:46:10,021 - data_layer.ibkr_client - INFO - 開始獲取 META 期權到期日列表 (IBKR)...
+2026-11-25 22:46:11,039 - data_layer.ibkr_client - INFO - [OK] Fetched 24 IBKR expirations for META
+2026-11-25 22:46:11,922 - data_layer.ibkr_client - INFO - IBKR stock snapshot META: status=available source=ibkr_stock_market_price price=574.92
+2026-11-25 22:46:11,923 - utils.trading_days - INFO - ✓ 交易日曆已載入: NYSE
+2026-11-25 22:46:11,923 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:46:11,923 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:46:11,923 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:46:11,923 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-11-25 22:46:11,923 - calculation_layer.module16_greeks - INFO - * Greeks 計算器已初始化
+2026-11-25 22:46:11,923 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:46:11,924 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:46:11,924 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:46:11,924 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-11-25 22:46:11,924 - calculation_layer.module16_greeks - INFO - * Greeks 計算器已初始化
+2026-11-25 22:46:11,924 - calculation_layer.module15_black_scholes - INFO - ✓ Black-Scholes 計算器已初始化
+2026-11-25 22:46:11,924 - calculation_layer.american_option_pricer - INFO - ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+2026-11-25 22:46:11,924 - calculation_layer.module17_implied_volatility - INFO - * 隱含波動率計算器已初始化
+2026-11-25 22:46:11,924 - calculation_layer.module17_implied_volatility - INFO -   最大迭代次數: 100
+2026-11-25 22:46:11,924 - calculation_layer.module17_implied_volatility - INFO -   收斂容差: 0.0001
+2026-11-25 22:46:11,924 - calculation_layer.module17_implied_volatility - INFO -   相對誤差容忍度: 0.10%
+2026-11-25 22:46:11,924 - calculation_layer.module17_implied_volatility - INFO -   波動率範圍: 0.1% - 500.0%
+2026-11-25 22:46:11,925 - data_layer.data_fetcher - INFO - * 自主計算模塊已初始化（BS, Greeks, IV）
+2026-11-25 22:46:11,925 - data_layer.data_fetcher - INFO - ==================================================
+2026-11-25 22:46:11,925 - data_layer.data_fetcher - INFO - IBKR 初始化開始
+2026-11-25 22:46:11,925 - data_layer.data_fetcher - INFO -   IBKR_ENABLED (settings): True
+2026-11-25 22:46:11,925 - data_layer.data_fetcher - INFO -   IBKR_AVAILABLE (ib_insync 導入): True
+2026-11-25 22:46:11,925 - data_layer.data_fetcher - INFO -   use_ibkr (最終決定): True
+2026-11-25 22:46:11,925 - data_layer.data_fetcher - INFO - * 使用共享的 IBKR 客户端
+2026-11-25 22:46:11,925 - data_layer.ibkr_client - INFO - [OK] IBKR Gateway connection verified on port 4002
+2026-11-25 22:46:11,925 - data_layer.data_fetcher - INFO -   ✓ 共享連接已驗證 (Client ID: 1810)
+2026-11-25 22:46:11,925 - data_layer.data_fetcher - INFO - ==================================================
+2026-11-25 22:46:11,926 - data_layer.data_fetcher - INFO - i Optional data clients disabled for IBKR read-only scan; no fallback credential validation requests will be made
+2026-11-25 22:46:11,926 - data_layer.data_fetcher - INFO - ================================================================================
+2026-11-25 22:46:11,926 - data_layer.data_fetcher - INFO - API Client Initialization Summary:
+2026-11-25 22:46:11,926 - data_layer.data_fetcher - INFO - ================================================================================
+2026-11-25 22:46:11,926 - data_layer.data_fetcher - INFO - ✓ IBKR Gateway (port 4002)
+2026-11-25 22:46:11,926 - data_layer.data_fetcher - INFO - ✗ YAHOO (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:46:11,926 - data_layer.data_fetcher - INFO - ✗ FRED (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:46:11,926 - data_layer.data_fetcher - INFO - ✗ FINNHUB (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:46:11,927 - data_layer.data_fetcher - INFO - ✗ FINVIZ (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:46:11,927 - data_layer.data_fetcher - INFO - ✗ RAPIDAPI (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:46:11,927 - data_layer.data_fetcher - INFO - ✗ ALPHA_VANTAGE (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:46:11,927 - data_layer.data_fetcher - INFO - ✗ MASSIVE_API (disabled_for_ibkr_read_only_scan)
+2026-11-25 22:46:11,927 - data_layer.data_fetcher - INFO - ================================================================================
+2026-11-25 22:46:11,927 - data_layer.data_fetcher - INFO - DataFetcher已初始化
+2026-11-25 22:46:11,929 - data_layer.finviz_scraper - INFO - * Finviz 抓取器已初始化（免費版，基本面首選）
+2026-11-25 22:46:11,929 - calculation_layer.module30_unusual_activity - INFO - * Unusual activity analyzer initialized
+2026-11-25 22:46:11,929 - calculation_layer.module24_technical_direction - INFO - * Module 24 技術方向分析器已初始化
+2026-11-25 22:46:11,929 - calculation_layer.module34_volume_profile - INFO - * Module 34 籌碼分佈分析器已初始化 (bins=50)
+2026-11-25 22:46:11,931 - data_layer.sqlite_manager - INFO - * SQLite 本地資料庫就緒 (scanner_results.db)
+2026-11-25 22:46:11,932 - data_layer.data_fetcher - INFO - 開始獲取 META 2026-12-31 期權鏈 (IBKR First, 行使價範圍: ±30%)...
+2026-11-25 22:46:11,932 - data_layer.data_fetcher - INFO -   行使價過濾範圍: $402.44 - $747.40 (中心: $574.92)
+2026-11-25 22:46:11,932 - data_layer.data_fetcher - INFO -   使用 IBKR Snapshot (Center: 574.92)...
+2026-11-25 22:46:11,932 - data_layer.ibkr_client - INFO - 正在獲取 META 2026-12-31 期權鏈快照（統一 Schema）...
+2026-11-25 22:46:11,932 - data_layer.ibkr_client - INFO - 開始獲取 META 2026-12-31 期權鏈 (IBKR - 僅合約信息)...
+2026-11-25 22:46:12,665 - data_layer.ibkr_client - INFO -   全行使價掃描: IBKR 合約定義列出 290 個行使價
+2026-11-25 22:46:12,666 - data_layer.ibkr_client - INFO -   使用 reqContractDetails 獲取期權合約列表...
+2026-11-25 22:46:13,212 - data_layer.ibkr_client - INFO -   找到 212 個期權合約
+2026-11-25 22:46:13,218 - data_layer.ibkr_client - INFO - * 獲取 META 期權鏈完成: 106 calls, 106 puts
+2026-11-25 22:46:13,219 - data_layer.ibkr_client - WARNING - 未指定 center_strike，將獲取完整期權鏈（可能較慢）
+2026-11-25 22:46:13,219 - data_layer.ibkr_client - INFO - Fetching 212 option contracts in batches of at most 80
+2026-11-25 22:46:33,256 - data_layer.ibkr_client - INFO - Batched option snapshot complete: calls=106 puts=106 quote coverage=100.0%
+2026-11-25 22:46:36,476 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:36,477 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:36,534 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:36,534 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $300.00
+2026-11-25 22:46:36,534 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:36,534 - calculation_layer.module16_greeks - INFO -   波動率: 71.75%, 類型: call
+2026-11-25 22:46:36,534 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:36,590 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:36,590 - calculation_layer.module16_greeks - INFO -     Delta = 0.998658
+2026-11-25 22:46:36,590 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000035
+2026-11-25 22:46:36,590 - calculation_layer.module16_greeks - INFO -     Theta = -0.061679 ($/天)
+2026-11-25 22:46:36,591 - calculation_layer.module16_greeks - INFO -     Vega = 0.008267
+2026-11-25 22:46:36,591 - calculation_layer.module16_greeks - INFO -     Rho = 0.211923
+2026-11-25 22:46:36,591 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:36,591 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:36,591 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:36,664 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:36,664 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $310.00
+2026-11-25 22:46:36,665 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:36,665 - calculation_layer.module16_greeks - INFO -   波動率: 88.05%, 類型: call
+2026-11-25 22:46:36,665 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:36,721 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:36,721 - calculation_layer.module16_greeks - INFO -     Delta = 0.990812
+2026-11-25 22:46:36,721 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000159
+2026-11-25 22:46:36,721 - calculation_layer.module16_greeks - INFO -     Theta = -0.130114 ($/天)
+2026-11-25 22:46:36,721 - calculation_layer.module16_greeks - INFO -     Vega = 0.044402
+2026-11-25 22:46:36,721 - calculation_layer.module16_greeks - INFO -     Rho = 0.228312
+2026-11-25 22:46:36,722 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:36,722 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:36,722 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:36,797 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:36,797 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $370.00
+2026-11-25 22:46:36,797 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:36,797 - calculation_layer.module16_greeks - INFO -   波動率: 70.40%, 類型: call
+2026-11-25 22:46:36,797 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:36,851 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:36,851 - calculation_layer.module16_greeks - INFO -     Delta = 0.981130
+2026-11-25 22:46:36,851 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000367
+2026-11-25 22:46:36,851 - calculation_layer.module16_greeks - INFO -     Theta = -0.176981 ($/天)
+2026-11-25 22:46:36,851 - calculation_layer.module16_greeks - INFO -     Vega = 0.085807
+2026-11-25 22:46:36,851 - calculation_layer.module16_greeks - INFO -     Rho = 0.315026
+2026-11-25 22:46:36,851 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:36,852 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:36,852 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:36,923 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:36,923 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $380.00
+2026-11-25 22:46:36,923 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:36,923 - calculation_layer.module16_greeks - INFO -   波動率: 67.27%, 類型: call
+2026-11-25 22:46:36,923 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:36,981 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:36,981 - calculation_layer.module16_greeks - INFO -     Delta = 0.979186
+2026-11-25 22:46:36,981 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000417
+2026-11-25 22:46:36,981 - calculation_layer.module16_greeks - INFO -     Theta = -0.182821 ($/天)
+2026-11-25 22:46:36,981 - calculation_layer.module16_greeks - INFO -     Vega = 0.087275
+2026-11-25 22:46:36,981 - calculation_layer.module16_greeks - INFO -     Rho = 0.333033
+2026-11-25 22:46:36,981 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:36,982 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:36,982 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:37,058 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:37,058 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $390.00
+2026-11-25 22:46:37,058 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:37,058 - calculation_layer.module16_greeks - INFO -   波動率: 66.74%, 類型: call
+2026-11-25 22:46:37,058 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:37,114 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:37,114 - calculation_layer.module16_greeks - INFO -     Delta = 0.973041
+2026-11-25 22:46:37,114 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000522
+2026-11-25 22:46:37,114 - calculation_layer.module16_greeks - INFO -     Theta = -0.211970 ($/天)
+2026-11-25 22:46:37,114 - calculation_layer.module16_greeks - INFO -     Vega = 0.116836
+2026-11-25 22:46:37,114 - calculation_layer.module16_greeks - INFO -     Rho = 0.352814
+2026-11-25 22:46:37,114 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:37,115 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:37,115 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:37,194 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:37,194 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $420.00
+2026-11-25 22:46:37,194 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:37,195 - calculation_layer.module16_greeks - INFO -   波動率: 62.49%, 類型: call
+2026-11-25 22:46:37,195 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:37,250 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:37,250 - calculation_layer.module16_greeks - INFO -     Delta = 0.952008
+2026-11-25 22:46:37,250 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000891
+2026-11-25 22:46:37,250 - calculation_layer.module16_greeks - INFO -     Theta = -0.288873 ($/天)
+2026-11-25 22:46:37,250 - calculation_layer.module16_greeks - INFO -     Vega = 0.182811
+2026-11-25 22:46:37,250 - calculation_layer.module16_greeks - INFO -     Rho = 0.386199
+2026-11-25 22:46:37,250 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:37,251 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:37,251 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:37,331 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:37,332 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $450.00
+2026-11-25 22:46:37,332 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:37,332 - calculation_layer.module16_greeks - INFO -   波動率: 58.21%, 類型: call
+2026-11-25 22:46:37,332 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:37,387 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:37,387 - calculation_layer.module16_greeks - INFO -     Delta = 0.918711
+2026-11-25 22:46:37,387 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001441
+2026-11-25 22:46:37,387 - calculation_layer.module16_greeks - INFO -     Theta = -0.380755 ($/天)
+2026-11-25 22:46:37,387 - calculation_layer.module16_greeks - INFO -     Vega = 0.272340
+2026-11-25 22:46:37,387 - calculation_layer.module16_greeks - INFO -     Rho = 0.395419
+2026-11-25 22:46:37,387 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:37,388 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:37,388 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:37,467 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:37,467 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $460.00
+2026-11-25 22:46:37,468 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:37,468 - calculation_layer.module16_greeks - INFO -   波動率: 56.12%, 類型: call
+2026-11-25 22:46:37,468 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:37,522 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:37,522 - calculation_layer.module16_greeks - INFO -     Delta = 0.906116
+2026-11-25 22:46:37,522 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001664
+2026-11-25 22:46:37,523 - calculation_layer.module16_greeks - INFO -     Theta = -0.404198 ($/天)
+2026-11-25 22:46:37,523 - calculation_layer.module16_greeks - INFO -     Vega = 0.300249
+2026-11-25 22:46:37,523 - calculation_layer.module16_greeks - INFO -     Rho = 0.397622
+2026-11-25 22:46:37,523 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:37,523 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:37,523 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:37,608 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:37,609 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $470.00
+2026-11-25 22:46:37,609 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:37,609 - calculation_layer.module16_greeks - INFO -   波動率: 55.44%, 類型: call
+2026-11-25 22:46:37,609 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:37,663 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:37,663 - calculation_layer.module16_greeks - INFO -     Delta = 0.886553
+2026-11-25 22:46:37,664 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001934
+2026-11-25 22:46:37,664 - calculation_layer.module16_greeks - INFO -     Theta = -0.448846 ($/天)
+2026-11-25 22:46:37,664 - calculation_layer.module16_greeks - INFO -     Vega = 0.347572
+2026-11-25 22:46:37,664 - calculation_layer.module16_greeks - INFO -     Rho = 0.395340
+2026-11-25 22:46:37,664 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:37,664 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:37,664 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:37,747 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:37,748 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $475.00
+2026-11-25 22:46:37,748 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:37,748 - calculation_layer.module16_greeks - INFO -   波動率: 55.19%, 類型: call
+2026-11-25 22:46:37,748 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:37,803 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:37,803 - calculation_layer.module16_greeks - INFO -     Delta = 0.875330
+2026-11-25 22:46:37,803 - calculation_layer.module16_greeks - INFO -     Gamma = 0.002076
+2026-11-25 22:46:37,803 - calculation_layer.module16_greeks - INFO -     Theta = -0.472945 ($/天)
+2026-11-25 22:46:37,803 - calculation_layer.module16_greeks - INFO -     Vega = 0.373627
+2026-11-25 22:46:37,803 - calculation_layer.module16_greeks - INFO -     Rho = 0.393261
+2026-11-25 22:46:37,803 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:37,804 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:37,804 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:37,884 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:37,884 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $480.00
+2026-11-25 22:46:37,884 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:37,884 - calculation_layer.module16_greeks - INFO -   波動率: 54.66%, 類型: call
+2026-11-25 22:46:37,884 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:37,942 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:37,942 - calculation_layer.module16_greeks - INFO -     Delta = 0.864617
+2026-11-25 22:46:37,942 - calculation_layer.module16_greeks - INFO -     Gamma = 0.002221
+2026-11-25 22:46:37,942 - calculation_layer.module16_greeks - INFO -     Theta = -0.492682 ($/天)
+2026-11-25 22:46:37,942 - calculation_layer.module16_greeks - INFO -     Vega = 0.394219
+2026-11-25 22:46:37,942 - calculation_layer.module16_greeks - INFO -     Rho = 0.391451
+2026-11-25 22:46:37,942 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:37,943 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:37,943 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:38,022 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:38,022 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $495.00
+2026-11-25 22:46:38,022 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:38,022 - calculation_layer.module16_greeks - INFO -   波動率: 53.16%, 類型: call
+2026-11-25 22:46:38,022 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:38,079 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:38,079 - calculation_layer.module16_greeks - INFO -     Delta = 0.827210
+2026-11-25 22:46:38,079 - calculation_layer.module16_greeks - INFO -     Gamma = 0.002682
+2026-11-25 22:46:38,079 - calculation_layer.module16_greeks - INFO -     Theta = -0.552059 ($/天)
+2026-11-25 22:46:38,079 - calculation_layer.module16_greeks - INFO -     Vega = 0.455501
+2026-11-25 22:46:38,079 - calculation_layer.module16_greeks - INFO -     Rho = 0.382980
+2026-11-25 22:46:38,079 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:38,080 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:38,080 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:38,163 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:38,163 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $505.00
+2026-11-25 22:46:38,164 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:38,164 - calculation_layer.module16_greeks - INFO -   波動率: 52.25%, 類型: call
+2026-11-25 22:46:38,164 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:38,219 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:38,219 - calculation_layer.module16_greeks - INFO -     Delta = 0.798315
+2026-11-25 22:46:38,220 - calculation_layer.module16_greeks - INFO -     Gamma = 0.003004
+2026-11-25 22:46:38,220 - calculation_layer.module16_greeks - INFO -     Theta = -0.590590 ($/天)
+2026-11-25 22:46:38,220 - calculation_layer.module16_greeks - INFO -     Vega = 0.507646
+2026-11-25 22:46:38,220 - calculation_layer.module16_greeks - INFO -     Rho = 0.374651
+2026-11-25 22:46:38,220 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:38,221 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:38,221 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:38,318 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:38,319 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $525.00
+2026-11-25 22:46:38,319 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:38,319 - calculation_layer.module16_greeks - INFO -   波動率: 50.67%, 類型: call
+2026-11-25 22:46:38,319 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:38,372 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:38,372 - calculation_layer.module16_greeks - INFO -     Delta = 0.730101
+2026-11-25 22:46:38,372 - calculation_layer.module16_greeks - INFO -     Gamma = 0.003638
+2026-11-25 22:46:38,372 - calculation_layer.module16_greeks - INFO -     Theta = -0.659821 ($/天)
+2026-11-25 22:46:38,373 - calculation_layer.module16_greeks - INFO -     Vega = 0.598027
+2026-11-25 22:46:38,373 - calculation_layer.module16_greeks - INFO -     Rho = 0.351162
+2026-11-25 22:46:38,373 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:38,373 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:38,373 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:38,457 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:38,457 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $540.00
+2026-11-25 22:46:38,457 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:38,457 - calculation_layer.module16_greeks - INFO -   波動率: 49.58%, 類型: call
+2026-11-25 22:46:38,457 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:38,512 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:38,512 - calculation_layer.module16_greeks - INFO -     Delta = 0.671076
+2026-11-25 22:46:38,512 - calculation_layer.module16_greeks - INFO -     Gamma = 0.004069
+2026-11-25 22:46:38,512 - calculation_layer.module16_greeks - INFO -     Theta = -0.698413 ($/天)
+2026-11-25 22:46:38,512 - calculation_layer.module16_greeks - INFO -     Vega = 0.654604
+2026-11-25 22:46:38,512 - calculation_layer.module16_greeks - INFO -     Rho = 0.328076
+2026-11-25 22:46:38,513 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:38,513 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:38,513 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:38,599 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:38,599 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $560.00
+2026-11-25 22:46:38,600 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:38,600 - calculation_layer.module16_greeks - INFO -   波動率: 48.22%, 類型: call
+2026-11-25 22:46:38,600 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:38,653 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:38,654 - calculation_layer.module16_greeks - INFO -     Delta = 0.583817
+2026-11-25 22:46:38,654 - calculation_layer.module16_greeks - INFO -     Gamma = 0.004512
+2026-11-25 22:46:38,654 - calculation_layer.module16_greeks - INFO -     Theta = -0.723755 ($/天)
+2026-11-25 22:46:38,654 - calculation_layer.module16_greeks - INFO -     Vega = 0.698085
+2026-11-25 22:46:38,654 - calculation_layer.module16_greeks - INFO -     Rho = 0.290958
+2026-11-25 22:46:38,654 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:38,654 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:38,655 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:38,737 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:38,737 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $580.00
+2026-11-25 22:46:38,737 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:38,737 - calculation_layer.module16_greeks - INFO -   波動率: 46.70%, 類型: call
+2026-11-25 22:46:38,737 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:38,791 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:38,791 - calculation_layer.module16_greeks - INFO -     Delta = 0.490149
+2026-11-25 22:46:38,791 - calculation_layer.module16_greeks - INFO -     Gamma = 0.004762
+2026-11-25 22:46:38,791 - calculation_layer.module16_greeks - INFO -     Theta = -0.709634 ($/天)
+2026-11-25 22:46:38,791 - calculation_layer.module16_greeks - INFO -     Vega = 0.715165
+2026-11-25 22:46:38,791 - calculation_layer.module16_greeks - INFO -     Rho = 0.248531
+2026-11-25 22:46:38,791 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:38,792 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:38,792 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:38,880 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:38,880 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $585.00
+2026-11-25 22:46:38,880 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:38,880 - calculation_layer.module16_greeks - INFO -   波動率: 46.44%, 類型: call
+2026-11-25 22:46:38,880 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:38,938 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:38,938 - calculation_layer.module16_greeks - INFO -     Delta = 0.466349
+2026-11-25 22:46:38,938 - calculation_layer.module16_greeks - INFO -     Gamma = 0.004777
+2026-11-25 22:46:38,938 - calculation_layer.module16_greeks - INFO -     Theta = -0.702303 ($/天)
+2026-11-25 22:46:38,938 - calculation_layer.module16_greeks - INFO -     Vega = 0.713407
+2026-11-25 22:46:38,939 - calculation_layer.module16_greeks - INFO -     Rho = 0.237381
+2026-11-25 22:46:38,939 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:38,939 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:38,939 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:39,023 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:39,023 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $610.00
+2026-11-25 22:46:39,023 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:39,023 - calculation_layer.module16_greeks - INFO -   波動率: 44.78%, 類型: call
+2026-11-25 22:46:39,023 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:39,079 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:39,079 - calculation_layer.module16_greeks - INFO -     Delta = 0.348578
+2026-11-25 22:46:39,079 - calculation_layer.module16_greeks - INFO -     Gamma = 0.004605
+2026-11-25 22:46:39,080 - calculation_layer.module16_greeks - INFO -     Theta = -0.624219 ($/天)
+2026-11-25 22:46:39,080 - calculation_layer.module16_greeks - INFO -     Vega = 0.662894
+2026-11-25 22:46:39,080 - calculation_layer.module16_greeks - INFO -     Rho = 0.180554
+2026-11-25 22:46:39,080 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:39,080 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:39,080 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:39,167 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:39,167 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $620.00
+2026-11-25 22:46:39,168 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:39,168 - calculation_layer.module16_greeks - INFO -   波動率: 44.12%, 類型: call
+2026-11-25 22:46:39,168 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:39,222 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:39,222 - calculation_layer.module16_greeks - INFO -     Delta = 0.303467
+2026-11-25 22:46:39,222 - calculation_layer.module16_greeks - INFO -     Gamma = 0.004419
+2026-11-25 22:46:39,222 - calculation_layer.module16_greeks - INFO -     Theta = -0.579678 ($/天)
+2026-11-25 22:46:39,222 - calculation_layer.module16_greeks - INFO -     Vega = 0.636928
+2026-11-25 22:46:39,223 - calculation_layer.module16_greeks - INFO -     Rho = 0.158253
+2026-11-25 22:46:39,223 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:39,223 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:39,223 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:39,305 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:39,306 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $625.00
+2026-11-25 22:46:39,306 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:39,306 - calculation_layer.module16_greeks - INFO -   波動率: 43.95%, 類型: call
+2026-11-25 22:46:39,306 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:39,359 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:39,360 - calculation_layer.module16_greeks - INFO -     Delta = 0.282791
+2026-11-25 22:46:39,360 - calculation_layer.module16_greeks - INFO -     Gamma = 0.004291
+2026-11-25 22:46:39,360 - calculation_layer.module16_greeks - INFO -     Theta = -0.557810 ($/天)
+2026-11-25 22:46:39,360 - calculation_layer.module16_greeks - INFO -     Vega = 0.608231
+2026-11-25 22:46:39,360 - calculation_layer.module16_greeks - INFO -     Rho = 0.147790
+2026-11-25 22:46:39,360 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:39,360 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:39,361 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:39,444 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:39,444 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $635.00
+2026-11-25 22:46:39,444 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:39,444 - calculation_layer.module16_greeks - INFO -   波動率: 43.32%, 類型: call
+2026-11-25 22:46:39,445 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:39,499 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:39,499 - calculation_layer.module16_greeks - INFO -     Delta = 0.241392
+2026-11-25 22:46:39,499 - calculation_layer.module16_greeks - INFO -     Gamma = 0.004017
+2026-11-25 22:46:39,499 - calculation_layer.module16_greeks - INFO -     Theta = -0.506050 ($/天)
+2026-11-25 22:46:39,499 - calculation_layer.module16_greeks - INFO -     Vega = 0.567475
+2026-11-25 22:46:39,500 - calculation_layer.module16_greeks - INFO -     Rho = 0.126988
+2026-11-25 22:46:39,500 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:39,500 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:39,500 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:39,567 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:39,567 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $640.00
+2026-11-25 22:46:39,567 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:39,567 - calculation_layer.module16_greeks - INFO -   波動率: 42.99%, 類型: call
+2026-11-25 22:46:39,567 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:39,623 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:39,623 - calculation_layer.module16_greeks - INFO -     Delta = 0.221961
+2026-11-25 22:46:39,623 - calculation_layer.module16_greeks - INFO -     Gamma = 0.003860
+2026-11-25 22:46:39,623 - calculation_layer.module16_greeks - INFO -     Theta = -0.478371 ($/天)
+2026-11-25 22:46:39,623 - calculation_layer.module16_greeks - INFO -     Vega = 0.540579
+2026-11-25 22:46:39,623 - calculation_layer.module16_greeks - INFO -     Rho = 0.116984
+2026-11-25 22:46:39,624 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:39,624 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:39,624 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:39,695 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:39,695 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $650.00
+2026-11-25 22:46:39,695 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:39,695 - calculation_layer.module16_greeks - INFO -   波動率: 42.83%, 類型: call
+2026-11-25 22:46:39,696 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:39,750 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:39,751 - calculation_layer.module16_greeks - INFO -     Delta = 0.188161
+2026-11-25 22:46:39,751 - calculation_layer.module16_greeks - INFO -     Gamma = 0.003514
+2026-11-25 22:46:39,751 - calculation_layer.module16_greeks - INFO -     Theta = -0.431286 ($/天)
+2026-11-25 22:46:39,751 - calculation_layer.module16_greeks - INFO -     Vega = 0.492226
+2026-11-25 22:46:39,751 - calculation_layer.module16_greeks - INFO -     Rho = 0.099715
+2026-11-25 22:46:39,751 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:39,752 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:39,752 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:39,831 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:39,831 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $655.00
+2026-11-25 22:46:39,831 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:39,831 - calculation_layer.module16_greeks - INFO -   波動率: 42.27%, 類型: call
+2026-11-25 22:46:39,832 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:39,885 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:39,885 - calculation_layer.module16_greeks - INFO -     Delta = 0.169724
+2026-11-25 22:46:39,885 - calculation_layer.module16_greeks - INFO -     Gamma = 0.003335
+2026-11-25 22:46:39,885 - calculation_layer.module16_greeks - INFO -     Theta = -0.398234 ($/天)
+2026-11-25 22:46:39,885 - calculation_layer.module16_greeks - INFO -     Vega = 0.465189
+2026-11-25 22:46:39,886 - calculation_layer.module16_greeks - INFO -     Rho = 0.090097
+2026-11-25 22:46:39,886 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:39,886 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:39,886 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:39,963 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:39,963 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $665.00
+2026-11-25 22:46:39,963 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:39,963 - calculation_layer.module16_greeks - INFO -   波動率: 42.02%, 類型: call
+2026-11-25 22:46:39,963 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:40,018 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:40,018 - calculation_layer.module16_greeks - INFO -     Delta = 0.140848
+2026-11-25 22:46:40,018 - calculation_layer.module16_greeks - INFO -     Gamma = 0.002967
+2026-11-25 22:46:40,018 - calculation_layer.module16_greeks - INFO -     Theta = -0.349406 ($/天)
+2026-11-25 22:46:40,019 - calculation_layer.module16_greeks - INFO -     Vega = 0.407472
+2026-11-25 22:46:40,019 - calculation_layer.module16_greeks - INFO -     Rho = 0.075154
+2026-11-25 22:46:40,019 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:40,019 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:40,019 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:40,101 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:40,101 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $670.00
+2026-11-25 22:46:40,101 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:40,101 - calculation_layer.module16_greeks - INFO -   波動率: 41.76%, 類型: call
+2026-11-25 22:46:40,102 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:40,155 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:40,155 - calculation_layer.module16_greeks - INFO -     Delta = 0.126962
+2026-11-25 22:46:40,155 - calculation_layer.module16_greeks - INFO -     Gamma = 0.002779
+2026-11-25 22:46:40,155 - calculation_layer.module16_greeks - INFO -     Theta = -0.322994 ($/天)
+2026-11-25 22:46:40,155 - calculation_layer.module16_greeks - INFO -     Vega = 0.384117
+2026-11-25 22:46:40,155 - calculation_layer.module16_greeks - INFO -     Rho = 0.067886
+2026-11-25 22:46:40,156 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:40,156 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:40,156 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:40,236 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:40,237 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $675.00
+2026-11-25 22:46:40,237 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:40,237 - calculation_layer.module16_greeks - INFO -   波動率: 42.09%, 類型: call
+2026-11-25 22:46:40,237 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:40,293 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:40,293 - calculation_layer.module16_greeks - INFO -     Delta = 0.117749
+2026-11-25 22:46:40,293 - calculation_layer.module16_greeks - INFO -     Gamma = 0.002614
+2026-11-25 22:46:40,293 - calculation_layer.module16_greeks - INFO -     Theta = -0.308398 ($/天)
+2026-11-25 22:46:40,293 - calculation_layer.module16_greeks - INFO -     Vega = 0.359034
+2026-11-25 22:46:40,293 - calculation_layer.module16_greeks - INFO -     Rho = 0.062920
+2026-11-25 22:46:40,293 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:40,294 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:40,294 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:40,371 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:40,371 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $680.00
+2026-11-25 22:46:40,371 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:40,371 - calculation_layer.module16_greeks - INFO -   波動率: 41.46%, 類型: call
+2026-11-25 22:46:40,371 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:40,429 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:40,429 - calculation_layer.module16_greeks - INFO -     Delta = 0.103210
+2026-11-25 22:46:40,429 - calculation_layer.module16_greeks - INFO -     Gamma = 0.002416
+2026-11-25 22:46:40,429 - calculation_layer.module16_greeks - INFO -     Theta = -0.276222 ($/天)
+2026-11-25 22:46:40,429 - calculation_layer.module16_greeks - INFO -     Vega = 0.329288
+2026-11-25 22:46:40,429 - calculation_layer.module16_greeks - INFO -     Rho = 0.055389
+2026-11-25 22:46:40,429 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:40,430 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:40,430 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:40,516 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:40,516 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $685.00
+2026-11-25 22:46:40,516 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:40,516 - calculation_layer.module16_greeks - INFO -   波動率: 41.44%, 類型: call
+2026-11-25 22:46:40,517 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:40,569 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:40,569 - calculation_layer.module16_greeks - INFO -     Delta = 0.093383
+2026-11-25 22:46:40,570 - calculation_layer.module16_greeks - INFO -     Gamma = 0.002246
+2026-11-25 22:46:40,570 - calculation_layer.module16_greeks - INFO -     Theta = -0.256413 ($/天)
+2026-11-25 22:46:40,570 - calculation_layer.module16_greeks - INFO -     Vega = 0.308780
+2026-11-25 22:46:40,570 - calculation_layer.module16_greeks - INFO -     Rho = 0.050207
+2026-11-25 22:46:40,570 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:40,570 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:40,570 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:40,655 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:40,655 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $695.00
+2026-11-25 22:46:40,655 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:40,656 - calculation_layer.module16_greeks - INFO -   波動率: 41.45%, 類型: call
+2026-11-25 22:46:40,656 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:40,708 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:40,708 - calculation_layer.module16_greeks - INFO -     Delta = 0.076136
+2026-11-25 22:46:40,708 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001927
+2026-11-25 22:46:40,709 - calculation_layer.module16_greeks - INFO -     Theta = -0.219726 ($/天)
+2026-11-25 22:46:40,709 - calculation_layer.module16_greeks - INFO -     Vega = 0.264382
+2026-11-25 22:46:40,709 - calculation_layer.module16_greeks - INFO -     Rho = 0.041088
+2026-11-25 22:46:40,709 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:40,709 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:40,709 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:40,788 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:40,789 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $700.00
+2026-11-25 22:46:40,789 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:40,789 - calculation_layer.module16_greeks - INFO -   波動率: 41.55%, 類型: call
+2026-11-25 22:46:40,789 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:40,843 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:40,843 - calculation_layer.module16_greeks - INFO -     Delta = 0.069242
+2026-11-25 22:46:40,843 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001786
+2026-11-25 22:46:40,843 - calculation_layer.module16_greeks - INFO -     Theta = -0.204540 ($/天)
+2026-11-25 22:46:40,843 - calculation_layer.module16_greeks - INFO -     Vega = 0.245936
+2026-11-25 22:46:40,843 - calculation_layer.module16_greeks - INFO -     Rho = 0.037340
+2026-11-25 22:46:40,843 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:40,844 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:40,844 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:40,923 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:40,923 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $710.00
+2026-11-25 22:46:40,923 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:40,923 - calculation_layer.module16_greeks - INFO -   波動率: 41.01%, 類型: call
+2026-11-25 22:46:40,923 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:40,978 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:40,978 - calculation_layer.module16_greeks - INFO -     Delta = 0.053303
+2026-11-25 22:46:40,978 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001476
+2026-11-25 22:46:40,978 - calculation_layer.module16_greeks - INFO -     Theta = -0.164406 ($/天)
+2026-11-25 22:46:40,978 - calculation_layer.module16_greeks - INFO -     Vega = 0.201910
+2026-11-25 22:46:40,979 - calculation_layer.module16_greeks - INFO -     Rho = 0.028917
+2026-11-25 22:46:40,979 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:40,979 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:40,979 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:41,059 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:41,059 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $715.00
+2026-11-25 22:46:41,059 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:41,059 - calculation_layer.module16_greeks - INFO -   波動率: 41.19%, 類型: call
+2026-11-25 22:46:41,059 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:41,114 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:41,114 - calculation_layer.module16_greeks - INFO -     Delta = 0.048530
+2026-11-25 22:46:41,114 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001363
+2026-11-25 22:46:41,114 - calculation_layer.module16_greeks - INFO -     Theta = -0.153038 ($/天)
+2026-11-25 22:46:41,114 - calculation_layer.module16_greeks - INFO -     Vega = 0.187439
+2026-11-25 22:46:41,115 - calculation_layer.module16_greeks - INFO -     Rho = 0.026298
+2026-11-25 22:46:41,115 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:41,115 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:41,115 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:41,189 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:41,189 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $720.00
+2026-11-25 22:46:41,189 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:41,189 - calculation_layer.module16_greeks - INFO -   波動率: 41.27%, 類型: call
+2026-11-25 22:46:41,189 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:41,243 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:41,243 - calculation_layer.module16_greeks - INFO -     Delta = 0.043621
+2026-11-25 22:46:41,243 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001249
+2026-11-25 22:46:41,243 - calculation_layer.module16_greeks - INFO -     Theta = -0.140704 ($/天)
+2026-11-25 22:46:41,243 - calculation_layer.module16_greeks - INFO -     Vega = 0.172615
+2026-11-25 22:46:41,243 - calculation_layer.module16_greeks - INFO -     Rho = 0.023695
+2026-11-25 22:46:41,244 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:41,244 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:41,244 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:41,323 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:41,323 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $730.00
+2026-11-25 22:46:41,323 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:41,323 - calculation_layer.module16_greeks - INFO -   波動率: 41.60%, 類型: call
+2026-11-25 22:46:41,323 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:41,377 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:41,377 - calculation_layer.module16_greeks - INFO -     Delta = 0.035879
+2026-11-25 22:46:41,377 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001057
+2026-11-25 22:46:41,377 - calculation_layer.module16_greeks - INFO -     Theta = -0.120850 ($/天)
+2026-11-25 22:46:41,378 - calculation_layer.module16_greeks - INFO -     Vega = 0.147843
+2026-11-25 22:46:41,378 - calculation_layer.module16_greeks - INFO -     Rho = 0.019523
+2026-11-25 22:46:41,378 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:41,378 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:41,378 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:41,453 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:41,454 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $735.00
+2026-11-25 22:46:41,454 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:41,454 - calculation_layer.module16_greeks - INFO -   波動率: 41.61%, 類型: call
+2026-11-25 22:46:41,454 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:41,507 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:41,507 - calculation_layer.module16_greeks - INFO -     Delta = 0.031979
+2026-11-25 22:46:41,507 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000961
+2026-11-25 22:46:41,507 - calculation_layer.module16_greeks - INFO -     Theta = -0.109872 ($/天)
+2026-11-25 22:46:41,508 - calculation_layer.module16_greeks - INFO -     Vega = 0.134812
+2026-11-25 22:46:41,508 - calculation_layer.module16_greeks - INFO -     Rho = 0.017419
+2026-11-25 22:46:41,508 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:41,508 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:41,508 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:41,576 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:41,576 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $740.00
+2026-11-25 22:46:41,576 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:41,576 - calculation_layer.module16_greeks - INFO -   波動率: 41.05%, 類型: call
+2026-11-25 22:46:41,576 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:41,630 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:41,630 - calculation_layer.module16_greeks - INFO -     Delta = 0.026705
+2026-11-25 22:46:41,630 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000838
+2026-11-25 22:46:41,630 - calculation_layer.module16_greeks - INFO -     Theta = -0.093267 ($/天)
+2026-11-25 22:46:41,630 - calculation_layer.module16_greeks - INFO -     Vega = 0.116526
+2026-11-25 22:46:41,631 - calculation_layer.module16_greeks - INFO -     Rho = 0.014572
+2026-11-25 22:46:41,631 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:41,631 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:41,631 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:41,707 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:41,707 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $745.00
+2026-11-25 22:46:41,708 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:41,708 - calculation_layer.module16_greeks - INFO -   波動率: 41.27%, 類型: call
+2026-11-25 22:46:41,708 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:41,763 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:41,763 - calculation_layer.module16_greeks - INFO -     Delta = 0.024219
+2026-11-25 22:46:41,763 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000769
+2026-11-25 22:46:41,763 - calculation_layer.module16_greeks - INFO -     Theta = -0.086391 ($/天)
+2026-11-25 22:46:41,763 - calculation_layer.module16_greeks - INFO -     Vega = 0.107794
+2026-11-25 22:46:41,764 - calculation_layer.module16_greeks - INFO -     Rho = 0.013256
+2026-11-25 22:46:41,764 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:41,764 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:41,764 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:41,840 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:41,840 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $750.00
+2026-11-25 22:46:41,840 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:41,840 - calculation_layer.module16_greeks - INFO -   波動率: 41.35%, 類型: call
+2026-11-25 22:46:41,840 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:41,895 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:41,895 - calculation_layer.module16_greeks - INFO -     Delta = 0.021722
+2026-11-25 22:46:41,895 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000700
+2026-11-25 22:46:41,895 - calculation_layer.module16_greeks - INFO -     Theta = -0.078910 ($/天)
+2026-11-25 22:46:41,896 - calculation_layer.module16_greeks - INFO -     Vega = 0.098393
+2026-11-25 22:46:41,896 - calculation_layer.module16_greeks - INFO -     Rho = 0.011872
+2026-11-25 22:46:41,896 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:41,896 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:41,896 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:41,963 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:41,963 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $755.00
+2026-11-25 22:46:41,964 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:41,964 - calculation_layer.module16_greeks - INFO -   波動率: 41.86%, 類型: call
+2026-11-25 22:46:41,964 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:42,017 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:42,017 - calculation_layer.module16_greeks - INFO -     Delta = 0.020423
+2026-11-25 22:46:42,017 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000656
+2026-11-25 22:46:42,017 - calculation_layer.module16_greeks - INFO -     Theta = -0.075827 ($/天)
+2026-11-25 22:46:42,017 - calculation_layer.module16_greeks - INFO -     Vega = 0.093731
+2026-11-25 22:46:42,017 - calculation_layer.module16_greeks - INFO -     Rho = 0.011198
+2026-11-25 22:46:42,018 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:42,018 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:42,018 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:42,095 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:42,095 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $760.00
+2026-11-25 22:46:42,095 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:42,095 - calculation_layer.module16_greeks - INFO -   波動率: 41.98%, 類型: call
+2026-11-25 22:46:42,095 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:42,152 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:42,153 - calculation_layer.module16_greeks - INFO -     Delta = 0.018418
+2026-11-25 22:46:42,153 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000599
+2026-11-25 22:46:42,153 - calculation_layer.module16_greeks - INFO -     Theta = -0.069571 ($/天)
+2026-11-25 22:46:42,153 - calculation_layer.module16_greeks - INFO -     Vega = 0.085796
+2026-11-25 22:46:42,153 - calculation_layer.module16_greeks - INFO -     Rho = 0.010072
+2026-11-25 22:46:42,153 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:42,154 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:42,154 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:42,229 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:42,229 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $765.00
+2026-11-25 22:46:42,229 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:42,229 - calculation_layer.module16_greeks - INFO -   波動率: 42.60%, 類型: call
+2026-11-25 22:46:42,229 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:42,284 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:42,284 - calculation_layer.module16_greeks - INFO -     Delta = 0.017682
+2026-11-25 22:46:42,284 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000570
+2026-11-25 22:46:42,284 - calculation_layer.module16_greeks - INFO -     Theta = -0.068148 ($/天)
+2026-11-25 22:46:42,284 - calculation_layer.module16_greeks - INFO -     Vega = 0.082881
+2026-11-25 22:46:42,284 - calculation_layer.module16_greeks - INFO -     Rho = 0.009666
+2026-11-25 22:46:42,285 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:42,285 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:42,285 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:42,364 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:42,364 - calculation_layer.module16_greeks - INFO -   股價: $569.80, 行使價: $770.00
+2026-11-25 22:46:42,364 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:42,364 - calculation_layer.module16_greeks - INFO -   波動率: 46.71%, 類型: call
+2026-11-25 22:46:42,364 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:42,420 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:42,420 - calculation_layer.module16_greeks - INFO -     Delta = 0.025466
+2026-11-25 22:46:42,421 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000709
+2026-11-25 22:46:42,421 - calculation_layer.module16_greeks - INFO -     Theta = -0.101716 ($/天)
+2026-11-25 22:46:42,421 - calculation_layer.module16_greeks - INFO -     Vega = 0.111796
+2026-11-25 22:46:42,421 - calculation_layer.module16_greeks - INFO -     Rho = 0.013842
+2026-11-25 22:46:42,421 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:42,423 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:42,424 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:42,504 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:42,504 - calculation_layer.module16_greeks - INFO -   股價: $569.82, 行使價: $625.00
+2026-11-25 22:46:42,504 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:42,504 - calculation_layer.module16_greeks - INFO -   波動率: 44.76%, 類型: put
+2026-11-25 22:46:42,504 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:42,559 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:42,559 - calculation_layer.module16_greeks - INFO -     Delta = -0.717568
+2026-11-25 22:46:42,559 - calculation_layer.module16_greeks - INFO -     Gamma = 0.004304
+2026-11-25 22:46:42,560 - calculation_layer.module16_greeks - INFO -     Theta = -0.474623 ($/天)
+2026-11-25 22:46:42,560 - calculation_layer.module16_greeks - INFO -     Vega = 0.602307
+2026-11-25 22:46:42,560 - calculation_layer.module16_greeks - INFO -     Rho = -0.355659
+2026-11-25 22:46:42,560 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:42,562 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:42,562 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:42,644 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:42,645 - calculation_layer.module16_greeks - INFO -   股價: $569.86, 行使價: $795.00
+2026-11-25 22:46:42,645 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:42,645 - calculation_layer.module16_greeks - INFO -   波動率: 60.76%, 類型: put
+2026-11-25 22:46:42,645 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:42,699 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:42,699 - calculation_layer.module16_greeks - INFO -     Delta = -0.960943
+2026-11-25 22:46:42,699 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001105
+2026-11-25 22:46:42,700 - calculation_layer.module16_greeks - INFO -     Theta = -0.132515 ($/天)
+2026-11-25 22:46:42,700 - calculation_layer.module16_greeks - INFO -     Vega = 0.149030
+2026-11-25 22:46:42,700 - calculation_layer.module16_greeks - INFO -     Rho = -0.223527
+2026-11-25 22:46:42,700 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:42,701 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:42,701 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:42,783 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:42,783 - calculation_layer.module16_greeks - INFO -   股價: $569.86, 行使價: $805.00
+2026-11-25 22:46:42,783 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:42,783 - calculation_layer.module16_greeks - INFO -   波動率: 63.27%, 類型: put
+2026-11-25 22:46:42,783 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:42,837 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:42,838 - calculation_layer.module16_greeks - INFO -     Delta = -0.959381
+2026-11-25 22:46:42,838 - calculation_layer.module16_greeks - INFO -     Gamma = 0.001070
+2026-11-25 22:46:42,838 - calculation_layer.module16_greeks - INFO -     Theta = -0.144222 ($/天)
+2026-11-25 22:46:42,838 - calculation_layer.module16_greeks - INFO -     Vega = 0.152465
+2026-11-25 22:46:42,838 - calculation_layer.module16_greeks - INFO -     Rho = -0.234905
+2026-11-25 22:46:42,838 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:42,839 - calculation_layer.module17_implied_volatility - INFO - 驗證輸入參數...
+2026-11-25 22:46:42,839 - calculation_layer.module17_implied_volatility - INFO - * 輸入參數驗證通過
+2026-11-25 22:46:42,916 - calculation_layer.module16_greeks - INFO - 開始計算 Greeks...
+2026-11-25 22:46:42,916 - calculation_layer.module16_greeks - INFO -   股價: $569.86, 行使價: $920.00
+2026-11-25 22:46:42,917 - calculation_layer.module16_greeks - INFO -   利率: 4.23%, 時間: 0.0993年
+2026-11-25 22:46:42,917 - calculation_layer.module16_greeks - INFO -   波動率: 81.81%, 類型: put
+2026-11-25 22:46:42,917 - calculation_layer.module16_greeks - INFO -   使用美式二叉樹模型計算 Greeks...
+2026-11-25 22:46:42,972 - calculation_layer.module16_greeks - INFO -   計算結果:
+2026-11-25 22:46:42,973 - calculation_layer.module16_greeks - INFO -     Delta = -0.968686
+2026-11-25 22:46:42,973 - calculation_layer.module16_greeks - INFO -     Gamma = 0.000706
+2026-11-25 22:46:42,973 - calculation_layer.module16_greeks - INFO -     Theta = -0.152405 ($/天)
+2026-11-25 22:46:42,973 - calculation_layer.module16_greeks - INFO -     Vega = 0.129459
+2026-11-25 22:46:42,973 - calculation_layer.module16_greeks - INFO -     Rho = -0.232214
+2026-11-25 22:46:42,973 - calculation_layer.module16_greeks - INFO -   Greeks 計算完成
+2026-11-25 22:46:43,084 - data_layer.data_fetcher - INFO - * 成功獲取 META 2026-12-31 期權鏈 (IBKR Snapshot)
+2026-11-25 22:46:43,084 - data_layer.data_fetcher - INFO -   Call期權: 106 個
+2026-11-25 22:46:43,084 - data_layer.data_fetcher - INFO -   Put期權: 106 個
+snapshot_checkpoint=output\cross_ticker_rankings\paper_20261125_224305_META_20261231_rth.partial.json completed_keys=1 last_key=META:2026-12-31
+2026-11-25 22:46:43,236 - data_layer.ibkr_client - INFO - Phase 8: 獲取 META 日內 K 線 (bar=15 mins, duration=1 D)...
+2026-11-25 22:46:43,236 - data_layer.ibkr_client - INFO - 開始獲取 META 歷史數據 (IBKR)... (週期: 1d, 間隔: 15m)
+2026-11-25 22:46:45,548 - data_layer.ibkr_client - INFO - [OK] Fetched 2 IBKR historical bars for META (15 mins)
+2026-11-25 22:46:45,548 - data_layer.ibkr_client - INFO - * Phase 8: 獲取 META 日內 2 條 K 線
+2026-11-25 22:46:45,549 - data_layer.data_fetcher - INFO - 開始獲取 META 業績日期...
+2026-11-25 22:46:45,549 - data_layer.data_fetcher - INFO -   Finnhub 客戶端未初始化，跳過
+2026-11-25 22:46:45,550 - data_layer.data_fetcher - INFO -   使用 yfinance calendar...
+2026-11-25 22:46:47,630 - data_layer.data_fetcher - INFO - * 敺?yfinance ?脣? META 璆剔蜀?交?: 2027-01-28
+2026-11-25 22:46:47,630 - data_layer.data_fetcher - INFO -   降級路徑 [earnings_calendar]: Finnhub(✗:客戶端未初始化) → yfinance(✓)
+2026-11-25 22:46:47,630 - data_layer.data_fetcher - INFO -   嘗試統計: 2 次嘗試, 1 次失敗
+2026-11-25 22:46:47,631 - calculation_layer.module18_historical_volatility - INFO - Hist...ator initialized with 252 trading days
+2026-11-25 22:46:47,631 - data_layer.data_fetcher - INFO - Using IBKR RTH daily bars as the primary volatility source
+2026-11-25 22:46:47,632 - data_layer.ibkr_client - INFO - 開始獲取 META 歷史數據 (IBKR)... (週期: 200d, 間隔: 1d)
+2026-11-25 22:46:48,913 - data_layer.ibkr_client - INFO - [OK] Fetched 200 IBKR historical bars for META (1 day)
+2026-11-25 22:46:49,516 - calculation_layer.module24_technical_direction - INFO - * Module 24 技術方向分析器已初始化
+2026-11-25 22:46:50,283 - calculation_layer.module18_historical_volatility - INFO - Hist...ator initialized with 252 trading days
+2026-11-25 22:46:50,630 - calculation_layer.module41_volatility_surface - INFO - Volatility Surface fitted with 106 data points (mode=smile_fallback, dtes=1).
+2026-11-25 22:46:50,630 - ib_insync.ib - INFO - Disconnecting from 127.0.0.1:4002, 38.3 kB sent in 443 messages, 746 kB received in 9560 messages, session time 40.7 s.
+2026-11-25 22:46:50,631 - ib_insync.client - INFO - Disconnecting
+2026-11-25 22:46:50,631 - data_layer.ibkr_client - INFO - * IBKR 已斷開連接
+user_report=output\META\report_META_20261125_224305.txt
+json=output\cross_ticker_rankings\paper_20261125_224305_META_20261231_rth.json
+markdown=output\cross_ticker_rankings\paper_20261125_224305_META_20261231_rth.md
+ranked=20 execution_blocked=True

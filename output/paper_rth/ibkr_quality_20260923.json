@@ -1,0 +1,118 @@
+{
+  "read_only": true,
+  "order_submission": "disabled",
+  "connected": true,
+  "market_data": {
+    "data_type": "Live",
+    "code": 1,
+    "is_rth": true,
+    "timestamp": "2026-09-23T14:54:52.831247+00:00"
+  },
+  "margin": {
+    "status": "available",
+    "source": "ibkr_account_summary",
+    "read_only": true,
+    "values": {
+      "AvailableFunds": {
+        "value": 7327032.81,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "BuyingPower": {
+        "value": 29308131.26,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "ExcessLiquidity": {
+        "value": 7482644.02,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "InitMarginReq": {
+        "value": 1075088.59,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "MaintMarginReq": {
+        "value": 919477.39,
+        "currency": "HKD",
+        "account": "DU3359499"
+      },
+      "NetLiquidation": {
+        "value": 8419124.79,
+        "currency": "HKD",
+        "account": "DU3359499"
+      }
+    },
+    "warnings": []
+  },
+  "positions": {
+    "count": 4,
+    "option_count": 0,
+    "greek_coverage": {
+      "delta": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      },
+      "gamma": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      },
+      "vega": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      },
+      "theta": {
+        "available_count": 0,
+        "total_option_positions": 0,
+        "coverage_pct": 100.0
+      }
+    },
+    "notional": 2915066.57,
+    "risk_status": "blocked",
+    "margin_headroom_status": "within_limits",
+    "warnings": []
+  },
+  "chain": {
+    "available": true,
+    "source": "ibkr_snapshot",
+    "market_data_type": 1,
+    "calls": 34,
+    "puts": 34
+  },
+  "quote_quality": {
+    "rows": 68,
+    "bid_ask_numeric": 68,
+    "exchange_any": 68,
+    "condition_available": 0,
+    "oi_present": 68,
+    "sample_assessment": {
+      "source_priority": "ibkr",
+      "greeks_priority": "ibkr_then_self_calculated",
+      "exchange": "ACIXNBQZWTMHEJPDUSG",
+      "bid_exchange": "ACIXNBQZWTMHEJPDUSG",
+      "ask_exchange": "ACIXNBQZWTMHEJPDUSG",
+      "last_exchange": null,
+      "quote_condition": null,
+      "quote_condition_available": false,
+      "quote_condition_source": "not_available_from_reqMktData",
+      "quote_age_seconds": null,
+      "open_interest_age_days": null,
+      "spread_pct": 3.8702,
+      "warnings": [],
+      "status": "good",
+      "iv_source": "ibkr_snapshot",
+      "greeks_source": "ibkr_snapshot"
+    }
+  },
+  "quote_conditions": {
+    "quote_conditions": [],
+    "quote_condition_available": false,
+    "quote_condition_source": "ibkr_tick_stream_no_condition",
+    "exchange_provenance": [],
+    "read_only": true
+  }
+}

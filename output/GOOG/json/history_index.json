@@ -1,0 +1,83 @@
+[
+  {
+    "timestamp": "20260328_143002",
+    "file_path": "output/GOOG\\json\\report_GOOG_20260328_143002.json",
+    "summary": {
+      "price": 273.76,
+      "direction": "Neutral",
+      "score": 85
+    }
+  },
+  {
+    "timestamp": "20260329_115423",
+    "file_path": "output/GOOG\\json\\report_GOOG_20260329_115423.json",
+    "summary": {
+      "price": 273.76,
+      "direction": "Neutral",
+      "score": 85
+    }
+  },
+  {
+    "timestamp": "20260329_124359",
+    "file_path": "output/GOOG\\json\\report_GOOG_20260329_124359.json",
+    "summary": {
+      "price": 273.76,
+      "direction": "Neutral",
+      "score": 85
+    }
+  },
+  {
+    "timestamp": "20260329_131819",
+    "file_path": "output/GOOG\\json\\report_GOOG_20260329_131819.json",
+    "summary": {
+      "price": 273.76,
+      "direction": "Neutral",
+      "score": 85
+    }
+  },
+  {
+    "timestamp": "20260402_222029",
+    "file_path": "output/GOOG\\json\\report_GOOG_20260402_222029.json",
+    "summary": {
+      "price": 292.15,
+      "direction": "Neutral",
+      "score": 85
+    }
+  },
+  {
+    "timestamp": "20260415_221909",
+    "file_path": "output/GOOG\\json\\report_GOOG_20260415_221909.json",
+    "summary": {
+      "price": 330.23,
+      "direction": "Call",
+      "score": 85
+    }
+  },
+  {
+    "timestamp": "20261028_020845",
+    "file_path": "output/GOOG\\json\\report_GOOG_20261028_020845.json",
+    "summary": {
+      "price": 318.14001465,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20261028_022429",
+    "file_path": "output/GOOG\\json\\report_GOOG_20261028_022429.json",
+    "summary": {
+      "price": 318.05999756,
+      "direction": "Put",
+      "score": null
+    }
+  },
+  {
+    "timestamp": "20261028_224555",
+    "file_path": "output/GOOG\\json\\report_GOOG_20261028_224555.json",
+    "summary": {
+      "price": 320.38000488,
+      "direction": "Put",
+      "score": 35
+    }
+  }
+]

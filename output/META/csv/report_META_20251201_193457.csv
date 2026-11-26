@@ -1,0 +1,302 @@
+模塊,指標,數值
+module1_support_resistance_multi,stock_price,647.95
+module1_support_resistance_multi,implied_volatility,10.000000000000002
+module1_support_resistance_multi,days_to_expiration,5
+module1_support_resistance_multi,time_factor,0.1409
+module1_support_resistance_multi,results,"{'68%': {'z_score': 1.0, 'price_move': 9.13, 'support': 638.82, 'resistance': 657.08, 'move_percentage': 1.41}, '80%': {'z_score': 1.28, 'price_move': 11.68, 'support': 636.27, 'resistance': 659.63, 'move_percentage': 1.8}, '90%': {'z_score': 1.645, 'price_move': 15.01, 'support': 632.94, 'resistance': 662.96, 'move_percentage': 2.32}, '95%': {'z_score': 1.96, 'price_move': 17.89, 'support': 630.06, 'resistance': 665.84, 'move_percentage': 2.76}, '99%': {'z_score': 2.58, 'price_move': 23.55, 'support': 624.4, 'resistance': 671.5, 'move_percentage': 3.63}}"
+module1_support_resistance_multi,calculation_date,2025-12-01
+module1_support_resistance,stock_price,647.95
+module1_support_resistance,implied_volatility,10.0
+module1_support_resistance,days_to_expiration,5
+module1_support_resistance,z_score,1.645
+module1_support_resistance,confidence_level,90% (1.645 σ)
+module1_support_resistance,price_move,15.01
+module1_support_resistance,support_level,632.94
+module1_support_resistance,resistance_level,662.96
+module1_support_resistance,volatility_percentage,2.32
+module1_support_resistance,calculation_date,2025-12-01
+module2_fair_value,stock_price,647.95
+module2_fair_value,risk_free_rate,4.0
+module2_fair_value,days_to_expiration,5
+module2_fair_value,expected_dividend,2.07
+module2_fair_value,time_factor,0.0137
+module2_fair_value,fair_value,646.23
+module2_fair_value,forward_price,646.23
+module2_fair_value,difference,-1.72
+module2_fair_value,calculation_method,Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)
+module2_fair_value,note,此為股票遠期理論價，非期權理論價。期權定價請使用 Module 15 (Black-Scholes)
+module2_fair_value,calculation_date,2025-12-01
+strike_selection,strike_price,647.5
+strike_selection,current_price,647.95
+strike_selection,difference,0.4500000000000455
+strike_selection,moneyness,ATM（平價）
+strike_selection,note,選擇最接近當前股價的行使價
+module4_pe_valuation,eps,22.61
+module4_pe_valuation,pe_multiple,22.17
+module4_pe_valuation,estimated_price,501.26
+module4_pe_valuation,current_price,647.95
+module4_pe_valuation,difference,-146.69
+module4_pe_valuation,difference_percentage,-22.64
+module4_pe_valuation,valuation,高估 (<-10%)
+module4_pe_valuation,calculation_date,2025-12-01
+module5_rate_pe_relation,long_term_rate,4.0
+module5_rate_pe_relation,reasonable_pe,25.0
+module5_rate_pe_relation,current_pe,22.17
+module5_rate_pe_relation,pe_difference,-2.83
+module5_rate_pe_relation,valuation,低於利率基準 (<-2倍)
+module5_rate_pe_relation,rate_change_impact,利率正常，PE處於合理水平
+module5_rate_pe_relation,calculation_date,2025-12-01
+module5_rate_pe_relation,行業,COMMUNICATION SERVICES
+module5_rate_pe_relation,行業比較,無行業數據
+module5_rate_pe_relation,PEG評估,無 PEG 數據
+module5_rate_pe_relation,評估框架,利率基準 PE=25.0
+module5_rate_pe_relation,說明,基於美國市場標準：1) 利率基準 PE（理論最低），2) 行業平均 PE（同業比較），3) PEG 比率（增長調整）
+module6_hedge_quantity,stock_quantity,1000
+module6_hedge_quantity,stock_price,647.95
+module6_hedge_quantity,portfolio_value,647950.0
+module6_hedge_quantity,option_multiplier,100
+module6_hedge_quantity,hedge_contracts,9
+module6_hedge_quantity,coverage_percentage,0.9
+module6_hedge_quantity,calculation_date,2025-12-01
+module7_long_call_場景1,strike_price,647.5
+module7_long_call_場景1,option_premium,9.78
+module7_long_call_場景1,stock_price_at_expiry,583.16
+module7_long_call_場景1,intrinsic_value,0
+module7_long_call_場景1,profit_loss,-9.78
+module7_long_call_場景1,breakeven_price,657.28
+module7_long_call_場景1,max_profit,無限
+module7_long_call_場景1,max_loss,9.78
+module7_long_call_場景1,return_percentage,-100.0
+module7_long_call_場景1,calculation_date,2025-12-01
+module7_long_call_場景2,strike_price,647.5
+module7_long_call_場景2,option_premium,9.78
+module7_long_call_場景2,stock_price_at_expiry,647.95
+module7_long_call_場景2,intrinsic_value,0.45
+module7_long_call_場景2,profit_loss,-9.33
+module7_long_call_場景2,breakeven_price,657.28
+module7_long_call_場景2,max_profit,無限
+module7_long_call_場景2,max_loss,9.78
+module7_long_call_場景2,return_percentage,-95.4
+module7_long_call_場景2,calculation_date,2025-12-01
+module7_long_call_場景3,strike_price,647.5
+module7_long_call_場景3,option_premium,9.78
+module7_long_call_場景3,stock_price_at_expiry,712.75
+module7_long_call_場景3,intrinsic_value,65.25
+module7_long_call_場景3,profit_loss,55.47
+module7_long_call_場景3,breakeven_price,657.28
+module7_long_call_場景3,max_profit,無限
+module7_long_call_場景3,max_loss,9.78
+module7_long_call_場景3,return_percentage,567.18
+module7_long_call_場景3,calculation_date,2025-12-01
+module8_long_put_場景1,strike_price,647.5
+module8_long_put_場景1,option_premium,8.8
+module8_long_put_場景1,stock_price_at_expiry,583.16
+module8_long_put_場景1,intrinsic_value,64.34
+module8_long_put_場景1,profit_loss,55.54
+module8_long_put_場景1,breakeven_price,638.7
+module8_long_put_場景1,max_profit,638.7
+module8_long_put_場景1,max_loss,8.8
+module8_long_put_場景1,return_percentage,631.14
+module8_long_put_場景1,calculation_date,2025-12-01
+module8_long_put_場景2,strike_price,647.5
+module8_long_put_場景2,option_premium,8.8
+module8_long_put_場景2,stock_price_at_expiry,647.95
+module8_long_put_場景2,intrinsic_value,0
+module8_long_put_場景2,profit_loss,-8.8
+module8_long_put_場景2,breakeven_price,638.7
+module8_long_put_場景2,max_profit,638.7
+module8_long_put_場景2,max_loss,8.8
+module8_long_put_場景2,return_percentage,-100.0
+module8_long_put_場景2,calculation_date,2025-12-01
+module8_long_put_場景3,strike_price,647.5
+module8_long_put_場景3,option_premium,8.8
+module8_long_put_場景3,stock_price_at_expiry,712.75
+module8_long_put_場景3,intrinsic_value,0
+module8_long_put_場景3,profit_loss,-8.8
+module8_long_put_場景3,breakeven_price,638.7
+module8_long_put_場景3,max_profit,638.7
+module8_long_put_場景3,max_loss,8.8
+module8_long_put_場景3,return_percentage,-100.0
+module8_long_put_場景3,calculation_date,2025-12-01
+module9_short_call_場景1,strike_price,647.5
+module9_short_call_場景1,option_premium,9.78
+module9_short_call_場景1,stock_price_at_expiry,583.16
+module9_short_call_場景1,intrinsic_value,0
+module9_short_call_場景1,profit_loss,9.78
+module9_short_call_場景1,breakeven_price,657.28
+module9_short_call_場景1,max_profit,9.78
+module9_short_call_場景1,max_loss,無限
+module9_short_call_場景1,return_percentage,100.0
+module9_short_call_場景1,calculation_date,2025-12-01
+module9_short_call_場景2,strike_price,647.5
+module9_short_call_場景2,option_premium,9.78
+module9_short_call_場景2,stock_price_at_expiry,647.95
+module9_short_call_場景2,intrinsic_value,0.45
+module9_short_call_場景2,profit_loss,9.33
+module9_short_call_場景2,breakeven_price,657.28
+module9_short_call_場景2,max_profit,9.78
+module9_short_call_場景2,max_loss,無限
+module9_short_call_場景2,return_percentage,95.4
+module9_short_call_場景2,calculation_date,2025-12-01
+module9_short_call_場景3,strike_price,647.5
+module9_short_call_場景3,option_premium,9.78
+module9_short_call_場景3,stock_price_at_expiry,712.75
+module9_short_call_場景3,intrinsic_value,65.25
+module9_short_call_場景3,profit_loss,-55.47
+module9_short_call_場景3,breakeven_price,657.28
+module9_short_call_場景3,max_profit,9.78
+module9_short_call_場景3,max_loss,無限
+module9_short_call_場景3,return_percentage,-567.18
+module9_short_call_場景3,calculation_date,2025-12-01
+module10_short_put_場景1,strike_price,647.5
+module10_short_put_場景1,option_premium,8.8
+module10_short_put_場景1,stock_price_at_expiry,583.16
+module10_short_put_場景1,intrinsic_value,64.34
+module10_short_put_場景1,profit_loss,-55.54
+module10_short_put_場景1,breakeven_price,638.7
+module10_short_put_場景1,max_profit,8.8
+module10_short_put_場景1,max_loss,638.7
+module10_short_put_場景1,return_percentage,-631.14
+module10_short_put_場景1,calculation_date,2025-12-01
+module10_short_put_場景2,strike_price,647.5
+module10_short_put_場景2,option_premium,8.8
+module10_short_put_場景2,stock_price_at_expiry,647.95
+module10_short_put_場景2,intrinsic_value,0
+module10_short_put_場景2,profit_loss,8.8
+module10_short_put_場景2,breakeven_price,638.7
+module10_short_put_場景2,max_profit,8.8
+module10_short_put_場景2,max_loss,638.7
+module10_short_put_場景2,return_percentage,100.0
+module10_short_put_場景2,calculation_date,2025-12-01
+module10_short_put_場景3,strike_price,647.5
+module10_short_put_場景3,option_premium,8.8
+module10_short_put_場景3,stock_price_at_expiry,712.75
+module10_short_put_場景3,intrinsic_value,0
+module10_short_put_場景3,profit_loss,8.8
+module10_short_put_場景3,breakeven_price,638.7
+module10_short_put_場景3,max_profit,8.8
+module10_short_put_場景3,max_loss,638.7
+module10_short_put_場景3,return_percentage,100.0
+module10_short_put_場景3,calculation_date,2025-12-01
+module11_synthetic_stock,strike_price,647.5
+module11_synthetic_stock,call_premium,9.78
+module11_synthetic_stock,put_premium,8.8
+module11_synthetic_stock,synthetic_price,647.97
+module11_synthetic_stock,current_stock_price,647.95
+module11_synthetic_stock,difference,-0.02
+module11_synthetic_stock,arbitrage_opportunity,False
+module11_synthetic_stock,strategy,無明顯套戥機會
+module11_synthetic_stock,calculation_date,2025-12-01
+module12_annual_yield,cost_basis,647950.0
+module12_annual_yield,annual_dividend,2075.0
+module12_annual_yield,annual_option_income,11736.0
+module12_annual_yield,total_annual_income,13811.0
+module12_annual_yield,annual_yield,2.13
+module12_annual_yield,dividend_yield,0.32
+module12_annual_yield,option_yield,1.81
+module12_annual_yield,calculation_date,2025-12-01
+module13_position_analysis,volume,1735
+module13_position_analysis,open_interest,0
+module13_position_analysis,price_change,1.87
+module13_position_analysis,volume_oi_ratio,0
+module13_position_analysis,market_sentiment,弱漲 (低成交量，上升)
+module13_position_analysis,position_strength,弱 (低成交/未平倉比)
+module13_position_analysis,trend_analysis,趨勢中等 - 需等待突破信號
+module13_position_analysis,calculation_date,2025-12-01
+module14_monitoring_posts,stock_price,647.95
+module14_monitoring_posts,option_premium,9.78
+module14_monitoring_posts,iv,10.0
+module14_monitoring_posts,delta,0.5
+module14_monitoring_posts,open_interest,0
+module14_monitoring_posts,volume,1735
+module14_monitoring_posts,bid_ask_spread,0.0
+module14_monitoring_posts,atr,12.55
+module14_monitoring_posts,total_alerts,4
+module14_monitoring_posts,risk_level,高風險
+module14_monitoring_posts,calculation_date,2025-12-01
+module14_monitoring_posts,post1_stock_price_status,OK 正常
+module14_monitoring_posts,post2_option_premium_status,OK 正常
+module14_monitoring_posts,post3_iv_status,OK 正常
+module14_monitoring_posts,post4_delta_status,! 警報
+module14_monitoring_posts,post5_open_interest_status,! 嚴重警報
+module14_monitoring_posts,post6_volume_status,OK 正常
+module14_monitoring_posts,post7_bid_ask_spread_status,OK 正常
+module14_monitoring_posts,post8_atr_status,OK 正常
+module14_monitoring_posts,post9_dividend_date_status,OK 正常
+module14_monitoring_posts,post10_earnings_date_status,OK 正常
+module14_monitoring_posts,post11_expiration_date_status,! 嚴重警報
+module14_monitoring_posts,post12_vix_status,OK 正常
+module14_monitoring_posts,post13_iv_rank_status,⚠️ 低IV環境
+module14_monitoring_posts,post_details,"{'post1': {'name': '正股價格監察', 'value': 647.95, 'threshold': '±5%', 'status': 'OK 正常'}, 'post2': {'name': '期權金監察', 'value': 9.78, 'threshold': '±20%', 'status': 'OK 正常'}, 'post3': {'name': '隱含波動率監察', 'value': 10.000000000000002, 'threshold': 28.079999923706055, 'status': 'OK 正常', 'note': '動態閾值 (VIX 18.1% + 10%)'}, 'post4': {'name': 'Delta監察', 'value': 0.5, 'threshold': '0.1-0.15', 'otm_threshold': 0.2, 'status': '! 警報', 'note': 'Delta < 0.20 為深度價外，不建議交易（三不買原則）'}, 'post5': {'name': '未平倉合約監察', 'value': 0, 'threshold_recommended': 500, 'threshold_minimum': 100, 'status': '! 嚴重警報', 'note': '美股標準：推薦≥500，最低≥100（三不買原則）'}, 'post6': {'name': '成交量監察', 'value': 1735, 'threshold_recommended': 100, 'threshold_minimum': 10, 'status': 'OK 正常', 'note': '美股標準：推薦≥100，最低≥10（三不買原則）'}, 'post7': {'name': '買賣盤差價監察', 'value': 0.0, 'spread_percentage': 0.0, 'threshold_recommended': '5.0%', 'threshold_maximum': '10.0%', 'status': 'OK 正常', 'note': '美股標準：推薦<5%，最高<10%（三不買原則）'}, 'post8': {'name': 'ATR波幅監察', 'value': 12.549999999999955, 'threshold': 32.3975, 'status': 'OK 正常'}, 'post9': {'name': '派息日監察', 'value': '2025-09-22', 'threshold': '7天內', 'status': 'OK 正常', 'days_remaining': -71}, 'post10': {'name': '業績公佈監察', 'value': '2026-01-27', 'threshold': '7天內', 'status': 'OK 正常', 'days_remaining': 56}, 'post11': {'name': '到期日監察', 'value': '2025-12-05', 'days_remaining': 3, 'category': '極短期（<7天）', 'status': '! 嚴重警報', 'theta_warning': 'Theta衰減極快，時間價值每天損失巨大（三不買原則）', 'optimal_range': '30-90天（金曹老師推薦）', 'note': '< 7天：極快衰減 | 7-30天：短線 | 30-90天：最佳 | > 90天：時間價值高'}, 'post12': {'name': '市場情緒監察(VIX)', 'value': 18.079999923706055, 'threshold': 25.0, 'status': 'OK 正常'}, 'post13': {'name': 'IV Rank 歷史判斷', 'value': 0.0, 'threshold': '30%-70%', 'status': '⚠️ 低IV環境', 'note': 'IV Rank 0.0% < 30% - 隱含波動率處於歷史低位', 'strategy_suggestion': '適合買期權策略 (Long Straddle, Debit Spread, Long Options)', 'iv_environment': '低IV環境 - 建議做多波動率策略'}}"
+module15_black_scholes,call,"{'stock_price': 647.95, 'strike_price': 647.5, 'risk_free_rate': np.float64(0.04), 'time_to_expiration': 0.0198, 'volatility': 0.1, 'option_type': 'call', 'd1': np.float64(0.112708), 'd2': np.float64(0.098622), 'option_price': np.float64(4.1405), 'calculation_date': '2025-12-01', 'model': 'Black-Scholes'}"
+module15_black_scholes,put,"{'stock_price': 647.95, 'strike_price': 647.5, 'risk_free_rate': np.float64(0.04), 'time_to_expiration': 0.0198, 'volatility': 0.1, 'option_type': 'put', 'd1': np.float64(0.112708), 'd2': np.float64(0.098622), 'option_price': np.float64(3.1768), 'calculation_date': '2025-12-01', 'model': 'Black-Scholes'}"
+module15_black_scholes,parameters,"{'stock_price': 647.95, 'strike_price': 647.5, 'risk_free_rate': np.float64(0.04), 'time_to_expiration': 0.01984126984126984, 'volatility': 0.10000000000000002}"
+module15_black_scholes,data_source,Self-Calculated
+module16_greeks,call,"{'delta': np.float64(0.5467397176145787), 'gamma': np.float64(0.067446596484781), 'theta': np.float64(-155.64648122836962), 'vega': np.float64(23.27402077767926), 'rho': np.float64(2.88962770496317), 'source': 'Self-Calculated (BS Model)'}"
+module16_greeks,put,"{'delta': np.float64(-0.45326028238542126), 'gamma': np.float64(0.067446596484781), 'theta': np.float64(-129.75499489727886), 'vega': np.float64(23.27402077767926), 'rho': np.float64(-2.4305407192335604), 'source': 'Self-Calculated (BS Model)'}"
+module16_greeks,data_source,API
+module17_implied_volatility,call,"{'market_price': 9.78, 'implied_volatility': np.float64(0.25535), 'implied_volatility_percent': np.float64(25.54), 'iterations': 2, 'converged': True, 'bs_price': np.float64(9.78), 'price_difference': np.float64(1.5e-05), 'initial_guess': 0.2686, 'calculation_date': '2025-12-01'}"
+module17_implied_volatility,put,"{'market_price': 8.8, 'implied_volatility': np.float64(0.254901), 'implied_volatility_percent': np.float64(25.49), 'iterations': 2, 'converged': True, 'bs_price': np.float64(8.8), 'price_difference': np.float64(2e-05), 'initial_guess': 0.2417, 'calculation_date': '2025-12-01'}"
+module18_historical_volatility,hv_results,"{10: {'historical_volatility': 0.30134, 'historical_volatility_percent': 30.13, 'window_days': 10, 'data_points': 9, 'start_date': '2025-11-14', 'end_date': '2025-11-28', 'mean_return': np.float64(0.00680447), 'std_return': 0.01898261, 'calculation_date': '2025-12-01'}, 20: {'historical_volatility': 0.288731, 'historical_volatility_percent': 28.87, 'window_days': 20, 'data_points': 19, 'start_date': '2025-10-31', 'end_date': '2025-11-28', 'mean_return': np.float64(-3.248e-05), 'std_return': 0.01818832, 'calculation_date': '2025-12-01'}, 30: {'historical_volatility': 0.440869, 'historical_volatility_percent': 44.09, 'window_days': 30, 'data_points': 29, 'start_date': '2025-10-17', 'end_date': '2025-11-28', 'mean_return': np.float64(-0.00348795), 'std_return': 0.02777215, 'calculation_date': '2025-12-01'}}"
+module18_historical_volatility,iv_hv_comparison,"{'implied_volatility': 0.1, 'implied_volatility_percent': 10.0, 'historical_volatility': 0.440869, 'historical_volatility_percent': 44.09, 'iv_hv_ratio': 0.2268, 'assessment': 'IV 低估', 'recommendation': '買入期權策略（如 Long Straddle, Debit Spread）', 'calculation_date': '2025-12-01'}"
+module18_historical_volatility,iv_rank,0.0
+module18_historical_volatility,iv_percentile,0.0
+module18_historical_volatility,iv_recommendation,"{'action': 'Long', 'reason': 'IV偏低，低於歷史水平，適合買入期權', 'confidence': 'Medium', 'iv_rank': 0.0, 'iv_percentile': np.float64(0.0)}"
+module18_historical_volatility,note,基於252個交易日(52週)的歷史IV數據
+module19_put_call_parity,market_prices,"{'call_price': 9.78, 'put_price': 8.8, 'stock_price': 647.95, 'strike_price': 647.5, 'risk_free_rate': np.float64(0.04), 'time_to_expiration': 0.0198, 'theoretical_difference': 0.9637, 'actual_difference': 0.98, 'deviation': 0.0163, 'deviation_percentage': 1.693, 'arbitrage_opportunity': False, 'theoretical_profit': 0.0, 'strategy': '無套利機會 - Put-Call Parity 成立', 'calculation_date': '2025-12-01'}"
+module19_put_call_parity,theoretical_prices,"{'call_price': np.float64(4.1405), 'put_price': np.float64(3.1768), 'stock_price': 647.95, 'strike_price': 647.5, 'risk_free_rate': np.float64(0.04), 'time_to_expiration': 0.0198, 'theoretical_difference': 0.9637, 'actual_difference': np.float64(0.9637), 'deviation': np.float64(0.0), 'deviation_percentage': np.float64(0.0), 'arbitrage_opportunity': np.False_, 'theoretical_profit': 0.0, 'strategy': '無套利機會 - Put-Call Parity 成立', 'calculation_date': '2025-12-01'}"
+module21_momentum_filter,ticker,META
+module21_momentum_filter,momentum_score,0.4105
+module21_momentum_filter,price_momentum,0.3936
+module21_momentum_filter,volume_momentum,0.3791
+module21_momentum_filter,relative_strength,0.5
+module21_momentum_filter,recommendation,中等動量 - 謹慎做空
+module21_momentum_filter,confidence,Medium
+module21_momentum_filter,calculation_date,2025-12-01
+module21_momentum_filter,details,"{'price_change_1m': np.float64(-2.78), 'price_change_3m': np.float64(-11.8), 'volume_trend': np.float64(-12.09), 'rs_vs_spy': None}"
+module3_arbitrage_spread,market_option_price,9.78
+module3_arbitrage_spread,fair_value,4.14
+module3_arbitrage_spread,arbitrage_spread,5.64
+module3_arbitrage_spread,spread_percentage,136.2034
+module3_arbitrage_spread,recommendation,⚠️ 謹慎Short - 高估136.2%，但動量中等（0.41），建議輕倉或觀望
+module3_arbitrage_spread,calculation_date,2025-12-01
+module3_arbitrage_spread,note,使用 Black-Scholes 期權理論價（非股票遠期價）+ 動量過濾器
+module3_arbitrage_spread,theoretical_price_source,Module 15 (Black-Scholes)
+module3_arbitrage_spread,momentum_source,Module 21 (Momentum Filter)
+module3_arbitrage_spread,theoretical_price,4.14
+module3_arbitrage_spread,market_price,9.78
+module3_arbitrage_spread,momentum_score,0.4105
+module20_fundamental_health,status,skipped
+module20_fundamental_health,reason,數據不足 (僅 0/5 個指標)
+module20_fundamental_health,available_metrics,0
+module20_fundamental_health,required_metrics,3
+module20_fundamental_health,missing_metrics,"['peg_ratio', 'roe', 'profit_margin', 'debt_eq', 'inst_own']"
+module20_fundamental_health,available_data,{}
+module20_fundamental_health,degradation_note,! 降級: 基本面健康檢查需要至少3個指標才能執行
+module22_optimal_strike,long_call,"{'analyzed_strikes': [], 'top_recommendations': [], 'best_strike': 0, 'total_analyzed': 0, 'strategy_type': '', 'current_price': 0, 'analysis_summary': '分析失敗: 沒有符合流動性條件的行使價', 'calculation_date': '2025-12-01 19:34:57', 'error': '沒有符合流動性條件的行使價'}"
+module22_optimal_strike,long_put,"{'analyzed_strikes': [], 'top_recommendations': [], 'best_strike': 0, 'total_analyzed': 0, 'strategy_type': '', 'current_price': 0, 'analysis_summary': '分析失敗: 沒有符合流動性條件的行使價', 'calculation_date': '2025-12-01 19:34:57', 'error': '沒有符合流動性條件的行使價'}"
+module22_optimal_strike,short_call,"{'analyzed_strikes': [], 'top_recommendations': [], 'best_strike': 0, 'total_analyzed': 0, 'strategy_type': '', 'current_price': 0, 'analysis_summary': '分析失敗: 沒有符合流動性條件的行使價', 'calculation_date': '2025-12-01 19:34:57', 'error': '沒有符合流動性條件的行使價'}"
+module22_optimal_strike,short_put,"{'analyzed_strikes': [], 'top_recommendations': [], 'best_strike': 0, 'total_analyzed': 0, 'strategy_type': '', 'current_price': 0, 'analysis_summary': '分析失敗: 沒有符合流動性條件的行使價', 'calculation_date': '2025-12-01 19:34:57', 'error': '沒有符合流動性條件的行使價'}"
+module23_dynamic_iv_threshold,current_iv,10.0
+module23_dynamic_iv_threshold,high_threshold,28.08
+module23_dynamic_iv_threshold,low_threshold,8.08
+module23_dynamic_iv_threshold,median_iv,18.08
+module23_dynamic_iv_threshold,status,正常範圍
+module23_dynamic_iv_threshold,data_quality,insufficient
+module23_dynamic_iv_threshold,historical_days,0
+module23_dynamic_iv_threshold,calculation_date,2025-12-01 19:34:57
+module23_dynamic_iv_threshold,percentile_75,28.08
+module23_dynamic_iv_threshold,percentile_25,8.08
+module23_dynamic_iv_threshold,iv_min,8.08
+module23_dynamic_iv_threshold,iv_max,28.08
+module23_dynamic_iv_threshold,trading_suggestion,"{'action': 'Neutral', 'reason': '當前IV 10.0% 在正常範圍 8.1%-28.1%', 'strategies': ['Calendar Spread', 'Butterfly', '觀望'], 'confidence': 'Low'}"
+,,
+API狀態,數據源,
+API狀態,IBKR啟用,False
+API狀態,IBKR連接,False
+API狀態,降級使用-stock_info,Alpha Vantage
+API狀態,降級使用-option_chain,Yahoo Finance
+API狀態,降級使用-historical_data,yfinance
+API狀態,降級使用-earnings_calendar,finnhub
+API狀態,降級使用-finviz_data,Partial data (1/11 fields)
+API狀態,降級使用-option_greeks,self_calculated
