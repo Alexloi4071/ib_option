@@ -726,6 +726,17 @@ class StrategyRecommender:
             strategy = rec.strategy_name
             lower_strategy = strategy.lower()
 
+            # Observe / Wait is a decision to withhold execution.  It does
+            # not pass the execution gate because there is no tradeable
+            # structure to validate.
+            if strategy == 'Observe / Wait':
+                rec.execution_quality_context = context
+                rec.execution_gate_status = 'not_applicable'
+                rec.execution_gate_reasons = [
+                    'Observe / Wait is a non-trade waiting plan; no order execution is authorized'
+                ]
+                continue
+
             if (
                 option_data_status in {'critical', 'quote_only', 'unavailable', 'delayed', 'mark_only', 'wide_spread'}
                 and strategy not in ('Buy Stock', 'Observe / Wait')

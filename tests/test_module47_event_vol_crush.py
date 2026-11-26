@@ -107,8 +107,8 @@ def test_module47_report_formatter_renders_event_sections(tmp_path):
         }
     )
 
-    assert "Event Volatility Crush" in text
-    assert "Vol crush risk: high" in text
-    assert "Event IV richness: rich" in text
-    assert "long_premium: unfavorable" in text
-    assert "High event IV crush risk penalizes naked long premium." in text
+    assert "事件波動收縮" in text
+    assert "波動率收縮風險：高" in text
+    assert "事件 IV 溢價：偏高" in text
+    assert "買入權利金策略：不利" in text
+    assert "事件 IV 偏高且預期收縮，會不利於裸買期權。" in text

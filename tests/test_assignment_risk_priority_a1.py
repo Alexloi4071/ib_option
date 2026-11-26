@@ -109,6 +109,8 @@ def _build_priority_a1_call_chain():
             'impliedVolatility': 35.0,
         },
     ]
+    for contract in calls + puts:
+        contract['multiplier'] = 100
     return {'calls': calls, 'puts': puts}
 
 
@@ -241,5 +243,5 @@ def test_report_summary_exposes_assignment_score_and_carry_note(tmp_path):
     assert assignment_risk['assignment_risk_score'] > 0
     assert assignment_risk['carry_vs_exercise_note']
     assert summary['final_trade_plan']['assignment_risk_score'] > 0
-    assert 'Risk score:' in text
-    assert 'Carry vs exercise:' in text
+    assert '風險分數：' in text
+    assert '持有成本與行使比較：' in text

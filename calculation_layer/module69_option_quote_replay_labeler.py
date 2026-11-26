@@ -7,12 +7,11 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from calculation_layer.module64_meta_labeler import MetaLabeler
+from utils.option_contract_terms import resolve_contract_multiplier
 
 
 class OptionQuoteReplayLabeler:
     """Label a recommendation by replaying saved entry and exit option quotes."""
-
-    CONTRACT_MULTIPLIER = 100.0
 
     SINGLE_LEG_MAP = {
         "long call": ("call", "buy"),
@@ -57,7 +56,8 @@ class OptionQuoteReplayLabeler:
         if result.get("status") != "available":
             return feature_record, result
 
-        costs_per_share = (float(commission_per_contract or 0.0) + float(slippage_per_contract or 0.0)) / self.CONTRACT_MULTIPLIER
+        multiplier = float(result["contract_multiplier"])
+        costs_per_share = (float(commission_per_contract or 0.0) + float(slippage_per_contract or 0.0)) / multiplier
         realized_pnl = round(float(result["gross_pnl_per_share"]) - costs_per_share, 6)
         entry_underlying = self._safe_float(
             (entry_snapshot.get("market_context") or {}).get("current_price")
@@ -77,6 +77,7 @@ class OptionQuoteReplayLabeler:
             label_method="option_quote_replay",
             label_confidence=self._label_confidence(entry_snapshot, exit_snapshot),
             horizon_trading_days=horizon_trading_days,
+            outcome_end_timestamp=self._snapshot_observed_at(exit_snapshot),
             entry_price_basis=result.get("entry_price_basis"),
             exit_price_basis=result.get("exit_price_basis"),
             slippage_per_contract=slippage_per_contract,
@@ -95,6 +96,7 @@ class OptionQuoteReplayLabeler:
             "status": "labeled",
             "strategy": strategy,
             "gross_pnl_per_share": round(float(result["gross_pnl_per_share"]), 6),
+            "contract_multiplier": multiplier,
             "realized_pnl_per_share": realized_pnl,
             "entry_snapshot": (entry_snapshot.get("metadata") or {}).get("report_timestamp"),
             "exit_snapshot": (exit_snapshot.get("metadata") or {}).get("report_timestamp"),
@@ -117,6 +119,14 @@ class OptionQuoteReplayLabeler:
         exit_contract = self._find_contract(exit_snapshot, expiration, option_type, strike)
         if not entry_contract or not exit_contract:
             return {"status": "unavailable", "reason": "entry or exit contract is missing"}
+        multiplier, multiplier_status = resolve_contract_multiplier(
+            entry_contract.get("contract_identity"), entry_contract,
+            exit_contract.get("contract_identity"), exit_contract,
+        )
+        if multiplier_status != "valid" or multiplier is None:
+            return {"status": "unavailable", "reason": f"contract_multiplier_{multiplier_status}"}
+        if not self._same_contract_identity(entry_contract, exit_contract):
+            return {"status": "unavailable", "reason": "entry and exit contract identity differs"}
         if not self._has_two_sided_quote(entry_contract) or not self._has_two_sided_quote(exit_contract):
             return {"status": "unavailable", "reason": "entry or exit two-sided quote is missing"}
 
@@ -138,6 +148,7 @@ class OptionQuoteReplayLabeler:
             "entry_option_price": round(entry_price, 6),
             "exit_option_price": round(exit_price, 6),
             "gross_pnl_per_share": round(gross, 6),
+            "contract_multiplier": multiplier,
             "entry_price_basis": entry_basis,
             "exit_price_basis": exit_basis,
             "notes": [
@@ -165,6 +176,19 @@ class OptionQuoteReplayLabeler:
         required = [entry_short, entry_long, exit_short, exit_long]
         if not all(required):
             return {"status": "unavailable", "reason": "entry or exit spread leg is missing"}
+        multipliers = []
+        for entry_leg, exit_leg in ((entry_short, exit_short), (entry_long, exit_long)):
+            multiplier, multiplier_status = resolve_contract_multiplier(
+                entry_leg.get("contract_identity"), entry_leg,
+                exit_leg.get("contract_identity"), exit_leg,
+            )
+            if multiplier_status != "valid" or multiplier is None:
+                return {"status": "unavailable", "reason": f"contract_multiplier_{multiplier_status}"}
+            if not self._same_contract_identity(entry_leg, exit_leg):
+                return {"status": "unavailable", "reason": "entry and exit contract identity differs"}
+            multipliers.append(multiplier)
+        if len(set(multipliers)) != 1:
+            return {"status": "unavailable", "reason": "spread leg multipliers differ"}
         if not all(self._has_two_sided_quote(contract) for contract in required if contract):
             return {"status": "unavailable", "reason": "entry or exit two-sided spread quote is missing"}
 
@@ -176,6 +200,7 @@ class OptionQuoteReplayLabeler:
             "entry_option_price": round(entry_credit, 6),
             "exit_option_price": round(exit_close_cost, 6),
             "gross_pnl_per_share": round(gross, 6),
+            "contract_multiplier": multipliers[0],
             "entry_price_basis": "credit_bid_ask",
             "exit_price_basis": "close_ask_bid",
             "notes": [
@@ -243,6 +268,18 @@ class OptionQuoteReplayLabeler:
         exit_exp = (exit_snapshot.get("market_context") or {}).get("expiration_date")
         return bool(selected and exit_exp and str(selected) == str(exit_exp))
 
+    @staticmethod
+    def _snapshot_observed_at(snapshot: Dict[str, Any]) -> Optional[str]:
+        metadata = snapshot.get("metadata") or {}
+        context = snapshot.get("market_context") or {}
+        return (
+            metadata.get("snapshot_timestamp")
+            or metadata.get("generated_at")
+            or context.get("current_price_observed_at")
+            or context.get("observed_at")
+            or metadata.get("report_timestamp")
+        )
+
     def _find_contract(
         self,
         snapshot: Dict[str, Any],
@@ -280,6 +317,15 @@ class OptionQuoteReplayLabeler:
         return (OptionQuoteReplayLabeler._safe_float(contract.get("bid")) or 0.0) > 0 and (
             OptionQuoteReplayLabeler._safe_float(contract.get("ask")) or 0.0
         ) > 0
+
+    @staticmethod
+    def _same_contract_identity(entry: Dict[str, Any], exit: Dict[str, Any]) -> bool:
+        for keys in (("conId", "con_id"), ("localSymbol", "local_symbol")):
+            entry_value = next((entry.get(key) for key in keys if entry.get(key) not in (None, "")), None)
+            exit_value = next((exit.get(key) for key in keys if exit.get(key) not in (None, "")), None)
+            if entry_value is not None and exit_value is not None and str(entry_value) != str(exit_value):
+                return False
+        return True
 
     @staticmethod
     def _is_no_trade_strategy(strategy: Any) -> bool:

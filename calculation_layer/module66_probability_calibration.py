@@ -5,6 +5,8 @@ from __future__ import annotations
 from math import sqrt
 from typing import Any, Dict, List, Optional, Tuple
 
+from calculation_layer.module64_meta_labeler import parse_optional_bool
+
 
 class ProbabilityCalibrator:
     """Calibrate heuristic confidence using labeled historical feature records."""
@@ -25,8 +27,9 @@ class ProbabilityCalibrator:
         for record in records:
             confidence = self._extract_confidence(record)
             suitable = self._extract_strategy_suitable(record)
-            if confidence in buckets and suitable is not None:
-                buckets[confidence].append(bool(suitable))
+            parsed_suitable = parse_optional_bool(suitable)
+            if confidence in buckets and parsed_suitable is not None:
+                buckets[confidence].append(parsed_suitable)
 
         total_labeled = sum(len(outcomes) for outcomes in buckets.values())
         calibration = {
@@ -37,6 +40,8 @@ class ProbabilityCalibrator:
             "labeled_sample_count": total_labeled,
             "buckets": {},
             "warnings": [],
+            "diagnostic_scope": "in_sample_descriptive",
+            "out_of_sample_validated": False,
         }
         if not total_labeled:
             calibration["warnings"].append(
@@ -157,7 +162,7 @@ class ProbabilityCalibrator:
             probability = self._safe_float(bucket.get("calibrated_probability"))
             if probability is None:
                 probability = self.DEFAULT_PRIORS.get(confidence, self.DEFAULT_PRIORS["Low"])
-            points.append((confidence, probability, bool(suitable)))
+            points.append((confidence, probability, suitable))
 
         if not points:
             return {
@@ -188,6 +193,8 @@ class ProbabilityCalibrator:
         brier = sum((probability - (1.0 if outcome else 0.0)) ** 2 for _, probability, outcome in points)
         return {
             "status": "available",
+            "evaluation_method": "in_sample_descriptive",
+            "out_of_sample_validated": False,
             "sample_count": len(points),
             "brier_score": round(brier / len(points), 6),
             "calibration_curve": curve,
@@ -203,10 +210,7 @@ class ProbabilityCalibrator:
     @staticmethod
     def _extract_strategy_suitable(record: Dict[str, Any]) -> Optional[bool]:
         outcome = record.get("outcome") or {}
-        suitable = outcome.get("strategy_suitable")
-        if suitable is None:
-            return None
-        return bool(suitable)
+        return parse_optional_bool(outcome.get("strategy_suitable"))
 
     @staticmethod
     def _normalize_confidence(value: Any) -> str:

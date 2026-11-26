@@ -538,7 +538,29 @@ class OptionFlowHistoryStore:
     def _write_json(self, path_text: str, payload: Any) -> None:
         path = Path(path_text)
         self.output_manager.ensure_directory_exists(str(path.parent))
-        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        safe_payload = self._json_safe(payload)
+        serialized = json.dumps(
+            safe_payload,
+            indent=2,
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        path.write_text(serialized, encoding="utf-8")
+
+    @classmethod
+    def _json_safe(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: cls._json_safe(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [cls._json_safe(item) for item in value]
+        if isinstance(value, float):
+            return value if math.isfinite(value) else None
+        if hasattr(value, "item") and not isinstance(value, (str, bytes)):
+            try:
+                return cls._json_safe(value.item())
+            except (TypeError, ValueError):
+                pass
+        return value
 
     @staticmethod
     def _safe_float(value: Any) -> Optional[float]:

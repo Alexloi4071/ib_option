@@ -262,7 +262,8 @@ class BlackScholesCalculator:
         option_type: str = 'call',
         dividend_yield: float = 0.0,
         discrete_dividends: list = None,
-        calculation_date: str = None
+        calculation_date: str = None,
+        log_validation_warnings: bool = True
     ) -> BSPricingResult:
         """
         計算期權的 Black-Scholes 理論價格（支持股息調整）
@@ -325,18 +326,22 @@ class BlackScholesCalculator:
             ValueError: 當輸入參數無效時
         """
         try:
-            logger.info(f"開始 Black-Scholes 定價計算...")
-            logger.info(f"  股價: ${stock_price:.2f}, 行使價: ${strike_price:.2f}")
-            logger.info(f"  利率: {risk_free_rate*100:.2f}%, 時間: {time_to_expiration:.4f}年")
-            logger.info(f"  波動率: {volatility*100:.2f}%, 類型: {option_type}")
+            # This function is also called repeatedly by the IV root solver.
+            # Keep per-trial inputs at DEBUG so a production scan does not make
+            # trial volatilities look like observed or final market IV values.
+            logger.debug(f"開始 Black-Scholes 定價計算...")
+            logger.debug(f"  股價: ${stock_price:.2f}, 行使價: ${strike_price:.2f}")
+            logger.debug(f"  利率: {risk_free_rate*100:.2f}%, 時間: {time_to_expiration:.4f}年")
+            logger.debug(f"  波動率: {volatility*100:.2f}%, 類型: {option_type}")
             
             if dividend_yield > 0:
-                logger.info(f"  股息率: {dividend_yield*100:.2f}% (啟用股息調整)")
+                logger.debug(f"  股息率: {dividend_yield*100:.2f}% (啟用股息調整)")
             
             # 第1步: 輸入驗證
             if not self._validate_inputs(
                 stock_price, strike_price, risk_free_rate, 
-                time_to_expiration, volatility, option_type
+                time_to_expiration, volatility, option_type,
+                emit_warnings=log_validation_warnings
             ):
                 raise ValueError("輸入參數無效")
             
@@ -346,7 +351,7 @@ class BlackScholesCalculator:
                 valid_divs = [(t_div, amt) for t_div, amt in discrete_dividends if 0 < t_div <= time_to_expiration]
                 if valid_divs:
                     pv_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
-                    logger.info(f"  檢測到離散股息，扣除現值: ${pv_divs:.4f}")
+                    logger.debug(f"  檢測到離散股息，扣除現值: ${pv_divs:.4f}")
                     stock_price = max(0.01, stock_price - pv_divs)
                     dividend_yield = 0.0
 
@@ -398,11 +403,11 @@ class BlackScholesCalculator:
             # 🔧 BUG-15-01 Fix: 期權價格下限保護（避免浮點計算產生極小負值）
             option_price = max(0.0, option_price)
             
-            logger.info(f"  計算結果:")
-            logger.info(f"    d1 = {d1:.6f}, d2 = {d2:.6f}")
+            logger.debug(f"  計算結果:")
+            logger.debug(f"    d1 = {d1:.6f}, d2 = {d2:.6f}")
             if dividend_adjusted:
-                logger.info(f"    調整後股價 = ${adjusted_stock_price:.2f}")
-            logger.info(f"    期權價格 = ${option_price:.4f}")
+                logger.debug(f"    調整後股價 = ${adjusted_stock_price:.2f}")
+            logger.debug(f"    期權價格 = ${option_price:.4f}")
             
             # 第7步: 建立結果對象
             result = BSPricingResult(
@@ -421,7 +426,7 @@ class BlackScholesCalculator:
                 adjusted_stock_price=adjusted_stock_price if dividend_adjusted else None
             )
             
-            logger.info(f"✓ Black-Scholes 定價計算完成")
+            logger.debug(f"✓ Black-Scholes 定價計算完成")
             
             return result
             
@@ -545,7 +550,8 @@ class BlackScholesCalculator:
         risk_free_rate: float,
         time_to_expiration: float,
         volatility: float,
-        option_type: str
+        option_type: str,
+        emit_warnings: bool = True
     ) -> bool:
         """
         驗證輸入參數的有效性
@@ -568,7 +574,8 @@ class BlackScholesCalculator:
             - 波動率範圍: 0 到 5 (0% 到 500%)
             - 期權類型必須是 'call' 或 'put'
         """
-        logger.info("驗證輸入參數...")
+        validation_log = logger.info if emit_warnings else logger.debug
+        validation_log("驗證輸入參數...")
         
         # 驗證數值類型
         if not all(isinstance(x, (int, float)) for x in [
@@ -597,7 +604,7 @@ class BlackScholesCalculator:
             logger.error(f"✗ 到期時間不能為負: {time_to_expiration}")
             return False
         
-        if time_to_expiration > 10:
+        if time_to_expiration > 10 and emit_warnings:
             logger.warning(f"⚠ 到期時間超過10年: {time_to_expiration:.2f}年")
         
         # 驗證波動率
@@ -606,14 +613,14 @@ class BlackScholesCalculator:
             logger.error(f"✗ 波動率必須大於 0: {volatility}")
             return False
         
-        if volatility < 0.01:
+        if volatility < 0.01 and emit_warnings:
             logger.warning(f"⚠ 波動率異常低 (<1%): {volatility*100:.4f}%，可能導致數值不穩定")
         
         if volatility > 5:
             logger.error(f"✗ 波動率超出合理範圍 [0%, 500%]: {volatility*100:.2f}%")
             return False
         
-        if volatility > 2:
+        if volatility > 2 and emit_warnings:
             logger.warning(f"⚠ 波動率異常高: {volatility*100:.2f}%")
         
         # 驗證期權類型
@@ -621,7 +628,7 @@ class BlackScholesCalculator:
             logger.error(f"✗ 無效的期權類型: {option_type}")
             return False
         
-        logger.info("✓ 輸入參數驗證通過")
+        validation_log("✓ 輸入參數驗證通過")
         return True
 
 

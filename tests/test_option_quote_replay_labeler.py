@@ -35,6 +35,7 @@ def _snapshot(timestamp, bid, ask, strategy="Long Call"):
                 "expiration": "2026-06-18",
                 "option_type": "call",
                 "strike": 100.0,
+                "multiplier": 100,
                 "bid": bid,
                 "ask": ask,
             }
@@ -62,6 +63,7 @@ def test_option_quote_replay_long_call_uses_entry_ask_and_exit_bid():
     assert outcome["exit_price_basis"] == "bid"
     assert outcome["realized_pnl"] == 0.58
     assert outcome["strategy_suitable"] is True
+    assert outcome["outcome_end_timestamp"] == "2026-04-22T10:00:00"
 
 
 def test_option_quote_replay_skips_no_trade_recommendation():

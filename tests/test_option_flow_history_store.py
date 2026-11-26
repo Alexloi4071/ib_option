@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from output_layer.option_flow_history_store import OptionFlowHistoryStore
@@ -94,6 +95,20 @@ def test_option_flow_history_detects_opening_build_and_bias(tmp_path: Path):
     assert summary["call_opening_build_count"] == 1
     assert summary["directional_bias"] == "bullish"
     assert summary["confidence"] in {"low", "medium"}
+
+
+def test_option_flow_history_writes_non_finite_values_as_null(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / "output"))
+    store = OptionFlowHistoryStore(output_manager)
+    path = tmp_path / "output" / "flow.json"
+
+    store._write_json(str(path), {"missing": float("nan"), "nested": [float("inf")]})
+
+    payload = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)),
+    )
+    assert payload == {"missing": None, "nested": [None]}
 
 
 def test_option_snapshot_store_writes_flow_history_next_to_snapshot(tmp_path: Path):

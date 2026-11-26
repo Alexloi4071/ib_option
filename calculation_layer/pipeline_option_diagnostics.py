@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import math
 from typing import Any, Dict, List, Optional
+from calculation_layer.unified_contract_evaluator import UnifiedContractEvaluator
+from utils.option_contract_terms import resolve_contract_multiplier
+from calculation_layer.entry_exit_timing import evaluate_entry_exit_timing
+from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
 
 import pandas as pd
 
@@ -19,11 +23,27 @@ class OptionPipelineDiagnostics:
         'bear_call_spread': 'Bear Call Spread',
     }
 
-    def normalize_option_chain(self, option_chain: Dict[str, Any] | None) -> Dict[str, List[Dict[str, Any]]]:
+    @staticmethod
+    def _flag(value: Any) -> bool:
+        if value is True:
+            return True
+        if value is None:
+            return False
+        return str(value).strip().lower() in {'1', 'true', 'yes', 'y'}
+
+    def normalize_option_chain(self, option_chain: Dict[str, Any] | None) -> Dict[str, Any]:
         option_chain = option_chain or {}
+        chain_source = option_chain.get('data_source') or option_chain.get('option_chain_source')
+        chain_quality = option_chain.get('option_chain_quality') or option_chain.get('ibkr_market_data_quality') or {}
         return {
-            'calls': self._normalize_side(option_chain.get('calls')),
-            'puts': self._normalize_side(option_chain.get('puts')),
+            'calls': self._normalize_side(option_chain.get('calls'), chain_source=chain_source),
+            'puts': self._normalize_side(option_chain.get('puts'), chain_source=chain_source),
+            # Preserve chain-level provenance.  The old normalizer dropped it,
+            # which made yfinance IV look like IBKR model coverage downstream.
+            'data_source': chain_source,
+            'option_chain_source': chain_source,
+            'option_chain_quality': chain_quality,
+            'market_data_type': option_chain.get('market_data_type'),
         }
 
     def assess_chain_completeness(
@@ -87,22 +107,25 @@ class OptionPipelineDiagnostics:
 
         reasons: List[str] = []
         ibkr_market_data = self._extract_ibkr_market_data_context(option_chain, normalized)
+        source_text = str(ibkr_market_data.get('source') or '').lower()
+        provider_label = 'IBKR option' if (not source_text or source_text.startswith('ibkr')) else 'Option'
+        model_label = 'IBKR model' if (not source_text or source_text.startswith('ibkr')) else 'Authoritative IBKR model'
         if session_type in ('overnight', 'premarket'):
             reasons.append(f'Non-primary session detected: {session_type}')
         if ibkr_market_data['market_data_type'] in (3, 4):
             reasons.append(
-                f"IBKR option quotes are delayed/frozen (market_data_type={ibkr_market_data['market_data_type']})"
+                f"{provider_label} quotes are delayed/frozen (market_data_type={ibkr_market_data['market_data_type']})"
             )
         if ibkr_market_data['bad_quote_rate_pct'] >= 20.0:
-            reasons.append(f"IBKR bad quote rate is {ibkr_market_data['bad_quote_rate_pct']:.1f}%")
+            reasons.append(f"{provider_label} bad quote rate is {ibkr_market_data['bad_quote_rate_pct']:.1f}%")
         if ibkr_market_data['wide_spread_rate_pct'] >= 20.0:
             reasons.append(f"Wide bid/ask spread rate is {ibkr_market_data['wide_spread_rate_pct']:.1f}%")
         if ibkr_market_data['mark_only_rate_pct'] >= 50.0:
             reasons.append(f"Mark-only quote rate is {ibkr_market_data['mark_only_rate_pct']:.1f}%")
         if ibkr_market_data.get('model_greeks_rate_pct', 100.0) < 25.0:
-            reasons.append(f"IBKR model Greeks coverage is only {ibkr_market_data['model_greeks_rate_pct']:.1f}%")
+            reasons.append(f"{model_label} Greeks coverage is only {ibkr_market_data['model_greeks_rate_pct']:.1f}%")
         if ibkr_market_data.get('model_iv_rate_pct', 100.0) < 25.0:
-            reasons.append(f"IBKR model IV coverage is only {ibkr_market_data['model_iv_rate_pct']:.1f}%")
+            reasons.append(f"{model_label} IV coverage is only {ibkr_market_data['model_iv_rate_pct']:.1f}%")
         if market_avg < 50.0:
             reasons.append(f'Market price coverage is only {market_avg:.1f}%')
         if bid_ask_avg < 25.0:
@@ -142,6 +165,7 @@ class OptionPipelineDiagnostics:
         current_price: float,
         module22_results: Dict[str, Any] | None = None,
         vertical_results: Dict[str, List[Any]] | None = None,
+        timing_context: Dict[str, Any] | None = None,
     ) -> Dict[str, Any]:
         normalized = self.normalize_option_chain(option_chain)
         module22_results = module22_results or {}
@@ -162,6 +186,20 @@ class OptionPipelineDiagnostics:
                 current_price=current_price,
                 module22_results=module22_results,
             ),
+            'short_call': self._build_single_leg_payoff(
+                strategy_key='short_call',
+                option_type='call',
+                side_rows=normalized['calls'],
+                current_price=current_price,
+                module22_results=module22_results,
+            ),
+            'short_put': self._build_single_leg_payoff(
+                strategy_key='short_put',
+                option_type='put',
+                side_rows=normalized['puts'],
+                current_price=current_price,
+                module22_results=module22_results,
+            ),
             'bull_put_spread': self._build_vertical_spread_payoff(
                 strategy_key='bull_put_spread',
                 spreads=vertical_results.get('bull_put') or [],
@@ -173,6 +211,39 @@ class OptionPipelineDiagnostics:
                 target_short_strike=self._resolve_best_strike(module22_results, 'short_call'),
             ),
         }
+
+        # A first quote pass can happen before Module 24/ORB completes.  The
+        # optional context lets the main flow enrich the already-priced
+        # contracts once trend and trigger data are available, without any
+        # provider call or repricing.
+        if timing_context:
+            for strategy_key, item in results.items():
+                if not isinstance(item, dict) or not isinstance(item.get('entry_exit_timing'), dict):
+                    continue
+                strategy_direction = 'bullish' if strategy_key.endswith('call') else 'bearish'
+                if strategy_key.startswith('short'):
+                    strategy_direction = 'bullish' if strategy_key == 'short_put' else 'bearish'
+                timing = evaluate_entry_exit_timing(
+                    iv_rank=timing_context.get('iv_rank'),
+                    iv_percentile=timing_context.get('iv_percentile'),
+                    implied_vol_pct=timing_context.get('implied_vol_pct'),
+                    realized_vol_pct=timing_context.get('realized_vol_pct'),
+                    spread_pct=(item.get('spread_cost') or {}).get('relative', 0) * 100 if isinstance(item.get('spread_cost'), dict) else None,
+                    days_to_expiration=timing_context.get('days_to_expiration'),
+                    event_days=timing_context.get('event_days'),
+                    expected_move_pct=timing_context.get('expected_move_pct'),
+                    breakeven_move_pct=(float(item['breakeven']) - float(current_price)) / float(current_price) * 100 if item.get('breakeven') and current_price else None,
+                    theta_daily=(item.get('greeks') or {}).get('theta'),
+                    iv_crush_risk=timing_context.get('iv_crush_risk'),
+                    trend_confirmation=timing_context.get('trend_confirmation', {}).get(strategy_direction) if isinstance(timing_context.get('trend_confirmation'), dict) else timing_context.get('trend_confirmation'),
+                    direction=strategy_direction,
+                    current_price=current_price,
+                    entry_trigger=(timing_context.get('entry_trigger') or {}).get(strategy_direction) if isinstance(timing_context.get('entry_trigger'), dict) else timing_context.get('entry_trigger'),
+                    stop_loss=timing_context.get('stop_loss'),
+                    target_price=timing_context.get('target_price'),
+                    is_short_premium=strategy_key.startswith('short'),
+                )
+                item['entry_exit_timing'] = timing
 
         return {
             'status': 'success',
@@ -253,7 +324,7 @@ class OptionPipelineDiagnostics:
             'strategies': diagnostics,
         }
 
-    def _normalize_side(self, side_data: Any) -> List[Dict[str, Any]]:
+    def _normalize_side(self, side_data: Any, chain_source: Optional[str] = None) -> List[Dict[str, Any]]:
         if side_data is None:
             return []
         if isinstance(side_data, pd.DataFrame):
@@ -278,6 +349,23 @@ class OptionPipelineDiagnostics:
             mark_price = self._safe_float(row.get('markPrice', row.get('mark_price')))
             mid_price = self._compute_mid_price(bid, ask)
             market_price = self._pick_market_price(mark_price, mid_price, last_price)
+            row_source = row.get('data_source') or row.get('option_chain_source') or chain_source
+            iv_source = row.get('iv_source') or row.get('iv_source_effective')
+            contract_identity = row.get('contract_identity')
+            if not isinstance(contract_identity, dict):
+                contract_identity = {
+                    key: row.get(key)
+                    for key in (
+                        'conId', 'con_id', 'localSymbol', 'local_symbol',
+                        'tradingClass', 'trading_class', 'currency', 'right',
+                        'ticker', 'symbol', 'expiration', 'expiry', 'multiplier',
+                    )
+                    if row.get(key) is not None
+                }
+            if not iv_source and row_source:
+                source_text = str(row_source).lower()
+                if 'yahoo' in source_text or 'yfinance' in source_text:
+                    iv_source = 'yahoo'
             normalized_rows.append(
                 {
                     'strike': strike,
@@ -287,12 +375,37 @@ class OptionPipelineDiagnostics:
                     'mark_price': mark_price,
                     'last_price': last_price,
                     'market_price': market_price,
+                    # Contract terms are required for dollar sizing. Preserve
+                    # the original values so invalid/conflicting terms remain
+                    # detectable by resolve_contract_multiplier().
+                    'multiplier': row.get('multiplier'),
+                    'contract_multiplier': row.get('contract_multiplier'),
+                    'multiplier_status': row.get('multiplier_status'),
+                    'contract_identity': dict(contract_identity),
+                    'conId': row.get('conId', row.get('con_id')),
+                    'con_id': row.get('con_id', row.get('conId')),
+                    'localSymbol': row.get('localSymbol', row.get('local_symbol')),
+                    'local_symbol': row.get('local_symbol', row.get('localSymbol')),
+                    'tradingClass': row.get('tradingClass', row.get('trading_class')),
+                    'trading_class': row.get('trading_class', row.get('tradingClass')),
                     'volume': self._safe_int(row.get('volume')),
-                    'open_interest': self._safe_int(row.get('openInterest', row.get('open_interest'))),
+                     'open_interest': self._safe_int(row.get('openInterest', row.get('open_interest'))),
+                     'open_interest_source': row.get('open_interest_source') or row.get('openInterestSource'),
+                     'open_interest_as_of': row.get('open_interest_as_of') or row.get('openInterestAsOf'),
+                     'open_interest_as_of_status': row.get('open_interest_as_of_status'),
+                     'open_interest_observed_at': row.get('open_interest_observed_at'),
+                     'open_interest_age_days': self._safe_float(row.get('open_interest_age_days')),
                     'implied_volatility': self._safe_float(row.get('impliedVolatility', row.get('implied_volatility'))),
                     'impliedVolatility': self._safe_float(row.get('impliedVolatility', row.get('implied_volatility'))),
                     'implied_volatility_percent': self._safe_float(row.get('implied_volatility_percent')),
                     'implied_volatility_decimal': self._safe_float(row.get('implied_volatility_decimal')),
+                    'iv_source': iv_source,
+                    'iv_source_raw': (
+                        row.get('iv_source_raw')
+                        if 'iv_source_raw' in row else iv_source
+                    ),
+                    'iv_source_raw_status': row.get('iv_source_raw_status'),
+                    'iv_source_effective': row.get('iv_source_effective') or iv_source,
                     'delta': self._safe_float(row.get('delta')),
                     'gamma': self._safe_float(row.get('gamma')),
                     'theta': self._safe_float(row.get('theta')),
@@ -301,18 +414,69 @@ class OptionPipelineDiagnostics:
                     'pvDividend': self._safe_float(row.get('pvDividend', row.get('pv_dividend'))),
                     'pv_dividend': self._safe_float(row.get('pvDividend', row.get('pv_dividend'))),
                     'greeks_source': row.get('greeks_source'),
-                    'greeks_source_raw': row.get('greeks_source_raw') or row.get('greeks_source'),
+                    'greeks_source_raw': (
+                        row.get('greeks_source_raw')
+                        if 'greeks_source_raw' in row else row.get('greeks_source')
+                    ),
+                    'greeks_source_raw_status': row.get('greeks_source_raw_status'),
                     'greeks_source_effective': row.get('greeks_source_effective') or row.get('greeks_source'),
                     'raw_greeks_missing_fields': list(row.get('raw_greeks_missing_fields') or []),
                     'greeks_missing_fields': list(row.get('greeks_missing_fields') or []),
-                    'greeks_were_calculated': bool(row.get('greeks_were_calculated', False)),
+                    'greeks_were_calculated': self._flag(row.get('greeks_were_calculated', False)),
+                    'calculation_metadata': (
+                        row.get('calculation_metadata')
+                        if isinstance(row.get('calculation_metadata'), dict) else None
+                    ),
+                    'theta_unit': row.get('theta_unit'),
+                    'theta_day_count_basis': row.get('theta_day_count_basis'),
+                    'vega_unit': row.get('vega_unit'),
+                    'vega_basis': row.get('vega_basis'),
+                    'data_source': row_source,
+                    'option_chain_source': row.get('option_chain_source') or chain_source,
+                    'source_timestamp': row.get('source_timestamp') or row.get('quote_source_timestamp'),
+                    'observed_at': row.get('observed_at') or row.get('quote_observed_at'),
+                    'quote_observed_at': row.get('quote_observed_at') or row.get('observed_at'),
+                    'source_timestamp_status': row.get('source_timestamp_status'),
+                    'quote_timestamp_status': row.get('quote_timestamp_status'),
+                    'quote_age_seconds': self._safe_float(row.get('quote_age_seconds')),
+                    'data_age_seconds': self._safe_float(row.get('data_age_seconds')),
+                    'freshness': row.get('freshness'),
+                    'freshness_reason': row.get('freshness_reason'),
+                    'bid_ask_source': row.get('bid_ask_source'),
+                    'bid_ask_estimated': self._flag(row.get('bid_ask_estimated', False)),
                     'data_quality': row.get('data_quality'),
                     'market_data_type': self._safe_int(row.get('market_data_type')),
                     'outside_rth': row.get('outside_rth'),
+                    'exchange': row.get('exchange') or row.get('primaryExchange'),
+                    'primaryExchange': row.get('primaryExchange'),
+                    'bid_exchange': row.get('bid_exchange'),
+                    'ask_exchange': row.get('ask_exchange'),
+                    'last_exchange': row.get('last_exchange'),
+                    'quote_condition': row.get('quote_condition') or row.get('quote_conditions'),
+                    'quote_condition_source': row.get('quote_condition_source'),
+                    'quote_condition_available': row.get('quote_condition_available'),
                     'warnings': row.get('warnings') or [],
                 }
             )
 
+        for item in normalized_rows:
+            quality = assess_ibkr_quote(item)
+            item['quote_quality'] = quality
+            item['quote_quality_status'] = quality['status']
+            item['quote_quality_warnings'] = quality['warnings']
+            item['spread_pct'] = quality['spread_pct']
+            for field_name in (
+                'open_interest_source', 'open_interest_as_of',
+                'open_interest_as_of_status', 'open_interest_observed_at',
+                'open_interest_age_days', 'open_interest_freshness',
+                'exchange_provenance_status', 'quote_condition_status',
+                'bid_ask_estimated', 'bid_ask_source', 'quote_execution_status',
+                'source_timestamp', 'quote_observed_at', 'quote_freshness',
+                'quote_freshness_reason', 'quote_age_limit_seconds',
+                'iv_source', 'iv_reliability', 'greeks_reliability',
+            ):
+                if quality.get(field_name) is not None:
+                    item[field_name] = quality[field_name]
         normalized_rows.sort(key=lambda item: item['strike'])
         return normalized_rows
 
@@ -333,11 +497,20 @@ class OptionPipelineDiagnostics:
             }
 
         total = len(rows)
-        bid_ask_count = sum(1 for row in rows if (row.get('bid') or 0) > 0 and (row.get('ask') or 0) > 0)
+        bid_ask_count = sum(1 for row in rows if (row.get('bid') or 0) > 0 and (row.get('ask') or 0) > 0 and not row.get('bid_ask_estimated'))
         mark_count = sum(1 for row in rows if (row.get('mark_price') or 0) > 0)
         market_count = sum(1 for row in rows if (row.get('market_price') or 0) > 0)
         oi_missing = sum(1 for row in rows if row.get('open_interest') is None)
         oi_positive = sum(1 for row in rows if (row.get('open_interest') or 0) > 0)
+        oi_fresh = sum(1 for row in rows if row.get('open_interest_freshness') == 'fresh')
+        oi_stale = sum(1 for row in rows if row.get('open_interest_freshness') == 'stale')
+        oi_unknown = sum(1 for row in rows if row.get('open_interest_freshness') == 'unknown')
+        # Count provider as-of timestamps only.  A local observed_at timestamp
+        # records when we received OI, not when the provider measured it.
+        oi_as_of = sum(
+            1 for row in rows
+            if row.get('open_interest_as_of') or row.get('openInterestAsOf')
+        )
         volume_missing = sum(1 for row in rows if row.get('volume') is None)
         volume_positive = sum(1 for row in rows if (row.get('volume') or 0) > 0)
 
@@ -347,7 +520,17 @@ class OptionPipelineDiagnostics:
         atm_executable_count = 0
         for row in nearby_rows:
             is_priced = (row.get('market_price') or 0) > 0
-            is_executable = ((row.get('bid') or 0) > 0) or ((row.get('ask') or 0) > 0) or ((row.get('mark_price') or 0) > 0)
+            bid = self._safe_float(row.get('bid')) or 0.0
+            ask = self._safe_float(row.get('ask')) or 0.0
+            quote_freshness = str(row.get('quote_freshness') or '').lower()
+            market_data_type = self._safe_int(row.get('market_data_type'))
+            quote_is_recent = quote_freshness in {'fresh', 'observed_recent'}
+            quote_type_is_usable = market_data_type not in {2, 3, 4}
+            is_executable = (
+                not row.get('bid_ask_estimated') and
+                bid > 0 and ask > 0 and ask >= bid and
+                quote_is_recent and quote_type_is_usable
+            )
             if is_priced:
                 atm_priced_count += 1
             if is_executable:
@@ -363,6 +546,8 @@ class OptionPipelineDiagnostics:
                     'volume': row.get('volume'),
                     'is_priced': is_priced,
                     'is_executable': is_executable,
+                    'quote_freshness': row.get('quote_freshness'),
+                    'quote_execution_status': row.get('quote_execution_status'),
                 }
             )
 
@@ -373,6 +558,10 @@ class OptionPipelineDiagnostics:
             'market_price_coverage_pct': round((market_count / total) * 100.0, 2),
             'open_interest_missing_rate_pct': round((oi_missing / total) * 100.0, 2),
             'open_interest_positive_rate_pct': round((oi_positive / total) * 100.0, 2),
+            'open_interest_fresh_count': oi_fresh,
+            'open_interest_stale_count': oi_stale,
+            'open_interest_unknown_freshness_count': oi_unknown,
+            'open_interest_as_of_count': oi_as_of,
             'volume_missing_rate_pct': round((volume_missing / total) * 100.0, 2),
             'volume_positive_rate_pct': round((volume_positive / total) * 100.0, 2),
             'atm_nearby_contracts': atm_contracts,
@@ -398,7 +587,8 @@ class OptionPipelineDiagnostics:
                 'reason': 'No priced contract is available',
             }
 
-        premium_per_share, quote_source = self._resolve_entry_quote(contract, side='buy')
+        side = 'buy' if strategy_key.startswith('long') else 'sell'
+        premium_per_share, quote_source = self._resolve_entry_quote(contract, side=side)
         if premium_per_share is None or premium_per_share <= 0:
             return {
                 'strategy_name': self.STRATEGY_LABELS[strategy_key],
@@ -406,23 +596,92 @@ class OptionPipelineDiagnostics:
                 'reason': 'No executable debit quote is available',
             }
 
-        strike = float(contract['strike'])
-        max_loss = premium_per_share * 100.0
-        if option_type == 'call':
-            max_profit: float | str = 'Unlimited'
-            breakeven = strike + premium_per_share
-        else:
-            max_profit = max(0.0, (strike - premium_per_share) * 100.0)
-            breakeven = strike - premium_per_share
+        multiplier, multiplier_status = resolve_contract_multiplier(
+            contract, contract.get('contract_identity')
+        )
+        if multiplier_status != 'valid' or multiplier is None:
+            return {
+                'strategy_name': self.STRATEGY_LABELS[strategy_key],
+                'status': 'unavailable',
+                'reason': f'Contract multiplier is {multiplier_status}',
+            }
 
+        strike = float(contract['strike'])
+        evaluated = UnifiedContractEvaluator().evaluate({
+            'strategy': strategy_key,
+            'strike': strike,
+            'entry_premium': premium_per_share,
+            'underlying_price': float(current_price),
+            'multiplier': multiplier,
+            'current_option_price': contract.get('mark_price'),
+            'bid': contract.get('bid'),
+            'ask': contract.get('ask'),
+            'greeks': contract.get('greeks') or {
+                key: contract.get(key) for key in ('delta', 'gamma', 'theta', 'vega', 'rho')
+                if contract.get(key) is not None
+            },
+            'iv': contract.get('impliedVolatility', contract.get('implied_volatility')),
+            'liquidity': {
+                'open_interest': contract.get('open_interest'),
+                'volume': contract.get('volume'),
+            },
+            'data_quality': contract.get('data_quality'),
+            'expiration': contract.get('expiration'),
+        })
+        max_loss = evaluated['max_loss_total']
+        max_profit = evaluated['max_profit_total']
+        spread_pct = None
+        if contract.get('bid') and contract.get('ask'):
+            mid = (float(contract['bid']) + float(contract['ask'])) / 2
+            spread_pct = ((float(contract['ask']) - float(contract['bid'])) / mid * 100) if mid > 0 else None
+        days_to_expiration = contract.get('days_to_expiration')
+        if days_to_expiration is None and contract.get('expiration'):
+            try:
+                from datetime import date
+                days_to_expiration = (date.fromisoformat(str(contract['expiration'])[:10]) - date.today()).days
+            except (TypeError, ValueError):
+                days_to_expiration = None
+        breakeven_move_pct = None
+        if evaluated.get('breakeven') is not None and float(current_price) > 0:
+            breakeven_move_pct = (float(evaluated['breakeven']) - float(current_price)) / float(current_price) * 100.0
+        expected_move_pct = contract.get('expected_move_pct')
+        if expected_move_pct is None and contract.get('expected_move') is not None and float(current_price) > 0:
+            expected_move_pct = float(contract['expected_move']) / float(current_price) * 100.0
+        timing = evaluate_entry_exit_timing(
+            spread_pct=spread_pct,
+            iv_rank=contract.get('iv_rank'),
+            iv_percentile=contract.get('iv_percentile'),
+            implied_vol_pct=contract.get('implied_volatility_percent', contract.get('impliedVolatility')),
+            realized_vol_pct=contract.get('realized_volatility_pct', contract.get('historical_volatility')),
+            iv_crush_risk=contract.get('iv_crush_risk'),
+            event_days=contract.get('event_days'),
+            days_to_expiration=days_to_expiration,
+            expected_move_pct=expected_move_pct,
+            breakeven_move_pct=breakeven_move_pct,
+            theta_daily=(evaluated.get('greeks') or {}).get('theta'),
+            trend_confirmation=contract.get('trend_confirmation'),
+            direction=contract.get('direction', 'bullish' if strategy_key.endswith('call') else 'bearish'),
+            current_price=current_price,
+            entry_trigger=contract.get('entry_trigger'),
+            stop_loss=contract.get('stop_loss'),
+            target_price=contract.get('target_price'),
+            is_short_premium=strategy_key.startswith('short'),
+        )
+        quality_status = (contract.get('quote_quality_status') or '').lower()
+        quality_warnings = contract.get('quote_quality_warnings') or []
+        execution_gate_warnings = (
+            'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
+            'exchange_provenance_missing', 'non_executable_quote_condition',
+            'estimated_bid_ask', 'quote_freshness_unknown',
+            'invalid_quote_timestamp',
+        )
+        execution_blocked = quality_status == 'degraded' and any(item in quality_warnings for item in execution_gate_warnings)
         return {
+            **evaluated,
             'strategy_name': self.STRATEGY_LABELS[strategy_key],
-            'status': 'priced',
             'quote_source': quote_source,
             'premium_basis': quote_source,
             'selection_source': selection_source,
-            'strike': strike,
-            'expiration': contract.get('expiration'),
             'bid': self._round_or_none(contract.get('bid')),
             'ask': self._round_or_none(contract.get('ask')),
             'mark_price': self._round_or_none(contract.get('mark_price')),
@@ -430,11 +689,15 @@ class OptionPipelineDiagnostics:
             'open_interest': contract.get('open_interest'),
             'volume': contract.get('volume'),
             'premium_per_share': round(premium_per_share, 4),
-            'premium_per_contract': round(max_loss, 2),
-            'credit_or_debit': 'debit',
-            'max_profit': max_profit if isinstance(max_profit, str) else round(max_profit, 2),
-            'max_loss': round(max_loss, 2),
-            'breakeven': round(breakeven, 4),
+            'premium_per_contract': round(abs(premium_per_share) * multiplier, 2),
+            'contract_multiplier': multiplier,
+            'credit_or_debit': 'debit' if strategy_key.startswith('long') else 'credit',
+            'max_profit': max_profit if isinstance(max_profit, str) else (round(max_profit, 2) if max_profit is not None else None),
+            'max_loss': max_loss if isinstance(max_loss, str) else (round(max_loss, 2) if max_loss is not None else None),
+            'breakeven': round(evaluated['breakeven'], 4),
+            'entry_exit_timing': timing,
+            'execution_blocked': execution_blocked,
+            'execution_block_reasons': [item for item in quality_warnings if item in execution_gate_warnings],
         }
 
     def _build_vertical_spread_payoff(
@@ -576,9 +839,14 @@ class OptionPipelineDiagnostics:
     def _extract_ibkr_market_data_context(
         self,
         option_chain: Dict[str, Any],
-        normalized: Dict[str, List[Dict[str, Any]]],
+        normalized: Dict[str, Any],
     ) -> Dict[str, Any]:
-        chain_quality = option_chain.get('option_chain_quality') or option_chain.get('ibkr_market_data_quality') or {}
+        chain_quality = (
+            option_chain.get('option_chain_quality')
+            or option_chain.get('ibkr_market_data_quality')
+            or normalized.get('option_chain_quality')
+            or {}
+        )
         rows = list(normalized.get('calls') or []) + list(normalized.get('puts') or [])
         total = len(rows)
 
@@ -613,18 +881,32 @@ class OptionPipelineDiagnostics:
             elif mark_price > 0:
                 mark_only += 1
 
-            if row_quality in {'delayed', 'frozen', 'low_liquidity', 'bad_quote', 'invalid'}:
+            if (
+                row_quality in {'delayed', 'frozen', 'low_liquidity', 'bad_quote', 'invalid'}
+                or row.get('bid_ask_estimated')
+                or 'estimated_bid_ask' in (row.get('quote_quality_warnings') or [])
+            ):
                 bad_quotes += 1
             elif bid > 0 and ask > 0 and ask < bid:
                 bad_quotes += 1
 
-            if all(row.get(field_name) is not None for field_name in ('delta', 'gamma', 'theta', 'vega')):
+            greeks_source = str(row.get('greeks_source_effective') or row.get('greeks_source') or '').lower()
+            iv_source = str(row.get('iv_source_effective') or row.get('iv_source') or '').lower()
+            if (
+                greeks_source.startswith('ibkr') and
+                not row.get('greeks_were_calculated') and
+                all(row.get(field_name) is not None for field_name in ('delta', 'gamma', 'theta', 'vega'))
+            ):
                 model_greeks_count += 1
             if (
-                row.get('implied_volatility_decimal') is not None or
-                row.get('implied_volatility_percent') is not None or
-                row.get('implied_volatility') is not None or
-                row.get('impliedVolatility') is not None
+                iv_source.startswith('ibkr') and
+                not iv_source.startswith('local_') and
+                (
+                    row.get('implied_volatility_decimal') is not None or
+                    row.get('implied_volatility_percent') is not None or
+                    row.get('implied_volatility') is not None or
+                    row.get('impliedVolatility') is not None
+                )
             ):
                 model_iv_count += 1
 
@@ -632,19 +914,41 @@ class OptionPipelineDiagnostics:
             warnings.extend(str(item) for item in chain_quality.get('warnings') or [] if item)
         chain_model_greeks_count = self._safe_int(chain_quality.get('model_greeks_count'))
         chain_model_iv_count = self._safe_int(chain_quality.get('model_iv_count'))
-        if chain_model_greeks_count is not None:
+        chain_source = str(
+            option_chain.get('data_source')
+            or option_chain.get('option_chain_source')
+            or normalized.get('data_source')
+            or normalized.get('option_chain_source')
+            or ''
+        ).lower()
+        if chain_model_greeks_count is not None and chain_source.startswith('ibkr'):
             model_greeks_count = chain_model_greeks_count
-        if chain_model_iv_count is not None:
+        if chain_model_iv_count is not None and chain_source.startswith('ibkr'):
             model_iv_count = chain_model_iv_count
+
+        iv_source_counts: Dict[str, int] = {}
+        greeks_source_counts: Dict[str, int] = {}
+        estimated_quote_count = 0
+        for row in rows:
+            iv_label = str(row.get('iv_source_effective') or row.get('iv_source') or 'unavailable')
+            greek_label = str(row.get('greeks_source_effective') or row.get('greeks_source') or 'unavailable')
+            iv_source_counts[iv_label] = iv_source_counts.get(iv_label, 0) + 1
+            greeks_source_counts[greek_label] = greeks_source_counts.get(greek_label, 0) + 1
+            estimated_quote_count += int(bool(row.get('bid_ask_estimated')))
 
         return {
             'source': option_chain.get('data_source'),
+            'iv_source_counts': iv_source_counts,
+            'greeks_source_counts': greeks_source_counts,
+            'estimated_quote_count': estimated_quote_count,
+            'estimated_quote_rate_pct': round((estimated_quote_count / total) * 100.0, 2) if total else 0.0,
             'market_data_type': market_data_type,
             'is_delayed': market_data_type in (3, 4) or bool(chain_quality.get('is_delayed')),
             'is_frozen': market_data_type in (2, 4) or bool(chain_quality.get('is_frozen')),
             'total_contracts': total,
             'two_sided_quote_count': two_sided,
             'mark_only_count': mark_only,
+            'mark_without_two_sided_quote_count': mark_only,
             'bad_quote_count': bad_quotes,
             'wide_spread_count': wide_spreads,
             'mark_only_rate_pct': round((mark_only / total) * 100.0, 2) if total else 0.0,

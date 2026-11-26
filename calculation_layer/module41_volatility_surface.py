@@ -41,13 +41,31 @@ class VolatilitySurface:
             option_chain_df: DataFrame containing ['strike', 'dte' (days to expiry), 'implied_volatility']
             current_stock_price: Current underlying price used for moneyness calculation.
         """
+        self.surface_data = None
+        self._is_fitted = False
+        self.fit_mode = "unavailable"
+        self._smile_interp = None
+        self._single_dte = None
+        self._unique_dtes = np.array([])
+        self._unique_moneyness = np.array([])
         try:
+            if not np.isfinite(current_stock_price) or current_stock_price <= 0:
+                return False
+            required = {"strike", "dte", "implied_volatility"}
+            if not required.issubset(option_chain_df.columns):
+                return False
             valid_df = option_chain_df.copy()
+            valid_df["strike"] = pd.to_numeric(valid_df["strike"], errors="coerce")
+            valid_df["dte"] = pd.to_numeric(valid_df["dte"], errors="coerce")
             valid_df['implied_volatility'] = valid_df['implied_volatility'].apply(
                 self._normalize_iv_to_decimal
             )
             valid_df = valid_df[
                 valid_df['implied_volatility'].notna()
+                & np.isfinite(valid_df['strike'])
+                & np.isfinite(valid_df['dte'])
+                & (valid_df['strike'] > 0)
+                & (valid_df['dte'] > 0)
             ].copy()
             
             if len(valid_df) < 5:
@@ -119,6 +137,41 @@ class VolatilitySurface:
             self.fit_mode = 'unavailable'
             return False
 
+    def get_iv_with_quality(self, strike: float, time_to_expiration_days: float,
+                            current_stock_price: float) -> Dict[str, object]:
+        """Return an IV estimate with interpolation and extrapolation status."""
+        if not self._is_fitted or self.surface_data is None:
+            return {"iv": None, "status": "unavailable", "warnings": ["surface_not_fitted"]}
+        try:
+            if not all(np.isfinite(value) for value in (strike, time_to_expiration_days, current_stock_price)):
+                raise ValueError("surface query values must be finite")
+            if strike <= 0 or time_to_expiration_days <= 0 or current_stock_price <= 0:
+                raise ValueError("surface query values must be positive")
+            target_moneyness = strike / current_stock_price
+            if self.fit_mode == 'smile_fallback' and self._smile_interp is not None:
+                warnings = []
+                status = "smile_only"
+                if time_to_expiration_days != self._single_dte:
+                    warnings.append("term_structure_unavailable_single_expiry")
+                if target_moneyness < self._unique_moneyness.min() or target_moneyness > self._unique_moneyness.max():
+                    warnings.append("smile_extrapolation_clamped")
+                    status = "extrapolated"
+                return {"iv": float(self._smile_interp(target_moneyness)), "status": status, "warnings": warnings}
+
+            points = np.column_stack((self._x_moneyness, self._y_dte))
+            xi = np.array([[target_moneyness, time_to_expiration_days]])
+            interpolated_iv = griddata(points=points, values=self._z_iv, xi=xi, method='linear')
+            warnings = []
+            status = "interpolated"
+            if np.isnan(interpolated_iv[0]):
+                interpolated_iv = griddata(points=points, values=self._z_iv, xi=xi, method='nearest')
+                status = "extrapolated"
+                warnings.append("surface_extrapolation_nearest")
+            return {"iv": float(interpolated_iv[0]), "status": status, "warnings": warnings}
+        except Exception as exc:
+            logger.error("Error interpolating IV from surface: %s", exc)
+            return {"iv": None, "status": "unavailable", "warnings": ["surface_query_invalid"]}
+
     def get_iv(self, strike: float, time_to_expiration_days: float, current_stock_price: float) -> float:
         """
         Get the interpolated Implied Volatility for a specific strike and DTE.
@@ -132,41 +185,11 @@ class VolatilitySurface:
         Returns:
             Calculated Implied Volatility (float)
         """
-        if not self._is_fitted or self.surface_data is None:
-            logger.warning("Volatility Surface is not fitted. Returning default IV.")
-            return 0.20 # Fallback default
-            
-        try:
-            target_moneyness = strike / current_stock_price
-
-            if self.fit_mode == 'smile_fallback' and self._smile_interp is not None:
-                return float(self._smile_interp(target_moneyness))
-            
-            # griddata expects points as (N, 2) array and xi as (1, 2)
-            points = np.column_stack((self._x_moneyness, self._y_dte))
-            xi = np.array([[target_moneyness, time_to_expiration_days]])
-            
-            # Perform unstructured 2D interpolation
-            interpolated_iv = griddata(
-                points=points,
-                values=self._z_iv,
-                xi=xi,
-                method='linear'
-            )
-            
-            # If the point is outside the convex hull, griddata returns nan, fallback to nearest
-            if np.isnan(interpolated_iv[0]):
-                interpolated_iv = griddata(
-                    points=points,
-                    values=self._z_iv,
-                    xi=xi,
-                    method='nearest'
-                )
-                
-            return float(interpolated_iv[0])
-        except Exception as e:
-            logger.error(f"Error interpolating IV from surface: {e}")
-            return float(np.median(self._z_iv)) # Fallback to median IV if error occurs
+        result = self.get_iv_with_quality(strike, time_to_expiration_days, current_stock_price)
+        if result["iv"] is not None:
+            return float(result["iv"])
+        logger.warning("Volatility Surface unavailable for query; returning NaN instead of a synthetic IV.")
+        return float("nan")
             
     def get_volatility_smile(self, time_to_expiration_days: float, 
                              current_stock_price: float, 
@@ -212,8 +235,13 @@ class VolatilitySurface:
             and dte > 0
         ):
             try:
-                summary['atm_surface_iv'] = float(self.get_iv(current_stock_price, dte, current_stock_price))
-                summary['atm_surface_iv_percent'] = round(summary['atm_surface_iv'] * 100.0, 2)
+                quality = self.get_iv_with_quality(current_stock_price, dte, current_stock_price)
+                summary['atm_surface_iv_status'] = quality['status']
+                summary['atm_surface_iv_warnings'] = quality['warnings']
+                summary['atm_surface_iv_dte'] = float(dte)
+                if quality['iv'] is not None:
+                    summary['atm_surface_iv'] = float(quality['iv'])
+                    summary['atm_surface_iv_percent'] = round(summary['atm_surface_iv'] * 100.0, 2)
             except Exception as exc:
                 logger.debug("Failed to describe ATM surface IV: %s", exc)
         return summary

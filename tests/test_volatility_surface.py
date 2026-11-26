@@ -76,5 +76,37 @@ def test_volatility_surface_accepts_percentage_iv_inputs():
     assert surface.fit_surface(df, 100.0)
     assert surface.get_iv(100, 30, 100.0) == pytest.approx(0.20, abs=0.001)
 
+
+def test_surface_reports_nearest_extrapolation_and_single_expiry_limit():
+    df = pd.DataFrame({
+        'strike': [90, 95, 100, 105, 110],
+        'dte': [30, 30, 30, 30, 30],
+        'implied_volatility': [.25, .22, .20, .19, .21],
+    })
+    surface = VolatilitySurface()
+    assert surface.fit_surface(df, 100)
+    term_result = surface.get_iv_with_quality(100, 60, 100)
+    assert term_result['iv'] == pytest.approx(.20)
+    assert term_result['status'] == 'smile_only'
+    assert 'term_structure_unavailable_single_expiry' in term_result['warnings']
+    wing_result = surface.get_iv_with_quality(140, 30, 100)
+    assert wing_result['status'] == 'extrapolated'
+    assert 'smile_extrapolation_clamped' in wing_result['warnings']
+
+
+def test_failed_surface_refit_clears_previous_fit_and_invalid_inputs():
+    valid = pd.DataFrame({
+        'strike': [90, 95, 100, 105, 110],
+        'dte': [30, 30, 30, 60, 60],
+        'implied_volatility': [.25, .22, .20, .19, .21],
+    })
+    surface = VolatilitySurface()
+    assert surface.fit_surface(valid, 100)
+    assert not surface.fit_surface(valid, 0)
+    summary = surface.describe()
+    assert summary['status'] == 'unavailable'
+    assert summary['data_points'] == 0
+    assert surface.get_iv_with_quality(100, 30, 100)['iv'] is None
+
 if __name__ == "__main__":
     test_volatility_surface()

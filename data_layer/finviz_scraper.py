@@ -1,36 +1,29 @@
 # data_layer/finviz_scraper.py
-"""
-Finviz 數據抓取器（優化版）
-用於獲取準確的股票基本面數據（EPS, PE, 財務報表等）
+"""Optional Finviz HTML enrichment.
 
-優化功能:
-- curl_cffi: 使用 TLS 指紋模擬真實瀏覽器，繞過反爬蟲檢測
-- UserAgentRotator: 每次請求使用不同的 User-Agent
-- 隨機延遲: 1-3 秒隨機延遲避免被封禁
-- 封鎖檢測: 檢測 CAPTCHA 和 403/429 響應
-- 多重選擇器: 多個 CSS 選擇器容錯
+This scraper uses ordinary HTTP requests and respects access blocks. It is
+disabled by default; a 403, 429, or challenge page stops requests for the
+cooldown period rather than trying alternate browser fingerprints. Finviz
+values are supplemental fundamentals only and do not prove a realtime quote.
 """
 
-# 優先使用 curl_cffi（可以繞過 Cloudflare 等反爬蟲）
-try:
-    from curl_cffi import requests as curl_requests
-    USE_CURL_CFFI = True
-except ImportError:
-    import requests as curl_requests
-    USE_CURL_CFFI = False
-
-import requests  # 保留原始 requests 用於其他用途
+import requests
 from bs4 import BeautifulSoup
 import logging
 import time
 import math
-import random
+import hashlib
+import os
+import json
+import threading
+import copy
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Dict, Optional, Any, List
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import re
 
 # 導入優化工具
-from .utils.user_agent_rotator import UserAgentRotator
 from .utils.retry_handler import RetryHandler, RetryConfig
 from .utils import ConnectionConfig, FINVIZ_CONNECTION_CONFIG
 
@@ -95,10 +88,9 @@ class FinvizScraper:
     - 獲取技術指標（Beta, ATR, RSI等）
     - 支持 Elite 帳戶（需要設置 cookies）
 
-    優化功能:
-    - User-Agent 輪換（避免被識別為爬蟲）
-    - 隨機延遲（1-3 秒）
-    - 封鎖檢測（CAPTCHA, 403, 429）
+    行為:
+    - 單一識別與節流請求
+    - 封鎖檢測（CAPTCHA, 403, 429）並進入 cooldown
     - 多重 CSS 選擇器容錯
 
     使用示例:
@@ -110,6 +102,13 @@ class FinvizScraper:
     """
 
     # 免費版 URL
+    _access_lock = threading.RLock()
+    MIN_REQUEST_INTERVAL_SECONDS = 5
+    FAILURE_CACHE_TTL_SECONDS = 15 * 60
+    # Older parsed entries could contain only the first snapshot column or
+    # confuse next-year EPS with its identically named growth percentage.
+    FUNDAMENTALS_CACHE_NAMESPACE = 'fundamentals_v2'
+
     BASE_URL = "https://finviz.com/quote.ashx"
     STATEMENTS_URL = "https://finviz.com/quote.ashx"
 
@@ -142,10 +141,13 @@ class FinvizScraper:
         request_delay: float = 1.0,
         use_elite: bool = False,
         elite_cookies: dict = None,
-        ua_rotator: Optional[UserAgentRotator] = None,
         retry_handler: Optional[RetryHandler] = None,
         random_delay_range: tuple = (3.0, 7.0),  # 增加隨機延遲避免被封鎖
-        connection_config: Optional[ConnectionConfig] = None
+        connection_config: Optional[ConnectionConfig] = None,
+        cache_dir: Optional[str] = None,
+        fundamentals_cache_ttl: int = 6 * 60 * 60,
+        screener_cache_ttl: int = 15 * 60,
+        block_cooldown_seconds: int = 24 * 60 * 60
     ):
         """
         初始化 Finviz 抓取器（優化版）
@@ -154,7 +156,6 @@ class FinvizScraper:
             request_delay: 基礎請求間隔（秒），避免被封禁
             use_elite: 是否使用 Elite 版本
             elite_cookies: Elite 帳戶的 cookies（從瀏覽器獲取）
-            ua_rotator: User-Agent 輪換器（可選，默認創建新實例）
             retry_handler: 重試處理器（可選，默認創建新實例）
             random_delay_range: 隨機延遲範圍（最小, 最大）秒
             connection_config: 連接配置（可選，默認使用 FINVIZ_CONNECTION_CONFIG）
@@ -180,33 +181,46 @@ class FinvizScraper:
         self.session.mount('http://', adapter)
         self.session.mount('https://', adapter)
 
-        # 初始化 User-Agent 輪換器
-        self.ua_rotator = ua_rotator or UserAgentRotator()
-
-        # 初始化重試處理器（增加延遲以避免被封鎖）
+        # Retry only transient server errors. Access and rate-limit blocks
+        # enter a cooldown instead of being retried.
         if retry_handler:
             self.retry_handler = retry_handler
         else:
             retry_config = RetryConfig(
-                max_retries=5,  # 增加重試次數
-                initial_delay=10.0,  # 增加初始延遲
-                max_delay=120.0,  # 增加最大延遲
+                max_retries=2,
+                initial_delay=2.0,
+                max_delay=8.0,
                 exponential_base=2.0,
                 jitter=True,
-                retryable_status_codes=[403, 429, 500, 502, 503, 504]  # 添加 403
+                retryable_status_codes=[500, 502, 503, 504]
             )
             self.retry_handler = RetryHandler(retry_config)
 
         # 封鎖檢測計數器
         self._block_count = 0
         self._request_count = 0
+        self._blocked_until = 0.0
+        self.block_cooldown_seconds = max(60, int(block_cooldown_seconds))
+        self.fundamentals_cache_ttl = max(60, int(fundamentals_cache_ttl))
+        self.screener_cache_ttl = max(60, int(screener_cache_ttl))
+        configured_cache_dir = cache_dir or os.getenv('FINVIZ_CACHE_DIR')
+        self.cache_dir = Path(configured_cache_dir) if configured_cache_dir else (
+            Path(__file__).resolve().parents[1] / 'cache' / 'finviz'
+        )
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self._state_path = self.cache_dir / 'access_state.json'
+        self._lock_path = self.cache_dir / 'access_state.lock'
+        self._load_access_state()
 
-        # 設置初始 User-Agent
+        # Use one stable, non-impersonating client identity.
         self.headers = {
-            'User-Agent': self.ua_rotator.get_next(),
+            'User-Agent': 'OptionsTradingSystem/1.0',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
             'Accept-Language': 'en-US,en;q=0.5',
-            'Accept-Encoding': 'gzip, deflate, br',
+            # Requests advertises Brotli only when its decoder is installed.
+            # A hard-coded "br" left compressed bytes masquerading as HTML
+            # after the transport changed from curl_cffi to Requests.
+            'Accept-Encoding': self.session.headers['Accept-Encoding'],
             'Connection': 'keep-alive',
             'Upgrade-Insecure-Requests': '1',
             'Referer': 'https://finviz.com/',
@@ -217,12 +231,157 @@ class FinvizScraper:
         if use_elite and elite_cookies:
             for name, value in elite_cookies.items():
                 self.session.cookies.set(name, value)
-            logger.info("* Finviz Elite 抓取器已初始化（優化版，使用 cookies 認證）")
+            logger.info("* Finviz Elite 抓取器已初始化（使用 cookies 認證）")
         else:
-            logger.info("* Finviz 抓取器已初始化（優化版，免費版）")
+            logger.info("* Finviz 抓取器已初始化（免費版，基本面首選）")
 
-        logger.debug(f"  User-Agent 輪換器: {len(self.ua_rotator)} 個 UA")
-        logger.debug(f"  隨機延遲範圍: {random_delay_range[0]}-{random_delay_range[1]} 秒")
+        logger.debug(f"  Request pacing: {self.request_delay:.1f}s")
+
+    def _load_access_state(self) -> None:
+        """Load the shared cooldown so a new process does not retry a block."""
+        try:
+            if self._state_path.exists():
+                import json
+                with self._state_path.open('r', encoding='utf-8') as handle:
+                    state = json.load(handle)
+                self._blocked_until = max(
+                    float(getattr(self, '_blocked_until', 0.0) or 0.0),
+                    float(state.get('blocked_until', 0.0) or 0.0),
+                )
+                self._block_count = max(
+                    int(getattr(self, '_block_count', 0) or 0),
+                    int(state.get('block_count', 0) or 0),
+                )
+                self._last_request_at = max(
+                    float(getattr(self, '_last_request_at', 0.0) or 0.0),
+                    float(state.get('last_request_at', 0.0) or 0.0),
+                )
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            logger.debug("Unable to load Finviz access state: %s", exc)
+
+    def _save_access_state(self) -> None:
+        try:
+            import json
+            temporary_path = self._state_path.with_suffix(
+                f'.{os.getpid()}.{threading.get_ident()}.tmp'
+            )
+            with temporary_path.open('w', encoding='utf-8') as handle:
+                json.dump({
+                    'blocked_until': self._blocked_until,
+                    'block_count': self._block_count,
+                    'last_request_at': getattr(self, '_last_request_at', 0.0),
+                    'saved_at': time.time(),
+                }, handle)
+            temporary_path.replace(self._state_path)
+        except OSError as exc:
+            logger.debug("Unable to persist Finviz access state: %s", exc)
+
+    def _reserve_request_slot(self) -> bool:
+        """Apply a shared cooldown and interval before any Finviz URL."""
+        with self._access_lock, self._interprocess_lock():
+            self._load_access_state()
+            if self._is_in_block_cooldown():
+                return False
+            try:
+                with self._state_path.open('r', encoding='utf-8') as handle:
+                    state = json.load(handle)
+            except (OSError, ValueError, TypeError):
+                state = {}
+            last_request_at = float(state.get('last_request_at', 0.0) or 0.0)
+            interval = max(self.MIN_REQUEST_INTERVAL_SECONDS, float(self.request_delay or 0.0))
+            wait_seconds = interval - (time.time() - last_request_at)
+            if wait_seconds > 0:
+                time.sleep(wait_seconds)
+            self._last_request_at = time.time()
+            self._save_access_state()
+            return True
+
+    @contextmanager
+    def _interprocess_lock(self):
+        """Serialize Finviz request reservations across local processes."""
+        with self._lock_path.open('a+b') as handle:
+            handle.seek(0, os.SEEK_END)
+            if handle.tell() == 0:
+                handle.write(b'0')
+                handle.flush()
+            handle.seek(0)
+            if os.name == 'nt':
+                import msvcrt
+                while True:
+                    try:
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+                        break
+                    except OSError:
+                        time.sleep(0.05)
+                try:
+                    yield
+                finally:
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+    def _cache_path(self, namespace: str, key: str) -> Path:
+        digest = hashlib.sha256(str(key).encode('utf-8')).hexdigest()
+        return self.cache_dir / f'{namespace}_{digest}.json'
+
+    @staticmethod
+    def _json_safe(value: Any) -> Any:
+        if isinstance(value, DataQualityIndicator):
+            return {'__data_quality_indicator__': True, **asdict(value)}
+        if isinstance(value, dict):
+            return {key: FinvizScraper._json_safe(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [FinvizScraper._json_safe(item) for item in value]
+        return value
+
+    @staticmethod
+    def _restore_json_value(value: Any) -> Any:
+        if isinstance(value, dict) and value.get('__data_quality_indicator__'):
+            return DataQualityIndicator(
+                quality_level=value.get('quality_level', 'minimal'),
+                available_fields=value.get('available_fields', []),
+                missing_fields=value.get('missing_fields', []),
+                critical_fields_present=bool(value.get('critical_fields_present')),
+                data_source=value.get('data_source', 'Finviz'),
+            )
+        if isinstance(value, dict):
+            return {key: FinvizScraper._restore_json_value(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [FinvizScraper._restore_json_value(item) for item in value]
+        return value
+
+    def _load_disk_cache(self, namespace: str, key: str, ttl: int):
+        path = self._cache_path(namespace, key)
+        try:
+            with path.open('r', encoding='utf-8') as handle:
+                entry = json.load(handle)
+            saved_at = float(entry.get('saved_at', 0.0))
+            cache_ttl = int(entry.get('ttl', ttl) or ttl)
+            if time.time() - saved_at <= cache_ttl:
+                return True, self._restore_json_value(entry.get('payload'))
+        except (OSError, ValueError, TypeError):
+            pass
+        return False, None
+
+    def _save_disk_cache(self, namespace: str, key: str, payload: Any, ttl: int) -> None:
+        path = self._cache_path(namespace, key)
+        temporary_path = path.with_suffix(f'.{os.getpid()}.{threading.get_ident()}.tmp')
+        try:
+            with temporary_path.open('w', encoding='utf-8') as handle:
+                json.dump({
+                    'saved_at': time.time(),
+                    'ttl': int(ttl),
+                    'payload': self._json_safe(payload),
+                }, handle)
+            temporary_path.replace(path)
+        except (OSError, TypeError, ValueError) as exc:
+            logger.debug("Unable to persist Finviz %s cache: %s", namespace, exc)
 
     def _rate_limit(self):
         """
@@ -238,21 +397,20 @@ class FinvizScraper:
         else:
             base_sleep = 0
 
-        # 添加隨機延遲（1-3 秒）
-        random_sleep = random.uniform(*self.random_delay_range)
-        total_sleep = base_sleep + random_sleep
+        total_sleep = base_sleep
 
         if total_sleep > 0:
-            logger.debug(f"速率限制: 等待 {total_sleep:.2f}秒（基礎: {base_sleep:.2f}s + 隨機: {random_sleep:.2f}s）")
+            logger.debug(f"速率限制: 等待 {total_sleep:.2f}秒")
             time.sleep(total_sleep)
 
         self.last_request_time = time.time()
 
-    def _rotate_user_agent(self) -> str:
-        """輪換 User-Agent 並更新 headers"""
-        new_ua = self.ua_rotator.get_next()
-        self.headers['User-Agent'] = new_ua
-        return new_ua
+    def _is_in_block_cooldown(self) -> bool:
+        self._load_access_state()
+        if time.time() < self._blocked_until:
+            logger.info("Finviz access-block cooldown active; skipping request")
+            return True
+        return False
 
     def _detect_block(self, response: requests.Response) -> bool:
         """
@@ -270,96 +428,46 @@ class FinvizScraper:
         if response.status_code in [403, 429]:
             logger.warning(f"! 檢測到封鎖: HTTP {response.status_code}")
             self._block_count += 1
+            self._blocked_until = time.time() + self.block_cooldown_seconds
+            self._save_access_state()
             return True
 
-        # 檢查響應內容
-        content_lower = response.text.lower()
+        # Check visible page text. Normal quote pages can mention "blocked"
+        # in advertising JavaScript/comments without blocking the data page.
+        content_lower = BeautifulSoup(response.text, 'html.parser').get_text(' ', strip=True).lower()
         for indicator in self.BLOCK_INDICATORS:
             if indicator in content_lower:
                 logger.warning(f"! 檢測到封鎖關鍵字: '{indicator}'")
                 self._block_count += 1
+                self._blocked_until = time.time() + self.block_cooldown_seconds
+                self._save_access_state()
                 return True
 
         return False
 
-    def _fetch_with_browser(self, url: str) -> str:
-        """使用 Selenium 啟動背景瀏覽器抓取"""
-        from selenium import webdriver
-        from selenium.webdriver.common.by import By
-        from selenium.webdriver.support.ui import WebDriverWait
-        from selenium.webdriver.support import expected_conditions as EC
-        import traceback
-
-        logger.info(f"啟動隱形 Chrome 瀏覽器加載: {url}")
-        options = webdriver.ChromeOptions()
-        options.add_argument('--headless=new')
-        options.add_argument('user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36')
-        options.add_argument('--no-sandbox')
-        options.add_argument('--disable-dev-shm-usage')
-        options.add_argument('--disable-gpu')
-        options.add_argument('--window-size=1920,1080')
-        options.add_argument('--disable-blink-features=AutomationControlled')
-
-        driver = None
-        try:
-            driver = webdriver.Chrome(options=options)
-            driver.set_page_load_timeout(30)
-            driver.get(url)
-
-            # 等待表格加載 (最多等待 15 秒)，這通常意味著 Cloudflare 驗證完成
-            try:
-                WebDriverWait(driver, 15).until(
-                    EC.presence_of_element_located((By.CSS_SELECTOR, "table.snapshot-table2, .screener-body-table-nw"))
-                )
-            except Exception as wait_e:
-                logger.warning(f"等待表格超時或未出現，嘗試回傳當前頁面: {wait_e}")
-
-            return driver.page_source
-        except Exception as e:
-            logger.error(f"Browser 抓取失敗: {e}\n{traceback.format_exc()}")
-            raise
-        finally:
-            if driver:
-                try:
-                    driver.quit()
-                except Exception:
-                    pass
-
-    def _find_table(self, soup: BeautifulSoup) -> Optional[Any]:
+    def _find_tables(self, soup: BeautifulSoup) -> List[Any]:
         """
-        使用多重選擇器查找數據表格
+        使用多重選擇器查找所有基本面表格，兼容單表與分欄頁面。
 
         參數:
             soup: BeautifulSoup 對象
 
         返回:
-            表格元素或 None
+            同一選擇器對應的全部表格；沒有表格時回傳空清單。
 
         Requirements: 5.1
         """
         for selector in self.TABLE_SELECTORS:
             try:
-                if selector.startswith('#'):
-                    # ID 選擇器
-                    table = soup.find(id=selector[1:])
-                elif '[' in selector:
-                    # 屬性選擇器
-                    table = soup.select_one(selector)
-                else:
-                    # 類選擇器
-                    parts = selector.split('.')
-                    tag = parts[0] if parts[0] else None
-                    class_name = parts[1] if len(parts) > 1 else None
-                    table = soup.find(tag, class_=class_name)
-
-                if table:
-                    logger.debug(f"  使用選擇器 '{selector}' 找到表格")
-                    return table
+                tables = soup.select(selector)
+                if tables:
+                    logger.debug("  使用選擇器 '%s' 找到 %d 個表格", selector, len(tables))
+                    return tables
             except Exception as e:
                 logger.debug(f"  選擇器 '{selector}' 失敗: {e}")
                 continue
 
-        return None
+        return []
 
     def get_stats(self) -> dict:
         """獲取抓取器統計"""
@@ -367,8 +475,8 @@ class FinvizScraper:
             'request_count': self._request_count,
             'block_count': self._block_count,
             'block_rate': self._block_count / self._request_count if self._request_count > 0 else 0,
-            'ua_stats': self.ua_rotator.get_stats(),
             'retry_stats': self.retry_handler.get_stats(),
+            'cooldown_remaining_seconds': max(0, round(self._blocked_until - time.time())),
         }
 
     def _parse_value(self, value_str: str) -> Optional[float]:
@@ -472,6 +580,27 @@ class FinvizScraper:
             return None
 
     def get_stock_fundamentals(self, ticker: str, retry_count: int = 0) -> Optional[Dict]:
+        ticker_key = str(ticker or '').upper()
+        with self._access_lock:
+            cached, payload = self._load_disk_cache(
+                self.FUNDAMENTALS_CACHE_NAMESPACE, ticker_key, self.fundamentals_cache_ttl
+            )
+            if cached:
+                logger.info("Finviz fundamentals cache hit for %s", ticker_key)
+                return copy.deepcopy(payload)
+            if not self._reserve_request_slot():
+                return None
+
+            payload = self._fetch_stock_fundamentals_uncached(ticker, retry_count)
+            ttl = (
+                self.fundamentals_cache_ttl
+                if payload is not None
+                else self.FAILURE_CACHE_TTL_SECONDS
+            )
+            self._save_disk_cache(self.FUNDAMENTALS_CACHE_NAMESPACE, ticker_key, payload, ttl)
+            return copy.deepcopy(payload)
+
+    def _fetch_stock_fundamentals_uncached(self, ticker: str, retry_count: int = 0) -> Optional[Dict]:
         """
         獲取股票基本面數據（優化版）
 
@@ -520,38 +649,21 @@ class FinvizScraper:
             self._rate_limit()
             self._request_count += 1
 
-            # 每次請求輪換 User-Agent
-            current_ua = self._rotate_user_agent()
-
             logger.info(f"開始從 Finviz 獲取 {ticker} 基本面數據...")
             # 構建 URL（根據是否使用 Elite 版本）
             base_url = self.ELITE_BASE_URL if self.use_elite else self.BASE_URL
             url = f"{base_url}?t={ticker.upper()}"
 
-            # 發送請求（優先使用 curl_cffi 繞過反爬蟲，比 Selenium 更快更穩定）
-            logger.debug("  使用 curl_cffi 抓取 Finviz (繞過反爬蟲)")
-
-            if USE_CURL_CFFI:
-                response = curl_requests.get(
-                    url,
-                    impersonate='chrome',
-                    headers=self.headers,
-                    timeout=self.connection_config.timeout
-                )
-            else:
-                response = self.session.get(url, headers=self.headers, timeout=self.connection_config.timeout)
-
-            response.raise_for_status()
+            if self._is_in_block_cooldown():
+                return None
+            response = self.session.get(
+                url, headers=self.headers, timeout=self.connection_config.timeout
+            )
 
             if self._detect_block(response):
-                if self.retry_handler.should_retry(403, retry_count):
-                    wait_time = self.retry_handler.calculate_delay(retry_count + 1, 'exponential')
-                    logger.warning(f"  被封鎖，重試 {retry_count + 1}，等待 {wait_time:.1f}s...")
-                    time.sleep(wait_time)
-                    return self.get_stock_fundamentals(ticker, retry_count + 1)
-                else:
-                    logger.error(f"x Finviz 請求遭封鎖，已達最大重試次數")
-                    return None
+                logger.error("x Finviz request blocked; fail fast and enter cooldown")
+                return None
+            response.raise_for_status()
 
             page_source = response.text
 
@@ -564,38 +676,41 @@ class FinvizScraper:
                 return None
 
             # 使用多重選擇器查找數據表格
-            table = self._find_table(soup)
-            if not table:
+            tables = self._find_tables(soup)
+            if not tables:
                 logger.warning(f"! 無法找到 Finviz 數據表格（嘗試了 {len(self.TABLE_SELECTORS)} 個選擇器）")
                 return None
 
             # 解析表格數據
             data_dict = {}
-            rows = table.find_all('tr')
-
-            for row in rows:
-                cells = row.find_all('td')
-                for i in range(0, len(cells), 2):
-                    if i + 1 < len(cells):
-                        key = cells[i].get_text(strip=True)
-                        value = cells[i + 1].get_text(strip=True)
+            for table in tables:
+                for row in table.find_all('tr'):
+                    cells = row.find_all('td')
+                    for i in range(0, len(cells) - 1, 2):
+                        key = cells[i].get_text(' ', strip=True)
+                        value = cells[i + 1].get_text(' ', strip=True)
+                        # Finviz uses this label for both dollars/share and
+                        # percentage growth. Never overwrite one with the other.
+                        if key == 'EPS next Y' and '%' in value:
+                            key = 'EPS next Y Growth'
                         data_dict[key] = value
 
             # 提取公司名稱、Sector、Industry、Country（從 tab-link 類的鏈接獲取）
-            company_name = None
+            company_header = soup.select_one('h2.quote-header_ticker-wrapper_company')
+            company_name = company_header.get_text(' ', strip=True) if company_header else None
             sector = None
             industry = None
             country = None
-            tab_links = soup.find_all('a', class_='tab-link')
+            tab_links = soup.select('a.tab-link, a.quote-header_category')
             for i, link in enumerate(tab_links):
                 href = link.get('href', '')
                 text = link.get_text(strip=True)
                 # 第一個 tab-link 是公司名稱（指向公司網站）
-                if i == 0:
+                if i == 0 and company_name is None:
                     company_name = text
                 elif 'f=sec_' in href:
                     sector = text
-                elif 'f=ind_' in href:
+                elif 'f=ind_' in href or 'f=industry_' in href:
                     industry = text
                 elif 'f=geo_' in href:
                     country = text
@@ -626,6 +741,7 @@ class FinvizScraper:
                 'peg': self._parse_value(data_dict.get('PEG')),
                 'eps_ttm': self._parse_value(data_dict.get('EPS (ttm)')),
                 'eps_next_y': self._parse_value(data_dict.get('EPS next Y')),
+                'eps_next_y_growth_pct': self._parse_value(data_dict.get('EPS next Y Growth')),
                 'price': self._parse_value(data_dict.get('Price')),
                 'target_price': self._parse_value(data_dict.get('Target Price')),
                 'dividend_yield': dividend_yield,
@@ -756,6 +872,21 @@ class FinvizScraper:
             return None
 
     def get_financial_statements(self, ticker: str) -> Optional[Dict]:
+        ticker_key = str(ticker or '').upper()
+        with self._access_lock:
+            cached, payload = self._load_disk_cache(
+                'statements', ticker_key, self.fundamentals_cache_ttl
+            )
+            if cached:
+                return copy.deepcopy(payload)
+            if not self._reserve_request_slot():
+                return None
+            payload = self._fetch_financial_statements_uncached(ticker)
+            ttl = self.fundamentals_cache_ttl if payload is not None else self.FAILURE_CACHE_TTL_SECONDS
+            self._save_disk_cache('statements', ticker_key, payload, ttl)
+            return copy.deepcopy(payload)
+
+    def _fetch_financial_statements_uncached(self, ticker: str) -> Optional[Dict]:
         """
         獲取財務報表數據（收入、利潤、現金流等）
 
@@ -789,15 +920,14 @@ class FinvizScraper:
             # 構建 URL（包含 statements 參數）
             url = f"{self.STATEMENTS_URL}?t={ticker.upper()}&p=d#statements"
 
-            # 發送請求（優先使用 curl_cffi 繞過反爬蟲）
-            if USE_CURL_CFFI:
-                response = curl_requests.get(
-                    url,
-                    impersonate='chrome',
-                    timeout=self.connection_config.timeout
-                )
-            else:
-                response = self.session.get(url, headers=self.headers, timeout=self.connection_config.timeout)
+            if self._is_in_block_cooldown():
+                return None
+            response = self.session.get(
+                url, headers=self.headers, timeout=self.connection_config.timeout
+            )
+            if self._detect_block(response):
+                logger.error("x Finviz statements request blocked; fail fast")
+                return None
             response.raise_for_status()
 
             # 解析 HTML
@@ -822,6 +952,24 @@ class FinvizScraper:
             return None
 
     def get_screener_results(self, filters: str, limit: int = 20) -> List[Dict]:
+        normalized_filters = str(filters or '').strip()
+        if 'v=' not in normalized_filters:
+            normalized_filters = 'v=111&' + normalized_filters
+        cache_key = f'{normalized_filters}|limit={int(limit)}'
+        with self._access_lock:
+            cached, payload = self._load_disk_cache(
+                'screener', cache_key, self.screener_cache_ttl
+            )
+            if cached:
+                return copy.deepcopy(payload or [])
+            if not self._reserve_request_slot():
+                return []
+            payload = self._fetch_screener_results_uncached(normalized_filters, limit)
+            ttl = self.screener_cache_ttl if payload else self.FAILURE_CACHE_TTL_SECONDS
+            self._save_disk_cache('screener', cache_key, payload or [], ttl)
+            return copy.deepcopy(payload or [])
+
+    def _fetch_screener_results_uncached(self, filters: str, limit: int = 20) -> List[Dict]:
         """
         獲取 Finviz Screener 結果（動態清單）
 
@@ -844,24 +992,16 @@ class FinvizScraper:
 
             logger.info(f"正在獲取 Finviz Screener: {url}")
 
-            headers = self.headers.copy()
-            headers['User-Agent'] = self._rotate_user_agent()
-
-            if USE_CURL_CFFI:
-                response = curl_requests.get(
-                    url,
-                    impersonate='chrome',
-                    headers=headers,
-                    timeout=self.connection_config.timeout
-                )
-            else:
-                response = self.session.get(url, headers=headers, timeout=self.connection_config.timeout)
-
-            response.raise_for_status()
+            if self._is_in_block_cooldown():
+                return []
+            response = self.session.get(
+                url, headers=self.headers, timeout=self.connection_config.timeout
+            )
 
             if self._detect_block(response):
-                logger.warning("! Screener 請求被封鎖")
+                logger.error("x Finviz screener request blocked; fail fast")
                 return []
+            response.raise_for_status()
 
             soup = BeautifulSoup(response.content, 'html.parser')
 

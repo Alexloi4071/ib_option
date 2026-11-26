@@ -1,0 +1,451 @@
+"""Run one scheduled, read-only Paper RTH option evidence session."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from calculation_layer.paper_rth_scheduler import (
+    load_collection_batch,
+    merge_collection_batches,
+    save_collection_batch,
+)
+from calculation_layer.paper_snapshot_collector import (
+    build_empirical_validation_report,
+    label_ranking_collection_batch,
+    write_empirical_validation_report,
+)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Run a read-only Paper/RTH option evidence session.")
+    parser.add_argument("--tickers", nargs="+", default=["AAPL", "MSFT", "SKYH"])
+    parser.add_argument(
+        "--expiration", nargs="+", required=False, default=None,
+        help="Optional explicit expirations; when omitted, select IBKR-listed expirations 30–90 calendar days out.",
+    )
+    parser.add_argument("--limit", type=int, default=40)
+    parser.add_argument("--output-dir", default="output/rth_evidence_sessions")
+    parser.add_argument("--ranking-output-dir", default="output/cross_ticker_rankings")
+    parser.add_argument("--collection-output-dir", default="output/paper_rth")
+    parser.add_argument("--user-report-dir", default=None,
+                        help="Optional root for the single-ticker TXT report; normally output/.")
+    parser.add_argument("--child-timeout", type=float, default=1800.0)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--live", action="store_true", help="Use the live Gateway instead of Paper")
+    return parser.parse_args()
+
+
+def _tail(text: str | bytes | None, limit: int = 20) -> List[str]:
+    # TimeoutExpired may carry bytes even when subprocess.run uses text mode.
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", errors="replace")
+    return [line for line in (text or "").splitlines() if line.strip()][-limit:]
+
+
+def _load_json_object(path: Path) -> Dict[str, Any] | None:
+    """Load a child artifact for lifecycle classification without changing it."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _classify_ranking_event(event: Dict[str, Any], ranking_path: Path) -> Dict[str, Any]:
+    """Separate ranking completion from embedded evidence/risk blockers.
+
+    The ranking CLI deliberately returns code 2 when an embedded account or
+    quality probe is blocked.  That is a governance outcome, not proof that
+    the option-chain scan failed.  Read the JSON artifact before deciding
+    whether the wrapper may continue with its read-only follow-up stages.
+    """
+    payload = _load_json_object(ranking_path)
+    if payload is None:
+        event["ranking_completed"] = False
+        event["failure_class"] = "ranking_artifact_unavailable"
+        return event
+
+    artifact_status = str(payload.get("status") or "").lower()
+    ranking_completed = artifact_status == "completed"
+    event.update({
+        "ranking_artifact": str(ranking_path),
+        "ranking_artifact_status": artifact_status or None,
+        "ranking_completed": ranking_completed,
+        "execution_blocked": bool(payload.get("execution_blocked", True)),
+        "embedded_evidence_status": payload.get("embedded_evidence_status"),
+        "embedded_evidence_failures": list(payload.get("embedded_evidence_failures") or []),
+        "candidate_count": payload.get("candidate_count", 0),
+        "ranked_count": len(payload.get("ranked") or []),
+    })
+
+    if ranking_completed:
+        if payload.get("embedded_evidence_status") == "blocked":
+            event["status"] = "completed_with_evidence_block"
+            event["failure_class"] = "embedded_evidence_or_account_risk_block"
+        elif int(event.get("returncode") or 0) != 0:
+            event["status"] = "completed_with_nonzero_exit"
+            event["failure_class"] = "ranking_lifecycle_warning"
+        else:
+            event["status"] = "completed"
+        return event
+
+    if artifact_status == "blocked":
+        event["status"] = "blocked"
+        event["failure_class"] = "connection_or_data_governance_block"
+    else:
+        event["status"] = "failed"
+        event["failure_class"] = "ranking_program_failure"
+    return event
+
+
+def _embedded_probe_event(
+    label: str,
+    payload: Dict[str, Any] | None,
+    *,
+    dry_run: bool,
+) -> Dict[str, Any]:
+    """Represent a probe embedded in the already completed ranking session."""
+    event: Dict[str, Any] = {
+        "label": label,
+        "read_only": True,
+        "order_submitted": False,
+        "embedded_in_ranking": True,
+    }
+    if dry_run:
+        event["status"] = "planned_embedded_in_cross_ticker_ranking_single_client"
+        return event
+    nested_status = str((payload or {}).get("status") or "unavailable").lower()
+    portfolio_risk = (payload or {}).get("portfolio_risk")
+    risk_gate_status = str((portfolio_risk or {}).get("risk_status") or "").lower()
+    risk_breaches = list((portfolio_risk or {}).get("risk_breaches") or [])
+    event["embedded_status"] = nested_status
+    event["embedded_reason"] = (payload or {}).get("reason")
+    event["warnings"] = list((payload or {}).get("warnings") or [])
+    if label == "account_margin_greeks_fx":
+        event["risk_gate_status"] = risk_gate_status or "unavailable"
+        event["risk_breaches"] = risk_breaches
+        if risk_gate_status == "blocked" or risk_breaches:
+            event["status"] = "embedded_with_risk_or_data_block"
+            event["blocked"] = True
+            return event
+    if nested_status in {"blocked", "diagnostic_outside_rth_or_non_live"}:
+        event["status"] = "embedded_with_risk_or_data_block"
+        event["blocked"] = True
+    elif nested_status in {"completed", "available"}:
+        event["status"] = "embedded_in_cross_ticker_ranking_single_client"
+        event["blocked"] = False
+    else:
+        event["status"] = "embedded_status_unavailable"
+        event["blocked"] = True
+    return event
+
+
+def _run_child(label: str, command: List[str], *, timeout: float, dry_run: bool) -> Dict[str, Any]:
+    event: Dict[str, Any] = {
+        "label": label, "command": command, "read_only": True,
+        "order_submitted": False, "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    if dry_run:
+        event.update({"status": "planned", "returncode": 0, "stdout_tail": [], "stderr_tail": []})
+        return event
+    try:
+        with subprocess.Popen(
+            command, cwd=REPO_ROOT, text=True, encoding="utf-8", errors="replace",
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        ) as child:
+            try:
+                stdout, stderr = child.communicate(timeout=max(float(timeout), 1.0))
+                event.update(status="completed" if child.returncode == 0 else "failed", returncode=child.returncode)
+            except subprocess.TimeoutExpired as exc:
+                if sys.platform == "win32" and child.poll() is None:
+                    # The venv executable is a redirector on Windows. Stop its
+                    # process tree while the owning PID is still available.
+                    taskkill = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "taskkill.exe"
+                    try:
+                        stopped = subprocess.run(
+                            [str(taskkill), "/PID", str(child.pid), "/T", "/F"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            creationflags=subprocess.CREATE_NO_WINDOW, timeout=5,
+                        )
+                        event["process_tree_stop_returncode"] = stopped.returncode
+                    except (OSError, subprocess.TimeoutExpired) as stop_error:
+                        event["process_tree_stop_error"] = type(stop_error).__name__
+                if child.poll() is None:
+                    child.kill()
+                try:
+                    stdout, stderr = child.communicate(timeout=5)
+                except subprocess.TimeoutExpired:
+                    stdout, stderr = exc.stdout, exc.stderr
+                event.update(status="timeout", returncode=124)
+            event.update(stdout_tail=_tail(stdout), stderr_tail=_tail(stderr))
+    except Exception as exc:
+        event.update({"status": "error", "returncode": 1,
+                      "stderr_tail": [f"{type(exc).__name__}: {exc}"]})
+    event["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return event
+
+
+def _preview_labels(collection_path: Path, output_path: Path, *, dry_run: bool) -> Dict[str, Any]:
+    event = {"label": "quote_replay_preview", "read_only": True,
+             "automatic_label_apply": False, "input": str(collection_path), "output": str(output_path)}
+    if dry_run:
+        event["status"] = "planned"
+        return event
+    try:
+        batch = load_collection_batch(collection_path)
+        preview = label_ranking_collection_batch(batch, minimum_elapsed_days=1.0)
+        save_collection_batch(preview, output_path)
+        event.update({"status": "completed", "matched_count": (preview.get("labeling") or {}).get("matched_count", 0),
+                      "unlabeled_count": (preview.get("labeling") or {}).get("unlabeled_count", 0)})
+    except Exception as exc:
+        event.update({"status": "error", "error": f"{type(exc).__name__}: {exc}"})
+    return event
+
+
+def _refresh_collection_rollups(
+    collection_dir: Path,
+    merged_path: Path,
+    report_path: Path,
+    *,
+    dry_run: bool,
+) -> Dict[str, Any]:
+    event: Dict[str, Any] = {
+        "label": "refresh_read_only_collection_rollups",
+        "read_only": True,
+        "automatic_label_apply": False,
+        "merged_output": str(merged_path),
+        "empirical_report_output": str(report_path),
+    }
+    if dry_run:
+        event["status"] = "planned"
+        return event
+    try:
+        source_paths: List[Path] = []
+        for path in sorted(collection_dir.glob("collection_*.json")):
+            try:
+                batch = load_collection_batch(path)
+            except (OSError, ValueError):
+                continue
+            if batch.get("schema_version") == "paper_ranking_collection_v1" and batch.get("status") == "collected":
+                source_paths.append(path)
+
+        batches = [load_collection_batch(path) for path in source_paths]
+        merged = merge_collection_batches(batches)
+        merged["source_collection_files"] = [str(path) for path in source_paths]
+        merged["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        save_collection_batch(merged, merged_path)
+
+        report = build_empirical_validation_report(merged.get("captured", []), minimum_samples=100)
+        report["batch_count"] = merged.get("batch_count", 0)
+        report["duplicate_analysis_ids"] = merged.get("duplicate_analysis_ids", [])
+        report["collection_errors"] = merged.get("errors", [])
+        write_empirical_validation_report(report, report_path)
+        event.update({
+            "status": "completed",
+            "source_batch_count": len(source_paths),
+            "observation_count": len(merged.get("captured", [])),
+            "duplicate_analysis_id_count": len(merged.get("duplicate_analysis_ids", [])),
+            "labeled_count": report.get("collection", {}).get("labeled_observation_count", 0),
+            "calibration_status": report.get("calibration_status", "not_calibrated"),
+        })
+    except Exception as exc:
+        event.update({"status": "error", "error": f"{type(exc).__name__}: {exc}"})
+    return event
+
+
+def render_session_markdown(session: Dict[str, Any]) -> str:
+    status_labels = {
+        "completed": "完成", "partial_or_blocked": "部分完成或受阻",
+        "completed_with_evidence_block": "排名完成，但證據或帳戶風險受阻",
+        "completed_with_nonzero_exit": "排名完成，但返回碼有治理提示",
+        "embedded_with_risk_or_data_block": "已完成，但內部證據或風險受阻",
+        "embedded_status_unavailable": "內部狀態不可用",
+        "embedded_in_cross_ticker_ranking_single_client": "已包含於同一排名連線",
+        "planned_embedded_in_cross_ticker_ranking_single_client": "已規劃於同一排名連線執行",
+        "available": "資料可用", "error": "發生錯誤", "failed": "失敗",
+        "timeout": "逾時", "planned": "已規劃", "skipped_ranking_failed": "排名失敗，已略過",
+        "skipped_ranking_unavailable": "排名產物不可用，已略過",
+        "not_applicable": "不適用", "n/a": "不適用",
+        "embedded_in_ranking_single_client_session": "已由同一排名連線取得",
+    }
+    failure_labels = {
+        "embedded_evidence_or_account_risk_block": "內部證據或帳戶風險阻擋",
+        "ranking_lifecycle_warning": "排名完成但有非零返回碼",
+        "connection_or_data_governance_block": "連線或資料治理阻擋",
+        "ranking_program_failure": "排名程式失敗",
+        "ranking_artifact_unavailable": "排名產物不可讀",
+    }
+    event_labels = {
+        "cross_ticker_ranking": "跨標的期權排名",
+        "rth_option_quality": "正常交易時段（RTH）期權報價品質",
+        "account_margin_greeks_fx": "帳戶、保證金、希臘值與匯率資料",
+        "quote_replay_preview": "報價重播結果預覽",
+        "refresh_read_only_collection_rollups": "唯讀資料彙總更新",
+        "document_reconciliation": "本次工作階段文件對帳",
+    }
+    mode = "模擬帳戶" if session.get("mode") == "paper" else "真實帳戶"
+    lines = [
+        f"# 正常交易時段（RTH）期權驗收紀錄 {session.get('session_id')}", "",
+        f"- 狀態：{status_labels.get(session.get('status'), session.get('status'))}",
+        f"- 環境：{mode}",
+        f"- 股票代號：{', '.join(session.get('tickers') or [])}",
+        f"- 到期日：{', '.join(session.get('expirations') or []) or '依 30–90 日規則選取'}",
+        "- 唯讀：是", "- 下單提交：已停用", "- 下單前保證金試算：未執行",
+        "- 自動套用結果標籤：未執行", "", "## 執行階段", "",
+    ]
+    for event in session.get("events") or []:
+        label = event_labels.get(event.get("label"), event.get("label"))
+        status = status_labels.get(event.get("status"), event.get("status"))
+        returncode = event.get("returncode", "不適用")
+        returncode = status_labels.get(returncode, returncode)
+        details = []
+        if event.get("ranking_completed") is True:
+            details.append("排名產物已完成")
+        if event.get("embedded_status"):
+            details.append(
+                f"內部探測狀態={status_labels.get(event.get('embedded_status'), event.get('embedded_status'))}"
+            )
+        if event.get("failure_class"):
+            details.append(f"分類={failure_labels.get(event.get('failure_class'), event.get('failure_class'))}")
+        if event.get("risk_gate_status") == "blocked":
+            details.append("帳戶風險閘門=受阻")
+        if event.get("risk_breaches"):
+            breach_labels = {"concentration_limit": "持倉集中度超限"}
+            details.append("風險原因=" + ", ".join(
+                breach_labels.get(str(item), str(item)) for item in event["risk_breaches"]
+            ))
+        suffix = f"；{'；'.join(details)}" if details else ""
+        lines.append(f"- {label}：{status}；返回碼={returncode}{suffix}")
+    artifact_labels = {
+        "user_report": "使用者分析報告",
+        "ranking": "排名結果", "collection": "本次原始觀察資料",
+        "account": "帳戶資料", "quality": "報價品質資料",
+        "label_preview": "結果標籤預覽", "merged_collection": "合併觀察資料",
+        "empirical_report": "樣本統計報告", "reconciliation": "本次工作階段對帳結果",
+    }
+    lines.extend(["", "## 產物檔案", ""])
+    lines.extend(
+        f"- {artifact_labels.get(key, key)}：`{status_labels.get(value, value)}`"
+        for key, value in (session.get("artifacts") or {}).items()
+    )
+    return "\n".join(lines) + "\n"
+
+
+def run(args: argparse.Namespace) -> Dict[str, Any]:
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_dir = Path(args.output_dir)
+    ranking_dir = Path(args.ranking_output_dir)
+    collection_dir = Path(args.collection_output_dir)
+    for directory in (output_dir, ranking_dir, collection_dir):
+        directory.mkdir(parents=True, exist_ok=True)
+    ranking_path = ranking_dir / f"paper_{stamp}_rth_evidence.json"
+    collection_path = collection_dir / f"collection_{stamp}_rth_evidence.json"
+    preview_path = collection_dir / f"label_preview_{stamp}_rth_evidence.json"
+    date_stamp = datetime.now().strftime("%Y%m%d")
+    merged_path = collection_dir / f"collection_{date_stamp}_all_replay_merged.json"
+    empirical_path = collection_dir / f"empirical_{date_stamp}_all_replay.json"
+    reconciliation_path = collection_dir / f"reconciliation_{stamp}_rth_evidence.json"
+    python = sys.executable
+    ranking_command = [python, "scripts/run_cross_ticker_rank_scan.py", "--tickers", *args.tickers,
+                       "--limit", str(args.limit), "--output", str(ranking_path),
+                       "--collection-batch-output", str(collection_path),
+                       "--with-rth-quality", "--with-account-evidence"]
+    if getattr(args, "user_report_dir", None):
+        ranking_command.extend(["--user-report-dir", str(args.user_report_dir)])
+    if args.expiration:
+        ranking_command.extend(["--expiration", *args.expiration])
+    if args.live:
+        ranking_command.append("--live")
+    # The merged and empirical artifacts are an all-session replay archive.
+    # Let the reconciliation audit discover the same complete source inventory
+    # instead of passing only the newest batch.  Passing only ``collection_path``
+    # made the report claim a one-batch scope while its observation count came
+    # from every historical batch in ``*_all_replay_merged.json``.
+    audit_command = [python, "scripts/audit_option_decision_docs.py", "--output", str(reconciliation_path),
+                     "--canonical-merged", str(merged_path),
+                     "--empirical-report", str(empirical_path)]
+    session: Dict[str, Any] = {
+        "schema_version": "rth_option_evidence_session_v1",
+        "session_id": stamp, "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "mode": "live" if args.live else "paper", "tickers": [str(item).upper() for item in args.tickers],
+        "expirations": list(args.expiration or []), "dry_run": bool(args.dry_run), "read_only": True,
+        "order_submission": "disabled", "what_if_requested": False, "automatic_label_apply": False,
+        "artifacts": {"ranking": str(ranking_path), "collection": str(collection_path),
+                      "account": "embedded_in_ranking_single_client_session",
+                      "quality": "embedded_in_ranking_single_client_session",
+                      "label_preview": str(preview_path), "merged_collection": str(merged_path),
+                      "empirical_report": str(empirical_path),
+                      "reconciliation": str(reconciliation_path)},
+        "events": [],
+    }
+    session["events"].append(_run_child("cross_ticker_ranking", ranking_command, timeout=args.child_timeout, dry_run=args.dry_run))
+    ranking_event = session["events"][0]
+    ranking_payload = None
+    if not args.dry_run:
+        ranking_event = _classify_ranking_event(ranking_event, ranking_path)
+        session["events"][0] = ranking_event
+        ranking_payload = _load_json_object(ranking_path)
+        if ranking_payload and ranking_payload.get("user_report"):
+            session["artifacts"]["user_report"] = ranking_payload["user_report"]
+    ranking_completed = args.dry_run or ranking_event.get("ranking_completed") is True
+    if ranking_completed:
+        session["events"].append(_embedded_probe_event(
+            "rth_option_quality",
+            (ranking_payload or {}).get("rth_option_quality"),
+            dry_run=args.dry_run,
+        ))
+        session["events"].append(_embedded_probe_event(
+            "account_margin_greeks_fx",
+            (ranking_payload or {}).get("account_evidence"),
+            dry_run=args.dry_run,
+        ))
+        session["events"].append(_preview_labels(collection_path, preview_path, dry_run=args.dry_run))
+    else:
+        session["events"].append({"label": "rth_option_quality", "status": "skipped_ranking_unavailable", "read_only": True})
+        session["events"].append({"label": "account_margin_greeks_fx", "status": "skipped_ranking_unavailable", "read_only": True})
+        session["events"].append({"label": "quote_replay_preview", "status": "skipped_ranking_failed", "read_only": True,
+                                  "automatic_label_apply": False})
+    session["events"].append(_refresh_collection_rollups(
+        collection_dir, merged_path, empirical_path, dry_run=args.dry_run,
+    ))
+    session["events"].append(_run_child("document_reconciliation", audit_command, timeout=300, dry_run=args.dry_run))
+    failed = [event for event in session["events"] if event.get("status") in {"failed", "timeout", "error"}]
+    blocked = [event for event in session["events"] if event.get("status") in {
+        "blocked", "completed_with_evidence_block", "completed_with_nonzero_exit",
+        "embedded_with_risk_or_data_block", "embedded_status_unavailable",
+        "skipped_ranking_unavailable",
+    }]
+    session["status"] = "completed" if not failed and not blocked else "partial_or_blocked"
+    session["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return session
+
+
+def main() -> int:
+    args = parse_args()
+    session = run(args)
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    json_path = output_dir / f"rth_option_evidence_session_{session['session_id']}.json"
+    md_path = json_path.with_suffix(".md")
+    json_path.write_text(json.dumps(session, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    md_path.write_text(render_session_markdown(session), encoding="utf-8")
+    print(f"session_json={json_path}")
+    print(f"session_md={md_path}")
+    if session["artifacts"].get("user_report"):
+        print(f"user_report={session['artifacts']['user_report']}")
+    return 0 if session["status"] == "completed" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

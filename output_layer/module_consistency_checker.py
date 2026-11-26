@@ -103,6 +103,12 @@ class ModuleConsistencyChecker:
             ConsistencyResult: 一致性檢查結果
         """
         # 提取各模塊的方向性信號
+        # Report reconstruction and degraded-provider paths can omit the
+        # calculation mapping. Treat that as no directional evidence rather
+        # than letting a presentation-layer check fail with ``None.get``.
+        if not isinstance(calculation_results, dict):
+            calculation_results = {}
+
         module_signals = self._extract_module_signals(calculation_results)
         
         # 檢測矛盾
@@ -144,25 +150,36 @@ class ModuleConsistencyChecker:
         
         # Module 18: IV Rank 分析
         module18 = calculation_results.get('module18_historical_volatility', {})
-        if module18 and not module18.get('error'):
-            iv_recommendation = module18.get('iv_recommendation', {})
-            action = iv_recommendation.get('action', 'Neutral')
-            confidence = iv_recommendation.get('confidence', 'Medium')
-            reason = iv_recommendation.get('reason', 'N/A')
+        if isinstance(module18, dict) and module18 and not module18.get('error'):
+            # ``iv_recommendation`` is intentionally ``None`` when there is
+            # not enough observed IV history to calculate IV Rank/Percentile.
+            # That is a data-availability state, not a directional signal.
+            # Treat it as an empty recommendation so the consistency checker
+            # can continue with the momentum and technical-direction modules.
+            iv_recommendation = module18.get('iv_recommendation')
+            if not isinstance(iv_recommendation, dict) or not iv_recommendation:
+                iv_recommendation = None
+            if iv_recommendation:
+                action = iv_recommendation.get('action', 'Neutral')
+                confidence = iv_recommendation.get('confidence', 'Medium')
+                reason = iv_recommendation.get('reason', 'N/A')
             
-            direction = self.DIRECTION_MAPPING.get(action, 'Neutral')
+                direction = self.DIRECTION_MAPPING.get(action, 'Neutral')
             
-            signals['module18_historical_volatility'] = ModuleSignal(
-                module_name='IV Rank 分析',
-                direction=direction,
-                confidence=confidence,
-                reason=reason,
-                weight=self.DIRECTIONAL_MODULES['module18_historical_volatility']['weight']
-            )
+                signals['module18_historical_volatility'] = ModuleSignal(
+                    module_name='IV Rank 分析',
+                    direction=direction,
+                    confidence=confidence,
+                    reason=reason,
+                    weight=self.DIRECTIONAL_MODULES['module18_historical_volatility']['weight']
+                )
         
+            # A missing recommendation means the observed IV sample is not
+            # sufficient for an IV-rank signal; it must not become a
+            # synthetic directional vote.
         # Module 21: 動量過濾器
         module21 = calculation_results.get('module21_momentum_filter', {})
-        if module21 and module21.get('status') not in ['error', 'skipped']:
+        if isinstance(module21, dict) and module21 and module21.get('status') not in ['error', 'skipped']:
             momentum_score = module21.get('momentum_score', 0.5)
             recommendation = module21.get('recommendation', 'N/A')
             
@@ -187,7 +204,7 @@ class ModuleConsistencyChecker:
         
         # Module 24: 技術方向分析
         module24 = calculation_results.get('module24_technical_direction', {})
-        if module24 and module24.get('status') not in ['error', 'skipped']:
+        if isinstance(module24, dict) and module24 and module24.get('status') not in ['error', 'skipped']:
             combined_direction = module24.get('combined_direction', 'Neutral')
             confidence = module24.get('confidence', 'Medium')
             recommendation = module24.get('recommendation', 'N/A')

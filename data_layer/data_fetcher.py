@@ -6,17 +6,19 @@
 
 import copy
 import json
+import math
 import re
 from pathlib import Path
 import yfinance as yf
 import pandas as pd
 import numpy as np
 from calculation_layer.volatility_units import percent_vol
+from calculation_layer.intraday_session import EASTERN
 from fredapi import Fred
 import finnhub
 import time
 import traceback
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Any, List
 import logging
 import sys
@@ -28,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from config.settings import settings
 from config.api_config import api_config
+from data_layer.freshness import is_usable_realtime, stamp_payload
 
 # 尝试导入交易日计算器（可选）
 try:
@@ -114,7 +117,10 @@ logging.basicConfig(
     level=settings.LOG_LEVEL,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler(f"{settings.LOG_DIR}data_fetcher_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"),
+        logging.FileHandler(
+            f"{settings.LOG_DIR}data_fetcher_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log",
+            encoding='utf-8',
+        ),
         logging.StreamHandler()
     ]
 )
@@ -470,13 +476,21 @@ class IVNormalizer:
 class DataFetcher:
     """完整數據獲取類（支持多数据源降级）"""
 
-    def __init__(self, use_ibkr: bool = None, ibkr_client=None):
+    def __init__(
+        self,
+        use_ibkr: bool = None,
+        ibkr_client=None,
+        initialize_optional_clients: bool = True,
+    ):
         """
         初始化數據獲取器
 
         參數:
             use_ibkr: 是否使用 IBKR（None 時從 settings 讀取）
             ibkr_client: 現有的 IBKRClient 實例 (用於共享連接)
+            initialize_optional_clients: 是否初始化 Yahoo/Finnhub/FRED/Finviz
+                等備用或補充客戶端。IBKR 只讀驗收可設為 False，避免啟動
+                不會被使用的客戶端或在初始化時重複做 API 驗證請求。
         """
         self.yahoo_v2_client = None
         self.yfinance_client = None
@@ -526,6 +540,7 @@ class DataFetcher:
             use_ibkr = settings.IBKR_ENABLED
 
         self.use_ibkr = use_ibkr and IBKR_AVAILABLE
+        self.initialize_optional_clients = bool(initialize_optional_clients)
 
         # 初始化自主計算模塊（用於降級策略）
         try:
@@ -543,7 +558,10 @@ class DataFetcher:
             self.greeks_calculator = None
             self.iv_calculator = None
 
-        self.initialization_status = self._initialize_clients(ibkr_client)
+        self.initialization_status = self._initialize_clients(
+            ibkr_client,
+            initialize_optional_clients=self.initialize_optional_clients,
+        )
         logger.info("DataFetcher已初始化")
 
     def reset_runtime_caches(self) -> None:
@@ -551,6 +569,157 @@ class DataFetcher:
         self._runtime_stock_info_cache = {}
         self._runtime_finviz_fundamentals_cache = {}
         self._runtime_option_chain_cache = {}
+        self._runtime_historical_cache = {}
+        # Remember invalid/empty historical responses for this analysis run.
+        # Without a negative cache, a malformed provider payload is retried on
+        # every helper call even though the logical request key is identical.
+        self._runtime_historical_invalid_cache = set()
+        self._runtime_expiration_cache = {}
+        self._runtime_candles_cache = {}
+        self._runtime_earnings_calendar_cache = {}
+        self._runtime_risk_free_cache = {}
+        self._runtime_dividend_yield_cache = {}
+        self._runtime_discrete_dividends_cache = {}
+        self._runtime_discrete_dividend_sources = {}
+        self._runtime_option_curve_cache = {}
+        self._dividend_events_by_ticker = {}
+        self._runtime_historical_iv_cache = {}
+        self._runtime_fetch_ledger = {}
+        self._runtime_quote_source_observations = []
+
+    @staticmethod
+    def _provider_timestamp(value: Any) -> Optional[Any]:
+        """Return a provider timestamp candidate without using local time."""
+        if value in (None, ""):
+            return None
+        return value
+
+    def _stamp_market_payload(
+        self,
+        payload: Dict[str, Any],
+        *,
+        source_timestamp: Any = None,
+        observed_at: Any = None,
+        allow_observation_only: bool = False,
+    ) -> Dict[str, Any]:
+        return stamp_payload(
+            payload,
+            source_timestamp=source_timestamp,
+            observed_at=observed_at,
+            max_age_seconds=getattr(settings, 'MAX_REALTIME_AGE_SECONDS', 900),
+            allow_observation_only=allow_observation_only,
+        )
+
+    def _enforce_stock_quote_freshness(self, stock_info: Dict[str, Any]) -> Dict[str, Any]:
+        """Mark or remove an underlying price that cannot meet the 15m rule."""
+        payload = dict(stock_info or {})
+        source = str(
+            payload.get('current_price_source')
+            or payload.get('price_data_source')
+            or payload.get('data_source')
+            or ''
+        ).lower()
+        market_data_type = payload.get('market_data_type')
+        live_ibkr_observation = (
+            source.startswith('ibkr')
+            and market_data_type in (1, '1', 'Live', 'live')
+            and payload.get('price_is_previous_close') is not True
+        )
+        payload = self._stamp_market_payload(
+            payload,
+            source_timestamp=(
+                payload.get('source_timestamp')
+                or payload.get('quote_source_timestamp')
+                or payload.get('regularMarketTime')
+                or payload.get('regularMarketTimestamp')
+            ),
+            observed_at=payload.get('quote_observed_at') or payload.get('observed_at'),
+            allow_observation_only=live_ibkr_observation,
+        )
+        eligible = is_usable_realtime(payload, allow_observation_only=live_ibkr_observation)
+        payload['realtime_eligible'] = payload.get('freshness') == 'fresh'
+        payload['quote_usable_for_execution'] = eligible
+        if not eligible:
+            warning = {
+                'unknown': 'quote_timestamp_unknown',
+                'invalid': 'quote_timestamp_invalid',
+                'stale': 'quote_timestamp_outside_900_seconds',
+            }
+            payload['quote_freshness_warning'] = warning.get(
+                payload.get('freshness'), 'quote_timestamp_unverified'
+            )
+        return payload
+
+    @staticmethod
+    def _finviz_enabled() -> bool:
+        return bool(getattr(settings, 'ENABLE_FINVIZ', False))
+
+    def _record_runtime_fetch(self, key: str, *, event: str, source: str = None,
+                              refresh_reason: str = None) -> None:
+        """Record cache/provider activity for the current analysis run."""
+        ledger = getattr(self, '_runtime_fetch_ledger', None)
+        if ledger is None:
+            ledger = {}
+            self._runtime_fetch_ledger = ledger
+        entry = ledger.setdefault(
+            str(key), {'fetch_count': 0, 'cache_hit_count': 0, 'events': []}
+        )
+        if event == 'fetch':
+            entry['fetch_count'] += 1
+        elif event == 'cache_hit':
+            entry['cache_hit_count'] += 1
+        payload = {'event': event}
+        if source:
+            payload['source'] = str(source)
+        if refresh_reason:
+            payload['refresh_reason'] = str(refresh_reason)
+        entry['events'].append(payload)
+
+    def get_runtime_fetch_ledger(self) -> Dict[str, Any]:
+        """Return an isolated fetch ledger for reports and snapshots."""
+        return copy.deepcopy(getattr(self, '_runtime_fetch_ledger', {}))
+
+    def _record_quote_source_observation(
+        self,
+        ticker: str,
+        provider: str,
+        price: Any,
+        *,
+        source_timestamp: Any = None,
+        observed_at: Any = None,
+        freshness: str = None,
+        realtime_eligible: bool = None,
+        quote_usable_for_execution: bool = None,
+        market_data_type: Any = None,
+        rejection_reason: str = None,
+    ) -> Dict[str, Any]:
+        """Keep the actual provider quote and its freshness decision for audits."""
+        numeric_price = self._to_finite_number(price, default=None)
+        observation = {
+            'ticker': str(ticker or '').upper(),
+            'provider': str(provider or 'unknown'),
+            'price': numeric_price,
+            'source_timestamp': copy.deepcopy(source_timestamp),
+            'observed_at': copy.deepcopy(observed_at),
+            'source_timestamp_status': (
+                'available' if source_timestamp not in (None, '') else 'unavailable'
+            ),
+            'freshness': freshness or 'unknown',
+            'realtime_eligible': realtime_eligible,
+            'quote_usable_for_execution': quote_usable_for_execution,
+            'market_data_type': market_data_type,
+            'rejection_reason': rejection_reason,
+        }
+        ledger = getattr(self, '_runtime_quote_source_observations', None)
+        if ledger is None:
+            ledger = []
+            self._runtime_quote_source_observations = ledger
+        ledger.append(observation)
+        return copy.deepcopy(observation)
+
+    def get_runtime_quote_source_observations(self) -> list:
+        """Return provider quote observations without exposing mutable state."""
+        return copy.deepcopy(getattr(self, '_runtime_quote_source_observations', []))
 
     @staticmethod
     def _clone_runtime_payload(payload):
@@ -570,6 +739,12 @@ class DataFetcher:
         cache = getattr(self, cache_name, None) or {}
         if cache_key not in cache:
             return None
+        self._record_runtime_fetch(
+            f"{cache_name}:{cache_key}",
+            event='cache_hit',
+            source=(cache[cache_key].get('data_source')
+                    if isinstance(cache[cache_key], dict) else None),
+        )
         return self._clone_runtime_payload(cache[cache_key])
 
     def _set_runtime_cache_entry(self, cache_name: str, cache_key, payload) -> None:
@@ -591,15 +766,29 @@ class DataFetcher:
     ):
         if enabled and payload is not None:
             self._set_runtime_cache_entry(cache_name, cache_key, payload)
-            return self._get_runtime_cache_entry(cache_name, cache_key)
+            self._record_runtime_fetch(
+                f"{cache_name}:{cache_key}",
+                event='fetch',
+                source=(payload.get('data_source')
+                        if isinstance(payload, dict) else None),
+            )
+            # Returning through _get_runtime_cache_entry() used to log the
+            # just-fetched payload as a cache hit.  Return an isolated copy
+            # directly; cache_hit should count only a later caller reusing it.
+            return self._clone_runtime_payload(payload)
         return payload
 
     def _get_cached_finviz_fundamentals(self, ticker: str) -> Optional[Dict[str, Any]]:
         """Reuse Finviz fundamentals within the same analysis run."""
-        if not getattr(self, 'finviz_scraper', None):
+        if not self._finviz_enabled() or not getattr(self, 'finviz_scraper', None):
             return None
 
         ticker_key = str(ticker or '').upper()
+        runtime_cache = getattr(self, '_runtime_finviz_fundamentals_cache', {})
+        if not hasattr(self, '_runtime_finviz_fundamentals_cache'):
+            self._runtime_finviz_fundamentals_cache = runtime_cache
+        if ticker_key in runtime_cache:
+            return self._clone_runtime_payload(runtime_cache[ticker_key])
         cached = self._get_runtime_cache_entry(
             '_runtime_finviz_fundamentals_cache',
             ticker_key,
@@ -609,6 +798,10 @@ class DataFetcher:
             return cached
 
         fundamentals = self.finviz_scraper.get_stock_fundamentals(ticker)
+        # Memoize misses too, so one blocked/empty response cannot cause
+        # repeated Finviz requests during the same report.
+        if fundamentals is None:
+            self._runtime_finviz_fundamentals_cache[ticker_key] = None
         if fundamentals:
             self._set_runtime_cache_entry(
                 '_runtime_finviz_fundamentals_cache',
@@ -621,7 +814,12 @@ class DataFetcher:
             )
         return fundamentals
 
-    def _initialize_clients(self, shared_ibkr_client=None):
+    def _initialize_clients(
+        self,
+        shared_ibkr_client=None,
+        *,
+        initialize_optional_clients: bool = True,
+    ):
         """初始化各API客户端"""
         # Fix Bug 1.6: Initialize client_status dictionary to track initialization results
         self.client_status = {}
@@ -737,6 +935,34 @@ class DataFetcher:
                 logger.info("=" * 50)
                 self.client_status['ibkr'] = {'available': False, 'error': 'Not enabled'}
 
+            if not initialize_optional_clients:
+                # The IBKR-only ranking path still keeps the local yfinance
+                # module available as a last-resort reader for historical
+                # candles, but does not construct optional API clients or
+                # validate their credentials during startup.
+                self.yahoo_v2_client = None
+                self.yfinance_client = yf
+                self.fred_client = None
+                self.finnhub_client = None
+                self.finviz_scraper = None
+                self.rapidapi_client = None
+                self.alpha_vantage_client = None
+                self.massive_api_client = None
+                for client_name in (
+                    "yahoo", "fred", "finnhub", "finviz", "rapidapi",
+                    "alpha_vantage", "massive_api",
+                ):
+                    self.client_status[client_name] = {
+                        "available": False,
+                        "error": "disabled_for_ibkr_read_only_scan",
+                    }
+                logger.info(
+                    "i Optional data clients disabled for IBKR read-only scan; "
+                    "no fallback credential validation requests will be made"
+                )
+                self._print_initialization_summary()
+                return True
+
             # Yahoo Finance 客户端（優化版，支持 UA 輪換和智能重試）
             # Yahoo Finance 客户端（優化版，支持 UA 輪換和智能重試）
             if YAHOO_V2_AVAILABLE:
@@ -793,14 +1019,19 @@ class DataFetcher:
                 logger.warning("! FINNHUB_API_KEY未設置，Finnhub功能將不可用")
                 self.client_status['finnhub'] = {'available': False, 'error': 'API key not configured'}
 
-            # Finviz 抓取器（無需 API Key，免費使用）
-            try:
-                from data_layer.finviz_scraper import FinvizScraper
-                self.finviz_scraper = FinvizScraper(request_delay=self.request_delay)
-                logger.info("* Finviz 抓取器已初始化")
-            except Exception as e:
-                logger.warning(f"! Finviz 初始化失敗: {e}")
-                self._record_api_failure('Finviz', str(e))
+            # Finviz is fundamentals/screening enrichment. It is enabled by
+            # default and never participates in quote or option fallback.
+            if self._finviz_enabled():
+                try:
+                    from data_layer.finviz_scraper import FinvizScraper
+                    self.finviz_scraper = FinvizScraper(request_delay=self.request_delay)
+                    logger.info("* Finviz enrichment scraper enabled")
+                except Exception as e:
+                    logger.warning(f"! Finviz initialization failed: {e}")
+                    self._record_api_failure('Finviz', str(e))
+                    self.finviz_scraper = None
+            else:
+                logger.info("i Finviz enrichment disabled by configuration")
                 self.finviz_scraper = None
 
             # RapidAPI 客戶端（備用數據源）
@@ -2043,7 +2274,8 @@ class DataFetcher:
                 strike_price=float(strike_price),
                 risk_free_rate=float(risk_free_rate),
                 time_to_expiration=float(time_to_expiration),
-                option_type=option_type
+                option_type=option_type,
+                option_style='american',
             )
         except Exception as exc:
             logger.warning(f"  ! IV inversion failed for {option_type} {strike_price}: {exc}")
@@ -2162,6 +2394,381 @@ class DataFetcher:
 
         inversion_candidates.sort(key=lambda candidate: (candidate['distance'], 0 if candidate['option_type'] == 'call' else 1))
         return inversion_candidates[0]
+
+    @staticmethod
+    def _get_option_expiration_context(expiration, *, now=None, market_calendar=None):
+        """Return calendar DTE and the ACT/365 horizon to the option session close."""
+        from utils.options_calendar import time_to_option_expiration_years
+
+        expiration_text = str(expiration or '').strip()
+        if len(expiration_text) >= 8 and expiration_text[:8].isdigit() and (
+            len(expiration_text) == 8 or expiration_text[8] != '-'
+        ):
+            expiration_text = f'{expiration_text[:4]}-{expiration_text[4:6]}-{expiration_text[6:8]}'
+        else:
+            expiration_text = expiration_text[:10]
+        expiration_date = datetime.strptime(expiration_text, '%Y-%m-%d').date()
+
+        valuation_time = now or datetime.now(EASTERN)
+        if valuation_time.tzinfo is None:
+            valuation_time = valuation_time.replace(tzinfo=EASTERN)
+        else:
+            valuation_time = valuation_time.astimezone(EASTERN)
+
+        time_to_expiration = time_to_option_expiration_years(
+            expiration_date,
+            now=valuation_time,
+            market_calendar=market_calendar,
+        )
+        return {
+            'expiration_date': expiration_date,
+            'valuation_time': valuation_time,
+            'calendar_days_to_expiration': int((expiration_date - valuation_time.date()).days),
+            'time_to_expiration_years': float(time_to_expiration),
+        }
+
+    def _enrich_ibkr_snapshot_calculations(
+        self,
+        chain_data: Dict[str, Any],
+        *,
+        ticker: str,
+        expiration: str,
+        current_price: float,
+    ) -> Dict[str, int]:
+        """Fill missing option IV/Greeks from executable IBKR quotes.
+
+        IBKR model Greeks are authoritative when present.  For a contract with
+        a valid two-sided quote but missing model fields, invert the midpoint
+        with the American CRR model and calculate only the missing fields.  A
+        failed or non-converged inversion is left unavailable; no default
+        volatility or placeholder Greek is introduced.
+        """
+        counts = {
+            'local_iv_fallback_count': 0,
+            'local_greeks_fallback_count': 0,
+            'local_calculation_failed_count': 0,
+        }
+        if not isinstance(chain_data, dict) or current_price is None or float(current_price or 0) <= 0:
+            return counts
+        if not self.iv_calculator or not self.greeks_calculator:
+            return counts
+
+        try:
+            expiration_context = self._get_option_expiration_context(expiration)
+            calendar_days = expiration_context['calendar_days_to_expiration']
+            time_to_expiration = expiration_context['time_to_expiration_years']
+            valuation_time = expiration_context['valuation_time']
+        except (TypeError, ValueError):
+            return counts
+        if not np.isfinite(time_to_expiration) or time_to_expiration <= 0:
+            return counts
+
+        required_greeks = ('delta', 'gamma', 'theta', 'vega')
+
+        def _existing_iv_decimal(contract: Dict[str, Any]) -> Optional[float]:
+            direct_decimal = self._safe_option_float(contract, 'implied_volatility_decimal')
+            if direct_decimal is not None and 0.001 <= direct_decimal <= 5.0:
+                return direct_decimal
+            direct_percent = self._get_option_implied_volatility(contract)
+            if direct_percent is not None:
+                decimal = direct_percent / 100.0
+                if 0.001 <= decimal <= 5.0:
+                    return decimal
+            return None
+
+        # Avoid fetching shared model inputs when every contract is already
+        # complete or has no executable two-sided quote.
+        needs_calculation = False
+        for side_name in ('calls', 'puts'):
+            for contract in chain_data.get(side_name, []) or []:
+                if not isinstance(contract, dict):
+                    continue
+                bid = self._safe_option_float(contract, 'bid')
+                ask = self._safe_option_float(contract, 'ask')
+                if bid is None or ask is None or bid <= 0 or ask <= 0 or ask < bid:
+                    continue
+                if _existing_iv_decimal(contract) is None or any(
+                    self._safe_option_float(contract, field) is None
+                    for field in required_greeks
+                ):
+                    needs_calculation = True
+                    break
+            if needs_calculation:
+                break
+        if not needs_calculation:
+            return counts
+
+        rate_context = self.get_option_pricing_rate(expiration, now=valuation_time)
+        risk_free_rate = rate_context.get('rate_decimal')
+        if risk_free_rate is None or not rate_context.get('pricing_eligible'):
+            for side_name in ('calls', 'puts'):
+                for contract in chain_data.get(side_name, []) or []:
+                    if isinstance(contract, dict) and (
+                        _existing_iv_decimal(contract) is None or any(
+                            self._safe_option_float(contract, field) is None for field in required_greeks
+                        )
+                    ):
+                        contract['local_calculation_input_status'] = 'rate_unavailable'
+                        contract['option_pricing_rate'] = copy.deepcopy(rate_context)
+                        counts['local_calculation_failed_count'] += 1
+            return counts
+
+        try:
+            discrete_dividends = self.get_discrete_dividends(ticker)
+        except Exception:
+            discrete_dividends = []
+        if not isinstance(discrete_dividends, list):
+            discrete_dividends = []
+        from data_layer.option_pricing_inputs import select_dividend_inputs
+        dividend_context = select_dividend_inputs(
+            getattr(self, '_dividend_events_by_ticker', {}).get(str(ticker).upper(), []),
+            valuation_time=valuation_time, horizon_years=time_to_expiration,
+        )
+        discrete_dividends = dividend_context['schedule']
+
+        for side_name, option_type in (('calls', 'call'), ('puts', 'put')):
+            contracts = chain_data.get(side_name)
+            if not isinstance(contracts, list):
+                continue
+            for contract in contracts:
+                if not isinstance(contract, dict):
+                    continue
+                try:
+                    strike = float(contract.get('strike'))
+                    bid = float(contract.get('bid'))
+                    ask = float(contract.get('ask'))
+                except (TypeError, ValueError):
+                    continue
+                if not all(np.isfinite(value) for value in (strike, bid, ask)):
+                    continue
+                if strike <= 0 or bid <= 0 or ask <= 0 or ask < bid:
+                    continue
+
+                # Preserve the provider values before any local calculation
+                # fills missing IV or Greeks. The post-calculation fields are
+                # useful to the ranker, while these fields explain what IBKR
+                # actually supplied for this contract.
+                if 'iv_source_raw' not in contract:
+                    contract['iv_source_raw'] = contract.get('iv_source')
+                if 'iv_source_raw_status' not in contract:
+                    contract['iv_source_raw_status'] = (
+                        'provider_value_available'
+                        if contract.get('iv_source_raw') else 'unavailable_from_provider'
+                    )
+                raw_greeks_source = contract.get('greeks_source_raw')
+                chain_source_value = chain_data.get('data_source') or chain_data.get('option_chain_source')
+                chain_source = str(chain_source_value or '').lower()
+                if not raw_greeks_source:
+                    raw_greeks_source = contract.get('greeks_source')
+                if not raw_greeks_source and chain_source.startswith('ibkr'):
+                    # The chain proves which provider snapshot supplied the row,
+                    # even when that snapshot returned no complete model Greeks.
+                    raw_greeks_source = chain_source_value or 'ibkr_snapshot'
+                if 'greeks_source_raw' not in contract or not contract.get('greeks_source_raw'):
+                    contract['greeks_source_raw'] = raw_greeks_source
+                raw_missing = contract.get('raw_greeks_missing_fields')
+                raw_missing = list(raw_missing) if isinstance(raw_missing, (list, tuple, set)) else []
+                for field in required_greeks:
+                    if self._safe_option_float(contract, field) is None and field not in raw_missing:
+                        raw_missing.append(field)
+                contract['raw_greeks_missing_fields'] = raw_missing
+                if 'greeks_source_raw_status' not in contract or not contract.get('greeks_source_raw_status'):
+                    contract['greeks_source_raw_status'] = (
+                        'provider_fields_missing' if raw_missing
+                        else 'provider_values_available' if contract.get('greeks_source_raw')
+                        else 'unavailable_from_provider'
+                    )
+
+                existing_volatility = _existing_iv_decimal(contract)
+                missing_iv = existing_volatility is None
+                missing_greeks = any(
+                    self._safe_option_float(contract, field) is None
+                    for field in required_greeks
+                )
+                if not missing_iv and not missing_greeks:
+                    continue
+
+                # Prefer the stock observation captured with this option row.
+                # An explicitly unusable monitor value must not silently use
+                # the price from the beginning of a potentially long scan.
+                stock_context = contract.get('stock_quote_context')
+                if isinstance(stock_context, dict):
+                    model_stock_price = self._safe_option_float(stock_context, 'price')
+                    if (model_stock_price is None or model_stock_price <= 0
+                            or stock_context.get('quote_usable_for_execution') is not True):
+                        counts['local_calculation_failed_count'] += 1
+                        existing_warnings = contract.get('warnings')
+                        if not isinstance(existing_warnings, list):
+                            existing_warnings = contract['warnings'] = []
+                        existing_warnings.append('local_calculation_underlying_observation_unusable')
+                        continue
+                    model_stock_source = stock_context.get('source')
+                    model_stock_observed_at = stock_context.get('quote_observed_at')
+                    model_stock_basis = 'per_contract_stock_monitor_observation'
+                else:
+                    model_stock_price = float(current_price)
+                    model_stock_source = 'caller_supplied_current_price'
+                    model_stock_observed_at = None
+                    model_stock_basis = 'caller_supplied_without_contract_monitor'
+
+                midpoint = (bid + ask) / 2.0
+                warnings = contract.get('warnings')
+                if not isinstance(warnings, list):
+                    warnings = []
+                    contract['warnings'] = warnings
+                volatility = existing_volatility
+                iv_result = None
+                if missing_iv:
+                    try:
+                        iv_result = self.iv_calculator.calculate_implied_volatility(
+                            market_price=midpoint,
+                            stock_price=model_stock_price,
+                            strike_price=strike,
+                            risk_free_rate=risk_free_rate,
+                            time_to_expiration=time_to_expiration,
+                            option_type=option_type,
+                            dividend_yield=0.0,
+                            discrete_dividends=discrete_dividends,
+                            option_style='american',
+                            american_steps=150,
+                        )
+                    except Exception:
+                        iv_result = None
+                    if iv_result is not None and bool(getattr(iv_result, 'converged', False)):
+                        candidate_volatility = self._safe_option_float(
+                            iv_result, 'implied_volatility'
+                        )
+                        if candidate_volatility is not None and 0.001 <= candidate_volatility <= 5.0:
+                            volatility = candidate_volatility
+                            contract['impliedVolatility'] = candidate_volatility * 100.0
+                            contract['implied_volatility'] = candidate_volatility * 100.0
+                            contract['implied_volatility_percent'] = candidate_volatility * 100.0
+                            contract['implied_volatility_decimal'] = candidate_volatility
+                            contract['iv_source'] = 'local_calculator_fallback'
+                            contract['iv_source_effective'] = 'local_calculator_fallback'
+                            contract['iv_source_raw'] = contract.get('iv_source_raw') or None
+                            contract['iv_source_raw_status'] = (
+                                'provider_value_available' if contract['iv_source_raw']
+                                else 'unavailable_from_provider'
+                            )
+                            counts['local_iv_fallback_count'] += 1
+                            warnings.append('self_calculated_iv_fallback')
+                        else:
+                            volatility = None
+                            counts['local_calculation_failed_count'] += 1
+                    else:
+                        volatility = None
+                        counts['local_calculation_failed_count'] += 1
+
+                if missing_greeks and volatility is not None:
+                    try:
+                        local_greeks = self.greeks_calculator.calculate_all_greeks(
+                            stock_price=model_stock_price,
+                            strike_price=strike,
+                            risk_free_rate=risk_free_rate,
+                            time_to_expiration=time_to_expiration,
+                            volatility=float(volatility),
+                            option_type=option_type,
+                            dividend_yield=0.0,
+                            discrete_dividends=discrete_dividends,
+                            is_american=True,
+                        )
+                        local_values = local_greeks.to_dict() if hasattr(local_greeks, 'to_dict') else vars(local_greeks)
+                        filled = False
+                        filled_fields = []
+                        for field in required_greeks:
+                            if self._safe_option_float(contract, field) is None:
+                                value = self._safe_option_float(local_values, field)
+                                if value is not None:
+                                    contract[field] = value
+                                    filled = True
+                                    filled_fields.append(field)
+                        if filled:
+                            field_sources = {
+                                field: ('local_calculator_fallback' if field in filled_fields
+                                        else contract.get('greeks_source_effective') or contract.get('greeks_source'))
+                                for field in required_greeks
+                            }
+                            contract['greeks_field_sources'] = field_sources
+                            contract['greeks_source_mixed'] = len(filled_fields) < len(required_greeks)
+                            if 'theta' in filled_fields:
+                                contract['theta_source'] = 'local_calculator_fallback'
+                                contract['theta_unit'] = 'USD per trading day'
+                                contract['theta_day_count_basis'] = '252 trading days'
+                                contract['theta_day_count_basis_verified'] = True
+                            if 'vega' in filled_fields:
+                                contract['vega_unit'] = 'USD per volatility point'
+                            contract['greeks_source'] = 'local_calculator_fallback'
+                            contract['greeks_source_effective'] = 'local_calculator_fallback'
+                            contract['greeks_were_calculated'] = True
+                            contract['greeks_source_raw_status'] = (
+                                'provider_fields_missing' if contract.get('raw_greeks_missing_fields')
+                                else 'provider_values_available'
+                            )
+                            counts['local_greeks_fallback_count'] += 1
+                            warnings.append('self_calculated_greeks_fallback')
+                        remaining_greeks = [
+                            field for field in required_greeks
+                            if self._safe_option_float(contract, field) is None
+                        ]
+                        # Keep raw provider omissions separate from fields that
+                        # remain unavailable after the local fallback.
+                        contract['greeks_missing_fields'] = remaining_greeks
+                    except Exception:
+                        counts['local_calculation_failed_count'] += 1
+                elif missing_greeks:
+                    counts['local_calculation_failed_count'] += 1
+
+                if contract.get('iv_source') == 'local_calculator_fallback' or contract.get('greeks_source') == 'local_calculator_fallback':
+                    contract['calculation_metadata'] = {
+                        'model': 'american_crr',
+                        'option_style': 'american',
+                        'price_basis': 'two_sided_midpoint',
+                        'midpoint_price': midpoint,
+                        'stock_price': model_stock_price,
+                        'stock_price_source': model_stock_source,
+                        'stock_price_observed_at': model_stock_observed_at,
+                        'stock_price_input_basis': model_stock_basis,
+                        'time_to_expiration_years': time_to_expiration,
+                        'calendar_days_to_expiration': calendar_days,
+                        'day_count_basis': 'ACT/365 to option expiration session close',
+                        'risk_free_rate': risk_free_rate,
+                        'risk_free_rate_source': rate_context.get('source'),
+                        'risk_free_rate_as_of': rate_context.get('as_of'),
+                        'risk_free_rate_term': rate_context.get('status'),
+                        'option_pricing_rate': copy.deepcopy(rate_context),
+                        'discrete_dividend_count': len(discrete_dividends),
+                        'discrete_dividend_schedule': [list(item) for item in discrete_dividends],
+                        'discrete_dividend_source': getattr(self, '_last_discrete_dividends_source', 'provider_or_unavailable'),
+                        'discrete_dividend_schedule_status': dividend_context['schedule_status'],
+                        'discrete_dividend_projection_assumption': 'none_provider_events_only',
+                        'dividend_input_context': copy.deepcopy(dividend_context),
+                        'greeks_unit': {
+                            'theta': contract.get('theta_unit', 'unverified'),
+                            'theta_day_count_basis': contract.get('theta_day_count_basis', 'unverified'),
+                            'theta_day_count_basis_verified': contract.get('theta_day_count_basis_verified', False),
+                            'vega': 'USD per volatility point',
+                            'vega_basis': '1 volatility point',
+                        },
+                        'input_provenance': {
+                            'price_basis': 'IBKR bid/ask midpoint',
+                            'stock_price': model_stock_price,
+                            'stock_price_input_basis': model_stock_basis,
+                            'stock_price_observed_at': model_stock_observed_at,
+                            'iv_source_raw': contract.get('iv_source_raw'),
+                            'iv_source_raw_status': contract.get('iv_source_raw_status'),
+                            'greeks_source_raw': contract.get('greeks_source_raw'),
+                            'greeks_source_raw_status': contract.get('greeks_source_raw_status'),
+                            'raw_greeks_missing_fields': list(
+                                contract.get('raw_greeks_missing_fields') or []
+                            ),
+                            'quote_observed_at': contract.get('quote_observed_at'),
+                            'source_timestamp': contract.get('source_timestamp'),
+                        },
+                        'calculated_at': valuation_time.isoformat(timespec='seconds'),
+                    }
+
+        return counts
 
     def _add_option_column_aliases(self, option_df: pd.DataFrame) -> pd.DataFrame:
         """Mirror IBKR snake_case and yfinance camelCase columns without overwriting valid data."""
@@ -2335,80 +2942,14 @@ class DataFetcher:
                         result_df.at[idx, 'bid'] = estimated['bid']
                         result_df.at[idx, 'ask'] = estimated['ask']
                         result_df.at[idx, 'bid_ask_estimated'] = True
+                        result_df.at[idx, 'bid_ask_source'] = 'estimated_from_last'
+                        result_df.at[idx, 'quote_execution_status'] = 'non_executable'
                         filled_count += 1
 
         if filled_count > 0:
             logger.info(f"  填補了 {filled_count} 個 {option_type} 期權的 bid/ask 數據")
 
         return result_df
-
-    def _record_fallback(
-        self,
-        data_type: str,
-        source_used: str,
-        success: bool = True,
-        error_reason: str = None
-    ):
-        """
-        記錄使用的降級數據源（增強版）
-
-        記錄完整的嘗試路徑，包括成功和失敗的數據源，以及失敗原因。
-        這使得可以追蹤每次數據獲取操作的完整降級路徑。
-
-        參數:
-            data_type: 數據類型 ('stock_info', 'option_chain', etc.)
-            source_used: 使用的數據源名稱
-            success: 是否成功獲取數據
-            error_reason: 失敗原因（僅當 success=False 時使用）
-
-        Requirements: 5.2, 5.5
-        """
-        source_used = self._normalize_provider_label(source_used)
-
-        # 初始化 fallback_used 結構
-        if data_type not in self.fallback_used:
-            self.fallback_used[data_type] = []
-
-        # 初始化嘗試路徑追蹤結構
-        if not hasattr(self, '_attempt_paths'):
-            self._attempt_paths = {}
-
-        if data_type not in self._attempt_paths:
-            self._attempt_paths[data_type] = {
-                'current_attempt': [],
-                'history': []
-            }
-
-        # 記錄當前嘗試
-        attempt_record = {
-            'source': source_used,
-            'success': success,
-            'timestamp': datetime.now().isoformat()
-        }
-
-        if not success and error_reason:
-            attempt_record['error_reason'] = error_reason
-
-        self._attempt_paths[data_type]['current_attempt'].append(attempt_record)
-
-        # 如果成功，記錄到 fallback_used 並完成當前嘗試路徑
-        if success:
-            if source_used not in self.fallback_used[data_type]:
-                self.fallback_used[data_type].append(source_used)
-
-            # 輸出完整的嘗試路徑日誌
-            self._log_attempt_path(data_type)
-
-            # 保存到歷史記錄並重置當前嘗試
-            self._attempt_paths[data_type]['history'].append(
-                self._attempt_paths[data_type]['current_attempt'].copy()
-            )
-            self._attempt_paths[data_type]['current_attempt'] = []
-
-            # 限制歷史記錄數量（最多保留 50 條）
-            if len(self._attempt_paths[data_type]['history']) > 50:
-                self._attempt_paths[data_type]['history'] = \
-                    self._attempt_paths[data_type]['history'][-50:]
 
     def _log_attempt_path(self, data_type: str):
         """
@@ -2454,21 +2995,6 @@ class DataFetcher:
             logger.info(f"  嘗試統計: {total_attempts} 次嘗試, {failed_attempts} 次失敗")
         else:
             logger.debug(f"  數據源路徑 [{data_type}]: {path_str}")
-
-    def _record_fallback_failure(self, data_type: str, source: str, error_reason: str):
-        """
-        記錄降級嘗試失敗
-
-        當某個數據源嘗試失敗時調用此方法，記錄失敗信息到嘗試路徑中。
-
-        參數:
-            data_type: 數據類型
-            source: 失敗的數據源名稱
-            error_reason: 失敗原因
-
-        Requirements: 5.2, 5.5
-        """
-        self._record_fallback(data_type, source, success=False, error_reason=error_reason)
 
     def get_attempt_path_summary(self, data_type: str = None) -> Dict[str, Any]:
         """
@@ -2700,125 +3226,6 @@ class DataFetcher:
         # Should not reach here
         raise Exception(f"MaxRetriesExceeded: Failed after {max_retries} attempts")
 
-    def _validate_and_supplement_finviz_data(
-        self,
-        finviz_data: Dict,
-        ticker: str
-    ) -> Optional[Dict]:
-        """
-        驗證 Finviz 數據並補充缺失的關鍵字段
-
-        當 Finviz 返回部分數據時，此方法會：
-        1. 記錄哪些字段可用、哪些字段缺失
-        2. 對於關鍵字段（price, eps_ttm, pe）缺失時，嘗試從 yfinance 補充
-        3. 對於非關鍵字段缺失，使用 None 值並繼續處理
-        4. 評估數據質量（complete/partial/minimal）
-
-        參數:
-            finviz_data: 從 Finviz 獲取的原始數據
-            ticker: 股票代碼
-
-        返回:
-            dict: 增強後的數據，包含以下額外字段：
-                - 'missing_fields': 缺失的字段列表
-                - 'supplemented_fields': 從 yfinance 補充的字段列表
-                - 'data_quality': 'complete' | 'partial' | 'minimal'
-                - 'data_source': 數據來源標記
-            如果關鍵字段無法補充，返回 None
-
-        Requirements: 4.1, 4.2, 4.3, 4.4, 4.5
-        """
-        # 定義所有預期的 Finviz 字段
-        EXPECTED_FINVIZ_FIELDS = [
-            'price', 'eps_ttm', 'pe', 'forward_pe', 'peg', 'market_cap',
-            'volume', 'dividend_yield', 'beta', 'atr', 'rsi', 'company_name',
-            'sector', 'industry', 'target_price', 'profit_margin',
-            'operating_margin', 'roe', 'roa', 'debt_eq', 'insider_own',
-            'inst_own', 'short_float', 'avg_volume', 'eps_next_y'
-        ]
-
-        # 定義關鍵字段（必須有值才能繼續）
-        CRITICAL_FIELDS = ['price', 'eps_ttm', 'pe']
-
-        # 初始化結果
-        result = finviz_data.copy()
-        result['missing_fields'] = []
-        result['supplemented_fields'] = []
-        result['data_source'] = 'Finviz'
-
-        # 記錄缺失的字段
-        for field in EXPECTED_FINVIZ_FIELDS:
-            if field not in result or result.get(field) is None:
-                result['missing_fields'].append(field)
-
-        # 記錄字段可用性日誌
-        available_count = len(EXPECTED_FINVIZ_FIELDS) - len(result['missing_fields'])
-        logger.info(f"  Finviz 字段可用性: {available_count}/{len(EXPECTED_FINVIZ_FIELDS)}")
-
-        if result['missing_fields']:
-            logger.debug(f"  缺失字段: {', '.join(result['missing_fields'])}")
-
-        # 檢查關鍵字段是否缺失
-        missing_critical = [f for f in CRITICAL_FIELDS if f in result['missing_fields']]
-
-        if missing_critical:
-            logger.warning(f"  ! Finviz 缺失關鍵字段: {', '.join(missing_critical)}")
-
-            # 嘗試從 yfinance 補充關鍵字段
-            try:
-                logger.info(f"  嘗試從 yfinance 補充關鍵字段...")
-                yf_ticker = yf.Ticker(ticker)
-                yf_info = yf_ticker.info
-
-                # 映射 yfinance 字段到 Finviz 字段
-                yf_field_mapping = {
-                    'price': 'currentPrice',
-                    'eps_ttm': 'trailingEps',
-                    'pe': 'trailingPE'
-                }
-
-                supplemented = []
-                for finviz_field in missing_critical:
-                    yf_field = yf_field_mapping.get(finviz_field)
-                    if yf_field and yf_info.get(yf_field) is not None:
-                        result[finviz_field] = yf_info[yf_field]
-                        supplemented.append(finviz_field)
-                        logger.info(f"    * 補充 {finviz_field}: {result[finviz_field]}")
-
-                if supplemented:
-                    result['supplemented_fields'] = supplemented
-                    result['data_source'] = 'Finviz+yfinance'
-                    # 從 missing_fields 中移除已補充的字段
-                    result['missing_fields'] = [f for f in result['missing_fields'] if f not in supplemented]
-                    logger.info(f"  * 成功從 yfinance 補充 {len(supplemented)} 個關鍵字段")
-
-                # 再次檢查是否還有關鍵字段缺失
-                still_missing_critical = [f for f in CRITICAL_FIELDS if result.get(f) is None]
-                if still_missing_critical:
-                    logger.error(f"  x 無法補充關鍵字段: {', '.join(still_missing_critical)}")
-                    self._record_api_failure('Finviz', f"Missing critical fields: {still_missing_critical}")
-                    return None
-
-            except Exception as e:
-                logger.error(f"  x yfinance 補充失敗: {e}")
-                self._record_api_failure('yfinance', f"supplement_finviz: {e}")
-                return None
-
-        # 計算數據質量
-        total_fields = len(EXPECTED_FINVIZ_FIELDS)
-        available_fields = total_fields - len(result['missing_fields'])
-        quality_ratio = available_fields / total_fields
-
-        if quality_ratio >= 0.9:
-            result['data_quality'] = 'complete'
-        elif quality_ratio >= 0.6:
-            result['data_quality'] = 'partial'
-        else:
-            result['data_quality'] = 'minimal'
-
-        logger.info(f"  數據質量: {result['data_quality']} ({available_fields}/{total_fields} 字段, {quality_ratio*100:.1f}%)")
-
-        return result
     def _merge_with_priority(self, target: Dict, source: Dict) -> Dict:
         """
         Merge two dictionaries with field-level priority preservation.
@@ -3181,38 +3588,6 @@ class DataFetcher:
             time.sleep(sleep_time)
 
         self.last_request_time = time.time()
-    def _merge_with_priority(self, target: Dict, source: Dict) -> Dict:
-        """
-        Merge two dictionaries with field-level priority preservation.
-
-        Only copies fields from source to target when the target field is None or missing.
-        This ensures that high-priority data sources are not overwritten by lower-priority sources.
-
-        Args:
-            target: Target dictionary (higher priority data)
-            source: Source dictionary (lower priority data)
-
-        Returns:
-            dict: Merged dictionary with priority preserved
-
-        Requirements: 1.1, 2.1, 3.1
-        """
-        if not target:
-            return source.copy() if source else {}
-
-        if not source:
-            return target.copy()
-
-        result = target.copy()
-
-        for key, value in source.items():
-            # Only copy from source if target doesn't have this field or it's None
-            if key not in result or result[key] is None:
-                result[key] = value
-
-        return result
-
-
     # ==================== 股票基本數據 ====================
 
     # ========================================================================
@@ -3239,7 +3614,57 @@ class DataFetcher:
 
         logger.info(f"獲取 {ticker} 實時報價（Quote Primary）...")
 
-        # 方案1: Finnhub（最高優先級）
+        # Prefer the configured IBKR feed for the underlying quote.  A live
+        # snapshot has a local observation time; delayed/frozen market-data
+        # type remains explicit for downstream execution gates.
+        if self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected():
+            try:
+                logger.info("  使用 IBKR Tick...")
+                ibkr_data = self.ibkr_client.get_stock_full_data(ticker)
+                current_price = self._first_positive_number(
+                    ibkr_data.get('price') if ibkr_data else None,
+                    ibkr_data.get('mark_price') if ibkr_data else None,
+                    ibkr_data.get('last_price') if ibkr_data else None,
+                    default=0.0,
+                )
+                if current_price > 0:
+                    market_data_type = ibkr_data.get('market_data_type')
+                    live_ibkr_observation = (
+                        market_data_type in (1, '1', 'Live', 'live')
+                        and ibkr_data.get('price_is_previous_close') is not True
+                    )
+                    quote_data = self._stamp_market_payload({
+                        'ticker': ticker,
+                        'current_price': current_price,
+                        'open': self._to_finite_number(ibkr_data.get('open'), default=current_price),
+                        'intraday_high': self._to_finite_number(ibkr_data.get('high'), default=current_price),
+                        'intraday_low': self._to_finite_number(ibkr_data.get('low'), default=current_price),
+                        'previous_close': self._to_finite_number(ibkr_data.get('previous_close'), default=0.0),
+                        'volume': self._to_finite_number(ibkr_data.get('volume'), default=0, cast=int),
+                        'data_source': 'ibkr_tick',
+                        'data_timestamp': _dt.now().isoformat(),
+                        'market_data_type': ibkr_data.get('market_data_type'),
+                        'observed_at': ibkr_data.get('observed_at') or ibkr_data.get('quote_observed_at'),
+                        'price_is_previous_close': ibkr_data.get('price_is_previous_close'),
+                        'outside_rth': ibkr_data.get('outside_rth'),
+                    }, source_timestamp=ibkr_data.get('source_timestamp'),
+                       observed_at=ibkr_data.get('observed_at') or ibkr_data.get('quote_observed_at'),
+                       allow_observation_only=live_ibkr_observation)
+                    if market_data_type in (2, 3, 4, '2', '3', '4', 'Delayed', 'Frozen', 'Delayed Frozen'):
+                        self._record_fallback_failure('stock_quote', 'ibkr_tick', 'delayed_or_frozen_market_data')
+                    elif is_usable_realtime(quote_data, allow_observation_only=live_ibkr_observation):
+                        quote_data['realtime_eligible'] = quote_data.get('freshness') == 'fresh'
+                        quote_data['quote_usable_for_execution'] = True
+                        self._record_fallback('stock_quote', 'ibkr_tick')
+                        return quote_data
+                    else:
+                        self._record_fallback_failure('stock_quote', 'ibkr_tick', quote_data.get('freshness'))
+            except Exception as e:
+                logger.warning(f"! IBKR Tick 獲取失敗: {e}")
+                self._record_api_failure('IBKR', f"get_stock_quote_primary: {e}")
+                self._record_fallback_failure('stock_quote', 'ibkr_tick', str(e))
+
+        # 方案2: Finnhub（免費報價；t 欄位是來源時間）
         if self.finnhub_client:
             try:
                 logger.info("  使用 Finnhub API...")
@@ -3248,7 +3673,7 @@ class DataFetcher:
                 quote = self.finnhub_client.quote(ticker)
 
                 if quote and quote.get('c', 0) > 0:
-                    quote_data: StockQuoteSchema = {
+                    quote_data = self._stamp_market_payload({
                         'ticker': ticker,
                         'current_price': quote.get('c', 0),
                         'open': quote.get('o', 0),
@@ -3261,11 +3686,14 @@ class DataFetcher:
                         'data_source': DataSource.FINNHUB,
                         'is_market_hours': True,
                         'data_timestamp': _dt.now().isoformat(),
-                    }
+                    }, source_timestamp=quote.get('t'))
 
-                    logger.info(f"* 成功獲取 {ticker} 報價 (Finnhub): ${quote_data['current_price']:.2f}")
-                    self._record_fallback('stock_quote', DataSource.FINNHUB)
-                    return quote_data
+                    if is_usable_realtime(quote_data):
+                        logger.info(f"* 成功獲取 {ticker} 報價 (Finnhub): ${quote_data['current_price']:.2f}")
+                        self._record_fallback('stock_quote', DataSource.FINNHUB)
+                        return quote_data
+                    logger.warning("! Finnhub quote timestamp is missing or older than the freshness limit")
+                    self._record_fallback_failure('stock_quote', DataSource.FINNHUB, quote_data.get('freshness'))
                 else:
                     logger.warning("! Finnhub 返回無效數據")
                     self._record_fallback_failure('stock_quote', DataSource.FINNHUB, '返回無效數據')
@@ -3274,14 +3702,14 @@ class DataFetcher:
                 self._record_api_failure('Finnhub', f"get_stock_quote_primary: {e}")
                 self._record_fallback_failure('stock_quote', DataSource.FINNHUB, str(e))
 
-        # 方案2: Alpha Vantage
+        # 方案3: Alpha Vantage (timestamp is often unavailable on the free tier)
         if hasattr(self, 'alpha_vantage_client') and self.alpha_vantage_client:
             try:
                 logger.info("  使用 Alpha Vantage API...")
                 quote_data_av = self.alpha_vantage_client.get_quote(ticker)
 
                 if quote_data_av and quote_data_av.get('current_price', 0) > 0:
-                    quote_data: StockQuoteSchema = {
+                    quote_data = self._stamp_market_payload({
                         'ticker': ticker,
                         'current_price': quote_data_av.get('current_price', 0),
                         'open': quote_data_av.get('open', 0),
@@ -3293,11 +3721,14 @@ class DataFetcher:
                         'change_percent': quote_data_av.get('change_percent', 0),
                         'data_source': DataSource.ALPHA_VANTAGE,
                         'data_timestamp': _dt.now().isoformat(),
-                    }
+                    }, source_timestamp=quote_data_av.get('source_timestamp') or quote_data_av.get('timestamp'))
 
-                    logger.info(f"* 成功獲取 {ticker} 報價 (Alpha Vantage): ${quote_data['current_price']:.2f}")
-                    self._record_fallback('stock_quote', DataSource.ALPHA_VANTAGE)
-                    return quote_data
+                    if is_usable_realtime(quote_data):
+                        logger.info(f"* 成功獲取 {ticker} 報價 (Alpha Vantage): ${quote_data['current_price']:.2f}")
+                        self._record_fallback('stock_quote', DataSource.ALPHA_VANTAGE)
+                        return quote_data
+                    logger.warning("! Alpha Vantage quote timestamp is missing or older than the freshness limit")
+                    self._record_fallback_failure('stock_quote', DataSource.ALPHA_VANTAGE, quote_data.get('freshness'))
                 else:
                     logger.warning("! Alpha Vantage 返回無效數據")
                     self._record_fallback_failure('stock_quote', DataSource.ALPHA_VANTAGE, '返回無效數據')
@@ -3306,39 +3737,7 @@ class DataFetcher:
                 self._record_api_failure('Alpha Vantage', f"get_stock_quote_primary: {e}")
                 self._record_fallback_failure('stock_quote', DataSource.ALPHA_VANTAGE, str(e))
 
-        if self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected():
-            try:
-                logger.info("  雿輻 IBKR Tick...")
-                ibkr_data = self.ibkr_client.get_stock_full_data(ticker)
-                current_price = self._first_positive_number(
-                    ibkr_data.get('price') if ibkr_data else None,
-                    ibkr_data.get('mark_price') if ibkr_data else None,
-                    ibkr_data.get('last_price') if ibkr_data else None,
-                    default=0.0,
-                )
-
-                if current_price > 0:
-                    quote_data: StockQuoteSchema = {
-                        'ticker': ticker,
-                        'current_price': current_price,
-                        'open': self._to_finite_number(ibkr_data.get('open'), default=current_price),
-                        'intraday_high': self._to_finite_number(ibkr_data.get('high'), default=current_price),
-                        'intraday_low': self._to_finite_number(ibkr_data.get('low'), default=current_price),
-                        'previous_close': self._to_finite_number(ibkr_data.get('previous_close'), default=0.0),
-                        'volume': self._to_finite_number(ibkr_data.get('volume'), default=0, cast=int),
-                        'data_source': 'ibkr_tick',
-                        'data_timestamp': _dt.now().isoformat(),
-                    }
-
-                    logger.info(f"* ???脣? {ticker} ?勗 (IBKR Tick): ${quote_data['current_price']:.2f}")
-                    self._record_fallback('stock_quote', 'ibkr_tick')
-                    return quote_data
-            except Exception as e:
-                logger.warning(f"! IBKR Tick ?脣?憭望?: {e}")
-                self._record_api_failure('IBKR', f"get_stock_quote_primary: {e}")
-                self._record_fallback_failure('stock_quote', 'ibkr_tick', str(e))
-
-        # 方案3: yfinance（最後備用）
+        # 方案4: yfinance（最後備用）
         try:
             self._rate_limit_delay()
             logger.info("  使用 yfinance...")
@@ -3350,7 +3749,7 @@ class DataFetcher:
                 default=0.0,
             )
             if current_price > 0:
-                quote_data: StockQuoteSchema = {
+                quote_data = self._stamp_market_payload({
                     'ticker': ticker,
                     'current_price': current_price,
                     'open': self._to_finite_number(info.get('open'), default=0.0),
@@ -3360,10 +3759,18 @@ class DataFetcher:
                     'volume': self._to_finite_number(info.get('volume'), default=0, cast=int),
                     'data_source': DataSource.YFINANCE,
                     'data_timestamp': _dt.now().isoformat(),
-                }
+                }, source_timestamp=info.get('regularMarketTime') or info.get('regularMarketTimestamp'))
 
-                logger.info(f"* 成功獲取 {ticker} 報價 (yfinance): ${quote_data['current_price']:.2f}")
-                self._record_fallback('stock_quote', DataSource.YFINANCE)
+                if is_usable_realtime(quote_data):
+                    logger.info(f"* 成功獲取 {ticker} 報價 (yfinance): ${quote_data['current_price']:.2f}")
+                    self._record_fallback('stock_quote', DataSource.YFINANCE)
+                    return quote_data
+                logger.warning("! yfinance quote timestamp is missing or older than the freshness limit")
+                self._record_fallback_failure('stock_quote', DataSource.YFINANCE, quote_data.get('freshness'))
+                # Preserve a diagnostic fallback for callers that need a
+                # number, while explicitly preventing it from being treated
+                # as a realtime execution quote.
+                quote_data['realtime_eligible'] = False
                 return quote_data
         except Exception as e:
             logger.error(f"x yfinance 獲取報價失敗: {e}")
@@ -3372,113 +3779,151 @@ class DataFetcher:
         logger.error(f"x 無法獲取 {ticker} 報價（所有來源失敗）")
         return None
 
-    def get_stock_fundamentals_primary(self, ticker: str) -> Optional[Dict[str, Any]]:
-        """
-        獲取股票基本面數據
-
-        職責：只負責公司基本面與財務數據
-        主來源：Finviz → Finnhub → Alpha Vantage
-
-        返回欄位：
-        - market_cap, pe_ratio, forward_pe, peg_ratio
-        - eps, eps_ttm, eps_next_y, beta
-        - sector, industry, company_name
-        - profit_margin, operating_margin, roe, roa, debt_eq
-        - insider_own, inst_own, short_float
-        - data_source
-
-        Ref: option-data-review.md Section II.2, data_policy.py STOCK_FUNDAMENTALS_AUTHORITY
-        """
+    def _get_fundamentals_preferred(self, ticker: str) -> Optional[Dict[str, Any]]:
+        """Fetch company fundamentals in the Finviz-first order."""
         from data_layer.data_policy import DataSource, StockFundamentalsSchema
 
-        logger.info(f"獲取 {ticker} 基本面數據（Fundamentals Primary）...")
+        def finviz_schema(validated: Dict[str, Any]) -> StockFundamentalsSchema:
+            source = validated.get('data_source')
+            if source != 'Finviz+yfinance':
+                source = DataSource.FINVIZ
+            return {
+                'ticker': ticker,
+                'market_cap': validated.get('market_cap'),
+                'pe_ratio': validated.get('pe'),
+                'forward_pe': validated.get('forward_pe'),
+                'peg_ratio': validated.get('peg'),
+                'eps': validated.get('eps_ttm'),
+                'eps_ttm': validated.get('eps_ttm'),
+                'eps_next_y': validated.get('eps_next_y'),
+                'beta': validated.get('beta'),
+                'sector': validated.get('sector'),
+                'industry': validated.get('industry'),
+                'company_name': validated.get('company_name'),
+                'profit_margin': validated.get('profit_margin'),
+                'operating_margin': validated.get('operating_margin'),
+                'roe': validated.get('roe'),
+                'roa': validated.get('roa'),
+                'debt_eq': validated.get('debt_eq'),
+                'insider_own': validated.get('insider_own'),
+                'inst_own': validated.get('inst_own'),
+                'short_float': validated.get('short_float'),
+                'data_source': source,
+            }
 
-        # 方案1: Finviz（最高優先級，最完整的基本面數據）
-        if hasattr(self, 'finviz_scraper') and self.finviz_scraper:
+        # Finviz is preferred. The scraper owns the request cache and block
+        # cooldown, so a failed page does not get retried by every caller.
+        if self._finviz_enabled() and getattr(self, 'finviz_scraper', None):
             try:
-                logger.info("  使用 Finviz...")
                 finviz_data = self._get_cached_finviz_fundamentals(ticker)
-
                 if finviz_data:
-                    validated_data = self._validate_and_supplement_finviz_data(finviz_data, ticker)
-
-                    if validated_data:
-                        fundamentals: StockFundamentalsSchema = {
-                            'ticker': ticker,
-                            'market_cap': validated_data.get('market_cap'),
-                            'pe_ratio': validated_data.get('pe'),
-                            'forward_pe': validated_data.get('forward_pe'),
-                            'peg_ratio': validated_data.get('peg'),
-                            'eps': validated_data.get('eps_ttm'),
-                            'eps_ttm': validated_data.get('eps_ttm'),
-                            'eps_next_y': validated_data.get('eps_next_y'),
-                            'beta': validated_data.get('beta'),
-                            'sector': validated_data.get('sector'),
-                            'industry': validated_data.get('industry'),
-                            'company_name': validated_data.get('company_name'),
-                            'profit_margin': validated_data.get('profit_margin'),
-                            'operating_margin': validated_data.get('operating_margin'),
-                            'roe': validated_data.get('roe'),
-                            'roa': validated_data.get('roa'),
-                            'debt_eq': validated_data.get('debt_eq'),
-                            'insider_own': validated_data.get('insider_own'),
-                            'inst_own': validated_data.get('inst_own'),
-                            'short_float': validated_data.get('short_float'),
-                            'data_source': DataSource.FINVIZ,
-                        }
-
-                        logger.info(f"* 成功獲取 {ticker} 基本面 (Finviz)")
-                        if fundamentals.get('pe_ratio'):
-                            logger.info(f"  P/E: {fundamentals['pe_ratio']:.2f}")
-                        if fundamentals.get('eps'):
-                            logger.info(f"  EPS: ${fundamentals['eps']:.2f}")
-
-                        self._record_fallback('stock_fundamentals', DataSource.FINVIZ)
-                        return fundamentals
-                    else:
-                        logger.warning("! Finviz 數據驗證失敗")
-                        self._record_fallback_failure('stock_fundamentals', DataSource.FINVIZ, '數據驗證失敗')
+                    validated = self._validate_and_supplement_finviz_data(
+                        finviz_data, ticker
+                    )
+                    if validated:
+                        self._record_fallback(
+                            'stock_fundamentals', DataSource.FINVIZ
+                        )
+                        return finviz_schema(validated)
+                    self._record_fallback_failure(
+                        'stock_fundamentals', DataSource.FINVIZ, 'validation_failed'
+                    )
                 else:
-                    logger.warning("! Finviz 未返回數據")
-                    self._record_fallback_failure('stock_fundamentals', DataSource.FINVIZ, '未返回數據')
-            except Exception as e:
-                logger.warning(f"! Finviz 獲取失敗: {e}")
-                self._record_api_failure('Finviz', f"get_stock_fundamentals_primary: {e}")
-                self._record_fallback_failure('stock_fundamentals', DataSource.FINVIZ, str(e))
+                    self._record_fallback_failure(
+                        'stock_fundamentals',
+                        DataSource.FINVIZ,
+                        'empty_or_blocked_response',
+                    )
+            except Exception as exc:
+                logger.warning("Finviz fundamentals failed for %s: %s", ticker, exc)
+                self._record_api_failure(
+                    'Finviz', f"get_stock_fundamentals_primary: {exc}"
+                )
+                self._record_fallback_failure(
+                    'stock_fundamentals', DataSource.FINVIZ, str(exc)
+                )
 
-        # 方案2: Finnhub（備用）
-        if self.finnhub_client:
+        # yfinance is the first fallback and is used only for company info.
+        try:
+            info = self._get_cached_yfinance_payload(ticker, 'info') or {}
+            yfinance_data: StockFundamentalsSchema = {
+                'ticker': ticker,
+                'market_cap': self._to_finite_number(info.get('marketCap'), default=None),
+                'pe_ratio': self._to_finite_number(info.get('trailingPE'), default=None),
+                'forward_pe': self._to_finite_number(info.get('forwardPE'), default=None),
+                'peg_ratio': self._to_finite_number(info.get('pegRatio'), default=None),
+                'eps': self._to_finite_number(info.get('trailingEps'), default=None),
+                'eps_ttm': self._to_finite_number(info.get('trailingEps'), default=None),
+                'eps_next_y': self._to_finite_number(info.get('forwardEps'), default=None),
+                'beta': self._to_finite_number(info.get('beta'), default=None),
+                'sector': info.get('sector'),
+                'industry': info.get('industry'),
+                'company_name': info.get('longName') or info.get('shortName'),
+                'profit_margin': self._to_finite_number(info.get('profitMargins'), default=None),
+                'operating_margin': self._to_finite_number(info.get('operatingMargins'), default=None),
+                'roe': self._to_finite_number(info.get('returnOnEquity'), default=None),
+                'roa': self._to_finite_number(info.get('returnOnAssets'), default=None),
+                'debt_eq': self._to_finite_number(info.get('debtToEquity'), default=None),
+                'insider_own': self._to_finite_number(info.get('heldPercentInsiders'), default=None),
+                'inst_own': self._to_finite_number(info.get('heldPercentInstitutions'), default=None),
+                'short_float': self._to_finite_number(info.get('shortPercentOfFloat'), default=None),
+                'data_source': DataSource.YFINANCE,
+            }
+            if any(
+                value not in (None, '')
+                for key, value in yfinance_data.items()
+                if key not in {'ticker', 'data_source'}
+            ):
+                self._record_fallback('stock_fundamentals', DataSource.YFINANCE)
+                return yfinance_data
+            self._record_fallback_failure(
+                'stock_fundamentals', DataSource.YFINANCE, 'empty_or_invalid_response'
+            )
+        except Exception as exc:
+            logger.warning("yfinance fundamentals failed for %s: %s", ticker, exc)
+            self._record_api_failure(
+                'yfinance', f"get_stock_fundamentals_primary: {exc}"
+            )
+            self._record_fallback_failure(
+                'stock_fundamentals', DataSource.YFINANCE, str(exc)
+            )
+
+        # Keep the keyed API clients as later fallbacks for deployments where
+        # both free/local sources return no company-info payload.
+        finnhub_client = getattr(self, 'finnhub_client', None)
+        if finnhub_client:
             try:
-                logger.info("  使用 Finnhub API...")
                 self._rate_limit_delay()
-
-                profile = self.finnhub_client.company_profile2(symbol=ticker)
-
+                profile = finnhub_client.company_profile2(symbol=ticker)
                 if profile:
                     fundamentals: StockFundamentalsSchema = {
                         'ticker': ticker,
                         'company_name': profile.get('name', ''),
-                        'market_cap': profile.get('marketCapitalization', 0) * 1000000 if profile.get('marketCapitalization') else 0,
+                        'market_cap': (
+                            profile.get('marketCapitalization', 0) * 1000000
+                            if profile.get('marketCapitalization') else 0
+                        ),
                         'sector': profile.get('finnhubIndustry', ''),
                         'industry': profile.get('finnhubIndustry', ''),
                         'data_source': DataSource.FINNHUB,
                     }
-
-                    logger.info(f"* 成功獲取 {ticker} 基本面 (Finnhub，部分數據)")
                     self._record_fallback('stock_fundamentals', DataSource.FINNHUB)
                     return fundamentals
-            except Exception as e:
-                logger.warning(f"! Finnhub 獲取基本面失敗: {e}")
-                self._record_api_failure('Finnhub', f"get_stock_fundamentals_primary: {e}")
+            except Exception as exc:
+                logger.warning("Finnhub fundamentals failed for %s: %s", ticker, exc)
+                self._record_api_failure(
+                    'Finnhub', f"get_stock_fundamentals_primary: {exc}"
+                )
+                self._record_fallback_failure(
+                    'stock_fundamentals', DataSource.FINNHUB, str(exc)
+                )
 
-        # 方案3: Alpha Vantage（備用）
-        if hasattr(self, 'alpha_vantage_client') and self.alpha_vantage_client:
+        alpha_client = getattr(self, 'alpha_vantage_client', None)
+        if alpha_client:
             try:
-                logger.info("  使用 Alpha Vantage API...")
-                overview = self.alpha_vantage_client.get_company_overview(ticker)
-
+                overview = alpha_client.get_company_overview(ticker)
                 if overview:
-                    fundamentals: StockFundamentalsSchema = {
+                    fundamentals = {
                         'ticker': ticker,
                         'market_cap': overview.get('market_cap', 0),
                         'pe_ratio': overview.get('pe_ratio', 0),
@@ -3490,16 +3935,30 @@ class DataFetcher:
                         'industry': overview.get('industry', ''),
                         'data_source': DataSource.ALPHA_VANTAGE,
                     }
-
-                    logger.info(f"* 成功獲取 {ticker} 基本面 (Alpha Vantage)")
-                    self._record_fallback('stock_fundamentals', DataSource.ALPHA_VANTAGE)
+                    self._record_fallback(
+                        'stock_fundamentals', DataSource.ALPHA_VANTAGE
+                    )
                     return fundamentals
-            except Exception as e:
-                logger.warning(f"! Alpha Vantage 獲取基本面失敗: {e}")
-                self._record_api_failure('Alpha Vantage', f"get_stock_fundamentals_primary: {e}")
-
-        logger.error(f"x 無法獲取 {ticker} 基本面（所有來源失敗）")
+            except Exception as exc:
+                logger.warning(
+                    "Alpha Vantage fundamentals failed for %s: %s", ticker, exc
+                )
+                self._record_api_failure(
+                    'Alpha Vantage', f"get_stock_fundamentals_primary: {exc}"
+                )
+                self._record_fallback_failure(
+                    'stock_fundamentals', DataSource.ALPHA_VANTAGE, str(exc)
+                )
         return None
+
+    def get_stock_fundamentals_primary(self, ticker: str) -> Optional[Dict[str, Any]]:
+        """Return fundamentals with Finviz first and yfinance as fallback.
+
+        Finnhub and Alpha Vantage remain last-resort API fallbacks.  This
+        method never reads option-chain data from any of these providers.
+        """
+        logger.info("Fetching %s fundamentals (Finviz -> yfinance -> APIs)...", ticker)
+        return self._get_fundamentals_preferred(ticker)
 
     def get_stock_advanced_from_ibkr(self, ticker: str) -> Optional[Dict[str, Any]]:
         """
@@ -3785,30 +4244,11 @@ class DataFetcher:
     # ========================================================================
 
     def get_stock_info(self, ticker, **kwargs):
-        """
-        獲取股票基本信息（支持多数据源降级）
+        """Return stock context while preserving quote source and freshness.
 
-        降級順序: Finnhub（實時） → Alpha Vantage → Finviz → Yahoo Finance → yfinance
-
-        注意: IBKR 不用於股票價格獲取，只用於期權數據（OPRA 實時數據）
-              這樣可以避免 IBKR 延遲數據的問題，同時利用 Finnhub 的免費實時報價
-
-        參數:
-            ticker: 股票代碼
-
-        返回: dict
-        {
-            'ticker': str,
-            'current_price': float,
-            'open': float,
-            'high': float,
-            'low': float,
-            'volume': int,
-            'market_cap': float,
-            'pe_ratio': float,
-            'dividend_rate': float,
-            'eps': float
-        }
+        External prices require a valid provider timestamp within the configured
+        age limit. A Live IBKR snapshot can be used when external prices fail
+        that gate; Finviz is fundamentals enrichment only.
         """
         logger.info(f"開始獲取 {ticker} 基本信息...")
         use_runtime_cache = kwargs.pop('use_runtime_cache', True)
@@ -3825,12 +4265,74 @@ class DataFetcher:
             )
             if cached_stock_info is not None:
                 logger.info("  使用 stock_info runtime cache...")
-                return cached_stock_info
+                return self._enforce_stock_quote_freshness(cached_stock_info)
 
         stock_data = None
 
-        # 方案1: Finnhub（實時股價，最高優先級）
-        # 注意: IBKR 只用於期權數據，股票價格優先使用 Finnhub 免費實時報價
+        def attach_quote_source_observations(payload):
+            if not payload:
+                return payload
+            result = dict(payload)
+            observations = [
+                item for item in self.get_runtime_quote_source_observations()
+                if item.get('ticker') == str(ticker or '').upper()
+            ]
+            selected_source = str(
+                result.get('current_price_source')
+                or result.get('price_data_source')
+                or result.get('data_source')
+                or ''
+            ).lower()
+
+            def provider_matches(provider):
+                provider = str(provider or '').lower()
+                if 'ibkr' in selected_source:
+                    return 'ibkr' in provider
+                if 'finnhub' in selected_source:
+                    return 'finnhub' in provider
+                if 'alpha' in selected_source:
+                    return 'alpha' in provider
+                if 'yfinance' in selected_source or 'yahoo' in selected_source:
+                    return 'yfinance' in provider or 'yahoo' in provider
+                if 'massive' in selected_source:
+                    return 'massive' in provider
+                return bool(selected_source and provider == selected_source)
+
+            for item in observations:
+                item['selected_by_stock_info_policy'] = provider_matches(item.get('provider'))
+                if item['selected_by_stock_info_policy']:
+                    item['selection_reason'] = 'selected_by_stock_info_provider_policy'
+                elif item.get('rejection_reason'):
+                    item['selection_reason'] = 'not_selected_due_to_quote_quality'
+                else:
+                    item['selection_reason'] = 'not_selected_by_source_priority'
+            result['quote_source_observations'] = observations
+            return result
+
+        # Resolve company fields through the same Finviz-first policy used by
+        # the standalone fundamentals API. Quote fields below retain their
+        # own provider and freshness rules, while these fields are overlaid at
+        # the end so Finnhub/Alpha profile data cannot replace Finviz values.
+        preferred_fundamentals = None
+        try:
+            preferred_fundamentals = self.get_stock_fundamentals_primary(ticker)
+        except Exception as exc:
+            logger.warning("Fundamentals lookup failed for %s: %s", ticker, exc)
+
+        def apply_preferred_fundamentals(payload):
+            if not payload or not preferred_fundamentals:
+                return payload
+            result = dict(payload)
+            for key, value in preferred_fundamentals.items():
+                if key not in {'ticker', 'data_source'} and value is not None:
+                    result[key] = value
+            result['fundamentals_data_source'] = preferred_fundamentals.get(
+                'data_source'
+            )
+            return result
+
+        # Finnhub is accepted only when its provider timestamp passes the
+        # configured quote-age policy.
         if self.finnhub_client:
             try:
                 logger.info("  使用 Finnhub API...")
@@ -3838,6 +4340,34 @@ class DataFetcher:
 
                 # 獲取實時報價
                 quote = self.finnhub_client.quote(ticker)
+
+                quote_freshness = self._stamp_market_payload(
+                    {'current_price': quote.get('c') if quote else None},
+                    source_timestamp=quote.get('t') if quote else None,
+                )
+                quote_is_usable = bool(quote and is_usable_realtime(quote_freshness))
+                if quote and quote.get('c', 0) > 0:
+                    freshness = quote_freshness.get('freshness')
+                    self._record_quote_source_observation(
+                        ticker,
+                        'Finnhub',
+                        quote.get('c'),
+                        source_timestamp=quote_freshness.get('source_timestamp'),
+                        observed_at=quote_freshness.get('observed_at'),
+                        freshness=freshness,
+                        realtime_eligible=quote_is_usable,
+                        quote_usable_for_execution=quote_is_usable,
+                        rejection_reason=(None if quote_is_usable else {
+                            'unknown': '來源時間戳缺失，無法驗證報價即時性',
+                            'invalid': '來源時間戳格式無效',
+                            'stale': '來源時間戳超出允許的新鮮度',
+                        }.get(freshness, '未通過即時報價檢查')),
+                    )
+                if quote and not is_usable_realtime(quote_freshness):
+                    self._record_fallback_failure(
+                        'stock_info', 'Finnhub', quote_freshness.get('freshness')
+                    )
+                    quote = None
 
                 if quote and quote.get('c', 0) > 0:  # 'c' = current price
                     # 獲取公司基本資料
@@ -3865,6 +4395,10 @@ class DataFetcher:
                         'data_source': 'Finnhub',
                         'is_market_hours': True,              # 標記為盤中數據
                         'data_timestamp': _dt.now().isoformat(),  # 記錄抓取時間
+                        'source_timestamp': quote_freshness.get('source_timestamp'),
+                        'observed_at': quote_freshness.get('observed_at'),
+                        'freshness': quote_freshness.get('freshness'),
+                        'data_age_seconds': quote_freshness.get('data_age_seconds'),
                     }
 
                     # 補充公司資料
@@ -3900,6 +4434,30 @@ class DataFetcher:
                 quote_data = self.alpha_vantage_client.get_quote(ticker)
 
                 if quote_data and quote_data.get('current_price', 0) > 0:
+                    av_source_timestamp = (
+                        quote_data.get('source_timestamp') or quote_data.get('timestamp')
+                    )
+                    av_freshness = self._stamp_market_payload(
+                        {'current_price': quote_data.get('current_price')},
+                        source_timestamp=av_source_timestamp,
+                    )
+                    av_quote_is_usable = is_usable_realtime(av_freshness)
+                    av_freshness_status = av_freshness.get('freshness')
+                    self._record_quote_source_observation(
+                        ticker,
+                        'Alpha Vantage',
+                        quote_data.get('current_price'),
+                        source_timestamp=av_freshness.get('source_timestamp'),
+                        observed_at=av_freshness.get('observed_at'),
+                        freshness=av_freshness_status,
+                        realtime_eligible=av_quote_is_usable,
+                        quote_usable_for_execution=av_quote_is_usable,
+                        rejection_reason=(None if av_quote_is_usable else {
+                            'unknown': '來源時間戳缺失，未採用作即時股價',
+                            'invalid': '來源時間戳格式無效，未採用作即時股價',
+                            'stale': '來源時間戳超出允許的新鮮度，未採用作即時股價',
+                        }.get(av_freshness_status, '未通過即時報價檢查')),
+                    )
                     # 嘗試獲取公司概況補充數據
                     overview = None
                     try:
@@ -3929,6 +4487,7 @@ class DataFetcher:
                             'eps': overview.get('eps', 0),
                             'beta': overview.get('beta', 0),
                             'dividend_rate': overview.get('dividend_yield', 0),
+                            'dividend_rate_unit': 'decimal_ratio',
                             'company_name': overview.get('company_name', ''),
                             'sector': overview.get('sector', ''),
                             'industry': overview.get('industry', ''),
@@ -3955,10 +4514,10 @@ class DataFetcher:
                 self._record_fallback_failure('stock_info', 'Alpha Vantage', str(e))
 
         # 方案3: 使用 Finviz（準確的基本面數據）
-        if hasattr(self, 'finviz_scraper') and self.finviz_scraper:
+        if self._finviz_enabled() and hasattr(self, 'finviz_scraper') and self.finviz_scraper:
             try:
                 logger.info("  使用 Finviz...")
-                finviz_data = self.finviz_scraper.get_stock_fundamentals(ticker)
+                finviz_data = self._get_cached_finviz_fundamentals(ticker)
 
                 if finviz_data:
                     # 驗證和補充 Finviz 數據
@@ -3992,6 +4551,7 @@ class DataFetcher:
                             'roe': validated_data.get('roe'),
                             'roa': validated_data.get('roa'),
                             'debt_eq': validated_data.get('debt_eq'),
+                            'dividend_rate_unit': 'percent',
                             'insider_own': validated_data.get('insider_own'),
                             'inst_own': validated_data.get('inst_own'),
                             'short_float': validated_data.get('short_float'),
@@ -4036,15 +4596,22 @@ class DataFetcher:
                 self._record_api_failure('Finviz', f"get_stock_info: {e}")
                 self._record_fallback_failure('stock_info', 'Finviz', str(e))
 
-        # 如果前面都失敗了，才完全依賴 IBKR
-        if not stock_data and self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected():
+        if stock_data:
+            stock_data = self._enforce_stock_quote_freshness(stock_data)
+
+        # Refresh with IBKR if the external quote cannot be verified inside
+        # the configured age limit.  Keep the original fundamentals as fallback.
+        if (
+            (not stock_data or not stock_data.get('quote_usable_for_execution'))
+            and self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected()
+        ):
             try:
                 logger.info("  使用 IBKR 獲取股價與進階Tick...")
                 ibkr_data = self.ibkr_client.get_stock_full_data(ticker)
 
                 if ibkr_data and ibkr_data.get('price') and ibkr_data['price'] > 0:
                     price = ibkr_data['price']
-                    stock_data = {
+                    ibkr_stock_data = {
                         'ticker': ticker,
                         'current_price': price,
                         'last_price': ibkr_data.get('last_price'),
@@ -4056,16 +4623,41 @@ class DataFetcher:
                         'high': price,
                         'low': price,
                         'dividend_rate': ibkr_data.get('dividend_yield', 0),
+                        'dividend_rate_unit': 'decimal_ratio',
                         'historical_volatility': ibkr_data.get('historical_volatility'),
                         'historical_volatility_30d': ibkr_data.get('historical_volatility_30d'),
                         'implied_volatility': ibkr_data.get('implied_volatility'),
                         'implied_volatility_30d': ibkr_data.get('implied_volatility_30d'),
                         'mark_price': ibkr_data.get('mark_price'),
+                        'source_timestamp': ibkr_data.get('source_timestamp'),
+                        'observed_at': ibkr_data.get('observed_at'),
+                        'market_data_type': ibkr_data.get('market_data_type'),
+                        'price_is_previous_close': ibkr_data.get('price_is_previous_close'),
+                        'price_data_source': 'ibkr_tick',
+                        'current_price_source': 'ibkr_live_tick',
                         'data_source': 'IBKR'
                     }
-                    logger.info(f"* 成功獲取 {ticker} 基本信息 (IBKR)")
-                    logger.info(f"  當前股價: ${price:.2f}")
-                    self._record_fallback('stock_info', 'IBKR')
+                    ibkr_stock_data = self._enforce_stock_quote_freshness(ibkr_stock_data)
+                    self._record_quote_source_observation(
+                        ticker,
+                        'IBKR',
+                        price,
+                        source_timestamp=ibkr_stock_data.get('source_timestamp'),
+                        observed_at=ibkr_stock_data.get('observed_at'),
+                        freshness=ibkr_stock_data.get('freshness'),
+                        realtime_eligible=ibkr_stock_data.get('realtime_eligible'),
+                        quote_usable_for_execution=ibkr_stock_data.get('quote_usable_for_execution'),
+                        market_data_type=ibkr_stock_data.get('market_data_type'),
+                        rejection_reason=ibkr_stock_data.get('quote_freshness_warning'),
+                    )
+                    if ibkr_stock_data.get('quote_usable_for_execution'):
+                        stock_data = self._merge_with_priority(ibkr_stock_data, stock_data or {})
+                        logger.info(f"* 成功獲取 {ticker} 基本信息 (IBKR)")
+                        logger.info(f"  當前股價: ${price:.2f}")
+                        self._record_fallback('stock_info', 'IBKR')
+                    elif not stock_data:
+                        stock_data = ibkr_stock_data
+                        logger.warning("! IBKR price observation is not fresh enough for execution")
                 else:
                     logger.warning("! IBKR 返回無效股價")
             except Exception as e:
@@ -4077,6 +4669,29 @@ class DataFetcher:
             try:
                 ibkr_data = self.ibkr_client.get_stock_full_data(ticker)
                 if ibkr_data:
+                    if ibkr_data.get('price') and ibkr_data['price'] > 0:
+                        ibkr_quote = self._enforce_stock_quote_freshness({
+                            'current_price': ibkr_data.get('price'),
+                            'current_price_source': 'ibkr_live_tick',
+                            'price_data_source': 'ibkr_tick',
+                            'data_source': 'IBKR',
+                            'source_timestamp': ibkr_data.get('source_timestamp'),
+                            'observed_at': ibkr_data.get('observed_at'),
+                            'market_data_type': ibkr_data.get('market_data_type'),
+                            'price_is_previous_close': ibkr_data.get('price_is_previous_close'),
+                        })
+                        self._record_quote_source_observation(
+                            ticker,
+                            'IBKR',
+                            ibkr_data.get('price'),
+                            source_timestamp=ibkr_quote.get('source_timestamp'),
+                            observed_at=ibkr_quote.get('observed_at'),
+                            freshness=ibkr_quote.get('freshness'),
+                            realtime_eligible=ibkr_quote.get('realtime_eligible'),
+                            quote_usable_for_execution=ibkr_quote.get('quote_usable_for_execution'),
+                            market_data_type=ibkr_quote.get('market_data_type'),
+                            rejection_reason=ibkr_quote.get('quote_freshness_warning'),
+                        )
                     # Use field-level priority merge: stock_data (higher priority) + ibkr_data (lower priority)
                     stock_data = self._merge_with_priority(stock_data, ibkr_data)
             except Exception as e:
@@ -4104,11 +4719,12 @@ class DataFetcher:
                 logger.warning(f"! Dark Pool 數據獲取失敗: {e}")
 
         # 如果前面的主要來源都成功了，返回結果
-        if stock_data:
+        stock_data = apply_preferred_fundamentals(stock_data)
+        if stock_data and stock_data.get('quote_usable_for_execution'):
             return self._cache_and_return_runtime_payload(
                 '_runtime_stock_info_cache',
                 stock_info_cache_key,
-                stock_data,
+                attach_quote_source_observations(stock_data),
                 enabled=use_runtime_cache,
             )
 
@@ -4136,6 +4752,15 @@ class DataFetcher:
                         'previous_close': quote_data.get('previous_close', 0),
                         'data_source': 'Massive API'
                     }
+                    stock_data = self._stamp_market_payload(
+                        stock_data,
+                        source_timestamp=(
+                            quote_data.get('source_timestamp')
+                            or quote_data.get('timestamp')
+                            or quote_data.get('t')
+                        ),
+                    )
+                    stock_data['realtime_eligible'] = is_usable_realtime(stock_data)
 
                     # 補充公司信息
                     if company_info:
@@ -4150,15 +4775,30 @@ class DataFetcher:
                             'industry': company_info.get('industry', '')
                         })
 
-                    logger.info(f"* 成功獲取 {ticker} 基本信息 (Massive API)")
-                    logger.info(f"  當前股價: ${stock_data['current_price']:.2f}")
-                    self._record_fallback('stock_info', 'Massive API')
-                    return self._cache_and_return_runtime_payload(
-                        '_runtime_stock_info_cache',
-                        stock_info_cache_key,
-                        stock_data,
-                        enabled=use_runtime_cache,
+                    stock_data = self._enforce_stock_quote_freshness(stock_data)
+                    self._record_quote_source_observation(
+                        ticker,
+                        'Massive API',
+                        quote_data.get('current_price'),
+                        source_timestamp=stock_data.get('source_timestamp'),
+                        observed_at=stock_data.get('observed_at'),
+                        freshness=stock_data.get('freshness'),
+                        realtime_eligible=stock_data.get('realtime_eligible'),
+                        quote_usable_for_execution=stock_data.get('quote_usable_for_execution'),
+                        rejection_reason=stock_data.get('quote_freshness_warning'),
                     )
+                    if stock_data.get('quote_usable_for_execution'):
+                        stock_data = apply_preferred_fundamentals(stock_data)
+                        logger.info(f"* 成功獲取 {ticker} 基本信息 (Massive API)")
+                        logger.info(f"  當前股價: ${stock_data['current_price']:.2f}")
+                        self._record_fallback('stock_info', 'Massive API')
+                        return self._cache_and_return_runtime_payload(
+                            '_runtime_stock_info_cache',
+                            stock_info_cache_key,
+                            attach_quote_source_observations(stock_data),
+                            enabled=use_runtime_cache,
+                        )
+                    self._record_fallback_failure('stock_info', 'Massive API', stock_data.get('freshness'))
                 else:
                     logger.warning("! Massive API 返回無效數據，降級到 yfinance")
                     self._record_fallback_failure('stock_info', 'Massive API', '返回無效數據')
@@ -4178,7 +4818,7 @@ class DataFetcher:
                 default=0.0,
             )
 
-            stock_data = {
+            yahoo_stock_data = {
                 'ticker': ticker,
                 'current_price': current_price,
                 'current_price_source': 'yfinance',
@@ -4189,6 +4829,7 @@ class DataFetcher:
                 'market_cap': self._to_finite_number(info.get('marketCap'), default=0.0),
                 'pe_ratio': self._to_finite_number(info.get('trailingPE'), default=0.0),
                 'dividend_rate': self._to_finite_number(info.get('dividendRate'), default=0.0),
+                'dividend_rate_unit': 'annual_per_share',
                 'eps': self._to_finite_number(info.get('trailingEps'), default=0.0),
                 'fifty_two_week_high': self._to_finite_number(info.get('fiftyTwoWeekHigh'), default=0.0),
                 'fifty_two_week_low': self._to_finite_number(info.get('fiftyTwoWeekLow'), default=0.0),
@@ -4198,6 +4839,26 @@ class DataFetcher:
                 'industry': info.get('industry', ''),
                 'data_source': 'yfinance'
             }
+            yahoo_stock_data = self._stamp_market_payload(
+                yahoo_stock_data,
+                source_timestamp=info.get('regularMarketTime') or info.get('regularMarketTimestamp'),
+            )
+            yahoo_stock_data['realtime_eligible'] = is_usable_realtime(yahoo_stock_data)
+            yahoo_stock_data = self._enforce_stock_quote_freshness(yahoo_stock_data)
+            self._record_quote_source_observation(
+                ticker,
+                'yfinance',
+                current_price,
+                source_timestamp=yahoo_stock_data.get('source_timestamp'),
+                observed_at=yahoo_stock_data.get('observed_at'),
+                freshness=yahoo_stock_data.get('freshness'),
+                realtime_eligible=yahoo_stock_data.get('realtime_eligible'),
+                quote_usable_for_execution=yahoo_stock_data.get('quote_usable_for_execution'),
+                rejection_reason=yahoo_stock_data.get('quote_freshness_warning'),
+            )
+            stock_data = self._merge_with_priority(yahoo_stock_data, stock_data or {})
+            stock_data = apply_preferred_fundamentals(stock_data)
+            stock_data = self._enforce_stock_quote_freshness(stock_data)
 
             logger.info(f"* 成功獲取 {ticker} 基本信息 (yfinance)")
             logger.info(f"  當前股價: ${stock_data['current_price']:.2f}")
@@ -4210,7 +4871,7 @@ class DataFetcher:
             return self._cache_and_return_runtime_payload(
                 '_runtime_stock_info_cache',
                 stock_info_cache_key,
-                stock_data,
+                attach_quote_source_observations(stock_data),
                 enabled=use_runtime_cache,
             )
 
@@ -4218,12 +4879,174 @@ class DataFetcher:
             logger.error(f"x 獲取 {ticker} 基本信息失敗: {e}")
             self._record_api_failure('yfinance', f"get_stock_info: {e}")
 
+        # A quote with unknown provenance may still be useful for diagnostics
+        # or historical calculations, but it must retain the explicit false
+        # execution flag rather than disappearing as if no data existed.
+        if stock_data:
+            stock_data = apply_preferred_fundamentals(stock_data)
+            stock_data = self._enforce_stock_quote_freshness(stock_data)
+            stock_data['realtime_eligible'] = False
+            return self._cache_and_return_runtime_payload(
+                '_runtime_stock_info_cache',
+                stock_info_cache_key,
+                attach_quote_source_observations(stock_data),
+                enabled=use_runtime_cache,
+            )
+
         # 最終檢查: 如果所有來源都失敗
         logger.error(f"x 無法獲取 {ticker} 基本信息 (所有來源失敗)")
         self._record_fallback_failure('stock_info', 'All Sources', '全部失敗')
         return None
 
     def get_historical_data(self, ticker, period='1mo', interval='1d', max_retries=3):
+        key = f"historical:{str(ticker or '').upper()}:{period}:{interval}"
+        cached = self._get_runtime_cache_entry('_runtime_historical_cache', key)
+        if cached is not None:
+            return cached
+        invalid_cache = getattr(self, '_runtime_historical_invalid_cache', set())
+        if key in invalid_cache:
+            self._record_runtime_fetch(
+                f"_runtime_historical_cache:{key}",
+                event='cache_hit',
+                source='invalid_payload',
+            )
+            return None
+        result = self._get_historical_data_uncached(ticker, period, interval, max_retries)
+        if result is not None:
+            result = self._normalize_historical_ohlcv(
+                result, ticker=ticker, requested_period=period,
+                requested_interval=interval,
+            )
+        if result is not None:
+            return self._cache_and_return_runtime_payload('_runtime_historical_cache', key, result)
+        invalid_cache.add(key)
+        self._runtime_historical_invalid_cache = invalid_cache
+        self._record_runtime_fetch(
+            f"_runtime_historical_cache:{key}",
+            event='fetch',
+            source='invalid_payload',
+        )
+        return result
+
+    @staticmethod
+    def _normalize_historical_ohlcv(
+        data, ticker=None, requested_period=None, requested_interval=None,
+        source=None, source_timezone=None,
+    ):
+        """Return sorted, validated OHLCV bars with canonical column names."""
+        if data is None:
+            return None
+        try:
+            frame = data.copy() if isinstance(data, pd.DataFrame) else pd.DataFrame(data)
+        except Exception:
+            return None
+        if frame.empty or len(frame.index) == 0:
+            return None
+
+        canonical_fields = ('Open', 'High', 'Low', 'Close', 'Volume')
+        ticker_key = str(ticker or '').strip().lower()
+        normalized = pd.DataFrame(index=frame.index)
+        source_columns = list(frame.columns)
+        for field in canonical_fields:
+            matches = []
+            for position, column in enumerate(source_columns):
+                parts = column if isinstance(column, tuple) else (column,)
+                normalized_parts = [str(part).strip().lower() for part in parts]
+                if field.lower() in normalized_parts:
+                    ticker_match = bool(ticker_key and ticker_key in normalized_parts)
+                    matches.append((not ticker_match, position))
+            if matches:
+                _, selected_position = min(matches)
+                normalized[field] = frame.iloc[:, selected_position]
+
+        if any(field not in normalized.columns for field in canonical_fields):
+            return None
+
+        index = pd.Index(frame.index)
+        if pd.api.types.is_numeric_dtype(index.dtype):
+            numeric_index = pd.to_numeric(index, errors='coerce')
+            median_value = float(numeric_index.dropna().median()) if numeric_index.notna().any() else 0.0
+            unit = 'ms' if abs(median_value) >= 1e11 else 's' if abs(median_value) >= 1e8 else None
+            parsed_index = pd.to_datetime(index, unit=unit, errors='coerce') if unit else pd.to_datetime(index, errors='coerce')
+        else:
+            parsed_index = pd.to_datetime(index, errors='coerce')
+        normalized.index = parsed_index
+        normalized = normalized.loc[~normalized.index.isna()]
+        if normalized.empty:
+            return None
+
+        for field in canonical_fields:
+            normalized[field] = pd.to_numeric(normalized[field], errors='coerce')
+        prices = normalized[['Open', 'High', 'Low', 'Close']]
+        finite_prices = prices.apply(
+            lambda column: column.map(lambda value: pd.notna(value) and float('-inf') < float(value) < float('inf'))
+        ).all(axis=1)
+        coherent_prices = (
+            (prices > 0).all(axis=1)
+            & (normalized['High'] >= normalized['Low'])
+            & (normalized['High'] >= prices[['Open', 'Close']].max(axis=1))
+            & (normalized['Low'] <= prices[['Open', 'Close']].min(axis=1))
+            & (normalized['Volume'] >= 0)
+        )
+        normalized = normalized.loc[finite_prices & coherent_prices]
+        normalized = normalized.sort_index()
+        normalized = normalized.loc[~normalized.index.duplicated(keep='last')]
+        if normalized.empty:
+            return None
+
+        inherited_attrs = dict(getattr(frame, 'attrs', {}) or {})
+        normalized.attrs.update(inherited_attrs)
+        resolved_source = source or inherited_attrs.get('data_source') or inherited_attrs.get('source') or 'unknown'
+        resolved_interval = (
+            requested_interval
+            or inherited_attrs.get('requested_interval')
+            or inherited_attrs.get('interval')
+            or inherited_attrs.get('bar_interval')
+            or 'unknown'
+        )
+        resolved_timezone = (
+            source_timezone
+            or inherited_attrs.get('source_timezone')
+            or inherited_attrs.get('timezone')
+        )
+        if not resolved_timezone:
+            index_timezone = getattr(normalized.index, 'tz', None)
+            resolved_timezone = str(index_timezone) if index_timezone is not None else 'unknown'
+        try:
+            first_timestamp = normalized.index[0]
+            last_timestamp = normalized.index[-1]
+            first_timestamp_text = first_timestamp.isoformat()
+            last_timestamp_text = last_timestamp.isoformat()
+        except (AttributeError, IndexError, TypeError):
+            first_timestamp_text = None
+            last_timestamp_text = None
+        normalized.attrs['data_source'] = resolved_source
+        normalized.attrs['historical_data_lineage'] = {
+            'ticker': str(ticker or inherited_attrs.get('ticker') or '').upper() or None,
+            'source': resolved_source,
+            'requested_period': requested_period or inherited_attrs.get('requested_period'),
+            'requested_interval': resolved_interval,
+            'bar_interval': resolved_interval,
+            'source_timezone': resolved_timezone,
+            'returned_rows': int(len(normalized)),
+            'first_bar_timestamp': first_timestamp_text,
+            'last_bar_timestamp': last_timestamp_text,
+            'timestamp_timezone': (
+                str(getattr(normalized.index, 'tz', None))
+                if getattr(normalized.index, 'tz', None) is not None else 'naive'
+            ),
+            'index_is_monotonic_increasing': bool(normalized.index.is_monotonic_increasing),
+            'duplicate_timestamp_count': int(normalized.index.duplicated().sum()),
+        }
+        normalized.attrs['ohlcv_validation'] = {
+            'status': 'valid',
+            'rows_returned': len(normalized),
+            'columns': list(canonical_fields),
+            'lineage': dict(normalized.attrs['historical_data_lineage']),
+        }
+        return normalized
+
+    def _get_historical_data_uncached(self, ticker, period='1mo', interval='1d', max_retries=3):
         """
         獲取歷史OHLCV數據（支持多數據源降級）
 
@@ -4254,6 +5077,11 @@ class DataFetcher:
                 days = period_days.get(period, 200)
 
                 hist = self.get_finnhub_candles(ticker, resolution='D', days=days)
+                if hist is not None and not hist.empty:
+                    hist = self._normalize_historical_ohlcv(
+                        hist, ticker=ticker, requested_period=period,
+                        requested_interval=interval, source='Finnhub',
+                    )
 
                 if hist is not None and not hist.empty:
                     logger.info(f"* 成功獲取 {ticker} 的 {len(hist)} 條歷史記錄 (Finnhub)")
@@ -4273,6 +5101,11 @@ class DataFetcher:
             try:
                 logger.info("  使用 IBKR API (第二優先級)...")
                 hist = self.ibkr_client.get_historical_data(ticker, period=period, interval=interval)
+                if hist is not None and not hist.empty:
+                    hist = self._normalize_historical_ohlcv(
+                        hist, ticker=ticker, requested_period=period,
+                        requested_interval=interval, source='IBKR',
+                    )
 
                 if hist is not None and not hist.empty:
                     logger.info(f"* 成功獲取 {ticker} 的 {len(hist)} 條歷史記錄 (IBKR)")
@@ -4286,14 +5119,22 @@ class DataFetcher:
                 self._record_api_failure('IBKR', f"get_historical_data: {e}")
                 self._record_fallback_failure('historical_data', 'IBKR', str(e))
 
+        return self._get_historical_data_fallbacks(ticker, period, interval)
+
+    def _get_historical_data_fallbacks(self, ticker, period, interval, *, minimum_bars=1):
+        """Try secondary historical providers without repeating IBKR or Finnhub."""
         # 方案2: yfinance（第三優先級 - 使用 curl_cffi，更不容易被限流）
         # 2025-12-07: 將 yfinance 提升到 Yahoo Finance V2 之前，因為 yfinance 0.2.66 有更好的 429 處理
         try:
             logger.info(f"  使用 yfinance 獲取歷史數據...")
             stock = self._get_cached_yfinance_ticker(ticker)
-            hist = stock.history(period=period, interval=interval)
+            hist = stock.history(period=period, interval=interval, auto_adjust=False)
+            hist = self._normalize_historical_ohlcv(
+                hist, ticker=ticker, requested_period=period,
+                requested_interval=interval, source='yfinance',
+            )
 
-            if hist is not None and not hist.empty:
+            if hist is not None and len(hist) >= minimum_bars:
                 logger.info(f"* 成功獲取 {ticker} 的 {len(hist)} 條歷史記錄 (yfinance)")
                 self._record_fallback('historical_data', 'yfinance')
                 return hist
@@ -4331,8 +5172,12 @@ class DataFetcher:
 
                             # 移除 NaN 行
                             hist = hist.dropna()
+                            hist = self._normalize_historical_ohlcv(
+                                hist, ticker=ticker, requested_period=period,
+                                requested_interval=interval, source='Yahoo Finance V2',
+                            )
 
-                            if not hist.empty:
+                            if hist is not None and len(hist) >= minimum_bars:
                                 logger.info(f"* 成功獲取 {ticker} 的 {len(hist)} 條歷史記錄 (Yahoo Finance V2)")
                                 self._record_fallback('historical_data', 'Yahoo Finance V2')
                                 return hist
@@ -4354,8 +5199,13 @@ class DataFetcher:
                 outputsize = 'full' if period in ['1y', '2y', '5y', 'max'] else 'compact'
 
                 hist = self.alpha_vantage_client.get_daily_prices(ticker, outputsize=outputsize)
-
                 if hist is not None and not hist.empty:
+                    hist = self._normalize_historical_ohlcv(
+                        hist, ticker=ticker, requested_period=period,
+                        requested_interval=interval, source='Alpha Vantage',
+                    )
+
+                if hist is not None and len(hist) >= minimum_bars:
                     logger.info(f"* 成功獲取 {ticker} 的 {len(hist)} 條歷史記錄 (Alpha Vantage)")
                     self._record_fallback('historical_data', 'Alpha Vantage')
                     return hist
@@ -4385,8 +5235,13 @@ class DataFetcher:
                 days = period_days.get(period, 100)
 
                 hist = self.massive_api_client.get_daily_prices(ticker, days=days)
-
                 if hist is not None and not hist.empty:
+                    hist = self._normalize_historical_ohlcv(
+                        hist, ticker=ticker, requested_period=period,
+                        requested_interval=interval, source='Massive API',
+                    )
+
+                if hist is not None and len(hist) >= minimum_bars:
                     logger.info(f"* 成功獲取 {ticker} 的 {len(hist)} 條歷史記錄 (Massive API)")
                     self._record_fallback('historical_data', 'Massive API')
                     return hist
@@ -4433,6 +5288,11 @@ class DataFetcher:
                             hist.set_index('Date', inplace=True)
 
                         if not hist.empty:
+                            hist = self._normalize_historical_ohlcv(
+                                hist, ticker=ticker, requested_period=period,
+                                requested_interval=interval, source='RapidAPI',
+                            )
+                        if hist is not None and len(hist) >= minimum_bars:
                             logger.info(f"* 成功獲取 {ticker} 的 {len(hist)} 條歷史記錄 (RapidAPI)")
                             self._record_fallback('historical_data', 'RapidAPI')
                             return hist
@@ -4453,6 +5313,14 @@ class DataFetcher:
     # ==================== 期權數據 ====================
 
     def get_option_expirations(self, ticker):
+        key = f"expirations:{str(ticker or '').upper()}"
+        cached = self._get_runtime_cache_entry('_runtime_expiration_cache', key)
+        if cached is not None:
+            return cached
+        result = self._get_option_expirations_uncached(ticker)
+        return self._cache_and_return_runtime_payload('_runtime_expiration_cache', key, result or [])
+
+    def _get_option_expirations_uncached(self, ticker):
         """
         獲取所有期權到期日期 (增強版：IBKR 優先)
 
@@ -4492,6 +5360,10 @@ class DataFetcher:
                     self._record_fallback_failure('option_expirations', 'ibkr', str(e))
 
             # 方案 2: Yahoo Finance V2 Client (備用)
+            # Option contract metadata is IBKR-only. Keep the old provider
+            # code below for reference, but never execute it.
+            return []
+
             if hasattr(self, 'yahoo_v2_client') and self.yahoo_v2_client:
                 try:
                     logger.info("  備用: 嘗試使用 Yahoo Finance V2 API...")
@@ -4596,6 +5468,8 @@ class DataFetcher:
 
             if has_quote_price:
                 yahoo_df.at[row_index, 'bid_ask_source'] = 'ibkr_opra'
+                yahoo_df.at[row_index, 'bid_ask_estimated'] = False
+                yahoo_df.at[row_index, 'quote_execution_status'] = 'unverified'
 
             return has_quote_price
 
@@ -4687,8 +5561,8 @@ class DataFetcher:
         return yahoo_df
 
     def get_option_chain(self, ticker, expiration, strike_range_pct=30,
-                         allow_fallback_to_secondary=True, current_price=None,
-                         stock_info=None):
+                         allow_fallback_to_secondary=False, current_price=None,
+                         stock_info=None, include_all_strikes=False):
         """
         獲取完整期權鏈（整合多數據源）- 優化內存使用
 
@@ -4738,6 +5612,7 @@ class DataFetcher:
             normalized_expiration,
             float(strike_range_pct),
             bool(allow_fallback_to_secondary),
+            bool(include_all_strikes),
             round(current_price, 4) if current_price > 0 else 0.0,
         )
         cached_option_chain = self._get_runtime_cache_entry(
@@ -4762,23 +5637,60 @@ class DataFetcher:
                 # 調用新的智能快照方法
                 # 如果有股價，則獲取 ATM +/- 30% (擴大一點範圍)
                 # 如果無股價，則獲取全部 (center_strike=None)
+                snapshot_kwargs = {
+                    'center_strike': (
+                        None if include_all_strikes
+                        else (current_price if current_price > 0 else None)
+                    )
+                }
+                if include_all_strikes:
+                    snapshot_kwargs['include_all_strikes'] = True
                 chain_data = self.ibkr_client.get_option_chain_snapshot(
                     ticker,
                     expiration,
-                    center_strike=current_price if current_price > 0 else None
+                    **snapshot_kwargs,
                 )
 
                 if chain_data and (chain_data['calls'] or chain_data['puts']):
+                    # IBKR model fields can be absent even when the quote is
+                    # executable.  Fill only those missing fields from the
+                    # American CRR model and retain explicit provenance.
+                    calculation_counts = self._enrich_ibkr_snapshot_calculations(
+                        chain_data,
+                        ticker=ticker,
+                        expiration=normalized_expiration,
+                        current_price=current_price,
+                    )
+                    chain_quality = chain_data.get('option_chain_quality')
+                    if not isinstance(chain_quality, dict):
+                        chain_quality = {}
+                    chain_quality.update(calculation_counts)
+                    chain_quality['local_calculation_enabled'] = bool(
+                        self.iv_calculator and self.greeks_calculator
+                    )
+                    chain_data['option_chain_quality'] = chain_quality
+                    chain_data['ibkr_market_data_quality'] = chain_quality
+
                     calls_df = self._add_option_column_aliases(pd.DataFrame(chain_data['calls']))
                     puts_df = self._add_option_column_aliases(pd.DataFrame(chain_data['puts']))
 
                     # 應用行使價過濾
-                    if not calls_df.empty and 'strike' in calls_df.columns and current_price > 0:
+                    if (
+                        not include_all_strikes
+                        and not calls_df.empty
+                        and 'strike' in calls_df.columns
+                        and current_price > 0
+                    ):
                         original_count = len(calls_df)
                         calls_df = calls_df[(calls_df['strike'] >= strike_min) & (calls_df['strike'] <= strike_max)]
                         logger.info(f"  Call 期權過濾: {original_count} -> {len(calls_df)} 個")
 
-                    if not puts_df.empty and 'strike' in puts_df.columns and current_price > 0:
+                    if (
+                        not include_all_strikes
+                        and not puts_df.empty
+                        and 'strike' in puts_df.columns
+                        and current_price > 0
+                    ):
                         original_count = len(puts_df)
                         puts_df = puts_df[(puts_df['strike'] >= strike_min) & (puts_df['strike'] <= strike_max)]
                         logger.info(f"  Put 期權過濾: {original_count} -> {len(puts_df)} 個")
@@ -4841,9 +5753,14 @@ class DataFetcher:
                             'ibkr_available': True,
                             'session_type': session if SESSION_UTILS_AVAILABLE else 'primary',
                             'liquidity_warnings': liquidity_warnings,
-                            'option_chain_quality': chain_data.get('option_chain_quality') or chain_data.get('ibkr_market_data_quality') or {},
-                            'ibkr_market_data_quality': chain_data.get('ibkr_market_data_quality') or chain_data.get('option_chain_quality') or {},
-                            'market_data_type': chain_data.get('market_data_type'),
+                             'option_chain_quality': chain_data.get('option_chain_quality') or chain_data.get('ibkr_market_data_quality') or {},
+                             'ibkr_market_data_quality': chain_data.get('ibkr_market_data_quality') or chain_data.get('option_chain_quality') or {},
+                             'market_data_type': chain_data.get('market_data_type'),
+                             'calculation_fallback': calculation_counts,
+                            'strike_scope': chain_data.get('strike_scope') or (
+                                'unknown' if include_all_strikes else 'within_configured_range'
+                            ),
+                            'contract_coverage': chain_data.get('contract_coverage') or {},
                         }
                         result, error = self._finalize_option_chain_result(result, expiration, 'IBKR Snapshot')
                         if error:
@@ -4870,6 +5787,16 @@ class DataFetcher:
                 f"! {ticker} {expiration} 已禁用次級期權鏈降級來源；IBKR 失敗後直接跳過"
             )
             return None
+
+        # Option data is sourced exclusively from IBKR. Keep the legacy
+        # argument for call compatibility, but never enable external option
+        # providers after an IBKR failure.
+        logger.warning(
+            "IBKR option chain unavailable for %s %s; external option fallbacks are disabled",
+            ticker,
+            expiration,
+        )
+        return None
 
         # 2. RapidAPI
         # ... (保留 RapidAPI 作為備用) ...
@@ -4970,6 +5897,19 @@ class DataFetcher:
 
                 # 清理內存
                 gc.collect()
+
+                # Preserve provider provenance on every row. A DataFrame
+                # otherwise loses the chain-level source when converted to
+                # the report/pipeline contract.
+                for frame in (calls, puts):
+                    if frame is None or frame.empty:
+                        continue
+                    frame['data_source'] = data_source
+                    frame['option_chain_source'] = data_source
+                    if 'iv_source' not in frame.columns:
+                        frame['iv_source'] = 'yahoo'
+                    frame['iv_source'] = frame['iv_source'].fillna('yahoo')
+                    frame['iv_source_effective'] = frame['iv_source']
 
                 result = {
                     'calls': calls,
@@ -5214,19 +6154,15 @@ class DataFetcher:
                         iv = iv / 100.0  # 轉換為小數形式
 
                 if risk_free_rate is None:
-                    risk_free_rate = self.get_risk_free_rate()
-                    if risk_free_rate:
-                        risk_free_rate = risk_free_rate / 100.0  # 轉換為小數形式
+                    risk_free_rate = self.get_option_pricing_rate(expiration).get('rate_decimal')
 
                 # 計算到期時間
-                from datetime import datetime
-                exp_date = datetime.strptime(expiration, '%Y-%m-%d')
-                today = datetime.now()
-                days_to_exp = (exp_date - today).days
-                time_to_exp = days_to_exp / 365.0
+                expiry_context = self._get_option_expiration_context(expiration)
+                days_to_exp = expiry_context['calendar_days_to_expiration']
+                time_to_exp = expiry_context['time_to_expiration_years']
 
                 # 驗證所有參數都可用
-                if all([stock_price, iv, risk_free_rate, time_to_exp > 0]):
+                if stock_price and iv and risk_free_rate is not None and time_to_exp > 0:
                     # 轉換期權類型
                     opt_type = 'call' if option_type.upper() == 'C' else 'put'
 
@@ -5271,16 +6207,8 @@ class DataFetcher:
         # 輸出完整嘗試路徑
         self._log_attempt_path('option_greeks')
         logger.warning("! 所有方案失敗，使用默認 Greeks 值")
-        default_greeks = {
-            'delta': 0.5 if option_type.upper() == 'C' else -0.5,
-            'gamma': 0.0,
-            'theta': 0.0,
-            'vega': 0.0,
-            'rho': 0.0,
-            'source': 'Default (All Methods Failed)'
-        }
-        self._record_fallback('option_greeks', 'default')
-        return default_greeks
+        logger.warning("IBKR and local Greeks unavailable; returning no option Greeks")
+        return None
 
     def get_atm_option(self, ticker, expiration, option_chain_data=None, current_price=None):
         """
@@ -5315,8 +6243,10 @@ class DataFetcher:
             puts = option_chain_data['puts']
 
             if current_price is None:
-                stock = yf.Ticker(ticker)
-                current_price = stock.info['currentPrice']
+                stock_info = self.get_stock_info(ticker)
+                current_price = stock_info.get('current_price') if stock_info else None
+                if current_price is None or float(current_price) <= 0:
+                    raise ValueError('IBKR-backed underlying price is required for ATM selection')
 
             strikes = calls['strike'].values
             logger.debug(f"  可用行使價數量: {len(strikes)}")
@@ -5391,8 +6321,7 @@ class DataFetcher:
             option_chain = self.get_option_chain(
                 ticker,
                 expiration,
-                current_price=current_price,
-                stock_info=stock_info,
+                current_price=atm_data.get('current_price'),
             )
             calls_df = option_chain.get('calls') if option_chain else None
             puts_df = option_chain.get('puts') if option_chain else None
@@ -5403,16 +6332,13 @@ class DataFetcher:
                 stock_info = self.get_stock_info(ticker)
                 stock_price = stock_info.get('current_price') if stock_info else None
 
-            iv_inversion_risk_free_rate = self.get_risk_free_rate()
-            if iv_inversion_risk_free_rate is None:
-                iv_inversion_risk_free_rate = 5.0
-            iv_inversion_risk_free_rate = float(iv_inversion_risk_free_rate) / 100.0
+            iv_inversion_risk_free_rate = self.get_option_pricing_rate(expiration).get('rate_decimal')
 
             iv_time_to_expiration = None
             try:
-                iv_days_to_exp = (datetime.strptime(expiration, '%Y-%m-%d') - datetime.now()).days
-                if iv_days_to_exp > 0:
-                    iv_time_to_expiration = iv_days_to_exp / 365.0
+                expiry_context = self._get_option_expiration_context(expiration)
+                if expiry_context['time_to_expiration_years'] > 0:
+                    iv_time_to_expiration = expiry_context['time_to_expiration_years']
             except Exception:
                 iv_time_to_expiration = None
 
@@ -5538,18 +6464,15 @@ class DataFetcher:
                     return None
 
             # 獲取無風險利率
-            risk_free_rate = self.get_risk_free_rate()
+            risk_free_rate = self.get_option_pricing_rate(expiration).get('rate_decimal')
             if risk_free_rate is None:
-                logger.warning("  ! 無法獲取無風險利率，使用默認值 5%")
-                risk_free_rate = 5.0
-            risk_free_rate = risk_free_rate / 100.0  # 轉換為小數形式
+                logger.warning("  ! 缺少有效期限利率，停止本地 IV 反推")
+                return None
 
             # 計算到期時間
-            from datetime import datetime
-            exp_date = datetime.strptime(expiration, '%Y-%m-%d')
-            today = datetime.now()
-            days_to_exp = (exp_date - today).days
-            time_to_exp = days_to_exp / 365.0
+            expiry_context = self._get_option_expiration_context(expiration)
+            days_to_exp = expiry_context['calendar_days_to_expiration']
+            time_to_exp = expiry_context['time_to_expiration_years']
 
             if time_to_exp <= 0:
                 logger.error("  x 期權已到期或到期時間無效")
@@ -5568,7 +6491,8 @@ class DataFetcher:
                 strike_price=strike,
                 risk_free_rate=risk_free_rate,
                 time_to_expiration=time_to_exp,
-                option_type=opt_type
+                option_type=opt_type,
+                option_style='american',
             )
 
             calculated_iv = iv_result.implied_volatility * 100  # 轉換為百分比
@@ -5702,8 +6626,8 @@ class DataFetcher:
                 logger.info("  步驟2: 獲取波動率...")
                 iv = self.extract_implied_volatility(ticker, expiration)
                 if iv is None:
-                    logger.warning("  ! 無法獲取 IV，使用默認值 30%")
-                    volatility = 0.30
+                    logger.warning("  ! 缺少 IV，停止理論定價")
+                    return None
                 else:
                     volatility = iv / 100.0  # 轉換為小數形式
                 logger.info(f"  * 波動率: {volatility*100:.2f}%")
@@ -5713,23 +6637,19 @@ class DataFetcher:
             # 步驟3: 獲取無風險利率
             if risk_free_rate is None:
                 logger.info("  步驟3: 獲取無風險利率...")
-                rate = self.get_risk_free_rate()
-                if rate is None:
-                    logger.warning("  ! 無法獲取無風險利率，使用默認值 5%")
-                    risk_free_rate = 0.05
-                else:
-                    risk_free_rate = rate / 100.0  # 轉換為小數形式
+                risk_free_rate = self.get_option_pricing_rate(expiration).get('rate_decimal')
+                if risk_free_rate is None:
+                    logger.warning("  ! 缺少有效期限利率，停止理論定價")
+                    return None
                 logger.info(f"  * 無風險利率: {risk_free_rate*100:.2f}%")
             else:
                 logger.info(f"  使用提供的無風險利率: {risk_free_rate*100:.2f}%")
 
             # 步驟4: 計算到期時間
             logger.info("  步驟4: 計算到期時間...")
-            from datetime import datetime
-            exp_date = datetime.strptime(expiration, '%Y-%m-%d')
-            today = datetime.now()
-            days_to_exp = (exp_date - today).days
-            time_to_exp = days_to_exp / 365.0
+            expiry_context = self._get_option_expiration_context(expiration)
+            days_to_exp = expiry_context['calendar_days_to_expiration']
+            time_to_exp = expiry_context['time_to_expiration_years']
 
             if time_to_exp <= 0:
                 logger.error("  x 期權已到期或到期時間無效")
@@ -5800,8 +6720,8 @@ class DataFetcher:
         """
         try:
             logger.info(f"開始獲取 {ticker} EPS...")
-            stock = yf.Ticker(ticker)
-            eps = stock.info.get('trailingEps', None)
+            info = self._get_cached_yfinance_payload(ticker, 'info') or {}
+            eps = info.get('trailingEps', None)
 
             if eps:
                 logger.info(f"* {ticker} EPS: ${eps:.2f}")
@@ -5831,10 +6751,10 @@ class DataFetcher:
         """
         try:
             logger.info(f"開始獲取 {ticker} 派息信息...")
-            stock = yf.Ticker(ticker)
+            stock = self._get_cached_yfinance_ticker(ticker)
 
             # 獲取派息歷史
-            div_hist = stock.dividends
+            div_hist = self._get_cached_yfinance_payload(ticker, 'dividends')
 
             if div_hist.empty:
                 logger.warning(f"! {ticker} 無派息歷史")
@@ -5900,13 +6820,16 @@ class DataFetcher:
             - 對於無股息股票，返回 0.0
             - 如果所有數據源都失敗，返回 0.0 並記錄警告
         """
+        cache_key = str(ticker or '').upper()
+        cached = self._get_runtime_cache_entry('_runtime_dividend_yield_cache', cache_key)
+        if cached is not None:
+            return cached
         try:
             logger.info(f"開始獲取 {ticker} 股息率...")
 
             # 方法1: Yahoo Finance info['dividendYield']（最優先）
             try:
-                stock = yf.Ticker(ticker)
-                info = stock.info
+                info = self._get_cached_yfinance_payload(ticker, 'info') or {}
 
                 if 'dividendYield' in info and info['dividendYield'] is not None:
                     dividend_yield = float(info['dividendYield'])
@@ -5915,7 +6838,7 @@ class DataFetcher:
                     if 0 <= dividend_yield <= 0.2:  # 合理範圍檢查（0% - 20%）
                         logger.info(f"* {ticker} 股息率: {dividend_yield*100:.2f}% (來源: Yahoo Finance)")
                         self._record_fallback('dividend_yield', 'Yahoo Finance', success=True)
-                        return dividend_yield
+                        return self._cache_and_return_runtime_payload('_runtime_dividend_yield_cache', cache_key, dividend_yield)
                     else:
                         logger.warning(f"! Yahoo Finance 股息率超出合理範圍: {dividend_yield*100:.2f}%")
 
@@ -5924,9 +6847,9 @@ class DataFetcher:
                 self._record_fallback('dividend_yield', 'Yahoo Finance', success=False, error_reason=str(e))
 
             # 方法2: Finviz fundamentals['dividend_yield']（降級方案）
-            if self.finviz_scraper:
+            if self._finviz_enabled() and self.finviz_scraper:
                 try:
-                    fundamentals = self.finviz_scraper.get_stock_fundamentals(ticker)
+                    fundamentals = self._get_cached_finviz_fundamentals(ticker)
 
                     if fundamentals and 'dividend_yield' in fundamentals:
                         div_yield_str = fundamentals['dividend_yield']
@@ -5942,7 +6865,7 @@ class DataFetcher:
                             if 0 <= dividend_yield <= 0.2:
                                 logger.info(f"* {ticker} 股息率: {dividend_yield*100:.2f}% (來源: Finviz)")
                                 self._record_fallback('dividend_yield', 'Finviz', success=True)
-                                return dividend_yield
+                                return self._cache_and_return_runtime_payload('_runtime_dividend_yield_cache', cache_key, dividend_yield)
                         else:
                             logger.debug(f"Finviz 顯示 {ticker} 無股息")
 
@@ -5982,7 +6905,7 @@ class DataFetcher:
                                 logger.info(f"* {ticker} 股息率: {dividend_yield*100:.2f}% (來源: 計算)")
                                 logger.info(f"  年度股息: ${annual_dividend:.2f}, 當前股價: ${current_price:.2f}")
                                 self._record_fallback('dividend_yield', 'Calculated', success=True)
-                                return dividend_yield
+                                return self._cache_and_return_runtime_payload('_runtime_dividend_yield_cache', cache_key, dividend_yield)
                             else:
                                 logger.warning(f"! 計算的股息率超出合理範圍: {dividend_yield*100:.2f}%")
 
@@ -5992,105 +6915,113 @@ class DataFetcher:
 
             # 所有方法都失敗，返回 0.0
             logger.info(f"* {ticker} 無股息或無法獲取股息率，使用 0.0")
-            return 0.0
+            return self._cache_and_return_runtime_payload('_runtime_dividend_yield_cache', cache_key, 0.0)
 
         except Exception as e:
             logger.error(f"x 獲取 {ticker} 股息率失敗: {e}")
             logger.error(traceback.format_exc())
-            return 0.0
+            return self._cache_and_return_runtime_payload('_runtime_dividend_yield_cache', cache_key, 0.0)
 
     def get_discrete_dividends(self, ticker: str) -> list:
-        """
-        獲取未來離散股息時間表 (Discrete Dividends Schedule)
+        """Return provider next-event data only; never infer quarterly payments.
 
-        數據來源優先級:
-        1. IBKR (Tick 59)
-        2. Yahoo Finance (根據 info 或歷史派息推測)
-
-        返回:
-            list: 包含 (time_to_ex_date_years, dividend_amount) 的列表
+        Generic tick 456 returns dividend tick 59. Historical payments and
+        annual yield / 4 do not establish a future ex-date or cash amount.
         """
-        discrete_divs = []
+        cache_key = str(ticker or '').upper()
+        cached = self._get_runtime_cache_entry('_runtime_discrete_dividends_cache', cache_key)
+        sources = getattr(self, '_discrete_dividend_source_by_ticker', None)
+        if sources is None:
+            sources = self._discrete_dividend_source_by_ticker = {}
+        if cached is not None:
+            self._last_discrete_dividends_source = sources.get(cache_key, 'unverified_cached_schedule')
+            return cached
+        schedule, source = [], 'unavailable'
         try:
-            # 優先使用 IBKR 獲取
-            if self.ibkr_client and self.ibkr_client.is_connected():
-                logger.info(f"嘗試從 IBKR 獲取 {ticker} 離散股息時間表...")
-                discrete_divs = self.ibkr_client.get_discrete_dividends(ticker)
-                if discrete_divs:
-                    self._record_fallback('discrete_dividends', 'IBKR', success=True)
-                    return discrete_divs
-                else:
-                    self._record_fallback('discrete_dividends', 'IBKR', success=False, error_reason='No data returned')
+            client = getattr(self, 'ibkr_client', None)
+            if client and client.is_connected():
+                schedule = client.get_discrete_dividends(ticker) or []
+                source = 'IBKR_provider_reported_next_event_only' if schedule else 'unavailable'
+                event_store = getattr(self, '_dividend_events_by_ticker', None)
+                if event_store is None:
+                    event_store = self._dividend_events_by_ticker = {}
+                event_store[cache_key] = copy.deepcopy(
+                    getattr(client, '_dividend_events_by_ticker', {}).get(cache_key, [])
+                )
+                self._record_fallback('discrete_dividends', 'IBKR', success=bool(schedule))
+        except Exception as exc:
+            logger.warning('Provider dividend event unavailable for %s: %s', ticker, exc)
+        sources[cache_key] = source
+        self._last_discrete_dividends_source = source
+        return self._cache_and_return_runtime_payload('_runtime_discrete_dividends_cache', cache_key, schedule)
 
-            # 降級方案: Yahoo Finance 推測
-            logger.info(f"嘗試從 Yahoo Finance 推斷 {ticker} 離散股息時間表...")
-            stock = yf.Ticker(ticker)
-            info = stock.info
-            now = datetime.now()
+    def get_option_pricing_rate(self, expiration: str, *, now=None) -> Dict[str, Any]:
+        """Match the option horizon; keep get_risk_free_rate's 10Y macro field.
 
-            # 使用 info 中的下一次派息日
-            ex_date_ts = info.get('exDividendDate')
-            div_rate = info.get('dividendRate', 0.0)
+        Fetch the whole curve once per analysis. Missing/stale rate metadata
+        never silently becomes a zero rate or an unmatched 10Y pricing rate.
+        """
+        from data_layer.option_pricing_inputs import fetch_treasury_curve, match_treasury_rate
+        expiry = self._get_option_expiration_context(expiration, now=now)
+        valuation_day = expiry['valuation_time'].date()
+        key = valuation_day.isoformat()
+        cache = getattr(self, '_runtime_option_curve_cache', None)
+        if cache is None:
+            cache = self._runtime_option_curve_cache = {}
+        curve = self._get_runtime_cache_entry('_runtime_option_curve_cache', key)
+        if curve is None:
+            curve_file = getattr(self, '_option_curve_cache_file', Path(settings.CACHE_DIR) / 'option_treasury_curve.json')
+            try:
+                saved = json.loads(curve_file.read_text(encoding='utf-8'))
+            except (OSError, TypeError, ValueError):
+                saved = {}
+            try:
+                loader = getattr(self, '_option_curve_loader', fetch_treasury_curve)
+                curve = loader(as_of=valuation_day)
+                try:
+                    curve_file.parent.mkdir(parents=True, exist_ok=True)
+                    curve_file.write_text(json.dumps(curve), encoding='utf-8')
+                except OSError:
+                    pass
+            except Exception as exc:
+                curve = {**saved, 'fetch_error': str(exc),
+                         'retrieval_status': 'cached_after_fetch_failure' if saved else 'unavailable'}
+            self._cache_and_return_runtime_payload('_runtime_option_curve_cache', key, curve)
+        result = match_treasury_rate(
+            curve, horizon_years=expiry['time_to_expiration_years'], valuation_date=valuation_day,
+        )
+        result['expiration'] = expiry['expiration_date'].isoformat()
+        result['retrieval_status'] = curve.get('retrieval_status', 'fetched')
+        if curve.get('fetch_error'):
+            result['fetch_error'] = curve['fetch_error']
+        return result
 
-            if ex_date_ts and div_rate > 0:
-                ex_date = datetime.fromtimestamp(ex_date_ts)
-                if ex_date > now:
-                    # 股息率通常是 annual，單次派息可能需要除以 4 (假設季息為多數美股)
-                    freq_div = div_rate / 4.0
-
-                    years_to_ex = (ex_date - now).days / 365.25
-                    discrete_divs.append((years_to_ex, freq_div))
-
-                    # 預測接下來的 3 個季度
-                    for i in range(1, 4):
-                        proj_date = ex_date + timedelta(days=91.25 * i)
-                        d_years = (proj_date - now).days / 365.25
-                        if d_years > 0:
-                            discrete_divs.append((d_years, freq_div))
-
-                    logger.info(f"* {ticker} 離散股息預測: {discrete_divs} (來源: Yahoo Info)")
-                    self._record_fallback('discrete_dividends', 'Yahoo Info', success=True)
-                    return discrete_divs
-
-            # 再降級方案: 根據歷史股息紀錄推測
-            hist_divs = stock.dividends
-            if not hist_divs.empty:
-                last_div_date = hist_divs.index[-1]
-                if hasattr(last_div_date, 'tz') and last_div_date.tz is not None:
-                    import pytz
-                    now_tz = now.replace(tzinfo=pytz.UTC).astimezone(last_div_date.tz)
-                else:
-                    now_tz = now
-
-                last_amt = float(hist_divs.iloc[-1])
-
-                # 推測下一次派息日 (大概是 3 個月後)
-                next_div_date = last_div_date + timedelta(days=91.25)
-
-                # 如果下一次派息日已經過了，就無限加 3 個月直到未來
-                while next_div_date <= now_tz:
-                    next_div_date += timedelta(days=91.25)
-
-                for i in range(4):
-                    proj_date = next_div_date + timedelta(days=91.25 * i)
-                    d_years = (proj_date - now_tz).days / 365.25
-                    if d_years > 0:
-                        discrete_divs.append((d_years, last_amt))
-
-                logger.info(f"* {ticker} 離散股息推斷: {discrete_divs} (來源: Yahoo History)")
-                self._record_fallback('discrete_dividends', 'Yahoo History', success=True)
-                return discrete_divs
-
-        except Exception as e:
-            logger.error(f"x 獲取 {ticker} 離散股息失敗: {e}")
-            self._record_fallback('discrete_dividends', 'Yahoo Finance', success=False, error_reason=str(e))
-
-        logger.info(f"* {ticker} 無法獲取離散股息，返回空列表")
-        return []
-
-    # ==================== 宏觀數據 ====================
+    def get_option_dividend_inputs(self, ticker: str, expiration: str, *, now=None) -> Dict[str, Any]:
+        """Re-use dated provider events, filtered to this contract's exact horizon."""
+        from data_layer.option_pricing_inputs import select_dividend_inputs
+        expiry = self._get_option_expiration_context(expiration, now=now)
+        self.get_discrete_dividends(ticker)
+        return select_dividend_inputs(
+            getattr(self, '_dividend_events_by_ticker', {}).get(str(ticker).upper(), []),
+            valuation_time=expiry['valuation_time'], horizon_years=expiry['time_to_expiration_years'],
+        )
 
     def get_risk_free_rate(self):
+        # Minimal injected fetchers used by legacy callers may not initialize
+        # runtime caches; preserve their existing fallback semantics.
+        runtime_cache_ready = hasattr(self, '_runtime_fetch_ledger')
+        if runtime_cache_ready:
+            cached = self._get_runtime_cache_entry('_runtime_risk_free_cache', 'risk_free_rate:US10Y')
+            if cached is not None:
+                return cached
+        result = self._get_risk_free_rate_uncached()
+        if not runtime_cache_ready:
+            return result
+        return self._cache_and_return_runtime_payload(
+            '_runtime_risk_free_cache', 'risk_free_rate:US10Y', result
+        )
+
+    def _get_risk_free_rate_uncached(self):
         """
         獲取無風險利率 (10年期國債收益率)
 
@@ -6254,6 +7185,10 @@ class DataFetcher:
 
     def get_historical_iv(self, ticker: str, days: int = 252) -> Optional[pd.Series]:
         """???????????????????? ATM IV????? HV proxy?"""
+        cache_key = (str(ticker or '').upper(), int(days))
+        cached = self._get_runtime_cache_entry('_runtime_historical_iv_cache', cache_key)
+        if cached is not None:
+            return cached
         try:
             logger.info(f"???? {ticker} ??? IV ???{days} ??...")
             required_points = max(1, min(int(days), 200))
@@ -6262,7 +7197,9 @@ class DataFetcher:
             if getattr(self, 'enable_local_observed_iv_history', False):
                 local_series = self._load_local_observed_iv_history(ticker, required_points)
                 if local_series is not None and len(local_series) > 0:
-                    return local_series
+                    return self._cache_and_return_runtime_payload(
+                        '_runtime_historical_iv_cache', cache_key, local_series
+                    )
 
             extended_days = days + 30
             try:
@@ -6299,7 +7236,9 @@ class DataFetcher:
                 self.last_historical_iv_details = details
 
                 logger.info(f"* ??? {ticker} ? HV proxy ????: {len(historical_iv)} ?")
-                return historical_iv
+                return self._cache_and_return_runtime_payload(
+                    '_runtime_historical_iv_cache', cache_key, historical_iv
+                )
 
             except Exception as e:
                 logger.warning(f"! yfinance ?? IV ????: {e}")
@@ -6352,6 +7291,23 @@ class DataFetcher:
         return series
 
     def get_earnings_calendar(self, ticker):
+        """One calendar lookup per symbol/run, including unsuccessful lookups."""
+        symbol = str(ticker).strip().upper()
+        cache = getattr(self, '_runtime_earnings_calendar_cache', None)
+        if cache is None:
+            cache = self._runtime_earnings_calendar_cache = {}
+        if symbol in cache:
+            return self._get_runtime_cache_entry('_runtime_earnings_calendar_cache', symbol)
+        result = self._get_earnings_calendar_uncached(symbol)
+        if isinstance(result, dict):
+            result = {**result, 'ticker': symbol,
+                      'observed_at': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+        cache[symbol] = self._clone_runtime_payload(result)
+        self._record_runtime_fetch(f'_runtime_earnings_calendar_cache:{symbol}', event='fetch',
+                                   source=result.get('data_source') if isinstance(result, dict) else None)
+        return self._clone_runtime_payload(result)
+
+    def _get_earnings_calendar_uncached(self, ticker):
         """
         獲取業績發布日期（多層降級）- 岗位10監察
 
@@ -6382,8 +7338,8 @@ class DataFetcher:
                 logger.info("  使用 Finnhub API...")
 
                 # 獲取財報日曆 (未來90天)
-                from_date = datetime.now().strftime('%Y-%m-%d')
-                to_date = (datetime.now() + timedelta(days=90)).strftime('%Y-%m-%d')
+                from_date = datetime.now(EASTERN).strftime('%Y-%m-%d')
+                to_date = (datetime.now(EASTERN) + timedelta(days=90)).strftime('%Y-%m-%d')
 
                 earnings = self.finnhub_client.earnings_calendar(
                     _from=from_date,
@@ -6393,14 +7349,25 @@ class DataFetcher:
                 )
 
                 if earnings and 'earningsCalendar' in earnings:
-                    calendar = earnings['earningsCalendar']
+                    # Neither ordering nor symbol isolation is assumed.
+                    calendar = []
+                    for row in earnings['earningsCalendar'] or []:
+                        if not isinstance(row, dict) or str(row.get('symbol') or '').upper() != ticker:
+                            continue
+                        try:
+                            event_date = datetime.strptime(str(row.get('date')), '%Y-%m-%d').date()
+                        except (TypeError, ValueError):
+                            continue
+                        if from_date <= event_date.isoformat() <= to_date:
+                            calendar.append(row)
+                    calendar.sort(key=lambda row: row['date'])
 
                     if len(calendar) > 0:
                         next_earnings = calendar[0]
 
                         result = {
                             'next_earnings_date': next_earnings.get('date', ''),
-                            'earnings_call_time': next_earnings.get('hour', 'bmo'),
+                            'earnings_call_time': next_earnings.get('hour') or 'unknown',
                             'eps_estimate': next_earnings.get('epsEstimate', 0),
                             'revenue_estimate': next_earnings.get('revenueEstimate', 0),
                             'data_source': 'finnhub',
@@ -6429,11 +7396,13 @@ class DataFetcher:
             calendar = self._get_cached_yfinance_payload(ticker, 'calendar')
             earnings_dates = self._extract_yfinance_earnings_dates(calendar)
 
+            next_date = None
             if earnings_dates:
-                now_ts = pd.Timestamp(datetime.now())
-                future_dates = [ts for ts in earnings_dates if ts >= now_ts - pd.Timedelta(days=1)]
-                next_date = min(future_dates) if future_dates else max(earnings_dates)
+                today = datetime.now(EASTERN).date()
+                future_dates = [ts for ts in earnings_dates if ts.date() >= today]
+                next_date = min(future_dates, key=lambda ts: ts.date()) if future_dates else None
 
+            if next_date is not None:
                 result = {
                     'next_earnings_date': next_date.strftime('%Y-%m-%d'),
                     'earnings_call_time': 'unknown',
@@ -6624,6 +7593,10 @@ class DataFetcher:
             logger.debug(f"  數據質量: {data_quality} ({available_fields}/{len(all_expected_fields)} 字段可用)")
 
             # 添加元數據
+            missing_fields = [
+                field for field in all_expected_fields
+                if finviz_data.get(field) is None
+            ]
             finviz_data['missing_fields'] = missing_fields
             finviz_data['supplemented_fields'] = supplemented_fields
             finviz_data['data_quality'] = data_quality
@@ -6717,11 +7690,11 @@ class DataFetcher:
             logger.error(f"x 推測業績日期失敗: {e}")
             return None
 
-    def get_dividend_calendar(self, ticker):
+    def get_dividend_calendar(self, ticker, *, as_of=None):
         """
         獲取派息日期 - 岗位9監察
 
-        優先使用yfinance，失敗則嘗試finnhub
+        只接受觀察日當天或之後有日期的供應商事件；歷史派息不推算未來除息日。
 
         參數:
             ticker: 股票代碼
@@ -6736,45 +7709,68 @@ class DataFetcher:
         """
         try:
             logger.info(f"開始獲取 {ticker} 派息信息...")
+            from calculation_layer.intraday_session import EASTERN
+
+            valuation_time = as_of or datetime.now(EASTERN)
+            if not isinstance(valuation_time, datetime):
+                valuation_time = datetime.combine(valuation_time, datetime.min.time(), tzinfo=EASTERN)
+            elif valuation_time.tzinfo is None:
+                valuation_time = valuation_time.replace(tzinfo=EASTERN)
+            else:
+                valuation_time = valuation_time.astimezone(EASTERN)
+            valuation_day = valuation_time.date()
 
             # 方法1: 使用yfinance (主要)
-            stock = yf.Ticker(ticker)
-            info = stock.info
+            info = self._get_cached_yfinance_payload(ticker, 'info') or {}
 
             result = {
                 'ex_dividend_date': '',
                 'payment_date': '',
-                'dividend_amount': 0.0,
-                'frequency': ''
+                'dividend_amount': None,
+                'annual_dividend_rate': None,
+                'frequency': '',
+                'event_status': 'unavailable',
+                'data_source': None,
+                'issuer_confirmed': False,
             }
 
-            # 從info獲取派息信息
+            # Yahoo exDividendDate may be the latest historical date. It is
+            # usable as a calendar event only when it is not before valuation.
             if 'exDividendDate' in info and info['exDividendDate']:
                 try:
-                    ex_date = datetime.fromtimestamp(info['exDividendDate'])
-                    result['ex_dividend_date'] = ex_date.strftime('%Y-%m-%d')
-                except:
-                    pass
+                    ex_date = datetime.fromtimestamp(
+                        float(info['exDividendDate']), tz=timezone.utc
+                    ).astimezone(EASTERN).date()
+                    if ex_date >= valuation_day:
+                        result['ex_dividend_date'] = ex_date.isoformat()
+                        result['event_status'] = 'provider_reported_next'
+                        result['data_source'] = 'yfinance_info'
+                    else:
+                        result['event_status'] = 'historical_only'
+                        result['data_source'] = 'yfinance_info'
+                except (TypeError, ValueError, OSError, OverflowError):
+                    logger.debug('無法解析 Yahoo 除息日期: %r', info.get('exDividendDate'))
 
-            if 'dividendRate' in info:
-                result['dividend_amount'] = info.get('dividendRate', 0.0)
+            # dividendRate is an annualized rate, not the amount of the next
+            # individual payment. Keep it separate from event cash amounts.
+            try:
+                annual_rate = float(info.get('dividendRate'))
+                if math.isfinite(annual_rate) and annual_rate >= 0:
+                    result['annual_dividend_rate'] = annual_rate
+            except (TypeError, ValueError):
+                pass
 
             # 推測派息頻率
-            dividends = stock.dividends
+            dividends = self._get_cached_yfinance_payload(ticker, 'dividends')
             if len(dividends) >= 4:
                 result['frequency'] = '季度'
             elif len(dividends) >= 2:
                 result['frequency'] = '半年'
             elif len(dividends) >= 1:
                 result['frequency'] = '年度'
-
-            # 如果yfinance沒有除息日，嘗試從歷史推測
-            if not result['ex_dividend_date'] and len(dividends) > 0:
-                last_dividend_date = dividends.index[-1]
-                # 推測下次派息日期 (約3個月後)
-                next_dividend_date = last_dividend_date + timedelta(days=90)
-                result['ex_dividend_date'] = next_dividend_date.strftime('%Y-%m-%d')
-                logger.info(f"  (推測) 下次除息日: {result['ex_dividend_date']}")
+            if len(dividends) > 0 and not result['ex_dividend_date']:
+                result['event_status'] = 'historical_only'
+                result['data_source'] = result['data_source'] or 'yfinance_dividend_history'
 
             if result['ex_dividend_date']:
                 logger.info(f"* {ticker} 除息日: {result['ex_dividend_date']}")
@@ -6791,23 +7787,42 @@ class DataFetcher:
                 try:
                     dividends_data = self.finnhub_client.stock_dividends(
                         ticker,
-                        _from=(datetime.now() - timedelta(days=365)).strftime('%Y-%m-%d'),
-                        to=(datetime.now() + timedelta(days=180)).strftime('%Y-%m-%d')
+                        _from=(valuation_day - timedelta(days=365)).strftime('%Y-%m-%d'),
+                        to=(valuation_day + timedelta(days=180)).strftime('%Y-%m-%d')
                     )
 
                     if dividends_data and len(dividends_data) > 0:
-                        # 查找未來的派息日期
-                        future_dividends = [d for d in dividends_data
-                                          if datetime.strptime(d.get('exDate', ''), '%Y-%m-%d') > datetime.now()]
+                        future_dividends = []
+                        for event in dividends_data:
+                            try:
+                                ex_day = datetime.strptime(
+                                    str(event.get('exDate', '')), '%Y-%m-%d'
+                                ).date()
+                            except (TypeError, ValueError):
+                                continue
+                            if ex_day >= valuation_day:
+                                future_dividends.append((ex_day, event))
 
-                        if future_dividends:
-                            latest = future_dividends[0]
-                        else:
-                            latest = dividends_data[-1]
+                        if not future_dividends:
+                            result['event_status'] = 'historical_only'
+                            result['data_source'] = 'Finnhub'
+                            self._record_fallback_failure(
+                                'dividend_calendar', 'Finnhub',
+                                '回應沒有觀察日當天或之後的除息事件'
+                            )
+                            return result
 
-                        result['ex_dividend_date'] = latest.get('exDate', '')
-                        result['payment_date'] = latest.get('payDate', '')
-                        result['dividend_amount'] = latest.get('amount', 0.0)
+                        ex_day, next_event = min(future_dividends, key=lambda item: item[0])
+                        result['ex_dividend_date'] = ex_day.isoformat()
+                        result['payment_date'] = next_event.get('payDate', '') or ''
+                        try:
+                            amount = float(next_event.get('amount'))
+                            if math.isfinite(amount) and amount >= 0:
+                                result['dividend_amount'] = amount
+                        except (TypeError, ValueError):
+                            pass
+                        result['event_status'] = 'provider_reported_next'
+                        result['data_source'] = 'Finnhub'
 
                         logger.info(f"* {ticker} 除息日(Finnhub): {result['ex_dividend_date']}")
                         self._record_fallback('dividend_calendar', 'Finnhub')
@@ -6824,7 +7839,7 @@ class DataFetcher:
             # 所有方案都失敗，輸出完整嘗試路徑
             self._log_attempt_path('dividend_calendar')
             logger.warning(f"! {ticker} 無派息信息")
-            return None
+            return result
 
         except Exception as e:
             logger.error(f"x 獲取 {ticker} 派息信息失敗: {e}")
@@ -6833,7 +7848,13 @@ class DataFetcher:
 
     # ==================== 完整數據包 ====================
 
-    def get_complete_analysis_data(self, ticker, expiration=None, include_dark_pool=False):
+    def get_complete_analysis_data(
+        self,
+        ticker,
+        expiration=None,
+        include_dark_pool=False,
+        include_all_strikes=False,
+    ):
         """
         獲取完整的分析所需數據包
 
@@ -6888,17 +7909,40 @@ class DataFetcher:
                         default=0.0,
                     )
                     if ibkr_live_price > 0:
-                        current_price = float(ibkr_live_price)
-                        stock_info['current_price'] = current_price
-                        stock_info['current_price_source'] = 'ibkr_live_tick'
-                        stock_info['ibkr_live_price'] = current_price
-                        stock_info['ibkr_live_price_fields'] = {
+                        ibkr_quote = {
+                            **stock_info,
+                            'current_price': float(ibkr_live_price),
+                            'current_price_source': 'ibkr_live_tick',
+                            'price_data_source': 'ibkr_tick',
+                            'price_is_previous_close': ibkr_live_data.get('price_is_previous_close'),
+                            'source_timestamp': ibkr_live_data.get('source_timestamp'),
+                            'observed_at': ibkr_live_data.get('observed_at'),
+                            'market_data_type': ibkr_live_data.get('market_data_type'),
+                            'outside_rth': ibkr_live_data.get('outside_rth'),
+                        }
+                        ibkr_quote = self._enforce_stock_quote_freshness(ibkr_quote)
+                        if ibkr_quote.get('quote_usable_for_execution'):
+                            stock_info = ibkr_quote
+                            current_price = float(ibkr_live_price)
+                            current_price_source = 'ibkr_live_tick'
+                            stock_info['ibkr_live_price'] = current_price
+                            stock_info['ibkr_live_price_fields'] = {
                             'price': ibkr_live_data.get('price'),
                             'mark_price': ibkr_live_data.get('mark_price'),
                             'last_price': ibkr_live_data.get('last_price'),
                         }
-                        current_price_source = 'ibkr_live_tick'
-                        logger.info(f"  * Using IBKR live stock price for intraday analysis: ${current_price:.2f}")
+                            logger.info(f"  * Using recent IBKR observation for intraday analysis: ${current_price:.2f}")
+                        else:
+                            logger.warning(
+                                "  ! IBKR underlying quote is not usable: %s",
+                                ibkr_quote.get('freshness_reason') or ibkr_quote.get('freshness'),
+                            )
+                    # Preserve the complete read-only stock tick snapshot for
+                    # Modules 36/37.  Do not flatten missing shortable fields
+                    # into zero: downstream reports must distinguish unknown
+                    # broker data from a real zero.
+                    if isinstance(ibkr_live_data, dict):
+                        stock_info['ibkr_stock_snapshot'] = dict(ibkr_live_data)
                 except Exception as exc:
                     logger.warning(f"  ! IBKR live stock price refresh failed: {exc}")
 
@@ -6906,7 +7950,7 @@ class DataFetcher:
             if False and stock_info.get('data_source') != 'Finviz' and hasattr(self, 'finviz_scraper') and self.finviz_scraper:
                 logger.info("  補充 Finviz 數據...")
                 try:
-                    finviz_data = self.finviz_scraper.get_stock_fundamentals(ticker)
+                    finviz_data = self._get_cached_finviz_fundamentals(ticker)
                     if finviz_data:
                         # 補充 Finviz 特有的字段
                         finviz_fields_to_add = [
@@ -6953,7 +7997,24 @@ class DataFetcher:
                 expirations = self.get_option_expirations(ticker)
                 if not expirations:
                     raise ValueError(f"{ticker} 無可用期權")
-                expiration = expirations[0]  # 最近期權
+                from utils.options_calendar import select_default_expiration
+
+                expiration = select_default_expiration(expirations)
+                if expiration is None:
+                    raise ValueError(
+                        f"{ticker} 沒有可用到期日在預設 30–90 個日曆日範圍內；"
+                        "請明確指定到期日後再分析"
+                    )
+
+            expiration_context = self._get_option_expiration_context(expiration)
+            if (
+                not np.isfinite(expiration_context['time_to_expiration_years'])
+                or expiration_context['time_to_expiration_years'] <= 0
+            ):
+                raise ValueError(
+                    f"Option expiry {expiration!s} is not an active US options session"
+                )
+            expiration = expiration_context['expiration_date'].isoformat()
 
             logger.info(f"使用期權到期日: {expiration}")
 
@@ -6964,6 +8025,7 @@ class DataFetcher:
                 expiration,
                 current_price=current_price,
                 stock_info=stock_info,
+                include_all_strikes=include_all_strikes,
             )
             if not option_chain:
                 raise ValueError(f"無法獲取 {ticker} 期權鏈")
@@ -6994,15 +8056,13 @@ class DataFetcher:
                 fallback_chain_ivs.sort()
                 chain_iv_fallback = fallback_chain_ivs[len(fallback_chain_ivs) // 2]
 
-            iv_inversion_risk_free_rate = self.get_risk_free_rate()
-            if iv_inversion_risk_free_rate is None:
-                iv_inversion_risk_free_rate = 5.0
-            iv_inversion_risk_free_rate = float(iv_inversion_risk_free_rate) / 100.0
+            option_pricing_rate = self.get_option_pricing_rate(expiration)
+            iv_inversion_risk_free_rate = option_pricing_rate.get('rate_decimal')
             iv_time_to_expiration = None
             try:
-                iv_days_to_exp = (datetime.strptime(expiration, '%Y-%m-%d') - datetime.now()).days
-                if iv_days_to_exp > 0:
-                    iv_time_to_expiration = iv_days_to_exp / 365.0
+                expiry_context = self._get_option_expiration_context(expiration)
+                if expiry_context['time_to_expiration_years'] > 0:
+                    iv_time_to_expiration = expiry_context['time_to_expiration_years']
             except Exception:
                 iv_time_to_expiration = None
 
@@ -7081,7 +8141,9 @@ class DataFetcher:
 
             # 計算天數至到期
             exp_date = pd.to_datetime(expiration).to_pydatetime()
-            today_dt = datetime.now()
+            # Expiry eligibility and DTE are exchange-calendar concepts. Use
+            # the US options market date even when this process runs in Asia.
+            today_dt = datetime.now(EASTERN)
             calendar_days_to_exp = max(0, (exp_date.date() - today_dt.date()).days)
             if self.trading_days_calc:
                 days_to_exp = self.trading_days_calc.calculate_trading_days(
@@ -7095,15 +8157,45 @@ class DataFetcher:
             option_chain_session_type = option_chain.get('session_type') if isinstance(option_chain, dict) else None
 
             # 組合完整數據包
+            history_attrs = getattr(historical_data, 'attrs', {}) if historical_data is not None else {}
+            historical_data_lineage = (
+                dict(history_attrs.get('historical_data_lineage') or {})
+                if isinstance(history_attrs, dict) else {}
+            )
+            if historical_data is not None and hasattr(historical_data, 'index'):
+                historical_data_lineage.setdefault('ticker', str(ticker or '').upper())
+                historical_data_lineage.setdefault('source', history_attrs.get('data_source', 'unknown'))
+                historical_data_lineage.setdefault('requested_period', '1y')
+                historical_data_lineage.setdefault('requested_interval', '1d')
+                historical_data_lineage.setdefault('bar_interval', historical_data_lineage.get('requested_interval', 'unknown'))
+                historical_data_lineage.setdefault('returned_rows', int(len(historical_data)))
+                historical_data_lineage.setdefault(
+                    'first_bar_timestamp', historical_data.index[0].isoformat() if len(historical_data.index) else None
+                )
+                historical_data_lineage.setdefault(
+                    'last_bar_timestamp', historical_data.index[-1].isoformat() if len(historical_data.index) else None
+                )
+                index_tz = getattr(historical_data.index, 'tz', None)
+                historical_data_lineage.setdefault('timestamp_timezone', str(index_tz) if index_tz is not None else 'naive')
+
             complete_data = {
                 'ticker': ticker,
-                'timestamp': datetime.now(),
+                'timestamp': datetime.now(EASTERN),
                 'analysis_date': today_dt.strftime('%Y-%m-%d'),
                 'stock_info': self._clone_runtime_payload(stock_info),
+                'ibkr_stock_snapshot': self._clone_runtime_payload(
+                    stock_info.get('ibkr_stock_snapshot')
+                ) if isinstance(stock_info.get('ibkr_stock_snapshot'), dict) else None,
 
                 # 股票數據（使用 .get() 確保有默認值）
                 'current_price': current_price,
                 'current_price_source': current_price_source,
+                'current_price_freshness': stock_info.get('freshness'),
+                'current_price_freshness_reason': stock_info.get('freshness_reason'),
+                'current_price_source_timestamp': stock_info.get('source_timestamp'),
+                'current_price_observed_at': stock_info.get('observed_at'),
+                'current_price_realtime_eligible': stock_info.get('realtime_eligible'),
+                'quote_usable_for_execution': stock_info.get('quote_usable_for_execution'),
                 'stock_open': stock_info.get('open', 0),
                 'stock_high': stock_info.get('high', 0),
                 'stock_low': stock_info.get('low', 0),
@@ -7160,6 +8252,7 @@ class DataFetcher:
 
                 # 宏觀數據
                 'risk_free_rate': risk_free_rate,
+                'option_pricing_rate': option_pricing_rate,
                 'vix': vix,
 
                 # 業績和派息數據
@@ -7169,9 +8262,15 @@ class DataFetcher:
                 'ex_dividend_date': dividend_calendar.get('ex_dividend_date', '') if dividend_calendar else '',
                 'dividend_payment_date': dividend_calendar.get('payment_date', '') if dividend_calendar else '',
                 'dividend_frequency': dividend_calendar.get('frequency', '') if dividend_calendar else '',
+            'dividend_event_status': dividend_calendar.get('event_status', 'unavailable') if dividend_calendar else 'unavailable',
+            'dividend_event_source': dividend_calendar.get('data_source') if dividend_calendar else None,
+            'dividend_event_amount': dividend_calendar.get('dividend_amount') if dividend_calendar else None,
+            'annual_dividend_rate': dividend_calendar.get('annual_dividend_rate') if dividend_calendar else None,
+            'dividend_event_issuer_confirmed': bool(dividend_calendar.get('issuer_confirmed')) if dividend_calendar else False,
 
                 # 歷史數據
-                'historical_data': historical_data
+                'historical_data': historical_data,
+                'historical_data_lineage': historical_data_lineage,
             }
 
             # ✅ Task 6: 記錄 Finviz 數據獲取狀態（增強版）
@@ -7214,6 +8313,8 @@ class DataFetcher:
             logger.info(f"* 成功獲取 {ticker} 的完整分析數據")
             logger.info("=" * 70)
 
+            # Preserve per-run provider/cache provenance for downstream audits.
+            complete_data['fetch_ledger'] = self.get_runtime_fetch_ledger()
             return complete_data
 
         except Exception as e:
@@ -7250,9 +8351,9 @@ class DataFetcher:
             indicator_lower = indicator.lower()
 
             # 方案1: 嘗試從 Finviz 獲取（如果已有數據）
-            if self.finviz_scraper:
+            if self._finviz_enabled() and self.finviz_scraper:
                 try:
-                    finviz_data = self.finviz_scraper.get_stock_fundamentals(ticker)
+                    finviz_data = self._get_cached_finviz_fundamentals(ticker)
                     if finviz_data:
                         if indicator_lower == 'atr' and finviz_data.get('atr'):
                             results['atr'] = finviz_data['atr']
@@ -7452,39 +8553,106 @@ class DataFetcher:
             return None
 
     def get_daily_candles(self, ticker: str, days: int = 200) -> Optional[pd.DataFrame]:
+        key = f"candles:daily:{str(ticker or '').upper()}:{int(days)}"
+        cached = self._get_runtime_cache_entry('_runtime_candles_cache', key)
+        if cached is not None:
+            return cached
+        requested_at = datetime.now(timezone.utc)
+        result = self._get_daily_candles_uncached(ticker, days)
+        if isinstance(result, pd.DataFrame):
+            result = result.copy(deep=True)
+            result.attrs.setdefault('requested_at', requested_at.isoformat())
+            result.attrs.setdefault('observed_at', datetime.now(timezone.utc).isoformat())
+        return self._cache_and_return_runtime_payload('_runtime_candles_cache', key, result)
+
+    def _get_daily_candles_uncached(self, ticker: str, days: int = 200) -> Optional[pd.DataFrame]:
         """
         獲取日線 K 線數據（支持降級）
 
-        降級順序: Finnhub → Yahoo Finance
+        降級順序: IBKR → Finnhub → 其他歷史行情來源
 
         Requirements: 1.1, 1.4
         """
         # 方案1: Finnhub
+        # Use the same IBKR session as the option chain for daily RTH bars.
+        # Calling get_historical_data() here would preserve its legacy
+        # Finnhub-first order and could mix provider timestamps in the
+        # realized-volatility input.
+        ibkr_client = getattr(self, 'ibkr_client', None)
+        if (
+            bool(getattr(self, 'use_ibkr', False))
+            and ibkr_client is not None
+            and callable(getattr(ibkr_client, 'is_connected', None))
+            and ibkr_client.is_connected()
+        ):
+            try:
+                logger.info("Using IBKR RTH daily bars as the primary volatility source")
+                hist = ibkr_client.get_historical_data(
+                    ticker, period=f'{int(days)}d', interval='1d'
+                )
+                hist = self._normalize_historical_ohlcv(hist, ticker=ticker)
+                if hist is not None and len(hist) >= 50:
+                    hist.attrs['data_source'] = 'IBKR'
+                    hist.attrs['source_priority'] = 'ibkr_rth_primary'
+                    hist.attrs['rth_requested'] = True
+                    self._record_fallback('candles_D', 'IBKR')
+                    return hist
+                self._record_fallback_failure(
+                    'candles_D', 'IBKR', 'insufficient_or_invalid_rth_bars'
+                )
+            except Exception as exc:
+                logger.warning("IBKR daily candles failed; falling back: %s", exc)
+                self._record_api_failure('IBKR', f'get_daily_candles: {exc}')
+                self._record_fallback_failure('candles_D', 'IBKR', str(exc))
+
+        # Finnhub remains a secondary source when IBKR is unavailable.
         df = self.get_finnhub_candles(ticker, 'D', days)
         if df is not None and len(df) >= 50:
+            try:
+                df.attrs['data_source'] = 'Finnhub'
+                df.attrs['source_priority'] = 'finnhub_secondary'
+            except Exception:
+                pass
             return df
 
-        # 方案2: 降級到 Yahoo Finance
-        logger.info(f"  降級到 Yahoo Finance 獲取日線數據...")
+        logger.info("使用備用來源取得日線資料")
         try:
-            history_len_before = len(
-                getattr(self, '_attempt_paths', {}).get('historical_data', {}).get('history', [])
+            hist = self._get_historical_data_fallbacks(
+                ticker, period=f'{int(days)}d', interval='1d', minimum_bars=50,
             )
-            hist = self.get_historical_data(ticker, period=f'{days}d', interval='1d')
-            if hist is not None and len(hist) >= 50:
-                actual_source = self._get_latest_attempt_success_source(
-                    'historical_data',
-                    previous_history_len=history_len_before,
-                ) or 'historical_data'
-                self._record_fallback('candles_D', actual_source)
+            if hist is not None:
+                self._record_fallback('candles_D', hist.attrs['data_source'])
                 return hist
         except Exception as e:
-            logger.warning(f"  ! Yahoo Finance 日線獲取失敗: {e}")
+            logger.warning("備用日線來源失敗: %s", e)
 
         return None
 
     def get_intraday_candles(self, ticker: str, resolution: str = '15',
                             days: int = 5) -> Optional[pd.DataFrame]:
+        key = f"candles:intraday:{str(ticker or '').upper()}:{resolution}:{int(days)}"
+        cached = self._get_runtime_cache_entry('_runtime_candles_cache', key)
+        if cached is not None:
+            return cached
+        result = self._get_intraday_candles_uncached(ticker, resolution, days)
+        return self._cache_and_return_runtime_payload('_runtime_candles_cache', key, result)
+
+    def get_intraday_bars_cached(self, ticker: str, bar_size: str = '1 min',
+                                 duration: str = '1 D'):
+        """Cache IBKR intraday bars within the current analysis run."""
+        key = f"ibkr_bars:{str(ticker or '').upper()}:{bar_size}:{duration}"
+        cached = self._get_runtime_cache_entry('_runtime_candles_cache', key)
+        if cached is not None:
+            return cached
+        if not self.ibkr_client or not self.ibkr_client.is_connected():
+            return None
+        result = self.ibkr_client.get_intraday_bars(
+            ticker, bar_size=bar_size, duration=duration
+        )
+        return self._cache_and_return_runtime_payload('_runtime_candles_cache', key, result)
+
+    def _get_intraday_candles_uncached(self, ticker: str, resolution: str = '15',
+                                       days: int = 5) -> Optional[pd.DataFrame]:
         """
         獲取日內 K 線數據（支持降級）
 
@@ -7702,6 +8870,10 @@ class DataFetcher:
             source: Data source name
         """
         source = self._normalize_provider_label(source)
+        if success and data_type == 'risk_free_rate':
+            self._last_risk_free_rate_source = source
+        if success and data_type == 'discrete_dividends':
+            self._last_discrete_dividends_source = source
 
         if data_type not in self.fallback_used:
             self.fallback_used[data_type] = []
@@ -7746,67 +8918,6 @@ class DataFetcher:
             reason: Failure reason
         """
         self._record_fallback(data_type, source, success=False, error_reason=reason)
-
-    # Task 16.2: Intelligent retry mechanism with exponential backoff
-    def _retry_with_backoff(self, func: callable, max_retries: int = 3, base_delay: float = 2.0, *args, **kwargs):
-        """
-        Retry a function with exponential backoff.
-
-        Implements intelligent retry logic with exponential backoff for transient errors.
-        Special handling for 429 (rate limit) errors.
-
-        Args:
-            func: Function to retry
-            max_retries: Maximum number of retry attempts
-            base_delay: Base delay in seconds (default 2.0)
-            *args, **kwargs: Arguments to pass to the function
-
-        Returns:
-            Result from successful function call
-
-        Raises:
-            Exception: After max retries exceeded
-
-        Requirements: 1.8, 2.8, 3.12
-        """
-        import requests
-
-        for attempt in range(1, max_retries + 1):
-            try:
-                return func(*args, **kwargs)
-
-            except requests.exceptions.HTTPError as e:
-                if hasattr(e, 'response') and e.response is not None and e.response.status_code == 429:
-                    # Rate limit error - use exponential backoff
-                    if attempt < max_retries:
-                        delay = min(base_delay * (2 ** (attempt - 1)), 60)
-                        logger.warning(f"Rate limit hit, retrying in {delay}s... (attempt {attempt}/{max_retries})")
-                        time.sleep(delay)
-                    else:
-                        logger.error(f"Max retries exceeded after {max_retries} attempts")
-                        raise Exception(f"MaxRetriesExceeded: Failed after {max_retries} attempts due to rate limiting")
-                else:
-                    # Other HTTP error - don't retry
-                    raise
-
-            except (ConnectionError, TimeoutError) as e:
-                # Transient network errors - retry with backoff
-                if attempt < max_retries:
-                    delay = min(base_delay * (2 ** (attempt - 1)), 60)
-                    logger.warning(f"Network error, retrying in {delay}s... (attempt {attempt}/{max_retries}): {e}")
-                    time.sleep(delay)
-                else:
-                    logger.error(f"Max retries exceeded after {max_retries} attempts")
-                    raise Exception(f"MaxRetriesExceeded: Failed after {max_retries} attempts due to network errors")
-
-            except Exception as e:
-                # Other exceptions - don't retry
-                raise
-
-        # Should not reach here
-        raise Exception(f"MaxRetriesExceeded: Failed after {max_retries} attempts")
-
-
 
 # 使用示例
 if __name__ == "__main__":

@@ -1,5 +1,18 @@
 # Book-to-System Knowledge Transfer Plan
 
+## 2026-11-16 來源身份更正（優先於下方歷史規畫）
+
+本地 `Option_Volatility_n_Pricing_-_Sheldon_Natenberg.pdf` 第 2 頁及配套文字實為
+Jay Kaeppel 的 *The Option Trader’s Guide to Probability, Volatility, and Timing*。
+PDF SHA-256 `fd648d95ae8b0cb6c15874a2cfbc00a890a32032e3761a85fa4178db2d2b5579`。
+因此下文 Natenberg 欄位是預期書目，不能視作本地原書已閱讀或規則已正確溯源。
+已撤銷 runtime 的 Natenberg covered 宣稱，保留預期書目並附來源警告；相關規則本身仍須
+對正確來源及數值證據另行覆核，這次不以更換書名冒充驗證。
+
+本地有 8 個 PDF／7 份文字，而歷史規畫列 9 個來源；Hull 原書未在該資料夾找到，
+McMillan PDF 前 4 頁沒有可擷取文字，尚未 OCR／逐頁驗證。其他檔案只核對部分前頁，
+不等於全書重讀。證據：`output/verify/theta_basis_audit_20261116/book_pdf_identity.json`。
+
 Date: 2026-05-07
 Repo: `D:\option_trading_system`
 Goal: transfer book knowledge, techniques, and decision logic into the live option-analysis system so that pricing accuracy, direction judgment, volatility judgment, trade selection, and prediction quality all improve in measurable ways.
@@ -152,15 +165,15 @@ This plan should explicitly be read in the context of the current IBKR setup:
 Practical conclusion:
 
 - for US equity and ETF options, this is already a strong base subscription set
-- it is enough for most of the current system's live option analytics
-- the main gaps are not basic US option quotes
-- the main gaps are event data, news catalysts, depth/order-book data, and index-specific data
+- it is enough for the core current system's live option L1 analytics
+- it does not by itself satisfy every quote-quality or freshness gate
+- the main gaps are event data, news catalysts, depth/order-book data, index-specific data, and independent API-surface quality fields
 
 ### What each IBKR subscription is doing for this system
 
 | Subscription | What it gives | Where the current system can use it | Main limitation |
 | --- | --- | --- | --- |
-| `OPRA` | US option top-of-book quotes and option-chain data | option chain, bid/ask/last, IV, option volume, option open interest, strike ranking, smile/surface input, multi-expiry comparison, short-option risk analysis | does not replace underlying stock/ETF data; by itself it is not enough for full Greeks logic |
+| `OPRA` | US option top-of-book quotes and option-chain data | option chain, bid/ask/last, IV, option volume, observed option open interest, strike ranking, smile/surface input, multi-expiry comparison, short-option risk analysis | does not replace underlying stock/ETF data; numeric OI may be available without provider `as_of`, and quote conditions are not guaranteed through the IBKR API |
 | `Network A` | real-time L1 for NYSE-listed underlyings | underlying price, stock bid/ask, historical volatility overlays, dividend/shortable/flow context for NYSE names | only covers Network A-listed underlyings |
 | `Network B` | real-time L1 for NYSE American, BATS, ARCA, IEX, regional underlyings; important for many ETFs | same as above, especially useful for ARCA/BATS-listed ETFs and symbols such as SPY-style workflow | only covers Network B-listed underlyings |
 | `Network C` | real-time L1 for NASDAQ-listed underlyings | same as above for NASDAQ names such as AAPL/MSFT/TSLA/QQQ-style workflow | only covers Network C-listed underlyings |
@@ -235,14 +248,34 @@ Given the current codebase, the best next data upgrades are:
 
 For the current system architecture:
 
-- `OPRA + Network A/B/C` is already enough for most US stock/ETF option analysis logic
-- this setup is not the main bottleneck today
+- `OPRA + Network A/B/C` is enough for the core US stock/ETF option L1 analysis surface
+- this setup is not the entitlement bottleneck today, but it does not satisfy every execution-quality gate
 - the bigger bottlenecks are:
   - event data
   - news catalysts
   - surface integration
   - EV calibration
   - portfolio risk aggregation
+
+### Runtime/API validation 2026-10-27
+
+The official IBKR pricing page
+(`https://www.interactivebrokers.com/en/pricing/market-data-pricing.php`)
+confirms the exchange mapping above, while the IBKR API tick-type documentation
+(`https://interactivebrokers.github.io/tws-api/tick_types.html`) warns that not
+every tick type is available for every instrument and that the API only delivers
+fields exposed by TWS. A narrow read-only Live/RTH probe confirmed that AAPL
+`2026-11-20 340C` returned bid/ask, venue, IV, model Greeks, volume and call OI.
+It did not return a provider OI-as-of timestamp. A correctly qualified `AllLast`
+tick-by-tick request returned Error `10189` (unsupported for the option
+contract), zero quote conditions and the normal `reqMktData` snapshot fallback.
+
+Accordingly, the four subscriptions resolve entitlement coverage but do not
+resolve quote-condition/OPRA-condition availability, provider OI freshness,
+wide or mark-only markets such as SKYH, intraday HMDS outages, or depth/index
+data outside the subscribed L1 packages. The runtime must keep those fields
+unknown or execution-blocking rather than inferring them from subscription
+names.
 
 ## 4. Existing Modules Most Relevant To Book Transfer
 

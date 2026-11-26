@@ -21,16 +21,17 @@ if str(REPO_ROOT) not in sys.path:
 
 from config.settings import settings
 from main import OptionsAnalysisSystem
+from utils.options_calendar import next_standard_monthly_expiration
 
 
 DEFAULT_TICKERS = ["MU", "VZ", "NFLX", "MSFT"]
-DEFAULT_EXPIRATION = "2026-07-17"
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run IBKR long-call strike scan.")
     parser.add_argument("--tickers", nargs="+", default=DEFAULT_TICKERS)
-    parser.add_argument("--expiration", default=DEFAULT_EXPIRATION)
+    parser.add_argument("--expiration", default=None,
+                        help="Option expiry; defaults to the next standard monthly expiry.")
     parser.add_argument("--output-dir", default="output/long_call_scans")
     parser.add_argument("--paper", action="store_true", default=True)
     parser.add_argument("--use-ibkr", action="store_true", default=True)
@@ -40,6 +41,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    if not args.expiration:
+        args.expiration = next_standard_monthly_expiration()
     tickers = [str(item).upper() for item in args.tickers]
     output_dir = Path(args.output_dir)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")

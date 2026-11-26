@@ -5,7 +5,7 @@ import os
 import random
 import math
 import sys
-from typing import List, Dict, Optional
+from typing import Any, Callable, List, Dict, Optional
 from datetime import datetime
 
 # Windows encoding fix to prevent UnicodeEncodeError on emojis
@@ -25,6 +25,7 @@ from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
 from calculation_layer.module30_unusual_activity import UnusualActivityAnalyzer
 from calculation_layer.module24_technical_direction import TechnicalDirectionAnalyzer
 from calculation_layer.module34_volume_profile import VolumeProfileAnalyzer
+from calculation_layer.cross_ticker_ranker import screen_and_rank
 from data_layer.ibkr_client import IBKRClient # Import Client Wrapper
 from data_layer.sqlite_manager import SQLiteManager
 from main import OptionsAnalysisSystem # Import System
@@ -39,6 +40,44 @@ logging.basicConfig(
     ]
 )
 logger = logging.getLogger("ScannerService")
+
+
+def _select_scanner_expiration(expirations, now=None):
+    """Return the nearest listed expiry in the default 30-to-90-day window."""
+    from zoneinfo import ZoneInfo
+
+    timezone = ZoneInfo('America/New_York')
+    valuation_time = now or datetime.now(timezone)
+    if valuation_time.tzinfo is None:
+        valuation_time = valuation_time.replace(tzinfo=timezone)
+    valuation_date = valuation_time.astimezone(timezone).date()
+    eligible = []
+    for value in expirations or []:
+        try:
+            expiration = datetime.strptime(str(value), '%Y%m%d').date()
+        except (TypeError, ValueError):
+            continue
+        days = (expiration - valuation_date).days
+        if 30 <= days <= 90:
+            eligible.append((expiration, days))
+    if not eligible:
+        return None
+    expiration, days = min(eligible, key=lambda item: (item[1], item[0]))
+    return expiration.strftime('%Y%m%d'), days
+
+
+def _scanner_calendar_days(expiration, now=None):
+    """Calendar DTE using New York dates, without mixing aware datetimes."""
+    from zoneinfo import ZoneInfo
+
+    timezone = ZoneInfo('America/New_York')
+    valuation_time = now or datetime.now(timezone)
+    if valuation_time.tzinfo is None:
+        valuation_time = valuation_time.replace(tzinfo=timezone)
+    valuation_date = valuation_time.astimezone(timezone).date()
+    expiry_date = datetime.strptime(str(expiration), '%Y%m%d').date()
+    return (expiry_date - valuation_date).days
+
 
 class IBKRErrorFilter(logging.Filter):
     def filter(self, record):
@@ -61,7 +100,7 @@ class ScannerService:
     def __init__(self):
         self.ib = IB()
         self.ib.errorEvent += self.on_error
-        self.finviz = FinvizScraper()
+        self.finviz = FinvizScraper() if getattr(SETTINGS, 'ENABLE_FINVIZ', False) else None
         self.analyzer = LongOptionAnalyzer()
         self.short_analyzer = ShortOptionAnalyzer()
         self.uoa_analyzer = UnusualActivityAnalyzer()  # 異動期權分析器
@@ -75,6 +114,11 @@ class ScannerService:
         self.last_scan_time = None
         self.status_message = "Ready"
         self.analysis_system = None # Lazy init to avoid circular import/config issues
+        # Phase 7 read-only cross-ticker workflow output.  This is kept
+        # separate from legacy opportunity rows so diagnostic rankings cannot
+        # be mistaken for executable orders.
+        self.latest_cross_ticker_rankings = None
+        self.latest_scan_diagnostics = {}
 
     async def _fetch_dark_pool_top_candidates(self, opportunities: List[Dict]) -> List[Dict]:
         """
@@ -113,7 +157,11 @@ class ScannerService:
                     port=SETTINGS.IBKR_PORT_PAPER if SETTINGS.IBKR_USE_PAPER else SETTINGS.IBKR_PORT_LIVE
                 )
                 if client.connect(timeout=5):
-                    fetcher = DataFetcher(use_ibkr=True, ibkr_client=client)
+                    fetcher = DataFetcher(
+                        use_ibkr=True,
+                        ibkr_client=client,
+                        initialize_optional_clients=False,
+                    )
                     for t in tickers:
                         logger.info(f"  [Dark Pool] 正在獲取 {t} 機構暗池大單 (需時 ~30 秒)...")
                         dp_data = fetcher.get_dark_pool_data(ticker=t, duration_seconds=30)
@@ -223,7 +271,7 @@ class ScannerService:
         candidates = []
         try:
             # Note: Finviz scraper might block or fail, handle gracefully
-            if not MOCK_MODE:
+            if self.finviz is not None and not MOCK_MODE:
                 results = self.finviz.get_screener_results(profile.criteria.finviz_filters, limit=10)
                 candidates = [r['ticker'] for r in results]
                 if candidates:
@@ -246,6 +294,111 @@ class ScannerService:
             
         return candidates
 
+    def collect_screening_results(self, selected_strategies: Optional[List[str]] = None,
+                                  limit: int = 10) -> Dict[str, Any]:
+        """Collect raw Finviz rows for the Phase 7 ranking workflow.
+
+        The legacy scanner only returned symbols, which discarded screening
+        provenance.  This method keeps each provider row and records fallback
+        profiles without making any option-data or order request.
+        """
+        profiles = list(ALL_PROFILES.values())
+        if selected_strategies:
+            profiles = [p for p in profiles if p.name in selected_strategies]
+        rows: List[Dict[str, Any]] = []
+        errors: List[Dict[str, str]] = []
+        for profile in profiles:
+            profile_rows: List[Any] = []
+            try:
+                if self.finviz is not None and not MOCK_MODE:
+                    profile_rows = self.finviz.get_screener_results(
+                        profile.criteria.finviz_filters, limit=limit
+                    ) or []
+            except Exception as exc:
+                errors.append({'profile': profile.name, 'error': str(exc)})
+                logger.warning("[%s] Phase 7 screening failed: %s", profile.name, exc)
+            if profile_rows:
+                for row in profile_rows:
+                    if isinstance(row, dict):
+                        rows.append({**row, 'profile': profile.name})
+            else:
+                # Preserve the same static fallback used by the legacy loop.
+                fallback = {
+                    "The_Titans": ["NVDA", "TSLA", "AAPL", "AMD", "MSFT"],
+                    "Momentum_Growth": ["PLTR", "COIN", "MARA", "MSTR"],
+                    "Catalysts_News": ["NVDA", "TSLA"],
+                    "Small_Cap_Movers": ["SOUN", "IONQ", "RGTI", "QBTS"],
+                }.get(profile.name, [])
+                rows.extend({'ticker': ticker, 'profile': profile.name,
+                             'screening_fallback': 'static'} for ticker in fallback)
+        return {'rows': rows, 'errors': errors, 'read_only': True,
+                'provider': 'finviz' if self.finviz is not None else 'static_watchlist',
+                'requested_profiles': [p.name for p in profiles]}
+
+    def run_cross_ticker_rank_scan(self, fetcher: Any,
+                                   screening_results: Optional[List[Any]] = None,
+                                   expirations: Optional[List[str]] = None,
+                                   *, selected_strategies: Optional[List[str]] = None,
+                                   limit: int = 20,
+                                   current_prices: Optional[Dict[str, float]] = None,
+                                   current_price_sources: Optional[Dict[str, str]] = None,
+                                    current_price_freshness_by_ticker: Optional[Dict[str, str]] = None,
+                                    current_price_observed_at_by_ticker: Optional[Dict[str, str]] = None,
+                                   evaluation_time: Any = None,
+                                   include_all_strikes: bool = True,
+                                   snapshot_checkpoint_callback: Optional[Callable[[Dict[str, Any]], None]] = None) -> Dict[str, Any]:
+        """Run Phase 7's auditable, read-only cross-ticker ranking workflow.
+
+        ``fetcher`` must be the already configured DataFetcher (IBKR-first in
+        production).  Expirations are explicit to prevent hidden per-ticker
+        date discovery and provider calls.  No order API is reachable here.
+        """
+        screening_meta = None
+        if screening_results is None:
+            screening_meta = self.collect_screening_results(selected_strategies)
+            screening_results = screening_meta['rows']
+        requested_expirations = list(expirations or [])
+        if not requested_expirations:
+            result = {
+                'screening': {'tickers': [], 'rows': [], 'source': 'finviz',
+                              'count': 0, 'read_only': True},
+                'ranked': [], 'summary': {'ticker_count': 0, 'by_ticker': []},
+                'snapshots': {}, 'fetch_counts': {}, 'fetch_errors': [],
+                'candidate_count': 0, 'requested_count': 0,
+                'read_only': True,
+                'governance_warnings': ['explicit_expirations_required'],
+            }
+            if screening_meta:
+                result['screening_collection'] = screening_meta
+            self.latest_cross_ticker_rankings = result
+            return result
+        screening_source = (
+            (screening_meta or {}).get('provider')
+            if screening_meta else 'external'
+        ) or 'external'
+        result = screen_and_rank(
+            fetcher, screening_results, requested_expirations,
+            source=screening_source, current_prices=current_prices,
+            current_price_sources=current_price_sources,
+            current_price_freshness_by_ticker=current_price_freshness_by_ticker,
+            current_price_observed_at_by_ticker=current_price_observed_at_by_ticker,
+            evaluation_time=evaluation_time,
+            include_all_strikes=include_all_strikes,
+            snapshot_checkpoint_callback=snapshot_checkpoint_callback,
+            limit=limit,
+        )
+        result['read_only'] = True
+        result['execution_blocked'] = True
+        result['governance'] = {
+            'order_submission': 'disabled',
+            'ranking_purpose': 'diagnostic_review_only',
+            'provider_refresh': 'explicit_expiration_snapshot',
+        }
+        if screening_meta:
+            result['screening_collection'] = screening_meta
+        self.latest_cross_ticker_rankings = result
+        return result
+
     async def scan_ticker(self, ticker: str, profile: StrategyProfile) -> List[Dict]:
         if not self.running: return []
         return await self._scan_ticker_impl(ticker, profile)
@@ -264,8 +417,12 @@ class ScannerService:
         contract = Stock(ticker, 'SMART', 'USD')
         await self.ib.qualifyContractsAsync(contract)
         
-        # Set Market Data Type to 4 (Delayed Frozen) to support offline/weekend data
-        self.ib.reqMarketDataType(4)
+        # Stock direction and gap filters are execution inputs.  Request live
+        # data explicitly and refuse to turn a delayed/frozen snapshot into a
+        # trade opportunity.  IBKR may still return a different type when the
+        # account is not entitled or the market is closed, so the returned
+        # ticker type is checked below as well.
+        self.ib.reqMarketDataType(1)
         
         # Request Snapshot
         ticker_data = self.ib.reqMktData(contract, '', True, False)
@@ -278,11 +435,42 @@ class ScannerService:
             if has_last or has_close:
                 break
                 
+        market_data_type = getattr(ticker_data, 'marketDataType', None)
+        if market_data_type != 1:
+            type_names = {None: 'unavailable', 2: 'frozen', 3: 'delayed', 4: 'delayed_frozen'}
+            reason = f"stock quote market data type={type_names.get(market_data_type, market_data_type)}"
+            logger.warning("%s: %s; scanner opportunity is unavailable", ticker, reason)
+            diagnostics = getattr(self, 'latest_scan_diagnostics', None)
+            if not isinstance(diagnostics, dict):
+                diagnostics = {}
+                self.latest_scan_diagnostics = diagnostics
+            diagnostics[ticker] = {
+                'status': 'unavailable',
+                'reason': reason,
+                'market_data_type': market_data_type,
+                'execution_blocked': True,
+            }
+            return []
+
         has_last = ticker_data.last is not None and not math.isnan(ticker_data.last) and ticker_data.last > 0
         has_close = ticker_data.close is not None and not math.isnan(ticker_data.close) and ticker_data.close > 0
                 
         if not has_last and not has_close:
             logger.warning(f"{ticker} 無法獲取有效報價，跳過")
+            return []
+
+        if not has_last:
+            reason = 'live_stock_trade_price_unavailable'
+            diagnostics = getattr(self, 'latest_scan_diagnostics', None)
+            if not isinstance(diagnostics, dict):
+                diagnostics = {}
+                self.latest_scan_diagnostics = diagnostics
+            diagnostics[ticker] = {
+                'status': 'unavailable',
+                'reason': reason,
+                'market_data_type': market_data_type,
+                'execution_blocked': True,
+            }
             return []
             
         # Calculate Gap
@@ -301,14 +489,12 @@ class ScannerService:
         # 2. Filter by Profile Criteria
         criteria = profile.criteria
         
-        # Check Gap (Bypass if exactly 0.0 which means market is closed/frozen data)
-        is_offline = (gap_pct == 0.0)
-
-        if not is_offline and abs(gap_pct) < criteria.gap_min_pct:
+        # A close-only/zero-gap observation is not a directional signal.
+        if abs(gap_pct) < criteria.gap_min_pct:
             logger.info(f"{ticker} Gap {gap_pct:.2f}% < Min {criteria.gap_min_pct}%, 忽略")
             return []
             
-        if not is_offline and criteria.gap_max_pct and abs(gap_pct) > criteria.gap_max_pct:
+        if criteria.gap_max_pct and abs(gap_pct) > criteria.gap_max_pct:
             # For Titans, we skip if gap is TOO big (might be overextended).
             # For Catalysts, gap_max_pct is None (unlimited).
             logger.info(f"{ticker} Gap {gap_pct:.2f}% > Max {criteria.gap_max_pct}%, 忽略")
@@ -325,8 +511,7 @@ class ScannerService:
         # Auto-Detect Direction
         # Gap Up -> Long Call
         # Gap Down -> Long Put
-        # If offline, just default to CALL to test the system pipeline
-        direction = "CALL" if gap_pct > 0 or is_offline else "PUT"
+        direction = "CALL" if gap_pct > 0 else "PUT"
         
         # --- Long Strategies (Trend Following) ---
         if 'LONG_CALL' in criteria.preferred_strategies and direction == "CALL":
@@ -351,7 +536,7 @@ class ScannerService:
              is_dip_buy = gap_pct < -4.0
              is_bullish_income = gap_pct > 0.5 and profile.name == "The_Titans"
              
-             if is_dip_buy or is_bullish_income or is_offline:
+             if is_dip_buy or is_bullish_income:
                  # Sell Put (OTM)
                  res = await self.analyze_short_options(ticker, current_price, "P", profile)
                  if res: found_opportunities.append(res)
@@ -465,8 +650,9 @@ class ScannerService:
         # 中短線策略: 目標找 30-90 天到期的合約
         # 30天以上: Theta 衰減壓力小，有足夠時間讓方向顯現
         # 90天以內: 槓桿效果仍然顯著，不用付 LEAPS 溢價
-        today_str = datetime.now().strftime('%Y%m%d')
-        today = datetime.now()
+        from zoneinfo import ZoneInfo
+        today = datetime.now(ZoneInfo('America/New_York'))
+        today_str = today.strftime('%Y%m%d')
         expirations = sorted([exp for exp in chain.expirations if exp > today_str])
         if not expirations:
             return None
@@ -474,20 +660,12 @@ class ScannerService:
         # 篩選出 30-90 天範圍內的到期日
         target_expirations = []
         for exp in expirations:
-            exp_date = datetime.strptime(exp, '%Y%m%d')
-            dte = (exp_date - today).days
+            exp_date = datetime.strptime(exp, '%Y%m%d').date()
+            dte = (exp_date - today.date()).days
             if 30 <= dte <= 90:
                 target_expirations.append(exp)
         
         # 如果 30-90 天範圍內沒有合約，退而求其次選最近的 >21 天到期
-        if not target_expirations:
-            for exp in expirations:
-                exp_date = datetime.strptime(exp, '%Y%m%d')
-                dte = (exp_date - today).days
-                if dte >= 21:
-                    target_expirations.append(exp)
-                    break
-        
         if not target_expirations:
             return None
         
@@ -513,8 +691,9 @@ class ScannerService:
         opt_contract = Option(ticker, expiry, target_strike, right, 'SMART')
         await self.ib.qualifyContractsAsync(opt_contract)
         
-        # Set Market Data Type to 4 (Delayed Frozen) for options as well
-        self.ib.reqMarketDataType(4)
+        # Request live quotes; a delayed/frozen subscription cannot support a
+        # live scanner recommendation.
+        self.ib.reqMarketDataType(1)
         
         # Request snapshot
         # Request snapshot with Generic Ticks for IV and Greeks (100: Option Vol, 101: OI, 106: IV)
@@ -525,30 +704,26 @@ class ScannerService:
             await asyncio.sleep(0.1)
             has_bid = opt_data.bid is not None and not math.isnan(opt_data.bid) and opt_data.bid > 0
             has_ask = opt_data.ask is not None and not math.isnan(opt_data.ask) and opt_data.ask > 0
-            has_close = opt_data.close is not None and not math.isnan(opt_data.close) and opt_data.close > 0
-            if (has_bid and has_ask) or has_close:
+            if has_bid and has_ask:
                 break
         
         has_bid = opt_data.bid is not None and not math.isnan(opt_data.bid) and opt_data.bid > 0
         has_ask = opt_data.ask is not None and not math.isnan(opt_data.ask) and opt_data.ask > 0
-        has_close = opt_data.close is not None and not math.isnan(opt_data.close) and opt_data.close > 0
-        
-        if not (has_bid and has_ask) and not has_close:
+        if not (has_bid and has_ask):
             return None
 
         # Run Analysis Module 26
         # Note: module26 expects certain args.
         # We can map IBKR data to what the analyzer needs.
         # Implied Vol and Greeks are in opt_data.modelGreeks if available, or opt_data.impliedVolatility
-        iv = opt_data.impliedVolatility if opt_data.impliedVolatility is not None and not math.isnan(opt_data.impliedVolatility) else 0.5
+        iv = opt_data.impliedVolatility if opt_data.impliedVolatility is not None and not math.isnan(opt_data.impliedVolatility) else None
+        if iv is None or iv <= 0:
+            return None
         
-        if has_bid and has_ask:
-            premium = (opt_data.bid + opt_data.ask) / 2
-        else:
-            premium = opt_data.close
+        premium = opt_data.ask
         
         # 動態計算真實 DTE (比寫死 7 天更準確)
-        actual_dte = (datetime.strptime(expiry, '%Y%m%d') - datetime.now()).days
+        actual_dte = (datetime.strptime(expiry, '%Y%m%d').date() - today.date()).days
         
         analysis_result = {}
         if right == 'C':
@@ -592,12 +767,10 @@ class ScannerService:
         if not chains: return None
         chain = next((c for c in chains if c.exchange == 'SMART'), chains[0])
         
-        # Expiry: Short strategies prefer < 30-45 days to maximize Theta decay.
-        # Let's pick ~14-21 days.
-        expirations = sorted([exp for exp in chain.expirations if exp > datetime.now().strftime('%Y%m%d')])
-        if not expirations: return None
-        # Pick 2nd or 3rd expiry (approx 2 weeks)
-        expiry = expirations[min(2, len(expirations)-1)] 
+        selected_expiry = _select_scanner_expiration(chain.expirations)
+        if selected_expiry is None:
+            return None
+        expiry, days_to_expiry = selected_expiry
 
         # Find Strikes (OTM)
         strikes = [k for k in chain.strikes if k % 1 == 0 or k % 2.5 == 0]
@@ -617,7 +790,7 @@ class ScannerService:
         # Get Data
         opt_contract = Option(ticker, expiry, target_strike, right, 'SMART')
         await self.ib.qualifyContractsAsync(opt_contract)
-        self.ib.reqMarketDataType(4)
+        self.ib.reqMarketDataType(1)
         opt_data = self.ib.reqMktData(opt_contract, '100,101,106', False, False)
         
         for _ in range(10): 
@@ -625,27 +798,23 @@ class ScannerService:
             await asyncio.sleep(0.1)
             has_bid = opt_data.bid is not None and not math.isnan(opt_data.bid) and opt_data.bid > 0
             has_ask = opt_data.ask is not None and not math.isnan(opt_data.ask) and opt_data.ask > 0
-            has_close = opt_data.close is not None and not math.isnan(opt_data.close) and opt_data.close > 0
-            if (has_bid and has_ask) or has_close:
+            if has_bid and has_ask:
                 break
             
         has_bid = opt_data.bid is not None and not math.isnan(opt_data.bid) and opt_data.bid > 0
         has_ask = opt_data.ask is not None and not math.isnan(opt_data.ask) and opt_data.ask > 0
-        has_close = opt_data.close is not None and not math.isnan(opt_data.close) and opt_data.close > 0
+        if not (has_bid and has_ask):
+            return None
+
+        iv = opt_data.impliedVolatility if opt_data.impliedVolatility is not None and not math.isnan(opt_data.impliedVolatility) else None
+        delta = opt_data.modelGreeks.delta if opt_data.modelGreeks and opt_data.modelGreeks.delta is not None and not math.isnan(opt_data.modelGreeks.delta) else None
+        theta = opt_data.modelGreeks.theta if opt_data.modelGreeks and opt_data.modelGreeks.theta is not None and not math.isnan(opt_data.modelGreeks.theta) else None
+        if iv is None or iv <= 0 or delta is None or theta is None:
+            return None
+
+        premium = opt_data.bid
         
-        if not has_bid and not has_close: return None # No buyers
-        
-        iv = opt_data.impliedVolatility if opt_data.impliedVolatility is not None and not math.isnan(opt_data.impliedVolatility) else 0.5
-        delta = opt_data.modelGreeks.delta if opt_data.modelGreeks and not math.isnan(opt_data.modelGreeks.delta) else (0.2 if right=='C' else -0.2)
-        theta = opt_data.modelGreeks.theta if opt_data.modelGreeks and not math.isnan(opt_data.modelGreeks.theta) else 0.1
-        
-        if has_bid and has_ask:
-            premium = (opt_data.bid + opt_data.ask) / 2
-        else:
-            premium = opt_data.close
-        
-        # Run Short Analysis
-        days_to_expiry = 14 # Approx
+        # Run short analysis with the calendar-day expiry horizon.
         
         if right == 'C':
             analysis = self.short_analyzer.analyze_short_call(
@@ -658,7 +827,7 @@ class ScannerService:
             
         score = analysis.get('score', {}).get('total_score', 0)
         
-        if score >= 0:
+        if score > 60:
              return {
                 'ticker': ticker,
                 'profile': profile.name,
@@ -696,12 +865,17 @@ class ScannerService:
             chain = next((c for c in chains if c.exchange == 'SMART'), chains[0])
             
             # 選 30-90 天到期日
-            today = datetime.now()
+            from zoneinfo import ZoneInfo
+            today = datetime.now(ZoneInfo('America/New_York'))
             today_str = today.strftime('%Y%m%d')
             expirations = sorted([exp for exp in chain.expirations if exp > today_str])
             target_exp = None
             for exp in expirations:
-                dte = (datetime.strptime(exp, '%Y%m%d') - today).days
+                # Compare dates in the same timezone-normalized domain.  The
+                # old subtraction mixed a date-like expiry with an aware
+                # datetime, which can fail or produce the wrong horizon around
+                # midnight and daylight-saving transitions.
+                dte = _scanner_calendar_days(exp, now=today)
                 if 30 <= dte <= 90:
                     target_exp = exp
                     break
@@ -730,7 +904,7 @@ class ScannerService:
                     opt = Option(ticker, target_exp, strike, right, 'SMART')
                     try:
                         await self.ib.qualifyContractsAsync(opt)
-                        self.ib.reqMarketDataType(4)
+                        self.ib.reqMarketDataType(1)
                         opt_data = self.ib.reqMktData(opt, '100,101', False, False)
                         await asyncio.sleep(0.2)
                         

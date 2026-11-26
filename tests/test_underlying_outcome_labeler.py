@@ -27,6 +27,7 @@ def test_underlying_outcome_labeler_labels_from_provider_prices():
             "min_price": 99.0,
             "entry_price_basis": "underlying_close",
             "exit_price_basis": "underlying_close",
+            "exit_date": "2026-04-23T16:00:00",
         }
 
     labeler = UnderlyingOutcomeLabeler(price_provider=provider)
@@ -50,6 +51,7 @@ def test_underlying_outcome_labeler_labels_from_provider_prices():
     assert outcome["strategy_suitable"] is None
     assert outcome["entry_price_basis"] == "underlying_close"
     assert outcome["exit_price_basis"] == "underlying_close"
+    assert outcome["outcome_end_timestamp"] == "2026-04-23T16:00:00"
     assert outcome["notes"] == [
         "Auto label uses underlying prices only; option quote/slippage/assignment are not replayed.",
         "Underlying-only label is not used as an option-strategy suitability target.",

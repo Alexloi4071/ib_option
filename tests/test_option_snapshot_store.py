@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -204,6 +205,17 @@ def test_option_snapshot_store_saves_and_filters_by_expiration(tmp_path: Path):
     assert june_snapshot['execution_quality_context']['option_liquidity_status'] == 'healthy'
 
 
+def test_option_snapshot_store_writes_non_finite_values_as_null(tmp_path: Path):
+    output_manager = OutputPathManager(str(tmp_path / 'output'))
+    store = OptionSnapshotStore(output_manager)
+    path = tmp_path / 'output' / 'snapshot.json'
+
+    store._write_json(str(path), {'missing': float('nan'), 'nested': [float('inf'), -float('inf')]})
+
+    payload = json.loads(path.read_text(encoding='utf-8'), parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    assert payload == {'missing': None, 'nested': [None, None]}
+
+
 def test_option_snapshot_store_preserves_calibration_context(tmp_path: Path):
     output_manager = OutputPathManager(str(tmp_path / 'output'))
     store = OptionSnapshotStore(output_manager)
@@ -275,7 +287,7 @@ def test_option_snapshot_store_preserves_rule_source_metadata(tmp_path: Path):
     assert final_rec['rule_source_metadata'][0]['concept_id'] == 'long-premium-cheap-vol-convexity'
 
 
-def test_analysis_system_calibrates_from_labeled_snapshot_history(tmp_path: Path):
+def test_analysis_system_keeps_calibration_disabled_with_labeled_snapshot_history(tmp_path: Path):
     output_manager = OutputPathManager(str(tmp_path / 'output'))
     store = OptionSnapshotStore(output_manager)
 
@@ -300,7 +312,7 @@ def test_analysis_system_calibrates_from_labeled_snapshot_history(tmp_path: Path
         )
         store.save_snapshot('AAPL', f'202604{day:02d}_100000', snapshot)
 
-    system = OptionsAnalysisSystem()
+    system = OptionsAnalysisSystem(use_ibkr=False)
     system.output_manager = output_manager
     system.option_snapshot_store = store
     calibrated, model = system._calibrate_strategy_recommendations(
@@ -308,15 +320,15 @@ def test_analysis_system_calibrates_from_labeled_snapshot_history(tmp_path: Path
         [{'strategy_name': 'Long Call', 'confidence': 'High'}],
     )
 
-    assert model['status'] == 'available'
-    assert model['buckets']['High']['sample_count'] == 5
-    assert calibrated[0]['calibration_status'] == 'calibrated'
-    assert calibrated[0]['calibrated_probability'] == 0.8
+    assert model['status'] == 'disabled'
+    assert model['buckets'] == {}
+    assert calibrated[0]['calibration_status'] == 'disabled'
+    assert calibrated[0]['calibrated_probability'] is None
 
 
-def test_analysis_system_marks_calibration_unavailable_without_labels(tmp_path: Path):
+def test_analysis_system_marks_calibration_disabled_without_labels(tmp_path: Path):
     output_manager = OutputPathManager(str(tmp_path / 'output'))
-    system = OptionsAnalysisSystem()
+    system = OptionsAnalysisSystem(use_ibkr=False)
     system.output_manager = output_manager
     system.option_snapshot_store = OptionSnapshotStore(output_manager)
 
@@ -325,9 +337,9 @@ def test_analysis_system_marks_calibration_unavailable_without_labels(tmp_path: 
         [{'strategy_name': 'Long Call', 'confidence': 'High'}],
     )
 
-    assert model['status'] == 'unavailable'
+    assert model['status'] == 'disabled'
     assert calibrated[0]['calibrated_probability'] is None
-    assert calibrated[0]['calibration_status'] == 'unavailable'
+    assert calibrated[0]['calibration_status'] == 'disabled'
 
 
 def test_option_snapshot_store_builds_recommendation_drift_from_previous_snapshot(tmp_path: Path):
@@ -502,11 +514,11 @@ def test_report_generator_formats_option_snapshot_tracking(tmp_path: Path):
         }
     )
 
-    assert 'Option Snapshot Tracking' in text
-    assert 'Status: saved' in text
-    assert 'Flow History File: output/AAPL/json/option_flow_AAPL_20260419_110000.json' in text
-    assert 'Current Contract Reference: $105.00' in text
-    assert 'Drift Notes:' in text
-    assert 'Option Flow History:' in text
-    assert 'Directional Bias: bullish' in text
-    assert '2026-06-18 call $105.00: opening_build' in text
+    assert '期權快照追蹤' in text
+    assert '狀態：已保存' in text
+    assert '資金流向記錄檔：output/AAPL/json/option_flow_AAPL_20260419_110000.json' in text
+    assert '目前合約參考：$105.00' in text
+    assert '建議變化：' in text
+    assert '期權資金流向記錄：' in text
+    assert '方向傾向：偏多' in text
+    assert '2026-06-18 看漲期權 $105.00：新增買入' in text

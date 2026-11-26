@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -23,6 +24,7 @@ def _option_row(
 ) -> dict:
     return {
         'strike': strike,
+        'multiplier': 100,
         'bid': bid,
         'ask': ask,
         'markPrice': mark,
@@ -30,6 +32,7 @@ def _option_row(
         'openInterest': open_interest,
         'volume': volume,
         'impliedVolatility': iv,
+        'quote_observed_at': datetime.now(timezone.utc).isoformat(),
     }
 
 
@@ -49,9 +52,14 @@ def _well_quoted_chain() -> dict:
 
 def test_chain_completeness_allows_frozen_provisional_ranking_when_quotes_are_complete():
     diagnostics = OptionPipelineDiagnostics()
+    option_chain = _well_quoted_chain()
+    for side in ('calls', 'puts'):
+        for row in option_chain[side]:
+            row['data_source'] = 'ibkr_snapshot'
+            row['market_data_type'] = 1
 
     audit = diagnostics.assess_chain_completeness(
-        option_chain=_well_quoted_chain(),
+        option_chain=option_chain,
         current_price=100.0,
         session_type='premarket',
         nearby_count=3,
@@ -98,6 +106,229 @@ def test_normalize_option_chain_preserves_ibkr_greeks_metadata():
     assert row['vega'] == pytest.approx(0.0626)
     assert row['greeks_source'] == 'ibkr_snapshot'
     assert row['raw_greeks_missing_fields'] == []
+
+
+def test_normalize_option_chain_does_not_relabel_effective_fallback_as_raw_source():
+    diagnostics = OptionPipelineDiagnostics()
+    row = diagnostics.normalize_option_chain({
+        'data_source': 'ibkr_snapshot',
+        'calls': [{
+            **_option_row(100.0, bid=2.0, ask=2.2, mark=2.1),
+            'iv_source': 'local_calculator_fallback',
+            'iv_source_raw': None,
+            'iv_source_raw_status': 'unavailable_from_provider',
+            'iv_source_effective': 'local_calculator_fallback',
+            'greeks_source': 'local_calculator_fallback',
+            'greeks_source_raw': 'ibkr_snapshot',
+            'greeks_source_raw_status': 'provider_fields_missing',
+            'greeks_source_effective': 'local_calculator_fallback',
+            'greeks_were_calculated': True,
+            'raw_greeks_missing_fields': ['delta'],
+        }],
+        'puts': [],
+    })['calls'][0]
+
+    assert row['iv_source_raw'] is None
+    assert row['iv_source_raw_status'] == 'unavailable_from_provider'
+    assert row['iv_source_effective'] == 'local_calculator_fallback'
+    assert row['greeks_source_raw'] == 'ibkr_snapshot'
+    assert row['greeks_source_raw_status'] == 'provider_fields_missing'
+    assert row['greeks_source_effective'] == 'local_calculator_fallback'
+
+
+def test_chain_coverage_does_not_treat_local_oi_observation_time_as_provider_asof():
+    diagnostics = OptionPipelineDiagnostics()
+    chain = {
+        'calls': [{
+            **_option_row(100.0, bid=1.0, ask=1.2, mark=1.1),
+            'open_interest_as_of': None,
+            'open_interest_as_of_status': 'unavailable',
+            'open_interest_observed_at': '2026-11-05T14:00:00+00:00',
+        }],
+        'puts': [{
+            **_option_row(100.0, bid=1.5, ask=1.7, mark=1.6),
+            'openInterestAsOf': '2026-11-05T00:00:00Z',
+            'open_interest_observed_at': '2026-11-05T14:00:00+00:00',
+        }],
+    }
+
+    audit = diagnostics.assess_chain_completeness(chain, current_price=100.0)
+
+    assert audit['calls']['open_interest_as_of_count'] == 0
+    assert audit['puts']['open_interest_as_of_count'] == 1
+
+
+def test_mark_only_counter_has_explicit_non_executable_quote_definition():
+    diagnostics = OptionPipelineDiagnostics()
+    chain = {
+        'data_source': 'ibkr_snapshot',
+        'calls': [{
+            **_option_row(100.0, bid=0.0, ask=0.2, mark=0.1),
+            'data_source': 'ibkr_snapshot',
+        }],
+        'puts': [],
+    }
+
+    quality = diagnostics._extract_ibkr_market_data_context(
+        chain,
+        diagnostics.normalize_option_chain(chain),
+    )
+
+    assert quality['mark_only_count'] == 1
+    assert quality['mark_without_two_sided_quote_count'] == 1
+
+
+def test_normalize_option_chain_preserves_contract_terms_and_identity():
+    diagnostics = OptionPipelineDiagnostics()
+    row = diagnostics.normalize_option_chain({
+        'calls': [{
+            **_option_row(100.0, bid=3.8, ask=4.2, mark=4.0),
+            'multiplier': 10,
+            'conId': 12345,
+            'localSymbol': 'ABC   261218C00100000',
+            'contract_identity': {'conId': 12345, 'multiplier': 10, 'right': 'C'},
+        }],
+        'puts': [],
+    })['calls'][0]
+
+    assert row['multiplier'] == 10
+    assert row['contract_identity'] == {'conId': 12345, 'multiplier': 10, 'right': 'C'}
+    assert row['conId'] == 12345
+    assert row['localSymbol'] == 'ABC   261218C00100000'
+
+
+def test_quote_based_payoff_uses_explicit_nonstandard_contract_multiplier():
+    diagnostics = OptionPipelineDiagnostics()
+    row = {
+        **_option_row(100.0, bid=3.8, ask=4.2, mark=4.0),
+        'multiplier': 10,
+        'contract_identity': {'conId': 12345, 'multiplier': 10, 'right': 'C'},
+    }
+    result = diagnostics.build_quote_based_payoffs(
+        {'calls': [row], 'puts': []},
+        current_price=100.0,
+        module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
+    )['strategies']['long_call']
+
+    assert result['status'] == 'priced'
+    assert result['contract_multiplier'] == 10
+    assert result['premium_per_contract'] == 42.0
+    assert result['max_loss'] == 42.0
+
+
+@pytest.mark.parametrize(
+    ('terms', 'reason'),
+    [
+        ({'multiplier': None}, 'missing'),
+        ({'multiplier': 100, 'contract_multiplier': 10}, 'conflict'),
+        ({'multiplier': 100, 'contract_identity': {'multiplier': 10}}, 'conflict'),
+    ],
+)
+def test_quote_based_payoff_fails_closed_on_missing_or_conflicting_multiplier(terms, reason):
+    diagnostics = OptionPipelineDiagnostics()
+    row = {
+        **_option_row(100.0, bid=3.8, ask=4.2, mark=4.0),
+        **terms,
+    }
+    result = diagnostics.build_quote_based_payoffs(
+        {'calls': [row], 'puts': []},
+        current_price=100.0,
+        module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
+    )['strategies']['long_call']
+
+    assert result['status'] == 'unavailable'
+    assert f'is {reason}' in result['reason']
+
+
+def test_normalize_chain_preserves_source_and_does_not_count_yahoo_iv_as_ibkr_model():
+    diagnostics = OptionPipelineDiagnostics()
+    chain = {
+        'data_source': 'yfinance',
+        'calls': [{
+            'strike': 100.0, 'bid': 3.8, 'ask': 4.2, 'markPrice': 4.0,
+            'impliedVolatility': 0.32, 'delta': 0.5, 'gamma': 0.05,
+            'theta': -0.08, 'vega': 0.16,
+        }],
+        'puts': [],
+    }
+    normalized = diagnostics.normalize_option_chain(chain)
+    row = normalized['calls'][0]
+    assert normalized['data_source'] == 'yfinance'
+    assert row['data_source'] == 'yfinance'
+    assert row['iv_source'] == 'yahoo'
+    audit = diagnostics.assess_chain_completeness(chain, current_price=100.0)
+    assert audit['ibkr_market_data']['model_iv_count'] == 0
+    assert audit['ibkr_market_data']['model_greeks_count'] == 0
+
+
+def test_estimated_quotes_are_not_counted_as_executable_atm_quotes():
+    diagnostics = OptionPipelineDiagnostics()
+    chain = {
+        'calls': [{
+            'strike': 100.0, 'bid': 3.8, 'ask': 4.2, 'markPrice': 4.0,
+            'bid_ask_estimated': True, 'bid_ask_source': 'estimated_from_last',
+        }],
+        'puts': [],
+    }
+    audit = diagnostics.assess_chain_completeness(chain, current_price=100.0)
+    assert audit['overall']['atm_executable_count'] == 0
+    assert audit['ibkr_market_data']['estimated_quote_count'] == 1
+    assert 'estimated_bid_ask' in diagnostics.normalize_option_chain(chain)['calls'][0]['quote_quality_warnings']
+
+
+def test_one_sided_crossed_or_mark_only_quotes_are_not_executable_atm_quotes():
+    diagnostics = OptionPipelineDiagnostics()
+    observed_at = datetime.now(timezone.utc).isoformat()
+    chain = {
+        'market_data_type': 1,
+        'calls': [
+            {'strike': 99.0, 'bid': 1.0, 'ask': 0.0, 'markPrice': 1.0,
+             'quote_observed_at': observed_at},
+            {'strike': 100.0, 'bid': 2.1, 'ask': 2.0, 'markPrice': 2.05,
+             'quote_observed_at': observed_at},
+        ],
+        'puts': [
+            {'strike': 101.0, 'bid': 0.0, 'ask': 1.5, 'markPrice': 1.5,
+             'quote_observed_at': observed_at},
+            {'strike': 102.0, 'bid': 0.0, 'ask': 0.0, 'markPrice': 1.8,
+             'quote_observed_at': observed_at},
+        ],
+    }
+
+    audit = diagnostics.assess_chain_completeness(
+        option_chain=chain,
+        current_price=100.0,
+        nearby_count=4,
+    )
+
+    assert audit['overall']['atm_executable_count'] == 0
+    assert all(
+        item['is_executable'] is False
+        for side in ('calls', 'puts')
+        for item in audit[side]['atm_nearby_contracts']
+    )
+
+
+def test_stale_two_sided_quotes_are_not_counted_as_executable_atm_quotes():
+    diagnostics = OptionPipelineDiagnostics()
+    stale_timestamp = '2000-01-01T00:00:00+00:00'
+    chain = _well_quoted_chain()
+    for side in ('calls', 'puts'):
+        for row in chain[side]:
+            row['source_timestamp'] = stale_timestamp
+
+    audit = diagnostics.assess_chain_completeness(
+        option_chain=chain,
+        current_price=100.0,
+        nearby_count=3,
+    )
+
+    assert audit['overall']['atm_executable_count'] == 0
+    assert all(
+        item['is_executable'] is False
+        for side in ('calls', 'puts')
+        for item in audit[side]['atm_nearby_contracts']
+    )
 
 
 def test_chain_completeness_downgrades_to_quote_only_when_only_mark_prices_exist():
@@ -217,6 +448,42 @@ def test_quote_based_payoff_prices_single_legs_and_verticals_from_current_chain(
     assert bear_call['status'] == 'priced'
     assert bear_call['credit_or_debit'] == 'credit'
     assert bear_call['breakeven'] == 101.4
+
+
+def test_quote_based_payoff_enriches_timing_from_final_trend_and_orb_context():
+    diagnostics = OptionPipelineDiagnostics()
+    payoff = diagnostics.build_quote_based_payoffs(
+        option_chain=_well_quoted_chain(),
+        current_price=100.0,
+        module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
+        timing_context={
+            'iv_percentile': 85.0,
+            'implied_vol_pct': 45.0,
+            'realized_vol_pct': 25.0,
+            'days_to_expiration': 30,
+            'trend_confirmation': {'bullish': True, 'bearish': False},
+            'entry_trigger': {'bullish': 102.0, 'bearish': 98.0},
+            'stop_loss': 97.0,
+            'target_price': 108.0,
+        },
+    )
+    timing = payoff['strategies']['long_call']['entry_exit_timing']
+    assert timing['trend_confirmation'] is True
+    assert timing['entry_trigger']['status'] == 'waiting'
+    assert timing['exit_rules']['stop_loss'] == 97.0
+    assert timing['exit_rules']['target_price'] == 108.0
+    assert 'iv_rich_vs_realized' in timing['reasons']
+
+
+def test_quote_based_payoff_blocks_missing_exchange_provenance():
+    diagnostics = OptionPipelineDiagnostics()
+    result = diagnostics.build_quote_based_payoffs(
+        {'calls': [{**_option_row(100.0, bid=3.8, ask=4.2, mark=4.0), 'market_data_type': 1}], 'puts': []},
+        current_price=100.0,
+        module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
+    )
+    assert result['strategies']['long_call']['execution_blocked'] is True
+    assert 'exchange_provenance_missing' in result['strategies']['long_call']['execution_block_reasons']
 
 
 def test_ranking_stability_flags_liquidity_dominance_and_tight_rankings():
@@ -472,6 +739,74 @@ def test_main_builds_canonical_contract_context_from_module22_best_strike():
     assert long_call['contract']['impliedVolatility'] == pytest.approx(30.5, rel=1e-4)
 
 
+def test_comparator_canonical_context_overrides_only_its_own_strategy():
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    system.analysis_results = {
+        'comparator_canonical_context': {
+            'long_call': {
+                'strategy_key': 'long_call',
+                'selection_source': 'comparator_best_risk_adjusted',
+                'strike': 46.0,
+                'expiration': '2026-12-18',
+                'premium_per_share': 1.25,
+                'premium_basis': 'ask',
+                'contract': {'strike': 46.0},
+            }
+        },
+        'module22_optimal_strike': {
+            'long_call': {'top_recommendations': [{'strike': 45.0}]},
+            'long_put': {'top_recommendations': [{'strike': 44.0}]},
+            'short_call': {'top_recommendations': [{'strike': 48.0}]},
+            'short_put': {'top_recommendations': [{'strike': 42.0}]},
+        },
+    }
+
+    context = system._build_canonical_contract_context({
+        'calls': [
+            {'strike': 45.0, 'bid': 1.8, 'ask': 2.0},
+            {'strike': 48.0, 'bid': 0.8, 'ask': 1.0},
+        ],
+        'puts': [
+            {'strike': 44.0, 'bid': 1.7, 'ask': 1.9},
+            {'strike': 42.0, 'bid': 0.7, 'ask': 0.9},
+        ],
+    })
+
+    assert context['long_call']['selection_source'] == 'comparator_best_risk_adjusted'
+    assert context['long_call']['strike'] == 46.0
+    assert context['long_put']['selection_source'] == 'module22_best_strike'
+    assert context['long_put']['strike'] == 44.0
+    assert context['short_call']['strike'] == 48.0
+    assert context['short_put']['strike'] == 42.0
+
+
+def test_canonical_context_preserves_provider_greeks_when_module22_values_are_ranked_units():
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    system.analysis_results = {
+        'module22_optimal_strike': {
+            'long_call': {
+                'top_recommendations': [
+                    {'strike': 45.0, 'delta': 0.55, 'theta': -37.8, 'vega': 42.0, 'iv': 31.0}
+                ]
+            }
+        }
+    }
+    context = system._build_canonical_contract_context({
+        'calls': [{
+            'strike': 45.0, 'bid': 2.16, 'ask': 2.47,
+            'delta': 0.548, 'theta': -0.15, 'vega': 0.42,
+            'impliedVolatility': 30.8,
+        }],
+        'puts': [],
+    })
+    contract = context['long_call']['contract']
+    assert contract['theta'] == pytest.approx(-0.15)
+    assert contract['vega'] == pytest.approx(0.42)
+    assert contract['impliedVolatility'] == pytest.approx(30.8)
+    assert contract['module22_theta'] == pytest.approx(-37.8)
+    assert contract['module22_iv'] == pytest.approx(31.0)
+
+
 def test_main_syncs_canonical_dependents_from_latest_module22_results():
     system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
     system.analysis_results = {
@@ -523,6 +858,8 @@ def test_main_syncs_canonical_dependents_from_latest_module22_results():
     long_call_context = system.analysis_results['canonical_option_context']['long_call']
     assert long_call_context['selection_source'] == 'module22_best_strike'
     assert long_call_context['strike'] == 47.0
+    assert long_call_context['expiration'] == '2026-06-18'
+    assert long_call_context['contract']['expiration'] == '2026-06-18'
     assert long_call_context['premium_per_share'] == pytest.approx(2.05, rel=1e-6)
     assert long_call_context['premium_basis'] == 'ask'
 
@@ -536,6 +873,43 @@ def test_main_syncs_canonical_dependents_from_latest_module22_results():
     assert module14_context['premium_basis'] == 'ask'
     assert module14_context['bid'] == pytest.approx(1.95, rel=1e-6)
     assert module14_context['ask'] == pytest.approx(2.05, rel=1e-6)
+
+
+def test_module27_expiry_entry_reuses_canonical_quote_for_same_contract():
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+
+    entry = system._build_strategy_expiration_entry(
+        expiration_payload={
+            'expiration': '2026-12-18',
+            'days': 36,
+            'trading_days': 36,
+            'calendar_days': 50,
+            'calls': [{
+                'strike': 355.0,
+                'bid': 10.95,
+                'ask': 11.15,
+                'lastPrice': 11.10,
+            }],
+            'puts': [],
+        },
+        strategy_key='long_call',
+        preferred_strike=355.0,
+        current_price=349.60,
+        canonical_contract={
+            'strike': 355.0,
+            'expiration': '2026-12-18',
+            'bid': 11.0,
+            'ask': 11.20,
+            'lastPrice': 11.15,
+        },
+        canonical_entry_price=11.20,
+        canonical_entry_basis='ask',
+    )
+
+    contract = entry['atm_call']
+    assert contract['ask'] == pytest.approx(11.20)
+    assert contract['entry_price'] == pytest.approx(11.20)
+    assert contract['entry_price_basis'] == 'ask'
 
 
 def test_merge_option_contract_metrics_skips_strike_mismatches():

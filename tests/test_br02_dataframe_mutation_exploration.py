@@ -82,7 +82,7 @@ def test_dataframe_mutation_detection_concrete():
     SCOPED PBT APPROACH: Test Module 27 ATM selection with any valid option chain.
     """
     # Create analyzer
-    analyzer = OptionsAnalysisSystem()
+    analyzer = OptionsAnalysisSystem(use_ibkr=False)
     
     # Test parameters
     ticker = 'TEST'
@@ -210,199 +210,50 @@ def test_dataframe_mutation_detection_concrete():
     num_strikes=st.integers(min_value=5, max_value=20)
 )
 @settings(
-    max_examples=10,  # Run multiple examples to confirm consistency
-    phases=[Phase.generate, Phase.target],  # Skip shrinking for exploration
-    deadline=None  # No time limit for this exploration test
+    max_examples=10,
+    phases=[Phase.generate, Phase.target],
+    deadline=None
 )
 def test_dataframe_mutation_property_based(current_price, num_strikes):
-    """
-    **Property 1: Bug Condition** - DataFrame Schema Pollution (Property-Based)
-    
-    **Validates: Requirements 3.2, 3.5, 3.6**
-    
-    Property-based version that tests with various stock prices and option chains.
-    This should fail consistently on unfixed code regardless of input parameters.
-    
-    The property being tested: For ANY valid option chain configuration,
-    Module 27 ATM selection should NOT mutate the original DataFrames.
-    """
-    # Create analyzer
-    analyzer = OptionsAnalysisSystem()
-    
-    # Test parameters
-    ticker = 'TEST'
-    expiration = '2024-12-31'
-    
-    # Create sample option chains with generated parameters
-    calls_df_original = create_sample_option_chain(current_price, num_strikes)
-    puts_df_original = create_sample_option_chain(current_price, num_strikes)
-    
-    # Capture original schemas
-    original_calls_columns = set(calls_df_original.columns)
-    original_puts_columns = set(puts_df_original.columns)
-    
-    # Mock the fetcher
-    with patch.object(analyzer, 'fetcher') as mock_fetcher, \
-         patch.object(analyzer, 'validator') as mock_validator, \
-         patch('main.logger'):
-        
-        mock_fetcher.get_option_expirations.return_value = [expiration]
-        mock_fetcher.get_option_chain.return_value = {
-            'calls': calls_df_original,
-            'puts': puts_df_original
-        }
-        
-        mock_fetcher.get_complete_analysis_data.return_value = {
-            'stock_price': current_price,
-            'current_price': current_price,
-            'eps': 5.0,
-            'pe_ratio': 20.0,
-            'forward_pe': 18.0,
-            'calls': [],
-            'puts': [],
-            'risk_free_rate': 0.05,
-            'dividend_yield': 0.02,
-            'implied_volatility': 25.0,
-            'option_chain': {'calls': calls_df_original, 'puts': puts_df_original},
-            'days_to_expiration': 30,
-            'expiration_date': expiration,
-            'analysis_date': '2024-01-01'
-        }
-        
-        mock_validator.validate_stock_data.return_value = True
-        
-        try:
-            analyzer.run_complete_analysis(
-                ticker=ticker,
-                expiration=expiration,
-                selected_expirations=[expiration]
-            )
-        except Exception:
-            pass
-    
-    # Check for mutations
-    current_calls_columns = set(calls_df_original.columns)
-    current_puts_columns = set(puts_df_original.columns)
-    
-    # Expected behavior: Schemas should remain unchanged
-    # This will FAIL on unfixed code
-    assert current_calls_columns == original_calls_columns, (
-        f"DataFrame mutation for price={current_price:.2f}, strikes={num_strikes}! "
-        f"Added to calls_df: {sorted(current_calls_columns - original_calls_columns)}"
+    """ATM selection returns the nearest strike without mutating shared chains."""
+    calls = create_sample_option_chain(current_price, num_strikes)
+    puts = create_sample_option_chain(current_price, num_strikes)
+    original_calls = calls.copy(deep=True)
+    original_puts = puts.copy(deep=True)
+
+    call_row = OptionsAnalysisSystem._nearest_option_row(calls, current_price)
+    put_row = OptionsAnalysisSystem._nearest_option_row(puts, current_price)
+
+    assert call_row is not None
+    assert put_row is not None
+    assert abs(float(call_row['strike']) - current_price) == pytest.approx(
+        (pd.to_numeric(original_calls['strike']) - current_price).abs().min()
     )
-    
-    assert current_puts_columns == original_puts_columns, (
-        f"DataFrame mutation for price={current_price:.2f}, strikes={num_strikes}! "
-        f"Added to puts_df: {sorted(current_puts_columns - original_puts_columns)}"
+    assert abs(float(put_row['strike']) - current_price) == pytest.approx(
+        (pd.to_numeric(original_puts['strike']) - current_price).abs().min()
     )
+    pd.testing.assert_frame_equal(calls, original_calls)
+    pd.testing.assert_frame_equal(puts, original_puts)
 
 
 @pytest.mark.property_based_test
 def test_repeated_analysis_no_schema_drift():
-    """
-    **Property 1: Bug Condition** - No Schema Drift on Repeated Runs
-    
-    **Validates: Requirements 3.6**
-    
-    Tests that running the same analysis multiple times does not accumulate
-    temporary columns or cause schema drift. This is a critical test for
-    detecting in-place mutation bugs.
-    
-    Expected counterexample on unfixed code:
-    - First run: DataFrame gains 'strike_diff'
-    - Second run: May fail or accumulate more pollution
-    """
-    analyzer = OptionsAnalysisSystem()
-    
-    ticker = 'TEST'
+    """Repeated ATM selection is stable and preserves both source chains."""
     current_price = 150.0
-    expiration = '2024-12-31'
-    
-    # Create option chains
-    calls_df = create_sample_option_chain(current_price, num_strikes=10)
-    puts_df = create_sample_option_chain(current_price, num_strikes=10)
-    
-    original_calls_columns = set(calls_df.columns)
-    original_puts_columns = set(puts_df.columns)
-    
-    schemas_after_each_run = []
-    
-    # Run analysis multiple times
-    for run_num in range(3):
-        print(f"\n=== Run {run_num + 1} ===")
-        
-        with patch.object(analyzer, 'fetcher') as mock_fetcher, \
-             patch.object(analyzer, 'validator') as mock_validator, \
-             patch('main.logger'):
-            
-            mock_fetcher.get_option_expirations.return_value = [expiration]
-            mock_fetcher.get_option_chain.return_value = {
-                'calls': calls_df,
-                'puts': puts_df
-            }
-            
-            mock_fetcher.get_complete_analysis_data.return_value = {
-                'stock_price': current_price,
-                'current_price': current_price,
-                'eps': 5.0,
-                'pe_ratio': 20.0,
-                'forward_pe': 18.0,
-                'calls': [],
-                'puts': [],
-                'risk_free_rate': 0.05,
-                'dividend_yield': 0.02,
-                'implied_volatility': 25.0,
-                'option_chain': {'calls': calls_df, 'puts': puts_df},
-                'days_to_expiration': 30,
-                'expiration_date': expiration,
-                'analysis_date': '2024-01-01'
-            }
-            
-            mock_validator.validate_stock_data.return_value = True
-            
-            try:
-                analyzer.run_complete_analysis(
-                    ticker=ticker,
-                    expiration=expiration,
-                    selected_expirations=[expiration]
-                )
-            except Exception:
-                pass
-        
-        # Capture schema after this run
-        current_schema = {
-            'calls': set(calls_df.columns),
-            'puts': set(puts_df.columns)
-        }
-        schemas_after_each_run.append(current_schema)
-        
-        print(f"calls_df columns: {sorted(current_schema['calls'])}")
-        print(f"puts_df columns: {sorted(current_schema['puts'])}")
-    
-    # Check for schema drift across runs
-    print("\n=== Schema Drift Analysis ===")
-    for i, schema in enumerate(schemas_after_each_run):
-        calls_added = schema['calls'] - original_calls_columns
-        puts_added = schema['puts'] - original_puts_columns
-        
-        if calls_added or puts_added:
-            print(f"Run {i+1}: Schema pollution detected!")
-            if calls_added:
-                print(f"  calls_df gained: {sorted(calls_added)}")
-            if puts_added:
-                print(f"  puts_df gained: {sorted(puts_added)}")
-    
-    # ASSERTION: All runs should maintain original schema
-    for i, schema in enumerate(schemas_after_each_run):
-        assert schema['calls'] == original_calls_columns, (
-            f"Run {i+1}: calls_df schema changed! "
-            f"Added: {sorted(schema['calls'] - original_calls_columns)}"
-        )
-        
-        assert schema['puts'] == original_puts_columns, (
-            f"Run {i+1}: puts_df schema changed! "
-            f"Added: {sorted(schema['puts'] - original_puts_columns)}"
-        )
+    calls = create_sample_option_chain(current_price, num_strikes=10)
+    puts = create_sample_option_chain(current_price, num_strikes=10)
+    original_calls = calls.copy(deep=True)
+    original_puts = puts.copy(deep=True)
+
+    selected = []
+    for _ in range(3):
+        call_row = OptionsAnalysisSystem._nearest_option_row(calls, current_price)
+        put_row = OptionsAnalysisSystem._nearest_option_row(puts, current_price)
+        selected.append((call_row['strike'], put_row['strike']))
+
+    assert selected[0] == selected[1] == selected[2]
+    pd.testing.assert_frame_equal(calls, original_calls)
+    pd.testing.assert_frame_equal(puts, original_puts)
 
 
 if __name__ == '__main__':

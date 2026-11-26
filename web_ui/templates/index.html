@@ -165,6 +165,54 @@
         </div>
 
         <!-- Strategy Sections -->
+        <section class="glass-panel rounded-2xl p-6" aria-labelledby="review-heading">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                <div>
+                    <h2 id="review-heading" class="text-lg font-semibold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-clipboard-check text-emerald-400"></i> Manual Review
+                    </h2>
+                    <p class="text-gray-400 text-sm">Load a pending review record and record the reviewer decision.</p>
+                </div>
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <label class="text-xs text-gray-400">Pending records
+                        <select id="review-records" onchange="selectReviewRecord()"
+                            class="mt-1 block w-full sm:w-72 rounded-lg border border-gray-600 bg-gray-900/70 px-3 py-2 text-sm text-gray-100 focus:border-blue-400 focus:outline-none">
+                            <option value="">Refresh to list pending reviews</option>
+                        </select>
+                    </label>
+                    <label class="text-xs text-gray-400">Review JSON path
+                        <input id="review-path" type="text" placeholder="output/AAPL/reviews/review_...json"
+                            class="mt-1 block w-full sm:w-96 rounded-lg border border-gray-600 bg-gray-900/70 px-3 py-2 text-sm text-gray-100 focus:border-blue-400 focus:outline-none">
+                    </label>
+                    <button onclick="listReviews()" class="glass-btn rounded-lg px-4 py-2 text-sm text-blue-200 hover:text-white">
+                        <i class="fa-solid fa-rotate mr-1"></i> Refresh
+                    </button>
+                    <button onclick="loadReview()" class="glass-btn rounded-lg px-4 py-2 text-sm text-blue-200 hover:text-white">
+                        <i class="fa-solid fa-folder-open mr-1"></i> Load
+                    </button>
+                </div>
+            </div>
+            <div id="review-panel" class="mt-5 hidden space-y-4">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="rounded-lg border border-gray-700 bg-black/20 p-3"><div class="text-xs text-gray-500">Status</div><div id="review-status" class="mt-1 font-semibold text-white">-</div></div>
+                    <div class="rounded-lg border border-gray-700 bg-black/20 p-3"><div class="text-xs text-gray-500">Reviewer</div><div id="review-reviewer" class="mt-1 text-gray-200">-</div></div>
+                    <div class="rounded-lg border border-gray-700 bg-black/20 p-3"><div class="text-xs text-gray-500">Reviewed at</div><div id="review-time" class="mt-1 text-gray-200">-</div></div>
+                </div>
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <div><h3 class="mb-2 text-sm font-medium text-gray-300">Original recommendation</h3><pre id="review-original" class="max-h-52 overflow-auto rounded-lg border border-gray-700 bg-gray-950/70 p-3 text-xs text-gray-300"></pre></div>
+                    <div><h3 class="mb-2 text-sm font-medium text-gray-300">Approved terms</h3><textarea id="review-modifications" rows="7" class="w-full rounded-lg border border-gray-600 bg-gray-950/70 p-3 font-mono text-xs text-gray-200 focus:border-blue-400 focus:outline-none">{}</textarea></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input id="reviewer-name" type="text" placeholder="Reviewer name" class="rounded-lg border border-gray-600 bg-gray-900/70 px-3 py-2 text-sm text-gray-100 focus:border-blue-400 focus:outline-none">
+                    <button onclick="submitReviewDecision('approved')" class="rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-4 py-2 text-sm text-emerald-200 hover:bg-emerald-500/30"><i class="fa-solid fa-check mr-1"></i> Approve</button>
+                    <button onclick="submitReviewDecision('modified')" class="rounded-lg border border-amber-500/40 bg-amber-500/20 px-4 py-2 text-sm text-amber-200 hover:bg-amber-500/30"><i class="fa-solid fa-pen mr-1"></i> Save modified</button>
+                    <button onclick="submitReviewDecision('rejected')" class="rounded-lg border border-red-500/40 bg-red-500/20 px-4 py-2 text-sm text-red-200 hover:bg-red-500/30"><i class="fa-solid fa-xmark mr-1"></i> Reject</button>
+                    <span id="review-message" class="text-sm text-gray-400" role="status"></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Strategy Sections -->
         <div class="glass-panel rounded-2xl overflow-hidden min-h-[500px]">
             <div class="border-b border-gray-700/50 p-4 flex items-center justify-between bg-black/20">
                 <h2 class="text-lg font-semibold text-white flex items-center gap-2">
@@ -345,6 +393,71 @@
         async function stopScanner() {
             await fetch(`${API_BASE}/api/stop`, { method: 'POST' });
             updateStatus();
+        }
+
+        async function loadReview() {
+            const path = document.getElementById('review-path').value.trim();
+            const message = document.getElementById('review-message');
+            if (!path) { message.innerText = 'Enter a review JSON path.'; message.className = 'text-sm text-amber-300'; return; }
+            message.innerText = 'Loading...'; message.className = 'text-sm text-gray-400';
+            try {
+                const res = await fetch(`${API_BASE}/api/review?path=${encodeURIComponent(path)}`);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Review record not found.');
+                document.getElementById('review-panel').classList.remove('hidden');
+                document.getElementById('review-status').innerText = data.status || '-';
+                document.getElementById('review-reviewer').innerText = data.reviewer || '-';
+                document.getElementById('review-time').innerText = data.reviewed_at || '-';
+                document.getElementById('review-original').innerText = JSON.stringify(data.original_recommendation || {}, null, 2);
+                document.getElementById('review-modifications').value = JSON.stringify(data.approved_terms || {}, null, 2);
+                message.innerText = 'Loaded'; message.className = 'text-sm text-emerald-300';
+            } catch (error) { message.innerText = error.message; message.className = 'text-sm text-red-300'; }
+        }
+
+        async function listReviews() {
+            const message = document.getElementById('review-message');
+            const select = document.getElementById('review-records');
+            message.innerText = 'Refreshing...'; message.className = 'text-sm text-gray-400';
+            try {
+                const res = await fetch(`${API_BASE}/api/reviews?status=pending_review`);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Unable to list review records.');
+                select.innerHTML = '<option value="">Select a pending review</option>';
+                (data.reviews || []).forEach((item) => {
+                    const option = document.createElement('option');
+                    option.value = item.path;
+                    option.textContent = `${item.ticker} | ${item.reviewed_at || item.status}`;
+                    select.appendChild(option);
+                });
+                message.innerText = `${(data.reviews || []).length} pending record(s)`;
+                message.className = 'text-sm text-emerald-300';
+            } catch (error) { message.innerText = error.message; message.className = 'text-sm text-red-300'; }
+        }
+
+        function selectReviewRecord() {
+            const path = document.getElementById('review-records').value;
+            if (!path) return;
+            document.getElementById('review-path').value = path;
+            loadReview();
+        }
+
+        async function submitReviewDecision(decision) {
+            const path = document.getElementById('review-path').value.trim();
+            const reviewer = document.getElementById('reviewer-name').value.trim();
+            const message = document.getElementById('review-message');
+            let modifications;
+            try { modifications = JSON.parse(document.getElementById('review-modifications').value || '{}'); }
+            catch (error) { message.innerText = 'Approved terms must be valid JSON.'; message.className = 'text-sm text-red-300'; return; }
+            message.innerText = 'Saving...'; message.className = 'text-sm text-gray-400';
+            try {
+                const res = await fetch(`${API_BASE}/api/review?path=${encodeURIComponent(path)}`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({decision, reviewer, modifications}) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Unable to save review.');
+                document.getElementById('review-status').innerText = data.status || decision;
+                document.getElementById('review-reviewer').innerText = data.reviewer || reviewer;
+                document.getElementById('review-time').innerText = data.reviewed_at || '-';
+                message.innerText = 'Saved'; message.className = 'text-sm text-emerald-300';
+            } catch (error) { message.innerText = error.message; message.className = 'text-sm text-red-300'; }
         }
 
         async function viewReport(ticker) {

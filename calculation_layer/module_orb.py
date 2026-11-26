@@ -32,6 +32,10 @@ from datetime import datetime, time as dt_time, date
 
 import pandas as pd
 import numpy as np
+from calculation_layer.intraday_session import (
+    filter_intraday_bars_for_session,
+    normalize_session_date,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -68,11 +72,16 @@ class ORBResult:
     option_suggestion: str
 
     calculation_time: str
+    session_date: str = ''
+    bar_minutes: float = 1.0
+    opening_range_bars: int = 0
 
     def to_dict(self) -> Dict:
         return {
             'ticker': self.ticker,
             'orb_minutes': self.orb_minutes,
+            'bar_minutes': self.bar_minutes,
+            'opening_range_bars': self.opening_range_bars,
             'opening_range': {
                 'high': round(self.opening_high, 4),
                 'low': round(self.opening_low, 4),
@@ -93,6 +102,7 @@ class ORBResult:
             'reasoning': self.reasoning,
             'option_suggestion': self.option_suggestion,
             'calculation_time': self.calculation_time,
+            'session_date': self.session_date,
         }
 
 
@@ -117,7 +127,7 @@ class ORBAnalyzer:
     # 突破確認閾值（過濾假突破）
     BREAKOUT_THRESHOLD_PCT = 0.001  # 0.1% 突破才算有效
 
-    def __init__(self, orb_minutes: int = 15):
+    def __init__(self, orb_minutes: int = 15, bar_minutes: float = None):
         """
         初始化 ORB 分析器
 
@@ -127,6 +137,7 @@ class ORBAnalyzer:
         if orb_minutes not in self.VALID_ORB_MINUTES:
             logger.warning(f"! ORB 分鐘數 {orb_minutes} 不標準，建議使用 {self.VALID_ORB_MINUTES}")
         self.orb_minutes = orb_minutes
+        self.bar_minutes = float(bar_minutes) if bar_minutes else None
         logger.info(f"* ORB 分析器初始化 (區間: 前 {orb_minutes} 分鐘)")
 
     def calculate(
@@ -135,6 +146,7 @@ class ORBAnalyzer:
         intraday_df: pd.DataFrame,
         current_price: float,
         market_open: dt_time = dt_time(9, 30),
+        session_date: date = None,
     ) -> ORBResult:
         """
         計算 ORB 並生成交易信號
@@ -156,16 +168,24 @@ class ORBAnalyzer:
             if missing:
                 raise ValueError(f"DataFrame 缺少欄位: {missing}")
 
-            df = intraday_df.copy()
+            df, session_date = filter_intraday_bars_for_session(
+                intraday_df, normalize_session_date(session_date)
+            )
+            if df is None or df.empty:
+                raise ValueError(f"{ticker}: no intraday bars for Eastern session {session_date}")
+
+            inferred_bar_minutes = self.bar_minutes
+            if inferred_bar_minutes is None and isinstance(df.index, pd.DatetimeIndex) and len(df.index) >= 2:
+                try:
+                    inferred_bar_minutes = float(
+                        df.index.to_series().sort_values().diff().dropna().median().total_seconds() / 60.0
+                    )
+                except (TypeError, ValueError, AttributeError):
+                    inferred_bar_minutes = None
+            if inferred_bar_minutes is None or not np.isfinite(inferred_bar_minutes) or inferred_bar_minutes <= 0:
+                inferred_bar_minutes = 1.0
 
             # ── 過濾今日數據 ───────────────────────────────────
-            if hasattr(df.index, 'date'):
-                today = date.today()
-                df = df[df.index.date == today]
-
-            if df.empty:
-                logger.warning(f"! {ticker}: 無今日數據，使用全部數據")
-                df = intraday_df.copy()
 
             # ── 取開盤區間數據 ─────────────────────────────────
             # 篩選 09:30 至 09:30+N 的數據
@@ -180,15 +200,19 @@ class ORBAnalyzer:
             if hasattr(df.index, 'time'):
                 orb_slice = df[
                     (df.index.time >= market_open) &
-                    (df.index.time <= open_cutoff_time)
+                    # Candle timestamps denote their start.  A strict cutoff
+                    # avoids counting the 09:45 bar in a 09:30-09:45 range.
+                    (df.index.time < open_cutoff_time)
                 ]
             else:
                 # 如果索引沒有 time 屬性，取前 N 行
-                orb_slice = df.head(self.orb_minutes)
+                orb_slice = df.head(max(1, int(np.ceil(self.orb_minutes / inferred_bar_minutes))))
 
             if orb_slice.empty:
-                logger.warning(f"! {ticker}: 開盤區間數據為空，使用前 {min(self.orb_minutes, len(df))} 行")
-                orb_slice = df.head(self.orb_minutes)
+                raise ValueError(
+                    f"{ticker}: no bars within the {self.orb_minutes}-minute "
+                    f"opening range for Eastern session {session_date}"
+                )
 
             # ── 計算開盤區間 ───────────────────────────────────
             opening_high = float(orb_slice['High'].max())
@@ -258,6 +282,9 @@ class ORBAnalyzer:
                 reasoning=reasoning,
                 option_suggestion=option_suggestion,
                 calculation_time=datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                session_date=session_date.isoformat(),
+                bar_minutes=round(float(inferred_bar_minutes), 4),
+                opening_range_bars=len(orb_slice),
             )
 
         except Exception as e:

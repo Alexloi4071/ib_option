@@ -16,9 +16,21 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
+# The scheduled runner is often launched from a Windows cp950 console.  Keep
+# child-process output readable when it contains symbols or Chinese diagnostics
+# from the analysis pipeline.
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+
+from utils.options_calendar import next_standard_monthly_expiration
 
 try:
     import pandas_market_calendars as market_calendars
@@ -27,7 +39,6 @@ except Exception:
 
 
 DEFAULT_TICKERS = ["MSFT", "META", "QQQ"]
-DEFAULT_EXPIRATION = "2026-07-31"
 EASTERN = ZoneInfo("America/New_York")
 NYSE_CALENDAR = market_calendars.get_calendar("NYSE") if market_calendars is not None else None
 
@@ -37,12 +48,14 @@ def parse_args() -> argparse.Namespace:
         description="Run hourly IBKR paper long-call scans during the current RTH session."
     )
     parser.add_argument("--tickers", nargs="+", default=DEFAULT_TICKERS)
-    parser.add_argument("--expiration", default=DEFAULT_EXPIRATION)
+    parser.add_argument("--expiration", default=None,
+                        help="Option expiry; defaults to the next standard monthly expiry.")
     parser.add_argument("--interval-minutes", type=float, default=60.0)
     parser.add_argument("--max-runs", type=int, default=None)
     parser.add_argument("--output-dir", default="output/hourly_rth_sessions")
     parser.add_argument("--scan-output-dir", default="output/long_call_scans")
     parser.add_argument("--output-root", default="output")
+    parser.add_argument("--collection-batch", nargs="*", default=[], help="Paper collection batch JSON files for empirical report")
     parser.add_argument("--horizon-days", type=int, default=3)
     parser.add_argument("--quote-replay-after-minutes", type=float, default=60.0)
     parser.add_argument("--quote-replay-limit", type=int, default=20)
@@ -66,6 +79,11 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    if not args.expiration:
+        args.expiration = next_standard_monthly_expiration(
+            reference_date=datetime.now(EASTERN).date(),
+            market_calendar=NYSE_CALENDAR,
+        )
     tickers = [str(item).upper() for item in args.tickers]
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -192,6 +210,12 @@ def main() -> int:
 
     session["finished_at"] = datetime.now().isoformat()
     summary_paths = write_session_summary(output_dir, session_id, session)
+    if args.collection_batch:
+        from calculation_layer.paper_snapshot_collector import build_report_from_collection_batches, write_empirical_validation_report
+        report = build_report_from_collection_batches(args.collection_batch)
+        report_base = output_dir / f"paper_empirical_validation_{session_id}"
+        summary_paths["empirical_json"] = Path(write_empirical_validation_report(report, report_base.with_suffix(".json")))
+        summary_paths["empirical_markdown"] = Path(write_empirical_validation_report(report, report_base.with_suffix(".md")))
     print(f"session_json={summary_paths['json']}")
     print(f"session_md={summary_paths['markdown']}")
     return 0
@@ -318,7 +342,14 @@ def run_command(command: List[str], *, dry_run: bool) -> Dict[str, Any]:
     print(f"[command] {printable}")
     if dry_run:
         return {"returncode": 0, "stdout": printable, "stderr": ""}
-    completed = subprocess.run(command, cwd=REPO_ROOT, text=True, capture_output=True)
+    completed = subprocess.run(
+        command,
+        cwd=REPO_ROOT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+    )
     if completed.stdout:
         print(completed.stdout, end="")
     if completed.stderr:

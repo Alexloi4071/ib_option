@@ -28,6 +28,7 @@ from calculation_layer.event_volatility_context import build_event_volatility_co
 from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.module41_volatility_surface import VolatilitySurface
 from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
+from utils.option_contract_terms import resolve_contract_multiplier
 
 # 導入異動偵測模塊
 try:
@@ -131,14 +132,16 @@ def _calculate_greeks_cached(
         return (
             result.delta,
             result.gamma,
-            result.theta,
+            # Module 16 publishes theta per 252-day year. Strike scoring
+            # and horizons below use calendar days; convert exactly once.
+            result.theta * 252.0 / 365.0,
             result.vega,
             result.rho
         )
 
     except Exception as e:
         logger.error(f"計算 Greeks 失敗 (ticker={ticker}): {e}")
-        return (0.5, 0.0, 0.0, 0.0, 0.0)  # 返回默認值
+        raise
 
 
 
@@ -147,6 +150,13 @@ class StrikeAnalysis:
     """單個行使價的分析結果"""
     strike: float
     option_type: str  # 'call' or 'put'
+    # Keep the contract expiry attached to every ranked strike. A chain can
+    # be replayed or compared across expiries, so a strike without this field
+    # is ambiguous in user-facing recommendations.
+    expiration: Optional[str] = None
+    contract_multiplier: Optional[int] = None
+    contract_multiplier_status: str = 'missing'
+    contract_identity: Dict[str, Any] = field(default_factory=dict)
 
     # 價格數據
     bid: float = 0.0
@@ -160,6 +170,11 @@ class StrikeAnalysis:
     gamma: float = 0.0
     theta: float = 0.0
     vega: float = 0.0
+    theta_unit: str = 'USD per calendar day'
+    theta_day_count_basis: str = '365 calendar days'
+    vega_unit: str = 'USD per volatility point'
+    theta_source: Optional[str] = None
+    greek_unit_warnings: List[str] = field(default_factory=list)
 
     # 流動性指標
     volume: int = 0
@@ -177,6 +192,8 @@ class StrikeAnalysis:
     surface_fair_iv: Optional[float] = None
     surface_fair_iv_percent: Optional[float] = None
     surface_dislocation_percent_points: Optional[float] = None
+    surface_iv_status: Optional[str] = None
+    surface_iv_warnings: List[str] = field(default_factory=list)
 
     # 評分
     liquidity_score: float = 0.0
@@ -194,21 +211,27 @@ class StrikeAnalysis:
     max_loss: float = 0.0
     breakeven: float = 0.0
     potential_profit: float = 0.0
-    win_probability_method: str = 'delta_proxy'
+    win_probability_method: str = 'unavailable'
     safety_probability_method: str = 'delta_proxy'
     expected_return_method: str = 'single_target_proxy'
     heuristic_notes: List[str] = field(
         default_factory=lambda: [
-            'Win probability uses option delta as a proxy, not a calibrated forecast.',
+            'Win probability is unavailable until contract payoff probabilities can be evaluated.',
             'Safety probability is derived from 1 - abs(delta) and should be treated as a rough screen only.',
             'Expected return assumes one target-price path and is intended for ranking, not trade sizing.',
         ]
     )
 
     # 增強風險回報指標 (Requirements 3.1)
-    win_probability: float = 0.0  # 勝率估算（基於 Delta）
-    expected_return: float = 0.0  # 預期收益
-    theta_adjusted_return: float = 0.0  # Theta 調整後的預期收益
+    win_probability: Optional[float] = None  # Model POP only; never use the Delta screen as a win rate.
+    delta_probability_proxy: Optional[float] = None
+    probability_of_touch_strike: Optional[float] = None
+    probability_calibrated: Optional[bool] = None
+    probability_entry_basis: Optional[str] = None
+    expected_return: Optional[float] = 0.0  # Single-target diagnostic; unavailable for unbounded risk.
+    theta_adjusted_return: Optional[float] = 0.0  # Compatibility alias; terminal payoff already includes premium.
+    theta_adjustment_applied: bool = False
+    theta_adjustment_note: str = '到期損益已包含權利金，不再重複扣除 Theta。'
 
     # Put-Call Parity 驗證字段 (Requirements 4.4)
     parity_valid: Optional[bool] = None  # Parity 驗證是否通過
@@ -239,7 +262,7 @@ class StrikeAnalysis:
     expected_value_score: float = 0.0
     expected_value_per_contract: float = 0.0
     expected_return_ratio: float = 0.0
-    probability_of_profit: float = 0.0
+    probability_of_profit: Optional[float] = None
     volatility_forecast: Dict[str, Any] = field(default_factory=dict)
     data_missing_fields: List[str] = field(default_factory=list)
     raw_volume: Optional[int] = None
@@ -257,6 +280,10 @@ class StrikeAnalysis:
         return {
             'strike': self.strike,
             'option_type': self.option_type,
+            'expiration': self.expiration,
+            'contract_multiplier': self.contract_multiplier,
+            'contract_multiplier_status': self.contract_multiplier_status,
+            'contract_identity': self.contract_identity,
             'bid': round(self.bid, 2),
             'ask': round(self.ask, 2),
             'last_price': round(self.last_price, 2),
@@ -266,6 +293,11 @@ class StrikeAnalysis:
             'gamma': round(self.gamma, 4),
             'theta': round(self.theta, 4),
             'vega': round(self.vega, 4),
+            'theta_unit': self.theta_unit,
+            'theta_day_count_basis': self.theta_day_count_basis,
+            'vega_unit': self.vega_unit,
+            'theta_source': self.theta_source,
+            'greek_unit_warnings': self.greek_unit_warnings,
             'volume': self.volume,
             'open_interest': self.open_interest,
             'raw_volume': self.raw_volume,
@@ -291,6 +323,8 @@ class StrikeAnalysis:
             'surface_fair_iv': round(self.surface_fair_iv, 6) if self.surface_fair_iv is not None else None,
             'surface_fair_iv_percent': round(self.surface_fair_iv_percent, 2) if self.surface_fair_iv_percent is not None else None,
             'surface_dislocation_percent_points': round(self.surface_dislocation_percent_points, 2) if self.surface_dislocation_percent_points is not None else None,
+            'surface_iv_status': self.surface_iv_status,
+            'surface_iv_warnings': self.surface_iv_warnings,
             'liquidity_score': round(self.liquidity_score, 2),
             'greeks_score': round(self.greeks_score, 2),
             'iv_score': round(self.iv_score, 2),
@@ -299,12 +333,19 @@ class StrikeAnalysis:
             'delta_band_fit_score': round(self.delta_band_fit_score, 2),
             'expected_move_fit_score': round(self.expected_move_fit_score, 2),
             'strategy_suitability': self.strategy_suitability,
-            'max_loss': round(self.max_loss, 2),
+            'max_loss': round(self.max_loss, 2) if math.isfinite(self.max_loss) else None,
+            'max_loss_is_unlimited': math.isinf(self.max_loss),
             'breakeven': round(self.breakeven, 2),
             'potential_profit': round(self.potential_profit, 2),
-            'win_probability': round(self.win_probability, 4),
-            'expected_return': round(self.expected_return, 2),
-            'theta_adjusted_return': round(self.theta_adjusted_return, 2),
+            'win_probability': round(self.win_probability, 4) if self.win_probability is not None else None,
+            'delta_probability_proxy': round(self.delta_probability_proxy, 4) if self.delta_probability_proxy is not None else None,
+            'probability_of_touch_strike': round(self.probability_of_touch_strike, 4) if self.probability_of_touch_strike is not None else None,
+            'probability_calibrated': self.probability_calibrated,
+            'probability_entry_basis': self.probability_entry_basis,
+            'expected_return': round(self.expected_return, 2) if self.expected_return is not None else None,
+            'theta_adjusted_return': round(self.theta_adjusted_return, 2) if self.theta_adjusted_return is not None else None,
+            'theta_adjustment_applied': self.theta_adjustment_applied,
+            'theta_adjustment_note': self.theta_adjustment_note,
             'win_probability_method': self.win_probability_method,
             'safety_probability_method': self.safety_probability_method,
             'expected_return_method': self.expected_return_method,
@@ -328,7 +369,7 @@ class StrikeAnalysis:
             'expected_value_score': round(self.expected_value_score, 2),
             'expected_value_per_contract': round(self.expected_value_per_contract, 2),
             'expected_return_ratio': round(self.expected_return_ratio, 4),
-            'probability_of_profit': round(self.probability_of_profit, 4),
+            'probability_of_profit': round(self.probability_of_profit, 4) if self.probability_of_profit is not None else None,
             'volatility_forecast': self.volatility_forecast,
         }
 
@@ -396,19 +437,23 @@ class OptimalStrikeCalculator:
         return self._advanced_metrics_analyzer
 
     @staticmethod
-    def _normalize_direction_bias(strategy_type: str) -> str:
-        if strategy_type in ['long_call', 'short_put']:
+    def _normalize_direction_bias(direction_bias: Optional[str]) -> str:
+        bias = str(direction_bias or 'neutral').strip().lower()
+        if bias in {'call', 'bullish', 'bull'}:
             return 'bullish'
-        if strategy_type in ['long_put', 'short_call']:
+        if bias in {'put', 'bearish', 'bear'}:
             return 'bearish'
         return 'neutral'
 
     @staticmethod
-    def _direction_strength_from_delta(delta: float) -> float:
+    def _normalize_direction_strength(direction_strength: Optional[float]) -> float:
         try:
-            return max(0.2, min(0.85, abs(float(delta))))
+            value = float(direction_strength) if direction_strength is not None else 0.0
+            if not math.isfinite(value):
+                return 0.0
+            return max(0.0, min(1.0, value))
         except (TypeError, ValueError):
-            return 0.35
+            return 0.0
 
     def _apply_expected_value_overlay(
         self,
@@ -417,10 +462,18 @@ class OptimalStrikeCalculator:
         current_price: float,
         strategy_type: str,
         days_to_expiration: int,
+        time_to_expiration_years: Optional[float],
         target_price: Optional[float],
+        probability_direction_bias: str = 'neutral',
+        probability_direction_strength: Optional[float] = None,
         volatility_forecast: Optional[Dict[str, Any]] = None,
+        contract_multiplier: Optional[int] = None,
     ) -> None:
-        premium = analysis.last_price if analysis.last_price > 0 else analysis.mark_price
+        is_long = strategy_type.startswith('long')
+        entry_quote = analysis.ask if is_long else analysis.bid
+        premium = entry_quote if entry_quote > 0 else (
+            analysis.mark_price if analysis.mark_price > 0 else analysis.last_price
+        )
         if premium <= 0:
             return
 
@@ -432,6 +485,8 @@ class OptimalStrikeCalculator:
             annualized_volatility = analysis.iv / 100.0
         if annualized_volatility is None or annualized_volatility <= 0:
             return
+        if time_to_expiration_years is not None and time_to_expiration_years <= 0:
+            return
 
         ev_result = self._expected_value_engine.evaluate_option_trade(
             current_price=current_price,
@@ -439,11 +494,13 @@ class OptimalStrikeCalculator:
             premium=premium,
             option_type=option_type,
             strategy_type=strategy_type,
-            days_to_expiration=max(int(days_to_expiration), 1),
+            days_to_expiration=days_to_expiration,
+            time_to_expiration_years=time_to_expiration_years,
             annualized_volatility=float(annualized_volatility),
-            direction_bias=self._normalize_direction_bias(strategy_type),
-            direction_strength=self._direction_strength_from_delta(analysis.delta),
+            direction_bias=self._normalize_direction_bias(probability_direction_bias),
+            direction_strength=self._normalize_direction_strength(probability_direction_strength),
             target_price=target_price,
+            contract_multiplier=contract_multiplier,
             surface_dislocation_percent_points=analysis.surface_dislocation_percent_points,
             event_volatility_context=analysis.event_volatility_context,
             volatility_forecast=volatility_forecast,
@@ -455,7 +512,20 @@ class OptimalStrikeCalculator:
         analysis.expected_value_score = float(ev_result.get('score') or 0.0)
         analysis.expected_value_per_contract = float(ev_result.get('expected_value_per_contract') or 0.0)
         analysis.expected_return_ratio = float(ev_result.get('expected_return_ratio') or 0.0)
-        analysis.probability_of_profit = float(ev_result.get('probability_of_profit') or 0.0)
+        model_pop = ev_result.get('probability_of_profit_at_expiry')
+        analysis.probability_of_profit = float(model_pop) if model_pop is not None else None
+        analysis.win_probability = analysis.probability_of_profit
+        analysis.win_probability_method = (
+            'uncalibrated_contractual_model_pop'
+            if analysis.win_probability is not None else 'unavailable'
+        )
+        analysis.probability_of_touch_strike = ev_result.get('probability_of_touch_strike')
+        analysis.probability_calibrated = bool(ev_result.get('probability_calibrated', False))
+        analysis.probability_entry_basis = (
+            'ask_for_long' if is_long and entry_quote > 0
+            else 'bid_for_short' if not is_long and entry_quote > 0
+            else 'mark_or_last_reference'
+        )
         if isinstance(volatility_forecast, dict):
             analysis.volatility_forecast = dict(volatility_forecast)
 
@@ -463,9 +533,9 @@ class OptimalStrikeCalculator:
     def _build_surface_from_option_chain(
         option_chain: Dict[str, Any],
         current_price: float,
-        days_to_expiration: int,
+        days_to_expiration: float,
     ) -> Optional[VolatilitySurface]:
-        if current_price <= 0:
+        if current_price <= 0 or days_to_expiration <= 0:
             return None
 
         rows: List[Dict[str, float]] = []
@@ -488,7 +558,7 @@ class OptimalStrikeCalculator:
                 rows.append(
                     {
                         'strike': strike,
-                        'dte': max(int(days_to_expiration), 1),
+                        'dte': float(days_to_expiration),
                         'implied_volatility': iv_decimal,
                     }
                 )
@@ -537,7 +607,7 @@ class OptimalStrikeCalculator:
         *,
         surface: Optional[VolatilitySurface],
         current_price: float,
-        days_to_expiration: int,
+        days_to_expiration: float,
         strategy_type: str,
     ) -> None:
         if surface is None or current_price <= 0 or days_to_expiration <= 0:
@@ -545,7 +615,15 @@ class OptimalStrikeCalculator:
             return
 
         try:
-            fair_iv = float(surface.get_iv(analysis.strike, days_to_expiration, current_price))
+            quality = surface.get_iv_with_quality(
+                analysis.strike, days_to_expiration, current_price
+            )
+            if quality.get('iv') is None:
+                analysis.surface_context = 'surface_unavailable'
+                return
+            fair_iv = float(quality['iv'])
+            analysis.surface_iv_status = quality.get('status')
+            analysis.surface_iv_warnings = list(quality.get('warnings') or [])
         except Exception as exc:
             logger.debug("Surface lookup failed for strike %.2f: %s", analysis.strike, exc)
             analysis.surface_context = 'surface_unavailable'
@@ -705,7 +783,7 @@ class OptimalStrikeCalculator:
         stock_price_rounded = round(stock_price, 2)
         strike_rounded = round(strike, 2)
         rate_rounded = round(rate, 4)
-        time_rounded = round(time, 4)
+        time_rounded = round(time, 8)
         vol_rounded = round(vol, 4)
         dividend_yield_rounded = round(dividend_yield, 4)
 
@@ -794,42 +872,23 @@ class OptimalStrikeCalculator:
         self,
         theta: float,
         vega: float,
-        source: str = 'IBKR'
+        source: str = 'IBKR',
+        *,
+        theta_day_count_basis: Optional[str] = None,
     ) -> tuple[float, float]:
+        """Return calendar-day theta and vega per volatility point.
+
+        IBKR's day basis must be explicitly verified by the caller; the
+        provider name alone cannot establish a 252- or 365-day convention.
+        ``BS`` accepts analytic annual theta and vega per decimal volatility.
         """
-        統一 Greeks 單位
-
-        🔧 BUG-22-02 Fix: 標準化不同來源的 Greeks 單位
-
-        IBKR Greeks:
-        - theta: $/day -> 轉換為 $/year (乘以 365)
-        - vega: $/1% IV -> 轉換為 $/1.0 IV (乘以 100)
-
-        BS Greeks:
-        - theta: $/year (不轉換)
-        - vega: $/1.0 IV (不轉換)
-
-        參數:
-            theta: Theta 值
-            vega: Vega 值
-            source: Greeks 來源 ('IBKR' 或 'BS')
-
-        返回:
-            tuple[float, float]: (normalized_theta, normalized_vega)
-        """
-        if source == 'IBKR':
-            # IBKR theta 是 $/day，轉換為 $/year
-            normalized_theta = theta * 365.0
-            # IBKR vega 是 $/1% IV，轉換為 $/1.0 IV
-            normalized_vega = vega * 100.0
-            logger.debug(f"  Greeks 單位轉換 (IBKR): theta {theta:.4f} -> {normalized_theta:.4f}, vega {vega:.4f} -> {normalized_vega:.4f}")
-        else:
-            # BS Greeks 已經是標準單位
-            normalized_theta = theta
-            normalized_vega = vega
-            logger.debug(f"  Greeks 單位 (BS): theta {theta:.4f}, vega {vega:.4f}")
-
-        return normalized_theta, normalized_vega
+        if source == 'BS':
+            return theta / 365.0, vega / 100.0
+        if theta_day_count_basis == '365 calendar days':
+            return theta, vega
+        if theta_day_count_basis == '252 trading days':
+            return theta * 252.0 / 365.0, vega
+        raise ValueError('Theta day-count basis must be explicitly verified')
 
 
     def _get_corrected_iv(
@@ -841,7 +900,8 @@ class OptimalStrikeCalculator:
         time_to_expiration: float,
         risk_free_rate: float = 0.045,
         dividend_yield: float = 0.0,
-        discrete_dividends: Optional[List[tuple]] = None
+        discrete_dividends: Optional[List[tuple]] = None,
+        option_style: str = 'european',
     ) -> tuple:
         """
         獲取校正後的 IV
@@ -869,15 +929,43 @@ class OptimalStrikeCalculator:
         """
         # 策略 0: 優先使用 IBKR IV（避免不必要的 module17 計算）
         # Check both 'implied_volatility' (snake_case) and 'impliedVolatility' (camelCase) for compatibility
+        def _explicit_iv_source() -> str:
+            """Resolve IV provenance without treating every numeric IV as IBKR."""
+            raw_source = (
+                option.get('iv_source_effective')
+                or option.get('iv_source')
+                or option.get('iv_source_raw')
+                or option.get('greeks_source_effective')
+                or option.get('greeks_source')
+            )
+            source_text = str(raw_source or '').strip().lower()
+            if source_text.startswith('ibkr'):
+                return 'ibkr'
+            if 'yahoo' in source_text or 'yfinance' in source_text:
+                return 'yahoo'
+            if 'module17' in source_text:
+                return 'module17'
+            if source_text in {'local_calculator_fallback', 'self_calculated', 'default'}:
+                return source_text
+            data_source = str(
+                option.get('data_source') or option.get('option_chain_source') or ''
+            ).lower()
+            if 'yahoo' in data_source or 'yfinance' in data_source:
+                return 'yahoo'
+            if data_source.startswith('ibkr'):
+                return 'ibkr'
+            return 'unknown'
+
+        direct_iv_source = _explicit_iv_source()
         iv_decimal = self._normalize_iv_decimal(option.get('implied_volatility_decimal'))
         if iv_decimal is not None:
             logger.debug(f"  Using explicit decimal IV: {iv_decimal:.4f}")
-            return (iv_decimal, 'ibkr')
+            return (iv_decimal, direct_iv_source)
 
         iv_percent = self._normalize_iv_percent(option.get('implied_volatility_percent'))
         if iv_percent is not None:
             logger.debug(f"  Using explicit percent IV: {iv_percent:.4f}")
-            return (iv_percent, 'ibkr')
+            return (iv_percent, direct_iv_source)
 
         ibkr_iv = option.get('implied_volatility') or option.get('impliedVolatility')
         if ibkr_iv is not None and ibkr_iv > 0:
@@ -885,7 +973,7 @@ class OptimalStrikeCalculator:
             # Convert to decimal format (0.35 = 35%)
             corrected_iv = self._normalize_iv(ibkr_iv)
             logger.debug(f"  使用 IBKR IV: {ibkr_iv} -> {corrected_iv:.4f} (跳過 module17 計算)")
-            return (corrected_iv, 'ibkr')
+            return (corrected_iv, direct_iv_source)
 
         # 獲取市場價格 (Fix 11: 優先使用 IBKR markPrice)
         market_price = option.get('lastPrice', 0) or 0
@@ -911,7 +999,8 @@ class OptimalStrikeCalculator:
                     time_to_expiration=time_to_expiration,
                     option_type=option_type,
                     dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends
+                    discrete_dividends=discrete_dividends,
+                    option_style=option_style,
                 )
 
                 if iv_result.converged:
@@ -955,9 +1044,20 @@ class OptimalStrikeCalculator:
         earnings_date: Optional[str] = None,
         volatility_forecast: Optional[Dict[str, Any]] = None,
         volatility_surface: Optional[Dict[str, Any]] = None,
+        time_to_expiration_years: Optional[float] = None,
+        probability_direction_bias: str = 'neutral',
+        probability_direction_strength: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Analyze strikes and compute composite scores."""
         try:
+            if time_to_expiration_years is None:
+                time_to_expiration_years = (
+                    float(days_to_expiration) / 365.0 if days_to_expiration > 0 else 0.0
+                )
+            if not math.isfinite(float(time_to_expiration_years)) or time_to_expiration_years <= 0:
+                return self._create_empty_result("contract_expired_or_market_closed")
+
+            pricing_days_to_expiration = float(time_to_expiration_years) * 365.0
             logger.info("Starting optimal strike analysis...")
             logger.info(f"  Current price: ${current_price:.2f}")
             logger.info(f"  Strategy type: {strategy_type}")
@@ -967,6 +1067,11 @@ class OptimalStrikeCalculator:
             else:
                 logger.info(f"  IV Rank: {iv_rank:.1f}")
 
+            # A support/resistance level is a scenario boundary derived from
+            # volatility, not an expected terminal-price forecast. Keep it for
+            # the strategy's scenario/risk-reward score, but do not feed it to
+            # the probability and expected-value engine as directional drift.
+            expected_value_target_price = target_price
             if target_price is None and support_resistance_data:
                 if strategy_type in ['long_call', 'short_put']:
                     target_price = support_resistance_data.get('resistance_level')
@@ -987,10 +1092,10 @@ class OptimalStrikeCalculator:
             surface_model = self._build_surface_from_option_chain(
                 option_chain,
                 current_price,
-                days_to_expiration,
+                pricing_days_to_expiration,
             )
             surface_summary = (
-                surface_model.describe(current_stock_price=current_price, dte=max(int(days_to_expiration), 1))
+                surface_model.describe(current_stock_price=current_price, dte=pricing_days_to_expiration)
                 if surface_model is not None else {
                     'status': 'unavailable',
                     'fit_mode': 'unavailable',
@@ -1108,6 +1213,7 @@ class OptimalStrikeCalculator:
                         underlying_type=underlying_type,
                         ex_dividend_date=ex_dividend_date,
                         valuation_date=valuation_date,
+                        time_to_expiration_years=time_to_expiration_years,
                     )
 
                     if analysis:
@@ -1145,6 +1251,7 @@ class OptimalStrikeCalculator:
                     earnings_date=earnings_date,
                     valuation_date=valuation_date,
                     underlying_type=underlying_type,
+                    time_to_expiration_years=time_to_expiration_years,
                     surface=surface_model,
                 )
                 analysis.iv_score = self._calculate_iv_score(analysis, strategy_type)
@@ -1153,8 +1260,12 @@ class OptimalStrikeCalculator:
                     current_price=current_price,
                     strategy_type=strategy_type,
                     days_to_expiration=days_to_expiration,
-                    target_price=target_price,
+                    time_to_expiration_years=time_to_expiration_years,
+                    target_price=expected_value_target_price,
+                    probability_direction_bias=probability_direction_bias,
+                    probability_direction_strength=probability_direction_strength,
                     volatility_forecast=volatility_forecast,
+                    contract_multiplier=analysis.contract_multiplier,
                 )
 
             # 計算綜合評分
@@ -1168,6 +1279,10 @@ class OptimalStrikeCalculator:
                 {
                     'rank': i + 1,
                     'strike': s.strike,
+                    'expiration': s.expiration,
+                    'contract_multiplier': s.contract_multiplier,
+                    'contract_multiplier_status': s.contract_multiplier_status,
+                    'contract_identity': s.contract_identity,
                     'composite_score': round(s.composite_score, 2),
                     'liquidity_score': round(s.liquidity_score, 2),
                     'greeks_score': round(s.greeks_score, 2),
@@ -1195,6 +1310,11 @@ class OptimalStrikeCalculator:
                     'gamma': round(s.gamma, 4),
                     'theta': round(s.theta, 4),
                     'vega': round(s.vega, 4),
+                    'theta_unit': s.theta_unit,
+                    'theta_day_count_basis': s.theta_day_count_basis,
+                    'vega_unit': s.vega_unit,
+                    'theta_source': s.theta_source,
+                    'greek_unit_warnings': s.greek_unit_warnings,
                     'volume': s.volume,
                     'open_interest': s.open_interest,
                     'raw_volume': s.raw_volume,
@@ -1207,9 +1327,31 @@ class OptimalStrikeCalculator:
                     'iv': round(s.iv, 2),
                     'iv_skew': round(s.iv_skew, 2),
                     'bid_ask_spread_pct': round(s.bid_ask_spread_pct, 2),
-                    'win_probability': round(s.win_probability, 4),
-                    'expected_return': round(s.expected_return, 2),
-                    'theta_adjusted_return': round(s.theta_adjusted_return, 2),
+                    'win_probability': round(s.win_probability, 4) if s.win_probability is not None else None,
+                    'delta_probability_proxy': round(s.delta_probability_proxy, 4) if s.delta_probability_proxy is not None else None,
+                    'probability_of_touch_strike': s.probability_of_touch_strike,
+                    'probability_calibrated': s.probability_calibrated,
+                    'probability_entry_basis': s.probability_entry_basis,
+                    'probability_definition': (
+                        'uncalibrated model probability of positive contractual P/L at expiry after '
+                        'the entry premium; not a historical win rate'
+                    ),
+                    'touch_probability_definition': (
+                        'uncalibrated path estimate that the underlying reaches the strike before expiry; '
+                        'not the probability of profit'
+                    ),
+                    'probability_input_basis': (
+                        'Module 22 expected-value overlay using this contract entry quote, the shared market '
+                        'direction and confidence input, and forecast volatility when available'
+                    ),
+                    'probability_direction_bias': self._normalize_direction_bias(probability_direction_bias),
+                    'probability_direction_strength': self._normalize_direction_strength(
+                        probability_direction_strength
+                    ),
+                    'expected_return': round(s.expected_return, 2) if s.expected_return is not None else None,
+                    'theta_adjusted_return': round(s.theta_adjusted_return, 2) if s.theta_adjusted_return is not None else None,
+                    'theta_adjustment_applied': s.theta_adjustment_applied,
+                    'theta_adjustment_note': s.theta_adjustment_note,
                     'win_probability_method': s.win_probability_method,
                     'safety_probability_method': s.safety_probability_method,
                     'expected_return_method': s.expected_return_method,
@@ -1218,7 +1360,7 @@ class OptimalStrikeCalculator:
                     'expected_value_score': round(s.expected_value_score, 2),
                     'expected_value_per_contract': round(s.expected_value_per_contract, 2),
                     'expected_return_ratio': round(s.expected_return_ratio, 4),
-                    'probability_of_profit': round(s.probability_of_profit, 4),
+                    'probability_of_profit': round(s.probability_of_profit, 4) if s.probability_of_profit is not None else None,
                     'expected_value_model': (
                         s.expected_value_payload.get('model_name') if isinstance(s.expected_value_payload, dict) else None
                     ),
@@ -1256,10 +1398,17 @@ class OptimalStrikeCalculator:
             ]
 
             best_strike = analyzed_strikes[0].strike if analyzed_strikes else 0
+            expiration_values = sorted({
+                str(item.get('expiration') or item.get('expiration_date')).strip()
+                for item in options_data
+                if isinstance(item, dict)
+                and (item.get('expiration') or item.get('expiration_date'))
+            })
+            selected_expiration = expiration_values[0] if len(expiration_values) == 1 else None
 
             # 執行 Put-Call Parity 驗證
             # Requirements 4.1, 4.2, 4.3, 4.4
-            time_to_expiry = days_to_expiration / 365.0
+            time_to_expiry = float(time_to_expiration_years)
             parity_validation = self._validate_parity_for_atm(
                 option_chain=option_chain,
                 current_price=current_price,
@@ -1299,16 +1448,50 @@ class OptimalStrikeCalculator:
                 logger.warning(f"! 高級指標計算失敗: {e}")
 
             result = {
-                'analyzed_strikes': [s.to_dict() for s in analyzed_strikes],
+                'analyzed_strikes': [
+                    {
+                        **s.to_dict(),
+                        'probability_direction_bias': self._normalize_direction_bias(
+                            probability_direction_bias
+                        ),
+                        'probability_direction_strength': self._normalize_direction_strength(
+                            probability_direction_strength
+                        ),
+                    }
+                    for s in analyzed_strikes
+                ],
                 'top_recommendations': top_recommendations,
                 'best_strike': best_strike,
                 'total_analyzed': len(analyzed_strikes),
                 'analysis_mode': 'heuristic_ranking',
-                'probability_model': 'delta_proxy',
+                'probability_model': 'uncalibrated_contractual_model_pop',
+                'probability_direction_bias': self._normalize_direction_bias(probability_direction_bias),
+                'probability_direction_strength': self._normalize_direction_strength(
+                    probability_direction_strength
+                ),
+                'probability_definition': (
+                    'win_probability/probability_of_profit is the uncalibrated model probability of '
+                    'positive contractual P/L at expiration after the entry premium; it is not a calibrated '
+                    'historical win rate'
+                ),
+                'touch_probability_definition': (
+                    'probability_of_touch_strike is an uncalibrated path estimate that the underlying reaches '
+                    'the strike at any time through expiration; it is not the probability of profit'
+                ),
+                'probability_input_basis': (
+                    'Module 22 uses the contract entry quote, shared market direction/confidence, and '
+                    'forecast-volatility inputs; the direction fields are recorded explicitly'
+                ),
+                'probability_comparison_note': (
+                    'Module 22 and option_candidate_comparison use the same market direction in the main '
+                    'pipeline. POP may still differ because forecast volatility, contract IV, entry premium, '
+                    'and model implementation can differ. Neither value is a calibrated historical win rate.'
+                ),
                 'expected_return_model': 'single_target_proxy',
                 'ranking_notes': [
                     'Module 22 ranks strikes heuristically; it is not a canonical pricing proof.',
-                    'Win/safety probability fields are delta-based proxies.',
+                    'Win probability is the uncalibrated contractual model POP; delta_probability_proxy is an internal ranking screen, not a win rate.',
+                    'The probability overlay uses the shared market direction; option delta does not set forecast direction or confidence.',
                     'Expected return is a single-target scenario used for relative ranking only.',
                     'Expected value overlay uses a small scenario-tree model and is informational unless explicitly promoted in ranking.',
                     'Expected-move fit uses a one-sigma IV heuristic rather than a calibrated path model.',
@@ -1318,6 +1501,8 @@ class OptimalStrikeCalculator:
                 'volatility_forecast': volatility_forecast,
                 'volatility_surface': surface_summary,
                 'strategy_type': strategy_type,
+                'expiration': selected_expiration,
+                'expiration_values': expiration_values,
                 'current_price': current_price,
                 'strike_range': {
                     'min': round(min_strike, 2),
@@ -1454,11 +1639,18 @@ class OptimalStrikeCalculator:
         current_price: float,
         strategy_type: str,
         days_to_expiration: int,
+        time_to_expiration_years: Optional[float] = None,
     ) -> tuple[str, float]:
         if current_price <= 0 or analysis.iv <= 0:
             return ('unknown', 50.0)
 
-        expected_move = current_price * max(analysis.iv / 100.0, 0.01) * math.sqrt(max(days_to_expiration, 1) / 365.0)
+        if time_to_expiration_years is None:
+            if days_to_expiration <= 0:
+                return ('unknown', 50.0)
+            time_to_expiration_years = days_to_expiration / 365.0
+        if time_to_expiration_years <= 0:
+            return ('unknown', 50.0)
+        expected_move = current_price * max(analysis.iv / 100.0, 0.01) * math.sqrt(time_to_expiration_years)
         if expected_move <= 0:
             return ('unknown', 50.0)
 
@@ -1602,6 +1794,7 @@ class OptimalStrikeCalculator:
         earnings_date: Optional[str],
         valuation_date: Optional[str],
         underlying_type: str,
+        time_to_expiration_years: Optional[float] = None,
         surface: Optional[VolatilitySurface] = None,
     ) -> None:
         analysis.moneyness_bucket = self._classify_moneyness_bucket(analysis, current_price)
@@ -1614,13 +1807,17 @@ class OptimalStrikeCalculator:
             current_price,
             strategy_type,
             days_to_expiration,
+            time_to_expiration_years,
         )
         analysis.skew_context = self._classify_skew_context(analysis, strategy_type)
         self._apply_surface_context(
             analysis,
             surface=surface,
             current_price=current_price,
-            days_to_expiration=days_to_expiration,
+            days_to_expiration=(
+                float(time_to_expiration_years) * 365.0
+                if time_to_expiration_years is not None else days_to_expiration
+            ),
             strategy_type=strategy_type,
         )
         analysis.event_risk_penalty = self._calculate_event_risk_penalty(
@@ -1650,6 +1847,7 @@ class OptimalStrikeCalculator:
         underlying_type: str = 'equity',
         ex_dividend_date: Optional[str] = None,
         valuation_date: Optional[str] = None,
+        time_to_expiration_years: Optional[float] = None,
     ) -> Optional[StrikeAnalysis]:
         """Analyze one strike."""
         try:
@@ -1697,9 +1895,11 @@ class OptimalStrikeCalculator:
                 return None
 
             # 計算時間（年）
-            time_to_expiry = days_to_expiration / 365.0
-            if time_to_expiry <= 0:
-                time_to_expiry = 1 / 365.0  # 至少 1 天
+            time_to_expiry = (
+                float(time_to_expiration_years)
+                if time_to_expiration_years is not None
+                else max(float(days_to_expiration), 0.0) / 365.0
+            )
 
             # 獲取無風險利率（默認 4.5%）
             # 使用新的 IV 處理邏輯獲取校正後的 IV
@@ -1711,7 +1911,8 @@ class OptimalStrikeCalculator:
                 time_to_expiration=time_to_expiry,
                 risk_free_rate=risk_free_rate,
                 dividend_yield=dividend_yield,
-                discrete_dividends=discrete_dividends
+                discrete_dividends=discrete_dividends,
+                option_style=option_style,
             )
 
             # IV 已經是小數形式，轉換為百分比用於顯示
@@ -1744,13 +1945,15 @@ class OptimalStrikeCalculator:
             # 如果 delta=0.0 且來源是 IBKR，則視為有效的深度 OTM 數據
             # 只有當 delta 真正缺失（None）或來自不可靠來源的 0.0 時，才重新計算
             should_recalculate_greeks = (
-                delta is None or
+                bool(raw_greeks_missing_fields) or
                 (delta == 0.0 and greeks_source != 'ibkr_model' and greeks_source != 'ibkr_snapshot')
             )
 
             # 如果沒有 Greeks 數據或數據不可靠，使用 Black-Scholes 計算（帶緩存）
             greeks_source_effective = option.get('greeks_source_effective') or greeks_source
             greeks_were_calculated = False
+            theta_source = greeks_source_effective
+            greek_unit_warnings = []
 
             if should_recalculate_greeks:
                 greeks_were_calculated = True
@@ -1775,15 +1978,12 @@ class OptimalStrikeCalculator:
                     gamma = gamma_cached
                     theta = theta_cached
                     vega = vega_cached
+                    theta_source = 'local_calculator_365_calendar_days'
                     logger.debug(f"  計算 Greeks: Δ={delta:.4f}, Γ={gamma:.4f}, Θ={theta:.4f}, ν={vega:.4f}")
 
                 except Exception as e:
-                    logger.debug(f"  計算 Greeks 失敗: {e}，使用默認值")
-                    delta = 0.5
-                    gamma = 0
-                    theta = 0
-                    vega = 0
-                    greeks_source_effective = 'self_calculated_default'
+                    logger.debug(f"  計算 Greeks 失敗，略過合約: {e}")
+                    return None
             else:
                 delta = abs(delta)
                 gamma = gamma or 0
@@ -1792,9 +1992,29 @@ class OptimalStrikeCalculator:
                 if not greeks_source_effective:
                     greeks_source_effective = greeks_source_raw
 
-                # 🔧 BUG-22-02 Fix: 統一 IBKR Greeks 單位
-                if greeks_source and 'ibkr' in greeks_source.lower():
-                    theta, vega = self._normalize_greeks(theta, vega, source='IBKR')
+                # Historical IBKR rows carry an old, unverified 252-day
+                # label. Do not treat that label itself as provider evidence.
+                verified_basis = (
+                    option.get('theta_day_count_basis')
+                    if option.get('theta_day_count_basis_verified') is True
+                    else None
+                )
+                if verified_basis in {'252 trading days', '365 calendar days'}:
+                    theta, vega = self._normalize_greeks(
+                        theta, vega, source=greeks_source,
+                        theta_day_count_basis=verified_basis,
+                    )
+                else:
+                    # Preserve raw theta, and explicitly substitute a local
+                    # European continuous-yield model for this one score input.
+                    # This is diagnostic and does not verify the broker model.
+                    from calculation_layer.module16_greeks import GreeksCalculator
+                    theta = GreeksCalculator()._calculate_theta_annual(
+                        current_price, strike, risk_free_rate, time_to_expiry,
+                        corrected_iv, option_type, dividend_yield,
+                    ) / 365.0
+                    theta_source = 'local_black_scholes_theta_basis_fallback'
+                    greek_unit_warnings.append('來源 Theta 日基準未驗證；評分改用本地歐式模型的日曆日 Theta，原值另存。')
 
             # Short Put 安全過濾
             # Requirements: 2.1, 2.2, 2.3, 2.4
@@ -1821,6 +2041,27 @@ class OptimalStrikeCalculator:
             analysis = StrikeAnalysis(
                 strike=strike,
                 option_type=option_type,
+                expiration=option.get('expiration') or option.get('expiration_date'),
+                contract_multiplier=resolve_contract_multiplier(
+                    option, option.get('contract_identity')
+                )[0],
+                contract_multiplier_status=resolve_contract_multiplier(
+                    option, option.get('contract_identity')
+                )[1],
+                contract_identity=(
+                    dict(option.get('contract_identity'))
+                    if isinstance(option.get('contract_identity'), dict)
+                    else {
+                        key: option.get(key)
+                        for key in (
+                            'conId', 'con_id', 'localSymbol', 'local_symbol',
+                            'tradingClass', 'trading_class', 'currency',
+                            'multiplier', 'right', 'ticker', 'symbol',
+                            'expiration', 'expiry',
+                        )
+                        if option.get(key) is not None
+                    }
+                ),
                 bid=bid,
                 ask=ask,
                 last_price=last_price,
@@ -1847,6 +2088,8 @@ class OptimalStrikeCalculator:
             analysis.greeks_source_raw = greeks_source_raw
             analysis.greeks_source_effective = greeks_source_effective
             analysis.greeks_were_calculated = greeks_were_calculated
+            analysis.theta_source = theta_source
+            analysis.greek_unit_warnings = greek_unit_warnings
 
             if is_short_strategy:
                 assignment_risk = self._get_short_option_analyzer().assess_assignment_risk(
@@ -1895,7 +2138,7 @@ class OptimalStrikeCalculator:
             analysis.liquidity_score = self._calculate_liquidity_score(analysis)
             analysis.greeks_score = self._calculate_greeks_score(analysis, strategy_type)
             analysis.iv_score = self._calculate_iv_score(analysis, strategy_type)
-            # 使用增強的風險回報評分 v2（包含勝率和 Theta 調整）
+            # Single-target ranking proxy; no additional theta charge at expiry.
             # Requirements: 3.1
             analysis.risk_reward_score = self._calculate_risk_reward_score_v2(
                 analysis, current_price, strategy_type, target_price,
@@ -2087,7 +2330,11 @@ class OptimalStrikeCalculator:
     ) -> float:
         """Calculate risk/reward score (0-100)."""
         score = 0.0
-        premium = analysis.last_price if analysis.last_price > 0 else (analysis.bid + analysis.ask) / 2
+        is_long = strategy_type.startswith('long')
+        entry_quote = analysis.ask if is_long else analysis.bid
+        premium = entry_quote if entry_quote > 0 else (
+            analysis.mark_price if analysis.mark_price > 0 else analysis.last_price
+        )
         strike = analysis.strike
         self._populate_heuristic_metadata(analysis)
 
@@ -2139,20 +2386,21 @@ class OptimalStrikeCalculator:
 
     def _populate_heuristic_metadata(self, analysis: StrikeAnalysis) -> None:
         """Document the non-canonical assumptions used by Module 22 ranking."""
-        analysis.win_probability_method = 'delta_proxy'
+        analysis.win_probability_method = 'unavailable'
         analysis.safety_probability_method = 'delta_proxy'
         analysis.expected_return_method = 'single_target_proxy'
         analysis.heuristic_notes = [
-            'Win probability uses option delta as a proxy, not a calibrated forecast.',
+            'Win probability is the model-estimated contractual profit probability at expiration; it is not calibrated against historical outcomes.',
+            'Delta probability proxy is retained only as an internal strike-ranking screen.',
             'Safety probability is derived from 1 - abs(delta) and should be treated as a rough screen only.',
             'Expected return assumes one target-price path and is intended for ranking, not trade sizing.',
             'Event risk penalty uses earnings-date proximity and expected pre/post-event volatility compression.',
         ]
 
     def _delta_probability_proxy(self, analysis: StrikeAnalysis, strategy_type: str) -> float:
-        """Map delta into a bounded ranking proxy."""
+        """Map absolute delta to an ITM or OTM screen for the strategy."""
         delta = max(0.0, min(1.0, abs(analysis.delta)))
-        if strategy_type == 'short_put':
+        if strategy_type in {'short_call', 'short_put'}:
             return max(0.0, min(1.0, 1.0 - delta))
         return delta
 
@@ -2167,24 +2415,19 @@ class OptimalStrikeCalculator:
         """
         增強的風險回報評分 (0-100)
 
-        新增考慮因素:
-        - 勝率估算（基於 Delta）
-        - 時間衰減影響（基於 Theta）
-        - 預期收益計算
-
-        公式:
-        win_probability = Delta (for bullish) or |Delta| (for bearish)
-        expected_return = potential_profit × win_probability - max_loss × (1 - win_probability)
-        theta_loss = |Theta| × holding_days (only for Long strategies)
-        adjusted_return = expected_return - theta_loss
-
-        Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6
+        單一到期目標的啟發式排序；Delta 僅為內部代理，並非已驗證勝率。
+        到期損益已扣權利金，不能再次扣除整段 Theta。
+        相容欄位 theta_adjusted_return 保留為 expected_return 的別名。
 
         返回:
             float: 評分 0-100
         """
         # 首先調用原始方法計算基本的 max_loss, breakeven, potential_profit
-        premium = analysis.last_price if analysis.last_price > 0 else (analysis.bid + analysis.ask) / 2
+        is_long = strategy_type.startswith('long')
+        entry_quote = analysis.ask if is_long else analysis.bid
+        premium = entry_quote if entry_quote > 0 else (
+            analysis.mark_price if analysis.mark_price > 0 else analysis.last_price
+        )
         strike = analysis.strike
 
         # 設定目標價格（如果未提供，使用 ±10% 作為目標）
@@ -2215,57 +2458,45 @@ class OptimalStrikeCalculator:
             analysis.breakeven = strike - premium
             analysis.potential_profit = premium
 
-        # 計算勝率（基於 Delta）
-        # Requirements 3.1: 使用 Delta 估算勝率
+        # Delta is only a strike-ranking screen; it does not determine model POP.
         delta = abs(analysis.delta)
-
-        # 🔧 BUG-22-06 Fix: 修正 Short Put 的勝率計算
-        # Long Call: Delta 直接代表勝率（股價上漲超過行使價的概率）
-        # Short Put: 勝率是「不被行使的概率」= 股價保持在行使價之上
-        #           對 Put，delta 是負值，abs(delta) 代表「被行使的概率」
-        #           因此勝率 = 1 - abs(delta)
-        # Long Put/Short Call: abs(delta) 代表價內概率
-        if strategy_type == 'long_call':
-            # Long Call: Delta 直接代表勝率
-            analysis.win_probability = self._delta_probability_proxy(analysis, strategy_type)
-            logger.debug(f"  {strategy_type} 勝率計算: delta={delta:.4f}, win_probability={analysis.win_probability:.4f}")
-        elif strategy_type == 'short_put':
-            # Short Put: 勝率是「不被行使的概率」= 1 - abs(delta)
-            analysis.win_probability = self._delta_probability_proxy(analysis, strategy_type)
-            logger.debug(f"  {strategy_type} 勝率計算: delta={delta:.4f}, win_probability={analysis.win_probability:.4f} (1-delta)")
-        else:
-            # Long Put/Short Call: abs(delta) 代表價內概率
-            analysis.win_probability = self._delta_probability_proxy(analysis, strategy_type)
-            logger.debug(f"  {strategy_type} 勝率計算: delta={delta:.4f}, win_probability={analysis.win_probability:.4f}")
+        analysis.delta_probability_proxy = self._delta_probability_proxy(analysis, strategy_type)
+        logger.debug(
+            "  %s Delta ranking proxy: abs_delta=%.4f, proxy=%.4f",
+            strategy_type, delta, analysis.delta_probability_proxy,
+        )
 
         # 計算預期收益
         # Requirements 3.3: expected_return = potential_profit × win_probability - max_loss × (1 - win_probability)
         max_loss_for_calc = analysis.max_loss
 
-        # 對於 Short Call，max_loss 是無限的，使用一個合理的估計值
-        if max_loss_for_calc == float('inf'):
-            # 使用 2 倍當前股價作為最大損失估計
-            max_loss_for_calc = current_price * 2
+        if math.isinf(max_loss_for_calc):
+            analysis.expected_return = None
+            analysis.theta_adjusted_return = None
+            analysis.expected_return_method = 'unavailable_unbounded_max_loss'
+            note = (
+                'Expected return is withheld because short-call maximum loss is unbounded; '
+                'the Delta screen is not a calibrated profit probability.'
+            )
+            if note not in analysis.heuristic_notes:
+                analysis.heuristic_notes.append(note)
+            analysis.risk_reward_score = 20.0
+            analysis.theta_adjustment_applied = False
+            return analysis.risk_reward_score
 
+        ranking_probability = analysis.delta_probability_proxy
         analysis.expected_return = (
-            analysis.potential_profit * analysis.win_probability -
-            max_loss_for_calc * (1 - analysis.win_probability)
+            analysis.potential_profit * ranking_probability -
+            max_loss_for_calc * (1 - ranking_probability)
         )
 
         # 計算 Theta 調整
         # Requirements 3.2, 3.6: Long 策略需要扣除 Theta 損失，Short 策略不扣除
-        theta_loss = 0.0
-        if strategy_type in ['long_call', 'long_put']:
-            # Long 策略: Theta 是負的，代表每天的時間價值損失
-            # theta_loss = |Theta| × holding_days
-            theta_loss = abs(analysis.theta) * holding_days
-            analysis.theta_adjusted_return = analysis.expected_return - theta_loss
-            logger.debug(f"  Long 策略 Theta 調整: 預期收益 {analysis.expected_return:.2f} - Theta損失 {theta_loss:.2f} = {analysis.theta_adjusted_return:.2f}")
-        else:
-            # Short 策略: Theta 收益（不扣除，因為 Theta 對 Short 有利）
-            # Requirements 3.6: Short 策略不扣除 Theta 損失
-            analysis.theta_adjusted_return = analysis.expected_return
-            logger.debug(f"  Short 策略: 預期收益 {analysis.expected_return:.2f} (Theta 有利，不扣除)")
+        # This model already uses terminal intrinsic payoff minus the entry
+        # premium. Subtracting daily theta for the same period double-counts
+        # time value. Keep the old output key as a compatibility alias only.
+        analysis.theta_adjusted_return = analysis.expected_return
+        analysis.theta_adjustment_applied = False
 
         # 計算評分
         # Requirements 3.4, 3.5: 根據調整後的預期收益計算評分
@@ -2432,11 +2663,18 @@ class OptimalStrikeCalculator:
             'best_strike': 0,
             'total_analyzed': 0,
             'analysis_mode': 'heuristic_ranking',
-            'probability_model': 'delta_proxy',
+            'probability_model': 'uncalibrated_contractual_model_pop',
+            'probability_definition': (
+                'win_probability/probability_of_profit is the uncalibrated model probability of positive '
+                'contractual P/L at expiration after the entry premium; not a historical win rate'
+            ),
+            'touch_probability_definition': (
+                'probability_of_touch_strike is an uncalibrated path estimate; it is not the probability of profit'
+            ),
             'expected_return_model': 'single_target_proxy',
             'ranking_notes': [
                 'Module 22 ranks strikes heuristically; it is not a canonical pricing proof.',
-                'Win/safety probability fields are delta-based proxies.',
+                'Win probability is unavailable until a contract profit model can be evaluated; delta is only an internal screen.',
                 'Expected return is a single-target scenario used for relative ranking only.',
             ],
             'strategy_type': '',

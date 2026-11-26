@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 from typing import Any, Dict, Optional
+from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
 
@@ -19,10 +20,11 @@ class PositionTracker:
         strike: float,
         option_type: str,
         days_to_expiry: int,
-        premium: float,
+        premium: float | None,
         greeks: Dict[str, float],
         dark_pool_data: Dict[str, Any] = None,
         contract_quote: Dict[str, Any] | None = None,
+        contract_multiplier: int | float | str | None = None,
         expected_move_context: Dict[str, Any] | None = None,
         technical_context: Dict[str, Any] | None = None,
         volume_context: Dict[str, Any] | None = None,
@@ -31,10 +33,15 @@ class PositionTracker:
         option_type = str(option_type or "C").upper()
         current_price = self._safe_float(current_price) or 0.0
         strike = self._safe_float(strike) or 0.0
-        premium = self._safe_float(premium) or 0.0
+        premium = self._safe_float(premium)
+        premium_known = premium is not None and premium > 0
         days_to_expiry = int(self._safe_float(days_to_expiry) or 0)
         greeks = greeks or {}
         contract_quote = contract_quote or {}
+        multiplier, multiplier_status = resolve_contract_multiplier(
+            contract_multiplier,
+            contract_quote,
+        )
         expected_move_context = expected_move_context or {}
         technical_context = technical_context or {}
         volume_context = volume_context or {}
@@ -42,14 +49,14 @@ class PositionTracker:
         logger.info("[Phase 5] Evaluating existing position: %s %.2f %s", ticker, strike, option_type)
 
         if option_type == "C":
-            breakeven = strike + premium
+            breakeven = strike + premium if premium_known else None
             distance_to_strike = self._pct_distance(strike, current_price)
-            distance_to_breakeven = self._pct_distance(breakeven, current_price)
+            distance_to_breakeven = self._pct_distance(breakeven, current_price) if breakeven is not None else None
             is_otm = current_price < strike
         else:
-            breakeven = strike - premium
+            breakeven = strike - premium if premium_known else None
             distance_to_strike = self._pct_distance(current_price, strike)
-            distance_to_breakeven = self._pct_distance(current_price, breakeven)
+            distance_to_breakeven = self._pct_distance(current_price, breakeven) if breakeven is not None else None
             is_otm = current_price > strike
 
         bid = self._safe_float(contract_quote.get("bid"))
@@ -65,7 +72,7 @@ class PositionTracker:
 
         unrealized_pnl = None
         unrealized_pnl_pct = None
-        if exit_value is not None and premium > 0:
+        if exit_value is not None and premium_known:
             unrealized_pnl = exit_value - premium
             unrealized_pnl_pct = unrealized_pnl / premium * 100.0
 
@@ -88,7 +95,10 @@ class PositionTracker:
         upper_68 = self._safe_float(expected_move_context.get("upper_68"))
         lower_68 = self._safe_float(expected_move_context.get("lower_68"))
         strike_move_ratio = self._move_ratio(strike, current_price, expected_move)
-        breakeven_move_ratio = self._move_ratio(breakeven, current_price, expected_move)
+        breakeven_move_ratio = (
+            self._move_ratio(breakeven, current_price, expected_move)
+            if breakeven is not None else None
+        )
 
         dp_ratio = 0.0
         if dark_pool_data:
@@ -124,8 +134,12 @@ class PositionTracker:
             action_score -= 1
             reasoning.append(f"Delta is still meaningful ({delta:.3f}); directional exposure remains alive.")
 
-        theta_per_contract = theta * 100.0
-        if premium > 0 and theta < 0:
+        theta_per_contract = (
+            theta * multiplier
+            if multiplier_status == 'valid' and multiplier is not None
+            else None
+        )
+        if premium_known and premium > 0 and theta < 0:
             theta_pct_per_day = abs(theta) / premium * 100.0
             if theta_pct_per_day >= 3.0:
                 action_score += 1
@@ -171,6 +185,8 @@ class PositionTracker:
 
         if not reasoning:
             reasoning.append("No major position-management trigger was detected.")
+        if not premium_known:
+            reasoning.append("Entry premium was not supplied; breakeven and entry-based P/L are unavailable.")
 
         return {
             "ticker": ticker,
@@ -178,7 +194,7 @@ class PositionTracker:
             "option_type": option_type,
             "days_to_expiry": days_to_expiry,
             "current_price": current_price,
-            "premium": premium,
+            "premium": premium if premium_known else None,
             "breakeven": breakeven,
             "distance_to_strike_pct": distance_to_strike,
             "distance_to_breakeven_pct": distance_to_breakeven,
@@ -200,7 +216,13 @@ class PositionTracker:
             "pnl": {
                 "unrealized_pnl_per_share": unrealized_pnl,
                 "unrealized_pnl_pct": unrealized_pnl_pct,
-                "unrealized_pnl_per_contract": unrealized_pnl * 100.0 if unrealized_pnl is not None else None,
+                "unrealized_pnl_per_contract": (
+                    unrealized_pnl * multiplier
+                    if unrealized_pnl is not None
+                    and multiplier_status == 'valid'
+                    and multiplier is not None
+                    else None
+                ),
             },
             "greeks": {
                 "delta": delta,
@@ -209,6 +231,10 @@ class PositionTracker:
                 "theta_per_contract": theta_per_contract,
                 "theta_pct_of_entry_per_day": theta_pct_per_day,
                 "vega": vega,
+            },
+            "contract_terms": {
+                "multiplier": multiplier if multiplier_status == 'valid' else None,
+                "multiplier_status": multiplier_status,
             },
             "expected_move_context": {
                 **expected_move_context,

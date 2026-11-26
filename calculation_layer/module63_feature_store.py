@@ -141,6 +141,7 @@ class RecommendationFeatureStore:
             "label_method": None,
             "label_confidence": None,
             "horizon_trading_days": None,
+            "outcome_end_timestamp": None,
             "entry_price": None,
             "exit_price": None,
             "entry_underlying_price": None,

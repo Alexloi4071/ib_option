@@ -28,7 +28,9 @@ class Settings:
     IBKR_PORT_PAPER = int(os.getenv("IBKR_PORT_PAPER", "4002"))
     IBKR_PORT_LIVE = int(os.getenv("IBKR_PORT_LIVE", "4001"))
     IBKR_CLIENT_ID = int(os.getenv("IBKR_CLIENT_ID", "100"))
-    IBKR_USE_PAPER = os.getenv("IBKR_USE_PAPER", "False").lower() == "true"  # 使用 Paper Trading
+    # Default to the paper Gateway when no mode is explicitly configured.
+    # Live connections remain opt-in through IBKR_USE_PAPER=False or --live.
+    IBKR_USE_PAPER = os.getenv("IBKR_USE_PAPER", "True").lower() == "true"  # 使用 Paper Trading
     IBKR_ACCOUNT_ID = os.getenv("IBKR_ACCOUNT_ID", "")
     
     # IBKR API 優化配置
@@ -60,9 +62,12 @@ class Settings:
     # 系統會自動添加必需的 User-Agent header
     
     # 數據源設置
-    PRIMARY_DATA_SOURCE = "yahoo_v2"  # 使用增強版 Yahoo V2 (支持 Crumb/UA 輪換)
-    FALLBACK_DATA_SOURCE = "yfinance"   # yfinance 作為降級方案
-    BACKUP_DATA_SOURCE = "finnhub"
+    # IBKR is the preferred quote path when it is enabled and connected.  The
+    # free providers remain useful fallbacks, but are not assumed to be live
+    # until their response timestamp passes the freshness policy below.
+    PRIMARY_DATA_SOURCE = "ibkr"
+    FALLBACK_DATA_SOURCE = "finnhub"
+    BACKUP_DATA_SOURCE = "yfinance"
     
     # API 请求控制
     REQUEST_DELAY = float(os.getenv("REQUEST_DELAY", "5.0"))  # API请求间隔（秒）- 增加到5秒避免限流
@@ -84,17 +89,44 @@ class Settings:
     CACHE_DURATION_VIX = int(os.getenv("CACHE_DURATION_VIX", "60"))  # VIX: 1分鐘
     CACHE_DURATION_RISK_FREE_RATE = int(os.getenv("CACHE_DURATION_RISK_FREE_RATE", "3600"))  # 無風險利率: 1小時
     CACHE_DURATION_FUNDAMENTALS = int(os.getenv("CACHE_DURATION_FUNDAMENTALS", "1800"))  # 基本面數據: 30分鐘
+
+    # Realtime quote policy.  This is a validation limit, not a promise that a
+    # provider publishes a quote at this cadence.
+    MAX_REALTIME_AGE_SECONDS = int(os.getenv("MAX_REALTIME_AGE_SECONDS", "900"))
+    REQUIRE_SOURCE_TIMESTAMP_FOR_EXTERNAL_QUOTES = os.getenv(
+        "REQUIRE_SOURCE_TIMESTAMP_FOR_EXTERNAL_QUOTES", "True"
+    ).lower() == "true"
     
     # 錯誤處理設置
     MAX_API_FAILURE_RECORDS = int(os.getenv("MAX_API_FAILURE_RECORDS", "100"))  # 每個 API 最多保留的故障記錄數
     API_FAILURE_RETENTION_HOURS = int(os.getenv("API_FAILURE_RETENTION_HOURS", "24"))  # 故障記錄保留時間（小時）
     
     # 功能開關設置
-    ENABLE_ENHANCED_FINVIZ = os.getenv("ENABLE_ENHANCED_FINVIZ", "True").lower() == "true"  # 啟用增強版 Finviz 錯誤處理
+    # Finviz is the preferred fundamentals/screening source. It must never be
+    # required for an option report or used as a quote/option source.
+    ENABLE_FINVIZ = os.getenv("ENABLE_FINVIZ", "True").lower() == "true"
+    ENABLE_ENHANCED_FINVIZ = ENABLE_FINVIZ and os.getenv(
+        "ENABLE_ENHANCED_FINVIZ", "False"
+    ).lower() == "true"
     
     # 時間設置
     MARKET_OPEN_TIME = "09:30"
     MARKET_CLOSE_TIME = "16:00"
+
+    # Intraday analysis is deliberately configurable.  Fifteen-minute bars are
+    # the default directional context; finer bars are only needed when a caller
+    # explicitly opts into execution-timing precision.
+    TECHNICAL_INTRADAY_RESOLUTION = os.getenv("TECHNICAL_INTRADAY_RESOLUTION", "15")
+    PHASE8_INTRADAY_BAR_SIZE = os.getenv("PHASE8_INTRADAY_BAR_SIZE", "15 mins")
+    PHASE8_INTRADAY_FALLBACK_BAR_SIZES = tuple(
+        item.strip()
+        for item in os.getenv(
+            "PHASE8_INTRADAY_FALLBACK_BAR_SIZES", "30 mins,1 hour"
+        ).split(",")
+        if item.strip()
+    )
+    PHASE8_INTRADAY_DURATION = os.getenv("PHASE8_INTRADAY_DURATION", "1 D")
+    PHASE8_ORB_MINUTES = int(os.getenv("PHASE8_ORB_MINUTES", "15"))
     
     # 計算參數 (來自書籍)
     IV_DIVIDER = 3.464          # √12
@@ -194,6 +226,8 @@ class Settings:
             errors.append("MAX_RETRIES必須大於或等於0")
         if cls.RETRY_DELAY < 0:
             errors.append("RETRY_DELAY必須大於或等於0")
+        if cls.MAX_REALTIME_AGE_SECONDS <= 0:
+            errors.append("MAX_REALTIME_AGE_SECONDS必須大於0")
         
         # 輸出驗證結果
         if errors:

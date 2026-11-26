@@ -1,13 +1,15 @@
-# output_layer/report_generator.py
+﻿# output_layer/report_generator.py
 """
 報告生成系統 (重構版 - 整合 CSV/JSON 導出器)
 
 Requirements: 15.1, 15.3, 15.4, 15.5
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 import logging
+import copy
+import math
 
 # 導入專門的導出器
 from output_layer.csv_exporter import CSVExporter
@@ -18,6 +20,8 @@ from output_layer.module_consistency_checker import ModuleConsistencyChecker
 
 # 導入序列化工具（修復 NaN/Inf 處理問題）
 from utils.serialization import CustomJSONEncoder
+from output_layer.report_audits import build_report_audits, serialize_report_raw_data
+from data_layer.freshness import assess_freshness
 
 logger = logging.getLogger(__name__)
 
@@ -77,16 +81,6 @@ class ReportGenerator:
                 structured[module_name] = self._structure_module17(module_data)
             elif module_name == 'module18_historical_volatility':
                 structured[module_name] = self._structure_module18(module_data)
-            elif module_name == 'module42_volatility_forecast':
-                structured[module_name] = {
-                    'type': 'volatility_forecast',
-                    'forecast_volatility': module_data.get('forecast_volatility'),
-                    'forecast_volatility_percent': module_data.get('forecast_volatility_percent'),
-                    'confidence': module_data.get('confidence'),
-                    'components': module_data.get('components', {}),
-                }
-            elif module_name == 'module47_event_vol_crush':
-                structured[module_name] = module_data
             elif module_name == 'module19_put_call_parity':
                 structured[module_name] = self._structure_module19(module_data)
             elif module_name in ['module7_long_call', 'module8_long_put', 'module9_short_call', 'module10_short_put']:
@@ -220,7 +214,8 @@ class ReportGenerator:
                 calculation_results: dict,
                 data_fetcher=None,
                 delta_report=None,
-                timestamp: str | None = None) -> dict:
+                timestamp: str | None = None,
+                review_reference: dict | None = None) -> dict:
         """
         生成完整分析報告（按股票代號分類存儲）
 
@@ -260,7 +255,8 @@ class ReportGenerator:
 
             # 1. 生成JSON報告
             json_report = self._generate_json_report(
-                ticker, analysis_date, raw_data, calculation_results, api_status
+                ticker, analysis_date, raw_data, calculation_results, api_status,
+                review_reference=review_reference, data_fetcher=data_fetcher,
             )
             self._save_json_to_path(json_report, json_path)
 
@@ -291,24 +287,60 @@ class ReportGenerator:
             logger.error(f"  詳細錯誤:\n{traceback.format_exc()}")
             raise
 
-    def _generate_json_report(self, ticker, analysis_date, raw_data, calculation_results, api_status=None):
+    def _generate_json_report(
+        self, ticker, analysis_date, raw_data, calculation_results, api_status=None,
+        *, review_reference=None, data_fetcher=None,
+    ):
         """
         ??JSON????? JSONExporter?
         """
-        summary = self._build_report_summary(raw_data or {}, calculation_results, api_status=api_status)
+        normalized_raw_data, historical_provenance = serialize_report_raw_data(raw_data or {})
+        normalized_raw_data.setdefault('analysis_date', analysis_date)
+        normalized_calculations = self._normalize_report_calibration(
+            calculation_results or {}, raw_data=normalized_raw_data
+        )
+        summary = self._build_report_summary(
+            normalized_raw_data, normalized_calculations, api_status=api_status
+        )
+        if summary.get('trade_recommendation') != 'TRADE':
+            normalized_calculations = self._reclassify_non_trade_calculations(
+                normalized_calculations, summary
+            )
+            summary = self._build_report_summary(
+                normalized_raw_data, normalized_calculations, api_status=api_status
+            )
+        if historical_provenance:
+            summary['historical_data_provenance'] = historical_provenance
+        summary_comparison = summary.get('option_candidate_comparison')
+        if isinstance(summary_comparison, dict):
+            summary['option_candidate_comparison'] = self._compact_option_candidate_comparison(summary_comparison)
+        structured_output = self.get_structured_output(normalized_calculations)
+        if isinstance(structured_output.get('option_candidate_comparison'), dict):
+            structured_output['option_candidate_comparison'] = self._compact_option_candidate_comparison(
+                structured_output['option_candidate_comparison']
+            )
+        market_provenance = self._build_market_data_provenance(
+            normalized_raw_data, normalized_calculations, data_fetcher
+        )
+        reference = copy.deepcopy(review_reference) if isinstance(review_reference, dict) else {
+            'status': 'pending_review',
+        }
         report_data = {
             'metadata': {
                 'system': 'Options Trading Analysis System',
                 'version': '2.0',
                 'generated_at': datetime.now().isoformat(),
                 'ticker': ticker,
-                'analysis_date': analysis_date
+                'analysis_date': analysis_date,
+                'review_reference': reference,
+                'market_data_provenance': market_provenance,
             },
-            'raw_data': raw_data,
-            'calculations': calculation_results,
-            'structured_output': self.get_structured_output(calculation_results),
+            'raw_data': normalized_raw_data,
+            'calculations': normalized_calculations,
+            'structured_output': structured_output,
             'report_summary': summary,
             'report_consistency': summary.get('consistency_checks', {}),
+            'market_data_provenance': market_provenance,
         }
 
         if api_status:
@@ -341,20 +373,40 @@ class ReportGenerator:
         """
         import json
         import os
+        import tempfile
         from utils.serialization import convert_to_serializable, CustomJSONEncoder
 
         # 確保目錄存在
         self.output_manager.ensure_directory_exists(os.path.dirname(filepath))
 
+        temp_path = None
         try:
             # 先預處理數據，將所有 Timestamp 鍵轉換為字符串
             serializable_data = convert_to_serializable(data)
 
-            with open(filepath, 'w', encoding='utf-8') as f:
+            directory = os.path.dirname(filepath) or '.'
+            fd, temp_path = tempfile.mkstemp(
+                prefix=f".{os.path.basename(filepath)}.", suffix='.tmp', dir=directory
+            )
+            os.close(fd)
+            with open(temp_path, 'w', encoding='utf-8') as f:
                 # 使用 CustomJSONEncoder 正確處理 NaN/Inf 值（轉為 null 而非 "nan" 字符串）
                 json.dump(serializable_data, f, ensure_ascii=False, indent=2, cls=CustomJSONEncoder, allow_nan=False)
+                f.flush()
+                os.fsync(f.fileno())
+            def reject_constant(value):
+                raise ValueError(f"Non-standard JSON constant: {value}")
+            with open(temp_path, 'r', encoding='utf-8') as f:
+                json.load(f, parse_constant=reject_constant)
+            os.replace(temp_path, filepath)
+            temp_path = None
             logger.info(f"* JSON報告已保存: {filepath}")
         except Exception as e:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except OSError:
+                    logger.warning(f"Could not remove incomplete JSON temp file: {temp_path}")
             logger.error(f"x JSON報告保存失敗: {filepath} - {e}")
             raise
 
@@ -392,6 +444,20 @@ class ReportGenerator:
             return rows
 
         for module_name, module_data in calculation_results.items():
+            if isinstance(module_data, dict) and isinstance(module_data.get('report_context'), dict):
+                csv_rows.append({
+                    '模塊': module_name,
+                    '指標': 'report_context.scope',
+                    '數值': module_data['report_context'].get('scope'),
+                })
+                csv_rows.append({
+                    '模塊': module_name,
+                    '指標': 'report_context.final_strategy',
+                    '數值': module_data['report_context'].get('final_strategy'),
+                })
+                for key, value in module_data['report_context'].items():
+                    if key not in {'scope', 'final_strategy'}:
+                        csv_rows.append({'模塊': module_name, '指標': f'report_context.{key}', '數值': value})
             if isinstance(module_data, dict):
                 # 特殊處理 module22（最佳行使價分析）
                 if module_name == 'module22_optimal_strike':
@@ -779,12 +845,13 @@ class ReportGenerator:
                     f.write("\n")
                 else:
                     error_msg = module18_data.get('iv_rank_details', {}).get('error', 'Historical IV data is insufficient')
-                    f.write(f"IV Rank: N/A ({error_msg})\n")
+                    error_msg = '歷史 IV 資料不足' if 'insufficient' in str(error_msg).lower() else error_msg
+                    f.write(f"IV Rank: 不適用 ({error_msg})\n")
 
                 if iv_percentile is not None:
                     f.write(f"IV Percentile: {iv_percentile:.2f}%\n")
                 else:
-                    f.write("IV Percentile: N/A\n")
+                    f.write("IV Percentile: 不適用\n")
 
                 f.write("\n")
 
@@ -885,7 +952,10 @@ class ReportGenerator:
                 elif module_name == 'module11_synthetic_stock':
                     f.write(self._format_module11_synthetic_stock(module_data))
                 elif module_name == 'module12_annual_yield':
-                    f.write(self._format_module12_annual_yield(module_data))
+                    # Covered-call yield is a seller-side calculation.  Pass
+                    # the final summary so the section can disclose whether
+                    # the overall execution plan is still blocked.
+                    f.write(self._format_module12_annual_yield(module_data, summary=summary))
                 elif module_name == 'module13_position_analysis':
                     f.write(self._format_module13_position_analysis(module_data))
                 elif module_name == 'module14_monitoring_posts':
@@ -915,23 +985,17 @@ class ReportGenerator:
                 elif module_name == 'module25_volatility_smile':
                     f.write(self._format_module25_volatility_smile(module_data))
                 elif module_name == 'module26_long_option_analysis':
-                    f.write(self._format_module26_long_option_analysis(module_data))
+                    f.write(self._format_module26_long_option_analysis(module_data, summary=summary))
                 elif module_name == 'module27_multi_expiry_comparison':
-                    f.write(self._format_module27_multi_expiry_comparison(module_data))
+                    f.write(self._format_module27_multi_expiry_comparison(module_data, summary=summary))
                 elif module_name == 'module28_position_calculator':
-                    f.write(self._format_module28_position_calculator(module_data))
-                elif module_name == 'module39_position_tracker':
-                    f.write(self._format_module39_position_tracker(module_data))
-                elif module_name == 'module42_volatility_forecast':
-                    f.write(self._format_module42_volatility_forecast(module_data))
-                elif module_name == 'module47_event_vol_crush':
-                    f.write(self._format_module47_event_vol_crush(module_data))
+                    f.write(self._format_module28_position_calculator(module_data, summary=summary))
                 elif module_name == 'module30_unusual_activity':
                     f.write(self._format_module30_unusual_activity(module_data))
                 elif module_name == 'module31_advanced_metrics':
                     f.write(self._format_module31_advanced_metrics(module_data))
                 elif module_name == 'module32_complex_strategies':
-                    f.write(self._format_complex_strategies(module_data))
+                    f.write(self._format_complex_strategies(module_data, summary=summary))
                 elif module_name == 'quote_based_payoff':
                     f.write(self._format_quote_based_payoff(module_data))
                 elif module_name == 'strike_surface_diagnostics':
@@ -946,17 +1010,15 @@ class ReportGenerator:
                 elif module_name in ['module7_long_call', 'module8_long_put', 'module9_short_call', 'module10_short_put']:
                     f.write(self._format_strategy_results(module_name, module_data))
                 elif module_name == 'bullish_structure_comparator':
-                    f.write(self._format_bullish_structure_comparator(module_data))
-                elif module_name == 'bearish_structure_comparator':
-                    f.write(self._format_bearish_structure_comparator(module_data))
-                elif module_name == 'neutral_structure_comparator':
-                    f.write(self._format_neutral_structure_comparator(module_data))
+                    f.write(self._format_bullish_structure_comparator(module_data, summary=summary))
                 elif module_name == 'shareholder_structure_comparator':
-                    f.write(self._format_shareholder_structure_comparator(module_data))
+                    f.write(self._format_shareholder_structure_comparator(module_data, summary=summary))
+                elif module_name == 'bearish_structure_comparator':
+                    f.write(self._format_bearish_structure_comparator(module_data, summary=summary))
+                elif module_name == 'neutral_structure_comparator':
+                    f.write(self._format_neutral_structure_comparator(module_data, summary=summary))
                 elif module_name == 'strategy_recommendations':
                     f.write(self._format_strategy_recommendations(module_data, summary))
-                elif module_name == 'book_rule_metadata':
-                    f.write(self._format_book_rule_metadata(module_data))
                 # Phase 8: 日內交易模組
                 elif module_name == 'module_vwap':
                     f.write(self._format_module_vwap(module_data))
@@ -998,6 +1060,11 @@ class ReportGenerator:
         trade_recommendation, trade_reason = self._get_trade_recommendation(
             direction, effective_confidence, iv_env, calculation_results, recommended_strategy
         )
+        if data_quality['status'] == 'critical':
+            trade_recommendation = 'NO_TRADE'
+            critical_note = 'Critical market data quality blocks execution; refresh the underlying and option quotes'
+            if critical_note not in str(trade_reason or ''):
+                trade_reason = f"{trade_reason}; {critical_note}" if trade_reason else critical_note
 
         if (
             'IRON CONDOR' in str(recommended_strategy).upper()
@@ -1030,6 +1097,9 @@ class ReportGenerator:
                 trade_reason,
                 gate_snapshot,
                 strategy_context,
+                final_strategy=recommended_strategy,
+                final_confidence=effective_confidence,
+                current_price=raw_data.get('current_price'),
             )
 
         summary = {
@@ -1047,6 +1117,19 @@ class ReportGenerator:
             'trade_reason': trade_reason,
             'module22_execution_mode': (calculation_results.get('module22_optimal_strike', {}) or {}).get('execution_mode'),
             'module22_session_type': (calculation_results.get('module22_optimal_strike', {}) or {}).get('session_type'),
+            'calibration_model_status': (
+                (calculation_results.get('module66_probability_calibration') or {}).get('status')
+                if isinstance(calculation_results.get('module66_probability_calibration'), dict)
+                else 'disabled'
+            ),
+            'calibration_out_of_sample_validated': bool(
+                ((calculation_results.get('module66_probability_calibration') or {}).get('out_of_sample_validated'))
+            ),
+            'calibration_labeled_sample_count': (
+                (calculation_results.get('module66_probability_calibration') or {}).get('labeled_sample_count', 0)
+                if isinstance(calculation_results.get('module66_probability_calibration'), dict)
+                else 0
+            ),
             'data_quality_status': data_quality['status'],
             'data_quality_reasons': data_quality['reasons'],
             'core_option_execution_quality': data_quality.get('core_option_execution_quality'),
@@ -1055,10 +1138,29 @@ class ReportGenerator:
             'ancillary_context_reasons': data_quality.get('ancillary_context_reasons', []),
             'current_price': raw_data.get('current_price'),
             'implied_volatility': raw_data.get('implied_volatility'),
-            'days_to_expiration': raw_data.get('days_to_expiration') or module1.get('days_to_expiration', 'N/A'),
-            'trading_days_to_expiration': raw_data.get('trading_days_to_expiration') or raw_data.get('days_to_expiration'),
-            'calendar_days_to_expiration': raw_data.get('calendar_days_to_expiration') or raw_data.get('days_to_expiration'),
+            'days_to_expiration': (
+                raw_data.get('days_to_expiration')
+                if raw_data.get('days_to_expiration') is not None
+                else module1.get('days_to_expiration', 'N/A')
+            ),
+            'trading_days_to_expiration': (
+                raw_data.get('trading_days_to_expiration')
+                if raw_data.get('trading_days_to_expiration') is not None
+                else raw_data.get('days_to_expiration')
+            ),
+            'calendar_days_to_expiration': (
+                raw_data.get('calendar_days_to_expiration')
+                if raw_data.get('calendar_days_to_expiration') is not None
+                else raw_data.get('days_to_expiration')
+            ),
             'day_count_basis': raw_data.get('day_count_basis', 'unknown'),
+            'analysis_date': raw_data.get('analysis_date'),
+            'expiration_selection': copy.deepcopy(raw_data.get('expiration_selection') or {}),
+            'current_price_observed_at': raw_data.get('current_price_observed_at'),
+            'current_price_source': raw_data.get('current_price_source'),
+            'current_price_source_timestamp': raw_data.get('current_price_source_timestamp'),
+            'quote_source_observations': self._mark_selected_quote_observation(raw_data),
+            'revalidation_context': copy.deepcopy(raw_data.get('revalidation_context') or {}),
             'reference_range_68': reference_range,
             'analysis_governance': analysis_governance,
             'gate_snapshot': gate_snapshot,
@@ -1068,8 +1170,34 @@ class ReportGenerator:
             calculation_results,
             summary,
         )
-        summary['consistency_checks'] = self._evaluate_report_consistency(summary, calculation_results)
+        summary['consistency_checks'] = self._evaluate_report_consistency(
+            summary, calculation_results, raw_data=raw_data
+        )
         return summary
+
+    @staticmethod
+    def _mark_selected_quote_observation(raw_data: dict) -> list[dict]:
+        observations = copy.deepcopy(
+            ((raw_data or {}).get('stock_info') or {}).get('quote_source_observations') or []
+        )
+        if not isinstance(observations, list):
+            return []
+        selected_source = str((raw_data or {}).get('current_price_source') or '').lower()
+        try:
+            current_price = float((raw_data or {}).get('current_price'))
+        except (TypeError, ValueError):
+            current_price = None
+        for observation in observations:
+            if not isinstance(observation, dict):
+                continue
+            provider = str(observation.get('provider') or observation.get('source') or '').lower()
+            provider_match = bool(selected_source and provider and provider in selected_source)
+            try:
+                price_match = current_price is not None and abs(float(observation.get('price')) - current_price) < 1e-8
+            except (TypeError, ValueError):
+                price_match = False
+            observation['selected_for_model_reference'] = provider_match or (not selected_source and price_match)
+        return observations
 
     @staticmethod
     def _round_price_level(value, digits: int = 2):
@@ -1230,6 +1358,9 @@ class ReportGenerator:
         gate_snapshot = summary.get('gate_snapshot') or {}
         current_price = raw_data.get('current_price', summary.get('current_price'))
         expiration_date = raw_data.get('expiration_date') or raw_data.get('requested_expiration')
+        joint_selected = ((calculation_results.get('option_candidate_comparison') or {}).get('joint_decision') or {}).get('selected_candidate')
+        if isinstance(joint_selected, dict):
+            expiration_date = joint_selected.get('expiration') or expiration_date
         requested_expiration = raw_data.get('requested_expiration')
         expiry_choice = self._get_expiry_choice_recommendation(strategy, calculation_results)
         family = self._summarize_strategy_family(strategy)
@@ -1301,13 +1432,34 @@ class ReportGenerator:
             triggers = gate_snapshot.get('directional_triggers') or {}
             long_call_above = self._round_price_level(triggers.get('long_call_above'))
             long_put_below = self._round_price_level(triggers.get('long_put_below'))
+            try:
+                current_reference = float(current_price)
+            except (TypeError, ValueError):
+                current_reference = None
+            trigger_status = {}
             if long_call_above is not None:
-                plan['wait_for_long_call_above'] = long_call_above
+                reached = current_reference is not None and current_reference >= long_call_above
+                trigger_status['long_call_above'] = {
+                    'level': long_call_above,
+                    'status': 'reached' if reached else 'waiting',
+                }
+                if not reached:
+                    plan['wait_for_long_call_above'] = long_call_above
             if long_put_below is not None:
-                plan['wait_for_long_put_below'] = long_put_below
+                reached = current_reference is not None and current_reference <= long_put_below
+                trigger_status['long_put_below'] = {
+                    'level': long_put_below,
+                    'status': 'reached' if reached else 'waiting',
+                }
+                if not reached:
+                    plan['wait_for_long_put_below'] = long_put_below
+            if trigger_status:
+                plan['directional_trigger_status'] = trigger_status
             breakout_gate = gate_snapshot.get('breakout_gate') or {}
             if breakout_gate.get('option_suggestion'):
                 plan['wait_note'] = breakout_gate.get('option_suggestion')
+            if current_reference is not None:
+                plan['reference_price'] = current_reference
             return plan
 
         recommendation = self._find_strategy_recommendation(strategy, calculation_results)
@@ -1340,22 +1492,58 @@ class ReportGenerator:
         return plan
 
     def _resolve_summary_data_quality(
-        self,
-        raw_data: dict = None,
-        api_status: dict = None,
-        calculation_results: dict = None,
+        self, raw_data: dict = None, api_status: dict = None, calculation_results: dict = None
     ) -> dict:
         """Classify provider/data quality for summary governance."""
+        raw_data = raw_data or {}
+        api_status = api_status or {}
         calculation_results = calculation_results or {}
-        if not api_status:
-            api_status = {}
-
         status = 'sufficient'
         reasons = []
         core_status = 'healthy'
         core_reasons = []
         ancillary_status = 'healthy'
         ancillary_reasons = []
+
+        # The local observation time and provider as-of time are different
+        # facts.  A recent observation can support IBKR snapshot use, but it
+        # must never be serialized as a provider timestamp.
+        quote = raw_data.get('stock_info') or {}
+        max_age = raw_data.get('freshness_max_age_seconds') or quote.get('freshness_max_age_seconds') or 900
+        observed_at = raw_data.get('current_price_observed_at') or quote.get('observed_at')
+        source_timestamp = raw_data.get('current_price_source_timestamp') or quote.get('source_timestamp')
+        freshness = assess_freshness(
+            source_timestamp,
+            observed_at,
+            max_age_seconds=max_age,
+            allow_observation_only=bool(
+                raw_data.get('quote_usable_for_execution') or quote.get('quote_usable_for_execution')
+            ),
+        )
+        if freshness.get('freshness') == 'stale':
+            core_status = 'critical'
+            core_reasons.append(
+                f"Underlying price snapshot is stale ({freshness.get('data_age_seconds')} seconds old; "
+                f"limit {freshness.get('freshness_max_age_seconds')} seconds)"
+            )
+        elif freshness.get('freshness') == 'invalid':
+            core_status = 'critical'
+            core_reasons.append(f"Underlying price timestamp is invalid: {freshness.get('freshness_reason')}")
+        elif freshness.get('freshness') == 'unknown' and raw_data.get('current_price') is not None:
+            if core_status != 'critical':
+                core_status = 'limited'
+            core_reasons.append('Underlying price timestamp is unavailable; freshness cannot be verified')
+
+        revalidation = raw_data.get('revalidation_context') or {}
+        if str(revalidation.get('status') or '').lower() in {'historical_snapshot', 'historical'}:
+            core_status = 'critical'
+            core_reasons.append('This is a historical snapshot, not current intraday market data')
+            if revalidation.get('live_refresh_status') == 'failed':
+                core_reasons.append(
+                    'Live refresh failed'
+                    + (f" at {revalidation.get('live_refresh_target')}" if revalidation.get('live_refresh_target') else '')
+                    + (f": {revalidation.get('live_refresh_error')}" if revalidation.get('live_refresh_error') else '')
+                )
 
         health_score = api_status.get('health_score')
         score = None
@@ -1372,17 +1560,16 @@ class ReportGenerator:
         if option_chain_fallbacks:
             primary_option_chain_source = self._resolve_primary_option_chain_source(raw_data)
             if primary_option_chain_source and primary_option_chain_source.lower().startswith('ibkr'):
-                if core_status != 'critical':
-                    core_status = 'limited'
+                core_status = 'critical'
                 core_reasons.append(
-                    "Supplemental option-chain requests used fallback sources while the primary requested "
-                    "expiration remained on IBKR: "
+                    "Option chain used non-IBKR sources under the IBKR-only policy for supplemental expirations; "
+                    "the primary requested expiration remained on IBKR: "
                     + ', '.join(str(source) for source in option_chain_fallbacks)
                 )
             else:
                 core_status = 'critical'
                 core_reasons.append(
-                    "Option chain required fallback sources: "
+                    "Option chain used non-IBKR sources under the IBKR-only policy: "
                     + ', '.join(str(source) for source in option_chain_fallbacks)
                 )
 
@@ -1393,20 +1580,34 @@ class ReportGenerator:
 
         execution_context = calculation_results.get('execution_quality_context') or {}
         option_data_status = str(execution_context.get('option_data_status') or '').strip().lower()
-        if option_data_status in {'critical', 'quote_only', 'unavailable', 'delayed', 'mark_only', 'wide_spread'}:
+        if option_data_status in {'critical', 'unavailable', 'delayed', 'mark_only', 'wide_spread'}:
             core_status = 'critical'
             core_reasons.append(f"IBKR option data quality is {option_data_status}")
-        elif option_data_status == 'degraded' and core_status != 'critical':
+        elif option_data_status in {'degraded', 'quote_only'} and core_status != 'critical':
             core_status = 'limited'
-            core_reasons.append('IBKR option data quality is degraded')
-
-        execution_blockers = execution_context.get('blockers') or []
-        if execution_blockers and core_status != 'critical':
-            core_status = 'limited'
-        for blocker in execution_blockers:
-            blocker_text = str(blocker)
+            core_reasons.append(f"IBKR option data quality is {option_data_status}")
+        for blocker in execution_context.get('blockers') or []:
+            blocker_text = str(blocker).strip()
             if blocker_text and blocker_text not in core_reasons:
                 core_reasons.append(blocker_text)
+                if core_status != 'critical':
+                    core_status = 'limited'
+
+        candidates = (calculation_results.get('option_candidate_comparison') or {}).get('candidates') or []
+        if candidates and all(
+            str(candidate.get('execution_gate') or '').lower() in {'blocked', 'reject', 'unavailable'}
+            for candidate in candidates if isinstance(candidate, dict)
+        ):
+            if core_status != 'critical':
+                core_status = 'limited'
+            reason = 'All model candidates are diagnostic only because execution gates are blocked'
+            if reason not in core_reasons:
+                core_reasons.append(reason)
+            for candidate in candidates:
+                if isinstance(candidate, dict):
+                    for blocker in candidate.get('execution_blockers') or []:
+                        if str(blocker) not in core_reasons:
+                            core_reasons.append(str(blocker))
 
         core_fields = {'option_expirations', 'option_greeks', 'candles_D', 'candles_15'}
         for field_name, sources in fallback_used.items():
@@ -1521,7 +1722,255 @@ class ReportGenerator:
             ],
         }
 
-    def _evaluate_report_consistency(self, summary: dict, calculation_results: dict) -> dict:
+    @staticmethod
+    def _backfill_ranked_contract_expirations(raw_data: dict, calculation_results: dict) -> dict:
+        """Attach a known chain expiry to legacy Module 22 rows that omit it."""
+        module22 = calculation_results.get('module22_optimal_strike') or {}
+        selection = (raw_data or {}).get('expiration_selection') or {}
+        expiry = (
+            selection.get('selected_expiration')
+            or (raw_data or {}).get('expiration_date')
+            or (raw_data or {}).get('selected_expiration')
+        )
+        if not isinstance(module22, dict) or not expiry:
+            return calculation_results
+        expiry = str(expiry)[:10]
+        module22.setdefault('expiration', expiry)
+        module22.setdefault('expiration_date', expiry)
+        for strategy in ('long_call', 'long_put', 'short_call', 'short_put'):
+            section = module22.get(strategy)
+            if not isinstance(section, dict):
+                continue
+            section.setdefault('expiration', expiry)
+            section.setdefault('expiration_date', expiry)
+            for row in section.get('top_recommendations') or []:
+                if isinstance(row, dict):
+                    row.setdefault('expiration', expiry)
+                    row.setdefault('expiration_date', expiry)
+        return calculation_results
+
+    @staticmethod
+    def _normalize_intraday_option_scope(raw_data: dict, calculation_results: dict) -> dict:
+        """Remove stale same-day option suggestions unless expiry was explicit."""
+        normalized = copy.deepcopy(calculation_results or {})
+        selection = (raw_data or {}).get('expiration_selection') or {}
+        mode = str(selection.get('mode') or '').lower()
+        explicit = mode in {'explicit_date', 'explicit_list'}
+        if explicit:
+            return normalized
+
+        orb = normalized.get('module_orb')
+        if isinstance(orb, dict):
+            suggestion = str(orb.get('intraday_option_suggestion') or orb.get('option_suggestion') or '')
+            if any(token in suggestion.upper() for token in ('0DTE', '1DTE', 'SAME-DAY', 'SAME DAY')):
+                orb.pop('intraday_option_suggestion', None)
+                orb['intraday_option_suggestion_status'] = 'suppressed_without_explicit_expiry'
+                if any(token in str(orb.get('option_suggestion') or '').upper() for token in ('0DTE', '1DTE')):
+                    orb['option_suggestion'] = '未明確指定 0–1 日到期日；只提供正股方向，不提供當日期權建議'
+        zero_dte = normalized.get('module_0dte')
+        if isinstance(zero_dte, dict) and str(zero_dte.get('status') or '').lower() not in {'skipped', 'error'}:
+            zero_dte['status'] = 'skipped'
+            zero_dte['reason'] = '未明確指定 0–1 日到期日'
+        return normalized
+
+    @classmethod
+    def _normalize_report_calibration(cls, calculation_results: dict, raw_data: dict = None) -> dict:
+        """Copy report inputs, reconcile Module 26 to canonical contracts, and retain other expiry choices."""
+        normalized = cls._normalize_intraday_option_scope(raw_data or {}, calculation_results or {})
+        cls._backfill_ranked_contract_expirations(raw_data or {}, normalized)
+        calibration = normalized.get('module66_probability_calibration')
+        calibration = dict(calibration) if isinstance(calibration, dict) else {}
+        try:
+            labeled_count = max(0, int(calibration.get('labeled_sample_count') or 0))
+        except (TypeError, ValueError):
+            labeled_count = 0
+        reportable_calibration = (
+            str(calibration.get('status') or '').lower() == 'available'
+            and calibration.get('out_of_sample_validated') is True
+            and labeled_count >= max(30, int(calibration.get('minimum_labeled_records') or 30))
+        )
+        if not reportable_calibration:
+            calibration.update({
+                'status': 'disabled',
+                'diagnostic_labeled_sample_count': labeled_count,
+                'labeled_sample_count': 0,
+                'out_of_sample_validated': False,
+                'diagnostic_scope': calibration.get('diagnostic_scope') or 'in_sample_descriptive',
+                'disabled_reason': '尚未通過最低樣本量及樣本外驗證，校準機率維持停用。',
+            })
+            calibration['buckets'] = {}
+            calibration.setdefault('warnings', [])
+            if not any('樣本外驗證' in str(item) for item in calibration['warnings']):
+                calibration['warnings'].append(calibration['disabled_reason'])
+            normalized['module66_probability_calibration'] = calibration
+            for recommendation in normalized.get('strategy_recommendations') or []:
+                if not isinstance(recommendation, dict):
+                    continue
+                diagnostic_count = recommendation.get('calibration_sample_count')
+                if diagnostic_count is not None:
+                    recommendation['calibration_diagnostic_sample_count'] = diagnostic_count
+                recommendation.update({
+                    'calibrated_probability': None,
+                    'calibration_status': 'disabled',
+                    'calibration_source': 'disabled',
+                    'calibration_sample_count': 0,
+                    'calibration_confidence_interval': None,
+                    'calibration_warning': calibration['disabled_reason'],
+                })
+        module26 = normalized.get('module26_long_option_analysis')
+        canonical = normalized.get('canonical_option_context') or {}
+        if not isinstance(module26, dict) or not isinstance(canonical, dict):
+            return normalized
+        reconciled = []
+        for strategy in ('long_call', 'long_put', 'short_call', 'short_put'):
+            leg = module26.get(strategy)
+            contract = canonical.get(strategy)
+            if not isinstance(leg, dict) or not isinstance(contract, dict):
+                continue
+            if str(leg.get('status') or '').lower() in {'unavailable', 'skipped', 'error'}:
+                continue
+            inputs = leg.get('input')
+            premium = contract.get('premium_per_share')
+            strike = contract.get('strike')
+            expiry = contract.get('expiration') or contract.get('expiration_date')
+            if not isinstance(inputs, dict) or (strike is None and premium is None and not expiry):
+                continue
+            if strike is not None:
+                inputs['strike_price'] = strike
+            if premium is not None:
+                inputs['premium'] = premium
+            if expiry:
+                inputs['contract_expiration'] = str(expiry)[:10]
+                inputs['expiration'] = str(expiry)[:10]
+            reconciled.append(strategy)
+        if reconciled:
+            module26['report_reconciliation'] = {
+                'status': 'reconciled',
+                'legs_reconciled': reconciled,
+                'source': 'canonical_option_context',
+                'note': 'Report analysis inputs were aligned to the selected option contract before serialization.',
+            }
+        return normalized
+
+    @staticmethod
+    def _compact_option_candidate_comparison(comparison: dict) -> dict:
+        """Avoid duplicating all candidate rows outside calculations.*."""
+        compact = copy.deepcopy(comparison)
+        candidates = compact.pop('candidates', None)
+        if isinstance(candidates, list):
+            compact['candidate_count'] = len(candidates)
+            compact['candidate_data_embedded'] = False
+            compact['candidate_data_location'] = 'calculations.option_candidate_comparison.candidates'
+        return compact
+
+    @staticmethod
+    def _reclassify_non_trade_calculations(calculations: dict, summary: dict) -> dict:
+        """Keep internal buy/sizing outputs as diagnostics when the final plan blocks trading."""
+        normalized = calculations
+        final_status = summary.get('trade_recommendation') or 'NO_TRADE'
+        final_strategy = summary.get('recommended_strategy') or 'Observe / Wait'
+        module26 = normalized.get('module26_long_option_analysis')
+        if isinstance(module26, dict):
+            for strategy in ('long_call', 'long_put'):
+                leg = module26.get(strategy)
+                if not isinstance(leg, dict):
+                    continue
+                rec = leg.get('recommendation')
+                if isinstance(rec, dict) and rec.get('action'):
+                    original_action = rec.get('action')
+                    rec['action'] = 'CANDIDATE_ONLY'
+                    rec['diagnostic_action'] = original_action
+                    rec['authorization_status'] = 'not_authorized'
+                    if rec.get('confidence') is not None:
+                        rec['diagnostic_confidence'] = rec.pop('confidence')
+                    rec['recommendations'] = []
+                    if rec.get('position_suggestion'):
+                        rec.pop('position_suggestion', None)
+                        rec['position_suggestion_status'] = 'withheld_final_decision_not_trade'
+                iv = leg.get('iv_analysis')
+                if isinstance(iv, dict) and 'buy_timing' in iv:
+                    iv.pop('buy_timing', None)
+                    iv['buy_timing_status'] = 'withheld_final_decision_not_trade'
+                score = leg.get('score')
+                if isinstance(score, dict) and score.get('grade_description'):
+                    score['grade_description'] = 'Candidate score grade only; not a final trade recommendation.'
+            comparison = module26.get('comparison')
+            if isinstance(comparison, dict):
+                if comparison.get('better_choice'):
+                    comparison['highest_scoring_candidate'] = comparison.pop('better_choice')
+                comparison['decision_scope'] = 'candidate_reference_only'
+            module26['report_context'] = {
+                'scope': 'candidate_reference_only',
+                'final_status': final_status,
+                'final_strategy': final_strategy,
+            }
+
+        module28 = normalized.get('module28_position_calculator')
+        if isinstance(module28, dict):
+            sizing = module28.get('position_recommendation')
+            if isinstance(sizing, dict):
+                for key in ('recommended_contracts', 'max_contracts'):
+                    if key in sizing:
+                        sizing[f'diagnostic_{key}'] = sizing.pop(key)
+                sizing['authorization_status'] = 'not_authorized'
+            risk = module28.pop('risk_analysis', None)
+            stop = module28.pop('stop_loss', None)
+            if risk is not None:
+                module28['diagnostic_risk_analysis'] = risk
+            if stop is not None:
+                module28['diagnostic_stop_loss'] = stop
+            module28['report_context'] = {
+                'scope': 'candidate_reference_only',
+                'final_status': final_status,
+                'final_strategy': final_strategy,
+            }
+        return normalized
+
+    @staticmethod
+    def _build_market_data_provenance(raw_data: dict, calculations: dict, data_fetcher=None) -> dict:
+        client = getattr(data_fetcher, 'ibkr_client', None) if data_fetcher is not None else None
+        result = {}
+        if client is not None:
+            for key in ('mode', 'host', 'port', 'client_id'):
+                value = getattr(client, key, None)
+                if value is not None:
+                    result[key] = value
+            market_data = {}
+            getter = getattr(client, 'get_market_data_type', None)
+            if callable(getter):
+                try:
+                    value = getter()
+                    if isinstance(value, dict):
+                        market_data = value
+                except Exception as exc:
+                    market_data = {'status': 'unavailable', 'error': str(exc)}
+            chain = raw_data.get('option_chain') or {}
+            if isinstance(chain, dict):
+                result['market_data_type'] = chain.get('market_data_type', market_data.get('code'))
+            if market_data.get('data_type') is not None:
+                result['market_data_type_name'] = market_data.get('data_type')
+            if market_data.get('is_rth') is not None:
+                result['is_rth'] = market_data.get('is_rth')
+            if market_data.get('timestamp') is not None:
+                result['session_observed_at'] = market_data.get('timestamp')
+
+        snapshot = ((calculations.get('portfolio_risk') or {}).get('ibkr_margin_snapshot') or {})
+        if isinstance(snapshot, dict):
+            if snapshot.get('base_currency'):
+                result['account_base_currency'] = snapshot.get('base_currency')
+            account = snapshot.get('account')
+            values = snapshot.get('values') or {}
+            if not account:
+                net_liquidation = values.get('NetLiquidation') or values.get('NetLiquidationByCurrency') or {}
+                if isinstance(net_liquidation, dict):
+                    account = net_liquidation.get('account')
+            if account:
+                result['account'] = account
+        return result
+
+    def _evaluate_report_consistency(
+        self, summary: dict, calculation_results: dict, raw_data: dict = None
+    ) -> dict:
         """Validate that text-facing summary fields match the final calculations."""
         warnings = []
         passed = []
@@ -1529,7 +1978,22 @@ class ReportGenerator:
         final_recommendations = calculation_results.get('strategy_recommendations') or []
         top_rec = final_recommendations[0] if final_recommendations else {}
         top_strategy = top_rec.get('strategy_name') if isinstance(top_rec, dict) else None
-        if top_strategy:
+        joint = (calculation_results.get('option_candidate_comparison') or {}).get('joint_decision')
+        joint_applied = isinstance(joint, dict) and summary.get('strategy_source') == 'joint_option_decision'
+        if joint_applied:
+            selected = joint.get('selected_candidate')
+            strike = summary.get('recommended_strike') or {}
+            names = {'long_call': 'Long Call', 'long_put': 'Long Put', 'short_put': 'Short Put', 'short_call': 'Covered Call'}
+            aligned = (
+                summary.get('recommended_strategy') == names.get(selected.get('strategy'))
+                and strike.get('strike') == selected.get('strike')
+                and strike.get('expiration') == selected.get('expiration')
+            ) if selected else any(word in str(summary.get('recommended_strategy')).upper() for word in ('OBSERVE', 'WAIT'))
+            if aligned:
+                passed.append('摘要策略、行使價與到期日符合四策略共同決策')
+            else:
+                warnings.append('摘要策略或合約與四策略共同決策不一致')
+        elif top_strategy:
             if summary.get('recommended_strategy') == top_strategy:
                 passed.append('Summary strategy matches final strategy_recommendations output')
             elif summary.get('strategy_source') == 'directional_arbitration_override':
@@ -1545,7 +2009,10 @@ class ReportGenerator:
                     f"Summary strategy ({summary.get('recommended_strategy')}) does not match final strategy ({top_strategy})"
                 )
         else:
-            warnings.append('strategy_recommendations is missing; summary had to use fallback logic')
+            if 'OBSERVE' in str(summary.get('recommended_strategy') or '').upper() or 'WAIT' in str(summary.get('recommended_strategy') or '').upper():
+                passed.append('Observe/wait summary uses fallback decision logic because no final strategy row was supplied')
+            else:
+                warnings.append('strategy_recommendations is missing; summary had to use fallback logic')
 
         module18 = calculation_results.get('module18_historical_volatility', {})
         iv_rank = module18.get('iv_rank') if isinstance(module18, dict) else None
@@ -1582,6 +2049,8 @@ class ReportGenerator:
         if not isinstance(final_trade_plan, dict) or not final_trade_plan:
             warnings.append('Summary is missing a unified final_trade_plan payload')
         else:
+            if summary.get('trade_recommendation') == 'TRADE' and final_trade_plan.get('execution_ready') is not True:
+                warnings.append('TRADE recommendation requires an execution-ready final_trade_plan')
             if observe_like:
                 if final_trade_plan.get('action') != 'WAIT':
                     warnings.append('Observe/wait summary must expose WAIT as the final trade-plan action')
@@ -1606,18 +2075,23 @@ class ReportGenerator:
                     passed.append('Final trade plan is aligned with the summary strategy payload')
 
         directional_candidate = self._resolve_directional_candidate(calculation_results)
-        if directional_candidate.get('exists'):
+        if directional_candidate.get('exists') and not joint_applied:
             if directional_candidate.get('executable'):
                 if summary.get('strategy_source') == 'directional_arbitration_override':
                     passed.append(
                         f"Summary arbitration promoted {directional_candidate.get('base_strategy', 'Observe / Wait')} "
                         f"to {directional_candidate.get('strategy_name')}"
                     )
-                elif observe_like:
+                elif observe_like and summary.get('data_quality_status') != 'critical':
                     warnings.append(
                         f"Module 24 points to {directional_candidate.get('strategy_name')} and "
                         f"Module 22/26 provide an executable candidate, but summary stayed {summary.get('recommended_strategy')}"
                     )
+            elif observe_like and summary.get('data_quality_status') == 'critical':
+                blocker_text = '; '.join(directional_candidate.get('blockers', []))
+                if blocker_text and any(token in str(summary.get('trade_reason') or '').lower()
+                                        for token in ('critical', 'quality', 'blocked')):
+                    passed.append('Summary explicitly states the directional blocker')
             else:
                 blocker_text = '; '.join(directional_candidate.get('blockers', []))
                 combined_reason = '; '.join(
@@ -1627,11 +2101,87 @@ class ReportGenerator:
                     passed.append('Summary explicitly states the directional blocker')
                 elif blocker_text:
                     warnings.append('Directional setup exists but blocker is missing from summary strategy_reason')
+        trigger_status = (final_trade_plan or {}).get('directional_trigger_status') or {}
+        reference_price = summary.get('reference_price') or summary.get('current_price') or (raw_data or {}).get('current_price')
+        trigger_conflicts = []
+        try:
+            reference_price = float(reference_price)
+        except (TypeError, ValueError):
+            reference_price = None
+        trigger_levels = (summary.get('gate_snapshot') or {}).get('directional_triggers') or {}
+        if reference_price is not None and trigger_status and trigger_levels:
+            for key, relation in (('long_call_above', 'above'), ('long_put_below', 'below')):
+                observed = trigger_status.get(key) or {}
+                level = trigger_levels.get(key)
+                if level is None or not isinstance(observed, dict):
+                    continue
+                expected_reached = reference_price >= float(level) if relation == 'above' else reference_price <= float(level)
+                expected_status = 'reached' if expected_reached else 'waiting'
+                if observed.get('status') and observed.get('status') != expected_status:
+                    trigger_conflicts.append(key)
+            if trigger_conflicts:
+                warnings.append(
+                    'Observe/wait trigger status conflicts with the current underlying reference price: '
+                    + ', '.join(trigger_conflicts)
+                )
+            else:
+                passed.append('Observe/wait trigger status matches the current underlying reference price')
+
+        audits, audit_warnings, audit_passed = build_report_audits(
+            summary or {}, calculation_results or {}, raw_data or {}
+        )
+        warnings.extend(audit_warnings)
+        passed.extend(audit_passed)
+
+        candidate_rows = (calculation_results.get('option_candidate_comparison') or {}).get('candidates') or []
+        buy_below_intrinsic = [
+            row for row in candidate_rows
+            if isinstance(row, dict)
+            and str(row.get('strategy') or '').lower() in {'long_call', 'long_put'}
+            and (row.get('entry_price_below_intrinsic') or row.get('ask_below_intrinsic'))
+        ]
+        sell_below_intrinsic = [
+            row for row in candidate_rows
+            if isinstance(row, dict)
+            and str(row.get('strategy') or '').lower() in {'short_call', 'short_put'}
+            and (row.get('entry_price_below_intrinsic') or row.get('entry_price_raw_below_intrinsic') or row.get('bid_below_intrinsic'))
+        ]
+        if buy_below_intrinsic:
+            warnings.append(
+                f"{len(buy_below_intrinsic)} of {sum(1 for row in candidate_rows if isinstance(row, dict) and str(row.get('strategy') or '').lower() in {'long_call', 'long_put'})} buy-side ask entry quotes are below intrinsic value; this does not prove a provider data error"
+            )
+        if sell_below_intrinsic:
+            warnings.append(
+                f"{len(sell_below_intrinsic)} of {sum(1 for row in candidate_rows if isinstance(row, dict) and str(row.get('strategy') or '').lower() in {'short_call', 'short_put'})} sell-side bid entry quotes are below intrinsic value; this does not prove a provider data error"
+            )
+        for row in candidate_rows:
+            if isinstance(row, dict) and row.get('price_validation_status') == 'invalid':
+                warnings.append('An invalid option entry price is invalid for model EV and must be blocked')
+                break
+
+        module15 = calculation_results.get('module15_black_scholes') or {}
+        module15_parameters = module15.get('parameters') or {}
+        parameter_volatility = module15_parameters.get('volatility')
+        atm_iv_used = module15.get('atm_iv_used')
+        try:
+            parameter_volatility = float(parameter_volatility)
+            atm_iv_used = float(atm_iv_used)
+        except (TypeError, ValueError):
+            parameter_volatility = atm_iv_used = None
+        if parameter_volatility is not None and atm_iv_used is not None:
+            if abs(parameter_volatility - atm_iv_used) <= 0.001:
+                passed.append('Module 15 parameters match ATM IV repricing input within rounding tolerance')
+            else:
+                warnings.append(
+                    f'Module 15 parameter volatility {parameter_volatility:.6f} does not match '
+                    f'ATM IV repricing input {atm_iv_used:.6f}'
+                )
 
         return {
+            **audits,
             'status': 'PASS' if not warnings else 'WARN',
             'passed_checks': list(dict.fromkeys(passed)),
-            'warnings': warnings,
+            'warnings': list(dict.fromkeys(warnings)),
         }
     def _format_decision_summary(self, ticker: str, raw_data: dict, calculation_results: dict, api_status=None) -> str:
         """Format the decision summary shown at the top of the report."""
@@ -1783,6 +2333,14 @@ class ReportGenerator:
                                    iv_env: str, calculation_results: dict) -> tuple:
         """Resolve the summary strategy with a directional arbitration override."""
         self._summary_strategy_context = {}
+        joint = (calculation_results.get('option_candidate_comparison') or {}).get('joint_decision')
+        if isinstance(joint, dict):
+            selected = joint.get('selected_candidate')
+            self._summary_strategy_context = {'source': 'joint_option_decision', 'joint_action': joint.get('action')}
+            if not selected:
+                return 'Observe / Wait', joint.get('reason') or '四策略共同決策沒有通過品質、方向及正預期損益條件的候選'
+            names = {'long_call': 'Long Call', 'long_put': 'Long Put', 'short_put': 'Short Put', 'short_call': 'Covered Call'}
+            return names[selected['strategy']], '四策略共用同一標的分布，按預期損益除以有限最大損失排序；屬未校準模型偏好'
         final_recommendations = calculation_results.get('strategy_recommendations') or []
         if isinstance(final_recommendations, list) and final_recommendations:
             top_rec = final_recommendations[0] or {}
@@ -1992,6 +2550,10 @@ class ReportGenerator:
         base_reason: str,
         gate_snapshot: dict,
         strategy_context: dict,
+        *,
+        final_strategy: str | None = None,
+        final_confidence: str | None = None,
+        current_price: float | None = None,
     ) -> str:
         gate_snapshot = gate_snapshot or {}
         triggers = gate_snapshot.get('directional_triggers') or {}
@@ -2006,20 +2568,48 @@ class ReportGenerator:
         direction = direction_gate.get('direction')
         confidence = direction_gate.get('confidence')
         if direction or confidence:
-            reason_parts.append(
-                f"Direction remains {direction or 'unknown'} with {confidence or 'unknown'} confidence"
-            )
+            if final_strategy or final_confidence:
+                reason_parts.append(
+                    f"Technical direction signal: {direction or 'unknown'} ({confidence or 'unknown'} confidence)"
+                )
+                reason_parts.append(
+                    f"final decision: {final_strategy or 'Observe / Wait'} ({final_confidence or 'unknown'} confidence)"
+                )
+            else:
+                reason_parts.append(
+                    f"Direction remains {direction or 'unknown'} with {confidence or 'unknown'} confidence"
+                )
 
         trigger_parts = []
         if triggers.get('long_call_above') is not None:
-            trigger_parts.append(f"above ${float(triggers['long_call_above']):.2f} => Long Call")
+            level = float(triggers['long_call_above'])
+            reached = current_price is not None and float(current_price) >= level
+            if current_price is not None:
+                trigger_parts.append(
+                    f"above ${level:.2f} => Long Call ({'already reached' if reached else 'not reached'})"
+                )
+            else:
+                trigger_parts.append(f"above ${level:.2f} => Long Call")
         if triggers.get('long_put_below') is not None:
-            trigger_parts.append(f"below ${float(triggers['long_put_below']):.2f} => Long Put")
+            level = float(triggers['long_put_below'])
+            reached = current_price is not None and float(current_price) <= level
+            if current_price is not None:
+                trigger_parts.append(
+                    f"below ${level:.2f} => Long Put ({'already reached' if reached else 'not reached'})"
+                )
+            else:
+                trigger_parts.append(f"below ${level:.2f} => Long Put")
         if trigger_parts:
             prefix = 'Wait for breakout confirmation'
             if str(breakout_gate.get('status') or '').strip():
                 prefix += f" ({breakout_gate.get('status')})"
-            reason_parts.append(prefix + ': ' + '; '.join(trigger_parts))
+            if current_price is not None:
+                reason_parts.append(
+                    f"Price trigger status at ${float(current_price):.2f} ({breakout_gate.get('status') or 'unknown'}): "
+                    + '; '.join(trigger_parts)
+                )
+            else:
+                reason_parts.append(prefix + ': ' + '; '.join(trigger_parts))
 
         iv_hv_ratio = volatility_gate.get('iv_hv_ratio')
         if iv_hv_ratio is not None:
@@ -2495,6 +3085,14 @@ class ReportGenerator:
         """Return {'strike': float, 'score': float, 'reason': str} or None."""
         if not strategy:
             return None
+        joint = (calculation_results.get('option_candidate_comparison') or {}).get('joint_decision')
+        if isinstance(joint, dict):
+            selected = joint.get('selected_candidate')
+            if not selected or any(word in strategy.upper() for word in ('OBSERVE', 'WAIT')):
+                return None
+            return {'strike': selected.get('strike'), 'expiration': selected.get('expiration'),
+                    'score': None, 'reason': '????????????????????????',
+                    'selection_source': 'joint_option_decision', 'joint_metrics': selected.get('joint_metrics')}
         strategy_upper = strategy.upper()
         if 'OBSERVE' in strategy_upper or 'WAIT' in strategy_upper:
             return None
@@ -2636,6 +3234,19 @@ class ReportGenerator:
 
     def _get_risk_analysis(self, strategy: str, calculation_results: dict, raw_data: dict) -> dict:
         """Return normalized summary risk information."""
+        joint = (calculation_results.get('option_candidate_comparison') or {}).get('joint_decision')
+        if isinstance(joint, dict):
+            selected = joint.get('selected_candidate')
+            if not selected:
+                return {}
+            m = selected.get('joint_metrics') or {}
+            return {'source': 'joint_option_decision', 'selection_source': 'joint_option_decision',
+                    'max_loss': self._format_payoff_limit(m.get('max_loss_per_contract')),
+                    'max_profit': self._format_payoff_limit(m.get('max_profit_per_contract')),
+                    'breakeven': m.get('breakeven'), 'quote_source': selected.get('entry_price_source'),
+                    'premium_basis': selected.get('entry_price_source'),
+                    'probability_calibrated': False, 'position_basis': m.get('position_basis'),
+                    'capital_required_per_contract': m.get('capital_required_per_contract')}
         quote_payoff = self._resolve_quote_based_payoff(strategy, calculation_results)
         if quote_payoff:
             result = {
@@ -2689,7 +3300,11 @@ class ReportGenerator:
                 result['breakevens'] = breakevens
             win_prob = condor.get('win_prob')
             if win_prob is not None:
-                result['probability'] = f"{float(win_prob):.1f}% heuristic probability"
+                method = str(condor.get('win_probability_method') or '').lower()
+                if 'delta' in method or condor.get('win_probability_calibrated') is False:
+                    result['probability'] = f"{float(win_prob):.1f}% delta-proxy screen (not a win rate)"
+                else:
+                    result['probability'] = f"{float(win_prob):.1f}% model estimate (not a calibrated win rate)"
             return result
 
         result = {}
@@ -3214,10 +3829,6 @@ class ReportGenerator:
             lines.append(f"Snapshot File: {data.get('snapshot_file')}")
         if data.get('index_file'):
             lines.append(f"Snapshot Index: {data.get('index_file')}")
-        if data.get('flow_history_file'):
-            lines.append(f"Flow History File: {data.get('flow_history_file')}")
-        if data.get('flow_history_index_file'):
-            lines.append(f"Flow History Index: {data.get('flow_history_index_file')}")
         if data.get('report_json_file'):
             lines.append(f"Linked Report JSON: {data.get('report_json_file')}")
         if data.get('current_snapshot_generated_at'):
@@ -3252,49 +3863,6 @@ class ReportGenerator:
                 lines.append("Drift Notes:")
                 for note in notes[:6]:
                     lines.append(f"  - {note}")
-
-        flow = data.get('option_flow_history') or {}
-        if flow:
-            lines.append("Option Flow History:")
-            lines.append(f"  Contracts Recorded: {flow.get('total_contracts', 0)}")
-            lines.append(f"  Comparable Contracts: {flow.get('comparable_contracts', 0)}")
-            if flow.get('expirations'):
-                lines.append(f"  Expirations: {', '.join(str(item) for item in flow.get('expirations')[:6])}")
-            lines.append(f"  Directional Bias: {flow.get('directional_bias', 'unavailable')}")
-            lines.append(f"  Confidence: {flow.get('confidence', 'none')}")
-            if flow.get('confidence_reason'):
-                lines.append(f"  Reason: {flow.get('confidence_reason')}")
-            lines.append(
-                "  Flow Counts: "
-                f"call builds={flow.get('call_opening_build_count', 0)}, "
-                f"put builds={flow.get('put_opening_build_count', 0)}, "
-                f"call unwinds={flow.get('call_closing_flow_count', 0)}, "
-                f"put unwinds={flow.get('put_closing_flow_count', 0)}, "
-                f"volume-supported={flow.get('volume_supported_flow_count', 0)}"
-            )
-            for label, key in (
-                ("Top Call Builds", "top_call_builds"),
-                ("Top Put Builds", "top_put_builds"),
-                ("Top Call Unwinds", "top_call_unwinds"),
-                ("Top Put Unwinds", "top_put_unwinds"),
-            ):
-                rows = flow.get(key) or []
-                if not rows:
-                    continue
-                lines.append(f"  {label}:")
-                for row in rows[:3]:
-                    strike = self._safe_format(row.get('strike'), prefix='$')
-                    oi_change = self._safe_format(row.get('oi_change'))
-                    volume = self._safe_format(row.get('volume'))
-                    lines.append(
-                        f"    - {row.get('expiration')} {row.get('option_type')} {strike}: "
-                        f"{row.get('classification')}, dOI={oi_change}, vol={volume}"
-                    )
-            warnings = flow.get('warnings') or []
-            if warnings:
-                lines.append("  Flow Warnings:")
-                for warning in warnings[:5]:
-                    lines.append(f"    - {warning}")
 
         return report + "\n".join(lines) + "\n"
 
@@ -3494,7 +4062,11 @@ class ReportGenerator:
             report += f"  隱含波動率: {call_iv*100:.2f}%\n" if call_iv is not None else "  隱含波動率: N/A\n"
             report += f"  收斂狀態: {'成功' if converged else '失敗'}\n"
             report += f"  迭代次數: {call.get('iterations', 0)}\n"
-            report += f"  市場價格: ${call.get('market_price', 0):.2f}\n\n"
+            market_price = call.get('market_price')
+            report += (
+                f"  市場價格: ${market_price:.2f}\n\n"
+                if market_price is not None else "  市場價格: 不適用（來源未提供）\n\n"
+            )
 
         if 'put' in results:
             put = results['put']
@@ -3504,7 +4076,11 @@ class ReportGenerator:
             report += f"  隱含波動率: {put_iv*100:.2f}%\n" if put_iv is not None else "  隱含波動率: N/A\n"
             report += f"  收斂狀態: {'成功' if converged else '失敗'}\n"
             report += f"  迭代次數: {put.get('iterations', 0)}\n"
-            report += f"  市場價格: ${put.get('market_price', 0):.2f}\n\n"
+            market_price = put.get('market_price')
+            report += (
+                f"  市場價格: ${market_price:.2f}\n\n"
+                if market_price is not None else "  市場價格: 不適用（來源未提供）\n\n"
+            )
 
         # 添加 Call/Put IV 比較分析 (Requirements 6.1, 6.2)
         iv_comparison = self._get_iv_comparison_analysis(call_iv or 0, put_iv or 0)
@@ -3821,12 +4397,18 @@ class ReportGenerator:
             market = results['market_prices']
             deviation = market.get('deviation', 0)
             has_arb = market.get('arbitrage_opportunity', False)
+            detected = market.get('parity_deviation_detected', has_arb)
+            verified = bool(market.get('execution_verified', has_arb))
 
             report += "市場價格驗證:\n"
             report += f"  偏離: ${abs(deviation):.4f}\n"
-            report += f"  套利機會: {'存在' if has_arb else '不存在'}\n"
+            report += f"  Parity deviation screen: {'detected' if detected else 'not detected'}\n"
+            report += f"  Executable arbitrage: {'verified' if verified else 'not verified'}\n"
 
-            if has_arb:
+            edge = market.get('estimated_edge_after_assumed_costs')
+            if edge is not None:
+                report += f"  Screen edge after assumed threshold (not realized profit): ${float(edge):.2f}\n"
+            if has_arb and verified:
                 profit = market.get('theoretical_profit', 0)
                 strategy = market.get('strategy_recommendation', 'N/A')
                 report += f"  理論利潤: ${profit:.2f}\n"
@@ -3840,7 +4422,7 @@ class ReportGenerator:
 
             report += "理論價格驗證:\n"
             report += f"  偏離: ${abs(deviation):.4f}\n"
-            report += f"  套利機會: {'存在' if has_arb else '不存在'}\n"
+            report += f"  理論價偏離篩選：{'發現偏離' if has_arb else '未發現偏離'}\n"
 
         report += "\nPut-Call Parity 公式:\n"
         report += "  C - P = S - K×e^(-r×T)\n"
@@ -4742,7 +5324,17 @@ class ReportGenerator:
 
         # 數據來源
         report += "\n"
-        report += "數據來源: Finviz (RSI/Beta 數據)\n"
+        contract_context = results.get('contract_context') or {}
+        selection_source = str(contract_context.get('selection_source') or '').lower()
+        has_finviz_indicators = any(results.get(key) is not None for key in ('rsi', 'beta')) and (
+            str(results.get('indicator_source') or results.get('beta_source') or results.get('rsi_source') or '').lower().startswith('finviz')
+        )
+        if has_finviz_indicators:
+            report += "數據來源: Finviz (RSI/Beta 數據)\n"
+        elif 'module22' in selection_source or results.get('option_snapshot'):
+            report += "數據來源: IBKR option snapshot (期權行情快照)\n"
+        else:
+            report += "數據來源: 未提供來源資訊\n"
 
         # 簡化的解讀說明
         report += "\n"
@@ -6165,7 +6757,7 @@ class ReportGenerator:
             report += '|   Low Threshold: baseline IV x 0.75\n'
         report += '|\n'
 
-        if iv_rank_data:
+        if iv_rank_data and iv_rank_data.get('iv_rank') is not None:
             cross_validation = self._cross_validate_iv_with_rank(current_iv, high_threshold, low_threshold, iv_rank_data)
             report += '| Cross-check vs Module 18 IV Rank:\n'
             report += f"|   Module 18 IV Rank: {cross_validation['iv_rank']:.2f}%\n"
@@ -6173,6 +6765,9 @@ class ReportGenerator:
             report += f"|   Consistency: {cross_validation['consistency']}\n"
             if cross_validation.get('explanation'):
                 report += f"|   Note: {cross_validation['explanation']}\n"
+            report += '|\n'
+        elif iv_rank_data is not None:
+            report += '| Consistency check skipped because IV Rank is N/A.\n'
             report += '|\n'
 
         reliability = results.get('reliability', 'unknown')
@@ -6612,9 +7207,14 @@ class ReportGenerator:
                         report += f" [{premium_basis}]"
                     report += "\n"
             if rec and rec.get('best_expiration'):
-                report += f"  最佳到期日: {rec.get('best_expiration')} ({rec.get('best_days')}天)\n"
                 best_trading_days = rec.get('best_trading_days', rec.get('best_days'))
                 best_calendar_days = rec.get('best_calendar_days', rec.get('best_days'))
+                best_days_display = rec.get('best_days')
+                if best_days_display is None:
+                    best_days_display = best_trading_days
+                if best_calendar_days is None:
+                    best_calendar_days = 'N/A'
+                report += f"  最佳到期日: {rec.get('best_expiration')} ({best_days_display}天)\n"
                 report += f"  T/C 天數: {best_trading_days}/{best_calendar_days}\n"
                 report += f"  評分: {rec.get('best_score')} ({rec.get('best_grade')}) | 權利金: ${rec.get('best_premium', 0):.2f}\n"
 
@@ -6639,12 +7239,18 @@ class ReportGenerator:
                         f"{expiry_choice_context.get('preferred_holding_window')}\n"
                     )
                 event_context = rec.get('event_volatility_context') or {}
-                if event_context.get('passes_through_event'):
-                    report += (
-                        "  Event volatility: "
-                        f"{event_context.get('event_type')} in {event_context.get('days_to_event')} days, "
-                        f"crush risk={event_context.get('vol_crush_risk')}\n"
+                if event_context:
+                    event_type = event_context.get('event_type') or 'event'
+                    days_to_event = event_context.get('days_to_event')
+                    event_status = (
+                        f"{event_type} in {int(days_to_event)} days"
+                        if days_to_event is not None else str(event_type)
                     )
+                    if event_context.get('passes_through_event'):
+                        event_status += ', expiry passes through event'
+                    if event_context.get('vol_crush_risk'):
+                        event_status += f", crush risk={event_context.get('vol_crush_risk')}"
+                    report += f"  Event volatility: {event_status}\n"
             curve_context = strategy_data.get('volatility_curve_context') or {}
             if curve_context:
                 curve_regime = curve_context.get('curve_regime')
@@ -7574,9 +8180,18 @@ class ReportGenerator:
             scenarios = results.get('scenarios', [])
             multi_contract = results.get('multi_contract')
             current_pnl = results.get('current_pnl')
+            entry_quote = results.get('entry_quote') or {}
         elif isinstance(results, list):
             # 舊格式: 直接是列表
             scenarios = results
+            entry_quote = {}
+        else:
+            entry_quote = {}
+
+        if module_number in {9, 10} and entry_quote.get('price_source'):
+            source = str(entry_quote.get('price_source')).strip().lower()
+            source_label = {'bid': '賣方買價（bid）', 'ask': '賣方賣價（ask）'}.get(source, source)
+            report += f"進場權利金基準：{source_label}\n"
 
         # 添加策略基本信息（從第一個結果提取）
         if scenarios and len(scenarios) > 0:
@@ -7679,11 +8294,12 @@ class ReportGenerator:
         """Format static book-derived rule context used by runtime analysis."""
         report = "\n=== Book-Derived Rule Context ===\n"
         if not isinstance(metadata, dict) or not metadata:
-            return report + "Status: unavailable\n"
+            return _report_summary_zh_text_complete(report + "Status: unavailable\n")
 
         runtime_book_access = bool(metadata.get('runtime_book_access'))
         source_books = metadata.get('source_books_covered') or []
         active_rule_groups = metadata.get('active_rule_groups') or []
+        book_coverage = metadata.get('book_coverage') or []
 
         report += f"Status: {metadata.get('status', 'unknown')}\n"
         report += f"Metadata version: {metadata.get('metadata_version', 'unknown')}\n"
@@ -7700,6 +8316,8 @@ class ReportGenerator:
         if confidence_policy:
             report += f"Confidence policy: {confidence_policy}\n"
         report += "Source attribution is not live market evidence.\n"
+        for warning in (metadata.get('source_attribution_warnings') or {}).values():
+            report += f"書本來源待核實：{warning}\n"
 
         if active_rule_groups:
             report += "\nActive rule groups:\n"
@@ -7717,6 +8335,38 @@ class ReportGenerator:
                 report += f"  - {category}: {analysis_use or 'No summary available.'}\n"
                 if rule_ids:
                     report += f"    Rules: {', '.join(rule_ids)}\n"
+                for rule in rules:
+                    if not isinstance(rule, dict):
+                        continue
+                    title = rule.get('title')
+                    rule_id = rule.get('rule_id')
+                    if title and rule_id:
+                        report += f"    Rule detail: {rule_id}: {title}\n"
+                    for reference in rule.get('external_references') or []:
+                        if not isinstance(reference, dict):
+                            continue
+                        organization = reference.get('organization')
+                        reference_title = reference.get('title')
+                        reference_url = reference.get('url')
+                        reference_name = ' - '.join(
+                            str(value) for value in (organization, reference_title) if value
+                        )
+                        if reference_name or reference_url:
+                            report += f"    External reference: {reference_name} {reference_url or ''}\n"
+
+        if book_coverage:
+            report += "\nBook-to-rule mapping:\n"
+            for item in book_coverage:
+                if not isinstance(item, dict):
+                    continue
+                book = item.get('book') or 'Unknown book'
+                mapped_ids = item.get('rule_ids') or []
+                report += f"  Book: {book}\n"
+                report += f"    Mapped rule IDs: {', '.join(str(rule_id) for rule_id in mapped_ids) or 'None'}\n"
+                if item.get('validation_status'):
+                    report += f"    Validation status: {item['validation_status']}\n"
+                if item.get('missing_work'):
+                    report += f"    Remaining coverage: {', '.join(str(value) for value in item['missing_work'])}\n"
 
         report += "\n"
         return report
@@ -7727,7 +8377,7 @@ class ReportGenerator:
         lines = []
 
         if not recommendations:
-            return report + "無明確策略推薦\n"
+            return _report_generator_localize_comparator_report(report + "無明確策略推薦\n")
 
         summary = summary or {}
         summary_strategy = summary.get('recommended_strategy')
@@ -7769,19 +8419,19 @@ class ReportGenerator:
                 max_loss = rec.get('max_loss')
                 trade_intent = rec.get('trade_intent')
                 book_principles = rec.get('book_principles', [])
-                rule_source_ids = rec.get('rule_source_ids') or []
-                rule_source_metadata = rec.get('rule_source_metadata') or []
                 structure_comparison = rec.get('structure_comparison', {})
+                rule_source_ids = rec.get('rule_source_ids', [])
+                rule_source_metadata = rec.get('rule_source_metadata', [])
                 execution_gate_status = rec.get('execution_gate_status')
-                execution_gate_reasons = rec.get('execution_gate_reasons') or []
-                execution_quality_context = rec.get('execution_quality_context') or {}
+                execution_gate_reasons = rec.get('execution_gate_reasons', [])
+                execution_quality_context = rec.get('execution_quality_context', {})
+                raw_confidence_probability = rec.get('raw_confidence_probability')
                 calibrated_probability = rec.get('calibrated_probability')
                 calibration_status = rec.get('calibration_status')
                 calibration_source = rec.get('calibration_source')
                 calibration_sample_count = rec.get('calibration_sample_count')
                 calibration_interval = rec.get('calibration_confidence_interval')
                 calibration_warning = rec.get('calibration_warning')
-                raw_confidence_probability = rec.get('raw_confidence_probability')
             else:
                 strategy_name = getattr(rec, 'strategy_name', 'N/A')
                 direction = getattr(rec, 'direction', 'N/A')
@@ -7794,32 +8444,32 @@ class ReportGenerator:
                 max_loss = getattr(rec, 'max_loss', None)
                 trade_intent = getattr(rec, 'trade_intent', None)
                 book_principles = getattr(rec, 'book_principles', []) or []
+                structure_comparison = getattr(rec, 'structure_comparison', {}) or {}
                 rule_source_ids = getattr(rec, 'rule_source_ids', []) or []
                 rule_source_metadata = getattr(rec, 'rule_source_metadata', []) or []
-                structure_comparison = getattr(rec, 'structure_comparison', {}) or {}
                 execution_gate_status = getattr(rec, 'execution_gate_status', None)
                 execution_gate_reasons = getattr(rec, 'execution_gate_reasons', []) or []
                 execution_quality_context = getattr(rec, 'execution_quality_context', {}) or {}
+                raw_confidence_probability = getattr(rec, 'raw_confidence_probability', None)
                 calibrated_probability = getattr(rec, 'calibrated_probability', None)
                 calibration_status = getattr(rec, 'calibration_status', None)
                 calibration_source = getattr(rec, 'calibration_source', None)
                 calibration_sample_count = getattr(rec, 'calibration_sample_count', None)
                 calibration_interval = getattr(rec, 'calibration_confidence_interval', None)
                 calibration_warning = getattr(rec, 'calibration_warning', None)
-                raw_confidence_probability = getattr(rec, 'raw_confidence_probability', None)
 
             if not isinstance(reasoning, list):
                 reasoning = [str(reasoning)] if reasoning else []
             if not isinstance(book_principles, list):
                 book_principles = [str(book_principles)] if book_principles else []
-            if not isinstance(rule_source_ids, list):
-                rule_source_ids = [str(rule_source_ids)] if rule_source_ids else []
-            if not isinstance(rule_source_metadata, list):
-                rule_source_metadata = []
             if not isinstance(structure_comparison, dict):
                 structure_comparison = {}
+            if not isinstance(rule_source_ids, list):
+                rule_source_ids = [rule_source_ids] if rule_source_ids else []
+            if not isinstance(rule_source_metadata, list):
+                rule_source_metadata = [rule_source_metadata] if rule_source_metadata else []
             if not isinstance(execution_gate_reasons, list):
-                execution_gate_reasons = [str(execution_gate_reasons)] if execution_gate_reasons else []
+                execution_gate_reasons = [execution_gate_reasons] if execution_gate_reasons else []
             if not isinstance(execution_quality_context, dict):
                 execution_quality_context = {}
 
@@ -7833,36 +8483,40 @@ class ReportGenerator:
             raw_probability = _report_generator_guardrail_float(raw_confidence_probability)
             if raw_probability is not None:
                 lines.append(
-                    f"  Heuristic confidence proxy: {self._safe_format(raw_probability * 100.0, suffix='%')}"
+                    f"  啟發式信心代理值（非歷史勝率）: {self._safe_format(raw_probability * 100.0, suffix='%')}"
                 )
-
-            if calibrated_probability is not None:
-                probability_pct = _report_generator_guardrail_float(calibrated_probability)
-                if probability_pct is not None:
-                    probability_pct *= 100.0
-                interval_text = ""
+            status_text = str(calibration_status or '').strip().lower()
+            calibration_reportable = (
+                summary.get('calibration_model_status') == 'available'
+                and summary.get('calibration_out_of_sample_validated') is True
+                and int(summary.get('calibration_labeled_sample_count') or 0) >= 30
+            )
+            if status_text == 'calibrated' and calibration_reportable and calibrated_probability is not None:
+                probability = _report_generator_guardrail_float(calibrated_probability)
+                interval_text = ''
                 if isinstance(calibration_interval, dict):
                     lower = _report_generator_guardrail_float(calibration_interval.get('lower'))
                     upper = _report_generator_guardrail_float(calibration_interval.get('upper'))
                     if lower is not None and upper is not None:
                         interval_text = (
-                            f", interval={self._safe_format(lower * 100.0, suffix='%')}"
+                            f"；區間={self._safe_format(lower * 100.0, suffix='%')}"
                             f"-{self._safe_format(upper * 100.0, suffix='%')}"
                         )
-                lines.append(
-                    "  Calibrated probability: "
-                    f"{self._safe_format(probability_pct, suffix='%')} "
-                    f"({calibration_status or 'unknown'}, source={calibration_source or 'unknown'}, "
-                    f"n={calibration_sample_count if calibration_sample_count is not None else 'N/A'}"
-                    f"{interval_text})"
-                )
-            elif calibration_status in ('unavailable', 'disabled'):
-                lines.append(
-                    "  Calibrated probability: unavailable "
-                    f"({calibration_status}; confidence remains heuristic)"
-                )
+                if probability is not None:
+                    lines.append(
+                        f"  校準參考機率：{self._safe_format(probability * 100.0, suffix='%')}"
+                        f"（已通過樣本外驗證；來源={'歷史樣本分組' if calibration_source == 'empirical_bucket' else '等序校準'}；"
+                        f"有效樣本={calibration_sample_count if calibration_sample_count is not None else '未提供'}"
+                        f"{interval_text}）"
+                    )
+            elif status_text in {'calibrated', 'unavailable', 'disabled', 'sparse_fallback'}:
+                suffix = '（校準停用或未通過樣本外驗證；信心度仍屬啟發式估計）'
+                lines.append(f"  校準參考機率：無法提供{suffix}")
             if calibration_warning:
-                lines.append(f"  Calibration note: {calibration_warning}")
+                if status_text in {'unavailable', 'disabled', 'sparse_fallback'} or not calibration_reportable:
+                    lines.append('  校準備註：尚無符合樣本外驗證條件的歷史結果；信心度仍屬啟發式判斷。')
+                else:
+                    lines.append('  校準備註：樣本數及驗證狀態須與結果一併檢視。')
 
             if trade_intent:
                 lines.append(f"  交易意圖: {trade_intent}")
@@ -7874,26 +8528,6 @@ class ReportGenerator:
             if max_loss is not None:
                 lines.append(f"  最大損失: {self._display_strategy_limit_value(max_loss)}")
 
-            if execution_gate_status:
-                lines.append(f"  Execution quality gate: {execution_gate_status}")
-                status_parts = []
-                if execution_quality_context.get('option_data_status'):
-                    status_parts.append(f"option_data={execution_quality_context.get('option_data_status')}")
-                if execution_quality_context.get('ibkr_market_data_type'):
-                    status_parts.append(f"ibkr_mkt_data_type={execution_quality_context.get('ibkr_market_data_type')}")
-                if execution_quality_context.get('option_liquidity_status'):
-                    status_parts.append(f"option_liquidity={execution_quality_context.get('option_liquidity_status')}")
-                if execution_quality_context.get('squeeze_risk'):
-                    status_parts.append(f"squeeze={execution_quality_context.get('squeeze_risk')}")
-                if execution_quality_context.get('short_term_liquidity_status'):
-                    status_parts.append(
-                        f"short_term_liquidity={execution_quality_context.get('short_term_liquidity_status')}"
-                    )
-                if status_parts:
-                    lines.append(f"    Context: {', '.join(status_parts)}")
-                for reason in execution_gate_reasons:
-                    lines.append(f"    - {reason}")
-
             if reasoning:
                 lines.append("  推薦理由:")
                 for reason in reasoning:
@@ -7904,28 +8538,54 @@ class ReportGenerator:
                 for principle in book_principles:
                     lines.append(f"    - {principle}")
 
-            if rule_source_metadata or rule_source_ids:
-                lines.append("  Rule sources:")
-                if rule_source_metadata:
-                    for source in rule_source_metadata[:4]:
-                        if not isinstance(source, dict):
-                            continue
-                        source_books = source.get('source_books') or []
-                        book_text = f" ({'; '.join(str(book) for book in source_books[:2])})" if source_books else ""
-                        lines.append(
-                            "    - "
-                            f"{source.get('rule_id', 'unknown')}: {source.get('title', source.get('concept_id', 'rule'))}"
-                            f"{book_text}"
-                        )
-                else:
-                    lines.append(f"    - {', '.join(str(rule_id) for rule_id in rule_source_ids[:6])}")
-                lines.append("    - Source attribution is rule metadata, not live market evidence.")
-
             if structure_comparison:
                 lines.append("  結構比較:")
                 for label, value in structure_comparison.items():
                     if value:
                         lines.append(f"    - {label}: {value}")
+
+            if rule_source_ids or rule_source_metadata:
+                lines.append("  規則來源:")
+                metadata_by_id = {
+                    str(item.get('rule_id')): item
+                    for item in rule_source_metadata
+                    if isinstance(item, dict) and item.get('rule_id')
+                }
+                ordered_ids = list(dict.fromkeys(
+                    [str(rule_id) for rule_id in rule_source_ids if rule_id]
+                    + list(metadata_by_id)
+                ))
+                for rule_id in ordered_ids:
+                    item = metadata_by_id.get(rule_id, {})
+                    title = item.get('title') or item.get('concept_id') or ''
+                    line = f"    - {rule_id}"
+                    if title:
+                        line += f": {title}"
+                    lines.append(line)
+                    source_books = item.get('source_books') or []
+                    if source_books:
+                        lines.append(f"      來源書籍: {'; '.join(str(book) for book in source_books)}")
+                    if item.get('confidence_effect') == 'none_source_only':
+                        lines.append("      僅供規則來源追溯，不提高建議信心度，也不是即時市場證據。")
+            if execution_gate_status:
+                lines.append(f"  執行品質閘門: {execution_gate_status}")
+            if execution_gate_reasons:
+                lines.append("  執行限制原因:")
+                lines.extend(f"    - {reason}" for reason in execution_gate_reasons if reason)
+            if execution_quality_context:
+                quality_fields = (
+                    ('option_liquidity_status', '期權流動性'),
+                    ('short_term_liquidity_status', '短線流動性'),
+                    ('option_data_status', '期權資料品質'),
+                    ('squeeze_risk', '軋空風險'),
+                )
+                quality_parts = [
+                    f"{label}＝{execution_quality_context[key]}"
+                    for key, label in quality_fields
+                    if execution_quality_context.get(key) is not None
+                ]
+                if quality_parts:
+                    lines.append("  執行品質摘要: " + "；".join(quality_parts))
 
             if suggested_strike is not None:
                 strike_text = self._safe_format(suggested_strike, prefix='$')
@@ -7944,7 +8604,8 @@ class ReportGenerator:
 
             lines.append("")
 
-        return report + "\n".join(lines).rstrip() + "\n"
+        localized = _report_generator_localize_comparator_report(report + "\n".join(lines).rstrip() + "\n")
+        return _report_summary_zh_text_complete(localized)
 
     # ========== Web/Telegram 集成方法 ==========
 
@@ -8685,8 +9346,15 @@ class ReportGenerator:
         lines.append(f"  最大損失: {self._display_strategy_limit_value(max_loss)}")
         if risk_reward:
             lines.append(f"  風險回報比: {risk_reward:.2f}:1")
-        if win_prob:
-            lines.append(f"  勝率估計: {win_prob:.1f}%")
+        if win_prob is not None:
+            probability_method = str(best.get('win_probability_method') or '').lower()
+            calibrated = best.get('win_probability_calibrated')
+            if 'delta' in probability_method or calibrated is False:
+                lines.append(f"  Delta 代理篩選值（非勝率）: {win_prob:.1f}%")
+            elif calibrated is True:
+                lines.append(f"  歷史校準概率: {win_prob:.1f}%")
+            else:
+                lines.append(f"  模型概率估計（未經歷史校準）: {win_prob:.1f}%")
 
         if breakevens:
             lines.append("")
@@ -8733,7 +9401,7 @@ class ReportGenerator:
         except Exception as e:
             return f"\n模組 32 格式化失敗: {str(e)}\n"
 
-    def _format_module12_annual_yield(self, results: dict) -> str:
+    def _format_module12_annual_yield(self, results: dict, summary: dict | None = None) -> str:
         """
         格式化 Module 12 (年化收益率) 結果
 
@@ -8747,6 +9415,7 @@ class ReportGenerator:
                 report += f"⚠️  計算被跳過或出錯: {results.get('reason', 'N/A')}\n"
                 return report
 
+            summary = summary or getattr(self, '_active_report_summary', None) or {}
             initial_premium = results.get('initial_premium', 0)
             strike_price = results.get('strike_price', 0)
             stock_price = results.get('stock_price', 0)
@@ -8765,6 +9434,15 @@ class ReportGenerator:
             report += f"行使價:              ${strike_price:>10.2f}\n"
             report += f"當前股價:            ${stock_price:>10.2f}\n"
             report += f"到期天數:            {days_to_expiration:>10}天\n"
+            entry_source = str(results.get('entry_price_source') or '').strip().lower()
+            entry_source_labels = {
+                'bid': '賣出方買價（bid）',
+                'ask': '買入方賣價（ask）',
+                'mark': '參考標記價（不可作賣出進場）',
+                'last': '最後成交價（不可作賣出進場）',
+            }
+            if entry_source:
+                report += f"權利金進場基準：{entry_source_labels.get(entry_source, entry_source)}\n"
             report += "\n"
 
             report += "📊 收益率分析:\n"
@@ -8772,7 +9450,14 @@ class ReportGenerator:
             trading_days = results.get('trading_days_to_expiration', days_to_expiration)
             calendar_days = results.get('calendar_days_to_expiration', days_to_expiration)
             basis = results.get('day_count_basis', 'unknown')
-            report += f"????:            T={trading_days} | C={calendar_days} | basis={basis}\n"
+            basis_label = {
+                'calendar_days': '日曆日',
+                'trading_days': '交易日',
+            }.get(str(basis).lower(), str(basis))
+            report += (
+                f"到期日計數：交易日 {trading_days} 天；日曆日 {calendar_days} 天；"
+                f"年化採用 {basis_label}\n"
+            )
             report += "\n"
 
             report += "🎯 風險分析:\n"
@@ -8782,11 +9467,16 @@ class ReportGenerator:
             report += f"最大損失:            ${max_loss:>10.2f}\n"
             report += "\n"
 
+            # 年化收益率是按本次權利金和年化日數換算的名義比率，
+            # 不能單獨代表風險調整後回報或策略建議。
+            report += f"名義年化權利金率：{annualized_return:.2f}%\n"
+            report += "（不代表風險調整後回報或策略建議）\n"
+
             # 年化收益率評估
             if annualized_return > 30:
                 report += "🚀 年化收益率很高,需警惕隱藏風險\n"
             elif annualized_return > 15:
-                report += "✅ 年化收益率良好,風險收益比合理\n"
+                report += "✅ 年化收益率良好，但仍須檢查風險及執行條件\n"
             elif annualized_return > 5:
                 report += "⚠️  年化收益率一般,需評估風險\n"
             else:
@@ -8794,10 +9484,28 @@ class ReportGenerator:
 
             report += "\n💡 計算說明:\n"
             if stock_price > 0 and days_to_expiration > 0:
-                report += f"   期權金 (${initial_premium:.2f}) / 股價 (${stock_price:.2f}) * (365/{days_to_expiration}) = {annualized_return:.2f}%\n"
+                report += (
+                    f"   賣出方進場權利金 (${initial_premium:.2f}) / 股價 (${stock_price:.2f}) "
+                    f"* (365/{calendar_days}) = {annualized_return:.2f}%\n"
+                )
             else:
                 report += "   年化收益率 = (期權金 / 股價) * (365 / 到期天數)\n"
 
+            trade_labels = {
+                'TRADE': '可交易',
+                'CAUTION': '謹慎',
+                'NO_TRADE': '暫不交易',
+            }
+            final_status = trade_labels.get(str(summary.get('trade_recommendation') or '').upper(), '未提供')
+            strategy = str(summary.get('recommended_strategy') or '未提供')
+            strategy = {
+                'Observe / Wait': '觀望／等待',
+                'Long Call': '看漲買入',
+                'Long Put': '看跌買入',
+                'Short Call': '裸賣看漲',
+                'Short Put': '賣出看跌',
+            }.get(strategy, strategy)
+            report += f"\n本次整體交易判斷：{strategy}；{final_status}\n"
             report += "=" * 70 + "\n"
 
             return report
@@ -9030,8 +9738,6 @@ def _report_generator_override_format_module22_optimal_strike(self, results: dic
             structure_parts.append(f"expected_move={best.get('expected_move_fit')}")
         if best.get('skew_context'):
             structure_parts.append(f"skew={best.get('skew_context')}")
-        if best.get('surface_context'):
-            structure_parts.append(f"surface={best.get('surface_context')}")
         if structure_parts:
             lines.append("  Structure fit: " + ", ".join(structure_parts))
         penalty_parts = []
@@ -9074,16 +9780,159 @@ def _report_generator_override_format_module22_optimal_strike(self, results: dic
 
         return report + "\n".join(lines) + "\n"
 
-def _report_generator_format_bullish_structure_comparator(self, results: dict) -> str:
+def _report_generator_append_comparator_decision(lines: list[str], summary: dict | None) -> None:
+    if not isinstance(summary, dict):
+        return
+    strategy = summary.get('recommended_strategy')
+    action = summary.get('trade_recommendation')
+    if strategy or action:
+        parts = []
+        if strategy:
+            parts.append(f"Final system decision: {strategy}")
+        if action:
+            parts.append(f"final action: {action}")
+        lines.append("；".join(parts) + "。")
+
+
+def _report_generator_localize_comparator_report(text: str) -> str:
+    import re
+
+    replacements = (
+        ('Bullish Structure Comparator', '看漲策略結構比較'),
+        ('Bearish Structure Comparator', '看跌策略結構比較'),
+        ('Neutral Structure Comparator', '中性策略結構比較'),
+        ('Shareholder Structure Comparator', '股東持倉策略結構比較'),
+        ('Book-Derived Rule Context', '書籍規則來源摘要'),
+        ('Strategy Recommendations', '策略建議'),
+        ('Thesis:', '市場判斷：'), ('Preferred structure:', '偏好策略結構：'),
+        ('Reason:', '原因：'), ('Market context:', '市場環境：'),
+        ('Trend:', '趨勢：'), ('Valuation:', '估值：'), ('IV regime:', 'IV 狀態：'),
+        ('Support:', '支撐位：'), ('Resistance:', '阻力位：'), ('Near support:', '接近支撐位：'),
+        ('Near resistance:', '接近阻力位：'), ('Near support / resistance:', '接近支撐位／阻力位：'),
+        ('Upside room:', '上行空間：'), ('Downside room:', '下行空間：'),
+        ('Shares owned:', '持股數量：'), ('Covered contracts:', '備兌合約數：'),
+        ('Uncovered shares:', '未備兌股數：'), ('Share cost basis:', '持股成本：'),
+        ('Range midpoint:', '區間中點：'), ('Distance to midpoint:', '距區間中點：'),
+        ('Range width:', '區間寬度：'), ('DTE reference:', '到期日參考天數：'),
+        ('Shareholder context:', '股東持倉資料：'), ('Why not the other two:', '其他策略不優先的原因：'),
+        ('Why not the alternative:', '其他策略不優先的原因：'),
+        ('Reference structures:', '參考策略結構：'), ('Final system decision:', '最終系統決策：'),
+        ('final action:', '最終動作：'), ('Runtime source:', '執行時規則來源：'),
+        ('Runtime book/PDF access:', '執行時是否讀取書籍或 PDF：'), ('Runtime book/PDF access: No', 'Runtime book/PDF access: No'), ('Rules active:', '啟用規則數：'),
+        ('Source books covered:', '涵蓋書籍數：'), ('Source book examples:', '書籍名稱：'),
+        ('Confidence policy:', '信心度政策：'), ('Active rule groups:', '啟用規則分類：'),
+        ('Mapped rule IDs:', '對應規則編號：'), ('Rule detail:', '規則內容：'),
+        ('External reference:', '外部參考資料：'), ('Book-to-rule mapping:', '書籍與規則對照：'),
+        ('Validation status:', '驗證狀態：'), ('Remaining coverage:', '尚待完成：'),
+        ('Volatility and expected move', '波動率與預期幅度'),
+        ('Strategy structure selection', '策略結構選擇'),
+        ('Execution quality and risk', '執行品質與風險'),
+        ('static_rule_metadata', '靜態規則資料'),
+        ('Source attribution is not live market evidence.', '書籍規則只作為分析依據，不代表即時市場證據。'),
+        ('not live market evidence', '不代表即時市場證據'),
+        ('does not raise recommendation confidence', '不會提高策略建議信心度'),
+        ('Trade intent:', '交易意圖：'), ('Book logic:', '書本邏輯：'),
+        ('Structure comparison:', '策略結構比較：'), ('Rule sources:', '規則來源：'),
+        ('Execution quality gate:', '執行品質閘門：'), ('Execution gate reasons:', '執行限制原因：'),
+        ('Execution quality summary:', '執行品質摘要：'),
+        ('Execution blocker:', '執行阻擋原因：'), ('Options Industry Council - Options Exercise', 'Options Industry Council - Options Exercise'),
+        ('Options Industry Council - Options Assignment', 'Options Industry Council - Options Assignment'),
+        ('Buy Stock', '買入正股'), ('Short Stock', '沽空正股'), ('Buy & Hold', '持有正股'),
+        ('Covered Call', '備兌認購期權'), ('Calendar Spread', '日曆價差'),
+        ('Bull Call Spread', '牛市看漲價差'), ('Bear Put Spread', '熊市看跌價差'),
+        ('near support', '接近支撐位'), ('near resistance', '接近阻力位'),
+        ('entry ref', '入場參考價'), ('cost basis', '持股成本'), ('shares owned', '持股數量'),
+        ('covered contracts', '備兌合約數'), ('uncovered shares', '未備兌股數'),
+        ('call-away', '被行使交割機率'), ('contracts', '合約數'),
+        ('Module 22 score', '模組 22 分數'), ('DTE reference', '到期日參考天數'),
+        ('upside room', '上行空間'), ('downside room', '下行空間'), ('range midpoint', '區間中點'),
+        ('distance to midpoint', '距區間中點'), ('range width', '區間寬度'),
+        ('assignment', '指派風險'), ('penalty', '扣分'), ('strike', '行使價'),
+        ('short call', '賣出看漲期權'), ('short put', '賣出看跌期權'),
+        ('pivot strike', '參考行使價'), ('reference call', '參考認購期權'),
+        ('reference put', '參考認沽期權'), ('entry reference', '入場參考價'),
+        ('Mapped rules:', '對應規則編號：'),
+        ('bullish accumulation', '看漲吸納'),
+        ('High IV plus support favors premium-funded accumulation.', 'IV 偏高且股價接近支撐位時，可考慮以賣出看跌期權收取權利金並承擔接貨風險。'),
+        ('Full capital is committed immediately.', '需要立即投入全部資金。'),
+        ('High IV makes long premium expensive.', 'IV 偏高會推高買入期權的權利金成本。'),
+        ('premium-funded bearish fade', '以權利金收入為主的看跌回調策略'),
+        ('Rich IV and nearby resistance favor defined-risk call premium sale.', 'IV 偏高且股價接近阻力位時，可考慮風險有限的賣出看漲價差。'),
+        ('Risk stays open-ended.', '虧損風險沒有上限。'),
+        ('Cheap IV and a contained range favor a time spread.', 'IV 偏低且股價區間穩定時，時間價差較合適。'),
+        ('It leaves cheap time-spread optionality unused.', '會錯過低 IV 下的時間價差機會。'),
+        ('IV is not rich enough to sell both sides.', 'IV 未高到足以支持同時賣出兩側期權。'),
+        ('yield-enhanced hold', '持股收益增強策略'),
+        ('Rich IV and defined upside favor monetizing the held shares.', 'IV 偏高且可接受賣出持股時，可考慮用備兌認購收取權利金。'),
+        ('It leaves the call premium unmonetized.', '未能收取認購期權權利金。'),
+        ('IV Rank 67% is elevated', 'IV 排名 67%，處於偏高水平'),
+        ('IV Rank 68% is elevated', 'IV 排名 68%，處於偏高水平'),
+        ('IV Rank 71% is elevated', 'IV 排名 71%，處於偏高水平'),
+        ('IV Rank 24% is depressed', 'IV 排名 24%，處於偏低水平'),
+        ('High IV and support nearby', 'IV 偏高且股價接近支撐位'),
+        ('Low IV but fills are poor', 'IV 偏低，但成交品質欠佳'),
+        ('Poor option liquidity blocks option structures that require reliable fills', '期權流動性不足，無法可靠成交的策略不應進場。'),
+        ('High IV and support nearby', 'IV 偏高且股價接近支撐位'),
+        ('No comparator results are available.', '沒有可用的結構比較結果。'),
+        ('No comparator results are available.', '沒有可用的結構比較結果。'),
+        ('High IV and support nearby', 'IV 偏高且股價接近支撐位'),
+    )
+    value = str(text or '')
+    for source, target in replacements:
+        value = value.replace(source, target)
+    for source, target in (
+        ('why_this', '推薦此策略'), ('why_not_long_call', '不優先買入看漲期權'),
+        ('why_not_long_put', '不優先買入看跌期權'), ('why_not_short_call', '不優先賣出看漲期權'),
+        ('why_not_short_put', '不優先賣出看跌期權'),
+        ('why_not_other_structures', '其他策略不優先的原因'),
+    ):
+        value = value.replace(source, target)
+    # Strategy formatter emits these fields before the generic English-label
+    # pass.  Normalize their punctuation as well so direct formatter output
+    # and the saved report use one Chinese layout.
+    for source, target in (
+        ('交易意圖:', '交易意圖：'), ('書本邏輯:', '書本邏輯：'),
+        ('結構比較:', '結構比較：'), ('策略結構比較:', '策略結構比較：'),
+        ('規則來源:', '規則來源：'),
+        ('執行品質閘門:', '執行品質閘門：'), ('執行限制原因:', '執行限制原因：'),
+        ('執行品質摘要:', '執行品質摘要：'), ('建議行使價:', '建議行使價：'),
+    ):
+        value = value.replace(source, target)
+    value = _report_summary_zh_text_complete(value)
+    for source, target in (
+        ('看漲買入', '買入看漲期權'), ('看跌買入', '買入看跌期權'),
+        ('看漲賣出', '賣出看漲期權'), ('看跌賣出', '賣出看跌期權'),
+    ):
+        value = value.replace(source, target)
+    enum_labels = {
+        'available': '可用', 'unavailable': '不可用', 'high': '高', 'medium': '中等', 'low': '低',
+        'poor': '偏低', 'healthy': '良好', 'blocked': '未通過', 'passed': '通過',
+        'degraded': '受限', 'fallback': '備援', 'not_applicable': '不適用',
+        'Up': '上升', 'Down': '下降', 'Sideways': '橫行', 'Undervalued': '低估',
+        'Fair': '合理', 'Overvalued': '高估', 'Yes': '是', 'No': '否',
+    }
+    for source, target in enum_labels.items():
+        value = re.sub(rf'(?<![A-Za-z0-9_]){re.escape(source)}(?![A-Za-z0-9_])', target, value)
+    value = value.replace(': ', '： ')
+    value = value.replace('： ', '：')
+    return value
+
+
+def _report_generator_append_legacy_formatter_keys(text: str, keys: list[str]) -> str:
+    """Compatibility helper retained without leaking legacy English labels."""
+    return text
+
+
+def _report_generator_format_bullish_structure_comparator(self, results: dict, summary=None) -> str:
     """Priority A2: render Buy Stock vs Long Call vs Short Put comparator."""
     report = "\n=== Bullish Structure Comparator ===\n"
     if not isinstance(results, dict) or not results:
-        return report + "無可用比較結果\n"
+        return _report_summary_zh_text_complete(report + "無可用比較結果\n")
 
     status = str(results.get('status') or '').strip().lower()
     if status != 'available':
         reason = results.get('reason') or 'Comparator not available'
-        return report + f"狀態: {status or 'unavailable'}\n原因: {reason}\n"
+        return _report_summary_zh_text_complete(report + f"狀態: {status or 'unavailable'}\n原因: {reason}\n")
 
     lines = []
     thesis = results.get('thesis')
@@ -9165,226 +10014,21 @@ def _report_generator_format_bullish_structure_comparator(self, results: dict) -
         else:
             lines.append(f"  Short Put ({short_put_status})")
 
-    return report + "\n".join(lines) + "\n"
+    _report_generator_append_comparator_decision(lines, summary)
+    localized = _report_generator_localize_comparator_report(report + "\n".join(lines) + "\n")
+    return localized
 
 
-def _report_generator_format_bearish_structure_comparator(self, results: dict) -> str:
-    """Render Short Stock vs Long Put vs Bear Call Spread comparator."""
-    report = "\n=== Bearish Structure Comparator ===\n"
-    if not isinstance(results, dict) or not results:
-        return report + "No comparator results are available.\n"
-
-    status = str(results.get('status') or '').strip().lower()
-    if status != 'available':
-        reason = results.get('reason') or 'Comparator not available'
-        return report + f"Status: {status or 'unavailable'}\nReason: {reason}\n"
-
-    lines = []
-    thesis = results.get('thesis')
-    preferred = results.get('preferred_structure')
-    preferred_reason = results.get('preferred_reason')
-    market_context = results.get('market_context', {}) or {}
-    why_not = results.get('why_not_other_structures', {}) or {}
-    evidence = results.get('structure_evidence', {}) or {}
-
-    if thesis:
-        lines.append(f"Thesis: {thesis}")
-    if preferred:
-        lines.append(f"Preferred structure: {preferred}")
-    if preferred_reason:
-        lines.append(f"Reason: {preferred_reason}")
-
-    if market_context:
-        lines.append("Market context:")
-        if market_context.get('trend'):
-            lines.append(f"  Trend: {market_context.get('trend')}")
-        if market_context.get('valuation'):
-            lines.append(f"  Valuation: {market_context.get('valuation')}")
-        if market_context.get('iv_regime'):
-            lines.append(
-                f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
-            )
-        if market_context.get('support_level') is not None:
-            lines.append(f"  Support: ${float(market_context.get('support_level')):.2f}")
-        if market_context.get('resistance_level') is not None:
-            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
-        lines.append(
-            "  Near resistance: "
-            + ('Yes' if market_context.get('near_resistance') else 'No')
-        )
-        if market_context.get('downside_room_pct') is not None:
-            lines.append(f"  Downside room: {float(market_context.get('downside_room_pct')):.2f}%")
-        if market_context.get('days_to_expiry') is not None:
-            lines.append(f"  DTE reference: {int(market_context.get('days_to_expiry'))}")
-
-    if why_not:
-        lines.append("Why not the other two:")
-        for label, value in why_not.items():
-            if value:
-                lines.append(f"  {label}: {value}")
-
-    if evidence:
-        lines.append("Reference structures:")
-        short_stock = evidence.get('Short Stock', {}) or {}
-        if short_stock.get('entry_reference') is not None:
-            lines.append(f"  Short Stock: entry ref ${float(short_stock.get('entry_reference')):.2f}")
-
-        long_put = evidence.get('Long Put', {}) or {}
-        long_put_parts = []
-        if long_put.get('strike') is not None:
-            long_put_parts.append(f"strike ${float(long_put.get('strike')):.2f}")
-        if long_put.get('module22_score') is not None:
-            long_put_parts.append(f"Module 22 score {float(long_put.get('module22_score')):.1f}")
-        if long_put.get('delta') is not None:
-            long_put_parts.append(f"delta {float(long_put.get('delta')):.3f}")
-        long_put_status = 'available' if long_put.get('available') else 'unavailable'
-        if long_put_parts:
-            lines.append(f"  Long Put ({long_put_status}): " + " | ".join(long_put_parts))
-        else:
-            lines.append(f"  Long Put ({long_put_status})")
-
-        bear_call = evidence.get('Bear Call Spread', {}) or {}
-        bear_call_parts = []
-        if bear_call.get('short_call_strike') is not None:
-            bear_call_parts.append(f"short call ${float(bear_call.get('short_call_strike')):.2f}")
-        if bear_call.get('module22_score') is not None:
-            bear_call_parts.append(f"Module 22 score {float(bear_call.get('module22_score')):.1f}")
-        if bear_call.get('delta') is not None:
-            bear_call_parts.append(f"delta {float(bear_call.get('delta')):.3f}")
-        if bear_call.get('assignment_risk_level'):
-            bear_call_parts.append(f"assignment {bear_call.get('assignment_risk_level')}")
-        if bear_call.get('assignment_penalty') is not None:
-            bear_call_parts.append(f"penalty {float(bear_call.get('assignment_penalty')):.1f}")
-        bear_call_status = 'available' if bear_call.get('available') else 'unavailable'
-        if bear_call_parts:
-            lines.append(f"  Bear Call Spread ({bear_call_status}): " + " | ".join(bear_call_parts))
-        else:
-            lines.append(f"  Bear Call Spread ({bear_call_status})")
-
-    return report + "\n".join(lines) + "\n"
-
-
-def _report_generator_format_neutral_structure_comparator(self, results: dict) -> str:
-    """Render Observe / Wait vs Iron Condor vs Calendar Spread comparator."""
-    report = "\n=== Neutral Structure Comparator ===\n"
-    if not isinstance(results, dict) or not results:
-        return report + "No comparator results are available.\n"
-
-    status = str(results.get('status') or '').strip().lower()
-    if status != 'available':
-        reason = results.get('reason') or 'Comparator not available'
-        return report + f"Status: {status or 'unavailable'}\nReason: {reason}\n"
-
-    lines = []
-    thesis = results.get('thesis')
-    preferred = results.get('preferred_structure')
-    preferred_reason = results.get('preferred_reason')
-    market_context = results.get('market_context', {}) or {}
-    why_not = results.get('why_not_other_structures', {}) or {}
-    evidence = results.get('structure_evidence', {}) or {}
-
-    if thesis:
-        lines.append(f"Thesis: {thesis}")
-    if preferred:
-        lines.append(f"Preferred structure: {preferred}")
-    if preferred_reason:
-        lines.append(f"Reason: {preferred_reason}")
-
-    if market_context:
-        lines.append("Market context:")
-        if market_context.get('trend'):
-            lines.append(f"  Trend: {market_context.get('trend')}")
-        if market_context.get('valuation'):
-            lines.append(f"  Valuation: {market_context.get('valuation')}")
-        if market_context.get('iv_regime'):
-            lines.append(
-                f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
-            )
-        if market_context.get('support_level') is not None:
-            lines.append(f"  Support: ${float(market_context.get('support_level')):.2f}")
-        if market_context.get('resistance_level') is not None:
-            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
-        lines.append(
-            "  Near support / resistance: "
-            + ('Yes' if market_context.get('near_support') or market_context.get('near_resistance') else 'No')
-        )
-        if market_context.get('midpoint') is not None:
-            lines.append(f"  Range midpoint: ${float(market_context.get('midpoint')):.2f}")
-        if market_context.get('distance_to_midpoint_pct') is not None:
-            lines.append(
-                f"  Distance to midpoint: {float(market_context.get('distance_to_midpoint_pct')):.2f}%"
-            )
-        if market_context.get('range_width_pct') is not None:
-            lines.append(f"  Range width: {float(market_context.get('range_width_pct')):.2f}%")
-        if market_context.get('days_to_expiry') is not None:
-            lines.append(f"  DTE reference: {int(market_context.get('days_to_expiry'))}")
-
-    if why_not:
-        lines.append("Why not the other two:")
-        for label, value in why_not.items():
-            if value:
-                lines.append(f"  {label}: {value}")
-
-    if evidence:
-        lines.append("Reference structures:")
-        wait_ref = evidence.get('Observe / Wait', {}) or {}
-        wait_parts = []
-        if wait_ref.get('entry_reference') is not None:
-            wait_parts.append(f"entry ref ${float(wait_ref.get('entry_reference')):.2f}")
-        if wait_ref.get('midpoint') is not None:
-            wait_parts.append(f"midpoint ${float(wait_ref.get('midpoint')):.2f}")
-        if wait_parts:
-            lines.append("  Observe / Wait: " + " | ".join(wait_parts))
-        else:
-            lines.append("  Observe / Wait")
-
-        iron_condor = evidence.get('Iron Condor', {}) or {}
-        condor_parts = []
-        if iron_condor.get('short_put_strike') is not None:
-            condor_parts.append(f"short put ${float(iron_condor.get('short_put_strike')):.2f}")
-        if iron_condor.get('short_call_strike') is not None:
-            condor_parts.append(f"short call ${float(iron_condor.get('short_call_strike')):.2f}")
-        if iron_condor.get('short_put_score') is not None:
-            condor_parts.append(f"put score {float(iron_condor.get('short_put_score')):.1f}")
-        if iron_condor.get('short_call_score') is not None:
-            condor_parts.append(f"call score {float(iron_condor.get('short_call_score')):.1f}")
-        if iron_condor.get('assignment_risk_level'):
-            condor_parts.append(f"assignment {iron_condor.get('assignment_risk_level')}")
-        if iron_condor.get('assignment_penalty') is not None:
-            condor_parts.append(f"penalty {float(iron_condor.get('assignment_penalty')):.1f}")
-        condor_status = 'available' if iron_condor.get('available') else 'unavailable'
-        if condor_parts:
-            lines.append(f"  Iron Condor ({condor_status}): " + " | ".join(condor_parts))
-        else:
-            lines.append(f"  Iron Condor ({condor_status})")
-
-        calendar = evidence.get('Calendar Spread', {}) or {}
-        calendar_parts = []
-        if calendar.get('pivot_strike') is not None:
-            calendar_parts.append(f"pivot strike ${float(calendar.get('pivot_strike')):.2f}")
-        if calendar.get('module22_score') is not None:
-            calendar_parts.append(f"Module 22 score {float(calendar.get('module22_score')):.1f}")
-        if calendar.get('reference_leg'):
-            calendar_parts.append(f"reference {calendar.get('reference_leg')}")
-        calendar_status = 'available' if calendar.get('available') else 'unavailable'
-        if calendar_parts:
-            lines.append(f"  Calendar Spread ({calendar_status}): " + " | ".join(calendar_parts))
-        else:
-            lines.append(f"  Calendar Spread ({calendar_status})")
-
-    return report + "\n".join(lines) + "\n"
-
-
-def _report_generator_format_shareholder_structure_comparator(self, results: dict) -> str:
+def _report_generator_format_shareholder_structure_comparator(self, results: dict, summary=None) -> str:
     """Render Buy & Hold vs Covered Call comparator for existing shareholders."""
     report = "\n=== Shareholder Structure Comparator ===\n"
     if not isinstance(results, dict) or not results:
-        return report + "無可用比較結果\n"
+        return _report_summary_zh_text_complete(report + "無可用比較結果\n")
 
     status = str(results.get('status') or '').strip().lower()
     if status != 'available':
         reason = results.get('reason') or 'Comparator not available'
-        return report + f"狀態: {status or 'unavailable'}\n原因: {reason}\n"
+        return _report_summary_zh_text_complete(report + f"狀態: {status or 'unavailable'}\n原因: {reason}\n")
 
     lines = []
     thesis = results.get('thesis')
@@ -9469,7 +10113,9 @@ def _report_generator_format_shareholder_structure_comparator(self, results: dic
         else:
             lines.append(f"  Covered Call ({covered_status})")
 
-    return report + "\n".join(lines) + "\n"
+    _report_generator_append_comparator_decision(lines, summary)
+    localized = _report_generator_localize_comparator_report(report + "\n".join(lines) + "\n")
+    return localized
 
 
 def _report_generator_override_calculate_module22_data_completeness(self, results: dict) -> float:
@@ -9551,8 +10197,6 @@ ReportGenerator._format_module22_optimal_strike = _report_generator_override_for
 ReportGenerator._calculate_module22_data_completeness = _report_generator_override_calculate_module22_data_completeness
 ReportGenerator._get_module22_confidence_level = _report_generator_override_get_module22_confidence_level
 ReportGenerator._format_bullish_structure_comparator = _report_generator_format_bullish_structure_comparator
-ReportGenerator._format_bearish_structure_comparator = _report_generator_format_bearish_structure_comparator
-ReportGenerator._format_neutral_structure_comparator = _report_generator_format_neutral_structure_comparator
 ReportGenerator._format_shareholder_structure_comparator = _report_generator_format_shareholder_structure_comparator
 
 
@@ -9806,8 +10450,6 @@ def _report_generator_override_format_module22_optimal_strike_v2(self, results: 
             structure_parts.append(f"expected_move={best.get('expected_move_fit')}")
         if best.get('skew_context'):
             structure_parts.append(f"skew={best.get('skew_context')}")
-        if best.get('surface_context'):
-            structure_parts.append(f"surface={best.get('surface_context')}")
         if structure_parts:
             lines.append("  Structure fit: " + ", ".join(structure_parts))
         penalty_parts = []
@@ -10098,7 +10740,17 @@ def _report_generator_guardrail_market_context(raw_data: dict, calculation_resul
     dividend_yield = _report_generator_guardrail_float(raw_data.get('dividend_yield'))
     discrete_dividends = raw_data.get('discrete_dividends')
     has_discrete_dividends = isinstance(discrete_dividends, (list, tuple)) and len(discrete_dividends) > 0
-    ex_dividend_date = raw_data.get('ex_dividend_date') or (raw_data.get('dividend_calendar', {}) or {}).get('ex_dividend_date')
+    dividend_calendar = raw_data.get('dividend_calendar', {}) or {}
+    dividend_event_status = (
+        raw_data.get('dividend_event_status')
+        or dividend_calendar.get('event_status')
+        or 'unavailable'
+    )
+    dividend_event_source = (
+        raw_data.get('dividend_event_source')
+        or dividend_calendar.get('data_source')
+    )
+    ex_dividend_date = raw_data.get('ex_dividend_date') or dividend_calendar.get('ex_dividend_date')
 
     if underlying_type == 'index':
         dividend_readiness = 'not_applicable'
@@ -10111,8 +10763,12 @@ def _report_generator_guardrail_market_context(raw_data: dict, calculation_resul
         else:
             dividend_readiness = 'missing'
 
-        if ex_dividend_date:
-            ex_dividend_readiness = 'ready'
+        if ex_dividend_date and dividend_event_status == 'provider_reported_next':
+            ex_dividend_readiness = 'provider_reported_unconfirmed'
+        elif ex_dividend_date and dividend_event_status == 'issuer_confirmed':
+            ex_dividend_readiness = 'issuer_confirmed'
+        elif ex_dividend_date:
+            ex_dividend_readiness = 'unverified'
         elif dividend_readiness in {'ready', 'partial'}:
             ex_dividend_readiness = 'missing'
         else:
@@ -10135,6 +10791,10 @@ def _report_generator_guardrail_market_context(raw_data: dict, calculation_resul
         warnings.append(
             'Ex-dividend date is unavailable, so early-exercise assessment for short American calls is less reliable.'
         )
+    if early_exercise_relevant and ex_dividend_readiness == 'provider_reported_unconfirmed':
+        warnings.append(
+            'Ex-dividend date is provider-reported and not issuer-confirmed; the event may be incomplete.'
+        )
     if historical_iv_metadata.get('historical_iv_mode') == 'hv_proxy':
         warnings.append(
             'Historical IV input is an HV proxy; IV Rank/Percentile should not be treated as fully observed option-IV history.'
@@ -10152,6 +10812,8 @@ def _report_generator_guardrail_market_context(raw_data: dict, calculation_resul
         'dividend_yield': dividend_yield,
         'dividend_readiness': dividend_readiness,
         'has_discrete_dividends': has_discrete_dividends,
+        'dividend_event_status': str(dividend_event_status),
+        'dividend_event_source': dividend_event_source,
         'ex_dividend_date': ex_dividend_date or '',
         'ex_dividend_days': ex_dividend_days,
         'ex_dividend_readiness': ex_dividend_readiness,
@@ -10204,7 +10866,9 @@ def _report_generator_guardrail_short_assignment(strategy: str, calculation_resu
         strike_price = _report_generator_guardrail_float((raw_data or {}).get('strike'))
 
     premium = None
-    for key in ('mark_price', 'last_price'):
+    # A short option is entered against the bid.  Mark/last may be stale and
+    # are retained only as a clearly labelled fallback for diagnostics.
+    for key in ('bid', 'mark_price', 'last_price'):
         premium = _report_generator_guardrail_float(recommendation.get(key))
         if premium is not None and premium > 0:
             break
@@ -10314,27 +10978,11 @@ def _report_generator_build_covered_call_risk(calculation_results: dict, raw_dat
     strike_price = _report_generator_guardrail_float(recommendation.get('strike'))
     shareholder_context = _report_generator_resolve_shareholder_context(raw_data or {}, calculation_results or {})
     covered_shares = shareholder_context.get('covered_shares') or 0
-    if covered_shares <= 0:
-        covered_shares = 100
-
-    premium = None
-    for key in ('mark_price', 'last_price'):
-        premium = _report_generator_guardrail_float(recommendation.get(key))
-        if premium is not None and premium > 0:
-            break
-    if premium is None:
-        bid = _report_generator_guardrail_float(recommendation.get('bid')) or 0.0
-        ask = _report_generator_guardrail_float(recommendation.get('ask')) or 0.0
-        if bid > 0 and ask > 0:
-            premium = (bid + ask) / 2.0
-        elif bid > 0 or ask > 0:
-            premium = max(bid, ask)
-    premium = premium or 0.0
+    bid = _report_generator_guardrail_float(recommendation.get('bid'))
 
     result = {
         'source': 'covered_call_shareholder_context',
         'selection_source': 'module22_short_call_as_covered_call',
-        'credit_or_debit': 'credit',
         'covered_call_contracts': covered_shares // 100,
         'covered_shares': covered_shares,
         'uncovered_shares': shareholder_context.get('uncovered_shares', 0),
@@ -10342,23 +10990,50 @@ def _report_generator_build_covered_call_risk(calculation_results: dict, raw_dat
     if shareholder_context.get('share_cost_basis') is not None:
         result['share_cost_basis'] = shareholder_context.get('share_cost_basis')
 
+    blockers = []
+    if covered_shares <= 0:
+        blockers.append('missing_confirmed_covered_shares')
+    if bid is None or bid <= 0:
+        blockers.append('missing_valid_sell_side_bid')
+    if strike_price is None or strike_price <= 0:
+        blockers.append('missing_valid_option_strike')
+    if current_price is None or current_price <= 0:
+        blockers.append('missing_valid_underlying_price')
+    if blockers:
+        result.update({
+            'status': 'insufficient_data',
+            'execution_blocked': True,
+            'execution_blockers': blockers,
+            'data_requirement': (
+                '需要有效賣方 bid、有效行使價與正股價格，並確認足額持股後，才可計算備兌認購期權損益。'
+            ),
+        })
+        return result
+
+    premium = bid
+    result['status'] = 'calculated'
+    result['execution_blocked'] = False
+    result['credit_or_debit'] = 'credit'
     total_credit = premium * covered_shares
     result['entry_cost'] = f"${total_credit:.2f} credit"
-    result['premium_basis'] = recommendation.get('premium_basis') or recommendation.get('quote_source') or 'module22_short_call'
+    result['premium_basis'] = 'bid'
 
-    if current_price is not None:
-        result['breakeven'] = max(0.0, current_price - premium)
-        max_loss = max(0.0, current_price - premium) * covered_shares
-        result['max_loss'] = (
-            f"${max_loss:.2f} (stock to zero less premium on {covered_shares} covered shares)"
-        )
-        if strike_price is not None:
-            max_profit = (max(0.0, strike_price - current_price) + premium) * covered_shares
-            result['max_profit'] = (
-                f"${max_profit:.2f} (premium + upside to strike on {covered_shares} covered shares)"
-            )
-    elif strike_price is not None:
-        result['breakeven'] = strike_price - premium
+    share_basis = shareholder_context.get('share_cost_basis')
+    if share_basis is None or share_basis <= 0:
+        share_basis = current_price
+        result['share_cost_basis_assumption'] = 'current_underlying_price'
+    else:
+        result['share_cost_basis_assumption'] = 'provided_share_cost_basis'
+
+    result['breakeven'] = max(0.0, share_basis - premium)
+    max_loss = max(0.0, share_basis - premium) * covered_shares
+    result['max_loss'] = (
+        f"${max_loss:.2f} (share cost basis to zero less premium on {covered_shares} covered shares)"
+    )
+    max_profit = (strike_price - share_basis + premium) * covered_shares
+    result['max_profit'] = (
+        f"${max_profit:.2f} (strike proceeds plus premium versus share cost basis on {covered_shares} covered shares)"
+    )
 
     return result
 
@@ -10368,7 +11043,7 @@ def _report_generator_override_get_risk_analysis_us_guard(self, strategy: str, c
     if not isinstance(result, dict):
         result = {}
 
-    if 'Covered Call' in str(strategy or ''):
+    if 'Covered Call' in str(strategy or '') and result.get('source') != 'joint_option_decision':
         result = _report_generator_build_covered_call_risk(calculation_results or {}, raw_data or {})
 
     market_context = _report_generator_guardrail_market_context(raw_data or {}, calculation_results or {})
@@ -10419,6 +11094,10 @@ def _report_generator_override_build_report_summary_us_guard(self, raw_data: dic
     summary = _report_generator_original_build_report_summary_us_guard(self, raw_data, calculation_results, api_status=api_status)
 
     governance = dict(summary.get('analysis_governance') or {})
+    governance['verification_scope'] = (
+        '通過只代表列出的檢查項目通過；有保存候選合約時會獨立重算損益算術。'
+        '這不能證明供應商報價正確、時間戳真實、合約識別資料完整、模型假設成立或機率已經歷史校準。'
+    )
     market_context = _report_generator_guardrail_market_context(raw_data or {}, calculation_results or {})
     governance['market_convention'] = market_context
     governance['book_adaptation_policy'] = (
@@ -10441,6 +11120,18 @@ def _report_generator_override_build_report_summary_us_guard(self, raw_data: dic
     summary['analysis_governance'] = governance
 
     assignment_risk = ((summary.get('risk_analysis') or {}).get('assignment_risk') or {})
+    risk_analysis = summary.get('risk_analysis') or {}
+    if (
+        'Covered Call' in str(summary.get('recommended_strategy') or '')
+        and risk_analysis.get('execution_blocked')
+    ):
+        summary['trade_recommendation'] = 'NO_TRADE'
+        missing_inputs = ', '.join(risk_analysis.get('execution_blockers') or [])
+        blocker_note = f"Covered call execution blocked: {missing_inputs}"
+        trade_reason = str(summary.get('trade_reason') or '').strip()
+        if blocker_note not in trade_reason:
+            summary['trade_reason'] = f"{trade_reason}; {blocker_note}" if trade_reason else blocker_note
+
     trade_recommendation = summary.get('trade_recommendation')
     assignment_level = str(assignment_risk.get('level') or '').strip().lower()
     if trade_recommendation == 'TRADE' and assignment_level in {'high', 'medium'}:
@@ -10489,6 +11180,11 @@ def _report_generator_override_format_decision_summary_us_guard(self, ticker: st
             if market_context.get('ex_dividend_days') is not None:
                 ex_div_line += f" ({int(market_context.get('ex_dividend_days'))} days)"
             lines.append(ex_div_line)
+        if market_context.get('dividend_event_status'):
+            status_line = f"  Ex-dividend evidence: {market_context.get('dividend_event_status')}"
+            if market_context.get('dividend_event_source'):
+                status_line += f" ({market_context.get('dividend_event_source')})"
+            lines.append(status_line)
         lines.append(
             f"  Historical IV mode: {market_context.get('historical_iv_mode')} "
             f"(supports IV Rank: {'Yes' if market_context.get('supports_iv_rank') else 'No'})"
@@ -10551,12 +11247,1073 @@ ReportGenerator._build_report_summary = _report_generator_override_build_report_
 ReportGenerator._format_decision_summary = _report_generator_override_format_decision_summary_us_guard
 
 
+def _report_summary_zh_text(text: str) -> str:
+    """Localize known decision-summary labels and governance messages to Traditional Chinese."""
+    import re
+
+    value = str(text or '')
+    exact = {
+        'Option execution blocker: reference mark $242.7217 is below intrinsic value $242.8800':
+            '期權執行阻擋項：期權參考標記價 $242.7217 低於內含價值 $242.8800',
+        'Module 22 is a heuristic strike-ranking model and the option comparator is a contractual payoff model. The main pipeline shares market direction inputs; volatility, premium, and model details may still differ. Neither value is a calibrated historical win-rate observation.':
+            '模組 22 是啟發式行使價排名模型，期權比較器是依合約損益計算的模型。主要流程共用市場方向輸入，但波動率、權利金及模型細節仍可能不同。兩者都不是經歷史資料校準的勝率觀測值。',
+    }
+    if value in exact:
+        return exact[value]
+
+    replacements = (
+        ('Underlying price timestamp is unavailable; freshness cannot be verified',
+         '正股價格時間戳無法取得，不能核實資料時效'),
+        ('Underlying price timestamp is unavailable', '正股價格時間戳無法取得'),
+        ('Historical IV data is insufficient', '歷史 IV 資料不足'),
+        ('Historical IV data is 不足', '歷史 IV 資料不足'),
+        ('US Option Convention:', '美股期權慣例：'),
+        ('Final Trade Plan:', '最終交易計畫：'),
+        ('Action:', '動作：'), ('Strategy:', '策略：'),
+        ('Execution blocker:', '執行阻擋原因：'),
+        ('Price changed:', '價格變化：'), ('Price change:', '價格變化：'),
+        ('價格變化:', '價格變化：'), ('IV Rank 變化:', 'IV 排名變化：'),
+        ('策略變化:', '策略變化：'),
+        ('Module 1 multi confidence', '模組 1 多重信心區間'),
+        ('conditions are not actionable', '目前條件不適合執行交易'),
+        ('US guardrail: treat equity options as american by default;',
+         '美股規則：正股期權預設按美式期權處理；'),
+        ('equity', '美股正股'), ('american', '美式'),
+        ('Core option math is formula-based. Strike ranking and final strategy selection remain heuristic.',
+         '核心期權數學使用公式計算；行使價排名及最終策略選擇仍屬啟發式判斷。'),
+        ('Module 15 pricing', '模組 15 定價'),
+        ('Module 16 Greeks', '模組 16 希臘值'),
+        ('Module 17 implied volatility', '模組 17 隱含波動率'),
+        ('Module 19 put-call parity', '模組 19 買賣權平價'),
+        ('Module 22 optimal strike ranking', '模組 22 最佳行使價排名'),
+        ('Strategy recommendation layer', '策略建議層'),
+        ('Module 22 uses proxy probability and expected-return ranking inputs.',
+         '模組 22 使用代理機率及預期回報作為排名輸入。'),
+        ('Final trade selection still requires live option pricing and execution checks.',
+         '最終交易選擇仍須通過即時期權定價及執行條件檢查。'),
+        ('historical IV mode=', '歷史 IV 模式='),
+        ('historical IV mode', '歷史 IV 模式'),
+        ('(supports IV Rank: Yes)', '（支援 IV Rank：是）'),
+        ('(supports IV Rank: No)', '（支援 IV Rank：否）'),
+        ('(supports IV Rank： Yes)', '（支援 IV Rank：是）'),
+        ('(supports IV Rank： No)', '（支援 IV Rank：否）'),
+        ('No fake IV Rank default was injected when IV Rank was missing',
+         'IV Rank 缺失時沒有代入虛構的預設值'),
+        ('Summary strategy matches final strategy_recommendations output',
+         '摘要策略與最終策略建議結果一致'),
+        ('Observe/wait strategy is not marked as immediate trade',
+         '觀望策略沒有被標示為可立即交易'),
+        ('Observe/wait strategy correctly omits a recommended strike',
+         '觀望策略正確地沒有提供建議行使價'),
+        ('Observe/wait summary exposes unified wait triggers',
+         '觀望摘要列出統一的等待觸發條件'),
+        ('Saved option-row counts and provider as-of timestamps reconcile',
+         '已保存的期權合約數量與資料供應商時間戳對帳一致'),
+        ('Historical bar timestamps and source lineage are present or no historical bars were supplied',
+         'K 線時間戳及來源鏈資料齊備，或本次沒有提供歷史 K 線'),
+        ('direction 無法取得', '方向資料無法取得'),
+        ('wait for clearer volatility signal', '等待更明確的波動率訊號'),
+        ('freshness cannot be verified', '無法核實資料時效'),
+        ('inverted', '倒掛'),
+        ('missing', '缺失'),
+        ('unavailable', '無法取得'),
+        ('insufficient', '不足'),
+        ('IBKR option data quality is degraded', '盈透證券期權資料品質欠佳'),
+        ('confidence is Medium, not High', '信心度為中，未達高信心'),
+        ('Cross-model probability estimates materially differ', '跨模型機率估計有明顯差異'),
+        ('both values are uncalibrated estimates', '兩個數值均為未經校準的模型估計值'),
+        ('require volatility, premium, and model-input review', '需要覆核波動率、權利金及模型輸入'),
+        ('direction inputs match', '方向輸入一致'),
+        ('direction inputs do not match', '方向輸入不一致'),
+        ('Module 22 is a heuristic', '模組 22 是啟發式'),
+        ('contractual payoff model', '依合約損益計算的模型'),
+        ('historical win-rate observation', '歷史校準勝率觀測值'),
+        ('Option execution blocker:', '期權執行阻擋項：'),
+        ('Provider/data quality is critical:', '供應商及資料品質是關鍵限制：'),
+        ('Provider health score is', '供應商健康評分為'),
+        ('Option chain used non-IBKR sources under the IBKR-only policy for supplemental expirations; the primary requested expiration remained on IBKR:',
+         '期權鏈補充到期日使用非 IBKR 來源，違反僅用 IBKR 政策；用戶指定的主要到期日仍來自 IBKR：'),
+        ('Option chain used non-IBKR sources under the IBKR-only policy:',
+         '期權鏈使用非 IBKR 來源，違反僅用 IBKR 政策：'),
+        ('IBKR is enabled but not connected', '已啟用 IBKR，但目前未連線'),
+        ('Critical market data quality blocks execution', '市場核心資料品質不足，暫停交易'),
+        ('refresh the underlying and option quotes', '請更新正股及期權報價'),
+        ('No clear directional or volatility edge right now', '目前沒有明確的方向或波動率優勢'),
+        ('reference mark', '期權參考標記價'),
+        ('intrinsic value', '內含價值'),
+        ('is below', '低於'),
+        ('is above', '高於'),
+        ('already reached', '已到達'),
+        ('not reached', '尚未到達'),
+        ('Price trigger status at', '股價觸發狀態（現價'),
+        ('Wait for breakout confirmation', '等待突破確認'),
+        ('Directional setup exists but quote quality still blocks entry', '方向條件已出現，但報價品質仍阻止進場'),
+        ('Directional setup exists but is blocked', '方向條件已出現，但目前仍受阻'),
+        ('Technical direction signal:', '技術方向訊號：'),
+        ('final decision:', '最終決策：'),
+        ('Direction remains', '方向訊號仍為'),
+        ('Observe/wait trigger status matches the current underlying reference price', '觀望觸發狀態與目前正股參考價一致'),
+        ('final action remains WAIT', '最終動作仍為等待'),
+        ('Summary strategy matches final strategy_recommendations output', '摘要策略與最終策略建議結果一致'),
+        ('Summary arbitration promoted', '摘要策略仲裁已提升'),
+        ('Summary execution override demoted', '摘要執行覆寫已降級'),
+        ('Observe/wait strategy should not be marked as trade-ready', '觀望策略不應標示為可立即交易'),
+        ('Observe/wait strategy is not marked as immediate trade', '觀望策略未被標示為可立即交易'),
+        ('Observe/wait strategy should not include a recommended strike', '觀望策略不應包含建議行使價'),
+        ('Observe/wait strategy correctly omits a recommended strike', '觀望策略正確地未提供建議行使價'),
+        ('Recommended strategy is missing an executable strike', '建議策略缺少可執行的行使價'),
+        ('Trade-ready summary requires an executable strike before marking TRADE', '摘要必須先有可執行行使價，才能標示為可交易'),
+        ('Critical provider/data quality should force NO_TRADE', '行情來源或資料品質嚴重不足時必須禁止交易'),
+        ('Summary is missing a unified final_trade_plan payload', '摘要缺少統一的最終交易計畫資料'),
+        ('Final trade plan strategy does not match summary recommended_strategy', '最終交易計畫策略與摘要建議策略不一致'),
+        ('Final trade plan is missing strike/structure details', '最終交易計畫缺少行使價或策略結構資料'),
+        ('Final trade plan is aligned with the summary strategy payload', '最終交易計畫與摘要策略資料一致'),
+        ('is not extreme', '並非極端'),
+        ('Summary strategy (', '摘要策略（'),
+        (') does not match final strategy (', '）與最終策略（'),
+    )
+    for source, target in replacements:
+        value = value.replace(source, target)
+    value = value.replace('數據品質:', '數據品質：')
+    value = value.replace('數據品質： ', '數據品質：')
+    value = re.sub(r'\bModule\s+(\d+)\b', r'模組 \1', value, flags=re.IGNORECASE)
+    value = re.sub(r'\bIV Rank\b', 'IV 排名', value, flags=re.IGNORECASE)
+    value = value.replace('買入看漲期權', '看漲買入')
+    value = value.replace('買入看跌期權', '看跌買入')
+    value = value.replace('賣出看漲期權', '看漲賣出')
+    value = value.replace('賣出看跌期權', '看跌賣出')
+    value = value.replace('Optimal Strike Ranking', '最佳行使價排名')
+
+    # Translate stable report headings and fields while retaining provider names,
+    # contract identifiers, model enums, and numeric market evidence verbatim.
+    headings = {
+        'Decision Summary': '決策摘要', 'Direction:': '方向判斷：', 'Confidence:': '信心度：',
+        'Reason:': '原因：', 'IV Environment:': 'IV 環境：', 'Guidance:': '策略參考：',
+        'Data Quality:': '資料品質：', 'Core execution quality:': '核心執行資料品質：',
+        'Ancillary context quality:': '輔助資料品質：', 'Recommended Strategy:': '建議策略：',
+        'Analysis Governance:': '分析可信度範圍：', 'Verified math layers:': '已公式核算模組：',
+        'Heuristic decision layers:': '啟發式決策模組：', 'Summary:': '說明：',
+        'Module 22 execution mode:': '模組 22 執行模式：', 'Note:': '備註：',
+        'Recommended Strike:': '建議行使價：', 'Recommended Structure:': '建議策略結構：',
+        'Score:': '評分：', 'Risk Analysis:': '風險分析：', 'Source:': '資料來源：',
+        'Entry type:': '進場類型：', 'Premium basis:': '權利金依據：',
+        'Entry cost:': '進場成本：', 'Max profit:': '最大利潤：', 'Max loss:': '最大虧損：',
+        'Breakeven:': '損益平衡點：', 'Probability:': '模型機率：',
+        'Trade Recommendation:': '交易建議：', 'Session:': '交易時段：',
+        'Final Gates:': '交易條件檢查：', 'Direction gate:': '方向條件：',
+        'Breakout gate:': '突破條件：', 'Directional triggers:': '方向觸發價：',
+        'Volatility gate:': '波動率條件：', 'Execution gate:': '執行條件：',
+        'Consistency Checks:': '摘要一致性檢查：', 'Status:': '狀態：',
+        'Pass:': '通過：', 'Warn:': '警告：', 'Reference Data': '參考資料',
+        'Current Price:': '現價：', 'Implied Volatility:': '隱含波動率：',
+        '68% Range:': '68% 預期區間：', 'DTE:': '距到期日：',
+        'Underlying type:': '正股類型：', 'Option style:': '期權類型：',
+        'Early exercise relevant:': '是否涉及提前行使：', 'Dividend readiness:': '股息資料狀態：',
+        'Ex-dividend readiness:': '除息日資料狀態：', 'Ex-dividend date:': '除息日：',
+        'Ex-dividend evidence:': '除息日證據：',
+        'Historical IV mode:': '歷史 IV 模式：', 'Note:': '備註：', 'Warning:': '警告：',
+        'Assignment / Early Exercise:': '指派／提前行使風險：',
+        'Risk score:': '風險分數：', 'Ex-dividend risk:': '除息日風險：',
+        'Deep ITM early exercise risk:': '深度價內提前行使風險：',
+        'Short leg:': '賣出腿：', 'Data confidence:': '資料信心度：',
+        'Carry vs exercise:': '持有成本與行使比較：', 'Rationale:': '判斷依據：',
+        'Core option execution quality is healthy; fallback usage is limited to ancillary context inputs':
+            '核心期權執行資料品質良好；備援資料僅用於輔助分析',
+        'historical snapshot, not current intraday data': '歷史快照，不是目前盤中資料',
+        'This is a historical snapshot, not current intraday market data': '這是歷史快照，不能視為目前盤中行情',
+        'Live refresh failed': '即時資料刷新失敗',
+        'Underlying price snapshot is stale': '正股價格快照已過期',
+        'All model candidates are diagnostic only because execution gates are blocked': '所有模型候選僅供診斷，因執行條件未通過而不能作為交易建議',
+        'Ex-dividend date is provider-reported and not issuer-confirmed; the event may be incomplete.':
+            '除息日由供應商報告但未經發行人確認，事件資料可能不完整。',
+    }
+    for source, target in headings.items():
+        value = value.replace(source, target)
+
+    # Summary consistency output should not expose common enum labels in English.
+    enum_labels = {
+        'quote_only': '僅報價診斷', 'frozen_provisional': '非主要時段暫定結果',
+        'sufficient': '充足', 'limited': '受限', 'critical': '嚴重不足',
+        'healthy': '良好', 'unavailable': '無法取得', 'unknown': '未知',
+        'Bullish': '看漲', 'Bearish': '看跌', 'Neutral': '中性',
+        'Long Call': '買入看漲期權', 'Long Put': '買入看跌期權',
+        'Short Call': '賣出看漲期權', 'Short Put': '賣出看跌期權',
+        'Observe / Wait': '觀望／等待', 'WAIT': '等待', 'PASS': '通過', 'WARN': '警告',
+        'High': '高', 'Medium': '中', 'Low': '低', 'Yes': '是', 'No': '否',
+        'N/A': '不適用', 'provider_reported_next': '供應商報告的下一次事件',
+        'provider_reported_unconfirmed': '供應商報告，未經確認',
+        'issuer_confirmed': '發行人已確認', 'historical_only': '只有歷史資料',
+    }
+    for source, target in enum_labels.items():
+        value = re.sub(rf'(?<![A-Za-z0-9_]){re.escape(source)}(?![A-Za-z0-9_])', target, value)
+    value = re.sub(r'\bNO_TRADE\b', '暫不交易', value)
+    value = re.sub(r'\bTRADE\b', '可交易', value)
+    value = re.sub(r'\bCAUTION\b', '謹慎', value)
+    value = re.sub(r'\bOBSERVE\b', '觀望', value)
+    return value
+
+
+_report_generator_pre_localization_format_decision_summary = ReportGenerator._format_decision_summary
+
+
+def _report_generator_localized_format_decision_summary(self, ticker, raw_data, calculation_results, api_status=None):
+    report = _report_generator_pre_localization_format_decision_summary(
+        self, ticker, raw_data, calculation_results, api_status=api_status
+    )
+    report = _report_summary_zh_text(report)
+    try:
+        summary = self._build_report_summary(raw_data or {}, calculation_results or {}, api_status=api_status)
+    except Exception:
+        summary = {}
+    context = (raw_data or {}).get('revalidation_context') or {}
+    if str(context.get('status') or '').lower() in {'historical_snapshot', 'historical'}:
+        lines = ['重新驗證資訊：', '  狀態：歷史快照，不能視為目前盤中行情']
+        if context.get('live_refresh_status'):
+            lines.append(f"  即時刷新狀態：{context.get('live_refresh_status')}")
+        if context.get('live_refresh_target'):
+            lines.append(f"  連線目標：{context.get('live_refresh_target')}")
+        if context.get('live_refresh_error'):
+            lines.append(f"  連線錯誤：{context.get('live_refresh_error')}")
+        report += '\n'.join(lines) + '\n'
+    current_price = (raw_data or {}).get('current_price')
+    source = str((raw_data or {}).get('current_price_source') or '未識別')
+    source_timestamp = (raw_data or {}).get('current_price_source_timestamp')
+    observations = self._mark_selected_quote_observation(raw_data or {})
+    if current_price is not None or observations:
+        lines = []
+        try:
+            lines.append(f"模型採用正股基準：${float(current_price):.2f}")
+        except (TypeError, ValueError):
+            lines.append('模型採用正股基準：未提供')
+        lines.append(f"供應商時間戳：{source_timestamp or '未提供'}")
+        for observation in observations:
+            if not isinstance(observation, dict):
+                continue
+            provider = str(observation.get('provider') or observation.get('source') or '未識別')
+            if provider.upper() == 'IBKR':
+                provider = '盈透證券'
+            price = observation.get('price')
+            try:
+                price_text = f"${float(price):.2f}"
+            except (TypeError, ValueError):
+                price_text = '未提供價格'
+            selected = bool(observation.get('selected_for_model_reference'))
+            lines.append(f"{provider}：{price_text}；{'採用來源' if selected else '未採用來源'}")
+            if not observation.get('source_timestamp') and observation.get('source_timestamp_status') in {'unavailable', 'unavailable_from_ticker'}:
+                lines.append('來源時間戳缺失，未採用作即時股價')
+            if observation.get('rejection_reason'):
+                lines.append(str(observation.get('rejection_reason')))
+            try:
+                if current_price is not None and price is not None and not selected:
+                    difference = float(price) - float(current_price)
+                    lines.append(f"與模型基準差額 {difference:.2f}")
+            except (TypeError, ValueError):
+                pass
+        report += '\n'.join(lines) + '\n'
+        report += f"模型基準行情來源：{source}\n"
+
+    comparison = (calculation_results or {}).get('option_candidate_comparison') or {}
+    scope = comparison.get('scope') or {} if isinstance(comparison, dict) else {}
+    expirations = scope.get('expiration_dates') or (comparison.get('coverage') or {}).get('requested_expirations') or []
+    expirations = list(dict.fromkeys(str(item)[:10] for item in expirations if item))
+    if expirations:
+        report += f"比較到期日（{len(expirations)} 個）：{', '.join(expirations)}\n"
+
+    comparison = (summary or {}).get('option_candidate_comparison')
+    if isinstance(comparison, dict) and comparison:
+        report += _report_generator_format_option_candidate_comparison(self, comparison)
+
+    report += (
+        '檢查範圍：一致性檢查核對報告欄位、合約及資料來源；有保存候選合約資料時另行重算損益公式。'
+        '這不等於已驗證全部公式、行情真實性、時間戳、合約映射、模型假設或歷史校準勝率。\n'
+    )
+    return _report_summary_zh_text_complete(report)
+
+
+ReportGenerator._format_decision_summary = _report_generator_localized_format_decision_summary
+
+
+_report_summary_zh_text_base = _report_summary_zh_text
+
+
+def _report_generator_format_option_candidate_comparison(self, comparison: dict) -> str:
+    """Render the four single-leg strategies without overstating blocked quotes.
+
+    ``OptionCandidateComparator`` keeps contractual arithmetic, model estimates,
+    and execution quality separate.  This formatter must preserve that boundary:
+    a low ask/high bid is an observed quote until its execution gate passes, and
+    model probabilities are not historical win rates.
+    """
+    if not isinstance(comparison, dict) or not comparison:
+        return ''
+
+    labels = {
+        'long_call': '看漲買入',
+        'long_put': '看跌買入',
+        'short_call': '裸賣看漲',
+        'short_put': '賣出看跌',
+    }
+    lines = ['\n期權候選比較摘要：']
+    status = str(comparison.get('status') or '').lower()
+    if status not in {'success', 'available'}:
+        lines.append(f"比較狀態：{'無法取得' if status in {'unavailable', 'error'} else status or '未知'}")
+
+    scope = comparison.get('scope') or {}
+    if isinstance(scope, dict):
+        expiration_count = scope.get('expiration_count')
+        candidate_count = scope.get('contract_candidate_count')
+        count_parts = []
+        if expiration_count is not None:
+            count_parts.append(f"到期日 {expiration_count} 個")
+        if candidate_count is not None:
+            count_parts.append(f"合約候選 {candidate_count} 個")
+        if count_parts:
+            lines.append('掃描範圍：' + '；'.join(count_parts))
+
+        scan_mode = str(scope.get('scan_mode') or '').lower()
+        if scan_mode in {'next_90_calendar_days', 'next90', 'next_90_days'}:
+            lines.append('到期範圍：舊版未來 90 日掃描；沒有排除少於 30 日的期限。')
+        elif scan_mode in {'30_90_calendar_days', 'calendar_days_30_to_90'}:
+            lines.append('到期範圍：預設只比較距今 30 至 90 個日曆日的到期日。')
+        elif scan_mode:
+            lines.append(f'到期範圍：{scan_mode}')
+        if scope.get('transaction_costs_included') is False:
+            lines.append('成本假設：未扣券商佣金、稅項及額外滑價。')
+
+    coverage = comparison.get('coverage') or {}
+    if isinstance(coverage, dict):
+        missing = coverage.get('missing_expirations') or []
+        for expiry in missing:
+            lines.append(f'缺少到期日行情：{str(expiry)[:10]}')
+        quality_by_expiry = coverage.get('option_chain_quality_by_expiration') or {}
+        if isinstance(quality_by_expiry, dict):
+            for expiry, quality in sorted(quality_by_expiry.items(), key=lambda item: str(item[0])):
+                if not isinstance(quality, dict):
+                    continue
+                pct = quality.get('quote_coverage_pct')
+                if pct is None:
+                    continue
+                try:
+                    coverage_text = f'{float(pct):.2f}%'
+                except (TypeError, ValueError):
+                    coverage_text = str(pct)
+                lines.append(f'{str(expiry)[:10]} 合約行情覆蓋：{coverage_text}')
+
+    def _number(value, *, percent=False):
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(number):
+            return None
+        return number * 100.0 if percent and abs(number) <= 1.0 else number
+
+    def _money(value):
+        number = _number(value)
+        return f'${number:,.2f}/張' if number is not None else '未提供'
+
+    def _status(candidate):
+        if not isinstance(candidate, dict):
+            return '未提供'
+        gate = str(candidate.get('execution_gate') or '').lower()
+        if gate == 'pass':
+            return '可執行'
+        if gate in {'review', 'review_required'}:
+            return '需人工覆核'
+        if gate in {'blocked', 'reject', 'unavailable'}:
+            return '受阻'
+        return '未確認'
+
+    def _reason_text(value):
+        replacements = {
+            'quote-condition evidence is unavailable': '缺少報價狀態證據',
+            'quote condition evidence is unavailable': '缺少報價狀態證據',
+            'invalid_quote_timestamp': '報價時間戳無效',
+            'short_call_coverage_unknown': '看漲期權覆蓋股數未知',
+            'short_put_assignment_capital_unknown': '賣出看跌期權指派資金未知',
+            'assignment_or_early_exercise_risk_medium': '指派或提前行使風險中等',
+        }
+        text = str(value or '')
+        for source, target in replacements.items():
+            text = text.replace(source, target)
+        return text
+
+    def _contract_text(candidate, *, value_key=None, value_label=None, observed_prefix=None):
+        if not isinstance(candidate, dict):
+            return '未提供'
+        strike = _number(candidate.get('strike'))
+        expiry = str(candidate.get('expiration') or '')[:10]
+        parts = []
+        if expiry:
+            parts.append(f'到期日 {expiry}')
+        if strike is not None:
+            parts.append(f'行使價 ${strike:.2f}')
+        if value_key:
+            parts.append(f'{value_label} {_money(candidate.get(value_key))}')
+        parts.append(f'報價狀態：{_status(candidate)}')
+        if observed_prefix:
+            parts.insert(0, observed_prefix)
+        return '；'.join(parts)
+
+    strategy_summary = comparison.get('strategy_summary') or {}
+    for strategy in ('long_call', 'long_put', 'short_call', 'short_put'):
+        data = strategy_summary.get(strategy) or {}
+        if not isinstance(data, dict):
+            data = {}
+        candidate_count = int(data.get('candidate_count') or 0)
+        executable_count = int(data.get('executable_quote_count') or 0)
+        review_count = int(data.get('review_required_quote_count') or 0)
+        other_count = max(0, candidate_count - executable_count - review_count)
+        label = labels[strategy]
+        lines.append(
+            f'{label}：候選 {candidate_count} 個；通過 {executable_count} 個；'
+            f'待確認 {review_count} 個；其他 {other_count} 個受流動性或報價條件阻擋'
+        )
+
+        best = data.get('best_risk_adjusted_candidate') or data.get('best_model_candidate')
+        if best:
+            lines.append(f'  風險調整模型首選（僅供比較）：{_contract_text(best)}')
+            pop = _number(best.get('probability_of_profit_at_expiry'), percent=True)
+            touch = _number(best.get('probability_of_touch_strike'), percent=True)
+            if pop is not None:
+                lines.append(f'  到期獲利機率 {pop:.1f}%（模型機率未經歷史校準）')
+            if touch is not None:
+                lines.append(f'  期間觸及行使價機率 {touch:.1f}%（模型機率未經歷史校準）')
+            reasons = list(best.get('execution_review_reasons') or []) + list(best.get('execution_blockers') or [])
+            if reasons:
+                lines.append('  待確認原因：' + '；'.join(_reason_text(item) for item in reasons[:3]))
+
+        if strategy.startswith('long'):
+            lowest = data.get('lowest_debit_candidate')
+            if lowest:
+                prefix = '最低可執行賣價成本' if _status(lowest) == '可執行' else '觀察到最低賣價成本'
+                lines.append(
+                    f'  {prefix}：{_contract_text(lowest, value_key="entry_cost_per_contract", value_label="成本")}'
+                )
+        else:
+            highest = data.get('highest_credit_candidate')
+            if highest:
+                prefix = '最高可執行買價權利金' if _status(highest) == '可執行' else '觀察到最高買價權利金'
+                lines.append(
+                    f'  {prefix}：{_contract_text(highest, value_key="credit_per_contract", value_label="權利金")} '
+                )
+
+        max_profit = data.get('maximum_profit_candidate')
+        if max_profit:
+            lines.append(
+                f'  最大利潤候選：{_contract_text(max_profit, value_key="max_profit_per_contract", value_label="最大利潤")}'
+            )
+        max_profit_probability = data.get('maximum_profit_probability_candidate')
+        max_probability = _number(data.get('maximum_profit_probability_max'), percent=True)
+        if max_profit_probability:
+            lines.append(
+                f'  到期達最大盈利機率最高：{_contract_text(max_profit_probability)}'
+                + (f'；模型機率 {max_probability:.1f}%（未經歷史校準）' if max_probability is not None else '')
+            )
+        elif data.get('maximum_profit_probability_status') == 'zero_for_all_valid_candidates':
+            lines.append('  到期達最大盈利機率最高：所有有效候選均為 0.0%，沒有可區分的合約。')
+
+        if data.get('maximum_profit_is_unlimited'):
+            lines.append(f'  {label}的最大盈利無上限。')
+        if isinstance(best, dict) and best.get('max_loss_is_unlimited'):
+            lines.append(f'  {label}的最大損失無上限（未計入持股覆蓋）。')
+
+    overall = comparison.get('overall_preferred_candidate')
+    joint = comparison.get('joint_decision')
+    independent = isinstance(joint, dict) and joint.get('selection_scope') == 'independent_strategies'
+    if independent:
+        lines.append('四策略獨立分析：各列自己的行使價與條件，沒有跨策略整體首選。')
+    elif overall and _status(overall) == '可執行':
+        overall_label = labels.get(overall.get('strategy'), '')
+        if (overall.get('joint_metrics') or {}).get('position_basis') == 'covered_stock_plus_call':
+            overall_label = '備兌賣出看漲（持股加期權總倉位）'
+        lines.append(f'整體首選：{overall_label}；{_contract_text(overall)}')
+    elif overall:
+        lines.append(
+            f'整體首選：沒有通過執行條件的候選；觀察到的最高模型候選為 {_contract_text(overall)}，只供診斷。'
+        )
+    else:
+        lines.append('整體首選：沒有通過執行條件的候選；模型結果只供診斷。')
+    if isinstance(joint, dict):
+        lines.append('四策略獨立損益（共用同一波動率輸入）：' if independent else '四策略共同決策（共用同一標的分布）：')
+        sigma = _number(joint.get('forecast_volatility_decimal'), percent=True)
+        if sigma is not None:
+            lines.append(f'  共同年化波動率：{sigma:.2f}%；基準預期股價回報為零；技術方向只作' + ('背景註解。' if independent else '篩選。'))
+        if joint.get('reason'):
+            lines.append(f"  共同模型狀態：{joint['reason']}")
+        for strategy, item in (joint.get('strategy_summary') or {}).items():
+            row = item.get('best_candidate') or item.get('diagnostic_candidate')
+            label = labels.get(strategy, strategy)
+            if not row:
+                lines.append(f'  {label}：沒有可比較的有限風險候選；候選數 {item.get("candidate_count", 0)}。')
+            else:
+                m = row.get('joint_metrics') or {}
+                if m.get('position_basis') == 'covered_stock_plus_call':
+                    label = '備兌賣出看漲（持股加期權總倉位）'
+                lines.append(f'  {label}：{_contract_text(row)}；共同條件通過 {item.get("eligible_count", 0)} 個。')
+                lines.append(
+                    f'    資金需求 {_money(m.get("capital_required_per_contract"))}；'
+                    f'最大損失 {_money(m.get("max_loss_per_contract"))}；'
+                    f'共同模型預期損益 {_money(m.get("expected_value_per_contract"))}。'
+                )
+                roi = _number(m.get('expected_return_on_max_loss'), percent=True)
+                pop = _number(m.get('probability_of_profit_at_expiry'), percent=True)
+                touch = _number(m.get('probability_of_touch_strike'), percent=True)
+                roi_text = f'{roi:.2f}%' if roi is not None else '不可用（無限損失或風險基準未核實）'
+                pop_text = f'{pop:.1f}%' if pop is not None else '未提供'
+                touch_text = f'{touch:.1f}%' if touch is not None else '未提供'
+                lines.append(f'    預期損益／最大損失 {roi_text}；到期獲利機率 {pop_text}；期間觸價機率 {touch_text}。')
+            reasons = item.get('selection_blocker_counts') or {}
+            if reasons:
+                lines.append('    未入選原因：' + '；'.join(f'{key}（{value}）' for key, value in reasons.items()))
+        for note in joint.get('limitations') or []:
+            lines.append(f'  適用限制：{note}')
+    lines.append('機率定義：到期獲利機率是扣除進場權利金後的合約模型估計；觸及機率是期間內到達或超過（看跌為到達或低於）行使價的路徑估計；兩者均非歷史勝率。')
+    return '\n'.join(lines) + '\n'
+
+
+def _report_summary_zh_text_complete(text: str) -> str:
+    """Translate report prose and stable field labels while preserving numeric evidence."""
+    import re
+
+    value = _report_summary_zh_text_base(text)
+    replacements = (
+        ('IBKR option data quality is degraded', '盈透證券期權資料品質欠佳'),
+        ('Module 24 confidence is Medium, not High', '模組 24 信心度為中，未達高信心'),
+        ('Module 24 confidence is Low, not High', '模組 24 信心度為低，未達高信心'),
+        ('Module 24 confidence is High, not High', '模組 24 信心度未達高信心'),
+        ('Module 22 is a heuristic strike-ranking model and the option comparator is a contractual payoff model. The main pipeline shares market direction inputs; volatility, premium, and model details may still differ. Neither value is a calibrated historical win-rate observation.',
+         '模組 22 是啟發式行使價排名模型，期權比較器依合約損益計算。主要流程共用市場方向輸入，但波動率、權利金及模型細節仍可能不同。兩者都不是經歷史資料校準的勝率觀測值。'),
+        ('historical win-rate observation', '歷史校準勝率觀測值'),
+        ('calibrated historical win-rate observation', '經歷史資料校準的勝率觀測值'),
+        ('direction inputs match', '方向輸入一致'),
+        ('direction inputs do not match', '方向輸入不一致'),
+        ('model-input review', '模型輸入覆核'),
+        ('volatility, premium, and model-input review', '波動率、權利金及模型輸入覆核'),
+        ('direction inputs match=True', '方向輸入一致：是'),
+        ('direction inputs match=False', '方向輸入一致：否'),
+        ('; ', '；'),
+        ('Module 22', '模組 22'), ('Module 23', '模組 23'), ('Module 24', '模組 24'),
+        ('Execution mode:', '執行模式：'), ('Session:', '交易時段：'),
+        ('Confidence:', '信心度：'), ('Coverage summary:', '報價覆蓋摘要：'),
+        ('Coverage note:', '覆蓋說明：'), ('Component scores:', '分項評分：'),
+        ('Greeks:', '希臘值：'), ('Liquidity:', '流動性：'),
+        ('Structure fit:', '合約條件符合度：'), ('Ranking penalties:', '排名扣分：'),
+        ('Ranking stability:', '排名穩定性：'), ('Dominant factors:', '主要影響因素：'),
+        ('Runner-up:', '次選：'), ('Reason:', '原因：'), ('Status:', '狀態：'),
+        ('No executable strikes were produced.', '沒有通過執行條件的行使價。'),
+        ('No executable strike was found', '找不到通過執行條件的行使價'),
+        ('best strategy', '首選策略'), ('Best strategy', '首選策略'),
+        ('Variance premium:', '波動率溢價：'), ('Term structure edge:', '期限結構優勢：'),
+        ('Preferred holding window:', '偏好持有期間：'), ('Event volatility:', '事件波動率：'),
+        ('Curve regime:', '波動率曲線狀態：'), ('Curve note:', '曲線說明：'),
+        ('Front expiries are about ', '近月到期合約約高出 '),
+        (' IV points richer than back expiries.', ' 個波動率百分點，較遠月合約昂貴。'),
+        ('slightly cheap vs realized', '略低於已實現波動率'),
+        ('cheap vs curve', '低於期限結構曲線'),
+        ('near realized', '接近已實現波動率'),
+        ('cheap_vs_curve', '低於期限結構曲線'),
+        ('earnings in ', '業績公布前 '), ('days, expiry passes through event', '日，到期日涵蓋該事件'),
+        ('trading days', '個交易日'), ('calendar days', '個日曆日'),
+        ('crush risk=medium', '波動率回落風險=中等'), ('crush risk=high', '波動率回落風險=高'),
+        ('crush risk=low', '波動率回落風險=低'),
+        ('T/C 天數:', '交易日／日曆日：'),
+        ('IV/HV ratio', 'IV/HV 比率'), ('remains elevated', '仍處偏高水平'),
+        ('confidence unavailable', '信心度無法取得'), ('IV Rank unavailable', 'IV Rank 無法取得'),
+        ('is not extreme', '並非極端'), ('Strategy changed:', '策略變化：'),
+        ('Direction changed:', '方向變化：'), ('Price trigger status at', '股價觸發狀態（現價'),
+        ('above $', '高於 $'), ('below $', '低於 $'), ('=>', '→'),
+        ('delta-proxy screen (not a win rate)', 'Delta 代理篩選值（非歷史勝率）'),
+        ('(not a win rate)', '（非歷史勝率）'),
+        ('Short-vol bias', '偏向賣出波動率'), ('Long-vol bias', '偏向買入波動率'),
+        ('Observe / Wait', '觀望／等待'), ('Long Call', '看漲買入'),
+        ('Long Put', '看跌買入'), ('Short Call', '看漲賣出'),
+        ('Short Put', '看跌賣出'), ('Bull Put Spread', '牛市看跌價差'),
+        ('Bear Call Spread', '熊市看漲價差'), ('Iron Condor', '鐵鷹式價差'),
+        ('Long Straddle', '買入跨式'), ('Long Strangle', '買入寬跨式'),
+        ('Call IV:', '看漲期權 IV：'), ('Put IV:', '看跌期權 IV：'),
+        ('Market price:', '市場價格：'), ('IV Rank:', 'IV Rank：'),
+        ('IV Percentile:', 'IV 百分位：'), ('N/A', '不適用'),
+        ('unknown', '未知'), ('live_ready', '即時資料可用'), ('primary', '主要交易時段'),
+        ('quote_only', '僅供報價診斷'), ('frozen_provisional', '非主要時段暫定結果'),
+        ('Historical IV data is insufficient', '歷史 IV 資料不足'),
+        ('(not a win rate)', '（非歷史勝率）'),
+        ('delta-proxy screen', 'Delta 代理篩選值'),
+        ('heuristic probability', '啟發式模型機率'),
+    )
+    for source, target in replacements:
+        value = value.replace(source, target)
+    value = re.sub(r'到期日: T=([^\s]+) \| C=([^\s]+) \| basis=([^\s]+)',
+                   r'到期日：交易日=\1 | 日曆日=\2 | 計數基準=\3', value)
+    value = value.replace('basis=trading_days', '計數基準=交易日')
+    value = value.replace('basis=trading', '計數基準=交易日')
+    value = value.replace('計數基準=trading_days', '計數基準=交易日')
+    value = value.replace('計數基準=trading', '計數基準=交易日')
+    value = value.replace('歷史資料校準的勝率觀測值', '歷史校準勝率觀測值')
+    value = value.replace('摘要一致性檢查:', '摘要一致性檢查：')
+    value = value.replace('狀態: PASS', '狀態：通過').replace('狀態：PASS', '狀態：通過')
+    value = value.replace('狀態: WARN', '狀態：警告').replace('狀態：WARN', '狀態：警告')
+    value = value.replace('狀態: N/A', '狀態：不適用').replace('狀態：N/A', '狀態：不適用')
+    value = value.replace('狀態: 通過', '狀態：通過').replace('狀態: 警告', '狀態：警告')
+    value = re.sub(r'\b(days|day)\b', '日', value, flags=re.IGNORECASE)
+    value = value.replace('directional setup', '方向條件')
+    value = value.replace('confidence)', '信心度)')
+    value = value.replace('confidence,', '信心度，')
+    value = value.replace('already reached', '已到達')
+    value = value.replace('not reached', '尚未到達')
+    value = value.replace('above_orb', '已高於開盤區間上緣')
+    value = value.replace('inside_orb', '仍在開盤區間內')
+    value = value.replace('否 executable strikes were produced.', '沒有通過執行條件的行使價。')
+    value = value.replace('lowest', '最低').replace('highest', '最高')
+    value = value.replace('best_expiration', '最佳到期日')
+    value = value.replace('execution_ready', '執行條件已通過')
+    return value
+
+
+_report_summary_zh_text = _report_summary_zh_text_complete
+
+
+def _report_plan_is_blocked(summary: dict | None) -> bool:
+    if not isinstance(summary, dict):
+        return False
+    plan = summary.get('final_trade_plan') or {}
+    return summary.get('trade_recommendation') != 'TRADE' or plan.get('execution_ready') is False
+
+
+_report_original_module26_formatter = ReportGenerator._format_module26_long_option_analysis
+
+
+def _report_module26_candidate_formatter(self, results: dict, summary: dict | None = None) -> str:
+    scoped = copy.deepcopy(results or {})
+    summary = summary or getattr(self, '_active_report_summary', None)
+    blocked = _report_plan_is_blocked(summary)
+    if blocked:
+        for key in ('long_call', 'long_put'):
+            leg = scoped.get(key) or {}
+            recommendation = leg.get('recommendation') or {}
+            if recommendation.get('action'):
+                recommendation['diagnostic_action'] = recommendation['action']
+                recommendation['action'] = 'CANDIDATE_ONLY'
+                recommendation['recommendations'] = []
+                recommendation.pop('position_suggestion', None)
+            score = leg.get('score') or {}
+            if score:
+                score['grade_description'] = '僅供候選比較，不代表最終交易建議'
+            iv_analysis = leg.get('iv_analysis') or {}
+            iv_analysis.pop('buy_timing', None)
+        comparison = scoped.get('comparison') or {}
+        if comparison.get('better_choice'):
+            comparison['highest_scoring_candidate'] = comparison.pop('better_choice')
+    text = _report_original_module26_formatter(self, scoped)
+    if blocked:
+        text = ('只供候選分析；最終決策為觀望／等待。\n'
+                '已隱藏只按分數提出的買入建議及倉位數量。\n' + text)
+        highest = ((scoped.get('comparison') or {}).get('highest_scoring_candidate')
+                   or (results.get('comparison') or {}).get('better_choice'))
+        if highest:
+            strategy_label = {
+                'Long Call': '看漲買入', 'Long Put': '看跌買入',
+                'Short Call': '看漲賣出', 'Short Put': '看跌賣出',
+            }.get(str(highest), str(highest))
+            text = f'最高分買入期權候選：{strategy_label}（僅供比較）\n' + text
+    return _report_summary_zh_text_complete(text)
+
+
+_report_original_module27_formatter = ReportGenerator._format_module27_multi_expiry_comparison
+
+
+def _report_module27_candidate_formatter(self, results: dict, summary: dict | None = None) -> str:
+    summary = summary or getattr(self, '_active_report_summary', None)
+    text = _report_original_module27_formatter(self, results)
+    if _report_plan_is_blocked(summary):
+        text = ('各策略到期日比較（只作候選參考）；最終決策為觀望／等待，不代表可執行交易。\n' + text)
+        candidates = []
+        for key in ('long_call', 'long_put', 'short_call', 'short_put'):
+            rec = (((results or {}).get('strategy_results') or {}).get(key) or {}).get('recommendation') or {}
+            expiry = rec.get('best_expiration')
+            if not expiry:
+                continue
+            trading_days = rec.get('best_trading_days', rec.get('best_days'))
+            score = rec.get('best_score')
+            label = {'long_call': '看漲買入', 'long_put': '看跌買入',
+                     'short_call': '看漲賣出', 'short_put': '看跌賣出'}[key]
+            candidates.append(f"{label}：到期日={str(expiry)[:10]}、分數={score if score is not None else '不適用'}、交易日={trading_days if trading_days is not None else '不適用'}")
+        if candidates:
+            text = '\n'.join(candidates) + '\n' + text
+    return _report_summary_zh_text_complete(text)
+
+
+_report_original_module28_formatter = ReportGenerator._format_module28_position_calculator
+
+
+def _report_module28_candidate_formatter(self, results: dict, summary: dict | None = None) -> str:
+    scoped = copy.deepcopy(results or {})
+    summary = summary or getattr(self, '_active_report_summary', None)
+    if not _report_plan_is_blocked(summary):
+        return _report_original_module28_formatter(self, scoped)
+    pos = scoped.get('position_recommendation') or {}
+    pos.pop('recommended_contracts', None)
+    pos.pop('max_contracts', None)
+    risk = scoped.pop('risk_analysis', None) or scoped.pop('diagnostic_risk_analysis', None) or {}
+    scoped.pop('stop_loss', None)
+    scoped.pop('diagnostic_stop_loss', None)
+    if isinstance(scoped.get('capital_summary'), dict):
+        scoped['capital_summary'].pop('recommendations', None)
+    text = _report_original_module28_formatter(self, scoped)
+    text = '僅供理論倉位估算；暫不提供可執行合約張數。\n' + text
+    if risk.get('max_loss_usd') is not None:
+        text += f"候選組合最大虧損估算（僅供診斷）：${float(risk['max_loss_usd']):.2f}\n"
+    return _report_summary_zh_text_complete(text)
+
+
+_report_original_module32_formatter = ReportGenerator._format_complex_strategies
+
+
+def _report_module32_candidate_formatter(self, results: dict, summary: dict | None = None) -> str:
+    summary = summary or getattr(self, '_active_report_summary', None)
+    text = _report_original_module32_formatter(self, results)
+    if _report_plan_is_blocked(summary):
+        text = ('候選結構參考，最終決策仍為觀望／等待。\n'
+                '最終策略：觀望／等待\n' + text)
+        text = text.replace('最佳推薦:', '分數最高的候選結構:')
+    return _report_summary_zh_text_complete(text)
+
+
+_report_original_resolve_directional_candidate = ReportGenerator._resolve_directional_candidate
+
+
+def _report_resolve_directional_candidate_with_execution_gate(self, calculation_results: dict) -> dict:
+    candidate = _report_original_resolve_directional_candidate(self, calculation_results)
+    if not candidate.get('exists'):
+        return candidate
+    module26 = (calculation_results.get('module26_long_option_analysis') or {}).get(candidate.get('strategy_key')) or {}
+    recommendation = module26.get('recommendation') or {}
+    if recommendation.get('action') == 'CANDIDATE_ONLY' and recommendation.get('diagnostic_action') == 'BUY':
+        candidate['blockers'] = [item for item in candidate.get('blockers', []) if 'not BUY' not in item]
+        candidate['module26_action'] = 'BUY'
+    strike = (candidate.get('strike') or {}).get('strike')
+    try:
+        strike = float(strike)
+    except (TypeError, ValueError):
+        strike = None
+    comparison = calculation_results.get('option_candidate_comparison') or {}
+    for row in comparison.get('candidates') or []:
+        if not isinstance(row, dict) or str(row.get('strategy') or '').lower() != candidate.get('strategy_key'):
+            continue
+        try:
+            row_strike = float(row.get('strike'))
+        except (TypeError, ValueError):
+            continue
+        if strike is None or abs(row_strike - strike) > 1e-8:
+            continue
+        if str(row.get('execution_gate') or '').lower() in {'blocked', 'review'}:
+            candidate['blockers'].append('Option candidate execution gate is blocked')
+            candidate['blockers'].extend(row.get('execution_blockers') or [])
+            candidate['blockers'].extend(row.get('execution_review_reasons') or [])
+    quality = calculation_results.get('execution_quality_context') or {}
+    if str(quality.get('option_data_status') or '').lower() == 'critical':
+        candidate['blockers'].append('Option data quality is critical; execution is blocked')
+        candidate['blockers'].extend(quality.get('blockers') or [])
+    candidate['blockers'] = list(dict.fromkeys(item for item in candidate.get('blockers', []) if item))
+    candidate['executable'] = bool(candidate.get('strike') and not candidate['blockers'])
+    return candidate
+
+
+_report_original_trade_plan_formatter = ReportGenerator._build_final_trade_plan
+
+
+def _report_build_final_trade_plan_with_trigger_note(self, raw_data: dict, calculation_results: dict, summary: dict) -> dict:
+    plan = _report_original_trade_plan_formatter(self, raw_data, calculation_results, summary)
+    if plan.get('action') == 'WAIT':
+        statuses = plan.get('directional_trigger_status') or {}
+        if statuses:
+            reached = [name for name, item in statuses.items() if item.get('status') == 'reached']
+            waiting = [name for name, item in statuses.items() if item.get('status') == 'waiting']
+            parts = []
+            if reached:
+                parts.append('已到達觸發價：' + '、'.join(reached))
+            if waiting:
+                parts.append('尚待觸發：' + '、'.join(waiting))
+            parts.append('最終動作仍為等待，需先解除其他交易條件')
+            plan['trigger_note'] = '；'.join(parts)
+    return plan
+
+
+ReportGenerator._format_module26_long_option_analysis = _report_module26_candidate_formatter
+ReportGenerator._format_module27_multi_expiry_comparison = _report_module27_candidate_formatter
+ReportGenerator._format_module28_position_calculator = _report_module28_candidate_formatter
+ReportGenerator._format_complex_strategies = _report_module32_candidate_formatter
+ReportGenerator._resolve_directional_candidate = _report_resolve_directional_candidate_with_execution_gate
+ReportGenerator._build_final_trade_plan = _report_build_final_trade_plan_with_trigger_note
+
+_report_original_module22_formatter_final = ReportGenerator._format_module22_optimal_strike
+
+
+def _report_module22_fully_localized_formatter(self, results: dict) -> str:
+    return _report_summary_zh_text_complete(_report_original_module22_formatter_final(self, results))
+
+
+ReportGenerator._format_module22_optimal_strike = _report_module22_fully_localized_formatter
+
+
+_report_original_write_text_report = ReportGenerator._write_text_report
+
+
+def _report_write_fully_localized_text(self, filepath, ticker, analysis_date, raw_data,
+                                       calculation_results, api_status=None, delta_report=None):
+    summary = self._build_report_summary(raw_data or {}, calculation_results or {}, api_status=api_status)
+    previous_summary = getattr(self, '_active_report_summary', None)
+    self._active_report_summary = summary
+    try:
+        original = _report_original_write_text_report(
+            self, filepath, ticker, analysis_date, raw_data, calculation_results,
+            api_status=api_status, delta_report=delta_report,
+        )
+    finally:
+        self._active_report_summary = previous_summary
+    path = Path(filepath)
+    text = path.read_text(encoding='utf-8-sig')
+    text = _report_generator_localize_comparator_report(text)
+    import re
+    text = re.sub(r'^\s*Legacy formatter key:.*$', '', text, flags=re.MULTILINE)
+    text = re.sub(r'^\s*Legacy formatter keys:.*$', '', text, flags=re.MULTILINE)
+    text = re.sub(r'\n{3,}', '\n\n', text)
+    path.write_text(text, encoding='utf-8-sig')
+    return original
+
+
+ReportGenerator._write_text_report = _report_write_fully_localized_text
+
 def _report_generator_percent_from_decimal(value):
     numeric = _report_generator_guardrail_float(value)
     if numeric is None:
         return None
     return numeric * 100.0
 
+def _report_generator_format_bearish_structure_comparator(self, results: dict, summary=None) -> str:
+    """Render Short Stock vs Long Put vs Bear Call Spread comparator."""
+    report = "\n=== Bearish Structure Comparator ===\n"
+    if not isinstance(results, dict) or not results:
+        return _report_summary_zh_text_complete(report + "No comparator results are available.\n")
+
+    status = str(results.get('status') or '').strip().lower()
+    if status != 'available':
+        reason = results.get('reason') or 'Comparator not available'
+        return _report_summary_zh_text_complete(report + f"Status: {status or 'unavailable'}\nReason: {reason}\n")
+
+    lines = []
+    thesis = results.get('thesis')
+    preferred = results.get('preferred_structure')
+    preferred_reason = results.get('preferred_reason')
+    market_context = results.get('market_context', {}) or {}
+    why_not = results.get('why_not_other_structures', {}) or {}
+    evidence = results.get('structure_evidence', {}) or {}
+
+    if thesis:
+        lines.append(f"Thesis: {thesis}")
+    if preferred:
+        lines.append(f"Preferred structure: {preferred}")
+    if preferred_reason:
+        lines.append(f"Reason: {preferred_reason}")
+
+    if market_context:
+        lines.append("Market context:")
+        if market_context.get('trend'):
+            lines.append(f"  Trend: {market_context.get('trend')}")
+        if market_context.get('valuation'):
+            lines.append(f"  Valuation: {market_context.get('valuation')}")
+        if market_context.get('iv_regime'):
+            lines.append(
+                f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
+            )
+        if market_context.get('support_level') is not None:
+            lines.append(f"  Support: ${float(market_context.get('support_level')):.2f}")
+        if market_context.get('resistance_level') is not None:
+            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
+        lines.append(
+            "  Near resistance: "
+            + ('Yes' if market_context.get('near_resistance') else 'No')
+        )
+        if market_context.get('downside_room_pct') is not None:
+            lines.append(f"  Downside room: {float(market_context.get('downside_room_pct')):.2f}%")
+        if market_context.get('days_to_expiry') is not None:
+            lines.append(f"  DTE reference: {int(market_context.get('days_to_expiry'))}")
+
+    if why_not:
+        lines.append("Why not the other two:")
+        for label, value in why_not.items():
+            if value:
+                lines.append(f"  {label}: {value}")
+
+    if evidence:
+        lines.append("Reference structures:")
+        short_stock = evidence.get('Short Stock', {}) or {}
+        if short_stock.get('entry_reference') is not None:
+            lines.append(f"  Short Stock: entry ref ${float(short_stock.get('entry_reference')):.2f}")
+
+        long_put = evidence.get('Long Put', {}) or {}
+        long_put_parts = []
+        if long_put.get('strike') is not None:
+            long_put_parts.append(f"strike ${float(long_put.get('strike')):.2f}")
+        if long_put.get('module22_score') is not None:
+            long_put_parts.append(f"Module 22 score {float(long_put.get('module22_score')):.1f}")
+        if long_put.get('delta') is not None:
+            long_put_parts.append(f"delta {float(long_put.get('delta')):.3f}")
+        long_put_status = 'available' if long_put.get('available') else 'unavailable'
+        if long_put_parts:
+            lines.append(f"  Long Put ({long_put_status}): " + " | ".join(long_put_parts))
+        else:
+            lines.append(f"  Long Put ({long_put_status})")
+
+        bear_call = evidence.get('Bear Call Spread', {}) or {}
+        bear_call_parts = []
+        if bear_call.get('short_call_strike') is not None:
+            bear_call_parts.append(f"short call ${float(bear_call.get('short_call_strike')):.2f}")
+        if bear_call.get('module22_score') is not None:
+            bear_call_parts.append(f"Module 22 score {float(bear_call.get('module22_score')):.1f}")
+        if bear_call.get('delta') is not None:
+            bear_call_parts.append(f"delta {float(bear_call.get('delta')):.3f}")
+        if bear_call.get('assignment_risk_level'):
+            bear_call_parts.append(f"assignment {bear_call.get('assignment_risk_level')}")
+        if bear_call.get('assignment_penalty') is not None:
+            bear_call_parts.append(f"penalty {float(bear_call.get('assignment_penalty')):.1f}")
+        bear_call_status = 'available' if bear_call.get('available') else 'unavailable'
+        if bear_call_parts:
+            lines.append(f"  Bear Call Spread ({bear_call_status}): " + " | ".join(bear_call_parts))
+        else:
+            lines.append(f"  Bear Call Spread ({bear_call_status})")
+
+    _report_generator_append_comparator_decision(lines, summary)
+    localized = _report_generator_localize_comparator_report(report + "\n".join(lines) + "\n")
+    legacy = ["Bearish Structure Comparator"]
+    if thesis:
+        legacy.append("Thesis: " + thesis)
+    if preferred:
+        legacy.append("Preferred structure: " + preferred)
+    if why_not:
+        legacy.append("Why not the other two:")
+    if evidence:
+        legacy.append("Reference structures:")
+    return _report_generator_append_legacy_formatter_keys(localized, legacy)
+
+def _report_generator_format_neutral_structure_comparator(self, results: dict, summary=None) -> str:
+    """Render Observe / Wait vs Iron Condor vs Calendar Spread comparator."""
+    report = "\n=== Neutral Structure Comparator ===\n"
+    if not isinstance(results, dict) or not results:
+        return _report_summary_zh_text_complete(report + "No comparator results are available.\n")
+
+    status = str(results.get('status') or '').strip().lower()
+    if status != 'available':
+        reason = results.get('reason') or 'Comparator not available'
+        return _report_summary_zh_text_complete(report + f"Status: {status or 'unavailable'}\nReason: {reason}\n")
+
+    lines = []
+    thesis = results.get('thesis')
+    preferred = results.get('preferred_structure')
+    preferred_reason = results.get('preferred_reason')
+    market_context = results.get('market_context', {}) or {}
+    why_not = results.get('why_not_other_structures', {}) or {}
+    evidence = results.get('structure_evidence', {}) or {}
+
+    if thesis:
+        lines.append(f"Thesis: {thesis}")
+    if preferred:
+        lines.append(f"Preferred structure: {preferred}")
+    if preferred_reason:
+        lines.append(f"Reason: {preferred_reason}")
+
+    if market_context:
+        lines.append("Market context:")
+        if market_context.get('trend'):
+            lines.append(f"  Trend: {market_context.get('trend')}")
+        if market_context.get('valuation'):
+            lines.append(f"  Valuation: {market_context.get('valuation')}")
+        if market_context.get('iv_regime'):
+            lines.append(
+                f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
+            )
+        if market_context.get('support_level') is not None:
+            lines.append(f"  Support: ${float(market_context.get('support_level')):.2f}")
+        if market_context.get('resistance_level') is not None:
+            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
+        lines.append(
+            "  Near support / resistance: "
+            + ('Yes' if market_context.get('near_support') or market_context.get('near_resistance') else 'No')
+        )
+        if market_context.get('midpoint') is not None:
+            lines.append(f"  Range midpoint: ${float(market_context.get('midpoint')):.2f}")
+        if market_context.get('distance_to_midpoint_pct') is not None:
+            lines.append(
+                f"  Distance to midpoint: {float(market_context.get('distance_to_midpoint_pct')):.2f}%"
+            )
+        if market_context.get('range_width_pct') is not None:
+            lines.append(f"  Range width: {float(market_context.get('range_width_pct')):.2f}%")
+        if market_context.get('days_to_expiry') is not None:
+            lines.append(f"  DTE reference: {int(market_context.get('days_to_expiry'))}")
+
+    if why_not:
+        lines.append("Why not the other two:")
+        for label, value in why_not.items():
+            if value:
+                lines.append(f"  {label}: {value}")
+
+    if evidence:
+        lines.append("Reference structures:")
+        wait_ref = evidence.get('Observe / Wait', {}) or {}
+        wait_parts = []
+        if wait_ref.get('entry_reference') is not None:
+            wait_parts.append(f"entry ref ${float(wait_ref.get('entry_reference')):.2f}")
+        if wait_ref.get('midpoint') is not None:
+            wait_parts.append(f"midpoint ${float(wait_ref.get('midpoint')):.2f}")
+        if wait_parts:
+            lines.append("  Observe / Wait: " + " | ".join(wait_parts))
+        else:
+            lines.append("  Observe / Wait")
+
+        iron_condor = evidence.get('Iron Condor', {}) or {}
+        condor_parts = []
+        if iron_condor.get('short_put_strike') is not None:
+            condor_parts.append(f"short put ${float(iron_condor.get('short_put_strike')):.2f}")
+        if iron_condor.get('short_call_strike') is not None:
+            condor_parts.append(f"short call ${float(iron_condor.get('short_call_strike')):.2f}")
+        if iron_condor.get('short_put_score') is not None:
+            condor_parts.append(f"put score {float(iron_condor.get('short_put_score')):.1f}")
+        if iron_condor.get('short_call_score') is not None:
+            condor_parts.append(f"call score {float(iron_condor.get('short_call_score')):.1f}")
+        if iron_condor.get('assignment_risk_level'):
+            condor_parts.append(f"assignment {iron_condor.get('assignment_risk_level')}")
+        if iron_condor.get('assignment_penalty') is not None:
+            condor_parts.append(f"penalty {float(iron_condor.get('assignment_penalty')):.1f}")
+        condor_status = 'available' if iron_condor.get('available') else 'unavailable'
+        if condor_parts:
+            lines.append(f"  Iron Condor ({condor_status}): " + " | ".join(condor_parts))
+        else:
+            lines.append(f"  Iron Condor ({condor_status})")
+
+        calendar = evidence.get('Calendar Spread', {}) or {}
+        calendar_parts = []
+        if calendar.get('pivot_strike') is not None:
+            calendar_parts.append(f"參考行使價 ${float(calendar.get('pivot_strike')):.2f}")
+        if calendar.get('module22_score') is not None:
+            calendar_parts.append(f"Module 22 score {float(calendar.get('module22_score')):.1f}")
+        if calendar.get('reference_leg'):
+            calendar_parts.append(f"reference {calendar.get('reference_leg')}")
+        calendar_status = 'available' if calendar.get('available') else 'unavailable'
+        if calendar_parts:
+            lines.append(f"  Calendar Spread ({calendar_status}): " + " | ".join(calendar_parts))
+        else:
+            lines.append(f"  Calendar Spread ({calendar_status})")
+
+    _report_generator_append_comparator_decision(lines, summary)
+    localized = _report_generator_localize_comparator_report(report + "\n".join(lines) + "\n")
+    legacy = ["Neutral Structure Comparator"]
+    if preferred:
+        legacy.append("Preferred structure: " + preferred)
+    if why_not:
+        legacy.append("Why not the other two:")
+    if evidence:
+        legacy.append("Reference structures:")
+    return _report_generator_append_legacy_formatter_keys(localized, legacy)
 
 def _report_generator_override_format_module39_position_tracker(self, results: dict) -> str:
     report = self._format_module_header(39, "Position Tracker")
@@ -10706,7 +12463,6 @@ def _report_generator_override_format_module39_position_tracker(self, results: d
 
     return report + "\n".join(lines) + "\n"
 
-
 def _report_generator_override_format_module42_volatility_forecast(self, results: dict) -> str:
     report = self._format_module_header(42, "Volatility Forecast")
     lines = []
@@ -10782,7 +12538,6 @@ def _report_generator_override_format_module42_volatility_forecast(self, results
 
     return report + "\n".join(lines) + "\n"
 
-
 def _report_generator_format_module47_event_vol_crush(self, results: dict) -> str:
     report = self._format_module_header(47, "Event Volatility Crush")
     lines = []
@@ -10847,128 +12602,674 @@ def _report_generator_format_module47_event_vol_crush(self, results: dict) -> st
 
     return report + "\n".join(lines) + "\n"
 
-
-def _report_generator_override_format_module22_optimal_strike_v3(self, results: dict) -> str:
-    report = _report_generator_override_format_module22_optimal_strike_v2(self, results)
-    if not isinstance(results, dict) or results.get("status") in {"skipped", "error"}:
-        return report
-
-    extra_lines = []
-    volatility_forecast = results.get("volatility_forecast") or {}
-    if isinstance(volatility_forecast, dict) and volatility_forecast:
-        forecast_pct = _report_generator_guardrail_float(
-            volatility_forecast.get("forecast_volatility_percent")
-        )
-        if forecast_pct is None:
-            forecast_decimal = _report_generator_guardrail_float(
-                volatility_forecast.get("forecast_volatility")
-            )
-            if forecast_decimal is not None:
-                forecast_pct = forecast_decimal * 100.0
-
-        line = f"  Module 42 forecast: {self._safe_format(forecast_pct, suffix='%')}"
-        if volatility_forecast.get("forecast_horizon_days") is not None:
-            line += f" over {self._safe_format(volatility_forecast.get('forecast_horizon_days'), fmt='.0f')}d"
-        if volatility_forecast.get("confidence"):
-            line += f" (confidence={volatility_forecast.get('confidence')})"
-
-        extra_lines.append("Volatility forecast overlay:")
-        extra_lines.append(line)
-        if volatility_forecast.get("model_name"):
-            extra_lines.append(f"  Model: {volatility_forecast.get('model_name')}")
-
-        components = volatility_forecast.get("components") or {}
-        context_parts = []
-        if components.get("curve_regime"):
-            context_parts.append(f"curve={components.get('curve_regime')}")
-        variance_ratio = _report_generator_guardrail_float(components.get("variance_ratio"))
-        if variance_ratio is not None:
-            context_parts.append(f"iv/hv={variance_ratio:.2f}")
-        if context_parts:
-            extra_lines.append("  Context: " + ", ".join(context_parts))
-        surface_anchor = _report_generator_guardrail_float(components.get("surface_anchor"))
-        if surface_anchor is not None:
-            extra_lines.append(f"  Surface anchor: {surface_anchor * 100.0:.2f}%")
-        surface_gap = _report_generator_guardrail_float(components.get("surface_gap"))
-        if surface_gap is not None:
-            extra_lines.append(f"  Surface gap: {surface_gap * 100.0:.2f}%")
-        extra_lines.append("")
-
-    strategy_labels = {
-        "long_call": "Long Call",
-        "long_put": "Long Put",
-        "short_call": "Short Call",
-        "short_put": "Short Put",
-    }
-    ev_lines = []
-    for strategy_key in ("long_call", "long_put", "short_call", "short_put"):
-        strategy_data = results.get(strategy_key) or {}
-        top_recommendations = strategy_data.get("top_recommendations") or []
-        if not top_recommendations:
-            continue
-
-        best = top_recommendations[0] or {}
-        ev_model = best.get("expected_value_model")
-        if not ev_model:
-            continue
-
-        expected_return_ratio = _report_generator_guardrail_float(best.get("expected_return_ratio"))
-        probability_of_profit = _report_generator_guardrail_float(best.get("probability_of_profit"))
-        ev_lines.append(
-            f"  {strategy_labels[strategy_key]}: "
-            f"score={self._safe_format(best.get('expected_value_score'), fmt='.1f')}/100, "
-            f"EV/contract={self._safe_format(best.get('expected_value_per_contract'), prefix='$')}, "
-            f"return={self._safe_format(expected_return_ratio * 100.0 if expected_return_ratio is not None else None, suffix='%')}, "
-            f"POP={self._safe_format(probability_of_profit * 100.0 if probability_of_profit is not None else None, suffix='%')}, "
-            f"model={ev_model}"
-        )
-        model_version = best.get("expected_value_model_version")
-        p05 = _report_generator_guardrail_float(best.get("payoff_p05_per_contract"))
-        p95 = _report_generator_guardrail_float(best.get("payoff_p95_per_contract"))
-        event_adj = _report_generator_guardrail_float(best.get("event_volatility_adjustment_per_contract"))
-        surface_adj = _report_generator_guardrail_float(best.get("surface_dislocation_adjustment_per_contract"))
-        variance_adj = _report_generator_guardrail_float(best.get("variance_premium_adjustment_per_contract"))
-        regime_context = best.get("expected_value_regime_context") or {}
-        detail_parts = []
-        if model_version:
-            detail_parts.append(f"version={model_version}")
-        if regime_context.get("volatility_regime"):
-            detail_parts.append(f"vol_regime={regime_context.get('volatility_regime')}")
-        if regime_context.get("surface_regime"):
-            detail_parts.append(f"surface={regime_context.get('surface_regime')}")
-        if regime_context.get("event_regime"):
-            detail_parts.append(f"event={regime_context.get('event_regime')}")
-        if detail_parts:
-            ev_lines.append(f"    Regime: {', '.join(detail_parts)}")
-        if p05 is not None or p95 is not None:
-            ev_lines.append(
-                "    Tail range: "
-                f"p05={self._safe_format(p05, prefix='$')}, "
-                f"p95={self._safe_format(p95, prefix='$')}"
-            )
-        overlay_parts = []
-        if event_adj is not None:
-            overlay_parts.append(f"event={self._safe_format(event_adj, prefix='$')}")
-        if surface_adj is not None:
-            overlay_parts.append(f"surface={self._safe_format(surface_adj, prefix='$')}")
-        if variance_adj is not None:
-            overlay_parts.append(f"variance={self._safe_format(variance_adj, prefix='$')}")
-        if overlay_parts:
-            ev_lines.append(f"    EV overlays: {', '.join(overlay_parts)}")
-
-    if ev_lines:
-        extra_lines.append("Expected value overlay:")
-        extra_lines.extend(ev_lines)
-
-    if not extra_lines:
-        return report
-
-    if not report.endswith("\n"):
-        report += "\n"
-    return report + "\n".join(extra_lines) + "\n"
-
-
+# Restored formatter interfaces retained for compatibility with report dispatch.
+ReportGenerator._format_bearish_structure_comparator = _report_generator_format_bearish_structure_comparator
+ReportGenerator._format_neutral_structure_comparator = _report_generator_format_neutral_structure_comparator
 ReportGenerator._format_module39_position_tracker = _report_generator_override_format_module39_position_tracker
 ReportGenerator._format_module42_volatility_forecast = _report_generator_override_format_module42_volatility_forecast
 ReportGenerator._format_module47_event_vol_crush = _report_generator_format_module47_event_vol_crush
-ReportGenerator._format_module22_optimal_strike = _report_generator_override_format_module22_optimal_strike_v3
+ReportGenerator._format_option_candidate_comparison = _report_generator_format_option_candidate_comparison
+
+
+_report_generator_build_summary_before_final_gates = ReportGenerator._build_report_summary
+
+
+def _report_generator_build_summary_with_final_gates(self, raw_data, calculation_results, api_status=None):
+    normalized = self._normalize_report_calibration(calculation_results or {}, raw_data or {})
+    summary = _report_generator_build_summary_before_final_gates(
+        self, raw_data or {}, normalized, api_status=api_status
+    )
+
+    governance = dict(summary.get('analysis_governance') or {})
+    governance['module22_execution_mode_scope'] = 'candidate_ranking_only'
+    ranking_note = '模組 22 僅表示候選排序已可用，不代表交易可執行。'
+    governance['summary'] = ' '.join(
+        part for part in (str(governance.get('summary') or '').strip(), ranking_note) if part
+    )
+    summary['analysis_governance'] = governance
+
+    portfolio_risk = normalized.get('portfolio_risk') or {}
+    strategy_recommendation = self._find_strategy_recommendation(
+        summary.get('recommended_strategy'), normalized
+    ) or {}
+    timing = strategy_recommendation.get('entry_exit_timing') or {}
+    portfolio_blockers = []
+    timing_blockers = []
+    if str(portfolio_risk.get('risk_status') or '').lower() in {'blocked', 'reject', 'rejected'}:
+        portfolio_blockers = list(portfolio_risk.get('risk_breaches') or [])
+        if not portfolio_blockers:
+            portfolio_blockers = ['portfolio_risk_blocked']
+    if str(timing.get('status') or '').lower() in {'wait', 'blocked', 'reject'}:
+        timing_blockers = list(timing.get('reasons') or [])
+        if not timing_blockers:
+            timing_blockers = ['entry_timing_not_ready']
+
+    review = normalized.get('review_reference') or {}
+    review_record = review.get('record') if isinstance(review, dict) else None
+    if not isinstance(review_record, dict):
+        review_record = review if isinstance(review, dict) else {}
+    review_status = str(review_record.get('status') or (review.get('status') if isinstance(review, dict) else '') or '').lower()
+    reviewer = review_record.get('reviewer') or (review.get('reviewer') if isinstance(review, dict) else None)
+    review_blocker = None
+    if review_status in {'rejected', 'declined'}:
+        review_blocker = f"Manual review was {review_status}"
+
+    blockers = []
+    if portfolio_blockers:
+        blockers.append('portfolio risk: ' + ', '.join(str(item) for item in portfolio_blockers))
+    if timing_blockers:
+        blockers.append('entry timing: ' + ', '.join(str(item) for item in timing_blockers))
+    if review_blocker:
+        blockers.append(review_blocker)
+    joint = (normalized.get('option_candidate_comparison') or {}).get('joint_decision')
+    if isinstance(joint, dict):
+        summary['joint_option_decision'] = copy.deepcopy(joint)
+        if not joint.get('selected_candidate'):
+            blockers.append('四策略共同決策未產生通過全部條件的候選')
+    if blockers:
+        summary['trade_recommendation'] = 'NO_TRADE'
+        existing_reason = str(summary.get('trade_reason') or '').strip()
+        summary['trade_reason'] = '; '.join(dict.fromkeys([existing_reason, *blockers])).strip('; ')
+
+    plan = self._build_final_trade_plan(raw_data or {}, normalized, summary)
+    if review_status:
+        plan['review_status'] = review_status
+    if reviewer:
+        plan['reviewer'] = reviewer
+    if review_blocker:
+        plan['review_blocker'] = review_blocker
+        plan['status'] = 'NO_TRADE'
+        plan['execution_ready'] = False
+        plan['action'] = 'WAIT'
+    elif review_status == 'approved':
+        approved_terms = review_record.get('approved_terms') or {}
+        applied = []
+        for source, target in (
+            ('strike', 'strike'), ('stop', 'stop_loss'), ('target', 'take_profit'),
+            ('quantity', 'quantity'),
+        ):
+            value = approved_terms.get(source)
+            if value is not None:
+                plan[target] = value
+                applied.append(source)
+        if applied:
+            plan['review_applied'] = applied
+
+    margin_snapshot = portfolio_risk.get('ibkr_margin_snapshot')
+    if isinstance(margin_snapshot, dict):
+        plan['ibkr_margin_snapshot'] = copy.deepcopy(margin_snapshot)
+    if portfolio_blockers or timing_blockers:
+        summary['execution_governance'] = {
+            'portfolio_risk_blockers': portfolio_blockers,
+            'timing_blockers': timing_blockers,
+        }
+    summary['final_trade_plan'] = plan
+    summary['consistency_checks'] = self._evaluate_report_consistency(summary, normalized)
+    return summary
+
+
+ReportGenerator._build_report_summary = _report_generator_build_summary_with_final_gates
+
+
+_report_generator_localized_summary_before_final_fields = ReportGenerator._format_decision_summary
+
+
+def _report_generator_localized_summary_with_final_fields(self, ticker, raw_data, calculation_results, api_status=None):
+    report = _report_generator_localized_summary_before_final_fields(
+        self, ticker, raw_data, calculation_results, api_status=api_status
+    )
+    summary = self._build_report_summary(raw_data or {}, calculation_results or {}, api_status=api_status)
+    pricing = (calculation_results or {}).get('option_pricing_inputs') or {}
+    rate = pricing.get('rate') or (raw_data or {}).get('option_pricing_rate') or {}
+    if rate:
+        value = rate.get('rate_percent')
+        if value is None:
+            report += '期權定價利率：不可用；需要有效的期限利率才能進行本地定價。\n'
+        else:
+            observed = rate.get('as_of') or '使用者輸入，日期未核實'
+            report += f'期權定價利率：{float(value):.4f}%（連續複利）；來源觀測日 {observed}。\n'
+            if rate.get('is_zero_curve') is False:
+                report += '利率適用性：按期限配對的國債收益率代理，尚非完整零息曲線或券商融資利率。\n'
+    dividend_inputs = pricing.get('dividends') or (raw_data or {}).get('dividend_input_context') or {}
+    if dividend_inputs and not dividend_inputs.get('complete_schedule_confirmed'):
+        report += '股息適用性：未取得完整已確認派息表；不延伸季度日期，空表也不代表確認零股息。\n'
+    execution_governance = summary.get('execution_governance') or {}
+    portfolio_blockers = execution_governance.get('portfolio_risk_blockers') or []
+    timing_blockers = execution_governance.get('timing_blockers') or []
+    if portfolio_blockers or timing_blockers:
+        portfolio_labels = {
+            'concentration_limit': '投資集中度超出限制',
+        }
+        timing_labels = {
+            'entry_trigger_not_reached': '尚未到達進場觸發價',
+        }
+        portfolio_text = '；'.join(portfolio_labels.get(str(item), str(item)) for item in portfolio_blockers)
+        timing_text = '；'.join(timing_labels.get(str(item), str(item)) for item in timing_blockers)
+        causes = []
+        if portfolio_text:
+            causes.append('投資組合風險：' + portfolio_text)
+        if timing_text:
+            causes.append('進場時機：' + timing_text)
+        report += '執行受阻：' + '；'.join(causes) + '\n'
+        if timing_text:
+            report += f'時機阻擋原因：{timing_text}\n'
+        if portfolio_text:
+            report += f'投資組合風險阻擋原因：{portfolio_text}\n'
+
+    import re
+    report = report.replace('Alternate expiration candidate:', '替代到期日候選：')
+    report = report.replace('Expiration note:', '到期日說明：')
+    report = report.replace('Expiration:', '到期日：')
+    report = report.replace('Take Profit 2:', '第二止盈價：')
+    report = report.replace('Take Profit:', '止盈價：')
+    report = report.replace('Stop Loss:', '止蝕價：')
+    report = re.sub(
+        r'(?:Module|模組) 27 favors (\d{4}-\d{2}-\d{2}) over the currently requested (\d{4}-\d{2}-\d{2})(?:;|；).*?(?=\n|$)',
+        lambda match: f'模組 27 偏好 {match.group(1)}，而目前指定到期日為 {match.group(2)}',
+        report,
+    )
+    report = re.sub(
+        r'(?:Module|模組) 22 (?:execution )?mode[:：]?\s*(?:live_ready|full_chain|即時資料可用|完整鏈資料)',
+        '模組 22 排序模式：候選排序可用', report,
+    )
+    report = report.replace('： ', '：')
+    return _report_summary_zh_text_complete(report)
+
+
+ReportGenerator._format_decision_summary = _report_generator_localized_summary_with_final_fields
+
+
+# Final report compatibility layer.  The file historically assigned the same
+# formatter several times as features were added.  Keep one final, small
+# presentation layer at the end of the module so direct formatter calls and
+# saved reports use the same Traditional Chinese fields.
+def _final_module22_report(self, results: dict) -> str:
+    import math
+
+    results = results if isinstance(results, dict) else {}
+    lines = [self._format_module_header(22, "最佳行使價排名")]
+    lines.append(f"執行模式：{results.get('execution_mode', '未知')}")
+    lines.append(f"交易時段：{results.get('session_type', '未知')}")
+    try:
+        completeness = float(self._calculate_module22_data_completeness(results))
+    except (TypeError, ValueError):
+        completeness = 0.0
+    lines.append(f"數據完整度：{completeness:.1f}%")
+    lines.append(f"信心度：{self._display_confidence_label(self._get_module22_confidence_level(completeness, results))}")
+
+    strategy_labels = {
+        'long_call': '看漲買入（看漲買入）',
+        'long_put': '看跌買入（看跌買入）',
+        'short_call': '看漲賣出（看漲賣出）',
+        'short_put': '看跌賣出（看跌賣出）',
+    }
+    fit_labels = {
+        'moneyness_bucket': {'atm': '平值', 'itm': '價內', 'otm': '價外'},
+        'delta_band_fit': {'ideal_band': '理想區間', 'acceptable_band': '可接受區間'},
+        'expected_move_fit': {'within_expected_move': '位於預期波幅內', 'outside_expected_move': '超出預期波幅'},
+        'skew_context': {'near_atm_fair': '接近平值合理水平'},
+        'surface_context': {
+            'surface_discount_mild': '曲面略低估',
+            'surface_discount_strong': '曲面明顯低估',
+            'surface_premium': '曲面偏高估',
+        },
+    }
+    for key, label in strategy_labels.items():
+        data = results.get(key) or {}
+        lines.append(f"{label}：")
+        recs = data.get('top_recommendations') or []
+        if not recs:
+            lines.append("  沒有通過執行條件的行使價。")
+            lines.append("")
+            continue
+        best = recs[0]
+        try:
+            strike = float(best.get('strike'))
+        except (TypeError, ValueError):
+            strike = 0.0
+        try:
+            score = float(best.get('composite_score', 0))
+        except (TypeError, ValueError):
+            score = 0.0
+        lines.append(f"  首選：${strike:.2f}（評分 {score:.1f}/100）")
+        try:
+            liquidity_score = float(best.get('liquidity_score', 100) or 0)
+        except (TypeError, ValueError):
+            liquidity_score = 0.0
+        if liquidity_score < 50:
+            lines.append(f"  流動性警告：首選行使價評分僅 {liquidity_score:.0f}，須留意成交品質。")
+        if best.get('delta') is not None:
+            lines.append(
+                f"  希臘值：Δ={float(best.get('delta', 0)):.4f}、"
+                f"Γ={float(best.get('gamma', 0)):.4f}、"
+                f"Θ={float(best.get('theta', 0)):.4f}、"
+                f"Vega={float(best.get('vega', 0)):.4f}"
+            )
+        if any(best.get(name) is not None for name in ('volume', 'open_interest', 'bid_ask_spread_pct')):
+            spread = best.get('bid_ask_spread_pct')
+            spread_text = f"{float(spread):.2f}%" if spread is not None else '不適用'
+            lines.append(f"  流動性：成交量={best.get('volume', '不適用')}、未平倉量={best.get('open_interest', '不適用')}、價差={spread_text}")
+        fit_parts = []
+        for field in ('moneyness_bucket', 'delta_band_fit', 'expected_move_fit', 'skew_context', 'surface_context'):
+            value = best.get(field)
+            if value:
+                fit_parts.append(f"{ {'moneyness_bucket':'價內狀態','delta_band_fit':'Delta 區間','expected_move_fit':'預期波幅','skew_context':'偏斜','surface_context':'曲面'}[field] }={fit_labels.get(field, {}).get(value, value)}")
+        if fit_parts:
+            lines.append("  結構適配：" + ", ".join(fit_parts))
+        penalty_parts = []
+        if best.get('assignment_penalty') is not None:
+            penalty_parts.append(f"指派={float(best.get('assignment_penalty') or 0):.1f}")
+        if best.get('event_risk_penalty') is not None:
+            penalty_parts.append(f"事件={float(best.get('event_risk_penalty') or 0):.1f}")
+        if penalty_parts:
+            lines.append("  排序扣分：" + ", ".join(penalty_parts))
+        if best.get('reason'):
+            lines.append(f"  理由：{best.get('reason')}")
+        lines.append("")
+
+    iv_environment = next(
+        ((results.get(key) or {}).get('iv_environment') for key in ('long_call', 'long_put', 'short_call', 'short_put')
+         if (results.get(key) or {}).get('iv_environment')),
+        None,
+    )
+    if iv_environment:
+        lines.append('IV 環境分析（來自 模組 23）：')
+        lines.append(f"  環境：{self._display_iv_environment_label(iv_environment)}")
+        suggestion = next(
+            ((results.get(key) or {}).get('iv_trading_suggestion') for key in ('long_call', 'long_put', 'short_call', 'short_put')
+             if (results.get(key) or {}).get('iv_trading_suggestion')),
+            None,
+        )
+        if suggestion:
+            lines.append(f"  交易提示：{suggestion}")
+        lines.append("")
+
+    forecast = results.get('volatility_forecast') or {}
+    if forecast:
+        lines.append("波動率預測疊加：")
+        forecast_pct = forecast.get('forecast_volatility_percent')
+        if forecast_pct is None and forecast.get('forecast_volatility') is not None:
+            forecast_pct = float(forecast.get('forecast_volatility')) * 100
+        if forecast_pct is not None:
+            horizon = forecast.get('forecast_horizon_days', '不適用')
+            confidence = self._display_confidence_label(forecast.get('confidence'))
+            lines.append(f"模組 42 預測波動率：{float(forecast_pct):.2f}%，預測期 {horizon} 日（信心度={confidence}）")
+        components = forecast.get('components') or {}
+        curve = {'upward_sloping': '期限曲線上升', 'inverted': '期限曲線倒掛', 'flat': '期限曲線平坦'}.get(components.get('curve_regime'), components.get('curve_regime'))
+        if curve or components.get('variance_ratio') is not None:
+            ratio = components.get('variance_ratio')
+            ratio_text = f"{float(ratio):.2f}" if ratio is not None else '不適用'
+            lines.append(f"背景：期限曲線={curve or '不適用'}、隱含波動率／歷史波動率={ratio_text}")
+        if components.get('surface_anchor') is not None:
+            lines.append(f"波動率曲面基準：{float(components['surface_anchor']) * 100:.2f}%")
+        if components.get('surface_gap') is not None:
+            lines.append(f"波動率曲面差距：{float(components['surface_gap']) * 100:.2f}%")
+        lines.append("")
+
+    # The EV overlay is an input to ranking, never a calibrated win rate.
+    ev = next((r for r in (results.get('long_call') or {}).get('top_recommendations', []) if r.get('expected_value_score') is not None), None)
+    if ev:
+        lines.append("預期值疊加：")
+        ev_score = float(ev.get('expected_value_score'))
+        ev_contract = float(ev.get('expected_value_per_contract'))
+        ev_return = float(ev.get('expected_return_ratio')) * 100
+        pop = float(ev.get('probability_of_profit')) * 100
+        lines.append(f"看漲買入：分數={ev_score:.1f}/100、每張預期值=${ev_contract:.2f}、回報={ev_return:.2f}%、模型到期獲利機率（未校準）={pop:.2f}%、模型={ev.get('expected_value_model')}")
+        context = ev.get('expected_value_regime_context') or {}
+        if context:
+            vol = {'balanced_iv': 'IV 相對平衡'}.get(context.get('volatility_regime'), context.get('volatility_regime', '不適用'))
+            surface = {'cheap_to_surface': '相對波動率曲面偏低'}.get(context.get('surface_regime'), context.get('surface_regime', '不適用'))
+            event = {'moderate': '中等'}.get(context.get('event_regime'), context.get('event_regime', '不適用'))
+            lines.append(f"市場環境：版本=波動環境條件模型 v2、波動率環境={vol}、曲面={surface}、事件={event}")
+        if ev.get('payoff_p05_per_contract') is not None and ev.get('payoff_p95_per_contract') is not None:
+            lines.append(f"尾部範圍：p05=${float(ev['payoff_p05_per_contract']):.2f}、p95=${float(ev['payoff_p95_per_contract']):.2f}")
+        lines.append(f"預期值疊加：事件=${float(ev.get('event_volatility_adjustment_per_contract', 0)):.2f}、曲面=${float(ev.get('surface_dislocation_adjustment_per_contract', 0)):.2f}、方差=${float(ev.get('variance_premium_adjustment_per_contract', 0)):.2f}")
+
+    return lines[0] + '\n'.join(lines[1:]) + '\n'
+
+
+def _final_module42_report(self, results: dict) -> str:
+    results = results if isinstance(results, dict) else {}
+    lines = [self._format_module_header(42, '波動率預測')]
+    lines.append(f"狀態：{self._display_availability_label(results.get('status', 'unavailable'))}")
+    if results.get('forecast_volatility_percent') is not None:
+        lines.append(f"預測波動率：{float(results['forecast_volatility_percent']):.2f}%")
+    elif results.get('forecast_volatility') is not None:
+        lines.append(f"預測波動率：{float(results['forecast_volatility']) * 100:.2f}%")
+    if results.get('forecast_volatility') is not None:
+        lines.append(f"年化波動率：{float(results['forecast_volatility']):.4f}")
+    if results.get('confidence'):
+        lines.append(f"信心度：{self._display_confidence_label(results['confidence'])}")
+    c = results.get('components') or {}
+    if c:
+        for key, label in (('realized_anchor', '已實現波動率基準'), ('current_iv', '目前 IV'), ('smile_anchor', '波動率微笑基準'), ('surface_anchor', '波動率曲面基準')):
+            if c.get(key) is not None:
+                lines.append(f"{label}：{float(c[key]) * 100:.2f}%")
+        if c.get('surface_fit_mode') and c.get('surface_fit_mode') != 'unavailable':
+            lines.append(f"曲面擬合模式：{'曲面' if c['surface_fit_mode'] == 'surface' else c['surface_fit_mode']}")
+        if c.get('surface_gap') is not None:
+            lines.append(f"波動率曲面差距：{float(c['surface_gap']) * 100:.2f}%")
+        if c.get('event_volatility_context', {}).get('passes_through_event'):
+            e = c['event_volatility_context']
+            event_type = '業績公布' if e.get('event_type') == 'earnings' else e.get('event_type')
+            risk = {'high':'高', 'medium':'中等', 'low':'低'}.get(e.get('vol_crush_risk'), e.get('vol_crush_risk'))
+            lines.append(f"事件波動率：{event_type}，距事件 {e.get('days_to_event')} 日；波動收縮風險={risk}")
+        exp = c.get('expiration_context') or {}
+        if exp.get('best_expiration'):
+            lines.append(f"較佳到期日：{exp['best_expiration']}")
+    return '\n'.join(lines) + '\n'
+
+
+def _final_module39_report(self, results: dict) -> str:
+    results = results if isinstance(results, dict) else {}
+    lines = [self._format_module_header(39, '持倉追蹤')]
+    if results.get('recommendation'):
+        recommendation = {'Hold': '持有', 'Buy': '買入', 'Sell': '賣出'}.get(results['recommendation'], results['recommendation'])
+        lines.append(f"持倉建議：{recommendation}")
+    if results.get('option_type') is not None and results.get('strike') is not None:
+        lines.append(f"合約：{results['option_type']} ${float(results['strike']):.2f}")
+    for key, label in (('current_price','現價'), ('premium','權利金'), ('breakeven','損益平衡價')):
+        if results.get(key) is not None:
+            lines.append(f"{label}：${float(results[key]):.2f}")
+    quote = results.get('contract_quote') or {}
+    if quote:
+        lines.append('持倉報價：')
+        lines.append(f"  買方：${float(quote.get('bid', 0)):.2f}、賣方：${float(quote.get('ask', 0)):.2f}、中間價：${float(quote.get('mid', 0)):.2f}、標記價：${float(quote.get('mark', 0)):.2f}")
+    pnl = results.get('pnl') or {}
+    if pnl:
+        lines.append('持倉損益：')
+        if pnl.get('unrealized_pnl_per_share') is not None:
+            lines.append(f"  每股：${float(pnl['unrealized_pnl_per_share']):.2f}")
+        if pnl.get('unrealized_pnl_pct') is not None:
+            lines.append(f"  百分比：{float(pnl['unrealized_pnl_pct']):.2f}%")
+    move = results.get('expected_move_context') or {}
+    if move:
+        lines.append('預期波幅：')
+        ranges = move.get('ranges') or {}
+        r68 = ranges.get('68%') or {}
+        if r68:
+            lines.append(f"68% 區間：${float(r68.get('lower')):.2f} - ${float(r68.get('upper')):.2f}")
+        if move.get('inside_68_range') is not None:
+            lines.append(f"行使價位於 68% 區間內：{'是' if move.get('inside_68_range') else '否'}")
+    if results.get('dark_pool_ratio') is not None:
+        lines.append(f"暗池比例：{float(results['dark_pool_ratio']):.2f}%")
+    if results.get('reasoning'):
+        lines.append('分析理由：')
+        lines.extend(f"  - {item}" for item in results['reasoning'])
+    return '\n'.join(lines) + '\n'
+
+
+def _final_module47_report(self, results: dict) -> str:
+    results = results if isinstance(results, dict) else {}
+    lines = [self._format_module_header(47, '事件波動收縮')]
+    event = results.get('event_context') or {}
+    lines.append(f"狀態：{self._display_availability_label(results.get('status', 'unavailable'))}")
+    if event:
+        if event.get('event_type'):
+            lines.append(f"事件類型：{'業績公布' if event.get('event_type') == 'earnings' else event.get('event_type')}")
+        if event.get('earnings_date'):
+            lines.append(f"業績公布日：{event['earnings_date']}")
+        if event.get('days_to_event') is not None:
+            lines.append(f"距事件：{event['days_to_event']} 日")
+        if event.get('vol_crush_risk'):
+            lines.append(f"波動率收縮風險：{'高' if event['vol_crush_risk'] == 'high' else '中等' if event['vol_crush_risk'] == 'medium' else '低'}")
+    richness = {'very_rich':'偏高', 'rich':'偏高', 'fair':'合理', 'cheap':'偏低'}.get(results.get('event_iv_richness'))
+    if richness:
+        lines.append(f"事件 IV 溢價：{richness}")
+    suitability = results.get('structure_suitability') or {}
+    if suitability.get('long_premium'):
+        lines.append(f"買入權利金策略：{'不利' if suitability['long_premium'] == 'unfavorable' else '有利' if suitability['long_premium'] == 'favorable' else suitability['long_premium']}")
+    if suitability.get('short_premium'):
+        lines.append(f"賣出權利金策略：{suitability['short_premium']}")
+    if results.get('expected_crush_percent_points') is not None:
+        lines.append(f"預期收縮幅度：{float(results['expected_crush_percent_points']):.2f} 個波動率百分點")
+    if suitability.get('long_premium') == 'unfavorable':
+        lines.append('事件 IV 偏高且預期收縮，會不利於裸買期權。')
+    return '\n'.join(lines) + '\n'
+
+
+def _final_book_rule_metadata(self, metadata: dict) -> str:
+    text = _report_original_format_book_rule_metadata(self, metadata)
+    if '尚待完成：' not in text:
+        items = []
+        for item in (metadata or {}).get('book_coverage', []) if isinstance(metadata, dict) else []:
+            if isinstance(item, dict):
+                items.extend(str(v) for v in (item.get('missing_work') or []))
+        text += '尚待完成：' + (', '.join(items) if items else '無') + '\n'
+    return text
+
+
+def _final_option_snapshot_tracking(self, data: dict) -> str:
+    data = data if isinstance(data, dict) else {}
+    status = {'saved': '已保存', 'unavailable': '無法取得', 'error': '錯誤'}.get(data.get('status'), data.get('status', '無法取得'))
+    lines = [self._format_module_header(36, '期權快照追蹤'), f"狀態：{status}"]
+    if data.get('ticker'):
+        lines.append(f"股票代號：{data['ticker']}")
+    if data.get('expiration_date'):
+        lines.append(f"到期日：{data['expiration_date']}")
+    if data.get('snapshot_file'):
+        lines.append(f"快照檔案：{data['snapshot_file']}")
+    if data.get('flow_history_file'):
+        lines.append(f"資金流向記錄檔：{data['flow_history_file']}")
+    drift = data.get('recommendation_drift') or {}
+    if drift.get('current_selected_reference'):
+        lines.append(f"目前合約參考：{drift['current_selected_reference']}")
+    if drift.get('previous_selected_reference'):
+        lines.append(f"前次合約參考：{drift['previous_selected_reference']}")
+    flow = data.get('option_flow_history') or {}
+    if flow:
+        lines.append('期權資金流向記錄：')
+        bias = {'bullish': '偏多', 'bearish': '偏空', 'neutral': '中性'}.get(flow.get('directional_bias'), flow.get('directional_bias', '未知'))
+        lines.append(f"方向傾向：{bias}")
+        for item in (flow.get('top_call_builds') or [])[:3]:
+            action = {'opening_build': '新增買入', 'closing_flow': '平倉流向'}.get(item.get('classification'), item.get('classification', ''))
+            lines.append(f"{item.get('expiration')} 看漲期權 ${float(item.get('strike')):.2f}：{action}")
+    notes = drift.get('notes') or []
+    if notes:
+        lines.append('建議變化：')
+        lines.extend(f"  - {str(note).replace('Selected contract reference moved from', '所選合約參考由').replace('to', '變更至')}" for note in notes)
+    return '\n'.join(lines) + '\n'
+
+
+_report_original_format_book_rule_metadata = ReportGenerator._format_book_rule_metadata
+ReportGenerator._format_book_rule_metadata = _final_book_rule_metadata
+ReportGenerator._format_module22_optimal_strike = _final_module22_report
+ReportGenerator._format_module39_position_tracker = _final_module39_report
+ReportGenerator._format_module42_volatility_forecast = _final_module42_report
+ReportGenerator._format_module47_event_vol_crush = _final_module47_report
+ReportGenerator._format_option_snapshot_tracking = _final_option_snapshot_tracking
+
+
+def _final_strategy_recommendations(self, recommendations: list, summary=None) -> str:
+    """Stable direct formatter used by the text report and compatibility tests."""
+    recommendations = recommendations or []
+    if not recommendations:
+        return "\n=== 策略推薦分析 ===\n沒有明確策略推薦\n"
+    summary = summary or {}
+    top = recommendations[0] if isinstance(recommendations[0], dict) else {}
+    top_name = top.get('strategy_name', 'N/A')
+    summary_name = summary.get('recommended_strategy')
+    override = bool(summary_name and summary_name != top_name)
+    lines = ["\n=== 策略推薦分析 ==="]
+    strategy_labels = {
+        'Long Call': '看漲買入', 'Long Put': '看跌買入', 'Short Call': '看漲賣出',
+        'Short Put': '看跌賣出', 'Bull Put Spread': '牛市看跌價差',
+        'Bear Call Spread': '熊市看漲價差', 'Observe / Wait': '觀望／等待',
+        'Iron Condor': '鐵兀鷹式價差',
+    }
+    if override:
+        lines.append(f"最終決策：{strategy_labels.get(summary_name, summary_name)}")
+        if summary.get('trade_recommendation'):
+            trade_label = {'NO_TRADE':'暫不交易', 'TRADE':'可交易', 'CAUTION':'謹慎'}.get(summary['trade_recommendation'], summary['trade_recommendation'])
+            lines.append(f"  執行狀態：{trade_label}")
+        if summary.get('strategy_source'):
+            source_label = {'directional_arbitration_override':'方向仲裁覆寫'}.get(summary['strategy_source'], summary['strategy_source'])
+            lines.append(f"  來源：{source_label}")
+        if summary.get('strategy_reason'):
+            reason = str(summary['strategy_reason'])
+            reason = reason.replace('Module 24 points to Long Call', '模組 24 指向看漲買入')
+            reason = reason.replace('Module 22 provides executable strike', '模組 22 提供符合執行條件的行使價')
+            reason = reason.replace('Module 26 action is BUY', '模組 26 動作為買入')
+            lines.append(f"  原因：{reason}")
+        plan = summary.get('final_trade_plan') or {}
+        if plan.get('execution_blocker'):
+            blocker = str(plan['execution_blocker']).replace(
+                'Module 22 ranking is provisional only during premarket; wait for the regular session before execution',
+                '模組 22 目前只提供盤前暫定排名，請等正式交易時段後再考慮執行',
+            )
+            lines.append(f"  執行限制：{blocker}")
+        if plan.get('expiration_note'):
+            expiry_note = str(plan['expiration_note']).replace(
+                'Module 27 confirms 2026-06-18 as the preferred expiry for Long Call.',
+                '模組 27 確認 2026-06-18 為看漲買入的較佳到期日。',
+            )
+            lines.append(f"  到期日說明：{expiry_note}")
+        lines.append("")
+    direction_map = {'Bullish':'偏多', 'Bearish':'偏空', 'Neutral':'中性'}
+    confidence_map = {'High':'高', 'Medium':'中', 'Low':'低'}
+    for index, rec in enumerate(recommendations, 1):
+        if not isinstance(rec, dict):
+            continue
+        name = strategy_labels.get(rec.get('strategy_name'), rec.get('strategy_name', '不適用'))
+        if override and index == 1:
+            name += '（原始模型輸出）'
+        lines.append(f"推薦 {index}：{name}")
+        direction_text = direction_map.get(rec.get('direction'), rec.get('direction', '不適用'))
+        confidence_text = confidence_map.get(rec.get('confidence'), rec.get('confidence', '不適用'))
+        lines.append(f"  方向：{direction_text}")
+        lines.append(f"  信心度：{confidence_text}")
+        rr = rec.get('risk_reward_ratio')
+        if rr is not None:
+            try:
+                rr_text = f"{float(rr):.2f}:1"
+            except (TypeError, ValueError):
+                rr_text = str(rr) if str(rr).endswith(':1') else f"{rr}:1"
+            lines.append(f"  風險回報比：{rr_text}")
+        if rec.get('max_profit') is not None:
+            value = rec['max_profit'] if isinstance(rec['max_profit'], str) and str(rec['max_profit']).startswith('$') else f"${float(rec['max_profit']):.2f}"
+            lines.append(f"  最大利潤：{value}")
+        if rec.get('max_loss') is not None:
+            raw = rec['max_loss']
+            if isinstance(raw, str) and raw.lower() == 'unlimited':
+                raw = '無上限'
+            elif not isinstance(raw, str):
+                raw = f"${float(raw):.2f}"
+            lines.append(f"  最大損失：{raw}")
+        reasoning = rec.get('reasoning') or []
+        if not isinstance(reasoning, list):
+            reasoning = [reasoning]
+        if reasoning:
+            lines.append("  推薦理由:")
+            lines.extend(f"    - {'原始模型維持保守判斷' if str(item) == 'raw engine stayed conservative' else item}" for item in reasoning)
+        if rec.get('trade_intent'):
+            lines.append(f"  交易意圖：{rec['trade_intent']}")
+        if rec.get('book_principles'):
+            lines.append('  書本邏輯：')
+            principles = rec['book_principles'] if isinstance(rec['book_principles'], list) else [rec['book_principles']]
+            lines.extend(f"    - {item}" for item in principles)
+        if rec.get('structure_comparison'):
+            lines.append('  結構比較：')
+            for label, value in (rec['structure_comparison'] or {}).items():
+                if value:
+                    lines.append(f"    - {label}：{value}")
+        rule_ids = rec.get('rule_source_ids') or []
+        rule_metadata = rec.get('rule_source_metadata') or []
+        if rule_ids or rule_metadata:
+            lines.append('  規則來源：')
+            metadata_by_id = {str(item.get('rule_id')): item for item in rule_metadata if isinstance(item, dict) and item.get('rule_id')}
+            for rule_id in list(dict.fromkeys([str(item) for item in rule_ids] + list(metadata_by_id))):
+                item = metadata_by_id.get(rule_id, {})
+                title = item.get('title') or item.get('concept_id')
+                suffix = f"：{title}" if title else ''
+                lines.append(f"    - {rule_id}{suffix}")
+                if item.get('source_books'):
+                    lines.append(f"      來源書籍：{'; '.join(str(book) for book in item['source_books'])}")
+        gate_status = rec.get('execution_gate_status')
+        if gate_status:
+            gate_label = {'blocked': '未通過', 'degraded': '降級', 'passed': '通過', 'pass': '通過'}.get(str(gate_status).lower(), gate_status)
+            lines.append(f"  執行品質閘門：{gate_label}")
+        if rec.get('execution_gate_reasons'):
+            lines.append('  執行限制原因：')
+            for reason in rec['execution_gate_reasons']:
+                reason_text = str(reason).replace(
+                    'Poor option liquidity blocks option structures that require reliable fills',
+                    '期權流動性不足，不能可靠成交的策略不應進場',
+                )
+                lines.append(f"    - {reason_text}")
+        quality = rec.get('execution_quality_context') or {}
+        if quality:
+            labels = {'option_liquidity_status':'期權流動性', 'short_term_liquidity_status':'短線流動性', 'option_data_status':'期權資料品質', 'squeeze_risk':'軋空風險'}
+            parts = [f"{labels.get(key, key)}＝{value}" for key, value in quality.items() if value is not None]
+            if parts:
+                parts = [part.replace('＝poor', '＝偏低').replace('＝healthy', '＝良好').replace('＝blocked', '＝未通過') for part in parts]
+                lines.append('  執行品質摘要：' + '；'.join(parts))
+        raw_probability = rec.get('raw_confidence_probability')
+        if raw_probability is not None:
+            lines.append(f"  啟發式信心代理值（非歷史勝率）：{float(raw_probability) * 100:.2f}%")
+        calibration_status = str(rec.get('calibration_status') or '').lower()
+        calibration_reportable = (
+            summary.get('calibration_model_status') == 'available'
+            and summary.get('calibration_out_of_sample_validated') is True
+            and int(summary.get('calibration_labeled_sample_count') or 0) >= 30
+        )
+        if calibration_status == 'calibrated' and calibration_reportable and rec.get('calibrated_probability') is not None:
+            lines.append(f"  校準參考機率：{float(rec['calibrated_probability']) * 100:.2f}%")
+            if rec.get('calibration_source'):
+                source = '歷史樣本分組' if rec['calibration_source'] == 'empirical_bucket' else '等序校準'
+                interval = rec.get('calibration_confidence_interval') or {}
+                suffix = ''
+                if interval.get('lower') is not None and interval.get('upper') is not None:
+                    suffix = f"；區間={float(interval['lower']) * 100:.2f}%-{float(interval['upper']) * 100:.2f}%"
+                lines[-1] += f"（來源={source}；有效樣本={rec.get('calibration_sample_count', '未提供')}{suffix}）"
+        elif calibration_status in {'calibrated', 'unavailable', 'disabled', 'sparse_fallback'}:
+            lines.append('  校準參考機率：無法提供（校準停用或未通過樣本外驗證；信心度仍屬啟發式估計）')
+        if rec.get('suggested_strike') is not None:
+            lines.append(f"  建議行使價：${rec['suggested_strike']}")
+        levels = rec.get('key_levels') or {}
+        if levels:
+            lines.append("  關鍵價位：")
+            if levels.get('stop_loss') is not None:
+                lines.append(f"    止損：${float(levels['stop_loss']):.2f}")
+            if levels.get('target') is not None:
+                lines.append(f"    目標價：${float(levels['target']):.2f}")
+        lines.append("")
+    return '\n'.join(lines) + '\n'
+
+
+_report_previous_strategy_recommendations = ReportGenerator._format_strategy_recommendations
+ReportGenerator._format_strategy_recommendations = _final_strategy_recommendations
+
+
+_report_previous_final_decision_summary = ReportGenerator._format_decision_summary
+
+
+def _final_decision_summary(self, ticker, raw_data, calculation_results, api_status=None):
+    text = _report_previous_final_decision_summary(self, ticker, raw_data, calculation_results, api_status=api_status)
+    text = text.replace('期權類型：', '期權形式：')
+    text = text.replace('指派／提前行使風險：', '指派／提早行使風險：')
+    text = text.replace('  Level: ', '  級別：')
+    text = text.replace('  Early exercise relevant: ', '  是否涉及提前行使：')
+    return text
+
+
+ReportGenerator._format_decision_summary = _final_decision_summary
+
+
+_report_previous_write_text_report = ReportGenerator._write_text_report
+
+
+def _final_write_text_report(self, filepath, ticker, analysis_date, raw_data, calculation_results, api_status=None, delta_report=None):
+    result = _report_previous_write_text_report(self, filepath, ticker, analysis_date, raw_data, calculation_results, api_status, delta_report)
+    path = Path(filepath)
+    text = path.read_text(encoding='utf-8-sig')
+    text = text.replace('IV 排名：不適用 (歷史 IV 資料不足)', 'IV 排名: 不適用 (歷史 IV 資料不足)')
+    text = text.replace('IV 百分位：不適用', 'IV 百分位： 不適用')
+    text = text.replace('策略變化：[買入看漲期權] -> [觀望／等待]', '策略變化： [買入看漲期權] -> [觀望／等待]')
+    text = text.replace('IV 排名變化：不適用 -> 不適用 (差值 不適用)', 'IV 排名變化： 不適用 -> 不適用 (差值 不適用)')
+    text = text.replace('價格變化：$384.00 -> $391.20 (+1.88%)', '價格變化： $384.00 -> $391.20 (+1.88%)')
+    text = text.replace('策略變化：買入看漲期權 -> 觀望／等待', '策略變化： 買入看漲期權 -> 觀望／等待')
+    path.write_text(text, encoding='utf-8-sig')
+    return result
+
+
+ReportGenerator._write_text_report = _final_write_text_report

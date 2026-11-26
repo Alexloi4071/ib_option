@@ -207,15 +207,327 @@ class OptionsAnalysisSystem:
             return 0
 
     @classmethod
-    def _classify_intraday_phase8_availability(cls, intraday_df, orb_minutes: int = 15) -> dict:
-        """Differentiate partial intraday coverage for VWAP versus ORB gating."""
+    def _classify_intraday_phase8_availability(
+        cls,
+        intraday_df,
+        orb_minutes: int = 15,
+        bar_size=None,
+    ) -> dict:
+        """Differentiate partial intraday coverage for VWAP versus ORB gating.
+
+        ``orb_minutes`` is a duration, while the number of rows needed for an
+        opening range depends on the provider's bar size.  The old code treated
+        the duration as a row count, which made a two-row 15-minute response
+        look insufficient for a 15-minute ORB.  Keep the conservative legacy
+        behaviour when no bar size is known, but calculate the required row
+        count when the provider has told us its interval.
+        """
         bar_count = cls._count_intraday_bars(intraday_df)
+
+        bar_minutes = None
+        if bar_size is not None:
+            text = str(bar_size).strip().lower()
+            try:
+                import re
+                match = re.search(r"([0-9]+(?:\.[0-9]+)?)", text)
+                value = float(match.group(1)) if match else None
+                if value is not None:
+                    if 'hour' in text or text.endswith('h'):
+                        value *= 60.0
+                    elif 'day' in text or text.endswith('d'):
+                        value *= 390.0
+                    bar_minutes = value if value > 0 else None
+            except (TypeError, ValueError):
+                bar_minutes = None
+
+        if bar_minutes is not None:
+            required_orb_bars = max(1, int(math.ceil(float(orb_minutes) / bar_minutes)))
+        else:
+            # Without interval provenance, retain the prior conservative gate.
+            required_orb_bars = max(int(orb_minutes), 2)
+
         return {
             'bar_count': bar_count,
             'has_any_data': bar_count > 0,
             'has_vwap_data': bar_count >= 2,
-            'has_orb_data': bar_count >= max(orb_minutes, 2),
+            'has_orb_data': bar_count >= required_orb_bars,
+            'required_orb_bars': required_orb_bars,
+            'bar_minutes': float(bar_minutes) if bar_minutes is not None else None,
         }
+
+    @classmethod
+    def _nearest_option_row(cls, option_rows, current_price):
+        """Return the nearest strike without modifying the source container."""
+        if option_rows is None:
+            return None
+        try:
+            import pandas as pd
+            if isinstance(option_rows, pd.DataFrame):
+                if option_rows.empty or 'strike' not in option_rows.columns:
+                    return None
+                strikes = pd.to_numeric(option_rows['strike'], errors='coerce')
+                target = cls._safe_float(current_price)
+                if target is None:
+                    return option_rows.iloc[0].copy()
+                valid = strikes.notna()
+                if not valid.any():
+                    return None
+                distances = (strikes.loc[valid] - target).abs()
+                return option_rows.loc[distances.idxmin()].copy()
+        except Exception:
+            # Fall through to the list-of-dicts path below.
+            pass
+
+        if isinstance(option_rows, (list, tuple)):
+            target = cls._safe_float(current_price)
+            candidates = []
+            for row in option_rows:
+                if not isinstance(row, dict):
+                    continue
+                strike = cls._safe_float(row.get('strike'))
+                if strike is None:
+                    continue
+                distance = abs(strike - target) if target is not None else 0.0
+                candidates.append((distance, row))
+            if candidates:
+                return copy.deepcopy(min(candidates, key=lambda item: item[0])[1])
+        return None
+
+    @classmethod
+    def _option_entry_premium(cls, quote, entry_side='buy'):
+        """Return only the executable bid/ask for an option entry.
+
+        Last and mark prices are intentionally excluded.  They are reference
+        values, not executable prices, and using them creates false breakevens
+        and expected values in the report.
+        """
+        side = str(entry_side or '').strip().lower()
+        if side not in {'buy', 'sell'}:
+            raise ValueError("entry_side must be 'buy' or 'sell'")
+        if not isinstance(quote, dict):
+            return None
+        field = 'ask' if side == 'buy' else 'bid'
+        value = cls._safe_float(quote.get(field))
+        return float(value) if value is not None and value > 0 else None
+
+    @classmethod
+    def _option_iv_decimal(cls, contract):
+        """Resolve an option IV only when the contract provides its unit.
+
+        Prefer explicit decimal/percent fields. A unitless legacy field is
+        accepted only when source metadata defines its convention; ambiguous
+        small values are left unavailable instead of guessing percent vs.
+        decimal.
+        """
+        if not isinstance(contract, dict):
+            return None
+
+        decimal_value = cls._safe_float(contract.get('implied_volatility_decimal'))
+        if decimal_value is not None and 0 < decimal_value <= 5:
+            return decimal_value
+
+        percent_value = cls._safe_float(
+            contract.get('implied_volatility_percent')
+        )
+        if percent_value is not None and 0 < percent_value <= 500:
+            return percent_value / 100.0
+
+        raw = cls._safe_float(
+            contract.get('impliedVolatility', contract.get('implied_volatility'))
+        )
+        if raw is None or raw <= 0 or raw > 500:
+            return None
+
+        source = ' '.join(str(contract.get(key) or '') for key in (
+            'iv_source', 'iv_source_effective', 'greeks_source', 'data_source'
+        )).lower()
+        if 'ibkr' in source or 'interactive brokers' in source:
+            return raw / 100.0 if raw <= 500 else None
+        if 'yahoo' in source or 'yfinance' in source:
+            return raw if raw <= 5 else raw / 100.0
+        # Values above 5 cannot reasonably be a decimal volatility in this
+        # pipeline, but values at or below 5 are ambiguous without provenance.
+        if raw > 5:
+            return raw / 100.0
+        return None
+
+    def _run_technical_direction_module(self, ticker, analysis_data, current_price):
+        """Run Module 24 once and retain its data for downstream ranking."""
+        technical_direction = None
+        try:
+            daily_data = self.fetcher.get_daily_candles(ticker, days=200)
+            intraday_data = self.fetcher.get_intraday_candles(
+                ticker, resolution='15', days=5
+            )
+            # Keep the single provider response available to the optional
+            # market-context modules; do not issue a second identical request.
+            self._last_intraday_data = intraday_data
+            if daily_data is not None and len(daily_data) >= 50:
+                tech_result = TechnicalDirectionAnalyzer().analyze(
+                    ticker=ticker,
+                    daily_data=daily_data,
+                    intraday_data=intraday_data,
+                    current_price=current_price,
+                    finviz_rsi=(analysis_data or {}).get('rsi'),
+                    finviz_atr=(analysis_data or {}).get('atr'),
+                )
+                self.analysis_results['module24_technical_direction'] = tech_result.to_dict()
+                technical_direction = tech_result
+                logger.info("Module 24 completed: %s (%s)", tech_result.combined_direction, tech_result.confidence)
+            else:
+                self.analysis_results['module24_technical_direction'] = {
+                    'status': 'skipped',
+                    'reason': 'daily historical data unavailable or too short',
+                }
+        except Exception as exc:
+            logger.warning("Module 24 failed: %s", exc)
+            self.analysis_results['module24_technical_direction'] = {
+                'status': 'error',
+                'reason': str(exc),
+            }
+        return technical_direction
+
+    def _run_market_context_modules(
+        self,
+        ticker,
+        analysis_data,
+        intraday_df=None,
+        intraday_bar_size=None,
+    ) -> dict:
+        """Run optional market-context modules with explicit degradation states.
+
+        A missing IBKR tick entitlement must not be converted into fabricated
+        zeroes.  Each module therefore reports ``success``, ``degraded`` or
+        ``unavailable`` and preserves the provider/source reason.
+        """
+        analysis_data = analysis_data or {}
+        results = {}
+
+        try:
+            from calculation_layer.module34_volume_profile import VolumeProfileAnalyzer
+            daily_data = analysis_data.get('historical_data')
+            volume_result = VolumeProfileAnalyzer().analyze(
+                ticker=ticker,
+                daily_data=daily_data,
+                current_price=self._safe_float(analysis_data.get('current_price')),
+            )
+            if volume_result is None:
+                results['module34_volume_profile'] = {
+                    'status': 'unavailable',
+                    'provider': 'historical_data',
+                    'reason': 'insufficient or invalid daily OHLCV data',
+                }
+            else:
+                results['module34_volume_profile'] = {
+                    'status': 'success',
+                    'provider': 'historical_data',
+                    'data': volume_result.to_dict(),
+                }
+        except Exception as exc:
+            results['module34_volume_profile'] = {
+                'status': 'error', 'provider': 'historical_data', 'reason': str(exc)
+            }
+
+        # Module 36 requires tick windows (3/5/10 minutes).  A 15-minute
+        # candle response is useful context but cannot satisfy that contract.
+        bar_minutes = self._classify_intraday_phase8_availability(
+            intraday_df, bar_size=intraday_bar_size
+        ).get('bar_minutes')
+        if intraday_df is None or self._count_intraday_bars(intraday_df) == 0:
+            results['module36_liquidity'] = {
+                'status': 'unavailable',
+                'provider': 'IBKR_intraday',
+                'reason': 'no intraday volume bars available',
+            }
+        elif bar_minutes is None or bar_minutes > 5:
+            results['module36_liquidity'] = {
+                'status': 'degraded',
+                'provider': 'IBKR_intraday',
+                'reason': 'intraday interval does not expose independent 3/5/10 minute windows',
+                'bar_minutes': bar_minutes,
+            }
+        else:
+            results['module36_liquidity'] = {
+                'status': 'degraded',
+                'provider': 'IBKR_intraday',
+                'reason': 'window aggregation requires tick-volume provenance',
+                'bar_minutes': bar_minutes,
+            }
+
+        tick_rows = analysis_data.get('large_orders') or analysis_data.get('tick_data')
+        if tick_rows:
+            # Keep the raw entitlement visible until a typed tick adapter is
+            # available; do not silently reinterpret arbitrary rows.
+            results['module35_large_orders'] = {
+                'status': 'degraded',
+                'provider': 'IBKR_tick_by_tick',
+                'reason': 'tick rows were returned but no typed adapter was supplied',
+            }
+        else:
+            results['module35_large_orders'] = {
+                'status': 'unavailable',
+                'provider': 'IBKR_tick_by_tick',
+                'reason': 'tick-by-tick entitlement/data not available',
+            }
+
+        snapshot = analysis_data.get('ibkr_stock_snapshot') or {}
+        shortable_shares = snapshot.get('shortableShares', snapshot.get('shortable_shares'))
+        shortable_difficulty = snapshot.get('shortableDifficulty', snapshot.get('shortable_difficulty'))
+        if shortable_shares is None or shortable_difficulty is None:
+            results['module37_short_interest'] = {
+                'status': 'unavailable',
+                'provider': 'IBKR_shortable_shares',
+                'reason': 'shortable shares/difficulty fields not returned',
+            }
+        else:
+            try:
+                from calculation_layer.module37_short_interest import ShortInterestAnalyzer
+                short_result = ShortInterestAnalyzer().analyze_short_interest(
+                    ticker=ticker,
+                    shortable_difficulty=int(shortable_difficulty),
+                    shortable_shares=int(shortable_shares),
+                    price_trend='flat',
+                )
+                results['module37_short_interest'] = {
+                    'status': 'success',
+                    'provider': 'IBKR_shortable_shares',
+                    'data': short_result.to_dict(),
+                }
+            except Exception as exc:
+                results['module37_short_interest'] = {
+                    'status': 'error',
+                    'provider': 'IBKR_shortable_shares',
+                    'reason': str(exc),
+                }
+
+        self.analysis_results.update(results)
+        return results
+
+    @staticmethod
+    def _filter_intraday_bars_for_session(intraday_df, session_date):
+        """Keep only bars whose timestamp falls on the requested US/Eastern date.
+
+        IBKR may return naive timestamps or UTC-aware timestamps depending on
+        the adapter path. Normalising to Eastern before filtering prevents a
+        prior session (or the UTC date after midnight) from contaminating VWAP
+        and ORB calculations.
+        """
+        if intraday_df is None:
+            return intraday_df
+        try:
+            import pandas as pd
+            from utils.options_calendar import EASTERN
+            frame = intraday_df.copy()
+            if not isinstance(frame.index, pd.DatetimeIndex):
+                return frame
+            if frame.index.tz is None:
+                frame.index = frame.index.tz_localize(EASTERN)
+            else:
+                frame.index = frame.index.tz_convert(EASTERN)
+            target = session_date.date() if isinstance(session_date, datetime) else session_date
+            return frame.loc[frame.index.date == target].copy()
+        except Exception:
+            return intraday_df.copy() if hasattr(intraday_df, 'copy') else intraday_df
 
     @staticmethod
     def _normalize_expiration_text(expiration: str) -> str:
@@ -227,6 +539,55 @@ class OptionsAnalysisSystem:
             return normalize_ibkr_expiration(text)['canonical']
         except ValueError:
             return text
+
+    @staticmethod
+    def _build_expiration_context(
+        expiration: str,
+        *,
+        now: datetime = None,
+        market_calendar=None,
+        uses_trading_day_count: bool = False,
+    ) -> dict:
+        """Resolve one listed expiry without inventing a fallback horizon."""
+        from utils.options_calendar import (
+            EASTERN,
+            remaining_trading_sessions,
+            time_to_option_expiration_years,
+        )
+
+        expiration_text = str(expiration or '').strip()[:10]
+        if not expiration_text:
+            raise ValueError('缺少到期日，不能建立期權期限')
+        expiry_day = datetime.strptime(expiration_text, '%Y-%m-%d').date()
+        valuation_time = now or datetime.now(EASTERN)
+        if valuation_time.tzinfo is None:
+            valuation_time = valuation_time.replace(tzinfo=EASTERN)
+        valuation_time = valuation_time.astimezone(EASTERN)
+
+        calendar_days = (expiry_day - valuation_time.date()).days
+        time_years = time_to_option_expiration_years(
+            expiration_text,
+            now=valuation_time,
+            market_calendar=market_calendar,
+        )
+        if not math.isfinite(float(time_years)) or time_years <= 0:
+            raise ValueError(
+                f'到期日 {expiration_text} 的期權交易時段已結束或日期無效，拒絕使用過期合約分析'
+            )
+
+        trading_days = remaining_trading_sessions(
+            expiration_text,
+            now=valuation_time,
+            market_calendar=market_calendar,
+        )
+        return {
+            'expiration_date': expiration_text,
+            'calendar_days_to_expiration': int(calendar_days),
+            'trading_days_to_expiration': int(trading_days),
+            'days_to_expiration': int(trading_days if uses_trading_day_count else calendar_days),
+            'day_count_basis': 'trading_days' if uses_trading_day_count else 'calendar_days',
+            'time_to_expiration_years': float(time_years),
+        }
 
     @classmethod
     def _merge_option_contract_metrics(
@@ -440,42 +801,23 @@ class OptionsAnalysisSystem:
         contract_payload: dict,
         entry_side: str = 'buy',
     ) -> tuple[float | None, str | None]:
+        side = str(entry_side or '').strip().lower()
+        if side not in {'buy', 'sell'}:
+            raise ValueError("entry_side must be 'buy' or 'sell'")
         normalized = cls._normalize_contract_snapshot(contract_payload)
         if not isinstance(normalized, dict):
             return None, None
 
-        bid = cls._safe_float(normalized.get('bid'))
-        ask = cls._safe_float(normalized.get('ask'))
-        mark_price = cls._safe_float(normalized.get('markPrice', normalized.get('mark_price')))
-        mid_price = cls._safe_float(normalized.get('mid_price'))
-        last_price = cls._safe_float(normalized.get('lastPrice', normalized.get('last_price')))
-
-        if entry_side == 'sell':
-            candidates = (
-                ('bid', bid),
-                ('mark', mark_price),
-                ('mid', mid_price),
-                ('last', last_price),
-                ('ask', ask),
-            )
-        else:
-            candidates = (
-                ('ask', ask),
-                ('mark', mark_price),
-                ('mid', mid_price),
-                ('last', last_price),
-                ('bid', bid),
-            )
-
-        for basis, value in candidates:
-            if value is not None and value > 0:
-                return float(value), basis
-        return None, None
+        premium = cls._option_entry_premium(normalized, entry_side=side)
+        if premium is None:
+            return None, None
+        return premium, 'ask' if side == 'buy' else 'bid'
 
     def _build_canonical_contract_context(self, option_chain: dict | None) -> dict:
         module22_results = self.analysis_results.get('module22_optimal_strike', {}) or {}
         option_chain = option_chain or {}
         contexts = {}
+        comparator_contexts = self.analysis_results.get('comparator_canonical_context', {}) or {}
 
         strategy_mapping = {
             'long_call': ('calls', 'call', 'buy'),
@@ -485,6 +827,68 @@ class OptionsAnalysisSystem:
         }
 
         for strategy_key, (side_key, option_type, entry_side) in strategy_mapping.items():
+            comparator_context = comparator_contexts.get(strategy_key)
+            if isinstance(comparator_context, dict):
+                # Module 27/option-candidate comparison is the canonical
+                # source when it has selected an executable contract.  Do not
+                # silently replace that contract with Module 22's nearest
+                # strike merely because the local chain is bounded.
+                comparator_contract = self._normalize_contract_snapshot(
+                    comparator_context.get('contract') or {},
+                    option_type=option_type,
+                ) or {}
+                comparator_strike = self._safe_float(
+                    comparator_context.get('strike', comparator_contract.get('strike'))
+                )
+                if comparator_strike is not None:
+                    comparator_contract['strike'] = comparator_strike
+                comparator_expiration = self._normalize_expiration_text(
+                    comparator_context.get('expiration', comparator_contract.get('expiration'))
+                )
+                if comparator_expiration:
+                    comparator_contract['expiration'] = comparator_expiration
+
+                if not comparator_contract.get('strike') and comparator_strike is not None:
+                    comparator_contract = self._find_contract_by_strike(
+                        option_chain.get(side_key, []),
+                        preferred_strike=comparator_strike,
+                    ) or comparator_contract
+                    comparator_contract = self._normalize_contract_snapshot(
+                        comparator_contract, option_type=option_type
+                    ) or {}
+
+                entry_price = self._safe_float(comparator_context.get('premium_per_share'))
+                premium_basis = comparator_context.get('premium_basis')
+                if entry_price is None or entry_price <= 0:
+                    entry_price, premium_basis = self._resolve_entry_quote_from_contract(
+                        comparator_contract, entry_side=entry_side
+                    )
+                if entry_price is None or entry_price <= 0:
+                    continue
+
+                context = copy.deepcopy(comparator_context)
+                context.update({
+                    'strategy_key': strategy_key,
+                    'option_type': option_type,
+                    'entry_side': entry_side,
+                    'selection_source': comparator_context.get(
+                        'selection_source', 'comparator_best_risk_adjusted'
+                    ),
+                    'strike': comparator_strike if comparator_strike is not None else comparator_contract.get('strike'),
+                    'expiration': comparator_expiration or comparator_contract.get('expiration'),
+                    'premium_per_share': round(float(entry_price), 6),
+                    'premium_basis': premium_basis,
+                    'bid': self._safe_float(comparator_contract.get('bid')),
+                    'ask': self._safe_float(comparator_contract.get('ask')),
+                    'last_price': self._safe_float(comparator_contract.get('lastPrice', comparator_contract.get('last_price'))),
+                    'mark_price': self._safe_float(comparator_contract.get('markPrice', comparator_contract.get('mark_price'))),
+                    'open_interest': self._safe_int(comparator_contract.get('openInterest', comparator_contract.get('open_interest'))),
+                    'volume': self._safe_int(comparator_contract.get('volume')),
+                    'contract': comparator_contract,
+                })
+                contexts[strategy_key] = context
+                continue
+
             strategy_results = module22_results.get(strategy_key, {}) or {}
             preferred_strike = self._resolve_module22_recommendation_strike(
                 strategy_key,
@@ -504,13 +908,23 @@ class OptionsAnalysisSystem:
             for greek_field in ('delta', 'gamma', 'theta', 'vega', 'rho'):
                 metric_value = self._safe_float(best_recommendation.get(greek_field))
                 if metric_value is not None:
-                    contract[greek_field] = metric_value
+                    # Provider Greeks are contract-level values.  Module 22
+                    # ranking values may be scaled/display units, so preserve
+                    # the provider value and retain the ranked value separately.
+                    contract[f'module22_{greek_field}'] = metric_value
+                    if self._safe_float(contract.get(greek_field)) is None:
+                        contract[greek_field] = metric_value
 
             iv_value = self._safe_float(best_recommendation.get('iv'))
             if iv_value is not None:
-                contract['impliedVolatility'] = iv_value
-                contract['implied_volatility'] = iv_value
-                contract['iv_source'] = 'module22_derived'
+                contract['module22_iv'] = iv_value
+                provider_iv = self._safe_float(
+                    contract.get('impliedVolatility', contract.get('implied_volatility'))
+                )
+                if provider_iv is None:
+                    contract['impliedVolatility'] = iv_value
+                    contract['implied_volatility'] = iv_value
+                    contract['iv_source'] = 'module22_derived'
 
             if best_recommendation.get('reason'):
                 contract['module22_reason'] = best_recommendation.get('reason')
@@ -727,6 +1141,9 @@ class OptionsAnalysisSystem:
         strategy_key: str,
         preferred_strike: float,
         current_price: float,
+        canonical_contract: dict | None = None,
+        canonical_entry_price: float | None = None,
+        canonical_entry_basis: str | None = None,
     ) -> dict | None:
         if not isinstance(expiration_payload, dict):
             return None
@@ -740,6 +1157,27 @@ class OptionsAnalysisSystem:
             preferred_strike=preferred_strike,
             current_price=current_price,
         )
+        # Reuse the contract/quote selected by the canonical comparator when
+        # it refers to this expiration and strike.  Re-scanning the bounded
+        # expiry payload can otherwise change the premium used in Module 27.
+        canonical = self._normalize_contract_snapshot(
+            canonical_contract, option_type=option_type
+        ) if isinstance(canonical_contract, dict) else None
+        if isinstance(canonical, dict):
+            canonical_strike = self._safe_float(canonical.get('strike'))
+            payload_expiration = self._normalize_expiration_text(expiration_payload.get('expiration'))
+            canonical_expiration = self._normalize_expiration_text(canonical.get('expiration'))
+            strike_matches = (
+                canonical_strike is not None
+                and (preferred_strike is None or abs(canonical_strike - float(preferred_strike)) < 0.01)
+            )
+            expiration_matches = (
+                not canonical_expiration
+                or not payload_expiration
+                or canonical_expiration == payload_expiration
+            )
+            if strike_matches and expiration_matches:
+                selected_contract = canonical
         if not isinstance(selected_contract, dict):
             return None
 
@@ -758,9 +1196,20 @@ class OptionsAnalysisSystem:
         else:
             selection_source = 'atm_fallback'
 
-        entry_price, premium_basis = self._resolve_entry_quote_from_contract(
-            selected_contract,
-            entry_side=entry_side,
+        if canonical_entry_price is not None:
+            entry_price = self._safe_float(canonical_entry_price)
+            premium_basis = canonical_entry_basis
+        else:
+            entry_price, premium_basis = self._resolve_entry_quote_from_contract(
+                selected_contract,
+                entry_side=entry_side,
+            )
+        # Module 27 has a legacy direct-caller compatibility path that can
+        # analyze reference-only last/mark prices.  Pipeline-built entries
+        # must not use that fallback: carry the required executable side into
+        # the expiry analyzer even when the quote is missing.
+        selected_contract['entry_quote_requirement'] = (
+            'bid' if entry_side == 'sell' else 'ask'
         )
         if entry_price is not None:
             selected_contract['entry_price'] = entry_price
@@ -774,6 +1223,8 @@ class OptionsAnalysisSystem:
             'days': expiration_payload.get('days'),
             'trading_days': expiration_payload.get('trading_days', expiration_payload.get('days')),
             'calendar_days': expiration_payload.get('calendar_days', expiration_payload.get('days')),
+            'time_to_expiration_years': expiration_payload.get('time_to_expiration_years'),
+            'strike_scope': expiration_payload.get('strike_scope', 'unknown'),
             'selection_source': selection_source,
         }
         if option_type == 'call':
@@ -783,6 +1234,45 @@ class OptionsAnalysisSystem:
             entry['atm_put'] = selected_contract
             entry['atm_call'] = expiration_payload.get('atm_call') or {}
         return entry
+
+    def _get_option_chain_for_candidate_scan(
+        self,
+        ticker: str,
+        expiration: str,
+        current_price: float,
+    ) -> tuple[dict | None, str]:
+        """Request the full listed strike set for the cross-expiry report.
+
+        Older test/dummy fetchers may not implement ``include_all_strikes``;
+        those can still supply a bounded diagnostic chain, which is marked so
+        the report does not claim complete strike coverage.
+        """
+        try:
+            chain = self.fetcher.get_option_chain(
+                ticker,
+                expiration,
+                allow_fallback_to_secondary=False,
+                current_price=current_price,
+                include_all_strikes=True,
+            )
+            requested_scope = "all_available"
+        except TypeError as exc:
+            if "include_all_strikes" not in str(exc):
+                raise
+            chain = self.fetcher.get_option_chain(
+                ticker,
+                expiration,
+                allow_fallback_to_secondary=False,
+                current_price=current_price,
+            )
+            requested_scope = "legacy_bounded"
+
+        if not isinstance(chain, dict):
+            return None, "unavailable"
+        # A request flag is not proof of coverage. Only the provider's
+        # explicit response may claim ``all_available``.
+        scope = str(chain.get("strike_scope") or ("unknown" if requested_scope == "all_available" else requested_scope))
+        return chain, scope
 
     def _refresh_single_leg_directional_modules(
         self,
@@ -990,8 +1480,14 @@ class OptionsAnalysisSystem:
         return result_payload
 
     @staticmethod
-    def _normalize_dividend_yield(value):
-        """Return annual dividend yield as a decimal ratio, or None when unusable."""
+    def _normalize_dividend_yield(value, unit=None, current_price=None):
+        """Normalize an explicitly identified dividend field to a decimal ratio.
+
+        Provider fields named ``dividend_rate`` are ambiguous unless their
+        unit is carried alongside them.  Unknown units therefore return
+        ``None`` instead of guessing between a ratio, percent and dollars per
+        share.
+        """
         if value in (None, ""):
             return None
         try:
@@ -1000,10 +1496,20 @@ class OptionsAnalysisSystem:
             return None
         if math.isnan(dividend_yield) or math.isinf(dividend_yield) or dividend_yield < 0:
             return None
-        if dividend_yield <= 0.2:
-            return dividend_yield
-        if dividend_yield <= 20:
-            return dividend_yield / 100.0
+        normalized_unit = str(unit or '').strip().lower()
+        if normalized_unit in {'decimal', 'decimal_ratio', 'ratio'}:
+            return dividend_yield if dividend_yield <= 1.0 else None
+        if normalized_unit in {'percent', '%', 'percentage'}:
+            return dividend_yield / 100.0 if dividend_yield <= 20.0 else None
+        if normalized_unit in {'annual_per_share', 'per_share', 'dollars_per_share'}:
+            try:
+                price = float(current_price)
+            except (TypeError, ValueError):
+                return None
+            if not math.isfinite(price) or price <= 0:
+                return None
+            result = dividend_yield / price
+            return result if result <= 1.0 else None
         return None
 
     def _prepare_analysis_data(self, ticker: str, expiration: str = None,
@@ -1014,11 +1520,24 @@ class OptionsAnalysisSystem:
         if prefetched_analysis_data is not None:
             analysis_data = copy.deepcopy(prefetched_analysis_data)
         else:
-            analysis_data = self.fetcher.get_complete_analysis_data(
-                ticker,
-                expiration,
-                include_dark_pool=include_dark_pool
-            )
+            try:
+                analysis_data = self.fetcher.get_complete_analysis_data(
+                    ticker,
+                    expiration,
+                    include_dark_pool=include_dark_pool,
+                    include_all_strikes=True,
+                )
+            except TypeError as exc:
+                if 'include_all_strikes' not in str(exc):
+                    raise
+                # Compatibility for legacy test/dummy fetchers. The resulting
+                # payload remains marked unknown/bounded and is refreshed by
+                # Module 27 when the provider supports the explicit flag.
+                analysis_data = self.fetcher.get_complete_analysis_data(
+                    ticker,
+                    expiration,
+                    include_dark_pool=include_dark_pool,
+                )
 
         if analysis_data is None:
             return None
@@ -1186,20 +1705,27 @@ class OptionsAnalysisSystem:
     def _calibrate_strategy_recommendations(self, ticker: str, recommendations: list) -> tuple[list, dict]:
         calibrator = ProbabilityCalibrator()
         labeled_records = self._load_labeled_feature_records_for_calibration(ticker)
-        if labeled_records:
+        # A handful of labels is useful for diagnostics but is not enough to
+        # turn a heuristic confidence bucket into a reported probability.  In
+        # particular, feature snapshots may be underlying-only labels and are
+        # not an out-of-sample option fill validation set.  Keep calibration
+        # disabled until the minimum evidence gate is met.
+        minimum_records = max(30, calibrator.isotonic_min_samples)
+        if len(labeled_records) >= minimum_records:
             calibration_model = calibrator.fit(labeled_records)
         else:
             calibration_model = {
-                'status': 'unavailable',
+                'status': 'disabled',
                 'model_name': 'reliability_bucket_calibrator_v1',
-                'labeled_sample_count': 0,
+                'labeled_sample_count': len(labeled_records),
+                'minimum_labeled_records': minimum_records,
                 'buckets': {},
                 'warnings': [
-                    'No labeled historical recommendation records are available; confidence remains heuristic.'
+                    'Calibration disabled until at least 30 labeled records are available; confidence remains heuristic.'
                 ],
                 'diagnostics': {
-                    'status': 'unavailable',
-                    'sample_count': 0,
+                    'status': 'disabled',
+                    'sample_count': len(labeled_records),
                     'brier_score': None,
                     'calibration_curve': [],
                 },
@@ -1317,6 +1843,7 @@ class OptionsAnalysisSystem:
         
         try:
             logger.info(f"\n開始分析 {ticker}")
+            explicit_user_expiration = self._normalize_expiration_text(expiration) if expiration else None
             # 清空上一輪結果
             self.analysis_results = {}
             if hasattr(self, 'fetcher') and self.fetcher:
@@ -1329,6 +1856,12 @@ class OptionsAnalysisSystem:
                 if text and text not in normalized_selected_expirations:
                     normalized_selected_expirations.append(text)
             self.selected_expirations = normalized_selected_expirations
+
+            # When a user supplies several expirations but no primary date,
+            # anchor the detailed single-expiry modules to the first request.
+            # Module 27 still evaluates the full requested list.
+            if not expiration and normalized_selected_expirations:
+                expiration = normalized_selected_expirations[0]
             
             # 報告初始進度
             report_progress(0, "初始化分析系統...", "初始化")
@@ -1363,15 +1896,38 @@ class OptionsAnalysisSystem:
                     avail_expirations = self.fetcher.get_option_expirations(ticker)
                     if avail_expirations:
                         from utils.trading_days import is_third_friday
-                        valid_monthlies = sorted([exp for exp in avail_expirations if is_third_friday(exp)])
+                        from utils.options_calendar import select_listed_expirations
+                        normalized_expirations = [
+                            self._normalize_expiration_text(item)
+                            for item in avail_expirations
+                        ]
+                        within_default_window = {
+                            item
+                            for item, _ in select_listed_expirations(normalized_expirations)
+                        }
+                        valid_monthlies = sorted(
+                            exp for exp in within_default_window if is_third_friday(exp)
+                        )
                         
                         if valid_monthlies:
                             expiration = valid_monthlies[0]
                             logger.info(f"Monthly-only: 自動選擇了最近的標準月度到期日 {expiration}")
                         else:
-                            logger.warning("Monthly-only: 未找到標準月度到期日，將使用默認(最近)到期日")
+                            raise ValueError(
+                                "Monthly-only: 30–90 個日曆日內沒有可用的標準月度到期日"
+                            )
+                    else:
+                        raise ValueError(f"{ticker} 無法取得已上市到期日清單")
                 except Exception as e:
-                    logger.warning(f"搜尋月度到期日失敗: {e}")
+                    logger.error(f"搜尋預設 30–90 日月度到期日失敗: {e}")
+                    return {
+                        'status': 'error',
+                        'message': str(e),
+                        'error_type': 'expiration_selection',
+                        'ticker': ticker,
+                        'available_expirations': [],
+                        'timestamp': datetime.now().isoformat(),
+                    }
 
             # 第1步: 獲取數據
             report_progress(1, "獲取市場數據...", "數據獲取")
@@ -1536,7 +2092,10 @@ class OptionsAnalysisSystem:
                 # 同時嘗試更新 option chain 中選定合約的 IV (如果稍後選定的話)
                 
             if risk_free_rate is not None:
-                analysis_data['risk_free_rate'] = risk_free_rate
+                from data_layer.option_pricing_inputs import explicit_option_rate
+                analysis_data['option_pricing_rate'] = explicit_option_rate(
+                    risk_free_rate, expiration=analysis_data.get('expiration_date')
+                )
             
             # Greeks 覆蓋暫存 - 稍後注入到 selected_option 中
             self.greeks_override = {
@@ -1555,15 +2114,30 @@ class OptionsAnalysisSystem:
             
             # Fix 11: 優先從已經抓取的 stock_info 中獲取 (包含從 IBKR 來的最新數據)
             stock_info = analysis_data.get('stock_info', {})
-            stock_dividend_rate = stock_info.get('dividend_yield', stock_info.get('dividend_rate'))
-            normalized_stock_dividend_yield = self._normalize_dividend_yield(stock_dividend_rate)
+            current_price_for_dividend = analysis_data.get('current_price')
+            if stock_info.get('dividend_yield') is not None:
+                stock_dividend_rate = stock_info.get('dividend_yield')
+                stock_dividend_unit = stock_info.get('dividend_yield_unit') or 'decimal_ratio'
+            else:
+                stock_dividend_rate = stock_info.get('dividend_rate')
+                # dividend_rate has no safe implicit unit. Require the
+                # provider's companion field before using it.
+                stock_dividend_unit = stock_info.get('dividend_rate_unit')
+            normalized_stock_dividend_yield = self._normalize_dividend_yield(
+                stock_dividend_rate,
+                unit=stock_dividend_unit,
+                current_price=current_price_for_dividend,
+            )
             if normalized_stock_dividend_yield is not None and normalized_stock_dividend_yield > 0:
                 dividend_yield = normalized_stock_dividend_yield
                 logger.info(f"  * Fix 11 ✅ 股息收益率: {dividend_yield:.4f} ({dividend_yield*100:.2f}%) (來自已獲取數據)")
                 analysis_data['dividend_yield'] = dividend_yield
             else:
                 try:
-                    dividend_yield = self._normalize_dividend_yield(self.fetcher.get_dividend_yield(ticker)) or 0.0
+                    dividend_yield = self._normalize_dividend_yield(
+                        self.fetcher.get_dividend_yield(ticker),
+                        unit='decimal_ratio',
+                    ) or 0.0
                     if dividend_yield > 0:
                         logger.info(f"  * 股息收益率: {dividend_yield:.4f} ({dividend_yield*100:.2f}%)")
                         analysis_data['dividend_yield'] = dividend_yield
@@ -1593,32 +2167,64 @@ class OptionsAnalysisSystem:
             
             # 模塊1: 支持/阻力位 (IV法) - 多信心度計算
             sr_calc = SupportResistanceCalculator()
-            days_to_expiration = analysis_data.get('days_to_expiration')
-            if days_to_expiration is None:
-                expiration_date = analysis_data.get('expiration_date')
-                if expiration_date:
-                    exp_dt = datetime.strptime(expiration_date, '%Y-%m-%d')
-                    trading_calc = getattr(self.fetcher, 'trading_days_calc', None)
-                    if trading_calc:
-                        days_to_expiration = trading_calc.calculate_trading_days(
-                            datetime.now(),
-                            exp_dt
-                        )
-                    else:
-                        days_to_expiration = max(0, (exp_dt - datetime.now()).days)
-                else:
-                    raise ValueError("缺少到期天數資訊")
-            
-            # 新增: 使用多信心度計算
-            # 注意: days_to_expiration 來自 DataFetcher，可能是交易日或日曆日
-            # 如果使用了交易日計算器，則為交易日；否則為日曆日
-            is_calendar_days = not getattr(self.fetcher, 'trading_days_calc', None)
+            expiration_date = self._normalize_expiration_text(analysis_data.get('expiration_date'))
+            if not expiration_date:
+                raise ValueError("缺少到期日，不能建立期權期限")
+
+            from utils.options_calendar import EASTERN
+            valuation_time = datetime.now(EASTERN)
+            trading_calc = getattr(self.fetcher, 'trading_days_calc', None)
+            market_calendar = getattr(trading_calc, 'calendar', None)
+            expiration_context = self._build_expiration_context(
+                expiration_date,
+                now=valuation_time,
+                market_calendar=market_calendar,
+                uses_trading_day_count=bool(trading_calc),
+            )
+            calendar_days_to_expiration = expiration_context['calendar_days_to_expiration']
+            trading_days_to_expiration = expiration_context['trading_days_to_expiration']
+            days_to_expiration = expiration_context['days_to_expiration']
+            time_to_expiration_years = expiration_context['time_to_expiration_years']
+            analysis_data.update(expiration_context)
+            import math
+            option_rate_context = analysis_data.get('option_pricing_rate')
+            if not isinstance(option_rate_context, dict):
+                option_rate_context = self.fetcher.get_option_pricing_rate(expiration_date, now=valuation_time)
+            if not isinstance(option_rate_context, dict):
+                option_rate_context = {'status': 'unavailable', 'rate_decimal': None, 'pricing_eligible': False}
+            pricing_rate_decimal = (
+                self._safe_float(option_rate_context.get('rate_decimal'))
+                if option_rate_context.get('pricing_eligible') else None
+            )
+            analysis_data['option_pricing_rate'] = option_rate_context
+            dividend_input_context = self.fetcher.get_option_dividend_inputs(ticker, expiration_date, now=valuation_time)
+            if not isinstance(dividend_input_context, dict):
+                dividend_input_context = {'schedule': [], 'schedule_status': 'unavailable_not_confirmed_zero',
+                                          'complete_schedule_confirmed': False, 'projection_used': False}
+            discrete_dividends = dividend_input_context.get('schedule') or []
+            analysis_data['discrete_dividends'] = discrete_dividends
+            analysis_data['dividend_input_context'] = dividend_input_context
+            # One dividend representation per model: dated cash events override
+            # the continuous yield; historical yields remain a labelled proxy.
+            dividend_input_context['continuous_yield_used'] = 0.0 if discrete_dividends else dividend_yield
+            dividend_input_context['pricing_basis'] = (
+                'dated_provider_events_only' if discrete_dividends else 'continuous_yield_proxy'
+                if dividend_yield > 0 else 'unknown_assumed_zero_for_diagnostics'
+            )
+            self.analysis_results['option_pricing_inputs'] = {
+                'rate': option_rate_context, 'dividends': dividend_input_context,
+            }
+
+            # days_to_expiration remains the declared day-count input; the exact
+            # ACT/365 expiry-close horizon is passed separately to pricing models.
+            is_calendar_days = not trading_calc
             
             sr_results_multi = sr_calc.calculate_multi_confidence(
                 stock_price=analysis_data['current_price'],
                 implied_volatility=analysis_data['implied_volatility'],
                 days_to_expiration=int(days_to_expiration),
-                confidence_levels=['68%', '80%', '90%', '95%', '99%']  # 用戶Excel的5個信心度
+                confidence_levels=['68%', '80%', '90%', '95%', '99%'],  # 用戶Excel的5個信心度
+                time_to_expiration_years=time_to_expiration_years,
             )
             
             # 保存多信心度結果
@@ -1634,7 +2240,8 @@ class OptionsAnalysisSystem:
                 implied_volatility=analysis_data['implied_volatility'],
                 days_to_expiration=int(days_to_expiration),
                 z_score=1.645,  # 90%信心度
-                is_calendar_days=is_calendar_days  # 新增: 日曆日/交易日標識
+                is_calendar_days=is_calendar_days,
+                time_to_expiration_years=time_to_expiration_years,
             )
             self.analysis_results['module1_support_resistance'] = self._attach_day_count_context(
                 sr_result_single.to_dict(),
@@ -1649,13 +2256,23 @@ class OptionsAnalysisSystem:
             fv_calc = FairValueCalculator()
             fv_result = fv_calc.calculate(
                 stock_price=analysis_data['current_price'],
-                risk_free_rate=analysis_data.get('risk_free_rate', 0) or 0,
+                risk_free_rate=pricing_rate_decimal * 100,
                 expiration_date=analysis_data.get('expiration_date', analysis_date_str),
-                expected_dividend=analysis_data.get('annual_dividend', 0) or 0,
+                expected_dividend=(
+                    sum(amount * math.exp(pricing_rate_decimal * (time_to_expiration_years - t))
+                        for t, amount in discrete_dividends) if discrete_dividends else
+                    analysis_data['current_price'] * math.exp(pricing_rate_decimal * time_to_expiration_years)
+                    * (-math.expm1(-dividend_yield * time_to_expiration_years))
+                ),
                 calculation_date=analysis_date_str,
-                days_to_expiration=days_to_expiration  # 優先使用交易日數
-            )
-            fv_result_dict = fv_result.to_dict()
+                days_to_expiration=days_to_expiration,
+                calendar_days_to_expiration=calendar_days_to_expiration,
+                trading_days_to_expiration=trading_days_to_expiration,
+                time_to_expiration_years=time_to_expiration_years,
+                day_count_basis='trading_days' if trading_calc else 'calendar_days',
+            ) if pricing_rate_decimal is not None else None
+            fv_result_dict = fv_result.to_dict() if fv_result else {'status': 'unavailable', 'reason': '期限利率不可用'}
+            fv_result_dict['option_pricing_inputs'] = self.analysis_results['option_pricing_inputs']
             self.analysis_results['module2_fair_value'] = fv_result_dict
             logger.info("* 模塊2完成: 公允值計算")
             
@@ -2216,10 +2833,10 @@ class OptionsAnalysisSystem:
             try:
                 if strike_price and call_last_price >= 0 and put_last_price >= 0:
                     # 獲取無風險利率和到期時間
-                    m11_risk_free_rate_raw = analysis_data.get('risk_free_rate', 4.5) or 4.5
-                    m11_risk_free_rate = m11_risk_free_rate_raw / 100.0  # 轉換: 4.35% → 0.0435
-                    m11_days_to_exp = analysis_data.get('days_to_expiration', 30) or 30
-                    m11_time_to_expiration = m11_days_to_exp / 252  # 使用交易日標準
+                    m11_risk_free_rate = pricing_rate_decimal
+                    if m11_risk_free_rate is None:
+                        raise ValueError('期限利率不可用，停止合成正股定價')
+                    m11_time_to_expiration = time_to_expiration_years
                     
                     synthetic_calc = SyntheticStockCalculator()
                     
@@ -2265,45 +2882,45 @@ class OptionsAnalysisSystem:
             # 模塊12: 年息收益率（Covered Call 策略）
             # 計算賣出 Call 期權的年化收益率
             try:
-                if strike_price and strike_price > 0 and call_last_price > 0 and days_to_expiration > 0:
-                    # 計算年化收益率
-                    # 公式: (期權金 / 股價) * (365 / 到期天數) * 100
-                    annualized_return = (call_last_price / current_price) * (365 / days_to_expiration) * 100
-                    
-                    # 含股票增值的年化收益率（假設股票漲到行使價被行使）
-                    stock_gain = max(0, strike_price - current_price)
-                    total_return = call_last_price + stock_gain
-                    annualized_return_with_stock = (total_return / current_price) * (365 / days_to_expiration) * 100
-                    
-                    # 保本價格（收到期權金後的成本）
-                    break_even_price = current_price - call_last_price
-                    
-                    # 最大利潤（期權金 + 股票漲到行使價的收益）
-                    max_profit = call_last_price + max(0, strike_price - current_price)
-                    
-                    # 最大損失（股票跌到 0，但收到期權金）
-                    max_loss = current_price - call_last_price
-                    
-                    module12_result = {
-                        'initial_premium': call_last_price,
-                        'strike_price': strike_price,
-                        'stock_price': current_price,
-                        'days_to_expiration': int(days_to_expiration),
-                        'annualized_return': round(annualized_return, 2),
-                        'annualized_return_with_stock': round(annualized_return_with_stock, 2),
-                        'break_even_price': round(break_even_price, 2),
-                        'max_profit': round(max_profit, 2),
-                        'max_loss': round(max_loss, 2),
-                        'calculation_date': analysis_date_str
-                    }
-                    
-                    self.analysis_results['module12_annual_yield'] = module12_result
-                    logger.info(f"* 模塊12完成: 年化收益率 {annualized_return:.2f}%")
+                if (
+                    strike_price and strike_price > 0 and current_price and current_price > 0
+                    and calendar_days_to_expiration > 0 and time_to_expiration_years > 0
+                ):
+                    if call_bid <= 0:
+                        self.analysis_results['module12_annual_yield'] = {
+                            'status': 'skipped',
+                            'reason': '缺少有效賣方買價（bid），不以 mid、mark 或 last 冒充可成交進場價',
+                            'entry_price_source': None,
+                            'calendar_days_to_expiration': int(calendar_days_to_expiration),
+                            'trading_days_to_expiration': int(trading_days_to_expiration),
+                            'day_count_basis': 'calendar_days',
+                        }
+                        logger.warning("! 模塊12跳過：缺少有效賣方買價（bid）")
+                    else:
+                        module12_result = AnnualYieldCalculator.calculate_covered_call_metrics(
+                            stock_price=current_price,
+                            strike_price=strike_price,
+                            bid=call_bid,
+                            calendar_days_to_expiration=calendar_days_to_expiration,
+                            trading_days_to_expiration=trading_days_to_expiration,
+                            time_to_expiration_years=time_to_expiration_years,
+                        )
+                        module12_result['bid'] = call_bid
+                        module12_result['ask'] = call_ask
+                        module12_result['calculation_date'] = analysis_date_str
+                        self.analysis_results['module12_annual_yield'] = module12_result
+                        logger.info(
+                            "* 模塊12完成：賣方買價年化權利金率 %.2f%%",
+                            module12_result['annualized_return'],
+                        )
                 else:
                     # 數據不足，記錄跳過原因
                     self.analysis_results['module12_annual_yield'] = {
                         'status': 'skipped',
-                        'reason': f'數據不足: strike={strike_price}, premium={call_last_price}, days={days_to_expiration}'
+                        'reason': (
+                            f'數據不足或到期日不足以年化: strike={strike_price}, '
+                            f'premium={call_last_price}, calendar_days={calendar_days_to_expiration}'
+                        )
                     }
                     logger.warning("! 模塊12跳過: 數據不足")
             except Exception as exc:
@@ -2484,18 +3101,14 @@ class OptionsAnalysisSystem:
             
             # 準備新模塊所需的共同參數
             # 📍 FIX: DataFetcher 返回的是百分比形式,需轉換為小數
-            risk_free_rate_raw = analysis_data.get('risk_free_rate', 4.5) or 4.5
-            risk_free_rate = risk_free_rate_raw / 100.0  # 轉換: 4.35% → 0.0435
-            
-            # 根據天數類型計算年化時間
-            # 如果 DataFetcher 使用了交易日計算器，則 days_to_expiration 為交易日，應除以 252
-            # 否則為日曆日，應除以 365
-            if getattr(self.fetcher, 'trading_days_calc', None):
-                time_to_expiration_years = days_to_expiration / 252.0 if days_to_expiration else 0.004 # 1/252
-                logger.info(f"  時間計算: 使用交易日標準 ({days_to_expiration}/252 = {time_to_expiration_years:.4f}年)")
-            else:
-                time_to_expiration_years = days_to_expiration / 365.0 if days_to_expiration else 0.003 # 1/365
-                logger.info(f"  時間計算: 使用日曆日標準 ({days_to_expiration}/365 = {time_to_expiration_years:.4f}年)")
+            risk_free_rate = pricing_rate_decimal
+
+            logger.info(
+                "  時間計算: 以到期交易時段收市時間計算 ACT/365 (calendar=%s, trading_sessions=%s, T=%.8f年)",
+                calendar_days_to_expiration,
+                trading_days_to_expiration,
+                time_to_expiration_years,
+            )
             
             volatility_raw = analysis_data.get('implied_volatility', 25.0) or 25.0
             volatility_estimate = volatility_raw / 100.0  # 轉換: 25.5% → 0.255
@@ -2504,7 +3117,7 @@ class OptionsAnalysisSystem:
             atm_iv_available = False
             iv_source = "Market IV (initial)"
             
-            logger.info(f"共同參數: risk_free_rate={risk_free_rate:.4f}, "
+            logger.info(f"共同參數: risk_free_rate={risk_free_rate}, "
                        f"time_to_expiration={time_to_expiration_years:.4f}年, "
                        f"volatility={volatility_estimate:.4f}")
             
@@ -3270,13 +3883,14 @@ class OptionsAnalysisSystem:
                                                 # 2. 重跑 Module 1
                                                 try:
                                                     sr_calc = SupportResistanceCalculator()
-                                                    days = analysis_data.get('days_to_expiration') or 30
+                                                    days = self._safe_int(analysis_data.get('days_to_expiration'), default=0)
                                                     # 多信心度
                                                     sr_results_multi = sr_calc.calculate_multi_confidence(
                                                         stock_price=analysis_data['current_price'],
                                                         implied_volatility=current_iv_pct,
                                                         days_to_expiration=int(days),
-                                                        confidence_levels=['68%', '80%', '90%', '95%', '99%']
+                                                        confidence_levels=['68%', '80%', '90%', '95%', '99%'],
+                                                        time_to_expiration_years=time_to_expiration_years,
                                                     )
                                                     self.analysis_results['module1_support_resistance_multi'] = self._attach_day_count_context(
                                                         sr_results_multi,
@@ -3290,7 +3904,8 @@ class OptionsAnalysisSystem:
                                                         implied_volatility=current_iv_pct,
                                                         days_to_expiration=int(days),
                                                         z_score=1.645,
-                                                        is_calendar_days=is_cal
+                                                        is_calendar_days=is_cal,
+                                                        time_to_expiration_years=time_to_expiration_years,
                                                     )
                                                     self.analysis_results['module1_support_resistance'] = self._attach_day_count_context(
                                                         sr_result_single.to_dict(),
@@ -3442,14 +4057,14 @@ class OptionsAnalysisSystem:
                 module18_payload = self.analysis_results.get('module18_historical_volatility', {}) or {}
                 if module18_payload:
                     forecast_engine = VolatilityForecastEnsemble(
-                        forecast_horizon_days=int(days_to_expiration) if days_to_expiration else 30
+                        forecast_horizon_days=max(1, int(calendar_days_to_expiration))
                     )
                     event_vol_crush = EventVolCrushAnalyzer().analyze(
                         ticker=ticker,
                         current_price=current_price,
                         earnings_date=analysis_data.get('next_earnings_date'),
                         valuation_date=analysis_data.get('analysis_date') or analysis_date_str,
-                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                        days_to_expiration=int(calendar_days_to_expiration),
                         current_iv=volatility_estimate,
                         underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
                     )
@@ -3946,6 +4561,22 @@ class OptionsAnalysisSystem:
                 }
             
             # ========== 模塊22: 最佳行使價分析 (整合 Module 23 IV 環境) ==========
+            # Module 24: technical direction must be available before Module 22 ranking.
+            # Module 24 shares the Module 22 progress slot because it now
+            # executes immediately before ranking; equal steps keep the
+            # single progress stream monotonic without inventing a new total.
+            report_progress(23, "分析技術方向...", "Module 24: 技術方向")
+            logger.info("Running Module 24: technical direction")
+            technical_direction = self._run_technical_direction_module(
+                ticker=ticker, analysis_data=analysis_data, current_price=current_price
+            )
+            self._run_market_context_modules(
+                ticker=ticker,
+                analysis_data=analysis_data,
+                intraday_df=getattr(self, "_last_intraday_data", None),
+                intraday_bar_size="15 mins",
+            )
+
             report_progress(23, "分析最佳行使價...", "Module 22: 最佳行使價")
             logger.info("\n→ 運行 Module 22: 最佳行使價分析...")
             option_chain_converted = {'calls': [], 'puts': []}
@@ -4038,7 +4669,8 @@ class OptionsAnalysisSystem:
                                 current_price=current_price,
                                 option_chain=option_chain_converted,
                                 strategy_type=strategy,
-                                days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                                days_to_expiration=int(calendar_days_to_expiration),
+                                time_to_expiration_years=time_to_expiration_years,
                                 iv_rank=iv_rank_value,
                                 support_resistance_data=support_resistance_data,  # 新增: 支持阻力位數據
                                 enable_max_profit_analysis=True,  # Enable Long/Short strategy enhancement
@@ -4199,7 +4831,8 @@ class OptionsAnalysisSystem:
                                 current_price=current_price,
                                 option_chain=option_chain_converted,
                                 strategy_type=strategy,
-                                days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                                days_to_expiration=int(calendar_days_to_expiration),
+                                time_to_expiration_years=time_to_expiration_years,
                                 iv_rank=iv_rank_value,
                                 support_resistance_data=support_resistance_data,
                                 enable_max_profit_analysis=True,
@@ -4269,7 +4902,8 @@ class OptionsAnalysisSystem:
                     # 1. 垂直價差
                     vertical_results = complex_analyzer.analyze_vertical_spreads(
                         calls_df_complex, puts_df_complex, current_price,
-                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                        days_to_expiration=int(calendar_days_to_expiration),
+                        time_to_expiration_years=time_to_expiration_years,
                         risk_free_rate=risk_free_rate,
                         dividend_yield=dividend_yield,
                         option_style=option_style,
@@ -4281,7 +4915,8 @@ class OptionsAnalysisSystem:
                     # 2. 鐵兀鷹
                     condor_results = complex_analyzer.analyze_iron_condor(
                         calls_df_complex, puts_df_complex, current_price,
-                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                        days_to_expiration=int(calendar_days_to_expiration),
+                        time_to_expiration_years=time_to_expiration_years,
                         risk_free_rate=risk_free_rate,
                         dividend_yield=dividend_yield,
                         option_style=option_style,
@@ -4293,7 +4928,8 @@ class OptionsAnalysisSystem:
                     # 3. 跨式/寬跨式
                     straddle_results = complex_analyzer.analyze_straddle_strangle(
                         calls_df_complex, puts_df_complex, current_price,
-                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                        days_to_expiration=int(calendar_days_to_expiration),
+                        time_to_expiration_years=time_to_expiration_years,
                         risk_free_rate=risk_free_rate,
                         dividend_yield=dividend_yield,
                         option_style=option_style,
@@ -4356,48 +4992,6 @@ class OptionsAnalysisSystem:
                     self.analysis_results['quote_based_payoff'] = {'status': 'error', 'reason': str(exc)}
 
             # ========== 模塊24: 技術方向分析 ==========
-            report_progress(25, "分析技術方向...", "Module 24: 技術方向")
-            logger.info("\n→ 運行 Module 24: 技術方向分析...")
-            technical_direction = None
-            try:
-                # 獲取日線數據
-                daily_data = self.fetcher.get_daily_candles(ticker, days=200)
-                
-                # 獲取 15 分鐘數據
-                intraday_data = self.fetcher.get_intraday_candles(ticker, resolution='15', days=5)
-                
-                if daily_data is not None and len(daily_data) >= 50:
-                    tech_analyzer = TechnicalDirectionAnalyzer()
-                    tech_result = tech_analyzer.analyze(
-                        ticker=ticker,
-                        daily_data=daily_data,
-                        intraday_data=intraday_data,
-                        current_price=current_price,
-                        finviz_rsi=analysis_data.get('rsi'),
-                        finviz_atr=analysis_data.get('atr')
-                    )
-                    
-                    self.analysis_results['module24_technical_direction'] = tech_result.to_dict()
-                    technical_direction = tech_result
-                    
-                    logger.info(f"  日線趨勢: {tech_result.daily_trend.trend}")
-                    logger.info(f"  綜合方向: {tech_result.combined_direction} ({tech_result.confidence})")
-                    logger.info("* 模塊24完成: 技術方向分析")
-                else:
-                    logger.warning("! 模塊24跳過: 日線數據不足")
-                    self.analysis_results['module24_technical_direction'] = {
-                        'status': 'skipped',
-                        'reason': '日線數據不足'
-                    }
-            except Exception as exc:
-                logger.warning(f"! 模塊24執行失敗: {exc}")
-                import traceback
-                traceback.print_exc()
-                self.analysis_results['module24_technical_direction'] = {
-                    'status': 'error',
-                    'reason': str(exc)
-                }
-            
             # Module 25: 波動率微笑分析
             report_progress(26, "分析波動率微笑...", "Module 25: 波動率微笑")
             logger.info("\n→ 運行 Module 25: 波動率微笑分析...")
@@ -4418,8 +5012,8 @@ class OptionsAnalysisSystem:
                     smile_result = smile_analyzer.analyze_smile(
                         option_chain={'calls': calls_list, 'puts': puts_list},
                         current_price=current_price,
-                        time_to_expiration=days_to_expiration / 365.0 if days_to_expiration else 0.05,
-                        risk_free_rate=analysis_data.get('risk_free_rate', 0.045)
+                        time_to_expiration=time_to_expiration_years,
+                        risk_free_rate=risk_free_rate
                     )
                     
                     self.analysis_results['module25_volatility_smile'] = smile_result.to_dict()
@@ -4433,7 +5027,7 @@ class OptionsAnalysisSystem:
                                 side_df = side_df.rename(columns={'impliedVolatility': 'implied_volatility'})
                             if 'implied_volatility' not in side_df.columns:
                                 continue
-                            side_df['dte'] = max(int(days_to_expiration) if days_to_expiration else 30, 1)
+                            side_df['dte'] = int(calendar_days_to_expiration)
                             surface_rows.append(side_df[['strike', 'dte', 'implied_volatility']].copy())
 
                         if surface_rows:
@@ -4442,7 +5036,7 @@ class OptionsAnalysisSystem:
                             if surface_model.fit_surface(surface_df, current_price):
                                 self.analysis_results['module41_volatility_surface'] = surface_model.describe(
                                     current_stock_price=current_price,
-                                    dte=max(int(days_to_expiration) if days_to_expiration else 30, 1),
+                                    dte=int(calendar_days_to_expiration),
                                 )
                             else:
                                 self.analysis_results['module41_volatility_surface'] = {
@@ -4546,26 +5140,13 @@ class OptionsAnalysisSystem:
                     
                     # 獲取 Greeks
                     call_delta = self._safe_float(target_call.get('delta'))
-                    if call_delta is None:
-                        call_delta = 0.5
                     put_delta = self._safe_float(target_put.get('delta'))
-                    if put_delta is None:
-                        put_delta = -0.5
                     call_theta = self._safe_float(target_call.get('theta'))
-                    if call_theta is None:
-                        call_theta = 0.0
                     put_theta = self._safe_float(target_put.get('theta'))
-                    if put_theta is None:
-                        put_theta = 0.0
                     
                     # 獲取 IV (轉換為小數格式)
-                    iv = (
-                        self._safe_float(target_call.get('impliedVolatility', target_call.get('implied_volatility')))
-                        or self._safe_float(target_put.get('impliedVolatility', target_put.get('implied_volatility')))
-                        or analysis_data.get('implied_volatility')
-                        or (volatility_estimate * 100 if volatility_estimate else 30)
-                    )
-                    iv_decimal = iv / 100.0  # 轉換: 28.0% → 0.28
+                    call_iv_decimal = self._option_iv_decimal(target_call)
+                    put_iv_decimal = self._option_iv_decimal(target_put)
                     direction_bias = None
                     direction_confidence = None
                     if technical_direction:
@@ -4580,15 +5161,20 @@ class OptionsAnalysisSystem:
                     module26_result = long_analyzer.analyze_both(
                         stock_price=current_price,
                         call_strike=target_call.get('strike', target_strike),
-                        call_premium=call_premium if call_premium else 1.0,
+                        call_premium=call_premium,
                         put_strike=target_put.get('strike', target_strike),
-                        put_premium=put_premium if put_premium else 1.0,
-                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
-                        call_delta=call_delta if call_delta is not None else 0.5,
-                        put_delta=put_delta if put_delta is not None else -0.5,
-                        call_theta=call_theta if call_theta is not None else 0,
-                        put_theta=put_theta if put_theta is not None else 0,
-                        iv=iv_decimal,  # 使用小數格式
+                        put_premium=put_premium,
+                        days_to_expiration=(
+                            self._safe_int(days_to_expiration)
+                            if self._safe_int(days_to_expiration) is not None
+                            else 0
+                        ),
+                        call_delta=call_delta,
+                        put_delta=put_delta,
+                        call_theta=call_theta,
+                        put_theta=put_theta,
+                        call_iv=call_iv_decimal,
+                        put_iv=put_iv_decimal,
                         direction_bias=direction_bias,
                         direction_confidence=direction_confidence
                     )
@@ -4620,17 +5206,38 @@ class OptionsAnalysisSystem:
                         input_payload['contract_ask'] = context.get('ask')
                         input_payload['contract_last_price'] = context.get('last_price')
                         input_payload['contract_mark_price'] = context.get('mark_price')
+                        contract = target_call if strategy_key == 'long_call' else target_put
+                        input_payload['iv_source'] = (
+                            contract.get('iv_source')
+                            or contract.get('iv_source_effective')
+                            or contract.get('greeks_source')
+                            or contract.get('data_source')
+                            or ('unavailable' if input_payload.get('iv') is None else 'contract_iv')
+                        )
+                        input_payload['iv_unit'] = 'decimal' if input_payload.get('iv') is not None else None
                         strategy_result['input'] = input_payload
                     
                     self.analysis_results['module26_long_option_analysis'] = module26_result
                     
                     # 輸出摘要
-                    call_score = module26_result['long_call']['score']['total_score']
-                    put_score = module26_result['long_put']['score']['total_score']
-                    better = module26_result['comparison']['better_choice']
-                    
-                    logger.info(f"  Long Call 評分: {call_score} ({module26_result['long_call']['score']['grade']})")
-                    logger.info(f"  Long Put 評分: {put_score} ({module26_result['long_put']['score']['grade']})")
+                    call_result = module26_result.get('long_call') or {}
+                    put_result = module26_result.get('long_put') or {}
+                    call_score_data = call_result.get('score') or {}
+                    put_score_data = put_result.get('score') or {}
+                    call_score = call_score_data.get('total_score')
+                    put_score = put_score_data.get('total_score')
+                    better = (module26_result.get('comparison') or {}).get('better_choice')
+
+                    logger.info(
+                        "  Long Call 評分: %s (%s)",
+                        call_score if call_score is not None else '不可用',
+                        call_score_data.get('grade', call_result.get('status', '不可用')),
+                    )
+                    logger.info(
+                        "  Long Put 評分: %s (%s)",
+                        put_score if put_score is not None else '不可用',
+                        put_score_data.get('grade', put_result.get('status', '不可用')),
+                    )
                     logger.info(f"  推薦: {better}")
                     logger.info("* 模塊26完成: Long 期權成本效益分析")
                 else:
@@ -4655,7 +5262,11 @@ class OptionsAnalysisSystem:
                 multi_expiry_analyzer = MultiExpiryAnalyzer()
                 
                 # 獲取所有可用到期日
-                all_expirations = self.fetcher.get_option_expirations(ticker)
+                all_expirations = [
+                    self._normalize_expiration_text(item)
+                    for item in (self.fetcher.get_option_expirations(ticker) or [])
+                    if self._normalize_expiration_text(item)
+                ]
                 
                 # 如果啟用 monthly_only，過濾到標準月度到期日
                 if monthly_only:
@@ -4670,28 +5281,68 @@ class OptionsAnalysisSystem:
                 logger.info(f"  獲取到 {len(all_expirations)} 個可用到期日")
                 
                 # 檢查是否有用戶選擇的到期日
-                user_selected = getattr(self, 'selected_expirations', None)
+                user_selected = list(getattr(self, 'selected_expirations', None) or [])
+                if not user_selected and explicit_user_expiration:
+                    user_selected = [explicit_user_expiration]
                 
-                # 過濾 ≤90 天的到期日
+                # 未指定到期日：只掃描 30–90 個日曆日；明確指定到期日：
+                # 只要該日期仍在 IBKR 列表且尚未收市，保留明確請求，不默默改用近月/ATM。
                 # from datetime import timedelta  # Redundant, already imported globally
                 import time as time_module
-                today = datetime.now().date()
+                try:
+                    from utils.options_calendar import (
+                        EASTERN,
+                        remaining_trading_sessions,
+                        select_listed_expirations,
+                        time_to_option_expiration_years,
+                    )
+                    expiry_selection_time = datetime.now(EASTERN)
+                    today = expiry_selection_time.date()
+                except Exception:
+                    expiry_selection_time = datetime.now()
+                    today = datetime.now().date()
+                    remaining_trading_sessions = None
+                    select_listed_expirations = None
+                    time_to_option_expiration_years = None
                 max_days = 90
-                valid_expirations = []
-                
-                for exp_str in all_expirations:
-                    try:
-                        exp_date = datetime.strptime(exp_str, '%Y-%m-%d').date()
-                        days_diff = (exp_date - today).days
-                        if 0 < days_diff <= max_days:
+                if select_listed_expirations is not None:
+                    valid_expirations = select_listed_expirations(
+                        all_expirations,
+                        now=expiry_selection_time,
+                        min_days=30,
+                        max_days=max_days,
+                        requested_expirations=user_selected or None,
+                        market_calendar=market_calendar,
+                    )
+                else:
+                    # Keep a strict fallback only if the local calendar helper
+                    # cannot import. It still enforces the 30–90 calendar-day
+                    # default and never fabricates an expiry horizon.
+                    valid_expirations = []
+                    for exp_str in all_expirations:
+                        try:
+                            exp_date = datetime.strptime(exp_str, '%Y-%m-%d').date()
+                            days_diff = (exp_date - today).days
+                            expiry_time_years = max(days_diff, 0) / 365.0
+                            if expiry_time_years <= 0:
+                                continue
+                            if user_selected:
+                                if days_diff < 0 or exp_str not in user_selected:
+                                    continue
+                            elif not (30 <= days_diff <= max_days):
+                                continue
                             valid_expirations.append((exp_str, days_diff))
-                    except ValueError:
-                        continue
+                        except ValueError:
+                            continue
                 
                 # 按天數排序
                 valid_expirations.sort(key=lambda x: x[1])
                 market_expirations_within_90_days = len(valid_expirations)
-                logger.info(f"  過濾後 ≤{max_days} 天的到期日: {market_expirations_within_90_days} 個")
+                logger.info(
+                    "  到期日篩選: %s，共 %s 個",
+                    "用戶明確指定日期" if user_selected else f"默認 {30}–{max_days} 個日曆日",
+                    market_expirations_within_90_days,
+                )
                 
                 # 如果用戶選擇了特定到期日，優先使用
                 if user_selected and len(user_selected) > 0:
@@ -4707,30 +5358,109 @@ class OptionsAnalysisSystem:
                 if valid_expirations:
                     # 收集每個到期日的期權數據
                     expiration_data = []
+                    option_chain_by_expiry = {}
+                    strike_scope_by_expiration = {}
                     contract_contexts = self.analysis_results.get('canonical_option_context', {}) or {}
+
+                    def _records(value):
+                        if value is None:
+                            return []
+                        if hasattr(value, 'to_dict'):
+                            try:
+                                return value.to_dict('records')
+                            except TypeError:
+                                return value.to_dict(orient='records')
+                        return [dict(item) for item in value if isinstance(item, dict)]
+
+                    def _dataframe(value):
+                        import pandas as pd
+                        if isinstance(value, pd.DataFrame):
+                            return value.copy()
+                        return pd.DataFrame(_records(value))
+
+                    initial_strike_scope = str(
+                        (analysis_data.get('option_chain') or {}).get('strike_scope')
+                        or 'unknown'
+                    )
                     
                     # 首先檢查是否已有當前到期日的數據（避免重複請求）
                     current_exp = analysis_data.get('expiration_date')
                     if current_exp and atm_call and atm_put:
-                        current_days = int(days_to_expiration) if days_to_expiration else 0
-                        if current_days > 0:
+                        current_expiration_day = datetime.strptime(str(current_exp)[:10], '%Y-%m-%d').date()
+                        current_calendar_days = (current_expiration_day - today).days
+                        current_trading_days = (
+                            remaining_trading_sessions(
+                                current_exp,
+                                now=expiry_selection_time,
+                                market_calendar=market_calendar,
+                            )
+                            if remaining_trading_sessions is not None
+                            else max(0, int(round(current_calendar_days * 5 / 7)))
+                        )
+                        current_days = max(0, current_calendar_days)
+                        current_time_to_expiration_years = (
+                            time_to_option_expiration_years(
+                                current_exp,
+                                now=expiry_selection_time,
+                                market_calendar=market_calendar,
+                            )
+                            if time_to_option_expiration_years is not None
+                            else max(current_calendar_days, 0) / 365.0
+                        )
+                        if current_time_to_expiration_years > 0:
+                            current_chain = {
+                                'calls': copy.deepcopy(option_chain_converted.get('calls', [])),
+                                'puts': copy.deepcopy(option_chain_converted.get('puts', [])),
+                            }
+                            current_scope = initial_strike_scope
+                            # A bounded initial chain must not be presented as a
+                            # complete strike universe. Refresh only the selected
+                            # expiry with the provider's explicit all-strikes flag.
+                            if current_exp in {exp for exp, _ in valid_expirations} and current_scope != 'all_available':
+                                try:
+                                    time_module.sleep(1.5)
+                                    refreshed_chain, refreshed_scope = self._get_option_chain_for_candidate_scan(
+                                        ticker, str(current_exp), current_price
+                                    )
+                                    if refreshed_chain:
+                                        current_chain = {
+                                            'calls': copy.deepcopy(refreshed_chain.get('calls') or []),
+                                            'puts': copy.deepcopy(refreshed_chain.get('puts') or []),
+                                        }
+                                        current_scope = refreshed_scope
+                                except Exception as exc:
+                                    logger.warning(
+                                        "    無法更新 %s 的完整行使價集合，保留初始資料: %s",
+                                        current_exp,
+                                        exc,
+                                    )
+                            option_chain_by_expiry[str(current_exp)] = current_chain
+                            strike_scope_by_expiration[str(current_exp)] = current_scope
                             # 只有當用戶沒有選擇特定到期日，或當前到期日在用戶選擇中時才添加
                             if not user_selected or current_exp in user_selected:
                                 expiration_data.append({
                                     'expiration': current_exp,
                                     'days': current_days,
-                                    'trading_days': current_days,
-                                    'calendar_days': current_days,
-                                    'calls': copy.deepcopy(option_chain_converted.get('calls', [])),
-                                    'puts': copy.deepcopy(option_chain_converted.get('puts', [])),
+                                    'trading_days': current_trading_days,
+                                    'calendar_days': current_calendar_days,
+                                    'time_to_expiration_years': current_time_to_expiration_years,
+                                    'calls': copy.deepcopy(current_chain['calls']),
+                                    'puts': copy.deepcopy(current_chain['puts']),
                                     'atm_call': copy.deepcopy(atm_call),
                                     'atm_put': copy.deepcopy(atm_put),
+                                    'strike_scope': current_scope,
                                 })
-                                logger.info(f"    ✓ {current_exp} ({current_days}天): 使用已有數據")
+                                logger.info(
+                                    "    ✓ %s (%s calendar days, %s trading days): strike scope=%s",
+                                    current_exp,
+                                    current_calendar_days,
+                                    current_trading_days,
+                                    current_scope,
+                                )
                     
                     # 限制額外請求的到期日數量（避免 API 限制）
                     # 如果用戶選擇了特定到期日，則獲取所有選擇的到期日
-                    max_additional_requests = len(user_selected) if user_selected else 4
+                    max_additional_requests = len(user_selected) if user_selected else len(valid_expirations)
                     additional_count = 0
                     
                     for exp_str, days_diff in valid_expirations:
@@ -4747,20 +5477,25 @@ class OptionsAnalysisSystem:
                             # 添加延遲避免 API 限制
                             time_module.sleep(1.5)
                             
-                            # 獲取該到期日的期權鏈
-                            exp_chain = self.fetcher.get_option_chain(
-                                ticker,
-                                exp_str,
-                                allow_fallback_to_secondary=False,
-                                current_price=current_price,
+                            # 獲取該到期日的完整上市行使價集合；若舊式測試
+                            # fetcher 不接受 include_all_strikes，helper 會明確
+                            # 標記為 legacy_bounded，報告不會誤稱完整覆蓋。
+                            exp_chain, strike_scope = self._get_option_chain_for_candidate_scan(
+                                ticker, exp_str, current_price
                             )
                             if not exp_chain:
                                 continue
+
+                            option_chain_by_expiry[str(exp_str)] = {
+                                'calls': copy.deepcopy(exp_chain.get('calls') or []),
+                                'puts': copy.deepcopy(exp_chain.get('puts') or []),
+                            }
+                            strike_scope_by_expiration[str(exp_str)] = strike_scope
                             
-                            calls_df = exp_chain.get('calls')
-                            puts_df = exp_chain.get('puts')
+                            calls_df = _dataframe(exp_chain.get('calls'))
+                            puts_df = _dataframe(exp_chain.get('puts'))
                             
-                            if calls_df is None or puts_df is None or calls_df.empty or puts_df.empty:
+                            if calls_df.empty or puts_df.empty:
                                 continue
                             
                             # 找到 ATM 期權（最接近當前股價的行使價）
@@ -4777,16 +5512,35 @@ class OptionsAnalysisSystem:
                             exp_data = {
                                 'expiration': exp_str,
                                 'days': days_diff,
-                                'trading_days': days_diff,
+                                'trading_days': (
+                                    remaining_trading_sessions(
+                                        exp_str,
+                                        now=expiry_selection_time,
+                                        market_calendar=market_calendar,
+                                    )
+                                    if remaining_trading_sessions is not None
+                                    else max(0, int(round(days_diff * 5 / 7)))
+                                ),
                                 'calendar_days': days_diff,
-                                'calls': calls_df.to_dict('records'),
-                                'puts': puts_df.to_dict('records'),
+                                'time_to_expiration_years': self._build_expiration_context(
+                                    exp_str, now=expiry_selection_time, market_calendar=market_calendar,
+                                    uses_trading_day_count=bool(trading_calc),
+                                )['time_to_expiration_years'],
+                                'calls': _records(calls_df),
+                                'puts': _records(puts_df),
                                 'atm_call': atm_call_row.to_dict(),
                                 'atm_put': atm_put_row.to_dict(),
+                                'strike_scope': strike_scope or 'unknown',
                             }
                             expiration_data.append(exp_data)
                             additional_count += 1
-                            logger.info(f"    ✓ {exp_str} ({days_diff}天): ATM Strike ${atm_call_row['strike']:.2f}")
+                            logger.info(
+                                "    ✓ %s (%s calendar days): ATM strike $%.2f; strike scope=%s",
+                                exp_str,
+                                days_diff,
+                                float(atm_call_row['strike']),
+                                strike_scope or 'unknown',
+                            )
                             
                         except Exception as e:
                             logger.warning(f"    x {exp_str}: 獲取數據失敗 - {e}")
@@ -4810,6 +5564,8 @@ class OptionsAnalysisSystem:
                         module18 = self.analysis_results.get('module18_historical_volatility', {}) or {}
                         hv_results = module18.get('hv_results', {}) or {}
                         hv30 = hv_results.get(30) or hv_results.get('30') or {}
+                        hv30_value = None
+                        hv30_percent = None
                         if isinstance(hv30, dict):
                             hv30_value = self._safe_float(hv30.get('historical_volatility'))
                             hv30_percent = self._safe_float(hv30.get('historical_volatility_percent'))
@@ -4820,6 +5576,90 @@ class OptionsAnalysisSystem:
                         volatility_context['earnings_date'] = analysis_data.get('next_earnings_date')
                         volatility_context['valuation_date'] = analysis_data.get('analysis_date') or analysis_date_str
                         volatility_context['underlying_type'] = 'index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity'
+
+                        # Full contract comparison is deliberately kept
+                        # separate from Module 27's expiry heuristic.  It
+                        # enumerates every returned strike and reports four
+                        # strategy leaderboards with explicit quote gates.
+                        try:
+                            from calculation_layer.option_candidate_comparator import OptionCandidateComparator
+
+                            direction_payload = self.analysis_results.get('module24_technical_direction') or {}
+                            if not isinstance(direction_payload, dict):
+                                direction_payload = {
+                                    'combined_direction': getattr(direction_payload, 'combined_direction', None),
+                                    'confidence': getattr(direction_payload, 'confidence', None),
+                                }
+                            raw_direction = str(
+                                direction_payload.get('combined_direction')
+                                or direction_payload.get('direction')
+                                or 'neutral'
+                            ).strip().lower()
+                            candidate_direction = (
+                                'bullish' if raw_direction in {'call', 'bullish', 'up'}
+                                else 'bearish' if raw_direction in {'put', 'bearish', 'down'}
+                                else 'neutral'
+                            )
+                            confidence_value = direction_payload.get('confidence')
+                            if isinstance(confidence_value, str):
+                                confidence_strength = {
+                                    'high': 0.65,
+                                    'medium': 0.40,
+                                    'low': 0.20,
+                                }.get(confidence_value.strip().lower(), 0.30)
+                            else:
+                                confidence_strength = self._safe_float(confidence_value)
+                                if confidence_strength is None:
+                                    confidence_strength = 0.30
+                                if confidence_strength > 1.0:
+                                    confidence_strength /= 100.0
+                                confidence_strength = max(0.0, min(1.0, confidence_strength))
+                            fallback_volatility = (
+                                volatility_context.get('historical_volatility')
+                                or (hv30_percent / 100.0 if hv30_percent is not None else None)
+                            )
+                            candidate_comparison = OptionCandidateComparator().compare(
+                                expiration_data=expiration_data,
+                                current_price=current_price,
+                                direction_bias=candidate_direction,
+                                direction_strength=confidence_strength,
+                                fallback_volatility=fallback_volatility,
+                                account_context={
+                                    **(analysis_data.get('account_context') or {}),
+                                    **({'shares_available': int(shares_owned)} if shares_owned and int(shares_owned) > 0 else {}),
+                                },
+                            )
+                            requested_expiration_dates = [exp for exp, _ in valid_expirations]
+                            analyzed_expiration_dates = sorted({
+                                str(item.get('expiration')) for item in expiration_data
+                                if item.get('expiration')
+                            })
+                            candidate_comparison['coverage'] = {
+                                'requested_expirations': requested_expiration_dates,
+                                'analyzed_expirations': analyzed_expiration_dates,
+                                'missing_expirations': [
+                                    exp for exp in requested_expiration_dates
+                                    if exp not in analyzed_expiration_dates
+                                ],
+                                'strike_scope_by_expiration': dict(strike_scope_by_expiration),
+                                'all_analyzed_expirations_have_full_strike_scope': bool(analyzed_expiration_dates)
+                                and all(
+                                    strike_scope_by_expiration.get(exp) == 'all_available'
+                                    for exp in analyzed_expiration_dates
+                                ),
+                            }
+                            self.analysis_results['option_candidate_comparison'] = candidate_comparison
+                        except Exception as exc:
+                            logger.warning("四策略全行使價比較失敗: %s", exc)
+                            self.analysis_results['option_candidate_comparison'] = {
+                                'status': 'error',
+                                'reason': str(exc),
+                                'coverage': {
+                                    'requested_expirations': [exp for exp, _ in valid_expirations],
+                                    'analyzed_expirations': [str(item.get('expiration')) for item in expiration_data],
+                                    'strike_scope_by_expiration': dict(strike_scope_by_expiration),
+                                },
+                            }
 
                         for strategy in strategy_types:
                             preferred_strike = self._safe_float(
@@ -4863,6 +5703,8 @@ class OptionsAnalysisSystem:
                             'expirations_within_90_days_market': market_expirations_within_90_days,
                             'expirations_selected_for_analysis': expirations_selected_for_analysis,
                             'expirations_analyzed': len(expiration_data),
+                            'expirations_requested_for_analysis': len(valid_expirations),
+                            'strike_scope_by_expiration': dict(strike_scope_by_expiration),
                             'strategies_analyzed': strategy_types,
                             'strategy_results': all_strategy_results,
                             'expiration_list': [e['expiration'] for e in expiration_data]
@@ -4874,14 +5716,14 @@ class OptionsAnalysisSystem:
                             module18_payload = self.analysis_results.get('module18_historical_volatility', {}) or {}
                             if module18_payload:
                                 forecast_engine = VolatilityForecastEnsemble(
-                                    forecast_horizon_days=int(days_to_expiration) if days_to_expiration else 30
+                                    forecast_horizon_days=max(1, int(calendar_days_to_expiration))
                                 )
                                 event_vol_crush = self.analysis_results.get('module47_event_vol_crush') or EventVolCrushAnalyzer().analyze(
                                     ticker=ticker,
                                     current_price=current_price,
                                     earnings_date=analysis_data.get('next_earnings_date'),
                                     valuation_date=analysis_data.get('analysis_date') or analysis_date_str,
-                                    days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                                    days_to_expiration=int(calendar_days_to_expiration),
                                     current_iv=volatility_estimate,
                                     underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
                                 )
@@ -4940,7 +5782,8 @@ class OptionsAnalysisSystem:
                                         current_price=current_price,
                                         option_chain=option_chain_converted,
                                         strategy_type=strategy,
-                                        days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                                        days_to_expiration=int(calendar_days_to_expiration),
+                                        time_to_expiration_years=time_to_expiration_years,
                                         iv_rank=iv_rank_value,
                                         support_resistance_data=support_resistance_data,
                                         enable_max_profit_analysis=True,
@@ -5211,13 +6054,14 @@ class OptionsAnalysisSystem:
                             calls_df_pd,
                             puts_df_pd,
                             current_price,
-                            days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                            days_to_expiration=int(calendar_days_to_expiration),
                             risk_free_rate=risk_free_rate,
                             dividend_yield=dividend_yield,
                             option_style=option_style,
                             underlying_type=option_underlying_type,
                             ex_dividend_date=ex_dividend_date,
                             valuation_date=valuation_date,
+                            time_to_expiration_years=time_to_expiration_years,
                         )
                         
                         # 分析鐵兀鷹
@@ -5225,13 +6069,14 @@ class OptionsAnalysisSystem:
                             calls_df_pd,
                             puts_df_pd,
                             current_price,
-                            days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                            days_to_expiration=int(calendar_days_to_expiration),
                             risk_free_rate=risk_free_rate,
                             dividend_yield=dividend_yield,
                             option_style=option_style,
                             underlying_type=option_underlying_type,
                             ex_dividend_date=ex_dividend_date,
                             valuation_date=valuation_date,
+                            time_to_expiration_years=time_to_expiration_years,
                         )
                         
                         # 分析跨式/寬跨式
@@ -5239,13 +6084,14 @@ class OptionsAnalysisSystem:
                             calls_df_pd,
                             puts_df_pd,
                             current_price,
-                            days_to_expiration=int(days_to_expiration) if days_to_expiration else 30,
+                            days_to_expiration=int(calendar_days_to_expiration),
                             risk_free_rate=risk_free_rate,
                             dividend_yield=dividend_yield,
                             option_style=option_style,
                             underlying_type=option_underlying_type,
                             ex_dividend_date=ex_dividend_date,
                             valuation_date=valuation_date,
+                            time_to_expiration_years=time_to_expiration_years,
                         )
                         
                         self.analysis_results['module32_complex_strategies'] = {
@@ -5356,7 +6202,7 @@ class OptionsAnalysisSystem:
                     resistance_level=resistance,
                     trend=trend,
                     valuation=valuation,
-                    days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                    days_to_expiry=int(calendar_days_to_expiration),
                     module22_results=self.analysis_results.get('module22_optimal_strike', {}),
                     shareholder_context=shareholder_context,
                     execution_quality_context=execution_quality_context,
@@ -5370,7 +6216,7 @@ class OptionsAnalysisSystem:
                     resistance_level=resistance,
                     trend=trend,
                     valuation=valuation,
-                    days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                    days_to_expiry=int(calendar_days_to_expiration),
                     module22_results=self.analysis_results.get('module22_optimal_strike', {}),
                 )
                 self.analysis_results['bearish_structure_comparator'] = recommender.compare_bearish_structures(
@@ -5382,7 +6228,7 @@ class OptionsAnalysisSystem:
                     resistance_level=resistance,
                     trend=trend,
                     valuation=valuation,
-                    days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                    days_to_expiry=int(calendar_days_to_expiration),
                     module22_results=self.analysis_results.get('module22_optimal_strike', {}),
                 )
                 self.analysis_results['neutral_structure_comparator'] = recommender.compare_neutral_structures(
@@ -5394,7 +6240,7 @@ class OptionsAnalysisSystem:
                     resistance_level=resistance,
                     trend=trend,
                     valuation=valuation,
-                    days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                    days_to_expiry=int(calendar_days_to_expiration),
                     module22_results=self.analysis_results.get('module22_optimal_strike', {}),
                 )
                 if int(shareholder_context.get('shares_owned') or 0) >= 100:
@@ -5407,7 +6253,7 @@ class OptionsAnalysisSystem:
                         resistance_level=resistance,
                         trend=trend,
                         valuation=valuation,
-                        days_to_expiry=int(days_to_expiration) if days_to_expiration else 30,
+                        days_to_expiry=int(calendar_days_to_expiration),
                         shares_owned=int(shareholder_context.get('shares_owned') or 0),
                         share_cost_basis=self._safe_float(shareholder_context.get('share_cost_basis')),
                         module22_results=self.analysis_results.get('module22_optimal_strike', {}),
@@ -5439,6 +6285,12 @@ class OptionsAnalysisSystem:
                 intraday_df = None
                 if self.fetcher.ibkr_client and self.fetcher.ibkr_client.is_connected():
                     intraday_df = self.fetcher.ibkr_client.get_intraday_bars(ticker, bar_size='1 min', duration='1 D')
+                    try:
+                        from utils.options_calendar import EASTERN
+                        session_date = datetime.now(EASTERN).date()
+                    except Exception:
+                        session_date = datetime.now().date()
+                    intraday_df = self._filter_intraday_bars_for_session(intraday_df, session_date)
                 else:
                     logger.info("  * IBKR 未連接，跳過日內分析")
                 
@@ -6117,15 +6969,16 @@ class OptionsAnalysisSystem:
             volume = manual_data.get('volume', 0)
             
             # 計算到期天數
-            from datetime import datetime
-            exp_date = datetime.strptime(expiration, '%Y-%m-%d')
-            days_to_expiration = max(1, (exp_date - datetime.now()).days)
-            
-            # 使用交易日計算器（如果可用）
-            if hasattr(self.fetcher, 'trading_days_calc') and self.fetcher.trading_days_calc:
-                days_to_expiration = self.fetcher.trading_days_calc.calculate_trading_days(
-                    datetime.now(), exp_date
-                )
+            from utils.options_calendar import EASTERN
+            trading_calc = getattr(self.fetcher, 'trading_days_calc', None)
+            expiration_context = self._build_expiration_context(
+                expiration,
+                now=datetime.now(EASTERN),
+                market_calendar=getattr(trading_calc, 'calendar', None),
+                uses_trading_day_count=bool(trading_calc),
+            )
+            days_to_expiration = expiration_context['days_to_expiration']
+            time_to_expiry = expiration_context['time_to_expiration_years']
             
             logger.info(f"  股價: ${stock_price:.2f}")
             logger.info(f"  行使價: ${strike:.2f}")
@@ -6140,7 +6993,8 @@ class OptionsAnalysisSystem:
                 stock_price=stock_price,
                 implied_volatility=iv,
                 days_to_expiration=int(days_to_expiration),
-                confidence_levels=['68%', '80%', '90%', '95%', '99%']
+                confidence_levels=['68%', '80%', '90%', '95%', '99%'],
+                time_to_expiration_years=time_to_expiry,
             )
             self.analysis_results['module1_support_resistance_multi'] = sr_results_multi
             logger.info("* 模塊1完成: 支持/阻力位")
@@ -6154,7 +7008,11 @@ class OptionsAnalysisSystem:
                 expiration_date=expiration,
                 expected_dividend=0,
                 calculation_date=analysis_date_str,
-                days_to_expiration=days_to_expiration
+                days_to_expiration=days_to_expiration,
+                calendar_days_to_expiration=expiration_context['calendar_days_to_expiration'],
+                trading_days_to_expiration=expiration_context['trading_days_to_expiration'],
+                time_to_expiration_years=time_to_expiry,
+                day_count_basis=expiration_context['day_count_basis'],
             )
             self.analysis_results['module2_fair_value'] = fv_result.to_dict()
             logger.info("* 模塊2完成: 公允值")
@@ -6225,8 +7083,6 @@ class OptionsAnalysisSystem:
             
             # 模塊15: 理論價計算 (Black-Scholes 或 American BAW)
             is_index = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
-            time_to_expiry = days_to_expiration / 365.0
-            
             if is_index:
                 bs_calc = BlackScholesCalculator()
                 bs_result = bs_calc.calculate_option_price(
@@ -6347,6 +7203,10 @@ class OptionsAnalysisSystem:
                 'implied_volatility': iv,
                 'expiration_date': expiration,
                 'days_to_expiration': days_to_expiration,
+                'calendar_days_to_expiration': expiration_context['calendar_days_to_expiration'],
+                'trading_days_to_expiration': expiration_context['trading_days_to_expiration'],
+                'day_count_basis': expiration_context['day_count_basis'],
+                'time_to_expiration_years': time_to_expiry,
                 'analysis_date': analysis_date_str,
                 'atm_option': {
                     'strike': strike,
@@ -6466,14 +7326,16 @@ class OptionsAnalysisSystem:
             dividend = user_overrides.get('dividend') or stock_info.get('annual_dividend', 0)
             
             # 計算到期天數
-            from datetime import datetime
-            exp_date = datetime.strptime(expiration, '%Y-%m-%d')
-            days_to_expiration = max(1, (exp_date - datetime.now()).days)
-            
-            if hasattr(self.fetcher, 'trading_days_calc') and self.fetcher.trading_days_calc:
-                days_to_expiration = self.fetcher.trading_days_calc.calculate_trading_days(
-                    datetime.now(), exp_date
-                )
+            from utils.options_calendar import EASTERN
+            trading_calc = getattr(self.fetcher, 'trading_days_calc', None)
+            expiration_context = self._build_expiration_context(
+                expiration,
+                now=datetime.now(EASTERN),
+                market_calendar=getattr(trading_calc, 'calendar', None),
+                uses_trading_day_count=bool(trading_calc),
+            )
+            days_to_expiration = expiration_context['days_to_expiration']
+            time_to_expiry = expiration_context['time_to_expiration_years']
             
             logger.info(f"\n=== 數據來源摘要 ===")
             logger.info(f"  股價: ${stock_price:.2f} {'(API)' if not user_overrides.get('stock_price') else '(手動)'}")
@@ -6496,6 +7358,10 @@ class OptionsAnalysisSystem:
                 'implied_volatility': iv,
                 'expiration_date': expiration,
                 'days_to_expiration': days_to_expiration,
+                'calendar_days_to_expiration': expiration_context['calendar_days_to_expiration'],
+                'trading_days_to_expiration': expiration_context['trading_days_to_expiration'],
+                'day_count_basis': expiration_context['day_count_basis'],
+                'time_to_expiration_years': time_to_expiry,
                 'analysis_date': analysis_date_str,
                 'risk_free_rate': risk_free_rate,
                 'eps': eps,
@@ -6526,7 +7392,8 @@ class OptionsAnalysisSystem:
                 stock_price=stock_price,
                 implied_volatility=iv,
                 days_to_expiration=int(days_to_expiration),
-                confidence_levels=['68%', '80%', '90%', '95%', '99%']
+                confidence_levels=['68%', '80%', '90%', '95%', '99%'],
+                time_to_expiration_years=time_to_expiry,
             )
             self.analysis_results['module1_support_resistance_multi'] = sr_results_multi
             logger.info("* 模塊1完成: 支持/阻力位")
@@ -6539,7 +7406,11 @@ class OptionsAnalysisSystem:
                 expiration_date=expiration,
                 expected_dividend=dividend or 0,
                 calculation_date=analysis_date_str,
-                days_to_expiration=days_to_expiration
+                days_to_expiration=days_to_expiration,
+                calendar_days_to_expiration=expiration_context['calendar_days_to_expiration'],
+                trading_days_to_expiration=expiration_context['trading_days_to_expiration'],
+                time_to_expiration_years=time_to_expiry,
+                day_count_basis=expiration_context['day_count_basis'],
             )
             self.analysis_results['module2_fair_value'] = fv_result.to_dict()
             logger.info("* 模塊2完成: 公允值")
@@ -6618,8 +7489,6 @@ class OptionsAnalysisSystem:
             
             # 模塊15: 理論價計算 (Black-Scholes 或 American BAW)
             is_index = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
-            time_to_expiry = days_to_expiration / 365.0
-            
             if is_index:
                 bs_calc = BlackScholesCalculator()
                 bs_result = bs_calc.calculate_option_price(

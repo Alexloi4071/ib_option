@@ -62,11 +62,11 @@ class DailyTrendResult:
     def to_dict(self) -> Dict:
         return {
             'trend': self.trend,
-            'rsi': round(self.rsi, 2) if self.rsi else None,
-            'macd': {k: round(v, 4) if v else None for k, v in self.macd.items()},
-            'sma': {k: round(v, 2) if v else None for k, v in self.sma.items()},
-            'adx': round(self.adx, 2) if self.adx else None,
-            'price': round(self.price, 2) if self.price else None,
+            'rsi': round(self.rsi, 2) if self.rsi is not None else None,
+            'macd': {k: round(v, 4) if v is not None else None for k, v in self.macd.items()},
+            'sma': {k: round(v, 2) if v is not None else None for k, v in self.sma.items()},
+            'adx': round(self.adx, 2) if self.adx is not None else None,
+            'price': round(self.price, 2) if self.price is not None else None,
             'price_vs_sma': self.price_vs_sma,
             'signals': self.signals,
             'score': round(self.score, 2)
@@ -89,12 +89,12 @@ class IntradaySignalResult:
     def to_dict(self) -> Dict:
         return {
             'signal': self.signal,
-            'rsi': round(self.rsi, 2) if self.rsi else None,
-            'macd': {k: round(v, 4) if v else None for k, v in self.macd.items()},
-            'stochastic': {k: round(v, 2) if v else None for k, v in self.stochastic.items()},
-            'ema': {k: round(v, 2) if v else None for k, v in self.ema.items()},
-            'bollinger': {k: round(v, 2) if v else None for k, v in self.bollinger.items()},
-            'price': round(self.price, 2) if self.price else None,
+            'rsi': round(self.rsi, 2) if self.rsi is not None else None,
+            'macd': {k: round(v, 4) if v is not None else None for k, v in self.macd.items()},
+            'stochastic': {k: round(v, 2) if v is not None else None for k, v in self.stochastic.items()},
+            'ema': {k: round(v, 2) if v is not None else None for k, v in self.ema.items()},
+            'bollinger': {k: round(v, 2) if v is not None else None for k, v in self.bollinger.items()},
+            'price': round(self.price, 2) if self.price is not None else None,
             'signals': self.signals,
             'available': self.available
         }
@@ -111,7 +111,12 @@ class TechnicalDirectionResult:
     recommendation: str
     entry_timing: str  # 入場時機建議
     calculation_date: str
-    data_source: str = 'Finnhub'
+    # These fields are populated by the caller from the actual candle fetch
+    # path.  Unknown is safer than presenting a provider that was not used.
+    daily_data_source: str = 'Unknown'
+    intraday_data_source: str = 'Unknown'
+    data_source: str = 'Unknown'
+    intraday_timeframe: str = '15m'
     
     def to_dict(self) -> Dict:
         return {
@@ -123,7 +128,10 @@ class TechnicalDirectionResult:
             'recommendation': self.recommendation,
             'entry_timing': self.entry_timing,
             'calculation_date': self.calculation_date,
-            'data_source': self.data_source
+            'daily_data_source': self.daily_data_source,
+            'intraday_data_source': self.intraday_data_source,
+            'data_source': self.data_source,
+            'intraday_timeframe': self.intraday_timeframe,
         }
 
 
@@ -144,28 +152,26 @@ class TechnicalIndicators:
         返回:
             RSI 值 (0-100)
         
-        注意: 使用 Wilder's Smoothing (EMA with alpha=1/period) 以匹配
-              TradingView、Yahoo Finance 等主流平台的計算方式
+        以首 period 個價格變動的簡單平均作種子，再使用 Wilder 平滑。
+        無下跌時為 100、無上升時為 0；全平盤採中性值 50。
         """
         try:
-            if len(prices) < period + 1:
+            if not isinstance(period, int) or period <= 0 or len(prices) < period + 1:
                 return None
-            
-            delta = prices.diff()
-            gain = delta.where(delta > 0, 0.0)
-            loss = (-delta).where(delta < 0, 0.0)
-            
-            # 使用 Wilder's Smoothing Method (EMA with alpha = 1/period)
-            # 這是標準 RSI 計算方式，與 TradingView 等平台一致
-            alpha = 1.0 / period
-            avg_gain = gain.ewm(alpha=alpha, adjust=False).mean()
-            avg_loss = loss.ewm(alpha=alpha, adjust=False).mean()
-            
-            # 避免除以零
-            rs = avg_gain / avg_loss.replace(0, np.nan)
-            rsi = 100 - (100 / (1 + rs))
-            
-            return float(rsi.iloc[-1]) if not pd.isna(rsi.iloc[-1]) else None
+            values = pd.to_numeric(prices, errors='coerce').to_numpy(dtype=float)
+            if not np.isfinite(values).all():
+                return None
+            changes = np.diff(values)
+            gains = np.maximum(changes, 0.0)
+            losses = np.maximum(-changes, 0.0)
+            avg_gain = float(gains[:period].mean())
+            avg_loss = float(losses[:period].mean())
+            for gain, loss in zip(gains[period:], losses[period:]):
+                avg_gain = (avg_gain * (period - 1) + gain) / period
+                avg_loss = (avg_loss * (period - 1) + loss) / period
+            if avg_loss == 0:
+                return 100.0 if avg_gain > 0 else 50.0
+            return float(100.0 - 100.0 / (1.0 + avg_gain / avg_loss))
         except Exception as e:
             logger.warning(f"RSI 計算失敗: {e}")
             return None
@@ -290,32 +296,31 @@ class TechnicalIndicators:
             ADX 值
         """
         try:
-            if len(close) < period * 2:
+            if not isinstance(period, int) or period <= 0 or len(close) < period * 2:
                 return None
-            
-            # True Range
-            tr1 = high - low
-            tr2 = abs(high - close.shift(1))
-            tr3 = abs(low - close.shift(1))
-            tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
-            
-            # Directional Movement
-            up_move = high - high.shift(1)
-            down_move = low.shift(1) - low
-            
-            plus_dm = up_move.where((up_move > down_move) & (up_move > 0), 0.0)
-            minus_dm = down_move.where((down_move > up_move) & (down_move > 0), 0.0)
-            
-            # Smoothed averages
-            atr = tr.rolling(window=period).mean()
-            plus_di = 100 * (plus_dm.rolling(window=period).mean() / atr)
-            minus_di = 100 * (minus_dm.rolling(window=period).mean() / atr)
-            
-            # ADX
-            dx = 100 * abs(plus_di - minus_di) / (plus_di + minus_di)
-            adx = dx.rolling(window=period).mean()
-            
-            return float(adx.iloc[-1]) if not pd.isna(adx.iloc[-1]) else None
+            values = np.column_stack([high, low, close]).astype(float)
+            if not np.isfinite(values).all():
+                return None
+            highs, lows, closes = values.T
+            tr = np.maximum.reduce([highs[1:] - lows[1:],
+                                    abs(highs[1:] - closes[:-1]), abs(lows[1:] - closes[:-1])])
+            up, down = np.diff(highs), -np.diff(lows)
+            plus = np.where((up > down) & (up > 0), up, 0.0)
+            minus = np.where((down > up) & (down > 0), down, 0.0)
+            # Wilder averages, seeded from the first period of transitions.
+            tr_avg, plus_avg, minus_avg = (float(seq[:period].mean()) for seq in (tr, plus, minus))
+            dx_values = []
+            for index in range(period - 1, len(tr)):
+                if index >= period:
+                    tr_avg = (tr_avg * (period - 1) + tr[index]) / period
+                    plus_avg = (plus_avg * (period - 1) + plus[index]) / period
+                    minus_avg = (minus_avg * (period - 1) + minus[index]) / period
+                total = plus_avg + minus_avg
+                dx_values.append(100.0 * abs(plus_avg - minus_avg) / total if total > 0 and tr_avg > 0 else 0.0)
+            adx = float(np.mean(dx_values[:period]))
+            for dx in dx_values[period:]:
+                adx = (adx * (period - 1) + dx) / period
+            return float(adx)
         except Exception as e:
             logger.warning(f"ADX 計算失敗: {e}")
             return None
@@ -340,7 +345,9 @@ class TechnicalDirectionAnalyzer:
     
     def analyze(self, ticker: str, daily_data: pd.DataFrame,
                 intraday_data: pd.DataFrame = None,
-                current_price: float = None, finviz_rsi: float = None, finviz_atr: float = None) -> TechnicalDirectionResult:
+                current_price: float = None, finviz_rsi: float = None, finviz_atr: float = None,
+                daily_data_source: str = None, intraday_data_source: str = None,
+                intraday_timeframe: str = None) -> TechnicalDirectionResult:
         """
         主分析方法
         
@@ -382,6 +389,23 @@ class TechnicalDirectionAnalyzer:
         logger.info(f"  綜合方向: {combined_direction} ({confidence})")
         logger.info(f"* Module 24 分析完成")
         
+        daily_source = str(
+            daily_data_source
+            or getattr(daily_data, 'attrs', {}).get('data_source')
+            or 'Unknown'
+        )
+        intraday_source = str(
+            intraday_data_source
+            or getattr(intraday_data, 'attrs', {}).get('data_source')
+            or 'Unknown'
+        ) if intraday_data is not None else 'Unavailable'
+        if daily_source == intraday_source:
+            combined_source = daily_source
+        elif daily_source == 'Unknown' and intraday_source == 'Unavailable':
+            combined_source = 'Unknown'
+        else:
+            combined_source = f'Mixed: daily={daily_source}, intraday={intraday_source}'
+
         return TechnicalDirectionResult(
             ticker=ticker,
             daily_trend=daily_trend,
@@ -390,8 +414,26 @@ class TechnicalDirectionAnalyzer:
             confidence=confidence,
             recommendation=recommendation,
             entry_timing=entry_timing,
-            calculation_date=calculation_date
+            calculation_date=calculation_date,
+            daily_data_source=daily_source,
+            intraday_data_source=intraday_source,
+            data_source=combined_source,
+            intraday_timeframe=intraday_timeframe or self._infer_timeframe(intraday_data),
         )
+
+    @staticmethod
+    def _infer_timeframe(intraday_data: pd.DataFrame = None) -> str:
+        """Infer a human-readable timeframe from candle timestamps."""
+        if intraday_data is None or len(intraday_data.index) < 2:
+            return 'unknown'
+        try:
+            index = pd.DatetimeIndex(intraday_data.index).sort_values()
+            delta = index.to_series().diff().dropna().median().total_seconds() / 60.0
+            if delta >= 60 and abs(delta / 60 - round(delta / 60)) < 0.01:
+                return f'{int(round(delta / 60))}h'
+            return f'{max(1, int(round(delta)))}m'
+        except (TypeError, ValueError, AttributeError):
+            return 'unknown'
     
     def analyze_daily_trend(self, data: pd.DataFrame, 
                            current_price: float = None, finviz_rsi: float = None) -> DailyTrendResult:
@@ -438,7 +480,7 @@ class TechnicalDirectionAnalyzer:
         price_vs_sma = {}
         for period in DAILY_CONFIG['sma_periods']:
             sma[f'sma{period}'] = self.indicators.calculate_sma(close, period)
-            if sma[f'sma{period}']:
+            if sma[f'sma{period}'] is not None:
                 price_vs_sma[f'above_sma{period}'] = price > sma[f'sma{period}']
         
         adx = self.indicators.calculate_adx(high, low, close, DAILY_CONFIG['adx_period'])
@@ -446,7 +488,7 @@ class TechnicalDirectionAnalyzer:
         # === 評分邏輯 ===
         
         # 1. RSI 評分 (權重 20%)
-        if rsi:
+        if rsi is not None:
             if rsi < 30:
                 score += 15  # 超賣，看漲
                 signals.append(f"RSI {rsi:.1f} 超賣，可能反彈")
@@ -456,9 +498,11 @@ class TechnicalDirectionAnalyzer:
             elif rsi > 50:
                 score += 5
                 signals.append(f"RSI {rsi:.1f} 偏強")
-            else:
+            elif rsi < 50:
                 score -= 5
                 signals.append(f"RSI {rsi:.1f} 偏弱")
+            else:
+                signals.append("RSI 50.0 中性")
         
         # 2. MACD 評分 (權重 30%)
         if macd['histogram'] is not None:
@@ -468,41 +512,28 @@ class TechnicalDirectionAnalyzer:
                     signals.append("MACD 金叉，動量向上")
                 else:
                     signals.append("MACD 柱狀圖為正")
-            else:
+            elif macd['histogram'] < 0:
                 score -= 20
                 if macd['macd'] < macd['signal']:
                     signals.append("MACD 死叉，動量向下")
                 else:
                     signals.append("MACD 柱狀圖為負")
+            else:
+                signals.append("MACD 柱狀圖為零，動量中性")
         
         # 3. 均線系統評分 (權重 35%)
-        if price_vs_sma.get('above_sma200'):
-            score += 15
-            signals.append(f"價格在 SMA 200 之上（長期上升趨勢）")
-        else:
-            score -= 15
-            signals.append(f"價格在 SMA 200 之下（長期下降趨勢）")
-        
-        if price_vs_sma.get('above_sma50'):
-            score += 10
-            signals.append(f"價格在 SMA 50 之上（中期上升）")
-        else:
-            score -= 10
-            signals.append(f"價格在 SMA 50 之下（中期下降）")
-            
-        if price_vs_sma.get('above_sma99'):
-            score += 10
-            signals.append(f"價格在 SMA 99 之上（中長期上升）")
-        else:
-            score -= 10
-            signals.append(f"價格在 SMA 99 之下（中長期下降）")
-        
-        if price_vs_sma.get('above_sma20'):
-            score += 5
-            signals.append(f"價格在 SMA 20 之上（短期上升）")
-        else:
-            score -= 5
-            signals.append(f"價格在 SMA 20 之下（短期下降）")
+        for period, weight in ((200, 15), (50, 10), (99, 10), (20, 5)):
+            average = sma.get(f'sma{period}')
+            if average is None:
+                signals.append(f"SMA {period} 資料不足，不參與方向評分")
+            elif price > average:
+                score += weight
+                signals.append(f"價格在 SMA {period} 之上")
+            elif price < average:
+                score -= weight
+                signals.append(f"價格在 SMA {period} 之下")
+            else:
+                signals.append(f"價格等於 SMA {period}，方向中性")
             
         # 多頭/空頭排列加分
         if all(k in sma and sma[k] is not None for k in ['sma50', 'sma99', 'sma200']):
@@ -514,7 +545,7 @@ class TechnicalDirectionAnalyzer:
                 signals.append("均線呈現完美空頭排列 (Price < 50 < 99 < 200)")
         
         # 4. ADX 趨勢強度 (權重 15%)
-        if adx:
+        if adx is not None:
             if adx > 25:
                 signals.append(f"ADX {adx:.1f} 趨勢明確")
                 # ADX 只影響信心度，不影響方向
@@ -596,7 +627,7 @@ class TechnicalDirectionAnalyzer:
         oversold = False
         
         # RSI 判斷
-        if rsi:
+        if rsi is not None:
             if rsi > 70:
                 overbought = True
                 signals.append(f"RSI {rsi:.1f} 短線超買")
@@ -607,7 +638,7 @@ class TechnicalDirectionAnalyzer:
                 signals.append(f"RSI {rsi:.1f} 中性區間")
         
         # Stochastic 判斷
-        if stochastic['k'] and stochastic['d']:
+        if stochastic['k'] is not None and stochastic['d'] is not None:
             if stochastic['k'] > 80:
                 overbought = True
                 signals.append(f"Stochastic K={stochastic['k']:.1f} 超買")

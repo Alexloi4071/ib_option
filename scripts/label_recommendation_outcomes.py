@@ -27,7 +27,7 @@ import yfinance as yf
 
 from calculation_layer.module68_underlying_outcome_labeler import UnderlyingOutcomeLabeler
 from calculation_layer.module69_option_quote_replay_labeler import OptionQuoteReplayLabeler
-from calculation_layer.module64_meta_labeler import MetaLabeler
+from calculation_layer.module64_meta_labeler import MetaLabeler, parse_optional_bool as _parse_optional_bool
 
 
 def parse_args() -> argparse.Namespace:
@@ -296,6 +296,9 @@ def build_labeled_record(
         label_method=str(label.get("label_method") or "manual"),
         label_confidence=str(label.get("label_confidence") or "medium"),
         horizon_trading_days=parse_optional_int(label.get("horizon_trading_days")) or default_horizon_days,
+        outcome_end_timestamp=empty_to_none(
+            label.get("outcome_end_timestamp") or label.get("exit_timestamp")
+        ),
         entry_price_basis=empty_to_none(label.get("entry_price_basis")),
         exit_price_basis=empty_to_none(label.get("exit_price_basis")),
         slippage_per_contract=parse_optional_float(label.get("slippage_per_contract")),
@@ -344,14 +347,7 @@ def parse_optional_int(value: Any) -> Optional[int]:
 
 
 def parse_optional_bool(value: Any) -> Optional[bool]:
-    if value in (None, ""):
-        return None
-    text = str(value).strip().lower()
-    if text in {"1", "true", "yes", "y", "good", "correct", "suitable", "positive"}:
-        return True
-    if text in {"0", "false", "no", "n", "bad", "wrong", "unsuitable", "negative"}:
-        return False
-    return None
+    return _parse_optional_bool(value)
 
 
 def empty_to_none(value: Any) -> Optional[str]:
@@ -398,6 +394,7 @@ def yfinance_underlying_price_provider(
         "min_price": float(exit_window["Low"].min()) if "Low" in exit_window else float(exit_window["Close"].min()),
         "entry_price_basis": "underlying_close",
         "exit_price_basis": "underlying_close",
+        "outcome_end_timestamp": pd.Timestamp(exit_row.name).isoformat(),
     }
 
 

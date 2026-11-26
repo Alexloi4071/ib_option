@@ -1,5 +1,6 @@
 from calculation_layer.module15_black_scholes import BlackScholesCalculator
 from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
+from calculation_layer.american_option_pricer import AmericanOptionPricer
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator
 
 
@@ -33,6 +34,43 @@ def test_module17_recovers_dividend_adjusted_implied_volatility():
 
     assert result.converged
     assert abs(result.implied_volatility - volatility) < 1e-3
+
+
+def test_module17_recovers_american_crr_iv_for_dividend_put():
+    stock_price = 80.0
+    strike_price = 100.0
+    risk_free_rate = 0.05
+    time_to_expiration = 45 / 365
+    volatility = 0.34
+    dividend_yield = 0.025
+
+    market_price = AmericanOptionPricer().calculate_american_price(
+        stock_price=stock_price,
+        strike_price=strike_price,
+        risk_free_rate=risk_free_rate,
+        time_to_expiration=time_to_expiration,
+        volatility=volatility,
+        option_type='put',
+        dividend_yield=dividend_yield,
+        steps=400,
+    ).american_price
+
+    result = ImpliedVolatilityCalculator().calculate_implied_volatility(
+        market_price=market_price,
+        stock_price=stock_price,
+        strike_price=strike_price,
+        risk_free_rate=risk_free_rate,
+        time_to_expiration=time_to_expiration,
+        option_type='put',
+        dividend_yield=dividend_yield,
+        option_style='american',
+        american_steps=400,
+    )
+
+    assert result.converged
+    assert result.option_style == 'american'
+    assert result.pricing_model == 'american_crr'
+    assert abs(result.implied_volatility - volatility) < 0.01
 
 
 def test_module22_corrected_iv_uses_dividend_adjusted_fallback():
@@ -130,9 +168,12 @@ def test_module22_marks_ranking_outputs_as_heuristic_proxies():
     best = result['top_recommendations'][0]
 
     assert result['analysis_mode'] == 'heuristic_ranking'
-    assert result['probability_model'] == 'delta_proxy'
+    assert result['probability_model'] == 'uncalibrated_contractual_model_pop'
     assert result['expected_return_model'] == 'single_target_proxy'
-    assert best['win_probability_method'] == 'delta_proxy'
+    assert best['win_probability_method'] == 'uncalibrated_contractual_model_pop'
+    assert 0.0 <= best['win_probability'] <= 1.0
+    assert best['probability_calibrated'] is False
+    assert best['delta_probability_proxy'] is not None
     assert best['expected_return_method'] == 'single_target_proxy'
     assert best['heuristic_notes']
 

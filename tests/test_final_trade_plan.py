@@ -64,12 +64,15 @@ def test_summary_builds_unified_trade_plan_for_directional_long_put(tmp_path):
     assert plan['stop_loss'] == 214.0
     assert plan['execution_ready'] is True
     assert plan['level_source'] == 'strategy_recommendations'
+    assert summary['analysis_governance']['module22_execution_mode_scope'] == 'candidate_ranking_only'
+    assert '僅表示候選排序已可用' in summary['analysis_governance']['summary']
 
     text = generator._format_decision_summary('TSLA', raw_data, calculation_results)
-    assert 'Final Trade Plan:' in text
-    assert 'Action: Long Put' in text
-    assert 'Take Profit: $198.00' in text
-    assert 'Stop Loss: $214.00' in text
+    assert '最終交易計畫：' in text
+    assert '動作：看跌買入' in text
+    assert '模組 22 排序模式：候選排序可用' in text
+    assert '止盈價：$198.00' in text
+    assert '止蝕價：$214.00' in text
 
 
 def test_summary_builds_wait_trade_plan_from_orb_triggers(tmp_path):
@@ -125,6 +128,40 @@ def test_summary_builds_wait_trade_plan_from_orb_triggers(tmp_path):
     assert 'wait_note' in plan
 
 
+def test_wait_plan_does_not_recommend_0dte_for_default_30_day_expiry(tmp_path):
+    generator = _build_generator(tmp_path, direction='Neutral', confidence='Low', iv_env='NORMAL')
+    raw_data = {
+        'current_price': 100.0,
+        'analysis_date': '2026-11-04',
+        'expiration_date': '2026-12-04',
+        'calendar_days_to_expiration': 30,
+        'expiration_selection': {
+            'mode': 'default_window',
+            'selected_expiration': '2026-12-04',
+            'minimum_calendar_days': 30,
+            'maximum_calendar_days': 90,
+        },
+    }
+    calculation_results = {
+        'strategy_recommendations': [
+            {'strategy_name': 'Observe / Wait', 'confidence': 'Low', 'reasoning': ['wait']}
+        ],
+        'module_orb': {
+            'signal': 'long_call',
+            'option_suggestion': 'Buy 0DTE/1DTE Call at ATM or slightly OTM',
+            'opening_range': {'high': 101.0, 'low': 99.0},
+        },
+    }
+
+    summary = generator._build_report_summary(raw_data, calculation_results)
+    plan = summary['final_trade_plan']
+
+    assert plan['action'] == 'WAIT'
+    assert '0DTE' not in plan['wait_note']
+    assert '未明確指定 0–1 日到期日' in plan['wait_note']
+    assert plan['wait_for_long_call_above'] == 101.0
+
+
 def test_summary_keeps_trade_plan_levels_when_execution_is_blocked(tmp_path):
     generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='LOW')
 
@@ -172,7 +209,7 @@ def test_summary_keeps_trade_plan_levels_when_execution_is_blocked(tmp_path):
     assert 'wait for the regular session before execution' in plan['execution_blocker']
 
     text = generator._format_decision_summary('AAPL', raw_data, calculation_results)
-    assert 'Execution blocker:' in text
+    assert '執行阻擋原因：' in text
 
 
 def test_summary_builds_covered_call_plan_with_shareholder_context(tmp_path):
@@ -218,6 +255,7 @@ def test_summary_builds_covered_call_plan_with_shareholder_context(tmp_path):
                         'strike': 108.0,
                         'composite_score': 80.2,
                         'reason': 'best covered call strike',
+                        'bid': 1.4,
                         'mark_price': 1.5,
                         'assignment_risk_level': 'Low',
                         'assignment_penalty': 1.2,
@@ -236,7 +274,60 @@ def test_summary_builds_covered_call_plan_with_shareholder_context(tmp_path):
     assert plan['covered_call_contracts'] == 1
     assert plan['covered_shares'] == 100
     assert summary['risk_analysis']['credit_or_debit'] == 'credit'
+    assert summary['risk_analysis']['premium_basis'] == 'bid'
+    assert summary['risk_analysis']['breakeven'] == 94.6
+    assert summary['risk_analysis']['max_profit'].startswith('$1340.00')
     assert 'covered shares' in summary['risk_analysis']['max_loss']
+
+
+def test_covered_call_without_valid_bid_blocks_trade_and_omits_payoff(tmp_path):
+    generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='HIGH')
+    raw_data = {
+        'current_price': 102.0,
+        'expiration_date': '2026-06-18',
+        'days_to_expiration': 59,
+        'calendar_days_to_expiration': 59,
+        'shareholder_context': {
+            'shares_owned': 100,
+            'share_cost_basis': 96.0,
+            'covered_call_contracts': 1,
+        },
+    }
+    calculation_results = {
+        'strategy_recommendations': [
+            {
+                'strategy_name': 'Covered Call',
+                'confidence': 'High',
+                'reasoning': ['rich IV hold management'],
+            }
+        ],
+        'module22_optimal_strike': {
+            'execution_mode': 'live_ready',
+            'session_type': 'primary',
+            'short_call': {
+                'top_recommendations': [
+                    {
+                        'strike': 108.0,
+                        'mark_price': 1.5,
+                        'last_price': 1.6,
+                        'ask': 1.7,
+                    }
+                ]
+            },
+        },
+    }
+
+    summary = generator._build_report_summary(raw_data, calculation_results)
+    risk = summary['risk_analysis']
+
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert summary['final_trade_plan']['execution_ready'] is False
+    assert risk['execution_blocked'] is True
+    assert risk['execution_blockers'] == ['missing_valid_sell_side_bid']
+    assert 'entry_cost' not in risk
+    assert 'breakeven' not in risk
+    assert 'max_profit' not in risk
+    assert 'max_loss' not in risk
 
 
 def test_summary_carries_module27_alternate_expiration_into_final_trade_plan(tmp_path):
@@ -310,5 +401,114 @@ def test_summary_carries_module27_alternate_expiration_into_final_trade_plan(tmp
     assert 'Module 27 favors 2026-07-17 over the currently requested 2026-06-18' in plan['expiration_note']
 
     text = generator._format_decision_summary('TSLA', raw_data, calculation_results)
-    assert 'Alternate expiration candidate: 2026-07-17' in text
-    assert 'Expiration note: Module 27 favors 2026-07-17 over the currently requested 2026-06-18' in text
+    assert '替代到期日候選：2026-07-17' in text
+    assert '到期日說明：模組 27 偏好 2026-07-17，而目前指定到期日為 2026-06-18' in text
+
+
+def test_approved_review_terms_are_applied_to_final_trade_plan(tmp_path):
+    generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='LOW')
+    raw_data = {'current_price': 100.0, 'expiration_date': '2026-06-18', 'days_to_expiration': 30}
+    calculation_results = {
+        'strategy_recommendations': [{'strategy_name': 'Long Call', 'confidence': 'High', 'key_levels': {'stop_loss': 95.0, 'target': 110.0}}],
+        'module22_optimal_strike': {'execution_mode': 'live_ready', 'session_type': 'primary', 'long_call': {'top_recommendations': [{'strike': 100.0}] }},
+        'review_reference': {'status': 'approved', 'record': {'status': 'approved', 'reviewer': 'analyst', 'approved_terms': {'strike': 102.0, 'stop': 97.0, 'target': 112.0, 'quantity': 2}}},
+    }
+    plan = generator._build_report_summary(raw_data, calculation_results)['final_trade_plan']
+    assert plan['review_status'] == 'approved'
+    assert plan['reviewer'] == 'analyst'
+    assert plan['strike'] == 102.0
+    assert plan['stop_loss'] == 97.0
+    assert plan['take_profit'] == 112.0
+    assert plan['quantity'] == 2
+    assert 'strike' in plan['review_applied']
+
+
+def test_rejected_review_blocks_final_trade_plan(tmp_path):
+    generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='LOW')
+    raw_data = {'current_price': 100.0, 'expiration_date': '2026-06-18', 'days_to_expiration': 30}
+    calculation_results = {
+        'strategy_recommendations': [{'strategy_name': 'Long Call', 'confidence': 'High'}],
+        'module22_optimal_strike': {'execution_mode': 'live_ready', 'session_type': 'primary', 'long_call': {'top_recommendations': [{'strike': 100.0}] }},
+        'review_reference': {'status': 'rejected', 'record': {'status': 'rejected', 'reviewer': 'analyst', 'approved_terms': {}}},
+    }
+    summary = generator._build_report_summary(raw_data, calculation_results)
+    plan = summary['final_trade_plan']
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert plan['review_status'] == 'rejected'
+    assert plan['status'] == 'NO_TRADE'
+    assert plan['execution_ready'] is False
+    assert plan['action'] == 'WAIT'
+    assert 'rejected' in plan['review_blocker']
+
+
+def test_trade_recommendation_is_blocked_by_timing_and_portfolio_risk(tmp_path):
+    generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='LOW')
+    raw_data = {
+        'current_price': 100.0,
+        'expiration_date': '2026-06-18',
+        'days_to_expiration': 30,
+    }
+    calculation_results = {
+        'strategy_recommendations': [
+            {
+                'strategy_name': 'Long Call',
+                'confidence': 'High',
+                'entry_exit_timing': {
+                    'status': 'wait',
+                    'reasons': ['entry_trigger_not_reached'],
+                },
+            }
+        ],
+        'module22_optimal_strike': {
+            'execution_mode': 'live_ready',
+            'session_type': 'primary',
+            'long_call': {'top_recommendations': [{'strike': 100.0}]},
+        },
+        'portfolio_risk': {
+            'risk_status': 'blocked',
+            'risk_breaches': ['concentration_limit'],
+        },
+    }
+
+    summary = generator._build_report_summary(raw_data, calculation_results)
+    plan = summary['final_trade_plan']
+
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert plan['status'] == summary['trade_recommendation']
+    assert plan['execution_ready'] is False
+    assert 'entry_trigger_not_reached' in summary['trade_reason']
+    assert 'concentration_limit' in summary['trade_reason']
+    assert summary['consistency_checks']['status'] == 'PASS'
+
+    text = generator._format_decision_summary('VZ', raw_data, calculation_results)
+    assert '模組 22 排序模式：候選排序可用' in text
+    assert '執行受阻：投資組合風險：投資集中度超出限制；進場時機：尚未到達進場觸發價' in text
+    assert '時機阻擋原因：尚未到達進場觸發價' in text
+    assert '投資組合風險阻擋原因：投資集中度超出限制' in text
+
+    broken_summary = dict(summary)
+    broken_summary['trade_recommendation'] = 'TRADE'
+    broken_summary['final_trade_plan'] = dict(
+        plan,
+        status='TRADE',
+        execution_ready=False,
+    )
+    consistency = generator._evaluate_report_consistency(broken_summary, calculation_results)
+    assert consistency['status'] == 'WARN'
+    assert any(
+        'TRADE recommendation requires an execution-ready' in item
+        for item in consistency['warnings']
+    )
+
+
+def test_final_trade_plan_preserves_ibkr_margin_snapshot(tmp_path):
+    generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='LOW')
+    raw_data = {'current_price': 100.0, 'expiration_date': '2026-06-18', 'days_to_expiration': 30}
+    calculation_results = {
+        'strategy_recommendations': [{'strategy_name': 'Long Call', 'confidence': 'High'}],
+        'module22_optimal_strike': {'execution_mode': 'live_ready', 'session_type': 'primary', 'long_call': {'top_recommendations': [{'strike': 100.0}] }},
+        'portfolio_risk': {'risk_status': 'within_limits', 'ibkr_margin_snapshot': {'status': 'available', 'values': {'AvailableFunds': {'value': 12000.0}}}},
+        'review_reference': {'status': 'approved', 'record': {'status': 'approved', 'reviewer': 'analyst', 'approved_terms': {}}},
+    }
+    plan = generator._build_report_summary(raw_data, calculation_results)['final_trade_plan']
+    assert plan['ibkr_margin_snapshot']['values']['AvailableFunds']['value'] == 12000.0

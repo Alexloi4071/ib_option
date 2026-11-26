@@ -221,12 +221,14 @@ class OptionSnapshotStore:
             "quote_based_payoff": copy.deepcopy(
                 (calculation_results.get("quote_based_payoff", {}) or {}).get("strategies", {}) or {}
             ),
+            "entry_exit_timing": self._extract_entry_exit_timing(calculation_results),
             "module41_surface": copy.deepcopy(calculation_results.get("module41_volatility_surface", {}) or {}),
             "module42_forecast": copy.deepcopy(calculation_results.get("module42_volatility_forecast", {}) or {}),
             "module47_event_vol": copy.deepcopy(calculation_results.get("module47_event_vol_crush", {}) or {}),
             "execution_quality_context": copy.deepcopy(
                 calculation_results.get("execution_quality_context", {}) or {}
             ),
+            "portfolio_risk": copy.deepcopy(calculation_results.get("portfolio_risk", {}) or {}),
             "outcome_placeholder": RecommendationFeatureStore.empty_outcome_template(),
             "strike_surface_summary": self._summarize_surface(surface),
             "contracts": self._flatten_option_chain(
@@ -242,6 +244,18 @@ class OptionSnapshotStore:
             analysis_timestamp=generated_at or payload["metadata"]["generated_at"],
         )
         return payload
+
+    def _extract_entry_exit_timing(self, calculation_results: Dict[str, Any]) -> Dict[str, Any] | None:
+        """Return the preferred timing gate without exposing mutable runtime objects."""
+        recommendations = calculation_results.get("strategy_recommendations") or []
+        for item in recommendations:
+            if isinstance(item, dict) and isinstance(item.get("entry_exit_timing"), dict):
+                return copy.deepcopy(item["entry_exit_timing"])
+        strategies = (calculation_results.get("quote_based_payoff") or {}).get("strategies") or {}
+        for item in strategies.values():
+            if isinstance(item, dict) and isinstance(item.get("entry_exit_timing"), dict):
+                return copy.deepcopy(item["entry_exit_timing"])
+        return None
 
     def build_recommendation_drift(
         self,
@@ -357,7 +371,32 @@ class OptionSnapshotStore:
     def _write_json(self, path_text: str, payload: Any) -> None:
         path = Path(path_text)
         self.output_manager.ensure_directory_exists(str(path.parent))
-        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        # Pandas/IBKR snapshots can carry non-finite numeric sentinels for
+        # missing quote fields.  JSON has no NaN/Infinity values, so preserve
+        # those fields as null before publishing a strict artifact.
+        safe_payload = self._json_safe(payload)
+        serialized = json.dumps(
+            safe_payload,
+            indent=2,
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        path.write_text(serialized, encoding="utf-8")
+
+    @classmethod
+    def _json_safe(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: cls._json_safe(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [cls._json_safe(item) for item in value]
+        if isinstance(value, float):
+            return value if math.isfinite(value) else None
+        if hasattr(value, "item") and not isinstance(value, (str, bytes)):
+            try:
+                return cls._json_safe(value.item())
+            except (TypeError, ValueError):
+                pass
+        return value
 
     def _extract_top_recommendation(self, calculation_results: Dict[str, Any]) -> Dict[str, Any]:
         recommendations = calculation_results.get("strategy_recommendations") or []

@@ -23,6 +23,16 @@ class LongOptionAnalyzer:
     
     def __init__(self):
         self.analysis_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    @staticmethod
+    def _valid_contract_size(value: Any) -> bool:
+        if isinstance(value, bool):
+            return False
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return False
+        return math.isfinite(numeric) and numeric > 0 and numeric.is_integer()
     
     def analyze_long_call(
         self,
@@ -30,10 +40,10 @@ class LongOptionAnalyzer:
         strike_price: float,
         premium: float,
         days_to_expiration: int,
-        delta: float = 0.5,
+        delta: Optional[float] = None,
         theta: Optional[float] = None,
         iv: Optional[float] = None,
-        contract_size: int = 100
+        contract_size: Optional[int] = 100
     ) -> Dict[str, Any]:
         """
         分析 Long Call 的成本效益
@@ -52,6 +62,13 @@ class LongOptionAnalyzer:
             Dict: 完整的 Long Call 分析結果
         """
         try:
+            if not self._valid_contract_size(contract_size):
+                return {
+                    'strategy': 'Long Call', 'status': 'unavailable',
+                    'reason': 'contract_multiplier_missing_or_invalid',
+                    'missing_inputs': ['contract_multiplier'],
+                    'input': {'strike_price': strike_price, 'premium': premium},
+                }
             result = {
                 'strategy': 'Long Call',
                 'status': 'success',
@@ -128,15 +145,22 @@ class LongOptionAnalyzer:
         strike_price: float,
         premium: float,
         days_to_expiration: int,
-        delta: float = -0.5,
+        delta: Optional[float] = None,
         theta: Optional[float] = None,
         iv: Optional[float] = None,
-        contract_size: int = 100
+        contract_size: Optional[int] = 100
     ) -> Dict[str, Any]:
         """
         分析 Long Put 的成本效益
         """
         try:
+            if not self._valid_contract_size(contract_size):
+                return {
+                    'strategy': 'Long Put', 'status': 'unavailable',
+                    'reason': 'contract_multiplier_missing_or_invalid',
+                    'missing_inputs': ['contract_multiplier'],
+                    'input': {'strike_price': strike_price, 'premium': premium},
+                }
             result = {
                 'strategy': 'Long Put',
                 'status': 'success',
@@ -173,7 +197,11 @@ class LongOptionAnalyzer:
             
             # 3. 槓桿分析
             result['leverage'] = self._calculate_leverage(
-                stock_price, strike_price, premium, abs(delta), 'put'
+                stock_price,
+                strike_price,
+                premium,
+                abs(delta) if delta is not None else None,
+                'put',
             )
             
             # 4. 情境分析
@@ -239,36 +267,47 @@ class LongOptionAnalyzer:
     ) -> Dict[str, Any]:
         """計算槓桿效益"""
         
-        # 有效槓桿 = Delta * (股價 / 權利金)
-        if premium > 0:
+        # Effective leverage requires an observed Delta. Do not substitute an
+        # ATM default when the provider did not return contract Greeks.
+        if premium > 0 and delta is not None and math.isfinite(float(delta)):
             effective_leverage = delta * (stock_price / premium)
         else:
-            effective_leverage = 0
+            effective_leverage = None
         
         # 資金效率：用多少錢控制多少股票價值
         capital_efficiency = (stock_price * 100) / (premium * 100) if premium > 0 else 0
         
         # 槓桿倍數解讀
-        if effective_leverage >= 10:
+        if effective_leverage is None:
+            leverage_rating = "⚪ 數據不足"
+            leverage_warning = "Delta 數據缺失，無法估算有效槓桿"
+            explanation = "Delta 數據缺失，未計算有效槓桿"
+        elif effective_leverage >= 10:
             leverage_rating = "🚀 超高槓桿"
             leverage_warning = "⚠️ 高風險高回報，注意倉位控制"
+            explanation = f"股價每變動1%，期權約變動{effective_leverage:.1f}%"
         elif effective_leverage >= 5:
             leverage_rating = "📈 高槓桿"
             leverage_warning = "適合以小博大策略"
+            explanation = f"股價每變動1%，期權約變動{effective_leverage:.1f}%"
         elif effective_leverage >= 3:
             leverage_rating = "📊 中等槓桿"
             leverage_warning = "風險收益較平衡"
+            explanation = f"股價每變動1%，期權約變動{effective_leverage:.1f}%"
         else:
             leverage_rating = "📉 低槓桿"
             leverage_warning = "槓桿效益不明顯"
+            explanation = f"股價每變動1%，期權約變動{effective_leverage:.1f}%"
         
         return {
-            'effective_leverage': round(effective_leverage, 2),
+            'effective_leverage': (
+                round(effective_leverage, 2) if effective_leverage is not None else None
+            ),
             'capital_efficiency': round(capital_efficiency, 2),
             'delta': delta,
             'rating': leverage_rating,
             'warning': leverage_warning,
-            'explanation': f"股價每變動1%，期權約變動{effective_leverage:.1f}%"
+            'explanation': explanation,
         }
     
     def _calculate_scenarios(
@@ -451,9 +490,14 @@ class LongOptionAnalyzer:
             score -= 10
             factors.append(('盈虧平衡點', '-10', '困難'))
         
+        incomplete_inputs = []
+
         # 2. 槓桿評分 (最高 20 分)
         leverage = result['leverage']['effective_leverage']
-        if leverage >= 8:
+        if leverage is None:
+            incomplete_inputs.append('delta')
+            factors.append(('槓桿倍數', '+0', 'Delta 數據不足，未計分'))
+        elif leverage >= 8:
             score += 20
             factors.append(('槓桿倍數', '+20', f'{leverage:.1f}x 超高槓桿'))
         elif leverage >= 5:
@@ -470,6 +514,7 @@ class LongOptionAnalyzer:
         theta_decay_pct = result['theta_analysis']['daily_decay_pct']
         if theta_decay_pct is None:
             # Theta 數據缺失，不調整分數
+            incomplete_inputs.append('theta')
             factors.append(('Theta 風險', '+0', '數據不足'))
         elif theta_decay_pct < 1:
             score += 15
@@ -488,6 +533,7 @@ class LongOptionAnalyzer:
         iv = result['iv_analysis']['current_iv']
         if iv is None:
             # IV 數據缺失，不調整分數
+            incomplete_inputs.append('implied_volatility')
             factors.append(('IV 水平', '+0', '數據不足'))
         elif iv < 20:
             score += 15
@@ -522,6 +568,8 @@ class LongOptionAnalyzer:
         grade, grade_desc = self._grade_from_score(score)
         
         return {
+            'status': 'partial' if incomplete_inputs else 'complete',
+            'incomplete_inputs': incomplete_inputs,
             'total_score': score,
             'grade': grade,
             'grade_description': grade_desc,
@@ -582,6 +630,14 @@ class LongOptionAnalyzer:
             put_adjustment = bias_strength
 
         def apply_adjustment(result: Dict[str, Any], adjustment: int, preferred_side: str):
+            # A missing quote is a data-availability state. Do not turn it
+            # into a synthetic score or recommendation.
+            if (
+                not isinstance(result, dict)
+                or result.get('status') != 'success'
+                or not isinstance(result.get('score'), dict)
+            ):
+                return
             score_block = result.get('score', {})
             base_score = int(score_block.get('total_score', 0) or 0)
             adjusted_score = max(0, min(100, base_score + adjustment))
@@ -603,6 +659,13 @@ class LongOptionAnalyzer:
         apply_adjustment(call_result, call_adjustment, 'Long Call')
         apply_adjustment(put_result, put_adjustment, 'Long Put')
 
+        # Directional adjustments change the final score and grade. Refresh the
+        # per-leg recommendation so its score/action cannot lag the comparison.
+        if isinstance(call_result, dict) and call_result.get('status') == 'success':
+            call_result['recommendation'] = self._generate_recommendation(call_result, 'call')
+        if isinstance(put_result, dict) and put_result.get('status') == 'success':
+            put_result['recommendation'] = self._generate_recommendation(put_result, 'put')
+
         return {
             'direction_bias': normalized_bias,
             'direction_confidence': direction_confidence,
@@ -622,9 +685,14 @@ class LongOptionAnalyzer:
         
         recommendations = []
         warnings = []
+        score_incomplete = result.get('score', {}).get('status') == 'partial'
         
         # 基於評分的主要建議
-        if grade in ['A', 'B']:
+        if score_incomplete:
+            recommendations.append(
+                f"⚪ {option_type.upper()} 暫估 {score} 分；所需 Greeks/IV 不完整，不能據此給出買入結論"
+            )
+        elif grade in ['A', 'B']:
             recommendations.append(f"✅ {option_type.upper()} 評分 {score} 分，可以考慮買入")
         elif grade == 'C':
             recommendations.append(f"🟡 {option_type.upper()} 評分 {score} 分，謹慎操作")
@@ -632,8 +700,10 @@ class LongOptionAnalyzer:
             recommendations.append(f"🔴 {option_type.upper()} 評分 {score} 分，不建議買入")
         
         # 槓桿建議
-        if leverage >= 5:
+        if leverage is not None and leverage >= 5:
             recommendations.append(f"📈 槓桿 {leverage:.1f}x，適合以小博大")
+        if leverage is None:
+            warnings.append("⚠️ Delta 數據缺失，未評估有效槓桿")
         
         # 盈虧平衡點建議
         if breakeven_pct > 10:
@@ -654,11 +724,22 @@ class LongOptionAnalyzer:
         
         # 倉位建議
         total_cost = result['cost_analysis']['total_cost']
-        position_suggestion = self._suggest_position_size(total_cost, score)
-        
+        position_suggestion = (
+            "暫不提供倉位建議：Delta、Theta 或 IV 資料不完整"
+            if score_incomplete
+            else self._suggest_position_size(total_cost, score)
+        )
+
+        if score_incomplete:
+            warnings.append("⚠️ Delta、Theta 或 IV 有缺值；分數不完整，只供檢視")
+
         return {
-            'action': 'BUY' if grade in ['A', 'B'] else ('HOLD' if grade == 'C' else 'AVOID'),
-            'confidence': 'HIGH' if grade == 'A' else ('MEDIUM' if grade in ['B', 'C'] else 'LOW'),
+            'action': 'REVIEW' if score_incomplete else (
+                'BUY' if grade in ['A', 'B'] else ('HOLD' if grade == 'C' else 'AVOID')
+            ),
+            'confidence': 'LOW' if score_incomplete else (
+                'HIGH' if grade == 'A' else ('MEDIUM' if grade in ['B', 'C'] else 'LOW')
+            ),
             'recommendations': recommendations,
             'warnings': warnings,
             'position_suggestion': position_suggestion
@@ -687,35 +768,132 @@ class LongOptionAnalyzer:
         put_strike: float,
         put_premium: float,
         days_to_expiration: int,
-        call_delta: float = 0.5,
-        put_delta: float = -0.5,
-        call_theta: float = 0.0,
-        put_theta: float = 0.0,
-        iv: float = 0.0,
+        call_delta: Optional[float] = None,
+        put_delta: Optional[float] = None,
+        call_theta: Optional[float] = None,
+        put_theta: Optional[float] = None,
+        iv: Optional[float] = None,
         direction_bias: Optional[str] = None,
-        direction_confidence: Optional[str] = None
+        direction_confidence: Optional[str] = None,
+        call_contract_size: Optional[int] = 100,
+        put_contract_size: Optional[int] = 100,
+        call_iv: Optional[float] = None,
+        put_iv: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """同時分析 Long Call 和 Long Put，比較哪個更適合"""
-        
-        call_result = self.analyze_long_call(
-            stock_price=stock_price,
-            strike_price=call_strike,
-            premium=call_premium,
-            days_to_expiration=days_to_expiration,
-            delta=call_delta,
-            theta=call_theta,
-            iv=iv
+        """Analyze long call and long put independently.
+
+        A quote can be absent for one side of an option chain. That side is
+        reported as unavailable while the other side keeps its observed
+        strike, premium, score and payoff analysis. No value is fabricated
+        for a missing quote.
+        """
+
+        def _valid_positive(value: Any) -> bool:
+            try:
+                numeric = float(value)
+            except (TypeError, ValueError):
+                return False
+            return math.isfinite(numeric) and numeric > 0
+
+        def _valid_strike(value: Any) -> bool:
+            try:
+                numeric = float(value)
+            except (TypeError, ValueError):
+                return False
+            return math.isfinite(numeric) and numeric > 0
+
+        def _unavailable_leg(
+            option_type: str,
+            strike: Any,
+            premium: Any,
+            missing: List[str],
+        ) -> Dict[str, Any]:
+            side_name = 'Long Call' if option_type == 'call' else 'Long Put'
+            reason = (
+                f"{side_name} unavailable: {', '.join(missing)} is missing or invalid; "
+                "no cost, score, probability or expected value was calculated."
+            )
+            return {
+                'status': 'unavailable',
+                'reason': reason,
+                'missing_inputs': list(missing),
+                'input': {
+                    'strike_price': strike,
+                    'premium': premium,
+                    'days_to_expiration': days_to_expiration,
+                },
+            }
+
+        call_missing: List[str] = []
+        if not _valid_strike(call_strike):
+            call_missing.append('call_strike')
+        if not _valid_positive(call_premium):
+            call_missing.append('call_premium')
+        if not self._valid_contract_size(call_contract_size):
+            call_missing.append('call_contract_multiplier')
+
+        put_missing: List[str] = []
+        if not _valid_strike(put_strike):
+            put_missing.append('put_strike')
+        if not _valid_positive(put_premium):
+            put_missing.append('put_premium')
+        if not self._valid_contract_size(put_contract_size):
+            put_missing.append('put_contract_multiplier')
+
+        call_available = not call_missing
+        put_available = not put_missing
+        missing_inputs = list(call_missing) + list(put_missing)
+
+        call_result = (
+            self.analyze_long_call(
+                stock_price=stock_price,
+                strike_price=call_strike,
+                premium=call_premium,
+                days_to_expiration=days_to_expiration,
+                delta=call_delta,
+                theta=call_theta,
+                iv=call_iv if call_iv is not None else iv,
+                contract_size=call_contract_size,
+            )
+            if call_available
+            else _unavailable_leg('call', call_strike, call_premium, call_missing)
         )
-        
-        put_result = self.analyze_long_put(
-            stock_price=stock_price,
-            strike_price=put_strike,
-            premium=put_premium,
-            days_to_expiration=days_to_expiration,
-            delta=put_delta,
-            theta=put_theta,
-            iv=iv
+        put_result = (
+            self.analyze_long_put(
+                stock_price=stock_price,
+                strike_price=put_strike,
+                premium=put_premium,
+                days_to_expiration=days_to_expiration,
+                delta=put_delta,
+                theta=put_theta,
+                iv=put_iv if put_iv is not None else iv,
+                contract_size=put_contract_size,
+            )
+            if put_available
+            else _unavailable_leg('put', put_strike, put_premium, put_missing)
         )
+
+        if not call_available and not put_available:
+            reason = (
+                "Both long call and long put are unavailable because their "
+                "option premiums or strikes are missing or invalid."
+            )
+            return {
+                'status': 'unavailable',
+                'reason': reason,
+                'missing_inputs': missing_inputs,
+                'available_legs': [],
+                'unavailable_legs': ['long_call', 'long_put'],
+                'long_call': call_result,
+                'long_put': put_result,
+                'comparison': {
+                    'better_choice': None,
+                    'reason': reason,
+                    'call_score': None,
+                    'put_score': None,
+                },
+                'analysis_time': self.analysis_date,
+            }
 
         direction_overlay = self._apply_directional_bias(
             call_result=call_result,
@@ -723,22 +901,77 @@ class LongOptionAnalyzer:
             direction_bias=direction_bias,
             direction_confidence=direction_confidence,
         )
-        
-        # 比較兩者
-        call_score = call_result.get('score', {}).get('total_score', 0)
-        put_score = put_result.get('score', {}).get('total_score', 0)
-        
-        if call_score > put_score + 10:
-            better_choice = 'Long Call'
-            reason = f"Long Call 評分 ({call_score}) 明顯高於 Long Put ({put_score})"
-        elif put_score > call_score + 10:
-            better_choice = 'Long Put'
-            reason = f"Long Put 評分 ({put_score}) 明顯高於 Long Call ({call_score})"
+
+        # Compare only legs with valid observed premiums. A one-sided result
+        # stays diagnostic and does not claim that it is better than an
+        # unavailable side.
+        call_score = (
+            call_result.get('score', {}).get('total_score')
+            if call_result.get('status') == 'success'
+            else None
+        )
+        put_score = (
+            put_result.get('score', {}).get('total_score')
+            if put_result.get('status') == 'success'
+            else None
+        )
+
+        call_score_complete = call_result.get('score', {}).get('status') == 'complete'
+        put_score_complete = put_result.get('score', {}).get('status') == 'complete'
+        if call_score is not None and put_score is not None and call_score_complete and put_score_complete:
+            if call_score > put_score + 10:
+                better_choice = 'Long Call'
+                reason = f"Long Call score ({call_score}) exceeds Long Put score ({put_score})."
+            elif put_score > call_score + 10:
+                better_choice = 'Long Put'
+                reason = f"Long Put score ({put_score}) exceeds Long Call score ({call_score})."
+            else:
+                better_choice = 'Both similar'
+                reason = f"Long Call ({call_score}) and Long Put ({put_score}) have similar scores."
+        elif call_score is not None and put_result.get('status') != 'success':
+            better_choice = None
+            reason = (
+                "Long Call was analyzed, but Long Put is unavailable; "
+                "a cross-side comparison is withheld."
+            )
+        elif put_score is not None and call_result.get('status') != 'success':
+            better_choice = None
+            reason = (
+                "Long Put was analyzed, but Long Call is unavailable; "
+                "a cross-side comparison is withheld."
+            )
         else:
-            better_choice = '兩者相近'
-            reason = f"Long Call ({call_score}) 和 Long Put ({put_score}) 評分接近，根據方向判斷選擇"
-        
+            better_choice = None
+            reason = (
+                "Cross-side comparison is withheld because at least one leg is missing "
+                "Delta, Theta or contract IV."
+            )
+
+        score_inputs_complete = (
+            (call_result.get('status') != 'success' or call_score_complete)
+            and (put_result.get('status') != 'success' or put_score_complete)
+        )
+
         return {
+            'status': 'success' if not missing_inputs and score_inputs_complete else 'partial',
+            'reason': None if not missing_inputs and score_inputs_complete else reason,
+            'missing_inputs': missing_inputs,
+            'incomplete_score_inputs': {
+                'long_call': list(call_result.get('score', {}).get('incomplete_inputs', [])),
+                'long_put': list(put_result.get('score', {}).get('incomplete_inputs', [])),
+            },
+            'available_legs': [
+                name for name, available in (
+                    ('long_call', call_available),
+                    ('long_put', put_available),
+                ) if available
+            ],
+            'unavailable_legs': [
+                name for name, available in (
+                    ('long_call', call_available),
+                    ('long_put', put_available),
+                ) if not available
+            ],
             'long_call': call_result,
             'long_put': put_result,
             'comparison': {
@@ -749,9 +982,9 @@ class LongOptionAnalyzer:
                 'direction_bias': direction_overlay.get('direction_bias'),
                 'direction_confidence': direction_overlay.get('direction_confidence'),
                 'call_directional_adjustment': direction_overlay.get('call_adjustment', 0),
-                'put_directional_adjustment': direction_overlay.get('put_adjustment', 0)
+                'put_directional_adjustment': direction_overlay.get('put_adjustment', 0),
             },
-            'analysis_time': self.analysis_date
+            'analysis_time': self.analysis_date,
         }
 
 

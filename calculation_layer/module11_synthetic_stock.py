@@ -17,12 +17,15 @@ class SyntheticStockResult:
     current_stock_price: float
     difference: float
     arbitrage_opportunity: bool
+    parity_deviation_detected: bool
     strategy: str
     calculation_date: str
     # 新增字段：股息和折現信息
     pv_strike: float = 0.0
     pv_dividend: float = 0.0
     expected_dividend: float = 0.0
+    dividend_yield: float = 0.0
+    dividend_model: str = 'discrete_cash'
     
     def to_dict(self) -> Dict:
         result = {
@@ -33,6 +36,7 @@ class SyntheticStockResult:
             'current_stock_price': round(self.current_stock_price, 2),
             'difference': round(self.difference, 2),
             'arbitrage_opportunity': self.arbitrage_opportunity,
+            'parity_deviation_detected': self.parity_deviation_detected,
             'strategy': self.strategy,
             'calculation_date': self.calculation_date
         }
@@ -42,6 +46,9 @@ class SyntheticStockResult:
         if self.pv_dividend > 0:
             result['pv_dividend'] = round(self.pv_dividend, 2)
             result['expected_dividend'] = round(self.expected_dividend, 2)
+        if self.dividend_yield > 0:
+            result['dividend_yield'] = self.dividend_yield
+            result['dividend_model'] = self.dividend_model
         return result
 
 
@@ -93,9 +100,7 @@ class SyntheticStockCalculator:
             current_stock_price: 當前股價
             risk_free_rate: 無風險利率 (小數, e.g. 0.045)
             time_to_expiration: 到期時間 (年)
-            expected_dividend: 到期前預期股息 (美元, 默認 0)
-                - 可從 Finviz 的 dividend_yield 計算
-                - 公式: expected_dividend = stock_price × dividend_yield% × time_to_expiration
+            expected_dividend: 到期前預期離散現金股息 (美元, 默認 0)
             dividend_time: 股息支付時間 (年, 默認為 time_to_expiration/2)
             calculation_date: 計算日期
         
@@ -103,11 +108,11 @@ class SyntheticStockCalculator:
             SyntheticStockResult: 完整計算結果
         
         完整 Put-Call Parity 公式:
-            C - P = S - K×e^(-r×T) + D×e^(-r×t_d)
-            合成價格 = (C - P) + K×e^(-r×T) - D×e^(-r×t_d)
+            C - P = S - PV(K) - PV(D)
+            合成價格 S = (C - P) + PV(K) + PV(D)
         
         股息數據來源:
-            - Finviz: dividend_yield (年化百分比)
+            - Finviz: dividend_yield (年化小數比率)
             - Yahoo Finance: dividendRate (每股年度股息)
             - Massive API: dividendYield
         """
@@ -121,6 +126,10 @@ class SyntheticStockCalculator:
             
             if not self._validate_inputs(strike_price, call_premium, put_premium, current_stock_price):
                 raise ValueError("輸入參數無效")
+            if not all(math.isfinite(float(value)) for value in (risk_free_rate, time_to_expiration, expected_dividend)):
+                raise ValueError("rate, time, and expected_dividend must be finite")
+            if time_to_expiration < 0 or expected_dividend < 0:
+                raise ValueError("time_to_expiration and expected_dividend must be non-negative")
             
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
@@ -141,29 +150,30 @@ class SyntheticStockCalculator:
             
             # 計算合成價格 (考慮利率和股息)
             # 公式: 合成價 = (C - P) + PV(K) - PV(D)
-            synthetic_price = call_premium - put_premium + pv_strike - pv_dividend
+            synthetic_price = call_premium - put_premium + pv_strike + pv_dividend
             
             logger.info(f"  PV(行使價): ${pv_strike:.2f}")
             
             # 計算差異
             difference = current_stock_price - synthetic_price
             
-            # 判斷套戥機會
-            arbitrage_opportunity = abs(difference) > 0.10
+            # A last-price difference is a parity screen, not executable arbitrage.
+            parity_deviation_detected = abs(difference) > 0.10
+            arbitrage_opportunity = False
             
             # 確定策略
-            if arbitrage_opportunity:
+            if parity_deviation_detected:
                 if difference > 0:
-                    strategy = "沽出實股，買入合成空"
+                    strategy = "Parity deviation only; execution not verified (sell stock/buy synthetic)"
                 else:
-                    strategy = "買入實股，沽出合成多"
+                    strategy = "Parity deviation only; execution not verified (buy stock/sell synthetic)"
             else:
                 strategy = "無明顯套戥機會"
             
             logger.info(f"  計算結果:")
             logger.info(f"    合成價格: ${synthetic_price:.2f}")
             logger.info(f"    差異: ${difference:.2f}")
-            logger.info(f"    套戥機會: {arbitrage_opportunity}")
+            logger.info(f"    Parity deviation detected: {parity_deviation_detected}; executable arbitrage: false")
             logger.info(f"    策略: {strategy}")
             
             result = SyntheticStockResult(
@@ -174,6 +184,7 @@ class SyntheticStockCalculator:
                 current_stock_price=current_stock_price,
                 difference=difference,
                 arbitrage_opportunity=arbitrage_opportunity,
+                parity_deviation_detected=parity_deviation_detected,
                 strategy=strategy,
                 calculation_date=calculation_date,
                 pv_strike=pv_strike,
@@ -202,8 +213,8 @@ class SyntheticStockCalculator:
         """
         使用股息收益率計算合成正股價格
         
-        此方法直接使用 Finviz/Yahoo Finance 提供的 dividend_yield 百分比，
-        自動計算到期前的預期股息。
+        使用連續股息率版本的 put-call parity。輸入為小數比率，
+        例如 0.005 代表年化 0.5%。
         
         參數:
             strike_price: 行使價
@@ -212,9 +223,9 @@ class SyntheticStockCalculator:
             current_stock_price: 當前股價
             risk_free_rate: 無風險利率 (小數, e.g. 0.045)
             time_to_expiration: 到期時間 (年)
-            dividend_yield: 年化股息收益率 (百分比, e.g. 0.5 表示 0.5%)
+            dividend_yield: 年化股息收益率 (小數比率, e.g. 0.005 表示 0.5%)
                 - Finviz: data['dividend_yield']
-                - Yahoo Finance: info['dividendYield'] * 100
+                - Yahoo Finance: info['dividendYield']
             calculation_date: 計算日期
         
         返回:
@@ -231,28 +242,48 @@ class SyntheticStockCalculator:
             ...     current_stock_price=181.0,
             ...     risk_free_rate=0.045,
             ...     time_to_expiration=0.25,  # 3個月
-            ...     dividend_yield=finviz_data['dividend_yield'] or 0  # 0.5%
+            ...     dividend_yield=finviz_data['dividend_yield'] or 0  # decimal ratio, e.g. 0.005
             ... )
         """
-        # 計算到期前預期股息
-        # 公式: expected_dividend = stock_price × (dividend_yield/100) × time_to_expiration
-        if dividend_yield and dividend_yield > 0:
-            expected_dividend = current_stock_price * (dividend_yield / 100) * time_to_expiration
-            logger.info(f"  股息收益率: {dividend_yield:.2f}%")
-            logger.info(f"  計算預期股息: ${expected_dividend:.4f}")
+        dividend_yield = float(dividend_yield)
+        if not math.isfinite(dividend_yield) or dividend_yield < 0 or dividend_yield > 1:
+            raise ValueError("dividend_yield must be a decimal ratio between 0 and 1")
+
+        if not self._validate_inputs(strike_price, call_premium, put_premium, current_stock_price):
+            raise ValueError("Invalid synthetic-stock inputs")
+        if not all(math.isfinite(float(value)) for value in (risk_free_rate, time_to_expiration)):
+            raise ValueError("risk_free_rate and time_to_expiration must be finite")
+        if time_to_expiration < 0:
+            raise ValueError("time_to_expiration must be non-negative")
+
+        if calculation_date is None:
+            calculation_date = datetime.now().strftime('%Y-%m-%d')
+
+        pv_strike = strike_price * math.exp(-risk_free_rate * time_to_expiration)
+        no_yield_synthetic = call_premium - put_premium + pv_strike
+        synthetic_price = no_yield_synthetic * math.exp(dividend_yield * time_to_expiration)
+        difference = current_stock_price - synthetic_price
+        parity_deviation_detected = abs(difference) > 0.10
+        arbitrage_opportunity = False
+        if parity_deviation_detected:
+            strategy = "parity_deviation_only_execution_not_verified"
         else:
-            expected_dividend = 0.0
-        
-        return self.calculate(
+            strategy = "no_material_parity_deviation"
+
+        return SyntheticStockResult(
             strike_price=strike_price,
             call_premium=call_premium,
             put_premium=put_premium,
+            synthetic_price=synthetic_price,
             current_stock_price=current_stock_price,
-            risk_free_rate=risk_free_rate,
-            time_to_expiration=time_to_expiration,
-            expected_dividend=expected_dividend,
-            dividend_time=time_to_expiration / 2.0,  # 假設股息在中間支付
-            calculation_date=calculation_date
+            difference=difference,
+            arbitrage_opportunity=arbitrage_opportunity,
+            parity_deviation_detected=parity_deviation_detected,
+            strategy=strategy,
+            calculation_date=calculation_date,
+            pv_strike=pv_strike,
+            dividend_yield=dividend_yield,
+            dividend_model='continuous_yield',
         )
     
     @staticmethod

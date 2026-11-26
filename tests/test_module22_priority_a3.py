@@ -1,6 +1,6 @@
 import pytest
 
-from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator
+from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator, StrikeAnalysis
 from calculation_layer.module39_position_tracker import PositionTracker
 from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
 from output_layer.report_generator import ReportGenerator
@@ -134,6 +134,34 @@ def _build_priority_a3_option_chain():
     return {'calls': calls, 'puts': puts}
 
 
+def test_delta_proxy_and_short_call_unbounded_risk_are_strategy_specific():
+    import json
+    import math
+
+    calc = OptimalStrikeCalculator()
+    call = StrikeAnalysis(strike=110.0, option_type='call', delta=0.30, bid=1.0)
+    put = StrikeAnalysis(strike=90.0, option_type='put', delta=-0.30, bid=1.0)
+
+    assert calc._delta_probability_proxy(call, 'long_call') == pytest.approx(0.30)
+    assert calc._delta_probability_proxy(call, 'short_call') == pytest.approx(0.70)
+    assert calc._delta_probability_proxy(put, 'long_put') == pytest.approx(0.30)
+    assert calc._delta_probability_proxy(put, 'short_put') == pytest.approx(0.70)
+
+    score = calc._calculate_risk_reward_score_v2(
+        call, current_price=100.0, strategy_type='short_call', target_price=90.0,
+    )
+    assert score == 20.0
+    assert math.isinf(call.max_loss)
+    assert call.expected_return is None
+    assert call.theta_adjusted_return is None
+    assert call.expected_return_method == 'unavailable_unbounded_max_loss'
+    serialized = call.to_dict()
+    assert serialized['max_loss'] is None
+    assert serialized['max_loss_is_unlimited'] is True
+    assert serialized['expected_return'] is None
+    json.dumps(serialized, allow_nan=False)
+
+
 def test_module22_priority_a3_outputs_structure_fit_fields():
     calc = OptimalStrikeCalculator()
 
@@ -157,7 +185,7 @@ def test_module22_priority_a3_outputs_structure_fit_fields():
 
     assert atm_call['moneyness_bucket'] == 'atm'
     assert atm_call['delta_band_fit'] == 'ideal_band'
-    assert atm_call['expected_move_fit'] == 'within_expected_move'
+    assert atm_call['expected_move_fit'] == 'near_expected_move_limit'
     assert atm_call['skew_context'] == 'near_atm_fair'
     assert 'moneyness_bucket' in result['top_recommendations'][0]
     assert 'event_risk_penalty' in result['top_recommendations'][0]
@@ -168,6 +196,102 @@ def test_module22_priority_a3_outputs_structure_fit_fields():
     assert atm_call['surface_context'] in {'surface_fair', 'surface_rich_mild', 'surface_discount_mild'}
     assert 'surface_fair_iv_percent' in atm_call
     assert 'surface_dislocation_percent_points' in atm_call
+    top = result['top_recommendations'][0]
+    assert top['probability_definition'].startswith('uncalibrated model probability')
+    assert top['touch_probability_definition'].startswith('uncalibrated path estimate')
+    assert result['probability_comparison_note'].startswith('Module 22 and option_candidate_comparison')
+    assert not any(
+        'Win/safety probability fields are delta-based proxies.' in note
+        for note in result['ranking_notes']
+    )
+
+
+def test_module22_pop_uses_shared_market_direction_instead_of_strategy_bias():
+    result = OptimalStrikeCalculator().analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=_build_priority_a3_option_chain(),
+        strategy_type='long_put',
+        days_to_expiration=30,
+        probability_direction_bias='bullish',
+        probability_direction_strength=0.4,
+    )
+
+    assert result['probability_direction_bias'] == 'bullish'
+    assert result['probability_direction_strength'] == 0.4
+    assert result['analyzed_strikes']
+    assert all(
+        row['probability_direction_bias'] == 'bullish'
+        and row['probability_direction_strength'] == 0.4
+        and row['expected_value_payload']['direction_bias'] == 'bullish'
+        for row in result['analyzed_strikes']
+    )
+
+
+def test_module22_keeps_expiration_with_ranked_strike():
+    chain = _build_priority_a3_option_chain()
+    for side in ('calls', 'puts'):
+        for contract in chain[side]:
+            contract['expiration'] = '2026-12-18'
+
+    result = OptimalStrikeCalculator().analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=chain,
+        strategy_type='long_call',
+        days_to_expiration=30,
+    )
+
+    assert result['expiration'] == '2026-12-18'
+    assert result['top_recommendations'][0]['expiration'] == '2026-12-18'
+    assert result['analyzed_strikes'][0]['expiration'] == '2026-12-18'
+
+
+def test_support_resistance_band_is_not_used_as_expected_value_forecast(monkeypatch):
+    calc = OptimalStrikeCalculator()
+    seen_targets = []
+    apply_overlay = calc._apply_expected_value_overlay
+
+    def capture_overlay(analysis, **kwargs):
+        seen_targets.append(kwargs.get('target_price'))
+        return apply_overlay(analysis, **kwargs)
+
+    monkeypatch.setattr(calc, '_apply_expected_value_overlay', capture_overlay)
+    calc.analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=_build_priority_a3_option_chain(),
+        strategy_type='long_call',
+        days_to_expiration=30,
+        support_resistance_data={'support_level': 90.0, 'resistance_level': 115.0},
+    )
+
+    assert seen_targets
+    assert all(target is None for target in seen_targets)
+
+
+def test_explicit_horizon_target_is_forwarded_to_expected_value_model(monkeypatch):
+    calc = OptimalStrikeCalculator()
+    seen_targets = []
+    apply_overlay = calc._apply_expected_value_overlay
+
+    def capture_overlay(analysis, **kwargs):
+        seen_targets.append(kwargs.get('target_price'))
+        return apply_overlay(analysis, **kwargs)
+
+    monkeypatch.setattr(calc, '_apply_expected_value_overlay', capture_overlay)
+    calc.analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=_build_priority_a3_option_chain(),
+        strategy_type='long_call',
+        days_to_expiration=30,
+        target_price=104.0,
+        support_resistance_data={'support_level': 90.0, 'resistance_level': 115.0},
+    )
+
+    assert seen_targets
+    assert all(target == 104.0 for target in seen_targets)
 
 
 def test_module22_preserves_ibkr_missing_liquidity_metadata_in_ranking_output():
@@ -341,8 +465,8 @@ def test_module22_priority_a3_report_formatter_displays_new_structure_fields(tmp
         }
     )
 
-    assert 'Structure fit: moneyness=atm, delta_band=ideal_band, expected_move=within_expected_move, skew=near_atm_fair, surface=surface_discount_mild' in text
-    assert 'Ranking penalties: assignment=0.0, event=2.4' in text
+    assert '結構適配：價內狀態=平值, Delta 區間=理想區間, 預期波幅=位於預期波幅內, 偏斜=接近平值合理水平, 曲面=曲面略低估' in text
+    assert '排序扣分：指派=0.0, 事件=2.4' in text
 
 
 def test_module22_liquidity_hard_gate_rejects_zero_volume_zero_oi_even_with_mark_price():
@@ -523,6 +647,29 @@ def test_module22_uses_explicit_decimal_iv_without_legacy_unit_guessing():
     assert analyzed['iv_source'] == 'ibkr'
 
 
+def test_module22_reports_yahoo_source_for_explicit_yahoo_iv():
+    chain = {
+        'data_source': 'yfinance',
+        'calls': [{
+            'strike': 101.0, 'bid': 2.0, 'ask': 2.2, 'lastPrice': 2.1,
+            'markPrice': 2.1, 'volume': 500, 'openInterest': 1200,
+            'implied_volatility_decimal': 0.30,
+            'implied_volatility_percent': 30.0,
+            'impliedVolatility': 30.0,
+            'iv_source': 'yahoo', 'delta': 0.48, 'gamma': 0.05,
+            'theta': -0.08, 'vega': 0.16,
+        }],
+        'puts': [],
+    }
+    result = OptimalStrikeCalculator().analyze_strikes(
+        ticker='MU', current_price=100.0, option_chain=chain,
+        strategy_type='long_call', days_to_expiration=30,
+        iv_rank=24.0, risk_free_rate=0.04, option_style='american',
+        underlying_type='equity', valuation_date='2026-04-18',
+    )
+    assert result['analyzed_strikes'][0]['iv_source'] == 'yahoo'
+
+
 def test_module22_liquidity_hard_gate_rejects_excessive_spread_quotes():
     calc = OptimalStrikeCalculator()
     option_chain = _build_priority_a3_option_chain()
@@ -612,16 +759,16 @@ def test_module22_report_formatter_displays_expected_value_overlay_and_vol_forec
         }
     )
 
-    assert 'Volatility forecast overlay:' in text
-    assert 'Module 42 forecast: 24.00% over 30d (confidence=Medium)' in text
-    assert 'Context: curve=upward_sloping, iv/hv=1.12' in text
-    assert 'Surface anchor: 23.00%' in text
-    assert 'Surface gap: 1.00%' in text
-    assert 'Expected value overlay:' in text
-    assert 'Long Call: score=63.5/100, EV/contract=$132.00, return=31.43%, POP=58.21%, model=ensemble_expected_value' in text
-    assert 'Regime: version=regime_conditioned_v2, vol_regime=balanced_iv, surface=cheap_to_surface, event=moderate' in text
-    assert 'Tail range: p05=$-265.00, p95=$690.00' in text
-    assert 'EV overlays: event=$-12.00, surface=$18.00, variance=$7.00' in text
+    assert '波動率預測疊加：' in text
+    assert '模組 42 預測波動率：24.00%，預測期 30 日（信心度=中）' in text
+    assert '背景：期限曲線=期限曲線上升、隱含波動率／歷史波動率=1.12' in text
+    assert '波動率曲面基準：23.00%' in text
+    assert '波動率曲面差距：1.00%' in text
+    assert '預期值疊加：' in text
+    assert '看漲買入：分數=63.5/100、每張預期值=$132.00、回報=31.43%、模型到期獲利機率（未校準）=58.21%、模型=ensemble_expected_value' in text
+    assert '市場環境：版本=波動環境條件模型 v2、波動率環境=IV 相對平衡、曲面=相對波動率曲面偏低、事件=中等' in text
+    assert '尾部範圍：p05=$-265.00、p95=$690.00' in text
+    assert '預期值疊加：事件=$-12.00、曲面=$18.00、方差=$7.00' in text
 
 
 def test_module22_surface_overlay_rewards_surface_discounted_long_calls():
@@ -695,16 +842,16 @@ def test_report_generator_formats_module42_volatility_forecast(tmp_path):
         }
     )
 
-    assert 'Volatility Forecast' in text
-    assert 'Forecast volatility: 28.75%' in text
-    assert 'Annualized volatility: 0.2875' in text
-    assert 'Realized anchor: 24.00%' in text
-    assert 'Current IV: 31.00%' in text
-    assert 'Surface anchor: 27.00%' in text
-    assert 'Surface fit mode: surface' in text
-    assert 'Surface gap: 4.00%' in text
-    assert 'Event volatility: earnings in 3 days, crush risk=high' in text
-    assert 'Best expiration: 2026-07-17' in text
+    assert '波動率預測' in text
+    assert '預測波動率：28.75%' in text
+    assert '年化波動率：0.2875' in text
+    assert '已實現波動率基準：24.00%' in text
+    assert '目前 IV：31.00%' in text
+    assert '波動率曲面基準：27.00%' in text
+    assert '曲面擬合模式：曲面' in text
+    assert '波動率曲面差距：4.00%' in text
+    assert '事件波動率：業績公布，距事件 3 日；波動收縮風險=高' in text
+    assert '較佳到期日：2026-07-17' in text
 
 
 def test_report_generator_formats_module39_position_tracker(tmp_path):
@@ -761,16 +908,16 @@ def test_report_generator_formats_module39_position_tracker(tmp_path):
         }
     )
 
-    assert 'Recommendation: Hold' in text
-    assert 'Contract: P $40.00' in text
-    assert 'Breakeven: $38.65' in text
-    assert 'Position quote:' in text
-    assert 'Position P/L:' in text
-    assert 'Expected move:' in text
-    assert '68% range: $38.00 - $44.50' in text
-    assert 'Strike inside 68% range: Yes' in text
-    assert 'Dark pool ratio: 47.50%' in text
-    assert 'Reasoning:' in text
+    assert '持倉建議：持有' in text
+    assert '合約：P $40.00' in text
+    assert '損益平衡價：$38.65' in text
+    assert '持倉報價：' in text
+    assert '持倉損益：' in text
+    assert '預期波幅：' in text
+    assert '68% 區間：$38.00 - $44.50' in text
+    assert '行使價位於 68% 區間內：是' in text
+    assert '暗池比例：47.50%' in text
+    assert '分析理由：' in text
 
 
 def test_position_tracker_uses_live_contract_expected_move_for_nasa_like_long_call():
@@ -803,6 +950,7 @@ def test_position_tracker_uses_live_contract_expected_move_for_nasa_like_long_ca
             'openInterest': 6611,
             'market_data_type': 1,
             'greeks_source_effective': 'ibkr_snapshot',
+            'multiplier': '100',
         },
         expected_move_context={
             'status': 'available',
@@ -825,8 +973,52 @@ def test_position_tracker_uses_live_contract_expected_move_for_nasa_like_long_ca
     assert result['contract_quote']['exit_value'] == pytest.approx(0.60)
     assert result['contract_quote']['iv_percent'] == pytest.approx(73.18)
     assert result['pnl']['unrealized_pnl_pct'] == pytest.approx(-60.0)
+    assert result['pnl']['unrealized_pnl_per_contract'] == pytest.approx(-90.0)
+    assert result['greeks']['theta_per_contract'] == pytest.approx(-3.259)
+    assert result['contract_terms']['multiplier_status'] == 'valid'
     assert result['expected_move_context']['primary_range'] == '68%'
     assert result['expected_move_context']['inside_68_range'] is False
     assert result['expected_move_context']['strike_move_ratio'] > 1.0
     assert result['expected_move_context']['breakeven_move_ratio'] > 1.15
     assert result['recommendation'] == 'Close'
+
+
+def test_position_tracker_withholds_per_contract_amount_when_multiplier_missing():
+    result = PositionTracker().evaluate_position(
+        ticker='NASA',
+        current_price=32.36,
+        strike=40.0,
+        option_type='C',
+        days_to_expiry=22,
+        premium=1.50,
+        greeks={'theta': -0.03259},
+        contract_quote={'bid': 0.60, 'ask': 0.65, 'theta': -0.03259},
+    )
+    assert result['pnl']['unrealized_pnl_per_share'] == pytest.approx(-0.90)
+    assert result['pnl']['unrealized_pnl_per_contract'] is None
+    assert result['greeks']['theta_per_contract'] is None
+    assert result['contract_terms']['multiplier_status'] == 'missing'
+
+
+def test_position_tracker_does_not_treat_current_atm_or_exit_quote_as_entry_premium():
+    result = PositionTracker().evaluate_position(
+        ticker='NASA',
+        current_price=32.36,
+        strike=40.0,
+        option_type='C',
+        days_to_expiry=22,
+        premium=None,
+        greeks={'delta': 0.19, 'theta': -0.03},
+        contract_quote={
+            'bid': 0.60,
+            'ask': 0.65,
+            'lastPrice': 0.64,
+            'multiplier': '100',
+        },
+    )
+
+    assert result['premium'] is None
+    assert result['breakeven'] is None
+    assert result['pnl']['unrealized_pnl_per_share'] is None
+    assert result['pnl']['unrealized_pnl_per_contract'] is None
+    assert any('Entry premium was not supplied' in reason for reason in result['reasoning'])

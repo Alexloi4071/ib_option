@@ -9,7 +9,7 @@ Module 32 now unambiguously refers to module32_complex_strategies.py (Complex St
 功能:
 - 計算美式 Call 和 Put 期權的理論價值
 - 支持向量化的 Cox-Ross-Rubinstein (CRR) 二叉樹模型
-- 直接從二叉樹節點提取美式期權 Greeks ($\Delta, \Gamma, \Theta$)
+- 直接從二叉樹節點提取美式期權 Greeks (Delta, Gamma, Theta)
 - 精確計算美式期權的提早履約溢價 (Early Exercise Premium)
 
 理論基礎:
@@ -21,7 +21,7 @@ Module 32 now unambiguously refers to module32_complex_strategies.py (Complex St
    將時間分為 N 步，建立股價二叉樹，由後向前推導期權價值，每個節點考慮是否提早履約。
    使用 Numpy 矩陣運算，將傳統 python loop O(n^2) 效能提升，允許步數 > 500。
 2. Greeks 提取 (John Hull Ch. 21):
-   直接利用樹的前兩步節點計算 $\Delta, \Gamma, \Theta$
+   直接利用樹的前兩步節點計算 Delta, Gamma, Theta
 """
 
 import logging
@@ -108,7 +108,15 @@ class AmericanOptionPricer:
         返回:
             Tuple[float, float, float, float]: (期權價格, Delta, Gamma, 每日 Theta)
         """
-        is_call = option_type.lower() == 'call'
+        option_type = str(option_type).lower()
+        if option_type not in {'call', 'put'}:
+            raise ValueError("option_type must be 'call' or 'put'")
+        if not all(math.isfinite(float(value)) for value in (S, K, T, r, sigma, q)):
+            raise ValueError("CRR inputs must be finite")
+        if S <= 0 or K <= 0 or T < 0 or sigma <= 0:
+            raise ValueError("CRR requires S/K > 0, T >= 0, and volatility > 0")
+
+        is_call = option_type == 'call'
         if T <= 0:
             intrinsic = max(0.0, S - K) if is_call else max(0.0, K - S)
             return intrinsic, 0.0, 0.0, 0.0
@@ -129,6 +137,8 @@ class AmericanOptionPricer:
             pv_divs = sum(amt * math.exp(-r * t_div) for t_div, amt in valid_divs)
             S_star = S - pv_divs
             q = 0.0  # 覆寫連續股息率為 0，因已提取離散股息
+            if S_star <= 0:
+                raise ValueError("present value of discrete dividends must be below stock price")
 
         dt = T / steps
         u = math.exp(sigma * math.sqrt(dt))
@@ -137,6 +147,11 @@ class AmericanOptionPricer:
         # 風險中性機率 p (對 S* 來說 q=0，但如果使用連續股息則 q 存在)
         a = math.exp((r - q) * dt)
         p = (a - d) / (u - d)
+        if not 0.0 <= p <= 1.0:
+            raise ValueError(
+                "CRR risk-neutral probability is outside [0, 1]; "
+                "increase volatility/steps or use a compatible model"
+            )
         
         # 折現因子
         discount = math.exp(-r * dt)
@@ -273,7 +288,11 @@ class AmericanOptionPricer:
                 time_to_expiration=time_to_expiration,
                 volatility=volatility,
                 option_type=option_type,
-                dividend_yield=0.0
+                dividend_yield=0.0,
+                # The European value is an internal CRR benchmark. Its input
+                # validation must not make solver-bound trial volatilities
+                # look like observed market IV in the runtime log.
+                log_validation_warnings=False,
             )
         else:
             bs_result = self.bs_calculator.calculate_option_price(
@@ -283,7 +302,8 @@ class AmericanOptionPricer:
                 time_to_expiration=time_to_expiration,
                 volatility=volatility,
                 option_type=option_type,
-                dividend_yield=dividend_yield
+                dividend_yield=dividend_yield,
+                log_validation_warnings=False,
             )
             
         euro_price = bs_result.option_price

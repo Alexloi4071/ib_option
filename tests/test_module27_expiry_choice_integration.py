@@ -13,6 +13,7 @@ def test_module27_enriches_expiry_choice_with_volatility_context():
                 'days': 12,
                 'trading_days': 12,
                 'calendar_days': 17,
+                'time_to_expiration_years': 17 / 365,
                 'atm_call': {
                     'strike': 500.0,
                     'lastPrice': 6.4,
@@ -26,6 +27,7 @@ def test_module27_enriches_expiry_choice_with_volatility_context():
                 'days': 27,
                 'trading_days': 27,
                 'calendar_days': 38,
+                'time_to_expiration_years': 38 / 365,
                 'atm_call': {
                     'strike': 500.0,
                     'lastPrice': 9.5,
@@ -39,6 +41,7 @@ def test_module27_enriches_expiry_choice_with_volatility_context():
                 'days': 47,
                 'trading_days': 47,
                 'calendar_days': 66,
+                'time_to_expiration_years': 66 / 365,
                 'atm_call': {
                     'strike': 500.0,
                     'lastPrice': 13.2,
@@ -86,6 +89,53 @@ def test_module27_enriches_expiry_choice_with_volatility_context():
     assert recommendation['expiry_choice_context']['preferred_holding_window'] == '30-60 trading days'
     assert any('IV/HV 0.96' in reason for reason in recommendation['reasons'])
 
+    selected = by_expiration['2026-06-26']
+    assert selected['annualized_return'] is None
+    assert selected['delta_leverage_proxy'] is not None
+
+
+def test_module27_includes_same_day_expiration_only_while_time_remains():
+    analyzer = MultiExpiryAnalyzer()
+    expiry = {
+        'expiration': '2026-10-19',
+        'days': 0,
+        'trading_days': 0,
+        'calendar_days': 0,
+        'time_to_expiration_years': 0.5 / (365 * 24),
+        'atm_call': {
+            'strike': 100.0,
+            'lastPrice': 1.0,
+            'impliedVolatility': 0.30,
+            'delta': 0.35,
+            'theta': -0.10,
+        },
+    }
+
+    result = analyzer.analyze_expirations(
+        ticker='TEST', current_price=100.0, expiration_data=[expiry], strategy_type='long_call'
+    )
+
+    assert result['comparison_table'][0]['days'] == 0
+    assert result['comparison_table'][0]['calendar_days'] == 0
+    assert result['comparison_table'][0]['time_to_expiration_years'] == expiry['time_to_expiration_years']
+
+
+def test_module27_drops_expiration_after_close():
+    analyzer = MultiExpiryAnalyzer()
+    assert analyzer._analyze_single_expiration(
+        {
+            'expiration': '2026-10-19',
+            'days': 0,
+            'trading_days': 0,
+            'calendar_days': 0,
+            'time_to_expiration_years': 0.0,
+            'atm_call': {'strike': 100.0, 'lastPrice': 1.0},
+        },
+        current_price=100.0,
+        strategy_type='long_call',
+        time_to_expiration_years=0.0,
+    ) is None
+
 
 def test_module27_event_volatility_context_penalizes_expiry_that_crosses_earnings():
     analyzer = MultiExpiryAnalyzer()
@@ -99,6 +149,7 @@ def test_module27_event_volatility_context_penalizes_expiry_that_crosses_earning
                 'days': 2,
                 'trading_days': 2,
                 'calendar_days': 3,
+                'time_to_expiration_years': 3 / 365,
                 'atm_call': {
                     'strike': 200.0,
                     'lastPrice': 4.1,
@@ -112,6 +163,7 @@ def test_module27_event_volatility_context_penalizes_expiry_that_crosses_earning
                 'days': 10,
                 'trading_days': 10,
                 'calendar_days': 14,
+                'time_to_expiration_years': 14 / 365,
                 'atm_call': {
                     'strike': 200.0,
                     'lastPrice': 7.2,
@@ -152,6 +204,7 @@ def test_module27_preserves_missing_greeks_instead_of_fabricating_atm_defaults()
                 'days': 25,
                 'trading_days': 25,
                 'calendar_days': 35,
+                'time_to_expiration_years': 35 / 365,
                 'atm_call': {
                     'strike': 120.0,
                     'lastPrice': 6.0,
@@ -166,6 +219,7 @@ def test_module27_preserves_missing_greeks_instead_of_fabricating_atm_defaults()
                 'days': 50,
                 'trading_days': 50,
                 'calendar_days': 70,
+                'time_to_expiration_years': 70 / 365,
                 'atm_call': {
                     'strike': 120.0,
                     'lastPrice': 9.0,
@@ -194,3 +248,30 @@ def test_module27_preserves_missing_greeks_instead_of_fabricating_atm_defaults()
     assert table_row['delta_available'] is False
     assert table_row['theta_available'] is False
     assert table_row['theta_pct'] is None
+
+
+def test_module27_pipeline_quote_requirement_blocks_reference_price_fallback():
+    reference_only = {
+        'entry_quote_requirement': 'ask',
+        'bid': None,
+        'ask': None,
+        'markPrice': 1.00,
+        'lastPrice': 1.05,
+    }
+    assert MultiExpiryAnalyzer._resolve_premium_details(reference_only) == (None, None)
+
+    executable_ask = {
+        **reference_only,
+        'ask': 1.10,
+        'entry_price': 1.00,
+        'entry_price_basis': 'mark',
+    }
+    assert MultiExpiryAnalyzer._resolve_premium_details(executable_ask) == (1.10, 'ask')
+
+    missing_bid = {
+        'entry_quote_requirement': 'bid',
+        'ask': 1.10,
+        'markPrice': 1.00,
+        'lastPrice': 1.05,
+    }
+    assert MultiExpiryAnalyzer._resolve_premium_details(missing_bid) == (None, None)

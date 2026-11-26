@@ -83,15 +83,16 @@ def test_summary_downgrades_confidence_when_provider_quality_is_critical(tmp_pat
     assert summary['direction_confidence'] == 'Low'
     assert summary['trade_recommendation'] == 'NO_TRADE'
     assert summary['data_quality_status'] == 'critical'
-    assert any('Option chain required fallback sources' in reason for reason in summary['data_quality_reasons'])
+    assert any('non-IBKR sources under the IBKR-only policy' in reason for reason in summary['data_quality_reasons'])
 
     text = generator._format_decision_summary('TSLA', raw_data, calculation_results, api_status=api_status)
 
-    assert '數據品質: 關鍵風險' in text
-    assert 'Provider/data quality is critical' in text
+    assert '數據品質：關鍵風險' in text
+    assert '供應商及資料品質是關鍵限制' in text
+    assert 'Provider/data quality is critical' not in text
 
 
-def test_summary_treats_supplemental_option_chain_fallback_as_limited_when_primary_is_ibkr(tmp_path):
+def test_summary_blocks_external_option_fallback_even_when_primary_is_ibkr(tmp_path):
     generator = ReportGenerator(output_dir=str(tmp_path))
     generator._get_direction_judgment = lambda calculation_results: (
         'Bullish',
@@ -169,10 +170,10 @@ def test_summary_treats_supplemental_option_chain_fallback_as_limited_when_prima
 
     summary = generator._build_report_summary(raw_data, calculation_results, api_status=api_status)
 
-    assert summary['direction_confidence'] == 'High'
-    assert summary['data_quality_status'] == 'limited'
-    assert not any('Option chain required fallback sources' in reason for reason in summary['data_quality_reasons'])
-    assert any('primary requested expiration remained on IBKR' in reason for reason in summary['data_quality_reasons'])
+    assert summary['direction_confidence'] == 'Low'
+    assert summary['data_quality_status'] == 'critical'
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert any('non-IBKR sources under the IBKR-only policy' in reason for reason in summary['data_quality_reasons'])
 
 
 def test_summary_blocks_trade_when_ibkr_option_quotes_are_delayed(tmp_path):

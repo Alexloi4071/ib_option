@@ -6,8 +6,9 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Dict
+from typing import Dict, Optional
 from datetime import datetime
+from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +19,7 @@ class HedgeQuantityResult:
     stock_quantity: int
     stock_price: float
     portfolio_value: float
-    option_multiplier: int
+    underlying_shares_per_contract: Optional[int]
     hedge_contracts: int
     coverage_percentage: float
     calculation_date: str
@@ -29,7 +30,7 @@ class HedgeQuantityResult:
             'stock_quantity': self.stock_quantity,
             'stock_price': round(self.stock_price, 2),
             'portfolio_value': round(self.portfolio_value, 2),
-            'option_multiplier': self.option_multiplier,
+            'underlying_shares_per_contract': self.underlying_shares_per_contract,
             'hedge_contracts': self.hedge_contracts,
             'coverage_percentage': round(self.coverage_percentage, 2),
             'calculation_date': self.calculation_date
@@ -44,25 +45,22 @@ class HedgeQuantityCalculator:
     
     公式 (100%書籍):
     ────────────────────────────────
-    對沖份數 = 正股持倉市值 / (股價 × 期權合約乘數)
+    對沖份數 = 正股數量 / (每張合約實際交割股數)
     
     其中:
     - 正股持倉市值 = 正股數量 × 股價
-    - 期權合約乘數 = 100 (美股標準)
+    - 每張合約實際交割股數需由合約條款資料提供
     
     原理:
-    一張期權合約代表100股股票
+    標準合約通常交割100股，但調整合約可以不同
     對沖就是用期權來抵消正股的風險
-    1張Put期權可以對沖100股正股
+    Put 對沖股數必須按該合約交割股數計算
     
     例子:
     - 持有1000股，股價100：市值10萬
-    - 1張期權對應100股
-    - 需要 10萬 / (100×100) = 10張期權
+    - 若每張合約交割100股，則需要 1000 / 100 = 10張
     ────────────────────────────────
     """
-    
-    OPTION_MULTIPLIER = 100  # 美股期權標準乘數
     
     def __init__(self):
         """初始化計算器"""
@@ -71,6 +69,7 @@ class HedgeQuantityCalculator:
     def calculate(self,
                   stock_quantity: int,
                   stock_price: float,
+                  underlying_shares_per_contract: int = None,
                   calculation_date: str = None) -> HedgeQuantityResult:
         """
         計算對沖量
@@ -78,6 +77,7 @@ class HedgeQuantityCalculator:
         參數:
             stock_quantity: 正股數量 (股)
             stock_price: 股價 (美元)
+            underlying_shares_per_contract: 已核實每張實際交割股數；不可用合約乘數代替
             calculation_date: 計算日期
         
         返回:
@@ -91,6 +91,10 @@ class HedgeQuantityCalculator:
             # 驗證輸入
             if not self._validate_inputs(stock_quantity, stock_price):
                 raise ValueError("輸入參數無效")
+
+            multiplier, multiplier_status = resolve_contract_multiplier(underlying_shares_per_contract)
+            if multiplier_status != 'valid' or multiplier is None:
+                raise ValueError(f"每張合約交割股數不可用: {multiplier_status}")
             
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
@@ -101,12 +105,12 @@ class HedgeQuantityCalculator:
             logger.info(f"  持倉市值: ${portfolio_value:.2f}")
             
             # 計算對沖份數
-            # 公式: 對沖份數 = 市值 / (股價 × 100)
-            hedge_contracts = int(portfolio_value / (stock_price * self.OPTION_MULTIPLIER))
+            # 公式: 對沖份數 = 股數 / 每張合約實際交割股數
+            hedge_contracts = int(stock_quantity / multiplier)
             
             # 計算覆蓋率
-            # 公式: 覆蓋率 = (對沖合約數 × 100) / 正股數量 × 100%
-            covered_shares = hedge_contracts * self.OPTION_MULTIPLIER
+            # 覆蓋率按每張合約實際交割股數計算
+            covered_shares = hedge_contracts * multiplier
             coverage_percentage = (covered_shares / stock_quantity) * 100
             
             logger.info(f"  計算結果:")
@@ -117,7 +121,7 @@ class HedgeQuantityCalculator:
                 stock_quantity=stock_quantity,
                 stock_price=stock_price,
                 portfolio_value=portfolio_value,
-                option_multiplier=self.OPTION_MULTIPLIER,
+                underlying_shares_per_contract=multiplier,
                 hedge_contracts=hedge_contracts,
                 coverage_percentage=coverage_percentage,
                 calculation_date=calculation_date
@@ -135,6 +139,7 @@ class HedgeQuantityCalculator:
         stock_quantity: int,
         stock_price: float,
         option_delta: float,
+        underlying_shares_per_contract: int = None,
         calculation_date: str = None
     ) -> HedgeQuantityResult:
         """
@@ -144,6 +149,7 @@ class HedgeQuantityCalculator:
             stock_quantity: 正股數量 (股)
             stock_price: 股價 (美元)
             option_delta: 期權 Delta 值 (0-1 之間，絕對值)
+            underlying_shares_per_contract: 已核實每張實際交割股數；不可用合約乘數代替
                 - ATM Call/Put: Delta ≈ 0.5
                 - ITM Call: Delta ≈ 0.7-0.9
                 - OTM Call: Delta ≈ 0.1-0.3
@@ -170,6 +176,10 @@ class HedgeQuantityCalculator:
             # 驗證輸入
             if not self._validate_inputs(stock_quantity, stock_price):
                 raise ValueError("輸入參數無效")
+
+            multiplier, multiplier_status = resolve_contract_multiplier(underlying_shares_per_contract)
+            if multiplier_status != 'valid' or multiplier is None:
+                raise ValueError(f"每張合約交割股數不可用: {multiplier_status}")
             
             # 驗證 Delta
             if not isinstance(option_delta, (int, float)):
@@ -193,11 +203,11 @@ class HedgeQuantityCalculator:
             portfolio_value = stock_quantity * stock_price
             
             # 考慮 Delta 的對沖份數計算
-            # 公式: 對沖份數 = 股數 / (100 × Delta)
-            hedge_contracts = int(stock_quantity / (self.OPTION_MULTIPLIER * option_delta))
+            # 公式: 對沖份數 = 股數 / (實際交割股數 × Delta)
+            hedge_contracts = int(stock_quantity / (multiplier * option_delta))
             
             # 實際對沖的等效股數
-            equivalent_shares = hedge_contracts * self.OPTION_MULTIPLIER * option_delta
+            equivalent_shares = hedge_contracts * multiplier * option_delta
             
             # 覆蓋率（基於等效股數）
             coverage_percentage = (equivalent_shares / stock_quantity) * 100
@@ -212,7 +222,7 @@ class HedgeQuantityCalculator:
                 stock_quantity=stock_quantity,
                 stock_price=stock_price,
                 portfolio_value=portfolio_value,
-                option_multiplier=self.OPTION_MULTIPLIER,
+                underlying_shares_per_contract=multiplier,
                 hedge_contracts=hedge_contracts,
                 coverage_percentage=coverage_percentage,
                 calculation_date=calculation_date
@@ -267,7 +277,8 @@ if __name__ == "__main__":
     
     result1 = calculator.calculate(
         stock_quantity=1000,
-        stock_price=100.0
+        stock_price=100.0,
+        underlying_shares_per_contract=100,
     )
     
     print(f"\n計算結果:")

@@ -1,7 +1,9 @@
 import json
+from datetime import date
 from unittest.mock import Mock
 
 import pandas as pd
+import pytest
 
 import data_layer.data_fetcher as data_fetcher_module
 import main as main_module
@@ -260,7 +262,7 @@ def test_prepare_analysis_data_normalizes_requested_expiration_before_comparison
     assert prepared['selected_expirations'] == ['2026-06-18']
 
 
-def test_run_complete_analysis_handles_none_dividend_rate_without_crashing(monkeypatch):
+def test_run_complete_analysis_ignores_ambiguous_dividend_rate_and_uses_canonical_fallback(monkeypatch):
     system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
     system.fetcher = Mock()
     system.fetcher.reset_runtime_caches = Mock()
@@ -275,7 +277,7 @@ def test_run_complete_analysis_handles_none_dividend_rate_without_crashing(monke
             'days_to_expiration': 177,
             'current_price': 1.44,
             'implied_volatility': 30.0,
-            'stock_info': {'dividend_rate': None},
+            'stock_info': {'dividend_rate': 0.2},
             'option_chain': {
                 'calls': [{'strike': 1.5}],
                 'puts': [{'strike': 1.5}],
@@ -296,14 +298,19 @@ def test_run_complete_analysis_handles_none_dividend_rate_without_crashing(monke
 
     assert result['status'] == 'error'
     assert result['message'] == 'stop_after_dividend'
+    assert system._prepare_analysis_data.return_value['dividend_yield'] == 0.0
     system.fetcher.get_dividend_yield.assert_called_once_with('GPRO')
     system.fetcher.get_discrete_dividends.assert_called_once_with('GPRO')
 
 
-def test_normalize_dividend_yield_accepts_decimal_and_percent_units():
-    assert OptionsAnalysisSystem._normalize_dividend_yield(0.0042) == 0.0042
-    assert OptionsAnalysisSystem._normalize_dividend_yield(0.42) == 0.0042
-    assert OptionsAnalysisSystem._normalize_dividend_yield(42.0) is None
+def test_normalize_dividend_yield_requires_explicit_units():
+    normalize = OptionsAnalysisSystem._normalize_dividend_yield
+    assert normalize(0.0042, unit='decimal_ratio') == 0.0042
+    assert normalize(0.2, unit='percent') == 0.002
+    assert normalize(0.2, unit='decimal_ratio') == 0.2
+    assert normalize(0.42) is None
+    assert normalize(42.0, unit='percent') is None
+    assert normalize(1.06, unit='annual_per_share', current_price=343.46) == pytest.approx(1.06 / 343.46)
 
 
 def test_run_complete_analysis_normalizes_percent_style_stock_dividend_rate(monkeypatch):
@@ -320,7 +327,7 @@ def test_run_complete_analysis_normalizes_percent_style_stock_dividend_rate(monk
         'days_to_expiration': 25,
         'current_price': 556.0,
         'implied_volatility': 20.0,
-        'stock_info': {'dividend_rate': 0.42},
+        'stock_info': {'dividend_rate': 0.42, 'dividend_rate_unit': 'percent'},
         'option_chain': {
             'calls': [{'strike': 560.0}],
             'puts': [{'strike': 560.0}],
@@ -374,6 +381,49 @@ def test_intraday_phase8_availability_handles_missing_intraday_data():
     assert gate['has_any_data'] is False
     assert gate['has_vwap_data'] is False
     assert gate['has_orb_data'] is False
+
+
+def test_phase8_current_session_filter_drops_prior_session_bars():
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    intraday_df = pd.DataFrame(
+        {'Close': [10.0, 10.1]},
+        index=pd.DatetimeIndex(['2026-10-23 15:59', '2026-10-26 09:30']),
+    )
+
+    current = system._filter_intraday_bars_for_session(intraday_df, date(2026, 10, 26))
+
+    assert list(current['Close']) == [10.1]
+
+
+def test_phase8_current_session_filter_converts_aware_index_to_eastern_date():
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    intraday_df = pd.DataFrame(
+        {'Close': [10.0, 10.1]},
+        index=pd.DatetimeIndex([
+            '2026-10-26 13:29:00+00:00',
+            '2026-10-26 13:30:00+00:00',
+        ]),
+    )
+
+    current = system._filter_intraday_bars_for_session(intraday_df, date(2026, 10, 26))
+
+    assert list(current['Close']) == [10.0, 10.1]
+
+
+def test_phase8_current_session_filter_uses_eastern_date_across_utc_midnight():
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    intraday_df = pd.DataFrame(
+        {'Close': [10.0, 10.1]},
+        index=pd.DatetimeIndex([
+            '2026-10-27 00:30:00+00:00',
+            '2026-10-27 13:30:00+00:00',
+        ]),
+    )
+
+    current = system._filter_intraday_bars_for_session(intraday_df, date(2026, 10, 26))
+
+    assert list(current['Close']) == [10.0]
+    assert str(current.index.tz) == 'America/New_York'
 
 
 def test_normalize_expiration_text_accepts_slash_format():

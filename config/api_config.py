@@ -34,7 +34,10 @@ MAX_API_FAILURE_RECORDS=100     # 每個 API 最多保留的故障記錄數
 API_FAILURE_RETENTION_HOURS=24  # 故障記錄保留時間（小時）
 
 # 功能開關
-ENABLE_ENHANCED_FINVIZ=True     # 啟用增強版 Finviz 錯誤處理
+# Finviz is the preferred HTML fundamentals/screening source and is never a
+# realtime quote or option-chain source.
+ENABLE_FINVIZ=True
+ENABLE_ENHANCED_FINVIZ=False
 
 使用示例:
 --------
@@ -42,7 +45,7 @@ ENABLE_ENHANCED_FINVIZ=True     # 啟用增強版 Finviz 錯誤處理
 >>> print(api_config.RAPIDAPI['rate_limit'])
 500
 >>> print(api_config.DATA_PRIORITY['stock_price'])
-['ibkr', 'finviz', 'alpha_vantage', 'yfinance', 'yahoo_v2', 'finnhub', 'rapidapi']
+['ibkr', 'finnhub', 'yfinance', 'yahoo_v2', 'alpha_vantage']
 """
 
 
@@ -125,7 +128,9 @@ class APIConfig:
     IBKR = {
         'name': 'Interactive Brokers (IBKR)',
         'type': 'premium',
-        'rate_limit': None,  # 實時數據，無限制
+        # API requests are local, but availability is constrained by the
+        # account, exchange subscriptions, pacing rules, and TWS/Gateway.
+        'rate_limit': None,
         'requires_auth': True,
         'auth_type': 'TWS/Gateway',
         'requires_tws': True,  # 需要 TWS 或 IB Gateway 運行
@@ -175,42 +180,42 @@ class APIConfig:
     # 用戶已訂閱: IBKR OPRA (期權即時報價)
     # 
     # 優先級原則:
-    # 1. IBKR - 最高優先 (已付費，期權數據最準確)
-    # 2. Finnhub - 第二優先 (免費60次/分鐘，股價/基本面)
-    # 3. Finviz - 第三優先 (免費無限制，基本面指標)
-    # 4. yfinance - 備用 (免費無限制，期權鏈備用)
-    # 5. Alpha Vantage - 最後備用 (免費5次/分鐘限制嚴格)
-    # 6. RapidAPI - 保護配額 (免費500次/月，僅緊急備用)
+    # 1. IBKR - 期權資料及 underlying quote 的唯一/最高優先來源
+    # 2. Finviz - 基本面和 screening 首選，不參與報價或期權鏈
+    # 3. yfinance - Finviz 失敗後的免費基本面 fallback
+    # 4. Finnhub/Alpha Vantage - 更後面的 API fallback
     #
     DATA_PRIORITY = {
         # ========== 股價/即時報價 ==========
-        # IBKR(付費) > Finnhub(免費60/分) > Finviz(免費) > yfinance(備用)
-        'stock_price': ['ibkr', 'finnhub', 'finviz', 'yfinance', 'yahoo_v2', 'alpha_vantage'],
-        'real_time_quote': ['ibkr', 'finnhub', 'finviz', 'yfinance', 'yahoo_v2'],
+        # IBKR live observation > timestamped Finnhub > timestamped yfinance.
+        'stock_price': ['ibkr', 'finnhub', 'yfinance', 'yahoo_v2', 'alpha_vantage'],
+        'real_time_quote': ['ibkr', 'finnhub', 'yfinance', 'yahoo_v2'],
         
         # ========== 期權數據 (IBKR OPRA 訂閱) ==========
-        # IBKR(OPRA付費) > yfinance(免費) > RapidAPI(保護配額)
-        'option_chain': ['ibkr', 'yfinance', 'yahoo_v2', 'rapidapi'],
-        'implied_volatility': ['ibkr', 'yfinance', 'yahoo_v2', 'rapidapi'],
-        'option_greeks': ['ibkr', 'yfinance', 'rapidapi'],
-        'bid_ask_spread': ['ibkr', 'yfinance', 'yahoo_v2'],
-        'open_interest': ['ibkr', 'yfinance', 'rapidapi'],
-        'volume': ['ibkr', 'finnhub', 'yfinance', 'yahoo_v2'],
+        # All listed-option market data is sourced from the user's entitled
+        # IBKR feed. Locally calculated Greeks may use IBKR chain inputs.
+        'option_chain': ['ibkr'],
+        'implied_volatility': ['ibkr'],
+        'option_greeks': ['ibkr', 'local_greeks'],
+        'bid_ask_spread': ['ibkr'],
+        'open_interest': ['ibkr'],
+        'volume': ['ibkr'],
         
         # ========== 基本面數據 ==========
-        # Finviz(免費無限) > Finnhub(免費60/分) > Alpha Vantage(限制嚴格)
-        'eps': ['finviz', 'finnhub', 'alpha_vantage', 'yfinance', 'yahoo_v2'],
-        'pe_ratio': ['finviz', 'finnhub', 'alpha_vantage', 'yfinance', 'yahoo_v2'],
+        # Finviz first, then yfinance, then keyed API fallbacks.
+        'eps': ['finviz', 'yfinance', 'finnhub', 'alpha_vantage', 'yahoo_v2'],
+        'pe_ratio': ['finviz', 'yfinance', 'finnhub', 'alpha_vantage', 'yahoo_v2'],
         'dividends': ['finnhub', 'yfinance', 'alpha_vantage', 'yahoo_v2'],
-        'company_overview': ['finviz', 'finnhub', 'alpha_vantage', 'yfinance'],
+        'company_overview': ['finviz', 'yfinance', 'finnhub', 'alpha_vantage', 'yahoo_v2'],
         
         # ========== 技術分析數據 ==========
-        # Finviz(免費有ATR/RSI) > Finnhub > Alpha Vantage(限制嚴格)
-        'atr': ['finviz', 'finnhub', 'alpha_vantage'],
-        'rsi': ['finviz', 'finnhub', 'alpha_vantage'],
+        # Technical values are calculated from timestamped candles when
+        # possible; provider indicators remain supplementary.
+        'atr': ['finnhub', 'alpha_vantage', 'yfinance'],
+        'rsi': ['finnhub', 'alpha_vantage', 'yfinance'],
         'sma': ['finnhub', 'alpha_vantage'],
         'ema': ['finnhub', 'alpha_vantage'],
-        'beta': ['finviz', 'finnhub', 'alpha_vantage', 'yfinance'],
+        'beta': ['finviz', 'yfinance', 'finnhub', 'alpha_vantage'],
         
         # ========== 宏觀數據 ==========
         # FRED(專用免費) > Finnhub > yfinance
@@ -223,7 +228,8 @@ class APIConfig:
         'dividend_date': ['finnhub', 'yfinance', 'alpha_vantage'],
         
         # ========== 歷史數據 ==========
-        # IBKR(付費) > Finnhub > yfinance(免費無限)
+        # IBKR (when connected) > Finnhub > yfinance; plan and access limits
+        # apply to every external provider.
         'historical_data': ['ibkr', 'finnhub', 'yfinance', 'yahoo_v2', 'alpha_vantage'],
         
         # ========== 新聞 ==========

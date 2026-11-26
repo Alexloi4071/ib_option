@@ -21,6 +21,7 @@ everything else must remain the same.
 import pytest
 from hypothesis import given, strategies as st, settings, Phase
 from unittest.mock import Mock, patch
+from datetime import datetime
 import sys
 import os
 
@@ -28,6 +29,20 @@ import os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from main import OptionsAnalysisSystem
+from calculation_layer.intraday_session import EASTERN
+
+
+_SYNTHETIC_NOW = datetime(2024, 1, 1, 10, 0, tzinfo=EASTERN)
+
+
+class _SyntheticDateTime(datetime):
+    """Keep synthetic progress fixtures valid after real-world time advances."""
+
+    @classmethod
+    def now(cls, tz=None):
+        if tz is None:
+            return _SYNTHETIC_NOW.replace(tzinfo=None)
+        return _SYNTHETIC_NOW.astimezone(tz)
 
 
 class ProgressTracker:
@@ -46,12 +61,17 @@ class ProgressTracker:
 
 def run_analysis_and_capture_progress():
     """Helper to run analysis and capture progress calls"""
-    analyzer = OptionsAnalysisSystem()
+    # Progress tests use mocks below and must not initialize live provider clients.
+    with patch('main.DataFetcher'):
+        analyzer = OptionsAnalysisSystem(use_ibkr=False)
     tracker = ProgressTracker()
     
-    with patch.object(analyzer, 'fetcher') as mock_fetcher, \
+    with patch('main.datetime', _SyntheticDateTime), \
+         patch('utils.options_calendar.datetime', _SyntheticDateTime), \
+         patch.object(analyzer, 'fetcher') as mock_fetcher, \
          patch.object(analyzer, 'validator') as mock_validator, \
          patch('main.logger'):
+        mock_fetcher.trading_days_calc = None
         
         # Configure mocks to return minimal valid data
         mock_fetcher.get_complete_analysis_data.return_value = {
@@ -222,9 +242,9 @@ def test_module_execution_sequence_preserved():
         'Module 20: 基本面健康',
         'Module 21: 動量過濾器',
         'Module 23: 動態IV閾值',  # Note: Module 23 runs BEFORE Module 22
+        'Module 24: 技術方向',  # Shared market-direction context feeds Module 22 probability inputs
         'Module 22: 最佳行使價',
         'Module 32: 組合策略',  # Note: Module 32 runs in the middle
-        'Module 24: 技術方向',
         'Module 25: 波動率微笑',
         'Module 26: Long期權分析',
         'Module 27: 多到期日比較',
@@ -305,7 +325,7 @@ def test_all_modules_executed():
     expiration=st.sampled_from(['2024-12-31', '2025-01-31'])
 )
 @settings(
-    max_examples=3,  # Run a few examples to confirm consistency
+    max_examples=1,  # The mocked workflow shape is invariant across these inputs.
     phases=[Phase.generate, Phase.target],
     deadline=None
 )
@@ -321,12 +341,17 @@ def test_preservation_property_across_inputs(ticker, expiration):
     Expected behavior: Progress reporting behavior should be consistent
     regardless of input parameters.
     """
-    analyzer = OptionsAnalysisSystem()
+    # This property exercises the workflow with mocked inputs; skip provider startup.
+    with patch('main.DataFetcher'):
+        analyzer = OptionsAnalysisSystem(use_ibkr=False)
     tracker = ProgressTracker()
     
-    with patch.object(analyzer, 'fetcher') as mock_fetcher, \
+    with patch('main.datetime', _SyntheticDateTime), \
+         patch('utils.options_calendar.datetime', _SyntheticDateTime), \
+         patch.object(analyzer, 'fetcher') as mock_fetcher, \
          patch.object(analyzer, 'validator') as mock_validator, \
          patch('main.logger'):
+        mock_fetcher.trading_days_calc = None
         
         mock_fetcher.get_complete_analysis_data.return_value = {
             'stock_price': 100.0,

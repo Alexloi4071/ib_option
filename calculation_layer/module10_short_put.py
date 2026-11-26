@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Dict
 from datetime import datetime
+from utils.option_contract_terms import resolve_contract_multiplier
 import logging
 
 logger = logging.getLogger(__name__)
@@ -77,7 +78,8 @@ class ShortPutCalculator:
         option_premium: float,
         stock_price_at_expiry: float,
         num_contracts: int = 1,
-        calculation_date: str = None
+        calculation_date: str = None,
+        contract_multiplier: int | float | str | None = None,
     ) -> Dict:
         """
         計算多張合約的 Short Put 損益
@@ -94,7 +96,18 @@ class ShortPutCalculator:
         """
         result = self.calculate(strike_price, option_premium, stock_price_at_expiry, calculation_date)
         
-        multiplier = 100
+        multiplier, multiplier_status = resolve_contract_multiplier(contract_multiplier)
+        if multiplier_status != 'valid' or multiplier is None:
+            return {
+                **result.to_dict(),
+                'status': 'unavailable',
+                'reason': f'contract_multiplier_{multiplier_status}',
+                'num_contracts': num_contracts,
+                'multiplier': None,
+                'total_premium_received': None,
+                'total_profit_loss': None,
+                'total_return_percentage': None,
+            }
         total_premium_received = option_premium * num_contracts * multiplier
         total_pnl = result.profit_loss * num_contracts * multiplier
         
@@ -114,7 +127,8 @@ class ShortPutCalculator:
         current_stock_price: float,
         current_option_price: float,
         num_contracts: int = 1,
-        calculation_date: str = None
+        calculation_date: str = None,
+        contract_multiplier: int | float | str | None = None,
     ) -> Dict:
         """
         計算當前持倉損益（提前平倉情境）
@@ -138,7 +152,15 @@ class ShortPutCalculator:
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
             
-            multiplier = 100
+            multiplier, multiplier_status = resolve_contract_multiplier(contract_multiplier)
+            if multiplier_status != 'valid' or multiplier is None:
+                return {
+                    'position_type': 'Short Put',
+                    'status': 'unavailable',
+                    'reason': f'contract_multiplier_{multiplier_status}',
+                    'num_contracts': num_contracts,
+                    'multiplier': None,
+                }
             
             # 當前內在價值 (Put: max(K-S, 0))
             intrinsic_value = max(strike_price - current_stock_price, 0)

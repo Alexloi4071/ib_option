@@ -7,10 +7,11 @@ from __future__ import annotations
 import logging
 import math
 import statistics
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from calculation_layer.event_volatility_context import build_event_volatility_context
+from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
 
@@ -396,6 +397,31 @@ class MultiExpiryAnalyzer:
         cls,
         option_data: Dict[str, Any],
     ) -> Tuple[Optional[float], Optional[str]]:
+        required_quote_side = str(
+            option_data.get("entry_quote_requirement") or ""
+        ).strip().lower()
+        if required_quote_side in {"ask", "bid"}:
+            explicit_entry_price = cls._coerce_optional_float(
+                option_data.get("entry_price", option_data.get("entryPrice"))
+            )
+            explicit_basis = str(
+                option_data.get("entry_price_basis")
+                or option_data.get("premium_basis")
+                or ""
+            ).strip().lower()
+            if explicit_entry_price is not None and explicit_entry_price > 0:
+                if explicit_basis == required_quote_side:
+                    return explicit_entry_price, required_quote_side
+
+            executable_quote = cls._coerce_optional_float(
+                option_data.get(required_quote_side)
+            )
+            if executable_quote is not None and executable_quote > 0:
+                return executable_quote, required_quote_side
+            # Pipeline entries carry an explicit quote-side requirement.
+            # Do not fall through to last/mark/mid when that quote is absent.
+            return None, None
+
         explicit_entry_price = cls._coerce_optional_float(
             option_data.get("entry_price", option_data.get("entryPrice"))
         )
@@ -479,6 +505,7 @@ class MultiExpiryAnalyzer:
                         exp_data,
                         current_price,
                         strategy_type,
+                        time_to_expiration_years=exp_data.get("time_to_expiration_years"),
                     )
                     if not exp_analysis:
                         continue
@@ -490,12 +517,14 @@ class MultiExpiryAnalyzer:
                             "days": exp_analysis.get("days"),
                             "trading_days": exp_analysis.get("trading_days"),
                             "calendar_days": exp_analysis.get("calendar_days"),
+                            "time_to_expiration_years": exp_analysis.get("time_to_expiration_years"),
                             "premium": exp_analysis.get("premium"),
                             "premium_basis": exp_analysis.get("premium_basis"),
                             "iv": exp_analysis.get("iv"),
                             "theta_daily": exp_analysis.get("theta_daily"),
                             "theta_pct": exp_analysis.get("theta_pct"),
                             "annualized_return": exp_analysis.get("annualized_return"),
+                            "delta_leverage_proxy": exp_analysis.get("delta_leverage_proxy"),
                             "delta_available": exp_analysis.get("delta_available"),
                             "theta_available": exp_analysis.get("theta_available"),
                             "data_missing_fields": list(exp_analysis.get("data_missing_fields") or []),
@@ -561,6 +590,7 @@ class MultiExpiryAnalyzer:
         exp_data: Dict[str, Any],
         current_price: float,
         strategy_type: str,
+        time_to_expiration_years: Optional[float] = None,
     ) -> Optional[Dict[str, Any]]:
         try:
             expiration = exp_data.get("expiration")
@@ -568,7 +598,17 @@ class MultiExpiryAnalyzer:
             calendar_days = exp_data.get("calendar_days", exp_data.get("days", trading_days))
             days = trading_days
 
-            if days <= 0:
+            if time_to_expiration_years is None:
+                time_to_expiration_years = exp_data.get("time_to_expiration_years")
+            if time_to_expiration_years is None and calendar_days is not None:
+                # Compatibility path for standalone callers; the primary
+                # pipeline passes exact seconds to the option close.
+                time_to_expiration_years = max(float(calendar_days), 0.0) / 365.0
+            if (
+                days < 0 or time_to_expiration_years is None
+                or not math.isfinite(float(time_to_expiration_years))
+                or time_to_expiration_years <= 0
+            ):
                 return None
 
             if strategy_type in ("long_call", "short_call"):
@@ -582,6 +622,24 @@ class MultiExpiryAnalyzer:
             premium, premium_basis = self._resolve_premium_details(option_data)
             if premium is None or premium <= 0:
                 return None
+
+            multiplier, multiplier_status = resolve_contract_multiplier(
+                option_data, option_data.get('contract_identity')
+            )
+
+            # Module 27 is also called by older, pre-contract-schema clients
+            # that pass only an ATM quote (the regression fixtures use this
+            # shape).  Keep that compatibility path explicit and auditable:
+            # current IBKR snapshots always carry an explicit multiplier and
+            # therefore never enter this branch.  A legacy inferred cost must
+            # not be presented as broker-verified contract economics.
+            if (
+                multiplier_status == 'missing'
+                and not option_data.get('contract_identity')
+                and not any(option_data.get(key) is not None for key in ('multiplier', 'contract_multiplier'))
+            ):
+                multiplier = 100
+                multiplier_status = 'legacy_standard_assumed'
 
             strike = self._coerce_optional_float(option_data.get("strike"))
             if strike is None:
@@ -608,25 +666,41 @@ class MultiExpiryAnalyzer:
                 data_missing_fields.append("delta")
 
             data_quality_warnings = []
+            if multiplier_status not in {'valid', 'legacy_standard_assumed'}:
+                data_missing_fields.append('contract_multiplier')
+                data_quality_warnings.append(
+                    f"Contract multiplier is {multiplier_status}; per-contract dollar cost is unavailable."
+                )
+            elif multiplier_status == 'legacy_standard_assumed':
+                data_quality_warnings.append(
+                    "Legacy input omitted the contract multiplier; total cost uses an unverified standard 100-share assumption and is not execution-eligible."
+                )
             if not theta_available:
                 data_quality_warnings.append(
                     "Theta is unavailable; expiry score excludes theta-decay benefit."
                 )
             if not delta_available:
                 data_quality_warnings.append(
-                    "Delta is unavailable; long-option return proxy is not computed."
+                    "Delta is unavailable; long-option delta leverage proxy is not computed."
                 )
 
             theta_daily = abs(theta) if theta_available else None
             theta_pct = (theta_daily / premium) * 100 if theta_daily is not None and premium > 0 else None
             if strategy_type.startswith("short"):
-                annualized_return = (premium / strike) * (365 / days) * 100 if strike > 0 else 0.0
-            else:
                 annualized_return = (
+                    (premium / strike) / time_to_expiration_years * 100
+                    if strike > 0 else 0.0
+                )
+                delta_leverage_proxy = None
+            else:
+                # Delta × underlying / premium is a current leverage proxy. It
+                # is not a time-normalized return, so keep it in its own field.
+                delta_leverage_proxy = (
                     (abs(delta) * current_price / premium) * 100
                     if delta_available and premium > 0
                     else None
                 )
+                annualized_return = None
 
             score, grade = self._calculate_expiry_score(
                 days,
@@ -642,6 +716,7 @@ class MultiExpiryAnalyzer:
                 "days": days,
                 "trading_days": trading_days,
                 "calendar_days": calendar_days,
+                "time_to_expiration_years": time_to_expiration_years,
                 "strike": strike,
                 "premium": round(premium, 2),
                 "premium_basis": premium_basis,
@@ -654,9 +729,15 @@ class MultiExpiryAnalyzer:
                 "theta_daily": round(theta_daily, 4) if theta_daily is not None else None,
                 "theta_pct": round(theta_pct, 2) if theta_pct is not None else None,
                 "annualized_return": round(annualized_return, 2) if annualized_return is not None else None,
+                "delta_leverage_proxy": (
+                    round(delta_leverage_proxy, 2)
+                    if delta_leverage_proxy is not None else None
+                ),
                 "data_missing_fields": data_missing_fields,
                 "data_quality_warnings": data_quality_warnings,
-                "total_cost": round(premium * 100, 2),
+                "total_cost": round(premium * multiplier, 2) if multiplier is not None else None,
+                "contract_multiplier": multiplier,
+                "multiplier_status": multiplier_status,
                 "score": score,
                 "grade": grade,
                 "category": self._categorize_expiry(days),
@@ -900,6 +981,8 @@ class MultiExpiryAnalyzer:
                 ),
                 "premium_basis": best.get("premium_basis"),
                 "delta_available": best.get("delta_available"),
+                "delta_leverage_proxy": best.get("delta_leverage_proxy"),
+                "annualized_return": best.get("annualized_return"),
                 "theta_available": best.get("theta_available"),
                 "data_missing_fields": list(best.get("data_missing_fields") or []),
                 "data_quality_warnings": list(best.get("data_quality_warnings") or []),

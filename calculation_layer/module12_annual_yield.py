@@ -51,6 +51,78 @@ class AnnualYieldCalculator:
     
     def __init__(self):
         logger.info("* 年息收益率計算器已初始化")
+
+    @staticmethod
+    def calculate_covered_call_metrics(
+        *,
+        stock_price: float,
+        strike_price: float,
+        bid: float,
+        calendar_days_to_expiration: int,
+        trading_days_to_expiration: int,
+        time_to_expiration_years: float,
+    ) -> Dict:
+        """Calculate covered-call diagnostics from the sell-side entry bid.
+
+        Returns per-share premium/yield and payoff figures.  The stock leg is
+        marked from the current underlying price, so max loss is the current
+        market-value exposure less the collected bid, not the holder's
+        historical share cost basis.
+        """
+        import math
+
+        inputs = {
+            "stock_price": stock_price,
+            "strike_price": strike_price,
+            "bid": bid,
+            "time_to_expiration_years": time_to_expiration_years,
+        }
+        normalized = {}
+        for name, value in inputs.items():
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                raise ValueError(f"{name} must be a finite positive number")
+            if not math.isfinite(number) or number <= 0:
+                raise ValueError(f"{name} must be a finite positive number")
+            normalized[name] = number
+
+        calendar_days = int(calendar_days_to_expiration)
+        trading_days = int(trading_days_to_expiration)
+        if calendar_days <= 0 or trading_days < 0:
+            raise ValueError("expiration day counts are invalid")
+
+        spot = normalized["stock_price"]
+        strike = normalized["strike_price"]
+        premium = normalized["bid"]
+        years = normalized["time_to_expiration_years"]
+        intrinsic = max(spot - strike, 0.0)
+        if premium + 0.0002 < intrinsic:
+            raise ValueError("sell-side bid is below call intrinsic value")
+        stock_gain_to_strike = strike - spot
+        annualized_premium_yield = (premium / spot) / years * 100.0
+        annualized_total_return = ((premium + stock_gain_to_strike) / spot) / years * 100.0
+        return {
+            "initial_premium": round(premium, 4),
+            "strike_price": round(strike, 4),
+            "stock_price": round(spot, 4),
+            "days_to_expiration": calendar_days,
+            "calendar_days_to_expiration": calendar_days,
+            "trading_days_to_expiration": trading_days,
+            "day_count_basis": "calendar_days",
+            "time_to_expiration_years": years,
+            "entry_price_source": "bid",
+            "entry_price_reference": "sell-to-open bid",
+            "intrinsic_value_per_share": round(intrinsic, 4),
+            "price_validation_status": "valid",
+            "annualized_return": round(annualized_premium_yield, 2),
+            "annualized_return_with_stock": round(annualized_total_return, 2),
+            "break_even_price": round(spot - premium, 2),
+            # The call caps the stock at the strike; when the strike is below
+            # spot, that stock loss must reduce the total payoff.
+            "max_profit": round(premium + stock_gain_to_strike, 2),
+            "max_loss": round(spot - premium, 2),
+        }
     
     def calculate(self,
                   cost_basis: float,

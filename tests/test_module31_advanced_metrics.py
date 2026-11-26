@@ -34,14 +34,14 @@ def test_module31_normalizes_open_interest_alias_and_computes_valid_metrics():
     analyzer = AdvancedMetricsAnalyzer()
     calls = pd.DataFrame(
         [
-            {'strike': 100.0, 'open_interest': 100, 'gamma': 0.020, 'volume': 120},
-            {'strike': 105.0, 'open_interest': 60, 'gamma': 0.015, 'volume': 80},
+            {'strike': 100.0, 'open_interest': 100, 'gamma': 0.020, 'volume': 120, 'underlying_shares_per_contract': 100},
+            {'strike': 105.0, 'open_interest': 60, 'gamma': 0.015, 'volume': 80, 'underlying_shares_per_contract': 100},
         ]
     )
     puts = pd.DataFrame(
         [
-            {'strike': 100.0, 'open_interest': 40, 'gamma': 0.018, 'volume': 90},
-            {'strike': 105.0, 'open_interest': 90, 'gamma': 0.017, 'volume': 110},
+            {'strike': 100.0, 'open_interest': 40, 'gamma': 0.018, 'volume': 90, 'underlying_shares_per_contract': 100},
+            {'strike': 105.0, 'open_interest': 90, 'gamma': 0.017, 'volume': 110, 'underlying_shares_per_contract': 100},
         ]
     )
 
@@ -60,14 +60,14 @@ def test_module31_marks_partial_open_interest_as_degraded_but_keeps_real_values(
     analyzer = AdvancedMetricsAnalyzer()
     calls = pd.DataFrame(
         [
-            {'strike': 100.0, 'openInterest': 100, 'gamma': 0.020, 'volume': 120},
-            {'strike': 105.0, 'openInterest': 60, 'gamma': 0.015, 'volume': 80},
+            {'strike': 100.0, 'openInterest': 100, 'gamma': 0.020, 'volume': 120, 'underlying_shares_per_contract': 100},
+            {'strike': 105.0, 'openInterest': 60, 'gamma': 0.015, 'volume': 80, 'underlying_shares_per_contract': 100},
         ]
     )
     puts = pd.DataFrame(
         [
-            {'strike': 100.0, 'openInterest': 0, 'gamma': 0.018, 'volume': 90},
-            {'strike': 105.0, 'openInterest': 0, 'gamma': 0.017, 'volume': 110},
+            {'strike': 100.0, 'openInterest': 0, 'gamma': 0.018, 'volume': 90, 'underlying_shares_per_contract': 100},
+            {'strike': 105.0, 'openInterest': 0, 'gamma': 0.017, 'volume': 110, 'underlying_shares_per_contract': 100},
         ]
     )
 
@@ -184,3 +184,19 @@ def test_module31_marks_volume_ratio_unavailable_when_chain_has_no_volume():
     assert result['pcr_volume'] is None
     assert result['pcr_volume_status'] == 'unavailable'
     assert 'volume' in (result['pcr_volume_reason'] or '').lower()
+
+
+def test_module31_does_not_assume_100_share_deliverable_for_gex():
+    analyzer = AdvancedMetricsAnalyzer()
+    calls = pd.DataFrame([
+        {'strike': 100.0, 'openInterest': 100, 'gamma': 0.020, 'multiplier': 100},
+    ])
+    puts = pd.DataFrame([
+        {'strike': 100.0, 'openInterest': 100, 'gamma': 0.018, 'multiplier': 100},
+    ])
+
+    result = analyzer.calculate_metrics(calls, puts, current_price=102.0).to_dict()
+
+    assert result['total_gex'] is None
+    assert result['gex_status'] == 'unavailable'
+    assert 'deliverable shares per contract' in result['gex_reason'].lower()

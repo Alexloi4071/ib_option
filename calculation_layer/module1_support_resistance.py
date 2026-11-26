@@ -91,7 +91,8 @@ class SupportResistanceCalculator:
                   days_to_expiration: int,
                   z_score: float = 1.0,
                   calculation_date: str = None,
-                  is_calendar_days: bool = True) -> SupportResistanceResult:
+                  is_calendar_days: bool = True,
+                  time_to_expiration_years: Optional[float] = None) -> SupportResistanceResult:
         """
         計算支持位和阻力位
         
@@ -123,7 +124,8 @@ class SupportResistanceCalculator:
             )
             
             # 第1步: 輸入驗證
-            if not self._validate_inputs(stock_price, implied_volatility, days_to_expiration, z_score):
+            validation_days = days_to_expiration if days_to_expiration > 0 else 1
+            if not self._validate_inputs(stock_price, implied_volatility, validation_days, z_score):
                 raise ValueError("輸入參數無效")
             
             # 第2步: 獲取計算日期
@@ -135,13 +137,19 @@ class SupportResistanceCalculator:
             
             # 第4步: 計算時間因子 (Time Factor) - 使用交易日標準
             # 如果輸入是日曆日，先轉換為交易日
-            if is_calendar_days:
+            if time_to_expiration_years is not None:
+                if not math.isfinite(float(time_to_expiration_years)) or time_to_expiration_years <= 0:
+                    raise ValueError("time_to_expiration_years must be finite and positive")
+                # The explicit horizon is already expressed in annualized
+                # years (actual/365 from the option-expiration helper).
+                time_factor = math.sqrt(float(time_to_expiration_years))
+            elif is_calendar_days:
                 trading_days = days_to_expiration * (self.TRADING_DAYS_PER_YEAR / 365.0)
                 logger.info(f"    日曆日轉交易日: {days_to_expiration} → {trading_days:.1f}")
+                time_factor = math.sqrt(trading_days / self.TRADING_DAYS_PER_YEAR)
             else:
                 trading_days = days_to_expiration
-            
-            time_factor = math.sqrt(trading_days / self.TRADING_DAYS_PER_YEAR)
+                time_factor = math.sqrt(trading_days / self.TRADING_DAYS_PER_YEAR)
             
             # 第5步: 計算價格波動幅度
             price_move = stock_price * iv_decimal * time_factor * z_score
@@ -201,7 +209,8 @@ class SupportResistanceCalculator:
         implied_volatility: float,
         days_to_expiration: int,
         confidence_levels: Optional[List[str]] = None,
-        calculation_date: Optional[str] = None
+        calculation_date: Optional[str] = None,
+        time_to_expiration_years: Optional[float] = None,
     ) -> Dict:
         """
         計算多個信心度的IV區間
@@ -256,14 +265,24 @@ class SupportResistanceCalculator:
                 raise ValueError(f"股價必須大於0: {stock_price}")
             if implied_volatility <= 0 or implied_volatility > 200:
                 raise ValueError(f"IV必須在0-200之間: {implied_volatility}")
-            if days_to_expiration <= 0:
+            if days_to_expiration < 0 or (days_to_expiration == 0 and time_to_expiration_years is None):
                 raise ValueError(f"到期天數必須大於0: {days_to_expiration}")
+            if time_to_expiration_years is not None and (
+                not math.isfinite(float(time_to_expiration_years)) or time_to_expiration_years <= 0
+            ):
+                raise ValueError("time_to_expiration_years must be finite and positive")
             
             # 轉換IV為小數
             iv_decimal = implied_volatility / 100.0
             
             # 計算時間因子 (使用交易日標準)
-            time_factor = math.sqrt(days_to_expiration / self.TRADING_DAYS_PER_YEAR)
+            time_factor = (
+                # The explicit horizon is already expressed in annualized
+                # years (actual/365 from the option-expiration helper).
+                math.sqrt(float(time_to_expiration_years))
+                if time_to_expiration_years is not None
+                else math.sqrt(days_to_expiration / self.TRADING_DAYS_PER_YEAR)
+            )
             
             logger.info(f"開始多信心度計算: 股價=${stock_price}, IV={implied_volatility}%, "
                         f"天數={days_to_expiration}, 時間因子={time_factor:.4f}")

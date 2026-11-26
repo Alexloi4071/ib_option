@@ -50,6 +50,7 @@ from datetime import datetime
 # 導入依賴模塊
 from calculation_layer.module15_black_scholes import BlackScholesCalculator
 from calculation_layer.module16_greeks import GreeksCalculator
+from calculation_layer.american_option_pricer import AmericanOptionPricer
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +66,8 @@ class IVResult:
     price_difference: float
     initial_guess: float
     calculation_date: str
+    pricing_model: str = 'black_scholes_european'
+    option_style: str = 'european'
     
     def to_dict(self) -> Dict:
         """轉換為字典"""
@@ -77,7 +80,9 @@ class IVResult:
             'bs_price': round(self.bs_price, 4),
             'price_difference': round(self.price_difference, 6),
             'initial_guess': round(self.initial_guess, 4),
-            'calculation_date': self.calculation_date
+            'calculation_date': self.calculation_date,
+            'pricing_model': self.pricing_model,
+            'option_style': self.option_style,
         }
 
 
@@ -145,6 +150,7 @@ class ImpliedVolatilityCalculator:
         """
         self.bs_calculator = BlackScholesCalculator()
         self.greeks_calculator = GreeksCalculator()
+        self.american_pricer = AmericanOptionPricer()
         self.max_iterations = max_iterations
         self.tolerance = tolerance
         self.relative_tolerance = relative_tolerance  # 🔧 BUG-17-03 Fix
@@ -212,7 +218,10 @@ class ImpliedVolatilityCalculator:
         dividend_yield: float = 0.0,
         discrete_dividends: Optional[List[tuple]] = None,
         initial_guess: Optional[float] = None,
-        calculation_date: Optional[str] = None
+        calculation_date: Optional[str] = None,
+        option_style: str = 'european',
+        pricing_model: Optional[str] = None,
+        american_steps: int = 500,
     ) -> IVResult:
         """
         計算隱含波動率
@@ -256,6 +265,29 @@ class ImpliedVolatilityCalculator:
             >>> print(f"IV: {result.implied_volatility*100:.2f}%")
             >>> print(f"收斂: {result.converged}, 迭代次數: {result.iterations}")
         """
+        style = str(pricing_model or option_style or 'european').strip().lower()
+        if style in {'bs', 'black-scholes', 'black_scholes', 'european_black_scholes'}:
+            style = 'european'
+        if style in {'crr', 'binomial', 'american_crr'}:
+            style = 'american'
+        if style not in {'european', 'american'}:
+            raise ValueError("option_style must be 'european' or 'american'")
+
+        if style == 'american':
+            return self._calculate_american_iv(
+                market_price=market_price,
+                stock_price=stock_price,
+                strike_price=strike_price,
+                risk_free_rate=risk_free_rate,
+                time_to_expiration=time_to_expiration,
+                option_type=option_type,
+                dividend_yield=dividend_yield,
+                discrete_dividends=discrete_dividends,
+                initial_guess=initial_guess,
+                calculation_date=calculation_date,
+                steps=american_steps,
+            )
+
         try:
             logger.info(f"開始計算隱含波動率...")
             logger.info(f"  市場價格: ${market_price:.4f}")
@@ -301,7 +333,11 @@ class ImpliedVolatilityCalculator:
                     volatility=volatility,
                     option_type=option_type,
                     dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends
+                    discrete_dividends=discrete_dividends,
+                    # Root-finding trials are diagnostics, not observed IV.
+                    # Suppress per-trial validation warnings; the final result
+                    # below reports convergence and abnormal final IV once.
+                    log_validation_warnings=False
                 )
                 
                 bs_price = bs_result.option_price
@@ -432,19 +468,29 @@ class ImpliedVolatilityCalculator:
                 volatility=volatility,
                 option_type=option_type,
                 dividend_yield=dividend_yield,
-                discrete_dividends=discrete_dividends
+                discrete_dividends=discrete_dividends,
+                log_validation_warnings=False
             )
             
             final_price_diff = final_bs_result.option_price - market_price
             
             # 第6步: 異常值檢測
+            # A non-converged IV is a solver bound/trial value, not an
+            # observed market IV. Label it explicitly so values such as
+            # 0.1% or 500% cannot be mistaken for quote data in a live log.
             if volatility > 2.0:  # 200%
-                logger.warning(f"! 隱含波動率異常高: {volatility*100:.2f}%")
-            
+                logger.warning(
+                    "IV solver reached the high-volatility bound; this is a "
+                    f"non-converged diagnostic trial value, not market IV: {volatility*100:.2f}%"
+                )
+
             if not converged:
-                logger.warning(f"! 未在 {self.max_iterations} 次迭代內收斂")
-                logger.warning(f"  最終波動率: {volatility*100:.2f}%")
-                logger.warning(f"  最終價格差異: ${abs(final_price_diff):.6f}")
+                logger.warning(f"! IV solver did not converge within {self.max_iterations} iterations")
+                logger.warning(
+                    "  Final value is bounded diagnostic IV (do not use as market IV): "
+                    f"{volatility*100:.2f}%"
+                )
+                logger.warning(f"  Final price residual: ${abs(final_price_diff):.6f}")
             
             # 第7步: 建立結果對象
             result = IVResult(
@@ -455,7 +501,9 @@ class ImpliedVolatilityCalculator:
                 bs_price=final_bs_result.option_price,
                 price_difference=final_price_diff,
                 initial_guess=initial_guess,
-                calculation_date=calculation_date
+                calculation_date=calculation_date,
+                pricing_model='black_scholes_european',
+                option_style='european',
             )
             
             if converged:
@@ -468,6 +516,109 @@ class ImpliedVolatilityCalculator:
         except Exception as e:
             logger.error(f"x 隱含波動率計算失敗: {e}")
             raise
+
+    def _calculate_american_iv(
+        self,
+        market_price: float,
+        stock_price: float,
+        strike_price: float,
+        risk_free_rate: float,
+        time_to_expiration: float,
+        option_type: str,
+        dividend_yield: float,
+        discrete_dividends: Optional[List[tuple]],
+        initial_guess: Optional[float],
+        calculation_date: Optional[str],
+        steps: int,
+    ) -> IVResult:
+        """Invert the American CRR price with a bracketed bisection solve.
+
+        American option prices are monotone in volatility, but the early-exercise
+        boundary makes a Newton step less reliable than a bracketed solve.
+        """
+        if not self._validate_inputs(
+            market_price, stock_price, strike_price, risk_free_rate, time_to_expiration
+        ):
+            raise ValueError("invalid inputs for American implied volatility")
+        if calculation_date is None:
+            calculation_date = datetime.now().strftime('%Y-%m-%d')
+        tree_steps = max(100, int(steps or 500))
+
+        # CRR requires d <= exp((r-q)dt) <= u.  A generic 0.1% lower
+        # volatility bound can violate that condition on short grids, making
+        # an otherwise valid quote look non-convergent.  Derive the minimum
+        # feasible volatility from the lattice spacing and retain the model's
+        # configured lower bound as the floor.
+        effective_dividend_yield = 0.0 if discrete_dividends else float(dividend_yield or 0.0)
+        dt = float(time_to_expiration) / tree_steps
+        crr_floor = abs(float(risk_free_rate) - effective_dividend_yield) * math.sqrt(dt)
+        low = max(float(self.min_volatility), crr_floor * (1.0 + 1e-6))
+        low = min(low, float(self.max_volatility))
+        guess = initial_guess if initial_guess is not None else self._get_initial_guess(
+            market_price, stock_price, strike_price, time_to_expiration
+        )
+        guess = max(low, min(float(guess), self.max_volatility))
+
+        def model_price(volatility: float) -> float:
+            return self.american_pricer.calculate_american_price(
+                stock_price=stock_price,
+                strike_price=strike_price,
+                risk_free_rate=risk_free_rate,
+                time_to_expiration=time_to_expiration,
+                volatility=volatility,
+                option_type=option_type,
+                dividend_yield=dividend_yield,
+                discrete_dividends=discrete_dividends,
+                steps=tree_steps,
+            ).american_price
+
+        high = float(self.max_volatility)
+        low_price = model_price(low)
+        high_price = model_price(high)
+        # CRR inversion is used for model accuracy, so do not let the broad
+        # quote-level relative tolerance stop the solve several volatility
+        # points early on low-premium contracts.
+        tolerance = max(self.tolerance, min(abs(float(market_price)) * self.relative_tolerance, 0.0001))
+        converged = False
+        volatility = guess
+        model_value = model_price(volatility)
+        iterations = 0
+
+        # Prices outside the model bracket cannot produce a valid IV. Keep the
+        # closest bounded result and expose converged=False to downstream gates.
+        if market_price < low_price - tolerance or market_price > high_price + tolerance:
+            if market_price <= low_price:
+                volatility, model_value = low, low_price
+            else:
+                volatility, model_value = high, high_price
+        else:
+            for iterations in range(1, self.max_iterations + 1):
+                volatility = (low + high) / 2.0
+                model_value = model_price(volatility)
+                price_diff = model_value - market_price
+                if abs(price_diff) <= tolerance:
+                    converged = True
+                    break
+                if price_diff > 0:
+                    high = volatility
+                else:
+                    low = volatility
+                if high - low <= 1e-6:
+                    break
+
+        final_diff = model_value - market_price
+        return IVResult(
+            market_price=float(market_price),
+            implied_volatility=float(volatility),
+            iterations=iterations,
+            converged=converged,
+            bs_price=float(model_value),
+            price_difference=float(final_diff),
+            initial_guess=float(guess),
+            calculation_date=calculation_date,
+            pricing_model='american_crr',
+            option_style='american',
+        )
     
     def calculate_iv_robust(
         self,

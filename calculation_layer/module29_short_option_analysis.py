@@ -14,6 +14,7 @@ import logging
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 import math
+from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
 
@@ -32,12 +33,13 @@ class ShortOptionAnalyzer:
         delta: float,
         theta: float,
         iv: float,
-        margin_requirement: float = 0.0 # 預估保證金
+        margin_requirement: float = 0.0, # 預估保證金
+        contract_multiplier: Optional[int] = None,
     ) -> Dict[str, Any]:
         """分析 Short Call (看跌/盤整)"""
         return self._analyze_short(
             stock_price, strike_price, premium, days_to_expiration, 
-            delta, theta, iv, 'call', margin_requirement
+            delta, theta, iv, 'call', margin_requirement, contract_multiplier
         )
 
     def analyze_short_put(
@@ -49,12 +51,13 @@ class ShortOptionAnalyzer:
         delta: float,
         theta: float,
         iv: float,
-        margin_requirement: float = 0.0
+        margin_requirement: float = 0.0,
+        contract_multiplier: Optional[int] = None,
     ) -> Dict[str, Any]:
         """分析 Short Put (看漲/盤整)"""
         return self._analyze_short(
             stock_price, strike_price, premium, days_to_expiration, 
-            delta, theta, iv, 'put', margin_requirement
+            delta, theta, iv, 'put', margin_requirement, contract_multiplier
         )
 
     def assess_assignment_risk(
@@ -92,26 +95,37 @@ class ShortOptionAnalyzer:
         theta: float,
         iv: float,
         option_type: str,
-        margin_requirement: float
+        margin_requirement: float,
+        contract_multiplier: Optional[int],
     ) -> Dict[str, Any]:
         
         try:
             # 1. 基礎計算
-            contract_size = 100
-            max_profit = premium * contract_size
+            contract_size, multiplier_status = resolve_contract_multiplier(contract_multiplier)
+            max_profit = premium * contract_size if contract_size is not None else None
             
             # 簡單保證金估算 (若未提供): 20% 股價 - OTM + Premium (Reg T Standard)
-            if margin_requirement <= 0:
+            if margin_requirement <= 0 and contract_size is not None:
                 otm_amount = max(0, strike_price - stock_price) if option_type == 'call' else max(0, stock_price - strike_price)
                 margin_requirement = ((0.2 * stock_price) - otm_amount + premium) * contract_size
                 # 最低要求
                 margin_requirement = max(margin_requirement, 0.1 * stock_price * contract_size)
+            elif margin_requirement <= 0:
+                margin_requirement = None
 
             # 回報率 (Return on Capital)
-            roc = (max_profit / margin_requirement) * 100 if margin_requirement > 0 else 0
+            roc = (
+                (max_profit / margin_requirement) * 100
+                if max_profit is not None and margin_requirement is not None and margin_requirement > 0
+                else None
+            )
             
             # 年化回報率
-            annualized_roc = roc * (365 / days_to_expiration) if days_to_expiration > 0 else 0
+            annualized_roc = (
+                roc * (365 / days_to_expiration)
+                if roc is not None and days_to_expiration > 0
+                else None
+            )
 
             # 2. 盈虧平衡點
             if option_type == 'call':
@@ -121,12 +135,22 @@ class ShortOptionAnalyzer:
                 breakeven = strike_price - premium
                 safety_cushion_pct = (stock_price - breakeven) / stock_price * 100
 
-            # 3. 勝率估算 (基於 Delta)
-            # Short 的勝率大約是 1 - abs(Delta)
-            pop = (1 - abs(delta)) * 100
+            # Delta is exposure, not a calibrated probability that the
+            # short-option position will make money. Retain it only as a
+            # separately named diagnostic proxy.
+            delta_pop_proxy = (
+                (1 - abs(delta)) * 100
+                if delta is not None and math.isfinite(float(delta))
+                else None
+            )
+            pop = None
 
             # 4. Theta 收益 (每日)
-            daily_theta_income = abs(theta) * contract_size
+            daily_theta_income = (
+                abs(theta) * contract_size
+                if contract_size is not None and theta is not None
+                else None
+            )
 
             # 4.1 American-style early exercise / assignment risk
             assignment_risk = self._assess_assignment_risk(
@@ -145,17 +169,22 @@ class ShortOptionAnalyzer:
                 'status': 'success',
                 'input': { 'price': stock_price, 'strike': strike_price, 'iv': iv },
                 'financials': {
-                    'max_profit': round(max_profit, 2),
-                    'margin_est': round(margin_requirement, 2),
-                    'roc_pct': round(roc, 2),
-                    'annualized_roc_pct': round(annualized_roc, 2)
+                    'max_profit': round(max_profit, 2) if max_profit is not None else None,
+                    'margin_est': round(margin_requirement, 2) if margin_requirement is not None else None,
+                    'roc_pct': round(roc, 2) if roc is not None else None,
+                    'annualized_roc_pct': round(annualized_roc, 2) if annualized_roc is not None else None,
+                    'contract_multiplier': contract_size,
+                    'contract_multiplier_status': multiplier_status,
                 },
                 'risk_profile': {
                     'breakeven': round(breakeven, 2),
                     'safety_cushion_pct': round(safety_cushion_pct, 2),
-                    'pop_pct': round(pop, 1),
+                    'pop_pct': None,
+                    'pop_status': 'unavailable_not_calibrated',
+                    'pop_calibrated': False,
+                    'delta_pop_proxy_pct': round(delta_pop_proxy, 1) if delta_pop_proxy is not None else None,
                     'delta': delta,
-                    'theta_income_day': round(daily_theta_income, 2),
+                    'theta_income_day': round(daily_theta_income, 2) if daily_theta_income is not None else None,
                     'assignment_risk': assignment_risk,
                 },
                 'score': score_result,
@@ -171,24 +200,24 @@ class ShortOptionAnalyzer:
         factors = []
 
         # 1. 勝率 (PoP) - 權重高
-        if pop > 85: 
+        if pop is not None and pop > 85:
             score += 20
             factors.append(('PoP', '+20', '極高勝率'))
-        elif pop > 70:
+        elif pop is not None and pop > 70:
             score += 15
             factors.append(('PoP', '+15', '高勝率'))
-        elif pop < 60:
+        elif pop is not None and pop < 60:
             score -= 10
             factors.append(('PoP', '-10', '勝率偏低'))
 
         # 2. 年化回報
-        if annualized_roc > 50:
+        if annualized_roc is not None and annualized_roc > 50:
             score += 15
             factors.append(('ROC', '+15', '回報極高'))
-        elif annualized_roc > 20:
+        elif annualized_roc is not None and annualized_roc > 20:
             score += 10
             factors.append(('ROC', '+10', '回報不錯'))
-        elif annualized_roc < 5:
+        elif annualized_roc is not None and annualized_roc < 5:
             score -= 10
             factors.append(('ROC', '-10', '回報太低'))
 

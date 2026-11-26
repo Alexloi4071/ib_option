@@ -71,6 +71,9 @@ class UnderlyingOutcomeLabeler:
             label_method="auto_underlying",
             label_confidence="medium",
             horizon_trading_days=int(horizon_trading_days),
+            outcome_end_timestamp=str(
+                prices.get("outcome_end_timestamp") or prices.get("exit_timestamp") or prices.get("exit_date") or ""
+            ) or None,
             entry_price_basis=str(prices.get("entry_price_basis") or "underlying_close"),
             exit_price_basis=str(prices.get("exit_price_basis") or "underlying_close"),
             expiry_quality=str(prices.get("expiry_quality") or "unknown"),
@@ -108,6 +111,9 @@ class UnderlyingOutcomeLabeler:
                 "label_method": "auto_underlying_no_trade",
                 "label_confidence": "medium",
                 "horizon_trading_days": int(horizon_trading_days),
+                "outcome_end_timestamp": str(
+                    prices.get("outcome_end_timestamp") or prices.get("exit_timestamp") or prices.get("exit_date") or ""
+                ) or None,
                 "entry_price": entry,
                 "exit_price": exit_px,
                 "entry_underlying_price": entry,

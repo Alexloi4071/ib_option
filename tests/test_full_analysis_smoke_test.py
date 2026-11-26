@@ -67,6 +67,12 @@ def test_full_analysis_smoke_test():
     logger.info("=" * 80)
     logger.info("FULL ANALYSIS SMOKE TEST - Task 13")
     logger.info("=" * 80)
+
+    if os.environ.get('RUN_IBKR_INTEGRATION_TESTS') != '1':
+        pytest.skip(
+            'Requires an explicit live Paper Gateway integration-test opt-in '
+            '(RUN_IBKR_INTEGRATION_TESTS=1)'
+        )
     
     # The production data policy is IBKR-first for option chains.
     # This smoke test must exercise that path instead of forcing public fallbacks.
@@ -90,6 +96,20 @@ def test_full_analysis_smoke_test():
             expiration=expiration,
             progress_callback=tracker.callback
         )
+
+        # The integration smoke test is meaningful only when a local IBKR
+        # Gateway/TWS listener is available.  A paper Gateway is an external
+        # dependency and this repository test must not turn a disconnected
+        # environment into a false formula or workflow failure.
+        if (
+            result.get('status') == 'error'
+            and not tracker.progress_calls[:-1]
+            and any(
+                marker in str(result.get('message', '')).lower()
+                for marker in ('ibkr', 'listed option expiration', 'gateway')
+            )
+        ):
+            pytest.skip(f"IBKR Gateway unavailable: {result.get('message')}")
         
         logger.info("\n" + "=" * 80)
         logger.info("ANALYSIS COMPLETED")

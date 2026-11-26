@@ -189,7 +189,7 @@ def test_decision_summary_text_shows_us_option_convention_and_assignment_section
 
     text = generator._format_decision_summary('META', raw_data, calculation_results)
 
-    assert 'US Option Convention:' in text
-    assert 'Option style: american' in text
-    assert 'Assignment / Early Exercise:' in text
-    assert 'Level: High' in text
+    assert '美股期權慣例：' in text
+    assert '期權形式：美式' in text
+    assert '指派／提早行使風險：' in text
+    assert '級別：高' in text

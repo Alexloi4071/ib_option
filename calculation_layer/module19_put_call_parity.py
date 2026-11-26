@@ -69,7 +69,10 @@ class ParityResult:
     deviation: float
     deviation_percentage: float
     arbitrage_opportunity: bool
+    parity_deviation_detected: bool
     theoretical_profit: float
+    estimated_edge_after_assumed_costs: float
+    assumed_cost_threshold: float
     strategy: str
     calculation_date: str
     dividend_yield: float = 0.0  # 股息率（年化，小數形式）
@@ -89,7 +92,12 @@ class ParityResult:
             'deviation': round(self.deviation, 4),
             'deviation_percentage': round(self.deviation_percentage, 4),
             'arbitrage_opportunity': self.arbitrage_opportunity,
+            'parity_deviation_detected': self.parity_deviation_detected,
+            'execution_verified': False,
+            'price_basis': 'last_price_parity_screen',
             'theoretical_profit': round(self.theoretical_profit, 4),
+            'estimated_edge_after_assumed_costs': round(self.estimated_edge_after_assumed_costs, 4),
+            'assumed_cost_threshold': round(self.assumed_cost_threshold, 4),
             'strategy': self.strategy,
             'calculation_date': self.calculation_date,
             'dividend_yield': round(self.dividend_yield, 6),
@@ -234,6 +242,9 @@ class PutCallParityValidator:
             
             if transaction_cost is None:
                 transaction_cost = self.transaction_cost
+            transaction_cost = float(transaction_cost)
+            if not math.isfinite(transaction_cost) or transaction_cost < 0:
+                raise ValueError("transaction_cost must be a finite, non-negative fraction")
             
             # 第3步: 計算理論差異（含股息調整）
             # Theoretical_Diff = S×e^(-q×T) - K×e^(-r×T)
@@ -276,42 +287,21 @@ class PutCallParityValidator:
             logger.info(f"    實際差異 (C - P): ${actual_difference:.4f}")
             logger.info(f"    偏離: ${deviation:.4f} ({deviation_percentage:.2f}%)")
             
-            # 第6步: 判斷套利機會
-            # 套利條件: |Deviation| > Transaction_Cost
+            # A parity difference from last prices is only a screening signal.
             abs_deviation = abs(deviation)
             cost_threshold = transaction_cost * stock_price  # 將百分比轉換為美元
-            
-            arbitrage_opportunity = abs_deviation > cost_threshold
-            
-            # 第7步: 計算理論利潤
-            if arbitrage_opportunity:
-                theoretical_profit = abs_deviation - cost_threshold
+            parity_deviation_detected = abs_deviation > cost_threshold
+            estimated_edge_after_assumed_costs = max(abs_deviation - cost_threshold, 0.0)
+            arbitrage_opportunity = False
+            theoretical_profit = 0.0
+            if parity_deviation_detected:
+                strategy = "Parity deviation screen only; executable arbitrage is not verified"
+                logger.info(
+                    "  Parity deviation screen detected; bid/ask execution, fees, and financing are unverified"
+                )
             else:
-                theoretical_profit = 0.0
-            
-            # 第8步: 確定套利策略
-            if arbitrage_opportunity:
-                if deviation > 0:
-                    # C - P > S×e^(-q×T) - K×e^(-r×T)
-                    # Call 相對高估
-                    strategy = (
-                        "套利策略: 沽出 Call, 買入 Put, 買入股票, "
-                        f"借入 ${strike_price * discount_factor:.2f}"
-                    )
-                    logger.info(f"  * 發現套利機會: Call 相對高估")
-                else:
-                    # C - P < S×e^(-q×T) - K×e^(-r×T)
-                    # Put 相對高估
-                    strategy = (
-                        "套利策略: 買入 Call, 沽出 Put, 沽出股票, "
-                        f"存入 ${strike_price * discount_factor:.2f}"
-                    )
-                    logger.info(f"  * 發現套利機會: Put 相對高估")
-                
-                logger.info(f"  理論利潤: ${theoretical_profit:.4f}")
-            else:
-                strategy = "無套利機會 - Put-Call Parity 成立"
-                logger.info(f"  * Put-Call Parity 成立，無套利機會")
+                strategy = "No parity deviation beyond the assumed screening threshold"
+                logger.info("  No parity deviation beyond the assumed screening threshold")
             
             # 第9步: 建立結果對象
             result = ParityResult(
@@ -326,7 +316,10 @@ class PutCallParityValidator:
                 deviation=deviation,
                 deviation_percentage=deviation_percentage,
                 arbitrage_opportunity=arbitrage_opportunity,
+                parity_deviation_detected=parity_deviation_detected,
                 theoretical_profit=theoretical_profit,
+                estimated_edge_after_assumed_costs=estimated_edge_after_assumed_costs,
+                assumed_cost_threshold=cost_threshold,
                 strategy=strategy,
                 calculation_date=calculation_date,
                 dividend_yield=dividend_yield,

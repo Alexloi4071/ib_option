@@ -36,6 +36,10 @@ from datetime import datetime, date
 
 import pandas as pd
 import numpy as np
+from calculation_layer.intraday_session import (
+    filter_intraday_bars_for_session,
+    normalize_session_date,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +68,7 @@ class VWAPResult:
     total_volume: int
     data_points: int
     calculation_time: str
+    session_date: str = ''
 
     def to_dict(self) -> Dict:
         return {
@@ -85,6 +90,7 @@ class VWAPResult:
             'total_volume': self.total_volume,
             'data_points': self.data_points,
             'calculation_time': self.calculation_time,
+            'session_date': self.session_date,
         }
 
 
@@ -111,6 +117,7 @@ class VWAPIntradayAnalyzer:
         ticker: str,
         intraday_df: pd.DataFrame,
         current_price: float,
+        session_date: date = None,
     ) -> VWAPResult:
         """
         計算 VWAP 及相關分析
@@ -133,15 +140,13 @@ class VWAPIntradayAnalyzer:
             if missing:
                 raise ValueError(f"DataFrame 缺少必要欄位: {missing}")
 
-            df = intraday_df.copy()
-
-            # 只取今日數據
-            if hasattr(df.index, 'date'):
-                today = date.today()
-                df = df[df.index.date == today]
-                if df.empty:
-                    logger.warning(f"! {ticker}: 今日無日內數據，使用全部數據")
-                    df = intraday_df.copy()
+            df, session_date = filter_intraday_bars_for_session(
+                intraday_df, normalize_session_date(session_date)
+            )
+            if df is None or df.empty:
+                raise ValueError(
+                    f"{ticker}: no intraday bars for Eastern session {session_date}"
+                )
 
             if len(df) < 2:
                 raise ValueError(f"數據點不足: {len(df)} 行（需要至少 2 行）")
@@ -209,6 +214,7 @@ class VWAPIntradayAnalyzer:
                 total_volume=total_volume,
                 data_points=len(df),
                 calculation_time=datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                session_date=session_date.isoformat(),
             )
 
         except Exception as e:

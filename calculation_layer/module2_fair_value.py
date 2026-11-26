@@ -42,6 +42,15 @@ class FairValueResult:
         default="Forward Price = Spot × e^(r×t) − Dividend (股票遠期價，非期權價)"
     )
     
+    # ``days_to_expiration`` is retained for backwards compatibility.  The
+    # production pipeline passes explicit calendar/trading counts and an
+    # actual/365 year fraction so the report cannot silently mix the two
+    # meanings of a legacy DTE field.
+    calendar_days_to_expiration: int = None
+    trading_days_to_expiration: int = None
+    day_count_basis: str = "calendar_days"
+    time_to_expiration_years: float = None
+
     def to_dict(self) -> Dict:
         """轉換為字典
         
@@ -55,6 +64,13 @@ class FairValueResult:
             'stock_price': round(self.stock_price, 2),
             'risk_free_rate': round(self.risk_free_rate, 4),
             'days_to_expiration': self.days_to_expiration,
+            'calendar_days_to_expiration': self.calendar_days_to_expiration,
+            'trading_days_to_expiration': self.trading_days_to_expiration,
+            'day_count_basis': self.day_count_basis,
+            'time_to_expiration_years': (
+                round(self.time_to_expiration_years, 8)
+                if self.time_to_expiration_years is not None else None
+            ),
             'expected_dividend': round(self.expected_dividend, 2),
             'time_factor': round(self.time_factor, 4),
             'fair_value': round(self.fair_value, 2),
@@ -108,7 +124,11 @@ class FairValueCalculator:
                   expiration_date: str = None,
                   expected_dividend: float = 0.0,
                   calculation_date: str = None,
-                  days_to_expiration: int = None) -> FairValueResult:
+                  days_to_expiration: int = None,
+                  time_to_expiration_years: float = None,
+                  calendar_days_to_expiration: int = None,
+                  trading_days_to_expiration: int = None,
+                  day_count_basis: str = "calendar_days") -> FairValueResult:
         """
         計算股票遠期理論價 (Forward Price)
         
@@ -159,8 +179,29 @@ class FairValueCalculator:
             else:
                 logger.info(f"  到期交易日數: {days_to_expiration} 天")
             
-            # 計算時間因子 (年) - 使用交易日
-            time_factor = days_to_expiration / 365.0
+            # Use the explicit actual/365 fraction when available.  The
+            # legacy day count remains in the result for display and API
+            # compatibility, while pricing uses one unambiguous time basis.
+            if time_to_expiration_years is not None:
+                try:
+                    time_factor = float(time_to_expiration_years)
+                except (TypeError, ValueError):
+                    raise ValueError("time_to_expiration_years must be numeric")
+                if time_factor < 0:
+                    raise ValueError("time_to_expiration_years cannot be negative")
+            else:
+                time_factor = days_to_expiration / 365.0
+
+            calendar_days_context = (
+                int(calendar_days_to_expiration)
+                if calendar_days_to_expiration is not None
+                else int(days_to_expiration)
+            )
+            trading_days_context = (
+                int(trading_days_to_expiration)
+                if trading_days_to_expiration is not None
+                else None
+            )
             
             # 轉換利率為小數
             r = risk_free_rate / 100.0
@@ -186,7 +227,11 @@ class FairValueCalculator:
                 time_factor=time_factor,
                 fair_value=fair_value,
                 difference=difference,
-                calculation_date=calculation_date
+                calculation_date=calculation_date,
+                calendar_days_to_expiration=calendar_days_context,
+                trading_days_to_expiration=trading_days_context,
+                day_count_basis=str(day_count_basis or "calendar_days"),
+                time_to_expiration_years=time_factor,
             )
             
             logger.info(f"* 公允值計算完成")

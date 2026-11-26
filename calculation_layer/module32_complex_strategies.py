@@ -20,6 +20,7 @@ from typing import List, Dict, Optional, Tuple
 import pandas as pd
 
 from calculation_layer.volatility_units import decimal_vol
+from utils.option_contract_terms import resolve_contract_multiplier
 
 try:
     from calculation_layer.module16_greeks import GreeksCalculator
@@ -43,6 +44,7 @@ class OptionLeg:
     theta: float = 0.0
     vega: float = 0.0
     iv: float = 0.0
+    multiplier: Optional[int] = None
 
     def __post_init__(self):
         # 統一 action 格式
@@ -61,7 +63,10 @@ class StrategyResult:
     breakevens: List[float]
     priority_score: float = 0.0  # 推薦分數
     risk_reward_ratio: float = 0.0
-    win_probability: float = 0.0
+    win_probability: Optional[float] = None
+    win_probability_method: str = 'unavailable'
+    win_probability_calibrated: bool = False
+    contract_multiplier: Optional[int] = None
 
     # 組合 Greeks
     net_delta: float = 0.0
@@ -82,7 +87,13 @@ class StrategyResult:
             'max_loss': float(round(self.max_loss, 2)) if self.max_loss != float('inf') else 'Unlimited',
             'breakevens': [float(round(b, 2)) for b in self.breakevens],
             'risk_reward': float(round(self.risk_reward_ratio, 2)),
-            'win_prob': float(round(self.win_probability * 100, 1)),
+            'win_prob': (
+                float(round(self.win_probability * 100, 1))
+                if self.win_probability is not None else None
+            ),
+            'win_probability_method': self.win_probability_method,
+            'win_probability_calibrated': self.win_probability_calibrated,
+            'contract_multiplier': self.contract_multiplier,
             'greeks': {
                 'delta': float(round(self.net_delta, 4)),
                 'gamma': float(round(self.net_gamma, 4)),
@@ -123,6 +134,16 @@ class ComplexStrategyAnalyzer:
             return numeric_value
         except (TypeError, ValueError):
             return None
+
+    @staticmethod
+    def _has_positive_horizon(days_to_expiration, time_to_expiration_years) -> bool:
+        if time_to_expiration_years is None:
+            return days_to_expiration > 0
+        try:
+            horizon = float(time_to_expiration_years)
+        except (TypeError, ValueError):
+            return False
+        return math.isfinite(horizon) and horizon > 0
 
     def _get_short_option_analyzer(self):
         if self._short_option_analyzer is None:
@@ -276,6 +297,7 @@ class ComplexStrategyAnalyzer:
         risk_free_rate: float,
         dividend_yield: float = 0.0,
         fallback_iv: Optional[float] = None,
+        time_to_expiration_years: Optional[float] = None,
     ) -> Dict[str, float]:
         greek_values = {
             'delta': self._safe_numeric(leg.get('delta')),
@@ -290,7 +312,11 @@ class ComplexStrategyAnalyzer:
 
         strike_price = self._safe_numeric(leg.get('strike'))
         implied_volatility = self._resolve_leg_iv(leg, fallback_iv=fallback_iv)
-        time_to_expiration = max(days_to_expiration, 1) / 365.0 if days_to_expiration else 0.0
+        time_to_expiration = (
+            float(time_to_expiration_years)
+            if time_to_expiration_years is not None
+            else max(float(days_to_expiration), 0.0) / 365.0
+        )
 
         if (
             missing_fields and self.greeks_calculator and
@@ -330,6 +356,8 @@ class ComplexStrategyAnalyzer:
         risk_free_rate: float,
         dividend_yield: float = 0.0,
         fallback_iv: Optional[float] = None,
+        time_to_expiration_years: Optional[float] = None,
+        multiplier: Optional[int] = None,
     ) -> OptionLeg:
         greeks = self._resolve_leg_greeks(
             leg=leg,
@@ -339,6 +367,7 @@ class ComplexStrategyAnalyzer:
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             fallback_iv=fallback_iv,
+            time_to_expiration_years=time_to_expiration_years,
         )
         resolved_iv = self._resolve_leg_iv(leg, fallback_iv=fallback_iv)
 
@@ -347,33 +376,54 @@ class ComplexStrategyAnalyzer:
             option_type=option_type,
             action=action,
             quantity=1,
-            premium=self._resolve_option_price(leg),
+            premium=self._resolve_option_price(leg, action=action) or 0.0,
             delta=greeks['delta'],
             gamma=greeks['gamma'],
             theta=greeks['theta'],
             vega=greeks['vega'],
             iv=(resolved_iv * 100.0) if resolved_iv is not None else 0.0,
+            multiplier=multiplier,
         )
 
     @staticmethod
-    def _resolve_option_price(leg: pd.Series) -> float:
-        """Resolve price fields across mixed option chain schemas."""
-        for field in ('lastPrice', 'last', 'mark', 'mid'):
-            value = leg.get(field)
-            if value is not None and pd.notna(value) and float(value) > 0:
-                return float(value)
+    def _resolve_option_price(leg: pd.Series, action: str) -> Optional[float]:
+        """Return the executable side for the requested action, in per-share dollars."""
+        execution_eligible = leg.get('quote_usable_for_execution')
+        if execution_eligible is not None and not bool(execution_eligible):
+            return None
+        freshness = str(leg.get('freshness') or leg.get('quote_freshness') or '').lower()
+        if freshness in {'stale', 'unknown', 'invalid', 'delayed', 'frozen'}:
+            return None
+        market_data_type = str(leg.get('market_data_type') or '').lower()
+        if market_data_type in {'2', '3', '4', 'delayed', 'frozen', 'delayed_frozen'}:
+            return None
 
-        bid = leg.get('bid')
-        ask = leg.get('ask')
-        if bid is not None and ask is not None and pd.notna(bid) and pd.notna(ask):
-            return (float(bid) + float(ask)) / 2.0
+        field = 'ask' if str(action).lower() == 'buy' else 'bid'
+        value = leg.get(field)
+        try:
+            price = float(value)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(price) or price <= 0:
+            return None
 
-        for field in ('close', 'price'):
-            value = leg.get(field)
-            if value is not None and pd.notna(value) and float(value) > 0:
-                return float(value)
+        bid = ComplexStrategyAnalyzer._safe_numeric(leg.get('bid'))
+        ask = ComplexStrategyAnalyzer._safe_numeric(leg.get('ask'))
+        if bid is None or ask is None or bid <= 0 or ask < bid or ask <= 0:
+            return None
+        return price
 
-        return 0.0
+    @staticmethod
+    def _resolve_multiplier(*legs: pd.Series) -> Optional[int]:
+        """Require explicit, consistent contract multipliers across all legs."""
+        resolved = [
+            resolve_contract_multiplier(leg.to_dict() if hasattr(leg, 'to_dict') else leg)
+            for leg in legs
+        ]
+        if any(status != 'valid' for _, status in resolved):
+            return None
+        multipliers = {multiplier for multiplier, _ in resolved}
+        return next(iter(multipliers)) if len(multipliers) == 1 else None
 
     def analyze_vertical_spreads(self,
                                calls_df: pd.DataFrame,
@@ -385,7 +435,8 @@ class ComplexStrategyAnalyzer:
                                option_style: str = 'american',
                                underlying_type: str = 'equity',
                                ex_dividend_date: Optional[str] = None,
-                               valuation_date: Optional[str] = None) -> Dict[str, List[StrategyResult]]:
+                               valuation_date: Optional[str] = None,
+                               time_to_expiration_years: Optional[float] = None) -> Dict[str, List[StrategyResult]]:
         """
         分析垂直價差策略 (Credit Spreads)
 
@@ -394,6 +445,8 @@ class ComplexStrategyAnalyzer:
         2. Bear Call Spread (賣出 OTM Call Credit Spread) - 看跌/中性
         """
         results = {'bull_put': [], 'bear_call': []}
+        if not self._has_positive_horizon(days_to_expiration, time_to_expiration_years):
+            return results
 
         # 簡單篩選邏輯 (示例)
         # 尋找 Delta ~0.20 (Short) 和 Delta ~0.10 (Long) 的組合
@@ -410,6 +463,7 @@ class ComplexStrategyAnalyzer:
                 underlying_type=underlying_type,
                 ex_dividend_date=ex_dividend_date,
                 valuation_date=valuation_date,
+                time_to_expiration_years=time_to_expiration_years,
             )
 
             # 2. Bear Call Spread Logic
@@ -424,6 +478,7 @@ class ComplexStrategyAnalyzer:
                 underlying_type=underlying_type,
                 ex_dividend_date=ex_dividend_date,
                 valuation_date=valuation_date,
+                time_to_expiration_years=time_to_expiration_years,
             )
 
             return results
@@ -440,9 +495,12 @@ class ComplexStrategyAnalyzer:
                      option_style: str = 'american',
                      underlying_type: str = 'equity',
                      ex_dividend_date: Optional[str] = None,
-                     valuation_date: Optional[str] = None) -> List[StrategyResult]:
+                     valuation_date: Optional[str] = None,
+                     time_to_expiration_years: Optional[float] = None) -> List[StrategyResult]:
         """通用價差搜尋邏輯"""
         strategies = []
+        if not self._has_positive_horizon(days_to_expiration, time_to_expiration_years):
+            return strategies
 
         if df.empty:
             return strategies
@@ -473,7 +531,9 @@ class ComplexStrategyAnalyzer:
 
         for _, short_leg in short_candidates.iterrows():
             short_strike = short_leg['strike']
-            short_price = self._resolve_option_price(short_leg)
+            short_price = self._resolve_option_price(short_leg, action='sell')
+            if short_price is None:
+                continue
 
             # 2. 尋找 Long Leg (Strike 距離約 5%)
             # Bull Put: Long Strike < Short Strike
@@ -483,12 +543,23 @@ class ComplexStrategyAnalyzer:
 
             # 在 DataFrame 中找最接近的 strike
             # 簡單起見，這裡只找一個
-            long_candidates = df_work.iloc[(df_work['strike'] - target_long_strike).abs().argsort()[:1]]
+            if option_type == 'put':
+                eligible_long_candidates = df_work[df_work['strike'] < short_strike]
+            else:
+                eligible_long_candidates = df_work[df_work['strike'] > short_strike]
+            if eligible_long_candidates.empty:
+                continue
+            long_candidates = eligible_long_candidates.iloc[
+                (eligible_long_candidates['strike'] - target_long_strike).abs().argsort()[:1]
+            ]
 
             if not long_candidates.empty:
                 long_leg = long_candidates.iloc[0]
                 long_strike = long_leg['strike']
-                long_price = self._resolve_option_price(long_leg)
+                long_price = self._resolve_option_price(long_leg, action='buy')
+                multiplier = self._resolve_multiplier(short_leg, long_leg)
+                if long_price is None or multiplier is None:
+                    continue
 
                 # 構建策略對象
                 leg1 = self._build_option_leg(
@@ -500,6 +571,8 @@ class ComplexStrategyAnalyzer:
                     risk_free_rate=risk_free_rate,
                     dividend_yield=dividend_yield,
                     fallback_iv=chain_fallback_iv,
+                    time_to_expiration_years=time_to_expiration_years,
+                    multiplier=multiplier,
                 )
 
                 leg2 = self._build_option_leg(
@@ -511,12 +584,16 @@ class ComplexStrategyAnalyzer:
                     risk_free_rate=risk_free_rate,
                     dividend_yield=dividend_yield,
                     fallback_iv=chain_fallback_iv,
+                    time_to_expiration_years=time_to_expiration_years,
+                    multiplier=multiplier,
                 )
 
                 # 計算策略指標
-                net_premium = (short_price - long_price) * 100
+                net_premium = (short_price - long_price) * multiplier
                 width = abs(short_strike - long_strike)
-                max_loss = (width * 100) - net_premium
+                max_loss = (width * multiplier) - net_premium
+                if net_premium <= 0 or max_loss <= 0:
+                    continue
 
                 # 簡單評分: 權利金 / 最大損失 (回報率)
                 roi = net_premium / max_loss if max_loss > 0 else 0
@@ -527,9 +604,11 @@ class ComplexStrategyAnalyzer:
                     net_premium=net_premium,
                     max_profit=net_premium,
                     max_loss=max_loss,
-                    breakevens=[short_strike - (net_premium/100)] if option_type == 'put' else [short_strike + (net_premium/100)],
+                    breakevens=[short_strike - (net_premium / multiplier)] if option_type == 'put' else [short_strike + (net_premium / multiplier)],
+                    contract_multiplier=multiplier,
                     risk_reward_ratio=roi,
-                    win_probability=1 - short_leg['abs_delta'], # 粗略估算
+                    win_probability=None,
+                    win_probability_method='unavailable_unvalidated_strategy_probability',
                     priority_score=roi * 100,
                     net_delta=leg1.delta - (leg2.delta if option_type == 'call' else -leg2.delta), # 簡化計算
                     net_gamma=leg1.gamma - leg2.gamma, # Sell position is short gamma? No, leg1 is sell, leg delta/gamma are per unit.
@@ -541,10 +620,10 @@ class ComplexStrategyAnalyzer:
 
                 # 重新精確計算 Greeks
                 # Sell action: quantity = -1
-                strat.net_delta = (-1 * leg1.delta) + (1 * leg2.delta)
-                strat.net_gamma = (-1 * leg1.gamma) + (1 * leg2.gamma)
-                strat.net_theta = (-1 * leg1.theta) + (1 * leg2.theta)
-                strat.net_vega  = (-1 * leg1.vega)  + (1 * leg2.vega)
+                strat.net_delta = ((-1 * leg1.delta) + (1 * leg2.delta)) * multiplier
+                strat.net_gamma = ((-1 * leg1.gamma) + (1 * leg2.gamma)) * multiplier
+                strat.net_theta = ((-1 * leg1.theta) + (1 * leg2.theta)) * multiplier
+                strat.net_vega  = ((-1 * leg1.vega)  + (1 * leg2.vega)) * multiplier
                 self._attach_strategy_assignment_risk(
                     strategy=strat,
                     current_price=current_price,
@@ -571,7 +650,8 @@ class ComplexStrategyAnalyzer:
                           option_style: str = 'american',
                           underlying_type: str = 'equity',
                           ex_dividend_date: Optional[str] = None,
-                          valuation_date: Optional[str] = None) -> List[StrategyResult]:
+                          valuation_date: Optional[str] = None,
+                          time_to_expiration_years: Optional[float] = None) -> List[StrategyResult]:
         """
         分析鐵兀鷹策略 (Iron Condor)
 
@@ -584,6 +664,8 @@ class ComplexStrategyAnalyzer:
         - 預期橫盤震盪 (Range Bound)
         """
         strategies = []
+        if not self._has_positive_horizon(days_to_expiration, time_to_expiration_years):
+            return strategies
 
         # 1. 獲取單邊 Spread 候選
         # 寬一點的 Condor: Short Delta ~0.15 - 0.20
@@ -597,6 +679,7 @@ class ComplexStrategyAnalyzer:
             underlying_type=underlying_type,
             ex_dividend_date=ex_dividend_date,
             valuation_date=valuation_date,
+            time_to_expiration_years=time_to_expiration_years,
         )
         call_spreads = self._find_spreads(
             calls_df, 'call', 'bear_call', current_price,
@@ -608,6 +691,7 @@ class ComplexStrategyAnalyzer:
             underlying_type=underlying_type,
             ex_dividend_date=ex_dividend_date,
             valuation_date=valuation_date,
+            time_to_expiration_years=time_to_expiration_years,
         )
 
         if not put_spreads or not call_spreads:
@@ -623,6 +707,13 @@ class ComplexStrategyAnalyzer:
         short_call_strike = best_call_spread.legs[0].strike
 
         if short_call_strike > short_put_strike:
+            condor_multipliers = {
+                leg.multiplier
+                for leg in best_put_spread.legs + best_call_spread.legs
+            }
+            if len(condor_multipliers) != 1 or None in condor_multipliers:
+                return strategies
+            condor_multiplier = next(iter(condor_multipliers))
             # 合併數據
             net_premium = best_put_spread.net_premium + best_call_spread.net_premium
 
@@ -639,13 +730,15 @@ class ComplexStrategyAnalyzer:
                 net_premium=net_premium,
                 max_profit=net_premium,
                 max_loss=max_loss,
+                contract_multiplier=condor_multiplier,
                 breakevens=[
-                    short_put_strike - (net_premium / 100),
-                    short_call_strike + (net_premium / 100)
+                    short_put_strike - (net_premium / condor_multiplier),
+                    short_call_strike + (net_premium / condor_multiplier)
                 ],
                 risk_reward_ratio=net_premium / max_loss if max_loss > 0 else 0,
-                # 簡單勝率估計: 1 - (Call Delta + Put Delta)
-                win_probability=1 - (abs(best_call_spread.legs[0].delta) + abs(best_put_spread.legs[0].delta)),
+                # Short-leg delta is not a calibrated probability of profit.
+                win_probability=None,
+                win_probability_method='unavailable_unvalidated_strategy_probability',
                 priority_score=(net_premium / max_loss * 100) if max_loss > 0 else 0,
                 net_delta=best_put_spread.net_delta + best_call_spread.net_delta,
                 net_gamma=best_put_spread.net_gamma + best_call_spread.net_gamma,
@@ -675,7 +768,8 @@ class ComplexStrategyAnalyzer:
                                 option_style: str = 'american',
                                 underlying_type: str = 'equity',
                                 ex_dividend_date: Optional[str] = None,
-                                valuation_date: Optional[str] = None) -> Dict[str, List[StrategyResult]]:
+                                valuation_date: Optional[str] = None,
+                                time_to_expiration_years: Optional[float] = None) -> Dict[str, List[StrategyResult]]:
         """
         分析跨式 (Straddle) 與寬跨式 (Strangle) 策略
 
@@ -685,6 +779,8 @@ class ComplexStrategyAnalyzer:
         3. Short Straddle/Strangle: 賣出 (高 IV 收斂)
         """
         results = {'straddle': [], 'strangle': []}
+        if not self._has_positive_horizon(days_to_expiration, time_to_expiration_years):
+            return results
 
         try:
             calls_df = self._prepare_numeric_chain(calls_df)
@@ -708,10 +804,16 @@ class ComplexStrategyAnalyzer:
                 put_leg = atm_put.iloc[0]
 
                 # 行使價必須相同
-                if call_leg['strike'] == put_leg['strike']:
-                    call_price = self._resolve_option_price(call_leg)
-                    put_price = self._resolve_option_price(put_leg)
-                    total_premium = (call_price + put_price) * 100
+                if (
+                    call_leg['strike'] == put_leg['strike']
+                    and self._resolve_option_price(call_leg, action='buy') is not None
+                    and self._resolve_option_price(put_leg, action='buy') is not None
+                    and self._resolve_multiplier(call_leg, put_leg) is not None
+                ):
+                    call_price = self._resolve_option_price(call_leg, action='buy')
+                    put_price = self._resolve_option_price(put_leg, action='buy')
+                    multiplier = self._resolve_multiplier(call_leg, put_leg)
+                    total_premium = (call_price + put_price) * multiplier
 
                     leg1 = self._build_option_leg(
                         leg=call_leg,
@@ -722,6 +824,8 @@ class ComplexStrategyAnalyzer:
                         risk_free_rate=risk_free_rate,
                         dividend_yield=dividend_yield,
                         fallback_iv=chain_fallback_iv,
+                        time_to_expiration_years=time_to_expiration_years,
+                        multiplier=multiplier,
                     )
                     leg2 = self._build_option_leg(
                         leg=put_leg,
@@ -732,6 +836,8 @@ class ComplexStrategyAnalyzer:
                         risk_free_rate=risk_free_rate,
                         dividend_yield=dividend_yield,
                         fallback_iv=chain_fallback_iv,
+                        time_to_expiration_years=time_to_expiration_years,
+                        multiplier=multiplier,
                     )
 
                     straddle = StrategyResult(
@@ -740,17 +846,19 @@ class ComplexStrategyAnalyzer:
                         net_premium=-total_premium, # 支出
                         max_profit=float('inf'),
                         max_loss=total_premium,
+                        contract_multiplier=multiplier,
                         breakevens=[
-                            call_leg['strike'] - (total_premium / 100),
-                            call_leg['strike'] + (total_premium / 100)
+                            call_leg['strike'] - (total_premium / multiplier),
+                            call_leg['strike'] + (total_premium / multiplier)
                         ],
                         risk_reward_ratio=0, # 無限
-                        win_probability=0.35, # 粗略估計
+                        win_probability=None,
+                        win_probability_method='unavailable_unvalidated_heuristic_removed',
                         priority_score=50, # 基礎分
-                        net_delta=leg1.delta + leg2.delta,
-                        net_gamma=leg1.gamma + leg2.gamma,
-                        net_theta=leg1.theta + leg2.theta,
-                        net_vega=leg1.vega + leg2.vega
+                        net_delta=(leg1.delta + leg2.delta) * multiplier,
+                        net_gamma=(leg1.gamma + leg2.gamma) * multiplier,
+                        net_theta=(leg1.theta + leg2.theta) * multiplier,
+                        net_vega=(leg1.vega + leg2.vega) * multiplier
                     )
                     results['straddle'].append(straddle)
 
@@ -784,13 +892,19 @@ class ComplexStrategyAnalyzer:
                     (puts_df['strike'] >= current_price * 0.9)  # OTM 10% 以內
                 ].head(3)
 
-            if not otm_calls.empty and not otm_puts.empty:
+            if (
+                not otm_calls.empty and not otm_puts.empty
+                and self._resolve_option_price(otm_calls.iloc[0], action='buy') is not None
+                and self._resolve_option_price(otm_puts.iloc[0], action='buy') is not None
+                and self._resolve_multiplier(otm_calls.iloc[0], otm_puts.iloc[0]) is not None
+            ):
                 call_leg = otm_calls.iloc[0]
                 put_leg = otm_puts.iloc[0]
 
-                call_price = self._resolve_option_price(call_leg)
-                put_price = self._resolve_option_price(put_leg)
-                total_premium = (call_price + put_price) * 100
+                call_price = self._resolve_option_price(call_leg, action='buy')
+                put_price = self._resolve_option_price(put_leg, action='buy')
+                multiplier = self._resolve_multiplier(call_leg, put_leg)
+                total_premium = (call_price + put_price) * multiplier
 
                 leg1 = self._build_option_leg(
                     leg=call_leg,
@@ -801,6 +915,8 @@ class ComplexStrategyAnalyzer:
                     risk_free_rate=risk_free_rate,
                     dividend_yield=dividend_yield,
                     fallback_iv=chain_fallback_iv,
+                    time_to_expiration_years=time_to_expiration_years,
+                    multiplier=multiplier,
                 )
                 leg2 = self._build_option_leg(
                     leg=put_leg,
@@ -811,6 +927,8 @@ class ComplexStrategyAnalyzer:
                     risk_free_rate=risk_free_rate,
                     dividend_yield=dividend_yield,
                     fallback_iv=chain_fallback_iv,
+                    time_to_expiration_years=time_to_expiration_years,
+                    multiplier=multiplier,
                 )
 
                 strangle = StrategyResult(
@@ -819,17 +937,19 @@ class ComplexStrategyAnalyzer:
                     net_premium=-total_premium,
                     max_profit=float('inf'),
                     max_loss=total_premium,
+                    contract_multiplier=multiplier,
                     breakevens=[
-                        put_leg['strike'] - (total_premium / 100),
-                        call_leg['strike'] + (total_premium / 100)
+                        put_leg['strike'] - (total_premium / multiplier),
+                        call_leg['strike'] + (total_premium / multiplier)
                     ],
                     risk_reward_ratio=0,
-                    win_probability=0.30,
+                    win_probability=None,
+                    win_probability_method='unavailable_unvalidated_heuristic_removed',
                     priority_score=50,
-                    net_delta=leg1.delta + leg2.delta,
-                    net_gamma=leg1.gamma + leg2.gamma,
-                    net_theta=leg1.theta + leg2.theta,
-                    net_vega=leg1.vega + leg2.vega
+                    net_delta=(leg1.delta + leg2.delta) * multiplier,
+                    net_gamma=(leg1.gamma + leg2.gamma) * multiplier,
+                    net_theta=(leg1.theta + leg2.theta) * multiplier,
+                    net_vega=(leg1.vega + leg2.vega) * multiplier
                 )
                 results['strangle'].append(strangle)
 

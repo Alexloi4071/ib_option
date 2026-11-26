@@ -100,6 +100,12 @@ coverage.xml
 # ============================================================================
 *.pdf
 *.md
+!README.md
+!docs/README.md
+!docs/DATA_SOURCES_AND_FRESHNESS.md
+!docs/BUG_FIX_LOG_2026-10-30.md
+!docs/BUG_REPORT_TRADING_CONTENT_2026-11-18.md
+!docs/P1C_OFFLINE_AUDIT_2026-11-17.md
 !docs/CHANGE_AUDIT_AND_ROLLOUT_2026-04-29.md
 !docs/BOOK_SYSTEM_KNOWLEDGE_AUDIT_2026-05-07.md
 !docs/WORK_REMAINING_AND_HANDOFF_2026-05-27.md
@@ -135,3 +141,13 @@ codex_tmp_pytest_run_*/
 codex_live_logs/
 run_batch_resume.ps1
 docs/book_option_knowledge_audit.txt
+
+# Local agent/session scratch files
+.ascii_summary_check.txt
+.pytest_codex_tmp_revalidate.txt
+.pytest_report_summary*.txt
+patch_*.txt
+session_input_*.txt
+decode_session_patches.py
+tmp_*_probe.py
+tmp_*_checks.txt

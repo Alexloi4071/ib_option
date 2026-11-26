@@ -14,10 +14,20 @@
 Ref: option-data-review.md Section I, IV Stage 1
 """
 
-from typing import TypedDict, Literal, Optional, List, Dict, Any
+from typing import TypedDict, Literal, Optional, List, Dict, Any, Sequence
 from enum import Enum
 
 from calculation_layer.volatility_units import decimal_field_to_percent, percent_vol
+
+
+def option_chain_rows(value: Any) -> Sequence[Dict[str, Any]]:
+    """Read a live DataFrame or stored records without modifying the chain."""
+    if hasattr(value, "to_dict"):
+        try:
+            value = value.to_dict("records")
+        except TypeError:
+            value = value.to_dict(orient="records")
+    return value if isinstance(value, (list, tuple)) else []
 
 
 # ============================================================================
@@ -74,60 +84,69 @@ IV_ABNORMAL_LOW = 5.0     # 異常低 IV 閾值: 5%
 
 # 股票報價欄位權責
 STOCK_QUOTE_AUTHORITY: Dict[str, List[str]] = {
-    'current_price': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
-    'open': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
-    'intraday_high': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
-    'intraday_low': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
-    'previous_close': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
-    'volume': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
-    'change': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
-    'change_percent': [DataSource.FINNHUB, DataSource.ALPHA_VANTAGE, DataSource.IBKR_TICK, DataSource.YFINANCE],
+    # Every external quote must carry a source timestamp within the configured
+    # limit.  IBKR live snapshots may instead use an explicit live-feed
+    # observation basis; delayed/frozen IBKR data remains visibly degraded.
+    'current_price': [DataSource.IBKR_TICK, DataSource.FINNHUB, DataSource.YFINANCE],
+    'open': [DataSource.IBKR_TICK, DataSource.FINNHUB, DataSource.YFINANCE],
+    'intraday_high': [DataSource.IBKR_TICK, DataSource.FINNHUB, DataSource.YFINANCE],
+    'intraday_low': [DataSource.IBKR_TICK, DataSource.FINNHUB, DataSource.YFINANCE],
+    'previous_close': [DataSource.IBKR_TICK, DataSource.FINNHUB, DataSource.YFINANCE],
+    'volume': [DataSource.IBKR_TICK, DataSource.FINNHUB, DataSource.YFINANCE],
+    'change': [DataSource.IBKR_TICK, DataSource.FINNHUB, DataSource.YFINANCE],
+    'change_percent': [DataSource.IBKR_TICK, DataSource.FINNHUB, DataSource.YFINANCE],
 }
 
 # 股票基本面欄位權責
 STOCK_FUNDAMENTALS_AUTHORITY: Dict[str, List[str]] = {
-    'market_cap': [DataSource.FINVIZ, DataSource.FINNHUB, DataSource.ALPHA_VANTAGE],
-    'pe_ratio': [DataSource.FINVIZ, DataSource.FINNHUB, DataSource.ALPHA_VANTAGE],
-    'forward_pe': [DataSource.FINVIZ, DataSource.ALPHA_VANTAGE],
-    'peg_ratio': [DataSource.FINVIZ],
-    'eps': [DataSource.FINVIZ, DataSource.FINNHUB, DataSource.ALPHA_VANTAGE],
-    'eps_ttm': [DataSource.FINVIZ],
-    'eps_next_y': [DataSource.FINVIZ],
-    'beta': [DataSource.FINVIZ, DataSource.FINNHUB, DataSource.ALPHA_VANTAGE],
-    'sector': [DataSource.FINVIZ, DataSource.FINNHUB],
-    'industry': [DataSource.FINVIZ, DataSource.FINNHUB],
-    'company_name': [DataSource.FINVIZ, DataSource.FINNHUB],
-    'profit_margin': [DataSource.FINVIZ],
-    'operating_margin': [DataSource.FINVIZ],
-    'roe': [DataSource.FINVIZ],
-    'roa': [DataSource.FINVIZ],
-    'debt_eq': [DataSource.FINVIZ],
-    'insider_own': [DataSource.FINVIZ],
-    'inst_own': [DataSource.FINVIZ],
-    'short_float': [DataSource.FINVIZ],
+    'market_cap': [DataSource.FINVIZ, DataSource.YFINANCE, DataSource.FINNHUB, DataSource.ALPHA_VANTAGE],
+    'pe_ratio': [DataSource.FINVIZ, DataSource.YFINANCE, DataSource.ALPHA_VANTAGE],
+    'forward_pe': [DataSource.FINVIZ, DataSource.YFINANCE, DataSource.ALPHA_VANTAGE],
+    'peg_ratio': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'eps': [DataSource.FINVIZ, DataSource.YFINANCE, DataSource.ALPHA_VANTAGE],
+    'eps_ttm': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'eps_next_y': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'beta': [DataSource.FINVIZ, DataSource.YFINANCE, DataSource.FINNHUB, DataSource.ALPHA_VANTAGE],
+    'sector': [DataSource.FINVIZ, DataSource.YFINANCE, DataSource.FINNHUB],
+    'industry': [DataSource.FINVIZ, DataSource.YFINANCE, DataSource.FINNHUB],
+    'company_name': [DataSource.FINVIZ, DataSource.YFINANCE, DataSource.FINNHUB],
+    'profit_margin': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'operating_margin': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'roe': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'roa': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'debt_eq': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'insider_own': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'inst_own': [DataSource.FINVIZ, DataSource.YFINANCE],
+    'short_float': [DataSource.FINVIZ, DataSource.YFINANCE],
 }
 
 # 股票進階欄位權責（IBKR 專屬）
 STOCK_ADVANCED_AUTHORITY: Dict[str, List[str]] = {
     'historical_volatility_30d': [DataSource.IBKR_TICK, DataSource.FINNHUB],
     'implied_volatility_30d': [DataSource.IBKR_TICK],
-    'dividend_yield': [DataSource.IBKR_TICK, DataSource.FINVIZ, DataSource.YFINANCE],
+    'dividend_yield': [DataSource.IBKR_TICK, DataSource.YFINANCE],
     'annual_dividend': [DataSource.IBKR_TICK, DataSource.YFINANCE],
     'mark_price': [DataSource.IBKR_TICK],
 }
 
 # 期權鏈欄位權責
 OPTION_CHAIN_AUTHORITY: Dict[str, List[str]] = {
-    'strike': [DataSource.IBKR_SNAPSHOT, DataSource.YFINANCE],
-    'expiration': [DataSource.IBKR_SNAPSHOT, DataSource.YFINANCE],
-    'option_type': [DataSource.IBKR_SNAPSHOT, DataSource.YFINANCE],
-    'bid': [DataSource.IBKR_SNAPSHOT, DataSource.YFINANCE],
-    'ask': [DataSource.IBKR_SNAPSHOT, DataSource.YFINANCE],
-    'lastPrice': [DataSource.IBKR_SNAPSHOT, DataSource.YFINANCE],
+    'strike': [DataSource.IBKR_SNAPSHOT],
+    'expiration': [DataSource.IBKR_SNAPSHOT],
+    'option_type': [DataSource.IBKR_SNAPSHOT],
+    'bid': [DataSource.IBKR_SNAPSHOT],
+    'ask': [DataSource.IBKR_SNAPSHOT],
+    'lastPrice': [DataSource.IBKR_SNAPSHOT],
     'markPrice': [DataSource.IBKR_SNAPSHOT],
-    'volume': [DataSource.IBKR_SNAPSHOT, DataSource.YFINANCE],
-    'openInterest': [DataSource.IBKR_SNAPSHOT, DataSource.YFINANCE],
-    'impliedVolatility': [DataSource.IBKR_SNAPSHOT, DataSource.YFINANCE],
+    'volume': [DataSource.IBKR_SNAPSHOT],
+    'openInterest': [DataSource.IBKR_SNAPSHOT],
+    # Normalized option-chain IV aliases ending in ``_percent`` and the
+    # legacy camelCase/lowercase fields use percentage points (30 = 30%).
+    # ``implied_volatility_decimal`` is an explicit decimal ratio (0.30 = 30%)
+    # and must be preferred by decimal-volatility models.
+    'impliedVolatility': [DataSource.IBKR_SNAPSHOT],
+    # LOCAL_GREEKS is a derived value only after the option quote inputs have
+    # been obtained from IBKR; it is not an external option-data provider.
     'delta': [DataSource.IBKR_SNAPSHOT, DataSource.LOCAL_GREEKS],
     'gamma': [DataSource.IBKR_SNAPSHOT, DataSource.LOCAL_GREEKS],
     'theta': [DataSource.IBKR_SNAPSHOT, DataSource.LOCAL_GREEKS],
@@ -153,6 +172,16 @@ class StockQuoteSchema(TypedDict, total=False):
     change_percent: float
     data_source: str
     data_timestamp: str
+    source_timestamp: str
+    observed_at: str
+    data_age_seconds: float
+    freshness: str
+    freshness_reason: str
+    freshness_max_age_seconds: int
+    quote_freshness: str
+    quote_freshness_reason: str
+    quote_age_limit_seconds: int
+    quote_usable_for_execution: bool
     is_market_hours: bool
 
 
@@ -179,6 +208,12 @@ class StockFundamentalsSchema(TypedDict, total=False):
     inst_own: float
     short_float: float
     data_source: str
+    source_timestamp: str
+    observed_at: str
+    data_age_seconds: float
+    freshness: str
+    freshness_reason: str
+    freshness_max_age_seconds: int
 
 
 class StockAdvancedSchema(TypedDict, total=False):
@@ -210,6 +245,9 @@ class StockSnapshotSchema(TypedDict, total=False):
     change_percent: float
     
     # Fundamentals 欄位
+    dividend_yield: float  # annualized decimal ratio (0.02 = 2%)
+    dividend_rate: float  # legacy provider field; interpret only with dividend_rate_unit
+    dividend_rate_unit: Literal['decimal_ratio', 'percent', 'annual_per_share']
     market_cap: float
     pe_ratio: float
     forward_pe: float
@@ -241,6 +279,14 @@ class StockSnapshotSchema(TypedDict, total=False):
     field_sources: Dict[str, str]  # 欄位級來源追蹤
     data_quality: str              # 'complete', 'partial', 'minimal'
     data_timestamp: str
+    source_timestamp: str
+    observed_at: str
+    data_age_seconds: float
+    freshness: str
+    freshness_reason: str
+    freshness_max_age_seconds: int
+    realtime_eligible: bool
+    quote_usable_for_execution: bool
     is_market_hours: bool
 
 
@@ -269,14 +315,28 @@ class OptionSnapshotSchema(TypedDict, total=False):
     vega: float
     rho: float
     
-    # 波動率（統一為百分比格式 0-100）
+    # IV aliases: legacy/canonical price-facing field is percentage points;
+    # explicit suffixes identify units and are required at model boundaries.
     impliedVolatility: float
+    implied_volatility: float
+    implied_volatility_percent: float
+    implied_volatility_decimal: float
     
     # Metadata
     greeks_source: str  # 'ibkr', 'local_calculation'
     iv_source: str
     data_source: str
     data_quality: str
+    source_timestamp: str
+    observed_at: str
+    data_age_seconds: float
+    freshness: str
+    freshness_reason: str
+    freshness_max_age_seconds: int
+    quote_freshness: str
+    quote_freshness_reason: str
+    quote_age_limit_seconds: int
+    quote_usable_for_execution: bool
 
 
 class HistoricalBarSchema(TypedDict, total=False):

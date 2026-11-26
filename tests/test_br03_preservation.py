@@ -63,7 +63,8 @@ def generate_option_chain_df():
         'gamma': [0.02, 0.03, 0.04, 0.03, 0.02],
         'theta': [-0.05, -0.06, -0.07, -0.06, -0.05],
         'vega': [0.15, 0.20, 0.25, 0.20, 0.15],
-        'impliedVolatility': [0.25, 0.24, 0.23, 0.24, 0.25]
+        'impliedVolatility': [0.25, 0.24, 0.23, 0.24, 0.25],
+        'multiplier': [100, 100, 100, 100, 100],
     }
     return pd.DataFrame(data)
 
@@ -401,6 +402,7 @@ def test_straddle_strangle_accepts_partial_missing_delta(caplog):
         'lastPrice': [4.0, 3.2, 2.4, 1.8, 1.25, 0.85, 0.55],
         'delta': [None, None, None, None, 0.28, None, None],
         'impliedVolatility': [None, None, None, None, 0.31, None, None],
+        'multiplier': [100] * 7,
     })
     puts_df = pd.DataFrame({
         'strike': [44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0],
@@ -409,6 +411,7 @@ def test_straddle_strangle_accepts_partial_missing_delta(caplog):
         'lastPrice': [0.45, 0.65, 0.95, 1.35, 1.95, 2.5, 3.0],
         'delta': [None, -0.27, None, None, None, None, None],
         'impliedVolatility': [None, 0.32, None, None, None, None, None],
+        'multiplier': [100] * 7,
     })
 
     caplog.set_level("ERROR")
@@ -588,7 +591,8 @@ def test_strategy_analysis_property_based(current_price):
         'gamma': [0.02, 0.03, 0.04, 0.03, 0.02],
         'theta': [-0.05, -0.06, -0.07, -0.06, -0.05],
         'vega': [0.15, 0.20, 0.25, 0.20, 0.15],
-        'impliedVolatility': [0.25, 0.24, 0.23, 0.24, 0.25]
+        'impliedVolatility': [0.25, 0.24, 0.23, 0.24, 0.25],
+        'multiplier': [100] * len(strikes),
     }
     
     puts_data = {
@@ -600,7 +604,8 @@ def test_strategy_analysis_property_based(current_price):
         'gamma': [0.02, 0.03, 0.04, 0.03, 0.02],
         'theta': [-0.05, -0.06, -0.07, -0.06, -0.05],
         'vega': [0.15, 0.20, 0.25, 0.20, 0.15],
-        'impliedVolatility': [0.25, 0.24, 0.23, 0.24, 0.25]
+        'impliedVolatility': [0.25, 0.24, 0.23, 0.24, 0.25],
+        'multiplier': [100] * len(strikes),
     }
     
     calls_df = pd.DataFrame(calls_data)
@@ -711,3 +716,20 @@ if __name__ == '__main__':
     print("\nThese tests confirm the baseline behavior on unfixed code.")
     print("After fixing BR-03 (renaming module32_american_pricing.py),")
     print("these same tests should still pass, confirming functional preservation.")
+
+
+def test_crr_rejects_invalid_probability_inputs():
+    pricer = AmericanOptionPricer()
+    with pytest.raises(ValueError, match="risk-neutral probability"):
+        pricer.price_binomial_tree(
+            S=100, K=100, T=1, r=0.50, sigma=0.01, option_type="call", steps=3
+        )
+
+
+def test_crr_rejects_discrete_dividends_above_stock_value():
+    pricer = AmericanOptionPricer()
+    with pytest.raises(ValueError, match="discrete dividends"):
+        pricer.price_binomial_tree(
+            S=100, K=100, T=1, r=0.05, sigma=0.2,
+            option_type="call", discrete_dividends=[(0.5, 150)], steps=50
+        )

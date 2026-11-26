@@ -73,6 +73,9 @@ def test_validation_report_builds_metrics_and_unknowns():
     assert report["metrics"]["ev_rank_correlation"]["status"] == "available"
     assert report["metrics"]["calibrated_confidence_quality"]["raw_heuristic_brier"] is not None
     assert report["purged_cv_backtest"]["status"] == "available"
+    assert report["purged_cv_backtest"]["predictive_model_evaluated"] is False
+    assert report["calibration_model"]["diagnostic_scope"] == "in_sample_descriptive"
+    assert report["metrics"]["calibrated_confidence_quality"]["out_of_sample_validated"] is False
     assert "overall" in report["improvement_summary"]
 
 
@@ -100,6 +103,17 @@ def test_validation_report_requires_target_labeled_records_for_available_status(
     assert report["status"] == "insufficient_labeled_samples"
     assert report["calibration_model"]["status"] == "unavailable"
     assert report["purged_cv_backtest"]["status"] == "unavailable"
+
+
+def test_validation_precision_parses_false_string_as_negative():
+    record = _record(1, "High", True, 20.0)
+    record["outcome"]["strategy_suitable"] = "false"
+
+    metric = RecommendationValidationReport._strategy_precision([record])
+
+    assert metric["status"] == "available"
+    assert metric["sample_count"] == 1
+    assert metric["value"] == 0.0
 
 
 def test_validation_report_excludes_not_applicable_expiry_quality_and_flags_bootstrap_labels():

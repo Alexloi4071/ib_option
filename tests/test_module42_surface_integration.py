@@ -1,6 +1,21 @@
 from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
 
 
+def test_realized_anchor_counts_primary_estimator_only_once():
+    result = VolatilityForecastEnsemble().forecast(
+        current_iv=.4,
+        module18={'historical_volatility': .8, 'primary_estimator': 'close_to_close',
+                  'realized_volatility_estimators': {
+                      'close_to_close': {'historical_volatility': .8},
+                      'parkinson': {'historical_volatility': .2},
+                      'garman_klass': {'historical_volatility': .3},
+                  }},
+    )
+    assert result['components']['realized_anchor'] == .3
+    assert len(result['components']['realized_estimator_inputs']) == 3
+    assert result['components']['realized_anchor_method'] == 'median_of_named_estimators_primary_once'
+
+
 def test_module42_uses_surface_anchor_in_components():
     engine = VolatilityForecastEnsemble(forecast_horizon_days=30)
 
@@ -26,6 +41,59 @@ def test_module42_uses_surface_anchor_in_components():
     assert components['surface_anchor'] == 0.26
     assert components['surface_fit_mode'] == 'surface'
     assert components['surface_gap'] == 0.04
+
+
+def test_module42_ignores_nearest_extrapolated_surface_anchor():
+    engine = VolatilityForecastEnsemble(forecast_horizon_days=30)
+    result = engine.forecast(
+        current_iv=0.30,
+        module18={'historical_volatility': 0.22},
+        volatility_surface={'curve_regime': 'flat', 'atm_iv_percent': 29.0},
+        surface_context={
+            'atm_surface_iv': 0.18,
+            'fit_mode': 'surface',
+            'atm_surface_iv_status': 'extrapolated',
+            'atm_surface_iv_warnings': ['surface_extrapolation_nearest'],
+        },
+        module27={}, current_price=100.0,
+    )
+    assert result['components']['surface_anchor'] is None
+    assert result['components']['surface_gap'] is None
+    assert result['components']['surface_query_status'] == 'extrapolated'
+    assert result['components']['surface_warnings'] == ['surface_extrapolation_nearest']
+
+
+def test_module42_ignores_single_expiry_smile_for_other_maturities():
+    engine = VolatilityForecastEnsemble(forecast_horizon_days=60)
+    result = engine.forecast(
+        current_iv=0.30,
+        module18={'historical_volatility': 0.22},
+        volatility_surface={'curve_regime': 'flat', 'atm_iv_percent': 29.0},
+        surface_context={
+            'atm_surface_iv': 0.18,
+            'fit_mode': 'smile_fallback',
+            'atm_surface_iv_status': 'smile_only',
+            'atm_surface_iv_warnings': ['term_structure_unavailable_single_expiry'],
+        },
+        module27={}, current_price=100.0,
+    )
+    assert result['components']['surface_anchor'] is None
+    assert result['components']['surface_query_status'] == 'smile_only'
+
+
+def test_module42_rejects_smile_anchor_when_query_maturity_differs_from_forecast_horizon():
+    result = VolatilityForecastEnsemble(forecast_horizon_days=30).forecast(
+        current_iv=.30,
+        module18={'historical_volatility': .22},
+        volatility_surface={'curve_regime': 'flat', 'atm_iv_percent': 29.0},
+        surface_context={
+            'atm_surface_iv': .18, 'fit_mode': 'smile_fallback',
+            'atm_surface_iv_status': 'smile_only', 'atm_surface_iv_dte': 60,
+        },
+        module27={}, current_price=100,
+    )
+    assert result['components']['surface_anchor'] is None
+    assert 'surface_query_maturity_mismatch' in result['components']['surface_warnings']
 
 
 def test_module42_preserves_decimal_iv_above_100_percent():

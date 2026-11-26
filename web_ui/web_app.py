@@ -3,7 +3,7 @@ import sys
 import logging
 import asyncio
 from typing import List, Optional, Dict
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi import FastAPI, Request, BackgroundTasks
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -18,6 +18,9 @@ sys.path.insert(0, root_dir)
 
 from scanner_service import ScannerService
 from services.ai_analysis_service import get_ai_service
+from calculation_layer.manual_review_audit import (
+    decide_review_record, list_review_records, load_review_record, resolve_review_path,
+)
 
 # Logging Setup
 logging.basicConfig(level=logging.INFO)
@@ -81,6 +84,35 @@ async def stop_scanner():
 @app.get("/api/results")
 async def get_results():
     return {"opportunities": scanner_service.latest_opportunities}
+
+class ReviewDecisionRequest(BaseModel):
+    decision: str
+    reviewer: str
+    modifications: Dict = Field(default_factory=dict)
+
+
+def _review_root():
+    return getattr(__import__("config.settings", fromlist=["settings"]).settings, "OUTPUT_DIR", "output")
+
+@app.get("/api/review")
+async def get_review(path: str):
+    try:
+        return load_review_record(resolve_review_path(_review_root(), path))
+    except Exception as exc:
+        return JSONResponse(status_code=404, content={"message": str(exc)})
+
+@app.get("/api/reviews")
+async def get_reviews(ticker: Optional[str] = None, status: Optional[str] = "pending_review"):
+    """List review records without exposing files outside the review folders."""
+    return {"reviews": list_review_records(_review_root(), ticker=ticker, status=status)}
+
+@app.post("/api/review")
+async def submit_review(path: str, request: ReviewDecisionRequest):
+    try:
+        safe_path = resolve_review_path(_review_root(), path)
+        return decide_review_record(safe_path, decision=request.decision, reviewer=request.reviewer, modifications=request.modifications)
+    except (ValueError, OSError) as exc:
+        return JSONResponse(status_code=400, content={"message": str(exc)})
 
 @app.get("/api/report/{ticker}")
 async def get_ai_report(ticker: str):

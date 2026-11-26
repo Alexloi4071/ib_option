@@ -1,6 +1,7 @@
 from calculation_layer.module63_feature_store import RecommendationFeatureStore
 from calculation_layer.module64_meta_labeler import MetaLabeler
 from calculation_layer.module65_purged_cv_backtester import PurgedCVBacktester
+from datetime import datetime
 
 
 def _record(day: int, strategy: str = "Long Call"):
@@ -109,6 +110,16 @@ def test_meta_labeler_auto_underlying_does_not_create_strategy_suitable_target()
     assert any("Underlying-only label" in note for note in outcome["notes"])
 
 
+def test_meta_labeler_parses_false_string_as_false_suitability():
+    labeled = MetaLabeler.label_record(
+        _record(10),
+        realized_pnl=-1.0,
+        strategy_suitable="false",
+    )
+
+    assert labeled["outcome"]["strategy_suitable"] is False
+
+
 def test_meta_labeler_labels_bearish_direction():
     record = _record(10, "Long Put")
 
@@ -154,3 +165,45 @@ def test_purged_cv_backtester_applies_embargo_and_reports_metrics():
     assert result["overall_metrics"]["sample_count"] == 6
     assert result["overall_metrics"]["precision"] == 0.5
     assert result["overall_metrics"]["direction_accuracy"] == 0.5
+
+
+def test_purged_cv_metrics_do_not_count_false_string_label_as_success():
+    record = _record(10)
+    record["outcome"] = {
+        "status": "labeled",
+        "strategy_suitable": "false",
+        "direction_correct": "false",
+    }
+
+    metrics = PurgedCVBacktester._metrics([record])
+
+    assert metrics["precision"] == 0.0
+    assert metrics["direction_accuracy"] == 0.0
+
+
+def test_purged_cv_removes_training_labels_that_overlap_test_outcomes_and_embargo():
+    backtester = PurgedCVBacktester(embargo_days=1)
+    test_start = datetime(2026, 4, 10)
+    test_end = datetime(2026, 4, 11)
+
+    assert backtester._is_purged(
+        datetime(2026, 4, 8), datetime(2026, 4, 12), test_start, test_end
+    )  # Outcome interval overlaps the test interval.
+    assert not backtester._is_purged(
+        datetime(2026, 4, 1), datetime(2026, 4, 2), test_start, test_end
+    )
+    assert backtester._is_purged(
+        datetime(2026, 4, 12), datetime(2026, 4, 13), test_start, test_end
+    )  # Embargo includes the day after the test outcome window.
+
+
+def test_purged_cv_excludes_training_rows_with_unknown_outcome_intervals():
+    record = _record(1)
+    record["outcome"] = {
+        "status": "labeled",
+        "strategy_suitable": True,
+        "horizon_trading_days": None,
+        "outcome_end_timestamp": None,
+    }
+
+    assert PurgedCVBacktester._record_interval(record)[1] is None

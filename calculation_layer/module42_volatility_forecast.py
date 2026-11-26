@@ -76,9 +76,9 @@ class VolatilityForecastEnsemble:
         module18 = module18 or {}
         estimators = module18.get("realized_volatility_estimators") or module18.get("hv_results") or {}
 
-        realized_values: List[float] = []
+        realized_inputs: Dict[str, float] = {}
         if isinstance(estimators, dict):
-            for _, payload in estimators.items():
+            for estimator_name, payload in estimators.items():
                 value = None
                 if isinstance(payload, dict):
                     value = decimal_vol(payload.get("historical_volatility"))
@@ -87,11 +87,13 @@ class VolatilityForecastEnsemble:
                 else:
                     value = decimal_vol(payload)
                 if value is not None and value > 0:
-                    realized_values.append(value)
+                    realized_inputs[str(estimator_name)] = value
 
         hv_primary = decimal_vol(module18.get("historical_volatility"))
-        if hv_primary is not None and hv_primary > 0:
-            realized_values.append(hv_primary)
+        primary_name = str(module18.get('primary_estimator') or 'close_to_close')
+        if hv_primary is not None and hv_primary > 0 and primary_name not in realized_inputs:
+            realized_inputs[primary_name] = hv_primary
+        realized_values = list(realized_inputs.values())
 
         realized_anchor = median(realized_values) if realized_values else None
         if realized_anchor is None and current_iv is not None:
@@ -108,6 +110,19 @@ class VolatilityForecastEnsemble:
         if surface_anchor is None:
             surface_anchor = percent_field_to_decimal(surface_summary.get("atm_surface_iv_percent"))
         surface_fit_mode = str(surface_summary.get("fit_mode") or "unavailable").lower()
+        surface_warnings = list(surface_summary.get("atm_surface_iv_warnings") or [])
+        surface_query_status = str(surface_summary.get("atm_surface_iv_status") or "").lower()
+        surface_query_dte = _coerce_float(surface_summary.get("atm_surface_iv_dte"))
+        if (
+            surface_query_status == "smile_only"
+            and surface_query_dte is not None
+            and not math.isclose(surface_query_dte, float(self.forecast_horizon_days), abs_tol=1.0)
+        ):
+            surface_warnings.append("surface_query_maturity_mismatch")
+        if surface_query_status in {"unavailable", "extrapolated"} or "term_structure_unavailable_single_expiry" in surface_warnings:
+            surface_anchor = None
+        if "surface_query_maturity_mismatch" in surface_warnings:
+            surface_anchor = None
 
         module27_context = module27 or {}
         expiry_recommendation = {}
@@ -158,11 +173,16 @@ class VolatilityForecastEnsemble:
 
         horizon_weight = max(0.2, min(0.6, self.forecast_horizon_days / 90.0))
         components = {
+            'realized_anchor_method': 'median_of_named_estimators_primary_once',
+            'realized_estimator_inputs': dict(realized_inputs),
             "realized_anchor": round(realized_anchor, 6) if realized_anchor is not None else None,
             "current_iv": round(iv_decimal, 6) if iv_decimal is not None else None,
             "smile_anchor": round(smile_anchor, 6) if smile_anchor is not None else None,
             "surface_anchor": round(surface_anchor, 6) if surface_anchor is not None else None,
             "surface_fit_mode": surface_fit_mode,
+            "surface_query_status": surface_query_status or None,
+            "surface_query_dte": surface_query_dte,
+            "surface_warnings": surface_warnings,
             "surface_gap": round(surface_gap, 6) if surface_gap is not None else None,
             "variance_ratio": round(variance_ratio, 4) if variance_ratio is not None else None,
             "curve_regime": curve_regime,

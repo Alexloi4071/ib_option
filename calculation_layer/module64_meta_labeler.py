@@ -6,6 +6,22 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 
 
+def parse_optional_bool(value: Any) -> Optional[bool]:
+    """Parse common manual label encodings without treating ``"false"`` as true."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    text = str(value).strip().lower()
+    if text in {"1", "true", "yes", "y", "good", "correct", "suitable", "positive"}:
+        return True
+    if text in {"0", "false", "no", "n", "bad", "wrong", "unsuitable", "negative"}:
+        return False
+    return None
+
+
 class MetaLabeler:
     """Attach realized outcome labels to Module 63 feature records."""
 
@@ -25,6 +41,7 @@ class MetaLabeler:
         label_method: str = "manual",
         label_confidence: str = "medium",
         horizon_trading_days: Optional[int] = None,
+        outcome_end_timestamp: Optional[str] = None,
         entry_price_basis: Optional[str] = None,
         exit_price_basis: Optional[str] = None,
         slippage_per_contract: Optional[float] = None,
@@ -59,6 +76,7 @@ class MetaLabeler:
         max_px = MetaLabeler._safe_float(max_price)
         min_px = MetaLabeler._safe_float(min_price)
         notes_list = list(notes or [])
+        strategy_suitable = parse_optional_bool(strategy_suitable)
         label_method_text = str(label_method or "").strip().lower()
         underlying_proxy_label = label_method_text in {"auto_underlying", "auto_underlying_no_trade"}
 
@@ -119,6 +137,7 @@ class MetaLabeler:
             "label_method": label_method,
             "label_confidence": label_confidence,
             "horizon_trading_days": int(horizon_trading_days) if horizon_trading_days is not None else None,
+            "outcome_end_timestamp": outcome_end_timestamp,
             "entry_price": entry,
             "exit_price": exit_px,
             "entry_underlying_price": entry_underlying,

@@ -82,6 +82,10 @@ class GreeksResult:
     calculation_date: str
     data_source: str = "Self-Calculated"
     model: str = "Black-Scholes Greeks"
+    theta_unit: str = "USD per trading day"
+    vega_unit: str = "USD per volatility point"
+    theta_day_count_basis: str = "252 trading days"
+    vega_basis: str = "1 volatility point"
     
     def to_dict(self) -> Dict:
         """轉換為字典"""
@@ -99,7 +103,11 @@ class GreeksResult:
             'rho': round(self.rho, 6),
             'calculation_date': self.calculation_date,
             'data_source': self.data_source,
-            'model': self.model
+            'model': self.model,
+            'theta_unit': self.theta_unit,
+            'vega_unit': self.vega_unit,
+            'theta_day_count_basis': self.theta_day_count_basis,
+            'vega_basis': self.vega_basis,
         }
 
 
@@ -382,7 +390,7 @@ class GreeksCalculator:
         公式:
             Call: Θ = -[S×N'(d1)×σ / (2×√T)] - r×K×e^(-r×T)×N(d2)
             Put:  Θ = -[S×N'(d1)×σ / (2×√T)] + r×K×e^(-r×T)×N(-d2)
-            每日 Theta = 年化 Theta / 365
+            每日 Theta = 年化 Theta / 252 個交易日
         
         解釋:
             - Theta 通常為負（時間衰減）
@@ -696,7 +704,12 @@ class GreeksCalculator:
             # 驗證輸入
             if not self.bs_calculator._validate_inputs(
                 stock_price, strike_price, risk_free_rate,
-                time_to_expiration, volatility, option_type
+                time_to_expiration, volatility, option_type,
+                # Greeks are downstream of the quote/IV quality gate. Avoid
+                # repeating low/high solver-bound warnings here as if they
+                # were fresh market observations; the contract diagnostics
+                # retain the source and convergence status separately.
+                emit_warnings=False,
             ):
                 raise ValueError("輸入參數無效")
             

@@ -1,9 +1,13 @@
 import codecs
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from output_layer.delta_analyzer import DeltaAnalyzer
 from output_layer.report_generator import ReportGenerator
+from output_layer.report_generator import _report_summary_zh_text
 
 
 
@@ -50,6 +54,658 @@ def _build_inputs():
         },
     }
     return raw_data, calculation_results
+
+
+def test_decision_summary_translates_execution_quality_and_direction_confidence():
+    translated = _report_summary_zh_text(
+        'IBKR option data quality is degraded; Module 24 confidence is Medium, not High'
+    )
+
+    assert '盈透證券期權資料品質欠佳' in translated
+    assert '模組 24 信心度為中，未達高信心' in translated
+    assert 'IBKR option data quality is degraded' not in translated
+    assert 'confidence is Medium, not High' not in translated
+
+
+def test_decision_summary_translates_reference_mark_intrinsic_blocker_as_one_phrase():
+    translated = _report_summary_zh_text(
+        'Option execution blocker: reference mark $242.7217 is below intrinsic value $242.8800'
+    )
+
+    assert translated == '期權執行阻擋項：期權參考標記價 $242.7217 低於內含價值 $242.8800'
+    assert 'reference mark' not in translated
+    assert 'intrinsic value' not in translated
+
+
+def test_decision_summary_translates_current_cross_model_warning_format():
+    warning = (
+        'Cross-model probability estimates materially differ for long_call '
+        '2026-12-04 strike 350.0: POP difference=0.0393, touch difference=0.0; '
+        'direction inputs match=True; both values are uncalibrated estimates '
+        'and require volatility, premium, and model-input review'
+    )
+    localized = _report_summary_zh_text(warning)
+
+    assert 'Cross-model probability estimates materially differ' not in localized
+    assert 'direction inputs match' not in localized
+    assert 'model-input review' not in localized
+    assert '\u8de8\u6a21\u578b' in localized
+    assert '\u672a\u7d93\u6821\u6e96' in localized
+
+
+def test_decision_summary_translates_current_cross_model_note():
+    note = (
+        'Module 22 is a heuristic strike-ranking model and the option comparator '
+        'is a contractual payoff model. The main pipeline shares market direction '
+        'inputs; volatility, premium, and model details may still differ. Neither '
+        'value is a calibrated historical win-rate observation.'
+    )
+    localized = _report_summary_zh_text(note)
+
+    assert 'Module 22 is a heuristic' not in localized
+    assert 'contractual payoff model' not in localized
+    assert 'historical win-rate observation' not in localized
+    assert '\u6a21\u7d44 22' in localized
+    assert '\u6b77\u53f2\u6821\u6e96' in localized
+
+
+def test_json_report_keeps_full_candidate_rows_in_one_canonical_location(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    comparison = {
+        'status': 'success',
+        'scope': {'contract_candidate_count': 2},
+        'candidates': [
+            {'strategy': 'long_call', 'strike': 100.0},
+            {'strategy': 'long_put', 'strike': 100.0},
+        ],
+    }
+    calculation_results = {'option_candidate_comparison': comparison}
+    generator._build_report_summary = lambda *_args, **_kwargs: {
+        'option_candidate_comparison': comparison,
+        'consistency_checks': {},
+    }
+
+    report = generator._generate_json_report(
+        'AAPL', '2026-11-05', {}, calculation_results
+    )
+
+    canonical = report['calculations']['option_candidate_comparison']
+    assert len(canonical['candidates']) == 2
+    for section in ('structured_output', 'report_summary'):
+        compact = report[section]['option_candidate_comparison']
+        assert 'candidates' not in compact
+        assert compact['candidate_count'] == 2
+        assert compact['candidate_data_embedded'] is False
+        assert compact['candidate_data_location'] == (
+            'calculations.option_candidate_comparison.candidates'
+        )
+
+
+def test_report_suppresses_unrequested_intraday_option_recommendations(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    raw_data = {
+        'analysis_date': '2026-11-04',
+        'expiration_date': '2026-12-04',
+        'calendar_days_to_expiration': 30,
+        'expiration_selection': {
+            'mode': 'default_window',
+            'selected_expiration': '2026-12-04',
+            'minimum_calendar_days': 30,
+            'maximum_calendar_days': 90,
+        },
+    }
+    original = {
+        'module_orb': {
+            'signal': 'long_call',
+            'option_suggestion': 'Buy 0DTE/1DTE Call',
+            'intraday_option_suggestion': 'Buy 0DTE/1DTE Call',
+        },
+        'module_0dte': {
+            'status': 'success',
+            'recommended_calendar_dte': 0,
+        },
+    }
+
+    normalized = generator._normalize_intraday_option_scope(raw_data, original)
+
+    assert 'intraday_option_suggestion' not in normalized['module_orb']
+    assert normalized['module_orb']['intraday_option_suggestion_status'] == 'suppressed_without_explicit_expiry'
+    assert '0DTE' not in normalized['module_orb']['option_suggestion']
+    assert normalized['module_0dte']['status'] == 'skipped'
+    assert '未明確指定 0–1 日到期日' in normalized['module_0dte']['reason']
+    assert original['module_orb']['option_suggestion'] == 'Buy 0DTE/1DTE Call'
+    assert original['module_orb']['intraday_option_suggestion'] == 'Buy 0DTE/1DTE Call'
+
+
+def test_report_keeps_intraday_option_recommendation_for_explicit_same_day_expiry(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    raw_data = {
+        'analysis_date': '2026-11-04',
+        'expiration_date': '2026-11-04',
+        'calendar_days_to_expiration': 0,
+        'expiration_selection': {
+            'mode': 'explicit_date',
+            'selected_expiration': '2026-11-04',
+        },
+    }
+    original = {
+        'module_orb': {'option_suggestion': 'Buy 0DTE Call'},
+        'module_0dte': {'status': 'success', 'recommended_calendar_dte': 0},
+    }
+
+    normalized = generator._normalize_intraday_option_scope(raw_data, original)
+
+    assert normalized['module_orb']['option_suggestion'] == 'Buy 0DTE Call'
+    assert normalized['module_0dte']['status'] == 'success'
+
+
+def test_report_removes_stale_legacy_intraday_suggestion_when_scope_is_not_explicit(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    raw_data = {
+        'analysis_date': '2026-11-04',
+        'expiration_date': '2026-12-04',
+        'calendar_days_to_expiration': 30,
+    }
+    original = {
+        'module_orb': {
+            'option_suggestion': 'Only underlying ORB direction is available',
+            'intraday_option_suggestion': 'Buy 0DTE Call',
+        }
+    }
+
+    normalized = generator._normalize_intraday_option_scope(raw_data, original)
+
+    assert 'intraday_option_suggestion' not in normalized['module_orb']
+    assert normalized['module_orb']['intraday_option_suggestion_status'] == 'suppressed_without_explicit_expiry'
+    assert normalized['module_orb']['option_suggestion'] == 'Only underlying ORB direction is available'
+    assert original['module_orb']['intraday_option_suggestion'] == 'Buy 0DTE Call'
+
+
+def test_all_comparator_quotes_blocked_are_reported_as_limited_diagnostic_data(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    quality = generator._resolve_summary_data_quality(
+        raw_data={},
+        api_status={},
+        calculation_results={
+            'option_candidate_comparison': {
+                'status': 'success',
+                'candidates': [
+                    {
+                        'strategy': 'long_call',
+                        'execution_gate': 'blocked',
+                        'execution_blockers': ['invalid_quote_timestamp'],
+                    }
+                ],
+            }
+        },
+    )
+
+    assert quality['status'] == 'limited'
+    assert quality['core_option_execution_quality'] == 'limited'
+    assert any('model candidates are diagnostic only' in item for item in quality['reasons'])
+    assert any('invalid_quote_timestamp' in item for item in quality['core_option_execution_reasons'])
+
+
+def test_intrinsic_warning_identifies_entry_side_quote_without_overstating_reference_mark(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    raw_data, calculation_results = _build_inputs()
+    calculation_results['option_candidate_comparison'] = {
+        'status': 'success',
+        'current_price': 210.0,
+        'candidates': [
+            {
+                'strategy': 'long_call',
+                'entry_price_source': 'ask',
+                'entry_price_below_intrinsic': True,
+                'ask_below_intrinsic': True,
+                'reference_price_below_intrinsic': False,
+                'price_validation_status': 'invalid',
+                'probability_of_profit_at_expiry': None,
+                'probability_of_touch_strike': None,
+                'expected_value_contractual_per_contract': None,
+            },
+            {
+                'strategy': 'short_call',
+                'entry_price_source': 'bid',
+                'entry_premium_per_share': 9.90,
+                'intrinsic_value': 10.0,
+                'entry_price_raw_below_intrinsic': True,
+                'bid_below_intrinsic': True,
+                'reference_price_raw_below_intrinsic': False,
+                    'entry_price_below_intrinsic': True,
+                'reference_price_below_intrinsic': False,
+                    'price_validation_status': 'invalid',
+                    'probability_of_profit_at_expiry': None,
+                    'probability_of_touch_strike': None,
+                    'expected_value_contractual_per_contract': None,
+            },
+        ],
+    }
+
+    report = generator._generate_json_report('AAPL', '2026-10-30', raw_data, calculation_results)
+    warnings = report['report_consistency']['warnings']
+
+    assert any('1 of 1 buy-side ask entry quotes are below intrinsic value' in item for item in warnings)
+    assert any('1 of 1 sell-side bid entry quotes are below intrinsic' in item for item in warnings)
+    assert any('does not prove a provider data error' in item for item in warnings)
+    assert any('entry price is invalid for model EV and must be blocked' in item for item in warnings)
+    assert not any('bid/ask/reference price below intrinsic' in item for item in warnings)
+    assert not any('also have an invalid entry-side quote' in item for item in warnings)
+
+
+def test_directional_candidate_inherits_matching_comparator_execution_blocker(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    candidate = generator._resolve_directional_candidate(
+        {
+            'module24_technical_direction': {
+                'combined_direction': 'call',
+                'confidence': 'High',
+            },
+            'module22_optimal_strike': {
+                'long_call': {
+                    'top_recommendations': [
+                        {'strike': 100.0, 'composite_score': 80.0}
+                    ]
+                }
+            },
+            'module26_long_option_analysis': {
+                'long_call': {'recommendation': {'action': 'BUY'}}
+            },
+            'option_candidate_comparison': {
+                'status': 'success',
+                'candidates': [
+                    {
+                        'strategy': 'long_call',
+                        'strike': 100.0,
+                        'execution_gate': 'blocked',
+                        'execution_blockers': ['invalid_quote_timestamp'],
+                        'execution_review_reasons': [],
+                    }
+                ],
+            },
+        }
+    )
+
+    assert candidate['executable'] is False
+    assert 'Option candidate execution gate is blocked' in candidate['blockers']
+    assert 'invalid_quote_timestamp' in candidate['blockers']
+
+
+def test_module14_formatter_does_not_claim_finviz_when_indicators_are_unavailable(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_module14_monitoring_posts(
+        {
+            'stock_price': 44.44,
+            'option_premium': 1.0,
+            'iv': 33.98,
+            'delta': 0.55,
+            'open_interest': 0,
+            'volume': 0,
+            'bid_ask_spread': 0.11,
+            'atr': 1.5,
+            'risk_level': 'high',
+            'contract_context': {'selection_source': 'module22_best_strike'},
+        }
+    )
+
+    assert 'IBKR option snapshot' in text
+    assert 'Finviz (RSI/Beta' not in text
+
+
+def test_module32_formatter_labels_candidate_reference_separately_from_final_decision(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_complex_strategies(
+        {
+            'status': 'success',
+            'vertical_spreads': {},
+            'iron_condors': [],
+            'straddles': [
+                {
+                    'description': 'long_straddle (+1C44, +1P44)',
+                    'net_premium': -100.0,
+                    'max_profit': 'Unlimited',
+                    'max_loss': 100.0,
+                    'score': 50.0,
+                }
+            ],
+            'strangles': [],
+        },
+        summary={'recommended_strategy': 'Observe / Wait', 'trade_recommendation': 'NO_TRADE'},
+    )
+
+    assert '候選結構參考' in text
+    assert '最終策略：觀望／等待' in text
+
+
+def test_blocked_final_plan_scopes_module26_scores_as_non_actionable_candidates(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    text = generator._format_module26_long_option_analysis(
+        {
+            'long_call': {
+                'status': 'success',
+                'input': {'strike_price': 44.5, 'premium': 1.0},
+                'cost_analysis': {'max_loss': 100.0},
+                'breakeven': {'price': 45.5},
+                'theta_analysis': {'daily_decay_dollar': 6.99},
+                'score': {'total_score': 75, 'grade': 'B', 'grade_description': 'strong recommendation'},
+                'iv_analysis': {'buy_timing': 'can buy'},
+                'recommendation': {
+                    'action': 'BUY',
+                    'confidence': 'HIGH',
+                    'recommendations': ['buy call'],
+                    'position_suggestion': '8 contracts',
+                },
+            },
+            'comparison': {'better_choice': 'Long Put'},
+        },
+        summary={
+            'recommended_strategy': 'Observe / Wait',
+            'trade_recommendation': 'NO_TRADE',
+            'final_trade_plan': {'action': 'WAIT', 'execution_ready': False, 'status': 'NO_TRADE'},
+        },
+    )
+
+    assert '只供候選分析；最終決策為觀望／等待' in text
+    assert '已隱藏只按分數提出的買入建議' in text
+    assert 'BUY' not in text
+    assert 'strong recommendation' not in text
+    assert '8 contracts' not in text
+    assert '最高分買入期權候選：看跌買入' in text
+
+
+def test_blocked_final_plan_scopes_module27_expiries_as_candidates(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    text = generator._format_module27_multi_expiry_comparison(
+        {
+            'strategy_results': {
+                'long_call': {
+                    'status': 'success',
+                    'recommendation': {
+                        'best_expiration': '2026-11-20',
+                        'best_score': 86,
+                        'best_trading_days': 24,
+                    },
+                }
+            }
+        },
+        summary={
+            'recommended_strategy': 'Observe / Wait',
+            'trade_recommendation': 'NO_TRADE',
+            'final_trade_plan': {'action': 'WAIT', 'execution_ready': False, 'status': 'NO_TRADE'},
+        },
+    )
+
+    assert '各策略到期日比較（只作候選參考）' in text
+    assert '看漲買入：到期日=2026-11-20、分數=86、交易日=24' in text
+    assert 'best strategy' not in text.lower()
+
+
+def test_blocked_final_plan_withholds_module28_contract_quantity(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    text = generator._format_module28_position_calculator(
+        {
+            'capital_info': {'currency': 'HKD', 'total_capital': 130000},
+            'option_info': {'cost_per_contract': 100.0},
+            'position_recommendation': {'recommended_contracts': 8},
+            'risk_analysis': {'max_loss_usd': 100.0},
+        },
+        summary={
+            'recommended_strategy': 'Observe / Wait',
+            'trade_recommendation': 'NO_TRADE',
+            'final_trade_plan': {'action': 'WAIT', 'execution_ready': False, 'status': 'NO_TRADE'},
+        },
+    )
+
+    assert '僅供理論倉位估算；暫不提供可執行合約張數。' in text
+    assert '候選組合最大虧損估算（僅供診斷）：$100.00' in text
+    assert '單一合約最大虧損參考' not in text
+    assert '8 contracts' not in text
+
+
+def test_non_trade_json_reclassifies_internal_actions_as_diagnostic_only(tmp_path):
+    generator = _build_generator(tmp_path)
+    raw_data, calculation_results = _build_inputs()
+    calculation_results['module26_long_option_analysis'] = {
+        'long_put': {
+            'status': 'success',
+            'score': {'total_score': 90, 'grade': 'A', 'grade_description': 'strong recommendation'},
+            'recommendation': {
+                'action': 'BUY',
+                'confidence': 'HIGH',
+                'recommendations': ['buy put'],
+                'position_suggestion': '1-2 contracts',
+            },
+            'iv_analysis': {'buy_timing': 'can buy'},
+        },
+        'comparison': {'better_choice': 'Long Put'},
+    }
+    calculation_results['module28_position_calculator'] = {
+        'position_recommendation': {
+            'recommended_contracts': 8,
+            'max_contracts': 16,
+            'actual_investment_usd': 800.0,
+            'actual_investment_local': 6240.0,
+            'investment_pct': 4.81,
+        },
+        'risk_analysis': {'max_loss_usd': 800.0},
+        'stop_loss': {'stop_loss_price': 0.5},
+        'capital_summary': {'recommendations': ['consider a short put']},
+    }
+
+    report = generator._generate_json_report('VZ', '2026-10-30', raw_data, calculation_results)
+    module26 = report['calculations']['module26_long_option_analysis']
+    module28 = report['calculations']['module28_position_calculator']
+    recommendation = module26['long_put']['recommendation']
+
+    assert recommendation['action'] == 'CANDIDATE_ONLY'
+    assert recommendation['diagnostic_action'] == 'BUY'
+    assert recommendation['authorization_status'] == 'not_authorized'
+    assert recommendation['diagnostic_confidence'] == 'HIGH'
+    assert recommendation['recommendations'] == []
+    assert 'diagnostic_position_suggestion' not in recommendation
+    assert recommendation['position_suggestion_status'] == 'withheld_final_decision_not_trade'
+    assert 'buy_timing' not in module26['long_put']['iv_analysis']
+    assert module26['long_put']['iv_analysis']['buy_timing_status'] == 'withheld_final_decision_not_trade'
+    assert module26['long_put']['score']['grade_description'] == (
+        'Candidate score grade only; not a final trade recommendation.'
+    )
+    assert module26['comparison']['highest_scoring_candidate'] == 'Long Put'
+    assert 'better_choice' not in module26['comparison']
+    assert module26['report_context']['scope'] == 'candidate_reference_only'
+    assert 'recommended_contracts' not in module28['position_recommendation']
+    assert module28['position_recommendation']['diagnostic_recommended_contracts'] == 8
+    assert module28['position_recommendation']['diagnostic_max_contracts'] == 16
+    assert module28['position_recommendation']['authorization_status'] == 'not_authorized'
+    assert module28['diagnostic_risk_analysis']['max_loss_usd'] == 800.0
+    assert module28['diagnostic_stop_loss']['stop_loss_price'] == 0.5
+    assert module28['report_context']['final_status'] == 'NO_TRADE'
+    assert report['report_consistency']['status'] == 'PASS'
+
+    csv_rows = generator._prepare_csv_rows(report['calculations'])
+    module_column, metric_column, value_column = csv_rows[0].keys()
+    module26_rows = [row for row in csv_rows if row[module_column] == 'module26_long_option_analysis']
+    module28_rows = [row for row in csv_rows if row[module_column] == 'module28_position_calculator']
+    assert module26_rows[0][metric_column] == 'report_context.scope'
+    assert module26_rows[1][metric_column] == 'report_context.final_strategy'
+    assert any(
+        row[metric_column] == 'long_put.iv_analysis.buy_timing_status'
+        and row[value_column] == 'withheld_final_decision_not_trade'
+        for row in module26_rows
+    )
+    assert not any(row[metric_column].endswith('.iv_analysis.buy_timing') for row in module26_rows)
+    assert not any('1-2 contracts' in row[value_column] for row in module26_rows)
+    assert any(row[metric_column] == 'position_recommendation.diagnostic_max_contracts' for row in module28_rows)
+    assert any(row[metric_column] == 'report_context.final_status' and row[value_column] == 'NO_TRADE' for row in module28_rows)
+
+
+def test_observe_wait_reason_distinguishes_technical_signal_from_final_decision():
+    reason = ReportGenerator._compose_observe_wait_reason(
+        'Directional setup exists but is blocked',
+        {
+            'direction_gate': {'direction': 'Put', 'confidence': 'High'},
+            'breakout_gate': {'status': 'inside_orb'},
+            'directional_triggers': {
+                'long_call_above': 44.58,
+                'long_put_below': 44.16,
+            },
+        },
+        {},
+        final_strategy='Observe / Wait',
+        final_confidence='Low',
+    )
+
+    assert 'Technical direction signal: Put (High confidence)' in reason
+    assert 'final decision: Observe / Wait (Low confidence)' in reason
+    assert 'Direction remains Put with High confidence' not in reason
+
+
+def test_observe_wait_reason_marks_an_already_reached_price_trigger():
+    reason = ReportGenerator._compose_observe_wait_reason(
+        'Directional setup exists but quote quality still blocks entry',
+        {
+            'direction_gate': {'direction': 'Call', 'confidence': 'Medium'},
+            'breakout_gate': {'status': 'above_orb'},
+            'directional_triggers': {
+                'long_call_above': 350.48,
+                'long_put_below': 340.99,
+            },
+        },
+        {},
+        final_strategy='Observe / Wait',
+        final_confidence='Medium',
+        current_price=353.86999512,
+    )
+
+    assert 'Price trigger status at $353.87 (above_orb)' in reason
+    assert 'above $350.48 => Long Call (already reached)' in reason
+    assert 'below $340.99 => Long Put (not reached)' in reason
+    assert 'Wait for breakout confirmation' not in reason
+    localized = _report_summary_zh_text(reason)
+    assert '已到達' in localized
+    assert '已高於開盤區間上緣' in localized
+    assert 'above_orb' not in localized
+
+
+def test_wait_trade_plan_does_not_list_an_already_reached_trigger_as_pending(tmp_path):
+    generator = _build_generator(tmp_path)
+    gate_snapshot = {
+        'directional_triggers': {
+            'long_call_above': 350.48,
+            'long_put_below': 340.99,
+        }
+    }
+    plan = generator._build_final_trade_plan(
+        {'current_price': 353.86999512},
+        {},
+        {
+            'recommended_strategy': 'Observe / Wait',
+            'trade_recommendation': 'NO_TRADE',
+            'direction': 'Bullish',
+            'direction_confidence': 'Medium',
+            'gate_snapshot': gate_snapshot,
+            'reference_price': 353.86999512,
+            'trade_reason': 'Confidence and quote-quality gates remain blocked',
+        },
+    )
+
+    assert plan['action'] == 'WAIT'
+    assert 'wait_for_long_call_above' not in plan
+    assert plan['wait_for_long_put_below'] == 340.99
+    assert plan['directional_trigger_status']['long_call_above'] == {
+        'level': 350.48,
+        'status': 'reached',
+    }
+    assert plan['directional_trigger_status']['long_put_below']['status'] == 'waiting'
+    assert '最終動作仍為等待' in plan['trigger_note']
+    assert 'final action remains WAIT' not in _report_summary_zh_text(plan['trigger_note'])
+
+    audit = generator._evaluate_report_consistency(
+        {
+            'recommended_strategy': 'Observe / Wait',
+            'trade_recommendation': 'NO_TRADE',
+            'recommended_strike': None,
+            'reference_price': 353.86999512,
+            'gate_snapshot': gate_snapshot,
+            'final_trade_plan': plan,
+        },
+        {},
+        raw_data={'current_price': 353.86999512},
+    )
+    assert 'Observe/wait trigger status matches the current underlying reference price' in audit['passed_checks']
+    assert not any('trigger status conflicts' in warning for warning in audit['warnings'])
+
+
+def test_module19_report_labels_parity_as_screen_not_verified_arbitrage(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    text = generator._format_module19_put_call_parity({
+        'market_prices': {
+            'deviation': 1.25,
+            'parity_deviation_detected': True,
+            'arbitrage_opportunity': False,
+            'execution_verified': False,
+            'estimated_edge_after_assumed_costs': 0.75,
+            'theoretical_profit': 0.0,
+        }
+    })
+
+    assert 'Parity deviation screen: detected' in text
+    assert 'Executable arbitrage: not verified' in text
+    assert 'Screen edge after assumed threshold (not realized profit): $0.75' in text
+    assert '套利機會: 存在' not in text
+
+
+def test_json_write_failure_does_not_publish_a_partial_report(tmp_path, monkeypatch):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    report_path = tmp_path / 'report_AAPL_test.json'
+    existing_report = '{"previous": "complete"}\n'
+    report_path.write_text(existing_report, encoding='utf-8')
+
+    def fail_after_partial_write(_data, file_handle, **_kwargs):
+        file_handle.write('{"partial":')
+        raise ValueError('simulated serialization failure')
+
+    monkeypatch.setattr(json, 'dump', fail_after_partial_write)
+    with pytest.raises(ValueError, match='simulated serialization failure'):
+        generator._save_json_to_path({'value': 1}, str(report_path))
+
+    assert report_path.read_text(encoding='utf-8') == existing_report
+    assert list(tmp_path.glob(f'.{report_path.name}.*.tmp')) == []
+
+
+def test_json_write_validation_rejects_silent_truncation(tmp_path, monkeypatch):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    report_path = tmp_path / 'report_AAPL_silent_truncation.json'
+    existing_report = '{"previous": "complete"}\n'
+    report_path.write_text(existing_report, encoding='utf-8')
+
+    def silently_truncate(_data, file_handle, **_kwargs):
+        file_handle.write('{"partial":')
+
+    monkeypatch.setattr(json, 'dump', silently_truncate)
+    with pytest.raises(json.JSONDecodeError):
+        generator._save_json_to_path({'value': 1}, str(report_path))
+
+    assert report_path.read_text(encoding='utf-8') == existing_report
+    assert list(tmp_path.glob(f'.{report_path.name}.*.tmp')) == []
+
+
+def test_json_write_validation_rejects_non_standard_constants(tmp_path, monkeypatch):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    report_path = tmp_path / 'report_AAPL_non_standard_json.json'
+    existing_report = '{"previous": "complete"}\n'
+    report_path.write_text(existing_report, encoding='utf-8')
+
+    def write_non_standard_json(_data, file_handle, **_kwargs):
+        file_handle.write('{"value": NaN}')
+
+    monkeypatch.setattr(json, 'dump', write_non_standard_json)
+    with pytest.raises(ValueError, match='Non-standard JSON constant: NaN'):
+        generator._save_json_to_path({'value': 1}, str(report_path))
+
+    assert report_path.read_text(encoding='utf-8') == existing_report
+    assert list(tmp_path.glob(f'.{report_path.name}.*.tmp')) == []
 
 
 def test_module3_formatter_uses_clean_text_layout(tmp_path):
@@ -541,9 +1197,17 @@ def test_report_summary_uses_final_strategy_recommendation(tmp_path):
     assert 'Summary strategy matches final strategy_recommendations output' in report['report_consistency']['passed_checks']
 
     text_summary = generator._format_decision_summary('TSLA', raw_data, calculation_results)
-    assert '建議策略: OBSERVE' in text_summary
-    assert '摘要一致性檢查:' in text_summary
-    assert '狀態: PASS' in text_summary
+    assert '建議策略: 觀望' in text_summary
+    assert '摘要一致性檢查：' in text_summary
+    assert '狀態：通過' in text_summary
+    assert '檢查範圍：' in text_summary
+    assert '這不等於已驗證全部公式' in text_summary
+    assert '並非極端' in text_summary
+    assert 'is not extreme' not in text_summary
+    assert '美股規則：' in text_summary
+    assert 'US guardrail:' not in text_summary
+    assert 'historical IV mode=' not in text_summary
+    assert 'IV Rank' not in text_summary
 
 
 
@@ -585,6 +1249,72 @@ def test_report_consistency_warns_when_observe_summary_ignores_directional_trade
     )
 
 
+def test_report_consistency_accepts_blocked_candidate_with_critical_option_data(tmp_path):
+    generator = _build_generator(tmp_path)
+    raw_data, calculation_results = _build_inputs()
+    calculation_results['module24_technical_direction'] = {
+        'combined_direction': 'Put',
+        'confidence': 'High',
+        'recommendation': 'technicals favor puts',
+    }
+    calculation_results['module22_optimal_strike'] = {
+        'long_put': {
+            'top_recommendations': [
+                {'strike': 44.5, 'composite_score': 69.9, 'reason': 'directional setup'}
+            ],
+        }
+    }
+    calculation_results['module26_long_option_analysis'] = {
+        'long_put': {
+            'recommendation': {'action': 'BUY', 'confidence': 'HIGH'}
+        }
+    }
+    calculation_results['execution_quality_context'] = {
+        'option_data_status': 'critical',
+        'blockers': [
+            'Option liquidity score is poor (0.0)',
+            'IBKR bad option quote rate is 100.0%',
+        ],
+    }
+
+    report = generator._generate_json_report('VZ', '2026-10-30', raw_data, calculation_results)
+    consistency = report['report_consistency']
+
+    assert consistency['status'] == 'PASS'
+    assert any(
+        'Summary explicitly states the directional blocker' in item
+        for item in consistency['passed_checks']
+    )
+
+
+def test_module17_formatter_handles_missing_market_price(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    text = generator._format_module17_implied_volatility({
+        'call': {'implied_volatility': 0.34, 'market_price': None},
+        'put': {'implied_volatility': 0.35, 'market_price': None},
+    })
+
+    assert '市場價格: 不適用（來源未提供）' in text
+
+
+def test_module23_formatter_skips_cross_check_when_iv_rank_is_missing(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    text = generator._format_module23_dynamic_iv_threshold(
+        {
+            'current_iv': 33.98,
+            'high_threshold': 33.98,
+            'low_threshold': 20.39,
+            'status': 'NORMAL',
+            'data_quality': 'insufficient',
+            'historical_days': 0,
+        },
+        {'iv_rank': None, 'iv_rank_details': {'error': 'insufficient history'}},
+    )
+
+    assert 'Consistency: 不一致' not in text
+    assert 'Consistency check skipped because IV Rank is N/A.' in text
+
+
 def test_module1_formatter_uses_clean_text_layout(tmp_path):
     generator = ReportGenerator(output_dir=str(tmp_path))
 
@@ -624,8 +1354,8 @@ def test_text_report_uses_utf8_sig_and_marks_missing_iv_fields(tmp_path):
 
     assert filepath.read_bytes().startswith(codecs.BOM_UTF8)
     text = filepath.read_text(encoding='utf-8-sig')
-    assert 'IV Rank: N/A (Historical IV data is insufficient)' in text
-    assert 'IV Percentile: N/A' in text
+    assert 'IV 排名: 不適用 (歷史 IV 資料不足)' in text
+    assert 'IV 百分位： 不適用' in text
 
 def test_delta_analyzer_preserves_missing_iv_rank_and_cleans_alert_text():
     analyzer = DeltaAnalyzer()
@@ -684,10 +1414,10 @@ def test_text_report_delta_section_uses_clean_labels_and_na_for_missing_iv_rank(
 
     text = filepath.read_text(encoding='utf-8-sig')
     assert '與上次報告比較' in text
-    assert 'Strategy changed: [Long Call] -> [Observe / Wait]' in text
-    assert '價格變化: $384.00 -> $391.20 (+1.88%)' in text
-    assert 'IV Rank 變化: N/A -> N/A (差值 N/A)' in text
-    assert '策略變化: Long Call -> Observe / Wait' in text
+    assert '策略變化： [買入看漲期權] -> [觀望／等待]' in text
+    assert '價格變化： $384.00 -> $391.20 (+1.88%)' in text
+    assert 'IV 排名變化： 不適用 -> 不適用 (差值 不適用)' in text
+    assert '策略變化： 買入看漲期權 -> 觀望／等待' in text
     assert '?▽' not in text
 
 
@@ -844,6 +1574,68 @@ def test_summary_requires_executable_strike_before_trade_ready(tmp_path):
     assert any('executable strike' in warning.lower() for warning in summary['consistency_checks']['warnings'])
 
 
+def test_summary_preserves_zero_calendar_dte_and_warns_on_unsynced_atm_iv(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    generator._get_direction_judgment = lambda calculation_results: ('Neutral', 'Low', 'test direction')
+    generator._get_iv_environment = lambda calculation_results: ('NORMAL', 'test iv')
+    generator.consistency_checker.check_consistency = lambda calculation_results: SimpleNamespace(
+        conflicts=[], consolidated_direction='Neutral', confidence='Low',
+        adopted_modules=[], adoption_reason='ok',
+    )
+    summary = generator._build_report_summary(
+        {
+            'current_price': 100.0,
+            'implied_volatility': 25.0,
+            'days_to_expiration': 0,
+            'trading_days_to_expiration': 1,
+            'calendar_days_to_expiration': 0,
+            'option_chain_source': 'yfinance',
+        },
+        {
+            'strategy_recommendations': [],
+            'module15_black_scholes': {
+                'parameters': {'volatility': 0.78},
+                'atm_iv_used': 0.01,
+            },
+        },
+    )
+    assert summary['calendar_days_to_expiration'] == 0
+    assert any('Module 15 parameter volatility' in warning for warning in summary['consistency_checks']['warnings'])
+    assert summary['analysis_governance']['verification_scope']
+
+
+def test_summary_accepts_rounding_only_atm_iv_difference(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    generator._get_direction_judgment = lambda calculation_results: ('Neutral', 'Low', 'test direction')
+    generator._get_iv_environment = lambda calculation_results: ('NORMAL', 'test iv')
+    generator.consistency_checker.check_consistency = lambda calculation_results: SimpleNamespace(
+        conflicts=[], consolidated_direction='Neutral', confidence='Low',
+        adopted_modules=[], adoption_reason='ok',
+    )
+    summary = generator._build_report_summary(
+        {
+            'current_price': 100.0,
+            'implied_volatility': 27.3201,
+            'days_to_expiration': 2,
+            'trading_days_to_expiration': 2,
+            'calendar_days_to_expiration': 2,
+            'option_chain_source': 'IBKR',
+        },
+        {
+            'strategy_recommendations': [],
+            'module15_black_scholes': {
+                'parameters': {'volatility': 0.273201},
+                'atm_iv_used': 0.2732,
+            },
+        },
+    )
+
+    assert not any('Module 15 parameter volatility' in warning
+                   for warning in summary['consistency_checks']['warnings'])
+    assert any('Module 15 parameters match ATM IV repricing input' in item
+               for item in summary['consistency_checks']['passed_checks'])
+
+
 def test_summary_uses_module32_iron_condor_structure_when_available(tmp_path):
 
     generator = ReportGenerator(output_dir=str(tmp_path))
@@ -927,6 +1719,8 @@ def test_summary_uses_module32_iron_condor_structure_when_available(tmp_path):
                     'breakevens': [384.09, 428.41],
 
                     'win_prob': 62.2,
+                    'win_probability_method': 'sum_of_short_leg_delta_proxies',
+                    'win_probability_calibrated': False,
 
                     'score': 20.6,
 
@@ -957,6 +1751,7 @@ def test_summary_uses_module32_iron_condor_structure_when_available(tmp_path):
     assert '建議執行結構: iron_condor (-1P388, +1P368, -1C425, +1C445)' in text
 
     assert '損益平衡: $384.09 / $428.41' in text
+    assert summary['risk_analysis']['probability'] == '62.2% delta-proxy screen (not a win rate)'
 
 
 def test_summary_demotes_unexecutable_iron_condor_to_observe_wait(tmp_path):
@@ -1184,7 +1979,7 @@ def test_decision_summary_prefers_explicit_trading_and_calendar_days(tmp_path):
 
     text = generator._format_decision_summary('TSLA', raw_data, calculation_results)
 
-    assert '到期日: T=53 | C=76 | basis=trading' in text
+    assert '到期日：交易日=53 | 日曆日=76 | 計數基準=交易日' in text
 
 
 def test_summary_arbitration_promotes_executable_directional_trade_candidate(tmp_path):
@@ -1620,11 +2415,11 @@ def test_module22_formatter_uses_clean_text_layout(tmp_path):
         }
     )
 
-    assert '數據完整度:' in text
-    assert 'Long Call（看漲買入）:' in text
-    assert '首選: $100.00（評分 82.5/100）' in text
-    assert '流動性警告:' in text
-    assert 'IV 環境分析（來自 Module 23）:' in text
+    assert '數據完整度：' in text
+    assert '看漲買入（看漲買入）：' in text
+    assert '首選：$100.00（評分 82.5/100）' in text
+    assert '流動性警告：' in text
+    assert 'IV 環境分析（來自 模組 23）：' in text
     assert '┌' not in text
     assert '🥇' not in text
     assert '📊' not in text
@@ -1649,12 +2444,12 @@ def test_strategy_recommendations_formatter_uses_clean_text_layout(tmp_path):
         ]
     )
 
-    assert '推薦 1：Long Put' in text
-    assert '方向: 偏空' in text
-    assert '信心度: 高' in text
-    assert '關鍵價位:' in text
-    assert '止損: $214.00' in text
-    assert '目標價: $198.00' in text
+    assert '推薦 1：看跌買入' in text
+    assert '方向：偏空' in text
+    assert '信心度：高' in text
+    assert '關鍵價位：' in text
+    assert '止損：$214.00' in text
+    assert '目標價：$198.00' in text
     assert '┌' not in text
     assert '🟢' not in text
 
@@ -1677,11 +2472,11 @@ def test_strategy_recommendations_formatter_accepts_preformatted_limits(tmp_path
         ]
     )
 
-    assert '推薦 1：Bear Call Spread' in text
-    assert '風險回報比: 1.00:1' in text
-    assert '最大利潤: $845.73' in text
-    assert '最大損失: 無上限' in text
-    assert '建議行使價: $405.0' in text
+    assert '推薦 1：熊市看漲價差' in text
+    assert '風險回報比：1.00:1' in text
+    assert '最大利潤：$845.73' in text
+    assert '最大損失：無上限' in text
+    assert '建議行使價：$405.0' in text
 
 
 def test_strategy_recommendations_formatter_shows_summary_override_before_raw_engine_output(tmp_path):
@@ -1708,11 +2503,11 @@ def test_strategy_recommendations_formatter_shows_summary_override_before_raw_en
         },
     )
 
-    assert '最終決策: Long Call' in text
-    assert '執行狀態: NO_TRADE' in text
-    assert '來源: directional_arbitration_override' in text
-    assert '推薦 1：Observe / Wait (raw engine output)' in text
-    assert '執行限制: Module 22 ranking is provisional only during premarket; wait for the regular session before execution' in text
+    assert '最終決策：看漲買入' in text
+    assert '執行狀態：暫不交易' in text
+    assert '來源：方向仲裁覆寫' in text
+    assert '推薦 1：觀望／等待（原始模型輸出）' in text
+    assert '執行限制：模組 22 目前只提供盤前暫定排名，請等正式交易時段後再考慮執行' in text
 
 
 def test_data_source_summary_uses_clean_text_layout(tmp_path):
@@ -1841,7 +2636,9 @@ def test_module32_formatter_uses_clean_text_layout(tmp_path):
                         'max_loss': 380.0,
                         'breakevens': [93.8],
                         'risk_reward': 0.32,
-                        'win_prob': 68.0,
+                    'win_prob': 68.0,
+                    'win_probability_method': 'short_leg_delta_proxy',
+                    'win_probability_calibrated': False,
                         'greeks': {'delta': -0.1234, 'gamma': 0.0045, 'theta': 0.0210, 'vega': -0.1144},
                         'score': 88.0,
                     }
@@ -1854,7 +2651,9 @@ def test_module32_formatter_uses_clean_text_layout(tmp_path):
                         'max_loss': 410.0,
                         'breakevens': [110.9],
                         'risk_reward': 0.22,
-                        'win_prob': 61.0,
+                    'win_prob': 61.0,
+                    'win_probability_method': 'short_leg_delta_proxy',
+                    'win_probability_calibrated': False,
                         'greeks': {'delta': -0.0840, 'gamma': 0.0031, 'theta': 0.0180, 'vega': -0.0900},
                         'score': 74.0,
                     }
@@ -1874,6 +2673,8 @@ def test_module32_formatter_uses_clean_text_layout(tmp_path):
     assert '┌' not in text
     assert '│' not in text
     assert '🏆' not in text
+    assert '勝率估計' not in text
+    assert 'Delta 代理篩選值（非勝率）' in text
 def test_decision_summary_uses_explicit_trading_and_calendar_day_counts(tmp_path):
 
 
@@ -1943,7 +2744,7 @@ def test_decision_summary_uses_explicit_trading_and_calendar_day_counts(tmp_path
     assert summary['day_count_basis'] == 'trading_days'
 
 
-    assert 'T=50 | C=70 | basis=trading_days' in text
+    assert '交易日=50 | 日曆日=70 | 計數基準=交易日' in text
 
 
 def test_module27_formatter_displays_variance_premium_and_curve_context(tmp_path):
@@ -2139,19 +2940,19 @@ def test_module27_formatter_displays_variance_premium_and_curve_context(tmp_path
 
 
 
-    assert 'Variance premium: IV/HV 0.96 (slightly cheap vs realized)' in text
+    assert '波動率溢價： IV/HV 0.96 (略低於已實現波動率)' in text
 
 
-    assert 'Term structure edge: cheap_vs_curve (-4.00pp)' in text
+    assert '期限結構優勢： 低於期限結構曲線 (-4.00pp)' in text
 
 
-    assert 'Preferred holding window: 30-60 trading days' in text
+    assert '偏好持有期間： 30-60 個交易日' in text
 
 
-    assert 'Event volatility: earnings in 5 days, crush risk=medium' in text
+    assert '事件波動率： 業績公布前 5 日，到期日涵蓋該事件, 波動率回落風險=中等' in text
 
 
-    assert 'Curve regime: inverted' in text
+    assert '波動率曲線狀態： 倒掛' in text
 
 
-    assert 'Curve note: Front expiries are about 12.0 IV points richer than back expiries.' in text
+    assert '曲線說明： 近月到期合約約高出 12.0 個波動率百分點，較遠月合約昂貴。' in text

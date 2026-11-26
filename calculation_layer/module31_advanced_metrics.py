@@ -318,11 +318,31 @@ class AdvancedMetricsAnalyzer:
                 logger.info("GEX skipped: option chain missing gamma/open interest data")
                 return None, {}, 'unavailable', 'Gamma exposure unavailable: option chain missing gamma/open interest data'
 
+            for side_name, rows in (('calls', call_rows), ('puts', put_rows)):
+                if rows.empty:
+                    continue
+                if 'underlying_shares_per_contract' not in rows.columns:
+                    return (
+                        None,
+                        {},
+                        'unavailable',
+                        'Gamma exposure unavailable: option deliverable shares per contract are not provided',
+                    )
+                shares = pd.to_numeric(rows['underlying_shares_per_contract'], errors='coerce')
+                if shares.isna().any() or (shares <= 0).any():
+                    return (
+                        None,
+                        {},
+                        'unavailable',
+                        f'Gamma exposure unavailable: {side_name} have invalid deliverable shares per contract',
+                    )
+
             for _, row in call_rows.iterrows():
                 strike = float(row['strike'])
                 gamma = float(row['gamma'])
                 oi = float(row['openInterest'])
-                gex = gamma * oi * 100 * current_price
+                shares_per_contract = float(row['underlying_shares_per_contract'])
+                gex = gamma * oi * shares_per_contract * current_price
                 total_gex += gex
                 gex_profile[strike] = gex_profile.get(strike, 0.0) + gex
 
@@ -330,7 +350,8 @@ class AdvancedMetricsAnalyzer:
                 strike = float(row['strike'])
                 gamma = float(row['gamma'])
                 oi = float(row['openInterest'])
-                gex = -(gamma * oi * 100 * current_price)
+                shares_per_contract = float(row['underlying_shares_per_contract'])
+                gex = -(gamma * oi * shares_per_contract * current_price)
                 total_gex += gex
                 gex_profile[strike] = gex_profile.get(strike, 0.0) + gex
 

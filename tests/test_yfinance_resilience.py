@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import numpy as np
@@ -37,6 +37,80 @@ def _build_fetcher_with_attempt_tracking():
     fetcher._record_api_failure = lambda *args, **kwargs: None
     fetcher.finnhub_client = None
     return fetcher
+
+
+def test_historical_ohlcv_normalizer_handles_yfinance_multiindex_and_bad_rows():
+    fetcher = _build_fetcher()
+    dates = pd.to_datetime([
+        '2026-10-27', '2026-10-26', '2026-10-27', '2026-10-25',
+    ])
+    columns = pd.MultiIndex.from_product(
+        [['Open', 'High', 'Low', 'Close', 'Volume'], ['AAPL']]
+    )
+    frame = pd.DataFrame(
+        [
+            [100, 102, 99, 101, 1000],
+            [98, 100, 97, 99, 900],
+            [100, 103, 98, 102, 1100],
+            [10, 9, 8, 10, 500],
+        ],
+        index=dates,
+        columns=columns,
+    )
+
+    normalized = fetcher._normalize_historical_ohlcv(frame, ticker='AAPL')
+
+    assert normalized is not None
+    assert normalized.columns.tolist() == ['Open', 'High', 'Low', 'Close', 'Volume']
+    assert normalized.index.is_monotonic_increasing
+    assert normalized.index.tolist() == [pd.Timestamp('2026-10-26'), pd.Timestamp('2026-10-27')]
+    assert normalized.iloc[-1]['Close'] == 102
+    assert normalized.attrs['ohlcv_validation']['status'] == 'valid'
+
+
+def test_invalid_yfinance_ohlcv_uses_yahoo_v2_fallback(monkeypatch):
+    fetcher = _build_fetcher()
+    fetcher.yahoo_v2_client = SimpleNamespace(
+        get_historical_data=lambda *_args, **_kwargs: {
+            'chart': {
+                'result': [{
+                    'timestamp': [1793404800, 1793491200],
+                    'indicators': {
+                        'quote': [{
+                            'open': [100, 101],
+                            'high': [102, 103],
+                            'low': [99, 100],
+                            'close': [101, 102],
+                            'volume': [1000, 1200],
+                        }]
+                    },
+                }]
+            }
+        }
+    )
+    malformed = pd.DataFrame(
+        {'Open': [100], 'High': [99], 'Low': [98], 'Close': [100], 'Volume': [10]},
+        index=pd.to_datetime(['2026-10-29']),
+    )
+    history_kwargs = {}
+
+    def fake_history(**kwargs):
+        history_kwargs.update(kwargs)
+        return malformed
+
+    monkeypatch.setattr(
+        data_fetcher_module.yf,
+        'Ticker',
+        lambda _ticker: SimpleNamespace(history=fake_history),
+    )
+
+    result = fetcher._get_historical_data_uncached('AAPL', period='5d', interval='1d')
+
+    assert result is not None
+    assert history_kwargs['auto_adjust'] is False
+    assert result.attrs['data_source'] == 'Yahoo Finance V2'
+    assert result.columns.tolist() == ['Open', 'High', 'Low', 'Close', 'Volume']
+    assert result.attrs['ohlcv_validation']['status'] == 'valid'
 
 
 def test_get_stock_quote_primary_uses_nonzero_yfinance_price(monkeypatch):
@@ -79,6 +153,8 @@ def test_get_stock_quote_primary_uses_ibkr_before_yfinance(monkeypatch):
             'low': 65.4,
             'previous_close': 64.9,
             'volume': 123456,
+            'market_data_type': 1,
+            'observed_at': datetime.now(timezone.utc).isoformat(),
         },
     )
 
@@ -183,6 +259,25 @@ def test_get_earnings_calendar_handles_yfinance_calendar_dict(monkeypatch):
     assert result['next_earnings_date'] == future_date.strftime('%Y-%m-%d')
 
 
+def test_finnhub_earnings_rows_are_symbol_filtered_and_sorted(monkeypatch):
+    fetcher = _build_fetcher()
+    today = datetime.now(data_fetcher_module.EASTERN).date()
+    dates = [today + timedelta(days=days) for days in (9, 3, 1, -1)]
+    payload = {"earningsCalendar": [
+        {"symbol": "AAPL", "date": dates[0].isoformat(), "hour": "amc"},
+        {"symbol": "MSFT", "date": dates[2].isoformat(), "hour": "bmo"},
+        {"symbol": "AAPL", "date": dates[1].isoformat(), "hour": ""},
+        {"symbol": "AAPL", "date": dates[3].isoformat(), "hour": "bmo"},
+    ]}
+    fetcher.finnhub_client = SimpleNamespace(earnings_calendar=lambda **_kwargs: payload)
+
+    result = DataFetcher._get_earnings_calendar_uncached(fetcher, "AAPL")
+
+    assert result["next_earnings_date"] == dates[1].isoformat()
+    assert result["earnings_call_time"] == "unknown"
+    assert result["data_source"] == "finnhub" and result["is_estimated"] is False
+
+
 def test_estimate_earnings_date_handles_yfinance_earnings_dates_dict(monkeypatch):
     fetcher = _build_fetcher()
 
@@ -245,26 +340,76 @@ def test_yfinance_info_cache_reuses_same_payload_across_quote_and_stock_info(mon
     assert info_access_count['value'] == 1
 
 
-def test_get_daily_candles_records_actual_historical_source():
+def test_get_daily_candles_skips_failed_primary_sources_and_records_fallback(monkeypatch):
     fetcher = _build_fetcher_with_attempt_tracking()
-    fetcher.get_finnhub_candles = lambda ticker, resolution, days: None
+    fetcher.use_ibkr = True
+    calls = []
 
-    def fake_get_historical_data(ticker, period='1mo', interval='1d'):
-        fetcher._record_fallback('historical_data', 'IBKR')
+    def failed_ibkr(ticker, **kwargs):
+        calls.append(('IBKR', ticker))
+        return None
+
+    def failed_finnhub(ticker, resolution, days):
+        calls.append(('Finnhub', ticker))
+        return None
+
+    def yahoo_history(**kwargs):
+        calls.append(('yfinance', kwargs['period']))
         return pd.DataFrame({
             'Open': [1.0] * 60,
             'High': [1.1] * 60,
             'Low': [0.9] * 60,
             'Close': [1.0] * 60,
             'Volume': [100] * 60,
-        })
+        }, index=pd.date_range('2026-02-01', periods=60, freq='B'))
 
-    fetcher.get_historical_data = fake_get_historical_data
+    fetcher.ibkr_client = SimpleNamespace(is_connected=lambda: True, get_historical_data=failed_ibkr)
+    fetcher.finnhub_client = object()
+    fetcher.get_finnhub_candles = failed_finnhub
+    monkeypatch.setattr(fetcher, '_get_cached_yfinance_ticker',
+                        lambda ticker: SimpleNamespace(history=yahoo_history))
 
-    result = DataFetcher.get_daily_candles(fetcher, 'VZ', days=60)
+    result = fetcher.get_daily_candles('VZ', days=90)
+    fetcher.get_daily_candles('VZ', days=90)
+
+    assert calls == [('IBKR', 'VZ'), ('Finnhub', 'VZ'), ('yfinance', '90d')]
+    assert result.attrs['data_source'] == 'yfinance'
+    assert fetcher.fallback_used['candles_D'] == ['yfinance']
+
+
+def test_get_daily_candles_prefers_ibkr_rth_before_external_candles():
+    fetcher = _build_fetcher()
+    fetcher.use_ibkr = True
+    calls = {'ibkr': 0, 'finnhub': 0}
+
+    class IBKR:
+        def is_connected(self):
+            return True
+
+        def get_historical_data(self, ticker, period='1mo', interval='1d'):
+            calls['ibkr'] += 1
+            return pd.DataFrame({
+                'Open': [100.0] * 60,
+                'High': [101.0] * 60,
+                'Low': [99.0] * 60,
+                'Close': [100.0] * 60,
+                'Volume': [1000] * 60,
+            }, index=pd.date_range('2026-01-01', periods=60, freq='D'))
+
+    fetcher.ibkr_client = IBKR()
+
+    def unexpected_finnhub(*_args, **_kwargs):
+        calls['finnhub'] += 1
+        raise AssertionError('Finnhub must not be queried when IBKR RTH bars are usable')
+
+    fetcher.get_finnhub_candles = unexpected_finnhub
+    result = DataFetcher.get_daily_candles(fetcher, 'AAPL', days=60)
 
     assert result is not None
-    assert fetcher.fallback_used['candles_D'] == ['IBKR']
+    assert calls == {'ibkr': 1, 'finnhub': 0}
+    assert result.attrs['data_source'] == 'IBKR'
+    assert result.attrs['source_priority'] == 'ibkr_rth_primary'
+    assert result.attrs['rth_requested'] is True
 
 
 def test_get_intraday_candles_records_actual_historical_source():

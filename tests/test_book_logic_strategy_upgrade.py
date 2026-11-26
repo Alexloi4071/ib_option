@@ -1,6 +1,6 @@
 from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
 from calculation_layer.book_rule_metadata import analysis_rule_context, registry_status, rules_for_strategy
-from calculation_layer.strategy_recommendation import StrategyRecommender
+from calculation_layer.strategy_recommendation import StrategyRecommendation, StrategyRecommender
 from output_layer.report_generator import ReportGenerator
 
 
@@ -22,13 +22,35 @@ def test_analysis_rule_context_is_static_and_groups_book_rules(tmp_path):
     assert context["runtime_book_access"] is False
     assert context["book_corpus_present"] is False
     assert context["rule_count"] >= 10
-    assert any("Natenberg" in book for book in context["source_books_covered"])
+    assert not any("Natenberg" in book for book in context["source_books_covered"])
+    assert any("Natenberg" in book for book in context["source_books_declared"])
+    assert any('Jay Kaeppel' in warning for warning in context['source_attribution_warnings'].values())
     assert any(
         group["category"] == "Volatility and expected move"
         and any(rule["rule_id"] == "OPT_EVENT_001" for rule in group["rules"])
         for group in context["active_rule_groups"]
     )
     assert "does not raise recommendation confidence" in context["confidence_policy"]
+    assert any(
+        item["book"].startswith("Options, Futures")
+        and "OPT_PRICING_001" in item["rule_ids"]
+        for item in context["book_coverage"]
+    )
+    assert any(
+        item["book"].startswith("Python for Finance")
+        and "OPT_NUMERIC_001" in item["rule_ids"]
+        for item in context["book_coverage"]
+    )
+    assert any(
+        item["book"].startswith("Option Pricing")
+        and "OPT_EARLY_EXERCISE_001" in item["rule_ids"]
+        for item in context["book_coverage"]
+    )
+    quote_rule = next(rule for rule in rules_for_strategy("Long Call") if rule["rule_id"] == "OPT_QUOTE_001")
+    assert any(
+        reference["url"] == "https://www.optionseducation.org/referencelibrary/faq/options-exercise"
+        for reference in quote_rule["external_references"]
+    )
 
 
 def test_book_rule_metadata_formatter_displays_static_runtime_context(tmp_path):
@@ -42,6 +64,11 @@ def test_book_rule_metadata_formatter_displays_static_runtime_context(tmp_path):
     assert "Runtime book/PDF access: No" in text
     assert "Volatility and expected move" in text
     assert "OPT_EVENT_001" in text
+    assert "Mapped rule IDs:" in text
+    assert '書本來源待核實' in text
+    assert 'Jay Kaeppel' in text
+    assert "Options Industry Council - Options Exercise" in text
+    assert "https://www.optionseducation.org/referencelibrary/faq/options-exercise" in text
     assert "Source attribution is not live market evidence" in text
 
 
@@ -115,9 +142,9 @@ def test_strategy_formatter_displays_book_logic_sections(tmp_path):
         ]
     )
 
-    assert '交易意圖: 在高 IV 時等待條件式接貨' in text
-    assert '書本邏輯:' in text
-    assert '結構比較:' in text
+    assert '\u4ea4\u6613\u610f\u5716\uff1a\u5728\u9ad8 IV \u6642\u7b49\u5f85\u689d\u4ef6\u5f0f\u63a5\u8ca8' in text
+    assert '\u66f8\u672c\u908f\u8f2f\uff1a' in text
+    assert '\u7d50\u69cb\u6bd4\u8f03\uff1a' in text
 
 
 def test_strategy_formatter_displays_rule_source_metadata(tmp_path):
@@ -143,9 +170,9 @@ def test_strategy_formatter_displays_rule_source_metadata(tmp_path):
         ]
     )
 
-    assert 'Rule sources:' in text
-    assert 'OPT_STRAT_001: Short put is an accumulation and assignment-risk trade' in text
-    assert 'not live market evidence' in text
+    assert '\u898f\u5247\u4f86\u6e90\uff1a' in text
+    assert 'OPT_STRAT_001' in text
+    assert 'Options as a Strategic Investment - Lawrence G. McMillan' in text
 
 
 def test_bullish_structure_comparator_prefers_short_put_for_high_iv_accumulation():
@@ -301,14 +328,21 @@ def test_bullish_structure_comparator_formatter_renders_a2_sections(tmp_path):
                     'assignment_penalty': 4.0,
                 },
             },
-        }
+        },
+        summary={
+            'recommended_strategy': 'Observe / Wait',
+            'trade_recommendation': 'NO_TRADE',
+        },
     )
 
-    assert 'Bullish Structure Comparator' in text
-    assert 'Thesis: bullish accumulation' in text
-    assert 'Preferred structure: Short Put' in text
-    assert 'Why not the other two:' in text
-    assert 'Reference structures:' in text
+    assert '看漲策略結構比較' in text
+    assert '市場判斷：看漲吸納' in text
+    assert '偏好策略結構：賣出看跌' in text
+    assert '其他策略不優先的原因：' in text
+    assert '參考策略結構：' in text
+    assert '最終系統決策：觀望／等待；最終動作：暫不交易。' in text
+    assert 'Bullish Structure Comparator' not in text
+    assert 'Preferred structure:' not in text
 
 
 def test_bearish_structure_comparator_prefers_bear_call_spread_for_high_iv_fade():
@@ -447,10 +481,10 @@ def test_bearish_structure_comparator_formatter_renders_sections(tmp_path):
         }
     )
 
-    assert 'Bearish Structure Comparator' in text
-    assert 'Preferred structure: Bear Call Spread' in text
-    assert 'Why not the other two:' in text
-    assert 'Bear Call Spread (available): short call $110.00' in text
+    assert '看跌策略結構比較' in text
+    assert '偏好策略結構：熊市看漲價差' in text
+    assert '其他策略不優先的原因：' in text
+    assert '熊市看漲價差 (可用)：賣出看漲期權 $110.00' in text
 
 
 def test_neutral_structure_comparator_formatter_renders_sections(tmp_path):
@@ -501,10 +535,10 @@ def test_neutral_structure_comparator_formatter_renders_sections(tmp_path):
         }
     )
 
-    assert 'Neutral Structure Comparator' in text
-    assert 'Preferred structure: Calendar Spread' in text
-    assert 'Range midpoint: $100.00' in text
-    assert 'Calendar Spread (available): pivot strike $100.00' in text
+    assert '中性策略結構比較' in text
+    assert '偏好策略結構：日曆價差' in text
+    assert '區間中點：$100.00' in text
+    assert '\u65e5\u66c6\u50f9\u5dee (\u53ef\u7528)\uff1a\u53c3\u8003\u884c\u4f7f\u50f9 $100.00' in text
 
 
 def test_shareholder_structure_comparator_prefers_covered_call_for_rich_iv_hold(tmp_path):
@@ -608,6 +642,30 @@ def test_strategy_recommender_execution_gate_blocks_poor_option_liquidity():
     assert any('Poor option liquidity' in reason for reason in blocked.execution_gate_reasons)
 
 
+def test_observe_wait_is_not_reported_as_execution_gate_passed():
+    recommender = StrategyRecommender()
+    recommendation = StrategyRecommendation(
+        strategy_name='Observe / Wait',
+        direction='Neutral',
+        confidence='Low',
+        reasoning=['No immediate setup'],
+        key_levels={},
+    )
+
+    result = recommender._apply_execution_quality_gates(
+        [recommendation],
+        {
+            'status': 'blocked',
+            'option_data_status': 'critical',
+            'option_liquidity_status': 'poor',
+            'blockers': ['bad quotes'],
+        },
+    )
+
+    assert result[0].execution_gate_status == 'not_applicable'
+    assert 'non-trade waiting plan' in result[0].execution_gate_reasons[0]
+
+
 def test_strategy_recommender_blocks_delayed_ibkr_option_quotes():
     recommender = StrategyRecommender()
     execution_context = recommender.build_execution_quality_context(
@@ -700,9 +758,9 @@ def test_strategy_formatter_displays_execution_quality_gate(tmp_path):
         ]
     )
 
-    assert 'Execution quality gate: blocked' in text
-    assert 'option_liquidity=poor' in text
-    assert 'Poor option liquidity blocks option structures' in text
+    assert '執行品質閘門：未通過' in text
+    assert '\u57f7\u884c\u54c1\u8cea\u6458\u8981\uff1a\u671f\u6b0a\u6d41\u52d5\u6027\uff1d\u504f\u4f4e' in text
+    assert '\u671f\u6b0a\u6d41\u52d5\u6027\u4e0d\u8db3' in text
 
 
 def test_shareholder_structure_comparator_formatter_renders_sections(tmp_path):
@@ -750,7 +808,7 @@ def test_shareholder_structure_comparator_formatter_renders_sections(tmp_path):
         }
     )
 
-    assert 'Shareholder Structure Comparator' in text
-    assert 'Preferred structure: Covered Call' in text
-    assert 'Shares owned: 200' in text
-    assert 'Covered Call (available): strike $108.00' in text
+    assert '股東持倉策略結構比較' in text
+    assert '偏好策略結構：備兌認購期權' in text
+    assert '持股數量：200' in text
+    assert '備兌認購期權 (可用)：行使價 $108.00' in text

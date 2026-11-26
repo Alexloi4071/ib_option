@@ -43,7 +43,7 @@ def test_progress_monotonicity():
     - Progress goes from 0/28 (0%) to 28/28 (100%)
     - Percentages never decrease
     """
-    analyzer = OptionsAnalysisSystem()
+    analyzer = OptionsAnalysisSystem(use_ibkr=False)
     tracker = ProgressMonotonicityTracker()
     
     with patch.object(analyzer, 'fetcher') as mock_fetcher, \

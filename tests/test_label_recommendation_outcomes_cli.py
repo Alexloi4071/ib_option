@@ -241,6 +241,7 @@ def test_label_recommendation_outcomes_cli_option_quote_replay_apply(tmp_path, m
             "expiration": "2026-06-18",
             "option_type": "call",
             "strike": 100.0,
+                "multiplier": 100,
             "bid": 1.0,
             "ask": 1.2,
         }
@@ -253,6 +254,7 @@ def test_label_recommendation_outcomes_cli_option_quote_replay_apply(tmp_path, m
             "expiration": "2026-06-18",
             "option_type": "call",
             "strike": 100.0,
+                "multiplier": 100,
             "bid": 1.8,
             "ask": 2.0,
         }

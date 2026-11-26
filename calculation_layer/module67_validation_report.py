@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from calculation_layer.module65_purged_cv_backtester import PurgedCVBacktester
+from calculation_layer.module64_meta_labeler import parse_optional_bool
 from calculation_layer.module66_probability_calibration import ProbabilityCalibrator
 
 
@@ -90,7 +91,9 @@ class RecommendationValidationReport:
                 "current_system": "feature records with EV, surface, event, execution-quality, rule-source, and calibration context",
                 "limitation": (
                     "This report compares measurable snapshot features and labels. It cannot replay code from an "
-                    "older commit unless old-engine records are supplied."
+                    "older commit unless old-engine records are supplied. Calibration Brier and curves are "
+                    "in-sample descriptive diagnostics; the purged-CV harness reports temporal holdout outcomes "
+                    "but does not train or score a predictive probability model."
                 ),
             },
             "metrics": {
@@ -221,7 +224,7 @@ class RecommendationValidationReport:
     def _target_labeled_records(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         return [
             record for record in records
-            if (record.get("outcome") or {}).get("strategy_suitable") is not None
+            if parse_optional_bool((record.get("outcome") or {}).get("strategy_suitable")) is not None
         ]
 
     @staticmethod
@@ -269,9 +272,9 @@ class RecommendationValidationReport:
     @staticmethod
     def _strategy_precision(records: List[Dict[str, Any]]) -> Dict[str, Any]:
         values = [
-            bool((record.get("outcome") or {}).get("strategy_suitable"))
+            suitable
             for record in records
-            if (record.get("outcome") or {}).get("strategy_suitable") is not None
+            if (suitable := parse_optional_bool((record.get("outcome") or {}).get("strategy_suitable"))) is not None
         ]
         return {
             "status": "available" if values else "unavailable",
@@ -282,10 +285,10 @@ class RecommendationValidationReport:
     @staticmethod
     def _strike_ranking_hit_rate(records: List[Dict[str, Any]]) -> Dict[str, Any]:
         values = [
-            bool((record.get("outcome") or {}).get("direction_correct"))
+            direction
             for record in records
             if record.get("selected_strike") is not None
-            and (record.get("outcome") or {}).get("direction_correct") is not None
+            and (direction := parse_optional_bool((record.get("outcome") or {}).get("direction_correct"))) is not None
         ]
         return {
             "status": "available" if values else "unavailable",
@@ -367,7 +370,7 @@ class RecommendationValidationReport:
             gate_status = final_rec.get("execution_gate_status")
             if gate_status in {"blocked", "fallback", "demoted"}:
                 gated.append(record)
-                if outcome.get("strategy_suitable") is False:
+                if parse_optional_bool(outcome.get("strategy_suitable")) is False:
                     false_positive_blocked += 1
         return {
             "status": "available" if gated else "unavailable",
@@ -389,7 +392,7 @@ class RecommendationValidationReport:
         raw_points = []
         calibrated_points = []
         for record in records:
-            suitable = (record.get("outcome") or {}).get("strategy_suitable")
+            suitable = parse_optional_bool((record.get("outcome") or {}).get("strategy_suitable"))
             if suitable is None:
                 continue
             final_rec = ((record.get("features") or {}).get("final_recommendation") or {})
@@ -400,7 +403,7 @@ class RecommendationValidationReport:
                 calibrated_prob = RecommendationValidationReport._safe_float(
                     ((calibration.get("buckets") or {}).get(confidence) or {}).get("calibrated_probability")
                 )
-            outcome = 1.0 if bool(suitable) else 0.0
+            outcome = 1.0 if suitable else 0.0
             raw_points.append((raw_prob, outcome))
             if calibrated_prob is not None:
                 calibrated_points.append((calibrated_prob, outcome))
@@ -412,6 +415,8 @@ class RecommendationValidationReport:
             improvement = round(raw_brier - calibrated_brier, 6)
         return {
             "status": diagnostics.get("status", "unavailable"),
+            "evaluation_method": diagnostics.get("evaluation_method", "in_sample_descriptive"),
+            "out_of_sample_validated": False,
             "sample_count": len(raw_points),
             "raw_heuristic_brier": raw_brier,
             "calibrated_brier": calibrated_brier,

@@ -13,15 +13,31 @@ Interactive Brokers (IBKR) API 客戶端
 """
 
 import logging
+from utils.option_contract_terms import resolve_contract_multiplier
 import time
 import os
 import re
 import math
-from typing import Dict, Optional, Any, List, TypedDict
-from datetime import datetime, date as dt_date, time as dt_time
+import socket
+from typing import Dict, Optional, Any, Iterable, List, TypedDict
+from datetime import datetime, date as dt_date, time as dt_time, timezone
 import pytz
+from data_layer.freshness import (
+    DEFAULT_MAX_AGE_SECONDS,
+    assess_freshness,
+    is_usable_realtime,
+    parse_timestamp,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _ibkr_observation_timestamp(value: Any) -> Optional[str]:
+    """Normalize IBKR's optional local tick-observation timestamp."""
+    if isinstance(value, datetime) and value.tzinfo is None:
+        value = value.astimezone()
+    parsed = parse_timestamp(value)
+    return parsed.isoformat(timespec='seconds') if parsed is not None else None
 
 # ============================================================================
 # TypedDict Definitions for Option Data Structures
@@ -98,6 +114,10 @@ class OptionQuoteData(TypedDict, total=False):
     last: Optional[float]
     mid: Optional[float]
     markPrice: Optional[float]
+    bid_exchange: Optional[str]
+    ask_exchange: Optional[str]
+    last_exchange: Optional[str]
+    exchange: Optional[str]
     
     # Volume and open interest
     volume: Optional[int]
@@ -312,6 +332,33 @@ def is_ibkr_client_id_conflict(error_message: str = '', error_code: Optional[int
     )
 
 
+def probe_ibkr_api_ports(
+    host: str = '127.0.0.1',
+    ports: Optional[List[int]] = None,
+    timeout: float = 0.35,
+) -> Dict[int, bool]:
+    """Probe local API listeners for a useful connection failure diagnostic.
+
+    This only opens and closes a TCP socket. It does not perform an IBKR API
+    handshake, request market data, synchronize the account, or submit orders.
+    The helper is intentionally limited to the caller-supplied ports so it can
+    also be used with non-default Gateway/TWS configurations.
+    """
+    candidate_ports = ports or [4001, 4002, 7496, 7497]
+    status: Dict[int, bool] = {}
+    for candidate in candidate_ports:
+        try:
+            port = int(candidate)
+            with socket.create_connection((str(host), port), timeout=float(timeout)):
+                status[port] = True
+        except (OSError, TypeError, ValueError):
+            try:
+                status[int(candidate)] = False
+            except (TypeError, ValueError):
+                continue
+    return status
+
+
 def extract_ibkr_dividend_fields(div_info: Any) -> Dict[str, Any]:
     """Extract dividend fields from ib_insync Dividends objects or legacy CSV strings."""
     if not div_info:
@@ -423,7 +470,7 @@ def normalize_ibkr_model_iv_to_percent(value: Any) -> Optional[float]:
 
 # 嘗試導入 ib_insync（IBKR Python API）
 try:
-    from ib_insync import IB, Stock, Option, Contract, util
+    from ib_insync import IB, Stock, Option, Forex, Contract, util
     IB_INSYNC_AVAILABLE = True
 except ImportError:
     IB_INSYNC_AVAILABLE = False
@@ -432,6 +479,7 @@ except ImportError:
     class IB: pass
     class Stock: pass
     class Option: pass
+    class Forex: pass
     logger.warning("! ib_insync 未安裝，IBKR 功能將不可用。安裝: pip install ib_insync")
 
 # Import dataclass for TickByTickData
@@ -476,6 +524,7 @@ class TickByTickData:
 
 class IBKRClient:
     """
+
     Interactive Brokers 客戶端
     
     功能:
@@ -494,6 +543,13 @@ class IBKRClient:
     - 數據質量評估
     """
     
+    OPTION_SNAPSHOT_BATCH_SIZE = 80
+    OPTION_SNAPSHOT_BATCH_WAIT_SECONDS = 12
+    OPTION_CHAIN_STRUCTURE_CACHE_TTL_SECONDS = 300
+    SMART_COMPONENT_MAPPING_LIMIT = 8
+    SMART_COMPONENT_MAPPING_RETRY_SECONDS = 60
+    SMART_COMPONENT_BATCH_TIMEOUT_SECONDS = 2.0
+
     def __init__(self, host: str = "127.0.0.1", port: int = None, 
                  client_id: int = 100, mode: str = 'paper',
                  market_data_type: int = None,
@@ -556,6 +612,12 @@ class IBKRClient:
         self._market_data_type_override = market_data_type
         self._current_market_data_type = None
         self._live_market_data_conflict_detected = False
+        # Contract definitions change far less often than quotes. Keep the
+        # contract-details response briefly so a bounded quote request followed
+        # by a full-strike scan does not issue the same expensive IBKR query
+        # twice for the same underlying and expiry.
+        self._option_contract_structure_cache: Dict[str, Dict[str, Any]] = {}
+        self._smart_component_maps: Dict[str, Dict[str, Any]] = {}
         
         # 新增: Generic Tick Tags 配置
         # 注意: 默認使用期權安全的標籤（不包含 Tag 292 新聞）
@@ -667,10 +729,12 @@ class IBKRClient:
                     host=self.host,
                     port=self.port,
                     clientId=current_client_id,
-                    timeout=timeout
+                    timeout=timeout,
+                    readonly=True,
                 )
                 
                 if self.ib.isConnected():
+                    self._smart_component_maps.clear()
                     self.connected = True
                     self.last_error = None
                     self._connection_verified = True  # Fix Bug 1.9: Set connection verified flag
@@ -697,6 +761,27 @@ class IBKRClient:
             except Exception as e:
                 error_code = self._last_connect_error_code or self._last_ib_error_code or 0
                 error_msg = str(e).strip() or self._last_connect_error_message or self._last_ib_error_message or type(e).__name__
+                connection_level_failure = (
+                    error_code == 0
+                    and any(token in error_msg.lower() for token in (
+                        'connection refused', 'winerror 1225', '10061',
+                        'timed out', 'timeout', 'no connection could be made',
+                    ))
+                )
+                if connection_level_failure:
+                    listener_status = probe_ibkr_api_ports(host=self.host)
+                    open_ports = [port for port, is_open in listener_status.items() if is_open]
+                    if open_ports:
+                        error_msg = (
+                            f"{error_msg}; TCP listener(s) detected on {open_ports}, "
+                            f"but selected {self.host}:{self.port} is unavailable "
+                            f"for {self.mode} mode"
+                        )
+                    else:
+                        error_msg = (
+                            f"{error_msg}; no IBKR API listener detected on "
+                            f"{self.host}:4001/4002/7496/7497"
+                        )
                 self.last_error = error_msg
                 self._record_error(error_code, error_msg, 'connect')
                 
@@ -905,14 +990,23 @@ class IBKRClient:
         返回:
             str: 'complete', 'partial', 或 'minimal'
         """
-        required_fields = ['bid', 'ask', 'delta', 'gamma', 'theta', 'vega', 'impliedVol']
+        required_fields = ['bid', 'ask', 'delta', 'gamma', 'theta', 'vega']
         optional_fields = ['volume', 'openInterest', 'undPrice', 'optPrice']
-        
+
+        # Quote and snapshot paths use both camelCase and snake_case IV keys.
+        # Count the normalized IV value once instead of requiring one spelling.
         required_count = sum(1 for f in required_fields if data.get(f) is not None)
+        iv_value = next(
+            (data.get(key) for key in ('impliedVolatility', 'impliedVol', 'implied_volatility')
+             if data.get(key) is not None),
+            None,
+        )
+        required_count += 1 if iv_value is not None else 0
         
-        if required_count == len(required_fields):
+        required_total = len(required_fields) + 1  # normalized IV value
+        if required_count == required_total:
             return 'complete'
-        elif required_count >= len(required_fields) * 0.5:
+        elif required_count >= required_total * 0.5:
             return 'partial'
         else:
             return 'minimal'
@@ -1044,6 +1138,9 @@ class IBKRClient:
     
     def disconnect(self):
         """斷開連接"""
+        self.stop_stock_quote_monitors()
+        self._smart_component_maps.clear()
+        getattr(self, '_option_chain_definitions_cache', {}).clear()
         if self.connected and self.ib.isConnected():
             try:
                 self.ib.disconnect()
@@ -1061,6 +1158,27 @@ class IBKRClient:
             return self.ib.isConnected() if self.ib else False
         except:
             return False
+
+    def _get_option_chain_definitions(self, ticker: str) -> list:
+        """Reuse the IBKR security definitions within this connection."""
+        symbol = ticker.strip().upper()
+        cache = getattr(self, '_option_chain_definitions_cache', None)
+        if cache is None:
+            cache = self._option_chain_definitions_cache = {}
+        cached = cache.get(symbol)
+        if cached is not None:
+            captured_at, chains = cached
+            if time.monotonic() - captured_at <= self.OPTION_CHAIN_STRUCTURE_CACHE_TTL_SECONDS:
+                return chains
+
+        stock = Stock(symbol, 'SMART', 'USD')
+        self.ib.qualifyContracts(stock)
+        if not stock.conId:
+            return []
+        chains = self.ib.reqSecDefOptParams(stock.symbol, '', stock.secType, stock.conId) or []
+        if chains:
+            cache[symbol] = (time.monotonic(), chains)
+        return chains
     
     def get_option_expirations(self, ticker: str) -> Optional[list]:
         """
@@ -1080,17 +1198,7 @@ class IBKRClient:
         try:
             logger.info(f"開始獲取 {ticker} 期權到期日列表 (IBKR)...")
             
-            # 創建股票合約
-            stock = Stock(ticker, 'SMART', 'USD')
-            self.ib.qualifyContracts(stock)
-            
-            # 獲取期權鏈定義
-            chains = self.ib.reqSecDefOptParams(
-                stock.symbol,
-                '',
-                stock.secType,
-                stock.conId
-            )
+            chains = self._get_option_chain_definitions(ticker)
             
             if not chains:
                 logger.warning(f"! {ticker} 無可用期權鏈定義 (IBKR)")
@@ -1122,7 +1230,8 @@ class IBKRClient:
             logger.error(f"[ERR] Failed to fetch IBKR option expirations: {e}")
             return None
     
-    def get_historical_data(self, ticker: str, period: str = '1mo', interval: str = '1d') -> Optional['pd.DataFrame']:
+    def get_historical_data(self, ticker: str, period: str = '1mo', interval: str = '1d',
+                            request_timeout: float = None) -> Optional['pd.DataFrame']:
         """
         獲取歷史 OHLCV 數據 (使用 reqHistoricalData)
         
@@ -1192,6 +1301,12 @@ class IBKRClient:
             self.ib.qualifyContracts(stock)
             
             # 請求歷史數據
+            requested_at = datetime.now(timezone.utc)
+            historical_request_options = {}
+            if request_timeout is not None:
+                if not math.isfinite(float(request_timeout)) or request_timeout <= 0:
+                    raise ValueError('Historical request timeout must be finite and positive')
+                historical_request_options['timeout'] = float(request_timeout)
             bars = self.ib.reqHistoricalData(
                 stock,
                 endDateTime='',  # 到最新
@@ -1199,8 +1314,14 @@ class IBKRClient:
                 barSizeSetting=bar_size,
                 whatToShow=what_to_show,
                 useRTH=True,  # 只要常規交易時段
-                formatDate=1  # 日期格式
+                # Intraday format 2 returns timezone-aware UTC datetimes. The
+                # local TWS timezone must not decide the trading-session date.
+                formatDate=2 if bar_size in {
+                    '1 min', '2 mins', '5 mins', '15 mins', '30 mins', '1 hour'
+                } else 1,
+                **historical_request_options,
             )
+            observed_at = datetime.now(timezone.utc)
             
             if not bars:
                 logger.warning(f"! IBKR 返回空的歷史數據 ({ticker})")
@@ -1221,6 +1342,11 @@ class IBKRClient:
             dates = [bar.date for bar in bars]
             df = pd.DataFrame(data, index=pd.DatetimeIndex(dates))
             df.index.name = 'Date'
+            df.attrs.update({
+                'data_source': 'IBKR',
+                'requested_at': requested_at.isoformat(),
+                'observed_at': observed_at.isoformat(),
+            })
             
             # 移除 NaN 行
             df = df.dropna()
@@ -1275,7 +1401,13 @@ class IBKRClient:
         
         return result
     
-    def get_option_chain(self, ticker: str, expiration: str, stock_price: float = 0) -> Optional[Dict[str, Any]]:
+    def get_option_chain(
+        self,
+        ticker: str,
+        expiration: str,
+        stock_price: float = 0,
+        include_all_strikes: bool = False,
+    ) -> Optional[Dict[str, Any]]:
         """
         獲取期權鏈數據（只獲取合約信息，不獲取市場數據）
         
@@ -1302,16 +1434,8 @@ class IBKRClient:
             # 創建股票合約
             expiration_info = normalize_ibkr_expiration(expiration)
             expiration = expiration_info['canonical']
-            stock = Stock(ticker, 'SMART', 'USD')
-            self.ib.qualifyContracts(stock)
-            
             # 獲取期權鏈定義（不需要市場數據訂閱）
-            chains = self.ib.reqSecDefOptParams(
-                stock.symbol,
-                '',
-                stock.secType,
-                stock.conId
-            )
+            chains = self._get_option_chain_definitions(ticker)
             
             if not chains:
                 logger.warning(f"! {ticker} 無可用期權鏈")
@@ -1320,6 +1444,7 @@ class IBKRClient:
             # 找到匹配的到期日
             target_exp_str = expiration_info['ibkr']
             matching_chain = None
+            matching_chains = []
             available_expirations = []
             
             for chain in chains:
@@ -1332,10 +1457,9 @@ class IBKRClient:
                     available_expirations.append(exp_str)
                     
                     if exp_str == target_exp_str:
-                        matching_chain = chain
-                        break
-                if matching_chain:
-                    break
+                        matching_chains.append(chain)
+            if matching_chains:
+                matching_chain = matching_chains[0]
             
             if not matching_chain:
                 logger.warning(f"! 未找到 {ticker} {expiration} 的期權鏈")
@@ -1352,15 +1476,25 @@ class IBKRClient:
             
             # 使用傳入的股價或默認範圍
             current_price = stock_price if stock_price > 0 else 0
+            listed_strikes = sorted({
+                float(strike)
+                for listed_chain in matching_chains
+                for strike in (getattr(listed_chain, 'strikes', ()) or ())
+            })
             
-            # 過濾行使價：只保留接近當前股價的（±30%範圍內）
-            if current_price > 0:
+            # Full candidate scans must use every strike in the IBKR chain.
+            # The old no-price path silently truncated this to the middle 50.
+            if include_all_strikes:
+                filtered_strikes = listed_strikes
+                logger.info("  全行使價掃描: IBKR 合約定義列出 %s 個行使價", len(filtered_strikes))
+            elif current_price > 0:
                 min_strike = current_price * 0.7
                 max_strike = current_price * 1.3
                 filtered_strikes = [s for s in matching_chain.strikes if min_strike <= s <= max_strike]
                 logger.info(f"  過濾行使價: {len(matching_chain.strikes)} -> {len(filtered_strikes)} (股價 ${current_price:.2f})")
             else:
-                # 如果無法獲取股價，只取中間的 50 個行使價
+                # 沒有股價時的一般診斷請求只取中間 50 個；完整掃描會
+                # 明確使用 include_all_strikes=True。
                 all_strikes = sorted(matching_chain.strikes)
                 mid = len(all_strikes) // 2
                 filtered_strikes = all_strikes[max(0, mid-25):mid+25]
@@ -1377,8 +1511,40 @@ class IBKRClient:
             )
             
             try:
-                # 獲取所有匹配的期權合約
-                contract_details_list = self.ib.reqContractDetails(option_filter)
+                # Reuse contract identity briefly; prices and Greeks are still
+                # fetched fresh by the option snapshot request.
+                structure_key = f"{ticker.upper()}:{expiration_info['ibkr']}"
+                now_monotonic = time.monotonic()
+                structure_cache = getattr(self, '_option_contract_structure_cache', None)
+                if structure_cache is None:
+                    structure_cache = {}
+                    self._option_contract_structure_cache = structure_cache
+                cached_structure = structure_cache.get(structure_key)
+                cache_age = (
+                    now_monotonic - float(cached_structure.get('cached_at', 0))
+                    if isinstance(cached_structure, dict)
+                    else float('inf')
+                )
+                if (
+                    isinstance(cached_structure, dict)
+                    and cache_age <= self.OPTION_CHAIN_STRUCTURE_CACHE_TTL_SECONDS
+                ):
+                    contract_details_list = cached_structure.get('contract_details') or []
+                    listed_strikes = list(cached_structure.get('listed_strikes') or [])
+                    contract_structure_source = 'runtime_cache'
+                    logger.info(
+                        "  使用合約結構快取: %s (age=%.1fs, contracts=%s)",
+                        structure_key, cache_age, len(contract_details_list),
+                    )
+                else:
+                    contract_details_list = self.ib.reqContractDetails(option_filter)
+                    listed_strikes = list(listed_strikes)
+                    contract_structure_source = 'ibkr_secdef_contract_details'
+                    structure_cache[structure_key] = {
+                        'cached_at': now_monotonic,
+                        'contract_details': list(contract_details_list or []),
+                        'listed_strikes': listed_strikes,
+                    }
                 
                 if contract_details_list:
                     logger.info(f"  找到 {len(contract_details_list)} 個期權合約")
@@ -1389,7 +1555,7 @@ class IBKRClient:
                         strike = contract.strike
                         
                         # 只處理在價格範圍內的行使價
-                        if current_price > 0:
+                        if current_price > 0 and not include_all_strikes:
                             if strike < current_price * 0.7 or strike > current_price * 1.3:
                                 continue
                         
@@ -1400,9 +1566,35 @@ class IBKRClient:
                             'option_type': contract.right,
                             'conId': contract.conId,
                             'localSymbol': contract.localSymbol,
-                            'multiplier': int(contract.multiplier) if contract.multiplier else 100,
+                            'local_symbol': contract.localSymbol,
+                            'tradingClass': getattr(contract, 'tradingClass', None),
+                            'trading_class': getattr(contract, 'tradingClass', None),
+                            'currency': getattr(contract, 'currency', None) or 'USD',
+                            'multiplier': resolve_contract_multiplier(getattr(contract, 'multiplier', None))[0],
+                            'multiplier_status': resolve_contract_multiplier(getattr(contract, 'multiplier', None))[1],
                             'data_source': 'ibkr'
                         }
+                        # IBKR's multiplier is a pricing scale, not proof of
+                        # the physical deliverable for an adjusted contract.
+                        # Preserve an explicit deliverable field only when the
+                        # API object actually exposes one; callers must fail
+                        # closed when it is absent instead of assuming 100.
+                        deliverable = (
+                            getattr(contract, 'underlyingSharesPerContract', None)
+                            or getattr(contract, 'underlying_shares_per_contract', None)
+                            or getattr(contract, 'deliverableShares', None)
+                            or getattr(contract, 'deliverable_shares', None)
+                            or getattr(cd, 'underlyingSharesPerContract', None)
+                            or getattr(cd, 'underlying_shares_per_contract', None)
+                        )
+                        deliverable_value, deliverable_status = resolve_contract_multiplier(deliverable)
+                        option_data['underlying_shares_per_contract'] = (
+                            deliverable_value if deliverable_status == 'valid' else None
+                        )
+                        option_data['underlying_shares_per_contract_status'] = deliverable_status
+                        option_data['underlying_shares_per_contract_source'] = (
+                            'ibkr_contract_details_explicit' if deliverable_status == 'valid' else None
+                        )
                         
                         # Task 18.1: Add metadata with data type, timestamp
                         from datetime import datetime, timezone
@@ -1425,6 +1617,63 @@ class IBKRClient:
                     # 按行使價排序
                     calls.sort(key=lambda x: x['strike'])
                     puts.sort(key=lambda x: x['strike'])
+
+                    # reqSecDefOptParams describes a theoretical/available
+                    # strike universe.  It is not a guarantee that both
+                    # sides of every strike can be instantiated for this
+                    # expiry.  reqContractDetails is the authoritative
+                    # contract universe for this request.  Comparing the
+                    # returned rows to sec-def directly used to label valid
+                    # sec-def-only strikes as missing contracts.
+                    secdef_strikes = {
+                        float(strike)
+                        for strike in listed_strikes
+                    }
+                    secdef_pairs = {
+                        (float(strike), right)
+                        for strike in secdef_strikes
+                        for right in ('C', 'P')
+                    }
+                    contract_detail_pairs = {
+                        (float(getattr(detail.contract, 'strike', 0)),
+                         getattr(detail.contract, 'right', None))
+                        for detail in contract_details_list
+                        if getattr(detail, 'contract', None) is not None
+                        and getattr(detail.contract, 'right', None) in ('C', 'P')
+                    }
+                    returned_pairs = {
+                        (float(row['strike']), row['option_type'])
+                        for row in calls + puts
+                    }
+                    contract_detail_strikes = {
+                        strike for strike, _right in contract_detail_pairs
+                    }
+                    # reqContractDetails is the authoritative universe of
+                    # actual contracts.  Do not infer that both rights exist
+                    # for every strike: sec-def lists theoretical strikes,
+                    # while a missing call/put side may not be a listed
+                    # contract for this expiry.
+                    actual_expected_pairs = {
+                        pair for pair in contract_detail_pairs
+                    }
+                    missing_pairs = actual_expected_pairs - returned_pairs
+                    # These are strikes/contract sides described by sec-def
+                    # but absent from reqContractDetails.  They are retained
+                    # as a provider-structure diagnostic, not as missing
+                    # tradable contracts.
+                    missing_secdef_pairs = secdef_pairs - contract_detail_pairs
+                    secdef_only_strikes = secdef_strikes - contract_detail_strikes
+                    full_coverage = (
+                        bool(include_all_strikes)
+                        and bool(contract_detail_pairs)
+                        and not missing_pairs
+                    )
+                    if include_all_strikes and full_coverage:
+                        strike_scope = 'all_available'
+                    elif include_all_strikes:
+                        strike_scope = 'incomplete_all_requested'
+                    else:
+                        strike_scope = 'bounded'
                     
                     logger.info(f"* 獲取 {ticker} 期權鏈完成: {len(calls)} calls, {len(puts)} puts")
                     
@@ -1433,7 +1682,55 @@ class IBKRClient:
                         'puts': puts,
                         'expiration': expiration,
                         'strikes': sorted(set([c['strike'] for c in calls + puts])),
-                        'data_source': 'ibkr'
+                        'data_source': 'ibkr',
+                        'strike_scope': strike_scope,
+                        'contract_coverage': {
+                            'requested_scope': 'all_listed' if include_all_strikes else 'near_spot_or_bounded',
+                            'strike_scope': strike_scope,
+                            'full_strike_coverage': full_coverage,
+                            # Keep listed_strike_count for compatibility: it
+                            # is the sec-def theoretical strike count.
+                            'listed_strike_count': len(secdef_strikes),
+                            'contract_detail_strike_count': len(contract_detail_strikes),
+                            'secdef_only_strike_count': len(secdef_only_strikes),
+                            'secdef_only_strike_examples': sorted(secdef_only_strikes)[:20],
+                            'returned_strike_count': len({float(row['strike']) for row in calls + puts}),
+                            # listed_contract_count means the expected
+                            # two-sided actual reqContractDetails universe.
+                            # The raw contract-detail pair count and the
+                            # theoretical sec-def pair count are exposed
+                            # separately.
+                            'listed_contract_count': len(actual_expected_pairs),
+                            'contract_detail_pair_count': len(contract_detail_pairs),
+                            'secdef_contract_count': len(secdef_pairs),
+                            # Theoretical sec-def strike/right combinations
+                            # that reqContractDetails did not instantiate are
+                            # diagnostic only; they are not missing actual
+                            # contracts and must not reduce actual coverage.
+                            'secdef_uninstantiated_contract_count': len(missing_secdef_pairs),
+                            'secdef_uninstantiated_contract_examples': [
+                                {'strike': strike, 'right': right}
+                                for strike, right in sorted(missing_secdef_pairs)[:20]
+                            ],
+                            'returned_contract_count': len(returned_pairs),
+                            'missing_contract_count': len(missing_pairs),
+                            'missing_contract_examples': [
+                                {'strike': strike, 'right': right}
+                                for strike, right in sorted(missing_pairs)[:20]
+                            ],
+                            'missing_secdef_contract_count': len(missing_secdef_pairs),
+                            'missing_secdef_contract_examples': [
+                                {'strike': strike, 'right': right}
+                                for strike, right in sorted(missing_secdef_pairs)[:20]
+                            ],
+                            'contract_structure_source': contract_structure_source,
+                            'contract_structure_cache_age_seconds': (
+                                round(cache_age, 2)
+                                if contract_structure_source == 'runtime_cache'
+                                else 0.0
+                            ),
+                            'contract_details_count': len(contract_details_list),
+                        },
                     }
                 else:
                     logger.warning(f"! reqContractDetails 未返回任何合約")
@@ -1670,7 +1967,8 @@ class IBKRClient:
                                     strike_price=strike,
                                     time_to_expiration=time_to_exp,
                                     risk_free_rate=risk_free_rate,
-                                    option_type='call' if option_type == 'C' else 'put'
+                                    option_type='call' if option_type == 'C' else 'put',
+                                    option_style='american'
                                 )
                                 
                                 if calculated_iv and calculated_iv.implied_volatility:
@@ -1684,7 +1982,7 @@ class IBKRClient:
                                         risk_free_rate=risk_free_rate,
                                         volatility=volatility,
                                         option_type='call' if option_type == 'C' else 'put',
-                                        is_american=False,
+                                        is_american=True,
                                     )
                                     
                                     # Fill in Greeks from local calculator
@@ -1731,13 +2029,17 @@ class IBKRClient:
                 volume_value = self._optional_int(getattr(ticker_data, 'volume', None))
                 if volume_value is not None:
                     result['volume'] = volume_value
-                open_interest_value = self._get_option_open_interest_from_ticker(
+                open_interest_value, open_interest_source = self._get_option_open_interest_with_source(
                     ticker_data,
                     option_type,
                 )
                 if open_interest_value is not None:
                     result['openInterest'] = open_interest_value
                     result['open_interest'] = open_interest_value
+                result['open_interest_source'] = open_interest_source
+                result['open_interest_as_of'] = None
+                result['open_interest_as_of_status'] = 'unavailable'
+                result['open_interest_observed_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
                 
                 # 計算中間價
                 if 'bid' in result and 'ask' in result:
@@ -1777,7 +2079,7 @@ class IBKRClient:
         try:
             p = float(price)
             # 檢查 NaN
-            if p != p:
+            if not math.isfinite(p):
                 return False
             # 檢查負數和 -1（IBKR 用 -1 表示無數據）
             if p < 0:
@@ -1799,18 +2101,26 @@ class IBKRClient:
         return int(numeric_value)
 
     def _get_option_open_interest_from_ticker(self, ticker_data, option_type: str) -> Optional[int]:
+        value, _ = self._get_option_open_interest_with_source(ticker_data, option_type)
+        return value
+
+    def _get_option_open_interest_with_source(self, ticker_data, option_type: str) -> tuple[Optional[int], Optional[str]]:
+        """Return the side-specific OI tick and its IBKR field provenance.
+
+        IBKR does not expose an OI as-of timestamp on the tested ``Ticker``
+        surface.  The caller therefore records the source field and observed
+        time separately instead of treating the observation time as OI age.
+        """
         right = str(option_type or '').upper()
-        side_value = (
-            getattr(ticker_data, 'callOpenInterest', None)
-            if right in {'C', 'CALL'}
-            else getattr(ticker_data, 'putOpenInterest', None)
-        )
+        side_name = 'callOpenInterest' if right in {'C', 'CALL'} else 'putOpenInterest'
+        side_value = getattr(ticker_data, side_name, None)
         generic_value = getattr(ticker_data, 'openInterest', None)
-        for value in (side_value, generic_value):
+        for value, source in ((side_value, f'ibkr_ticker_{side_name}'),
+                              (generic_value, 'ibkr_ticker_openInterest')):
             normalized = self._optional_int(value)
             if normalized is not None:
-                return normalized
-        return None
+                return normalized, source
+        return None, None
     
     def get_option_quote(self, ticker: str, strike: float, 
                          expiration: str, option_type: str = 'C') -> Optional[OptionQuoteData]:
@@ -1923,7 +2233,7 @@ class IBKRClient:
                     result.setdefault('liquidity_missing_fields', []).append('volume')
                 
                 # Open Interest
-                open_interest_value = self._get_option_open_interest_from_ticker(
+                open_interest_value, open_interest_source = self._get_option_open_interest_with_source(
                     ticker_data,
                     option_type,
                 )
@@ -1932,6 +2242,10 @@ class IBKRClient:
                     result['open_interest'] = open_interest_value
                 else:
                     result.setdefault('liquidity_missing_fields', []).append('openInterest')
+                result['open_interest_source'] = open_interest_source
+                result['open_interest_as_of'] = None
+                result['open_interest_as_of_status'] = 'unavailable'
+                result['open_interest_observed_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
                 
                 # Greeks（如果可用）
                 if ticker_data.modelGreeks:
@@ -1981,6 +2295,18 @@ class IBKRClient:
             # Fallback: 如果沒有 markPrice，使用 (bid+ask)/2
             if 'mid' not in result and 'bid' in result and 'ask' in result:
                 result['mid'] = (result['bid'] + result['ask']) / 2
+
+            # Preserve actual quote-venue provenance when IBKR dispatches it.
+            # The SMART contract route is intentionally not used as a venue.
+            result.update(self._exchange_provenance_fields(
+                ticker_data, self._smart_component_maps_for_tickers((ticker_data,)),
+                outside_rth=result['outside_rth'],
+            ))
+            result['exchange'] = (
+                result.get('bid_exchange')
+                or result.get('ask_exchange')
+                or result.get('last_exchange')
+            )
             
             # 評估數據質量
             result['data_quality'] = self._assess_data_quality(result)
@@ -2072,6 +2398,13 @@ class IBKRClient:
             ask = float(ticker_data.ask) if self._is_valid_price(getattr(ticker_data, 'ask', None)) else None
             last = float(ticker_data.last) if self._is_valid_price(getattr(ticker_data, 'last', None)) else None
             
+            deliverable = (
+                getattr(contract, 'underlyingSharesPerContract', None)
+                or getattr(contract, 'underlying_shares_per_contract', None)
+                or getattr(contract, 'deliverableShares', None)
+                or getattr(contract, 'deliverable_shares', None)
+            )
+            deliverable_value, deliverable_status = resolve_contract_multiplier(deliverable)
             return {
                 'strike': contract.strike,
                 'expiration': contract.lastTradeDateOrContractMonth,
@@ -2086,6 +2419,13 @@ class IBKRClient:
                 'open_interest': open_interest,
                 'impliedVolatility': normalized_iv,
                 'implied_volatility': normalized_iv,
+                'underlying_shares_per_contract': (
+                    deliverable_value if deliverable_status == 'valid' else None
+                ),
+                'underlying_shares_per_contract_status': deliverable_status,
+                'underlying_shares_per_contract_source': (
+                    'ibkr_contract_explicit' if deliverable_status == 'valid' else None
+                ),
                 'delta': float(ticker_data.modelGreeks.delta) if ticker_data.modelGreeks and ticker_data.modelGreeks.delta is not None else None,
                 'gamma': float(ticker_data.modelGreeks.gamma) if ticker_data.modelGreeks and ticker_data.modelGreeks.gamma is not None else None,
                 'theta': float(ticker_data.modelGreeks.theta) if ticker_data.modelGreeks and ticker_data.modelGreeks.theta is not None else None,
@@ -2098,41 +2438,255 @@ class IBKRClient:
             logger.debug(f"獲取期權數據失敗: {e}")
             return None
     
-    def get_stock_price(self, ticker: str) -> Optional[float]:
-        """獲取實時股票價格"""
-        if not self.is_connected() and not self.connect():
+    def start_stock_quote_monitor(self, ticker: str) -> Dict[str, Any]:
+        """Subscribe once per symbol on this client, for in-scan reuse."""
+        symbol = str(ticker or '').strip().upper()
+        monitors = getattr(self, '_stock_quote_monitors', None)
+        if monitors is None:
+            monitors = self._stock_quote_monitors = {}
+        if symbol in monitors:
+            return {'status': 'reused', 'ticker': symbol, 'requests': 0}
+        if not self.is_connected():
+            return {'status': 'unavailable', 'reason': 'ibkr_not_connected'}
+        contract = Stock(symbol, 'SMART', 'USD')
+        self.ib.qualifyContracts(contract)
+        # Include dividend tick 456 in the existing stock subscription, so
+        # local option calculations need no second stock stream.
+        ticker_data = self.ib.reqMktData(contract, '456', False, False)
+        monitors[symbol] = (contract, ticker_data)
+        return {'status': 'subscribed', 'ticker': symbol, 'requests': 1}
+
+    def stop_stock_quote_monitors(self) -> None:
+        """Cancel only subscriptions owned by this monitor."""
+        monitors = getattr(self, '_stock_quote_monitors', {})
+        for contract, _ticker_data in list(monitors.values()):
+            try:
+                self.ib.cancelMktData(contract)
+            except Exception:
+                pass
+        monitors.clear()
+
+    def read_stock_quote_monitor(self, ticker: str) -> Optional[Dict[str, Any]]:
+        """Read the latest received ticker without making a provider request."""
+        monitor = getattr(self, '_stock_quote_monitors', {}).get(str(ticker).upper())
+        if monitor is None:
             return None
-            
-        import math
-            
+        _, ticker_data = monitor
+        def positive(value):
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                return None
+            return number if math.isfinite(number) and number > 0 else None
+        bid = positive(getattr(ticker_data, 'bid', None))
+        ask = positive(getattr(ticker_data, 'ask', None))
+        last = positive(getattr(ticker_data, 'last', None))
+        mid = (bid + ask) / 2 if bid and ask and ask >= bid else None
+        price = mid if mid is not None else last
+        observed = _ibkr_observation_timestamp(getattr(ticker_data, 'time', None))
+        market_type = getattr(ticker_data, 'marketDataType', None) or self._current_market_data_type
+        live = market_type == MARKET_DATA_TYPE_LIVE and self._current_market_data_type == MARKET_DATA_TYPE_LIVE
+        crossed = bid is not None and ask is not None and ask < bid
+        freshness = assess_freshness(None, observed, allow_observation_only=live)
+        return {
+            'ticker': str(ticker).upper(), 'price': price,
+            'source': 'ibkr_stock_bid_ask_mid' if mid is not None else 'ibkr_stock_last' if last else None,
+            'bid': bid, 'ask': ask, 'last': last, 'observed_at': observed,
+            'quote_observed_at': observed, 'source_timestamp': None,
+            'price_timestamp_status': 'ibkr_tick_observation_only' if observed else 'timestamp_unavailable',
+            'captured_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            'market_data_type': market_type, 'outside_rth': not self.is_rth(),
+            'freshness': freshness['freshness'],
+            'data_age_seconds': freshness.get('data_age_seconds'),
+            'quote_usable_for_execution': bool(price and live and not crossed and observed and is_usable_realtime(freshness, allow_observation_only=True)),
+            'request_mode': 'existing_stock_subscription', 'additional_provider_requests': 0,
+        }
+
+    def get_stock_price_snapshot(self, ticker: str) -> Dict[str, Any]:
+        """Return a read-only stock quote with source and failure diagnostics.
+
+        Keep the object returned by ``reqMktData`` as a fallback because some
+        ib_insync versions do not immediately expose it through
+        ``ib.ticker(contract)``.
+        """
+        from datetime import datetime, timezone
+
+        normalized_ticker = str(ticker or '').upper().strip()
+        result: Dict[str, Any] = {
+            'ticker': normalized_ticker,
+            'price': None,
+            'source': None,
+            'status': 'unavailable',
+            'reason': None,
+            # Do not populate this until a quote was actually received.  A
+            # function-call timestamp cannot prove that the provider returned
+            # a current quote.
+            'observed_at': None,
+            'source_timestamp': None,
+            'source_timestamp_status': 'unavailable_from_ticker',
+            'price_timestamp_status': 'timestamp_unavailable',
+            'freshness': 'unknown',
+            'freshness_reason': 'provider_timestamp_unavailable',
+            'data_age_seconds': None,
+            'freshness_max_age_seconds': DEFAULT_MAX_AGE_SECONDS,
+            'realtime_eligible': False,
+            'quote_usable_for_execution': False,
+            'market_data_type': self._current_market_data_type,
+            'outside_rth': not self.is_rth(),
+            'read_only': True,
+        }
+        if not self.is_connected() and not self.connect():
+            result['reason'] = 'ibkr_not_connected'
+            return result
+
+        # Session errors (for example IBKR 10197) can change the effective
+        # market-data type after connect.  Refresh it before deciding whether
+        # an observation-only timestamp is eligible for execution.
         try:
-            contract = Stock(ticker, 'SMART', 'USD')
-            self.ib.qualifyContracts(contract)
-            
-            # 使用 reqMktData (Snapshot)，加入 generic_tick_list
-            self.ib.reqMktData(contract, getattr(self, '_generic_tick_list', ''), True, False)
-            
-            # 等待數據 (最多 4 秒)
+            self.refresh_market_data_type()
+        except Exception as exc:
+            logger.debug("Unable to refresh IBKR market-data type for stock snapshot: %s", exc)
+        result['market_data_type'] = self._current_market_data_type
+        result['outside_rth'] = not self.is_rth()
+
+        def positive(value: Any) -> float | None:
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                return None
+            return number if math.isfinite(number) and number > 0 else None
+
+        try:
+            monitor = getattr(self, '_stock_quote_monitors', {}).get(normalized_ticker)
+            if monitor is not None:
+                contract, requested_ticker = monitor
+            else:
+                contract = Stock(normalized_ticker, 'SMART', 'USD')
+                self.ib.qualifyContracts(contract)
+                requested_ticker = self.ib.reqMktData(contract, '', True, False)
             start_time = time.time()
-            price = None
+            close_candidate = None
             while time.time() - start_time < 4:
                 self.ib.sleep(0.1)
-                t = self.ib.ticker(contract)
-                if t.last and not math.isnan(t.last):
-                    price = t.last
+                try:
+                    ticker_data = self.ib.ticker(contract)
+                except Exception:
+                    ticker_data = None
+                def quote_fields(source):
+                    if source is None:
+                        return {}
+                    try:
+                        market_value = source.marketPrice()
+                    except Exception:
+                        market_value = None
+                    return {
+                        'last': positive(getattr(source, 'last', None)),
+                        'close': positive(getattr(source, 'close', None)),
+                        'bid': positive(getattr(source, 'bid', None)),
+                        'ask': positive(getattr(source, 'ask', None)),
+                        'market_price': positive(market_value),
+                    }
+
+                fields = quote_fields(ticker_data)
+                if not any(fields.values()) and requested_ticker is not None:
+                    ticker_data = requested_ticker
+                    fields = quote_fields(ticker_data)
+                if ticker_data is None:
+                    continue
+                ticker_time = _ibkr_observation_timestamp(getattr(ticker_data, 'time', None))
+                result['quote_fields'] = fields
+
+                def mark_observation() -> None:
+                    captured_at = ticker_time or datetime.now(timezone.utc).isoformat(timespec='seconds')
+                    result['observed_at'] = captured_at
+                    result['quote_observed_at'] = captured_at
+                    result['price_timestamp_status'] = (
+                        'ibkr_tick_observation_only'
+                        if ticker_time else 'local_capture_time_only'
+                    )
+
+                last = fields.get('last')
+                if last is not None:
+                    mark_observation()
+                    result.update({'price': last, 'source': 'ibkr_stock_last', 'status': 'available'})
                     break
-                elif t.close and not math.isnan(t.close):
-                    price = t.close
-                    
-            if price:
-                logger.info(f"獲取 {ticker} 股價成功: {price}")
-                return price
-            else:
-                logger.warning(f"獲取 {ticker} 股價超時或數據無效")
-                return None
-        except Exception as e:
-            logger.error(f"獲取股價失敗: {e}")
-            return None
+
+                market_price = fields.get('market_price')
+                if market_price is not None:
+                    mark_observation()
+                    result.update({'price': market_price, 'source': 'ibkr_stock_market_price', 'status': 'available'})
+                    break
+
+                bid = fields.get('bid')
+                ask = fields.get('ask')
+                if bid is not None and ask is not None and ask >= bid:
+                    mark_observation()
+                    result.update({
+                        'price': (bid + ask) / 2.0,
+                        'source': 'ibkr_stock_bid_ask_mid',
+                        'status': 'available',
+                        'bid': bid,
+                        'ask': ask,
+                    })
+                    break
+
+                close = fields.get('close')
+                if close is not None:
+                    close_candidate = close
+
+            if result['price'] is None and close_candidate is not None:
+                result.update({'price': close_candidate, 'source': 'ibkr_stock_close', 'status': 'available'})
+                result['price_is_previous_close'] = True
+                result['reason'] = 'previous_close_only'
+                result['price_timestamp_status'] = 'previous_close_not_current_quote'
+            if result['price'] is None:
+                result['reason'] = 'no_positive_stock_quote_after_snapshot_wait'
+
+            live_observation = (
+                result.get('status') == 'available'
+                and result.get('source') != 'ibkr_stock_close'
+                and self._current_market_data_type == MARKET_DATA_TYPE_LIVE
+            )
+            try:
+                from config.settings import settings
+                max_age_seconds = int(getattr(settings, 'MAX_REALTIME_AGE_SECONDS', DEFAULT_MAX_AGE_SECONDS))
+            except (ImportError, TypeError, ValueError):
+                max_age_seconds = DEFAULT_MAX_AGE_SECONDS
+            freshness = assess_freshness(
+                source_timestamp=result.get('source_timestamp'),
+                observed_at=result.get('observed_at'),
+                max_age_seconds=max_age_seconds,
+                allow_observation_only=live_observation,
+            )
+            if result.get('observed_at') is None:
+                freshness['observed_at'] = None
+            result.update(freshness)
+            result['realtime_eligible'] = result.get('freshness') == 'fresh'
+            result['quote_usable_for_execution'] = bool(
+                live_observation
+                and not result.get('price_is_previous_close', False)
+                and is_usable_realtime(result, allow_observation_only=True)
+            )
+            if not result['quote_usable_for_execution'] and result.get('status') == 'available':
+                result['quote_freshness_warning'] = (
+                    'delayed_or_frozen_market_data'
+                    if self._current_market_data_type != MARKET_DATA_TYPE_LIVE
+                    else result.get('freshness_reason') or 'quote_timestamp_unverified'
+                )
+            logger.info(
+                "IBKR stock snapshot %s: status=%s source=%s price=%s",
+                normalized_ticker, result['status'], result['source'], result['price'],
+            )
+            return result
+        except Exception as exc:
+            result['reason'] = f'{type(exc).__name__}: {exc}'
+            logger.error("IBKR stock snapshot failed for %s: %s", normalized_ticker, exc)
+            return result
+
+    def get_stock_price(self, ticker: str) -> Optional[float]:
+        """Return the numeric price from the read-only stock snapshot."""
+        snapshot = self.get_stock_price_snapshot(ticker)
+        return snapshot.get('price') if snapshot.get('status') == 'available' else None
 
     @staticmethod
     def _tick_available(value) -> bool:
@@ -2154,6 +2708,13 @@ class IBKRClient:
             'two_sided_quote_count': 0,
             'wide_spread_count': 0,
             'mark_only_count': 0,
+            'mark_without_two_sided_quote_count': 0,
+            'open_interest_source_count': 0,
+            'open_interest_as_of_count': 0,
+            'open_interest_as_of_unavailable_count': 0,
+            'quote_condition_available_count': 0,
+            'quote_condition_unavailable_count': 0,
+            'exchange_provenance_count': 0,
         }
 
         for contract in contracts:
@@ -2187,6 +2748,17 @@ class IBKRClient:
                 self._tick_available(getattr(ticker_data, 'openInterest', None))
             )
             has_liquidity_tick = has_volume_tick and has_oi_tick
+            if has_oi_tick:
+                stats['open_interest_source_count'] += 1
+                # IBKR reqMktData exposes the OI value but no provider as-of
+                # timestamp on the tested Ticker surface.
+                stats['open_interest_as_of_unavailable_count'] += 1
+            if getattr(ticker_data, 'quoteCondition', None) is not None or getattr(ticker_data, 'quote_condition', None) is not None:
+                stats['quote_condition_available_count'] += 1
+            else:
+                stats['quote_condition_unavailable_count'] += 1
+            if any(getattr(ticker_data, field, None) for field in ('bidExchange', 'askExchange', 'lastExchange')):
+                stats['exchange_provenance_count'] += 1
 
             if has_quote_data:
                 stats['quote_data_count'] += 1
@@ -2199,6 +2771,7 @@ class IBKRClient:
                     stats['wide_spread_count'] += 1
             elif has_mark:
                 stats['mark_only_count'] += 1
+                stats['mark_without_two_sided_quote_count'] += 1
 
             model_greeks = getattr(ticker_data, 'modelGreeks', None)
             if model_greeks:
@@ -2218,8 +2791,729 @@ class IBKRClient:
 
         return stats
 
+    def _request_smart_component_map(self, key: str, timeout: float) -> Dict[str, Any]:
+        """The bboExchange ID is opaque; use it verbatim with ib_insync."""
+        code_map = {}
+        status = 'empty'
+        try:
+            components = util.run(self.ib.reqSmartComponentsAsync(key), timeout=timeout) or ()
+            for item in components:
+                letter = str(getattr(item, 'exchangeLetter', '') or '').strip()
+                venue = str(getattr(item, 'exchange', '') or '').strip()
+                if len(letter) == 1 and venue:
+                    code_map[letter] = venue
+            if code_map:
+                status = 'available'
+        except TimeoutError:
+            status = 'timeout'
+        except Exception as exc:
+            logger.debug("IBKR smart component lookup failed for %s: %s", key, exc)
+            status = 'error'
+        result = {
+            'status': status,
+            'components': code_map if status == 'available' else {},
+            'retry_after': time.monotonic() + self.SMART_COMPONENT_MAPPING_RETRY_SECONDS,
+        }
+        self._smart_component_maps[key] = result
+        return result
+
+    def _smart_component_maps_for_tickers(self, tickers: Iterable[Any]) -> Dict[str, Dict[str, Any]]:
+        """Reuse maps per connection; limit new requests and wait per batch."""
+        if not self.is_connected() or not self.is_rth():
+            return {}
+        mapping_ids = dict.fromkeys(
+            str(getattr(ticker_data, 'bboExchange', '') or '').strip()
+            for ticker_data in tickers
+            if any(getattr(ticker_data, field, None) for field in ('bidExchange', 'askExchange', 'lastExchange'))
+        )
+        maps = {}
+        request_count = 0
+        deadline = time.monotonic() + self.SMART_COMPONENT_BATCH_TIMEOUT_SECONDS
+        for key in mapping_ids:
+            if not key:
+                continue
+            cached = self._smart_component_maps.get(key)
+            if cached and (cached['status'] == 'available' or cached['retry_after'] > time.monotonic()):
+                maps[key] = cached
+                continue
+            remaining = deadline - time.monotonic()
+            if remaining > 0 and request_count < self.SMART_COMPONENT_MAPPING_LIMIT:
+                maps[key] = self._request_smart_component_map(key, remaining)
+                request_count += 1
+        return maps
+
+    @staticmethod
+    def _exchange_provenance_fields(
+        ticker_data: Any, maps: Dict[str, Dict[str, Any]] | None = None, *, outside_rth: bool
+    ) -> Dict[str, Any]:
+        """Preserve IBKR quote-source codes and decode the possible venue set.
+
+        IBKR's bid/ask/last exchange ticks identify the exchange or exchanges
+        posting that quote.  The value can contain several one-letter codes;
+        it is not a promise that an order would execute on one specific venue.
+        Keep the wire value and decoded list separate so downstream reports do
+        not turn quote provenance into execution-venue certainty.
+        """
+        mapping_id = str(getattr(ticker_data, 'bboExchange', '') or '').strip() or None
+        mapping = (maps or {}).get(mapping_id) if not outside_rth else None
+        code_map = mapping['components'] if mapping else {}
+        map_status = (
+            'missing' if not mapping_id else
+            'outside_rth' if outside_rth else
+            mapping['status'] if mapping else 'not_requested'
+        )
+        result: Dict[str, Any] = {
+            'bbo_exchange_map_id': mapping_id,
+            'bbo_exchange_map_status': map_status,
+            'bbo_exchange_map_semantics': 'opaque_component_exchange_mapping_id',
+            'exchange_provenance_semantics': 'quote_posting_venue_set',
+            'exchange_provenance_is_single_execution_venue': False,
+        }
+        for side, attribute in (
+            ('bid', 'bidExchange'), ('ask', 'askExchange'), ('last', 'lastExchange'),
+        ):
+            raw = str(getattr(ticker_data, attribute, '') or '').strip() or None
+            decoded = None
+            if raw is None:
+                status = 'missing'
+            elif not mapping_id:
+                status = 'unresolved_mapping_id_unavailable'
+            elif map_status != 'available':
+                status = f'unresolved_mapping_{map_status}'
+            elif raw in code_map.values():
+                decoded = [raw]
+                status = 'already_named'
+            elif all(letter in code_map for letter in raw):
+                decoded = list(dict.fromkeys(code_map[letter] for letter in raw))
+                status = 'decoded'
+            else:
+                status = 'unresolved_unknown_code'
+            result[f'{side}_exchange'] = raw
+            result[f'{side}_exchange_raw'] = raw
+            result[f'{side}_exchange_decoded'] = decoded
+            # Explicit alias for consumers that need the meaning of the list;
+            # keep *_decoded for backward compatibility with saved evidence.
+            result[f'{side}_exchange_venues'] = decoded
+            result[f'{side}_exchange_resolution_status'] = status
+        quote_sides = ('bid', 'ask')
+        quote_statuses = [result.get(f'{side}_exchange_resolution_status') for side in quote_sides]
+        if all(status in {'decoded', 'already_named'} for status in quote_statuses):
+            result['exchange_resolution_status'] = 'resolved'
+        elif any(str(status).startswith('unresolved') for status in quote_statuses):
+            result['exchange_resolution_status'] = 'unresolved'
+        elif any(status in {'decoded', 'already_named'} for status in quote_statuses):
+            result['exchange_resolution_status'] = 'partial'
+        else:
+            result['exchange_resolution_status'] = 'missing'
+        return result
+
+    @staticmethod
+    def _iter_option_snapshot_batches(contracts: List[Contract], batch_size: int):
+        size = max(1, int(batch_size))
+        for start in range(0, len(contracts), size):
+            yield contracts[start:start + size]
+
+    def _snapshot_option_contract_batch(
+        self,
+        contracts: List[Contract],
+        *,
+        ticker: str,
+        expiration: str,
+    ) -> Dict[str, Any]:
+        start_time = time.time()
+        quote_liquidity_ready_at = None
+        delayed_retry_done = False
+        wait_stats: Dict[str, Any] = {}
+        snapshots = []
+
+        try:
+            for contract in contracts:
+                self.ib.reqMktData(contract, self._generic_tick_list, False, False)
+
+            wait_stats = self._option_snapshot_wait_stats(contracts)
+            while time.time() - start_time < self.OPTION_SNAPSHOT_BATCH_WAIT_SECONDS:
+                self.ib.sleep(0.2)
+                if self._live_market_data_conflict_detected and not delayed_retry_done:
+                    if self._switch_to_delayed_market_data_for_live_conflict():
+                        for contract in contracts:
+                            self.ib.cancelMktData(contract)
+                        for contract in contracts:
+                            self.ib.reqMktData(contract, self._generic_tick_list, False, False)
+                        start_time = time.time()
+                        quote_liquidity_ready_at = None
+                    delayed_retry_done = True
+                    continue
+
+                wait_stats = self._option_snapshot_wait_stats(contracts)
+                total = max(wait_stats.get('total_contracts', len(contracts)), 1)
+                greeks_rate = wait_stats.get('model_greeks_count', 0) / total
+                iv_rate = wait_stats.get('model_iv_count', 0) / total
+                pending = wait_stats.get('quote_liquidity_pending', len(contracts))
+                if pending == 0 and quote_liquidity_ready_at is None:
+                    quote_liquidity_ready_at = time.time()
+                if greeks_rate >= 0.80 and iv_rate >= 0.80:
+                    break
+                if quote_liquidity_ready_at is not None and time.time() - quote_liquidity_ready_at >= 3.0:
+                    break
+                if time.time() - start_time >= 8.0 and pending == 0 and greeks_rate > 0:
+                    break
+
+            wait_stats = self._option_snapshot_wait_stats(contracts)
+            venue_maps = self._smart_component_maps_for_tickers(self.ib.ticker(c) for c in contracts)
+            for contract in contracts:
+                try:
+                    option_snapshot = self._convert_ticker_to_option_snapshot(
+                        contract, ticker, expiration, venue_maps=venue_maps
+                    )
+                except Exception as exc:
+                    logger.debug(
+                        "Skipping malformed option snapshot %s: %s",
+                        getattr(contract, 'localSymbol', None) or getattr(contract, 'strike', None),
+                        exc,
+                    )
+                    continue
+                if option_snapshot:
+                    snapshots.append(option_snapshot)
+
+            return {
+                'snapshots': snapshots,
+                'wait_stats': wait_stats,
+                'wait_seconds': round(time.time() - start_time, 2),
+            }
+        finally:
+            for contract in contracts:
+                try:
+                    self.ib.cancelMktData(contract)
+                except Exception:
+                    pass
+
+    def get_margin_snapshot(self) -> Dict[str, Any]:
+        """Return read-only IBKR account margin values with source provenance."""
+        result = {
+            'status': 'unavailable', 'source': 'ibkr_account_summary',
+            'read_only': True, 'values': {}, 'values_by_currency': {},
+            'base_currency': None, 'warnings': [],
+        }
+        if not self.is_connected() and not self.connect():
+            result['warnings'].append('ibkr_not_connected')
+            return result
+        try:
+            rows = self.ib.accountSummary() or []
+            wanted = {
+                'NetLiquidation', 'AvailableFunds', 'BuyingPower',
+                'MaintMarginReq', 'InitMarginReq', 'ExcessLiquidity',
+            }
+            for row in rows:
+                tag = str(getattr(row, 'tag', '') or '')
+                if tag not in wanted:
+                    continue
+                value = getattr(row, 'value', None)
+                try:
+                    value = float(value)
+                except (TypeError, ValueError):
+                    pass
+                entry = {
+                    'value': value,
+                    'currency': getattr(row, 'currency', None),
+                    'account': getattr(row, 'account', None),
+                }
+                currency = str(entry['currency'] or 'UNKNOWN').upper()
+                result['values_by_currency'].setdefault(tag, {})[currency] = entry
+            currencies_seen = set()
+            for tag, currency_values in result['values_by_currency'].items():
+                currencies_seen.update(currency_values)
+                if 'BASE' in currency_values:
+                    result['values'][tag] = currency_values['BASE']
+                elif len(currency_values) == 1:
+                    result['values'][tag] = next(iter(currency_values.values()))
+                else:
+                    result['warnings'].append(f'mixed_currency_value_requires_base:{tag}')
+            if 'BASE' in currencies_seen:
+                result['base_currency'] = 'BASE'
+            elif len(currencies_seen) == 1:
+                result['base_currency'] = next(iter(currencies_seen))
+            result['status'] = 'available' if result['values'] else 'unavailable'
+            if not result['values']:
+                result['warnings'].append('margin_fields_missing')
+        except Exception as exc:
+            result['warnings'].append(f'margin_api_error:{exc}')
+        return result
+
+    def get_fx_conversion_context(
+        self,
+        base_currency: str,
+        currencies: List[str],
+        *,
+        timeout: float = 4.0,
+    ) -> Dict[str, Any]:
+        """Fetch read-only two-sided FX quotes for portfolio conversion.
+
+        Rates are currency-to-base midpoints from IBKR ``Forex`` contracts.
+        A quote observation is not treated as a provider as-of timestamp; the
+        returned context keeps the observation time and quote bounds explicit.
+        Every requested non-base currency must have a valid two-sided quote.
+        """
+        observed_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        normalized_base = str(base_currency or '').strip().upper()
+        requested = sorted({str(item or '').strip().upper() for item in currencies if str(item or '').strip()})
+        result: Dict[str, Any] = {
+            'status': 'unavailable',
+            'source': 'ibkr_forex_reqMktData_snapshot',
+            'read_only': True,
+            'base_currency': normalized_base or None,
+            'rates': {},
+            'rate_metadata': {},
+            'requested_currencies': requested,
+            'missing_currencies': [],
+            'warnings': [],
+            'as_of': None,
+            'provider_as_of_status': 'unavailable',
+            'observed_at': observed_at,
+            'market_data_type': self._current_market_data_type,
+            'outside_rth': None,
+        }
+        if not normalized_base:
+            result['warnings'].append('base_currency_missing')
+            return result
+        if not requested:
+            result['status'] = 'not_required'
+            result['rates'][normalized_base] = 1.0
+            result['requested_currencies'] = [normalized_base]
+            return result
+        if normalized_base not in requested:
+            requested.append(normalized_base)
+            requested.sort()
+            result['requested_currencies'] = requested
+        if not self.is_connected() and not self.connect():
+            result['warnings'].append('ibkr_not_connected')
+            result['missing_currencies'] = [item for item in requested if item != normalized_base]
+            return result
+
+        try:
+            self.refresh_market_data_type()
+        except Exception as exc:
+            result['warnings'].append(f'market_data_type_refresh_error:{exc}')
+        result['market_data_type'] = self._current_market_data_type
+        try:
+            result['outside_rth'] = not self.is_rth()
+        except Exception:
+            result['outside_rth'] = None
+
+        def finite_positive(value: Any) -> Optional[float]:
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                return None
+            return number if math.isfinite(number) and number > 0 else None
+
+        def read_pair(pair: str) -> Dict[str, Any] | None:
+            contract = Forex(pair)
+            qualified = self.ib.qualifyContracts(contract) or []
+            # Do not submit reqMktData for an unqualified pair.  IBKR emits an
+            # ``Unknown contract`` error for unsupported direct orientations
+            # such as JPYHKD even when the inverse HKDJPY is available.
+            if not qualified:
+                return None
+            contract = qualified[0]
+            ticker = self.ib.reqMktData(contract, '', True, False)
+            deadline = time.time() + max(0.1, float(timeout))
+            while time.time() < deadline:
+                self.ib.sleep(0.1)
+                current = self.ib.ticker(contract) or ticker
+                bid = finite_positive(getattr(current, 'bid', None))
+                ask = finite_positive(getattr(current, 'ask', None))
+                if bid is None or ask is None or ask < bid:
+                    continue
+                midpoint = (bid + ask) / 2.0
+                if midpoint <= 0 or not math.isfinite(midpoint):
+                    continue
+                return {
+                    'pair': pair,
+                    'bid': bid,
+                    'ask': ask,
+                    'midpoint': midpoint,
+                    'bid_exchange': getattr(current, 'bidExchange', None),
+                    'ask_exchange': getattr(current, 'askExchange', None),
+                    'observed_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                    'market_data_type': self._current_market_data_type,
+                    'outside_rth': not self.is_rth(),
+                }
+            return None
+
+        result['rates'][normalized_base] = 1.0
+        for currency in requested:
+            if currency == normalized_base:
+                continue
+            direct_pair = f'{currency}{normalized_base}'
+            inverse_pair = f'{normalized_base}{currency}'
+            quote = None
+            # IBKR does not list every currency orientation.  HKDJPY is the
+            # supported quote for converting JPY to HKD on this account; try
+            # it first so the known-invalid JPYHKD contract is never qualified.
+            pair_candidates = (
+                ((inverse_pair, 'inverse'), (direct_pair, 'direct'))
+                if normalized_base == 'HKD' and currency == 'JPY'
+                else ((direct_pair, 'direct'), (inverse_pair, 'inverse'))
+            )
+            direction = 'direct'
+            for pair, candidate_direction in pair_candidates:
+                try:
+                    quote = read_pair(pair)
+                except Exception as exc:
+                    result['warnings'].append(f'fx_quote_error:{pair}:{exc}')
+                if quote is not None:
+                    direction = candidate_direction
+                    break
+            if quote is None:
+                result['missing_currencies'].append(currency)
+                continue
+            rate = quote['midpoint'] if direction == 'direct' else 1.0 / quote['midpoint']
+            result['rates'][currency] = rate
+            result['rate_metadata'][currency] = {
+                **quote,
+                'direction': direction,
+                'currency_to_base_rate': rate,
+                'provider_as_of_status': 'unavailable',
+            }
+        if result['missing_currencies']:
+            result['warnings'].extend(
+                f'fx_rate_missing:{currency}' for currency in result['missing_currencies']
+            )
+            return result
+        result['status'] = 'available' if len(result['rates']) > 1 else 'not_required'
+        return result
+
+    def get_option_position_greeks(self, positions: List[Any]) -> Dict[str, Dict[str, Any]]:
+        """Fetch read-only IBKR model Greeks for held option contracts by conId."""
+        result: Dict[str, Dict[str, Any]] = {}
+        option_contracts = []
+        for position in positions or []:
+            contract = getattr(position, 'contract', None)
+            if (str(getattr(contract, 'secType', '') or '').upper() == 'OPT'
+                    and getattr(contract, 'conId', None)):
+                option_contracts.append(contract)
+        if not option_contracts:
+            return result
+        if not self.is_connected() and not self.connect():
+            return result
+        try:
+            qualified = self.ib.qualifyContracts(*option_contracts) or []
+            if not qualified:
+                return result
+            self.refresh_market_data_type()
+            tickers = self.ib.reqTickers(*qualified) or []
+            for ticker in tickers:
+                contract = getattr(ticker, 'contract', None)
+                con_id = getattr(contract, 'conId', None)
+                if con_id is None:
+                    continue
+                model = getattr(ticker, 'modelGreeks', None)
+                greeks = {
+                    name: getattr(model, name, None)
+                    for name in ('delta', 'gamma', 'vega', 'theta', 'rho')
+                } if model is not None else {}
+                valid_core = all(
+                    isinstance(greeks.get(name), (int, float))
+                    and math.isfinite(float(greeks[name]))
+                    for name in ('delta', 'gamma', 'vega', 'theta')
+                )
+                result[str(con_id)] = {
+                    'greeks': greeks,
+                    'greeks_source': 'ibkr_snapshot' if valid_core else 'ibkr_snapshot_partial',
+                    'greeks_reliability': 'ibkr_authoritative' if valid_core else 'degraded',
+                    'implied_volatility': getattr(model, 'impliedVol', None) if model is not None else None,
+                    'market_data_type': self._current_market_data_type,
+                    'outside_rth': not self.is_rth(),
+                    'greeks_timestamp': datetime.now().astimezone().isoformat(timespec='seconds'),
+                }
+        except Exception as exc:
+            logger.warning('Unable to fetch held-option model Greeks: %s', exc)
+        return result
+
+    def get_margin_what_if(self, candidate: Dict[str, Any]) -> Dict[str, Any]:
+        """Request broker margin changes without submitting an order.
+
+        IBKR's ``whatIfOrder`` endpoint returns an ``OrderState`` and does not
+        create an order.  Missing contract or executable-price fields are
+        reported explicitly so callers never turn a partial candidate into a
+        fabricated margin delta.
+        """
+        result = {
+            'status': 'unavailable', 'source': 'ibkr_what_if_order',
+            'read_only': True, 'order_submitted': False, 'values': {}, 'warnings': [],
+        }
+        if not isinstance(candidate, dict):
+            result['warnings'].append('candidate_missing')
+            return result
+        if not self.is_connected() and not self.connect():
+            result['warnings'].append('ibkr_not_connected')
+            return result
+        ticker = str(candidate.get('ticker') or candidate.get('symbol') or '').upper()
+        strike = candidate.get('strike', candidate.get('suggested_strike'))
+        expiry = candidate.get('expiration') or candidate.get('expiry')
+        strategy = str(candidate.get('strategy') or '').lower()
+        right = str(candidate.get('right') or candidate.get('option_type') or '').upper()
+        if right in {'CALL', 'LONG_CALL', 'SHORT_CALL'}:
+            right = 'C'
+        elif right in {'PUT', 'LONG_PUT', 'SHORT_PUT'}:
+            right = 'P'
+        if not right and strategy.endswith('call'):
+            right = 'C'
+        if not right and strategy.endswith('put'):
+            right = 'P'
+        try:
+            strike = float(strike)
+        except (TypeError, ValueError):
+            strike = None
+        price = candidate.get('limit_price', candidate.get('entry_price'))
+        if price is None:
+            price = candidate.get('ask') if not strategy.startswith('short_') else candidate.get('bid')
+        try:
+            price = float(price)
+        except (TypeError, ValueError):
+            price = None
+        order_type = str(candidate.get('order_type') or 'market').lower()
+        if not ticker or strike is None or not expiry or right not in {'C', 'P'}:
+            result['warnings'].append('candidate_contract_incomplete')
+            return result
+        if order_type == 'limit' and (price is None or not math.isfinite(price) or price <= 0):
+            result['warnings'].append('candidate_limit_price_missing')
+            return result
+        try:
+            normalized_expiry = normalize_ibkr_expiration(expiry)
+            from ib_insync import LimitOrder, MarketOrder
+            contract = Option(ticker, normalized_expiry['ibkr'], strike, right, 'SMART', currency='USD')
+            qualified = self.ib.qualifyContracts(contract) or []
+            if qualified:
+                contract = qualified[0]
+            action = 'SELL' if strategy.startswith('short_') else 'BUY'
+            quantity = max(1, int(float(candidate.get('quantity') or 1)))
+            if order_type == 'limit':
+                if price is None or not math.isfinite(price) or price <= 0:
+                    result['warnings'].append('candidate_limit_price_missing')
+                    return result
+                order = LimitOrder(action, quantity, price, tif='DAY')
+            else:
+                order = MarketOrder(action, quantity, tif='DAY')
+            order.whatIf = True
+            self._last_ib_error_code = None
+            self._last_ib_error_message = ''
+            state = self.ib.whatIfOrder(contract, order)
+            request_error_code = getattr(self, '_last_ib_error_code', None)
+            request_error_message = getattr(self, '_last_ib_error_message', '')
+            if request_error_code is not None:
+                result['error_code'] = request_error_code
+                result['error'] = request_error_message
+                result['warnings'].append(f'ibkr_error_{request_error_code}')
+                if request_error_code == 201 and 'permission' in request_error_message.lower():
+                    # IBKR Error 201 is a broker rejection; preserve the
+                    # actionable account-level options permission reason.
+                    result['broker_rejection_reason'] = 'options_strategy_permission_denied'
+                    result['warnings'].append('options_strategy_permission_denied')
+            fields = {
+                'init_margin_change': 'initMarginChange',
+                'maint_margin_change': 'maintMarginChange',
+                'equity_with_loan_change': 'equityWithLoanChange',
+                'commission': 'commission',
+                'max_commission': 'maxCommission',
+                'min_commission': 'minCommission',
+            }
+            for output_name, attribute in fields.items():
+                value = getattr(state, attribute, None)
+                try:
+                    value = float(value) if value not in (None, '') else None
+                except (TypeError, ValueError):
+                    value = None
+                result['values'][output_name] = value
+            result['contract'] = {
+                'ticker': ticker, 'expiration': normalized_expiry['canonical'],
+                'strike': strike, 'right': right, 'action': action,
+                'quantity': quantity, 'order_type': order_type,
+                'limit_price': price if order_type == 'limit' else None,
+            }
+            result['status'] = 'available' if any(value is not None for value in result['values'].values()) else 'unavailable'
+            if result['status'] != 'available':
+                result['warnings'].append('what_if_margin_fields_missing')
+        except Exception as exc:
+            result['warnings'].append(f'what_if_margin_api_error:{exc}')
+        return result
+
+    def _get_option_quote_conditions_snapshot(
+        self, contract: Contract, *, timeout: float = 2.0
+    ) -> Dict[str, Any]:
+        """Read one option quote through the authoritative snapshot path.
+
+        IBKR does not expose OPRA quote-condition fields on every
+        ``reqMktData`` ticker.  A snapshot is still the correct low-cost
+        fallback for bid/ask and exchange provenance; the missing condition
+        is returned explicitly instead of issuing an ``AllLast`` stream for
+        every contract.  ``AllLast.specialConditions`` describes trades,
+        so it must never certify bid/ask quote conditions.
+        """
+        result = {
+            'quote_conditions': [], 'quote_condition_available': False,
+            'quote_condition_source': 'not_available_from_reqMktData',
+            'trade_conditions': [], 'trade_condition_source': 'unavailable',
+            'exchange_provenance': [], 'read_only': True,
+            'fallback_source': 'ibkr_reqMktData_snapshot',
+            'fallback_applied': True,
+            'fallback_reason': 'tick_by_tick_probe_disabled_for_option_snapshot',
+            'request_mode': 'reqMktData_snapshot',
+        }
+        if not self.is_connected():
+            result['quote_condition_source'] = 'ibkr_not_connected'
+            result['fallback_applied'] = False
+            return result
+
+        ticker = None
+        try:
+            previous_error_code = getattr(self, '_last_ib_error_code', None)
+            previous_error_message = getattr(self, '_last_ib_error_message', '')
+            self._last_ib_error_code = None
+            self._last_ib_error_message = ''
+            self.ib.qualifyContracts(contract)
+            # IBKR rejects generic tick tags when ``snapshot=True`` for an
+            # option quote (error 321: snapshot market data subscription is
+            # not applicable to generic ticks).  The ordinary option-chain
+            # path may request generic ticks, but this low-cost quality probe
+            # must use the plain snapshot request and record any unsupported
+            # fields explicitly.
+            generic_ticks = ''
+            try:
+                ticker = self.ib.reqMktData(
+                    contract=contract,
+                    genericTickList=generic_ticks,
+                    snapshot=True,
+                    regulatorySnapshot=False,
+                )
+            except TypeError:
+                # A few gateway wrappers expose only positional arguments.
+                ticker = self.ib.reqMktData(contract, generic_ticks, True, False)
+
+            started = time.time()
+            while True:
+                if ticker is None:
+                    try:
+                        ticker = self.ib.ticker(contract)
+                    except Exception:
+                        ticker = None
+                if ticker is not None:
+                    break
+                if time.time() - started >= max(float(timeout), 0.0):
+                    break
+                self.ib.sleep(0.05)
+
+            if ticker is not None:
+                condition_values = []
+                for attr in (
+                    'quoteCondition', 'quote_condition',
+                    'quoteConditions', 'quote_conditions',
+                ):
+                    value = getattr(ticker, attr, None)
+                    if isinstance(value, (list, tuple, set)):
+                        condition_values.extend(str(item) for item in value if item)
+                    elif value:
+                        condition_values.append(str(value))
+                result['quote_conditions'] = list(dict.fromkeys(
+                    value.strip() for value in condition_values if value.strip()
+                ))
+                # A last-trade condition is a different data item from a
+                # bid/ask quote condition, even when both are on one ticker.
+                trade_conditions = getattr(ticker, 'specialConditions', None)
+                if trade_conditions:
+                    if not isinstance(trade_conditions, (list, tuple, set)):
+                        trade_conditions = [trade_conditions]
+                    result['trade_conditions'] = list(dict.fromkeys(
+                        str(value) for value in trade_conditions if value
+                    ))
+                    if result['trade_conditions']:
+                        result['trade_condition_source'] = 'ibkr_snapshot_specialConditions'
+                for attr in ('bidExchange', 'askExchange', 'lastExchange', 'exchange'):
+                    value = getattr(ticker, attr, None)
+                    if value:
+                        result['exchange_provenance'].append(str(value))
+                result['exchange_provenance'] = list(dict.fromkeys(result['exchange_provenance']))
+                quote = {}
+                for attr in ('bid', 'ask', 'last', 'markPrice', 'volume', 'openInterest'):
+                    value = getattr(ticker, attr, None)
+                    if value is not None:
+                        quote[attr] = value
+                if quote:
+                    result['snapshot_quote'] = quote
+
+            result['quote_condition_available'] = bool(result['quote_conditions'])
+            if result['quote_condition_available']:
+                result['quote_condition_source'] = 'ibkr_reqMktData_snapshot'
+            request_error_code = getattr(self, '_last_ib_error_code', None)
+            request_error_message = getattr(self, '_last_ib_error_message', '')
+            # 2104/2106/2107/2119/2158 are farm-status notifications, not
+            # failures of this request.  They can arrive while a snapshot is
+            # waiting for the option farm to reconnect and must not turn a
+            # valid quote into an error record.
+            farm_status_codes = {2104, 2106, 2107, 2119, 2158}
+            if request_error_code is not None and request_error_code not in farm_status_codes:
+                result['error_code'] = request_error_code
+                result['error'] = request_error_message
+                result['quote_condition_source'] = 'ibkr_reqMktData_snapshot_error'
+            elif ticker is None:
+                result['snapshot_quote_status'] = 'unavailable'
+            else:
+                result['snapshot_quote_status'] = 'available'
+            if (request_error_code is None or request_error_code in farm_status_codes) and previous_error_code is not None:
+                self._last_ib_error_code = previous_error_code
+                self._last_ib_error_message = previous_error_message
+        except Exception as exc:
+            result['error'] = str(exc)
+            result['quote_condition_source'] = 'ibkr_reqMktData_snapshot_error'
+        finally:
+            # Snapshot requests normally receive tickSnapshotEnd and are
+            # removed from ib_insync's ticker map automatically.  Calling
+            # cancelMktData after that produces a misleading IBKR Error 300.
+            # Keep the test-double fallback, but cancel only an active real
+            # subscription when the wrapper still has a request id.
+            try:
+                wrapper = getattr(self.ib, 'wrapper', None)
+                active = None
+                if wrapper is not None:
+                    ticker_map = getattr(wrapper, 'ticker2ReqId', {}).get('mktData', {})
+                    request_id = ticker_map.get(ticker) if ticker is not None else None
+                    request_contracts = getattr(wrapper, '_reqId2Contract', {})
+                    # tickSnapshotEnd removes the request from _reqId2Contract
+                    # but leaves the ticker map entry until endTicker.  That
+                    # state is already complete and must not be cancelled.
+                    active = request_id if request_id in request_contracts else None
+                if wrapper is None or active:
+                    self.ib.cancelMktData(contract)
+            except Exception:
+                pass
+        return result
+
+    def get_option_quote_conditions(self, contract: Contract, *, timeout: float = 2.0) -> Dict[str, Any]:
+        """Read explicitly supplied quote metadata using one snapshot.
+
+        Ordinary IBKR tickers may not expose OPRA quote conditions. AllLast
+        contains trade conditions, not evidence that a bid/ask is firm.
+        Missing quote metadata remains unavailable; no substitute trade
+        stream is opened, including with adapters lacking ``reqMktData``.
+        """
+        result = {
+            'quote_conditions': [], 'quote_condition_available': False,
+            'quote_condition_source': 'not_available_from_adapter',
+            'exchange_provenance': [], 'read_only': True,
+            'request_mode': 'none',
+        }
+        if not self.is_connected():
+            result['quote_condition_source'] = 'ibkr_not_connected'
+            return result
+        if callable(getattr(self.ib, 'reqMktData', None)):
+            return self._get_option_quote_conditions_snapshot(contract, timeout=timeout)
+        result['quote_condition_limitation'] = 'snapshot_api_unavailable'
+        result['fallback_applied'] = False
+        return result
+
     def get_option_chain_snapshot(self, ticker: str, expiration: str, 
-                                 center_strike: float = None) -> Optional[Dict[str, Any]]:
+                                 center_strike: float = None,
+                                 include_all_strikes: bool = False) -> Optional[Dict[str, Any]]:
         """
         獲取期權鏈快照（結構 + 實時數據）- 統一 Schema
         
@@ -2262,7 +3556,12 @@ class IBKRClient:
             exp_formatted = expiration_info['ibkr']
             
             # 查找合約
-            chain_structure = self.get_option_chain(ticker, expiration, stock_price=center_strike if center_strike else 0)
+            chain_structure = self.get_option_chain(
+                ticker,
+                expiration,
+                stock_price=center_strike if center_strike else 0,
+                include_all_strikes=include_all_strikes,
+            )
             
             if not chain_structure:
                 logger.warning("無法獲取期權鏈結構")
@@ -2288,22 +3587,133 @@ class IBKRClient:
                 for c in valid_calls:
                     contract = Option(ticker, exp_formatted, c['strike'], 'C', 'SMART')
                     contract.conId = c.get('conId', 0)
+                    contract.localSymbol = c.get('localSymbol') or c.get('local_symbol')
+                    contract.tradingClass = c.get('tradingClass') or c.get('trading_class')
+                    contract.currency = c.get('currency') or 'USD'
+                    contract.multiplier = str(c.get('multiplier') or '')
                     all_contracts.append(contract)
                     
                 for p in valid_puts:
                     contract = Option(ticker, exp_formatted, p['strike'], 'P', 'SMART')
                     contract.conId = p.get('conId', 0)
+                    contract.localSymbol = p.get('localSymbol') or p.get('local_symbol')
+                    contract.tradingClass = p.get('tradingClass') or p.get('trading_class')
+                    contract.currency = p.get('currency') or 'USD'
+                    contract.multiplier = str(p.get('multiplier') or '')
                     all_contracts.append(contract)
             else:
                 # 全部獲取 (注意流量控制)
                 logger.warning("未指定 center_strike，將獲取完整期權鏈（可能較慢）")
                 for c in calls:
-                    all_contracts.append(Option(ticker, exp_formatted, c['strike'], 'C', 'SMART'))
+                    contract = Option(ticker, exp_formatted, c['strike'], 'C', 'SMART')
+                    contract.conId = c.get('conId', 0)
+                    contract.localSymbol = c.get('localSymbol') or c.get('local_symbol')
+                    contract.tradingClass = c.get('tradingClass') or c.get('trading_class')
+                    contract.currency = c.get('currency') or 'USD'
+                    contract.multiplier = str(c.get('multiplier') or '')
+                    all_contracts.append(contract)
                 for p in puts:
-                    all_contracts.append(Option(ticker, exp_formatted, p['strike'], 'P', 'SMART'))
+                    contract = Option(ticker, exp_formatted, p['strike'], 'P', 'SMART')
+                    contract.conId = p.get('conId', 0)
+                    contract.localSymbol = p.get('localSymbol') or p.get('local_symbol')
+                    contract.tradingClass = p.get('tradingClass') or p.get('trading_class')
+                    contract.currency = p.get('currency') or 'USD'
+                    contract.multiplier = str(p.get('multiplier') or '')
+                    all_contracts.append(contract)
 
             if not all_contracts:
                 return {'calls': [], 'puts': []}
+
+            if len(all_contracts) > self.OPTION_SNAPSHOT_BATCH_SIZE:
+                logger.info(
+                    "Fetching %s option contracts in batches of at most %s",
+                    len(all_contracts),
+                    self.OPTION_SNAPSHOT_BATCH_SIZE,
+                )
+                snapshots = []
+                aggregate_stats: Dict[str, int] = {}
+                failed_batch_count = 0
+                failed_contract_count = 0
+                wait_seconds = 0.0
+                batches = list(self._iter_option_snapshot_batches(
+                    all_contracts, self.OPTION_SNAPSHOT_BATCH_SIZE
+                ))
+                for batch_index, contracts_batch in enumerate(batches, start=1):
+                    try:
+                        batch_result = self._snapshot_option_contract_batch(
+                            contracts_batch,
+                            ticker=ticker,
+                            expiration=expiration,
+                        )
+                    except Exception as exc:
+                        failed_batch_count += 1
+                        failed_contract_count += len(contracts_batch)
+                        logger.warning(
+                            "Option quote batch %s/%s failed: %s",
+                            batch_index,
+                            len(batches),
+                            exc,
+                        )
+                        continue
+                    snapshots.extend(batch_result.get('snapshots') or [])
+                    wait_seconds += float(batch_result.get('wait_seconds') or 0.0)
+                    for key, value in (batch_result.get('wait_stats') or {}).items():
+                        if isinstance(value, (int, float)):
+                            aggregate_stats[key] = aggregate_stats.get(key, 0) + int(value)
+
+                total_contracts = len(all_contracts)
+                if failed_contract_count:
+                    aggregate_stats['quote_liquidity_pending'] = (
+                        aggregate_stats.get('quote_liquidity_pending', 0)
+                        + failed_contract_count
+                    )
+                option_chain_quality = {
+                    'source': DataSource.IBKR_SNAPSHOT,
+                    'market_data_type': self._current_market_data_type,
+                    **aggregate_stats,
+                    'total_contracts': total_contracts,
+                    'requested_contract_count': total_contracts,
+                    'snapshot_contract_count': len(snapshots),
+                    'failed_contract_count': failed_contract_count,
+                    'failed_batch_count': failed_batch_count,
+                    'batch_size': self.OPTION_SNAPSHOT_BATCH_SIZE,
+                    'batch_count': len(batches),
+                    'quote_coverage_pct': round(
+                        aggregate_stats.get('quote_data_count', 0) / max(total_contracts, 1) * 100.0,
+                        2,
+                    ),
+                    'mark_only_count_definition': (
+                        'Positive mark price with no positive bid-and-ask pair; '
+                        'a one-sided bid or ask may still be present.'
+                    ),
+                    'model_greeks_rate_pct': round(
+                        aggregate_stats.get('model_greeks_count', 0) / max(total_contracts, 1) * 100.0,
+                        2,
+                    ),
+                    'model_iv_rate_pct': round(
+                        aggregate_stats.get('model_iv_count', 0) / max(total_contracts, 1) * 100.0,
+                        2,
+                    ),
+                    'wait_seconds': round(wait_seconds, 2),
+                }
+                call_data = [item for item in snapshots if item.get('option_type') == 'call']
+                put_data = [item for item in snapshots if item.get('option_type') == 'put']
+                logger.info(
+                    "Batched option snapshot complete: calls=%s puts=%s quote coverage=%.1f%%",
+                    len(call_data),
+                    len(put_data),
+                    option_chain_quality['quote_coverage_pct'],
+                )
+                return {
+                    'calls': call_data,
+                    'puts': put_data,
+                    'option_chain_quality': option_chain_quality,
+                    'ibkr_market_data_quality': option_chain_quality,
+                    'market_data_type': self._current_market_data_type,
+                    'data_source': DataSource.IBKR_SNAPSHOT,
+                    'strike_scope': chain_structure.get('strike_scope', 'unknown'),
+                    'contract_coverage': chain_structure.get('contract_coverage', {}),
+                }
 
             # 2. 批量請求數據
             logger.info(f"請求 {len(all_contracts)} 個合約的快照數據...")
@@ -2372,6 +3782,8 @@ class IBKRClient:
                     break
                 if time.time() - start_time >= 8.0 and pending == 0 and model_greeks_rate > 0:
                     break
+
+            venue_maps = self._smart_component_maps_for_tickers(self.ib.ticker(c) for c in all_contracts)
                     
             # 4. 收集結果並轉換為統一 schema
             total_wait_contracts = max(wait_stats.get('total_contracts', len(all_contracts)), 1)
@@ -2385,9 +3797,20 @@ class IBKRClient:
                 'two_sided_quote_count': wait_stats.get('two_sided_quote_count', 0),
                 'wide_spread_count': wait_stats.get('wide_spread_count', 0),
                 'mark_only_count': wait_stats.get('mark_only_count', 0),
+                'mark_without_two_sided_quote_count': wait_stats.get('mark_without_two_sided_quote_count', 0),
+                'mark_only_count_definition': (
+                    'Positive mark price with no positive bid-and-ask pair; '
+                    'a one-sided bid or ask may still be present.'
+                ),
                 'quote_data_count': wait_stats.get('quote_data_count', 0),
-                'liquidity_tick_count': wait_stats.get('liquidity_tick_count', 0),
-                'wait_seconds': round(time.time() - start_time, 2),
+                 'liquidity_tick_count': wait_stats.get('liquidity_tick_count', 0),
+                 'open_interest_source_count': wait_stats.get('open_interest_source_count', 0),
+                 'open_interest_as_of_count': wait_stats.get('open_interest_as_of_count', 0),
+                 'open_interest_as_of_unavailable_count': wait_stats.get('open_interest_as_of_unavailable_count', 0),
+                 'quote_condition_available_count': wait_stats.get('quote_condition_available_count', 0),
+                 'quote_condition_unavailable_count': wait_stats.get('quote_condition_unavailable_count', 0),
+                 'exchange_provenance_count': wait_stats.get('exchange_provenance_count', 0),
+                 'wait_seconds': round(time.time() - start_time, 2),
             }
             logger.info(
                 "Option snapshot model data coverage: Greeks %.1f%%, IV %.1f%% after %.1fs",
@@ -2402,7 +3825,7 @@ class IBKRClient:
             for contract in all_contracts:
                 # 轉換為統一 schema
                 option_snapshot = self._convert_ticker_to_option_snapshot(
-                    contract, ticker, expiration
+                    contract, ticker, expiration, venue_maps=venue_maps
                 )
                 
                 if option_snapshot:
@@ -2410,6 +3833,32 @@ class IBKRClient:
                         call_data.append(option_snapshot)
                     else:
                         put_data.append(option_snapshot)
+
+            # Keep the non-batched and batched snapshot quality schemas
+            # equivalent.  Without these fields a small expiry silently
+            # appeared to have unknown quote coverage in cross-expiry
+            # reports even though its individual quote counters were present.
+            snapshot_contract_count = len(call_data) + len(put_data)
+            requested_contract_count = len(all_contracts)
+            option_chain_quality.update({
+                'total_contracts': requested_contract_count,
+                'requested_contract_count': requested_contract_count,
+                'snapshot_contract_count': snapshot_contract_count,
+                'failed_contract_count': 0,
+                'failed_batch_count': 0,
+                'batch_size': requested_contract_count,
+                'batch_count': 1,
+                'quote_coverage_pct': round(
+                    option_chain_quality.get('quote_data_count', 0)
+                    / max(requested_contract_count, 1) * 100.0,
+                    2,
+                ),
+                'quote_liquidity_pending': max(
+                    requested_contract_count
+                    - option_chain_quality.get('liquidity_tick_count', 0),
+                    0,
+                ),
+            })
             
             # 取消訂閱
             for contract in all_contracts:
@@ -2424,6 +3873,8 @@ class IBKRClient:
                 'ibkr_market_data_quality': option_chain_quality,
                 'market_data_type': self._current_market_data_type,
                 'data_source': DataSource.IBKR_SNAPSHOT,
+                'strike_scope': chain_structure.get('strike_scope', 'unknown'),
+                'contract_coverage': chain_structure.get('contract_coverage', {}),
             }
         except Exception as e:
             logger.error(f"獲取期權鏈快照失敗: {e}")
@@ -2435,7 +3886,9 @@ class IBKRClient:
         self, 
         contract: Contract, 
         ticker: str, 
-        expiration: str
+        expiration: str,
+        *,
+        venue_maps: Dict[str, Dict[str, Any]] | None = None,
     ) -> Optional[Dict[str, Any]]:
         """
         將 IBKR Ticker 數據轉換為統一的 OptionSnapshotSchema
@@ -2520,9 +3973,15 @@ class IBKRClient:
             return None
 
         if contract.right == 'C':
-            oi = first_available_int_source(call_oi, generic_oi)
+            oi, open_interest_source = first_available_int_source(call_oi, generic_oi), (
+                'ibkr_ticker_callOpenInterest' if first_available_int_source(call_oi) is not None
+                else 'ibkr_ticker_openInterest' if first_available_int_source(generic_oi) is not None else None
+            )
         else:
-            oi = first_available_int_source(put_oi, generic_oi)
+            oi, open_interest_source = first_available_int_source(put_oi, generic_oi), (
+                'ibkr_ticker_putOpenInterest' if first_available_int_source(put_oi) is not None
+                else 'ibkr_ticker_openInterest' if first_available_int_source(generic_oi) is not None else None
+            )
         
         # IV 標準化（統一為百分比格式 0-100）
         raw_iv = (
@@ -2547,6 +4006,16 @@ class IBKRClient:
         if outside_rth:
             warnings.append('Option snapshot was collected outside regular trading hours')
 
+        raw_quote_values = {
+            'bid': getattr(t, 'bid', None),
+            'ask': getattr(t, 'ask', None),
+            'lastPrice': getattr(t, 'last', None),
+            'markPrice': getattr(t, 'markPrice', None),
+        }
+        invalid_quote_fields = [
+            field for field, value in raw_quote_values.items()
+            if value is not None and not self._is_valid_price(value)
+        ]
         volume = optional_int(getattr(t, 'volume', None))
         open_interest = optional_int(oi)
         bid = optional_float(t.bid if self._is_valid_price(t.bid) else None)
@@ -2587,12 +4056,77 @@ class IBKRClient:
             liquidity_missing_fields.append('openInterest')
             warnings.append('IBKR option open-interest tick was not dispatched')
 
+        exchange_fields = self._exchange_provenance_fields(t, venue_maps, outside_rth=outside_rth)
+        bid_exchange = exchange_fields.get('bid_exchange')
+        ask_exchange = exchange_fields.get('ask_exchange')
+        last_exchange = exchange_fields.get('last_exchange')
+        contract_exchange = str(getattr(contract, 'exchange', '') or '') or None
+        contract_primary_exchange = str(getattr(contract, 'primaryExchange', '') or '') or None
+        # ib_insync Ticker does not expose OPRA quote-condition attributes for
+        # reqMktData snapshots. Preserve an explicit availability state instead
+        # of treating the absent field as a valid condition.
+        quote_condition = getattr(t, 'quoteCondition', None) or getattr(t, 'quote_condition', None)
+        quote_condition_source = 'ibkr_ticker' if quote_condition is not None else 'not_available_from_reqMktData'
+        quote_observed_at = _ibkr_observation_timestamp(getattr(t, 'time', None))
+        observation_captured_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        open_interest_observed_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        underlying_price = optional_float(
+            getattr(t.modelGreeks, 'undPrice', None) if t.modelGreeks else None
+        )
+        underlying_price_captured_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        contract_con_id = getattr(contract, 'conId', None)
+        contract_local_symbol = getattr(contract, 'localSymbol', None) or None
+        contract_trading_class = getattr(contract, 'tradingClass', None) or None
+        contract_currency = getattr(contract, 'currency', None) or 'USD'
+        contract_multiplier, multiplier_status = resolve_contract_multiplier(
+            getattr(contract, 'multiplier', None)
+        )
+        deliverable = (
+            getattr(contract, 'underlyingSharesPerContract', None)
+            or getattr(contract, 'underlying_shares_per_contract', None)
+            or getattr(contract, 'deliverableShares', None)
+            or getattr(contract, 'deliverable_shares', None)
+        )
+        deliverable_value, deliverable_status = resolve_contract_multiplier(deliverable)
         option_snapshot = {
             # 合約識別
             'ticker': ticker,
             'strike': float(contract.strike),
             'expiration': expiration,
             'option_type': 'call' if contract.right == 'C' else 'put',  # Convert 'C'/'P' to 'call'/'put'
+            'right': str(getattr(contract, 'right', '') or '').upper() or None,
+            'conId': contract_con_id,
+            'con_id': contract_con_id,
+            'localSymbol': contract_local_symbol,
+            'local_symbol': contract_local_symbol,
+            'tradingClass': contract_trading_class,
+            'trading_class': contract_trading_class,
+            'currency': str(contract_currency).upper(),
+            'multiplier': contract_multiplier,
+            'multiplier_status': multiplier_status,
+            'underlying_shares_per_contract': (
+                deliverable_value if deliverable_status == 'valid' else None
+            ),
+            'underlying_shares_per_contract_status': deliverable_status,
+            'underlying_shares_per_contract_source': (
+                'ibkr_contract_explicit' if deliverable_status == 'valid' else None
+            ),
+            'contract_identity': {
+                'conId': contract_con_id,
+                'localSymbol': contract_local_symbol,
+                'tradingClass': contract_trading_class,
+                'currency': str(contract_currency).upper(),
+                'multiplier': contract_multiplier,
+                'multiplier_status': multiplier_status,
+                'underlying_shares_per_contract': (
+                    deliverable_value if deliverable_status == 'valid' else None
+                ),
+                'underlying_shares_per_contract_status': deliverable_status,
+                'ticker': ticker,
+                'expiration': expiration,
+                'strike': float(contract.strike),
+                'right': str(getattr(contract, 'right', '') or '').upper() or None,
+            },
             
             # 價格數據 (使用 snake_case)
             'bid': bid,
@@ -2606,12 +4140,27 @@ class IBKRClient:
             'volume': volume,
             'open_interest': open_interest,
             'openInterest': open_interest,
+            'open_interest_source': open_interest_source,
+            'open_interest_as_of': None,
+            'open_interest_as_of_status': 'unavailable',
+            'open_interest_observed_at': open_interest_observed_at,
+            # Keep model underlying price distinct from a stock quote snapshot.
+            'underlying_price': underlying_price,
+            'underlying_price_source': 'ibkr_option_model_greeks' if underlying_price is not None else None,
+            'underlying_price_captured_at': underlying_price_captured_at if underlying_price is not None else None,
+            'underlying_price_timestamp_status': 'local_capture_time_only' if underlying_price is not None else 'unavailable',
+            'stock_quote_context': self.read_stock_quote_monitor(ticker),
             
             # Greeks
             'delta': delta,
             'gamma': gamma,
             'theta': theta,
             'vega': vega,
+            'theta_unit': 'USD per provider day (basis unverified)',
+            'vega_unit': 'USD per volatility point',
+            'theta_day_count_basis': 'unverified',
+            'theta_day_count_basis_verified': False,
+            'vega_basis': '1 volatility point',
             'rho': optional_float(getattr(t.modelGreeks, 'rho', None) if t.modelGreeks else None),
             'pv_dividend': optional_float(getattr(t.modelGreeks, 'pvDividend', None) if t.modelGreeks else None),
             'pvDividend': optional_float(getattr(t.modelGreeks, 'pvDividend', None) if t.modelGreeks else None),
@@ -2623,22 +4172,40 @@ class IBKRClient:
             'implied_volatility_decimal': normalized_iv_decimal,
             
             # Metadata
-            'greeks_source': greeks_source,
-            'greeks_source_raw': DataSource.IBKR_SNAPSHOT if t.modelGreeks else None,
-            'greeks_source_effective': greeks_source,
+            'greeks_source': greeks_source.value if hasattr(greeks_source, 'value') else greeks_source,
+            'greeks_source_raw': DataSource.IBKR_SNAPSHOT.value if t.modelGreeks else None,
+            'greeks_source_effective': greeks_source.value if hasattr(greeks_source, 'value') else greeks_source,
             'raw_greeks_missing_fields': raw_greeks_missing_fields,
             'greeks_missing_fields': raw_greeks_missing_fields,
             'greeks_were_calculated': False,
-            'iv_source': DataSource.IBKR_SNAPSHOT if normalized_iv is not None else None,
-            'data_source': DataSource.IBKR_SNAPSHOT,
+            'iv_source': DataSource.IBKR_SNAPSHOT.value if normalized_iv is not None else None,
+            'data_source': DataSource.IBKR_SNAPSHOT.value,
             'data_quality': self._assess_option_data_quality(t, contract),
             'market_data_type': self._current_market_data_type,
+            'source_timestamp': None,
+            'source_timestamp_status': 'unavailable_from_ticker',
+            'quote_observed_at': quote_observed_at or observation_captured_at,
+            'observed_at': observation_captured_at,
+            'quote_timestamp_status': (
+                'ibkr_tick_observation_only' if quote_observed_at else 'timestamp_unavailable'
+            ),
             'outside_rth': outside_rth,
             'quote_missing_fields': quote_missing_fields,
+            # IBKR may expose NaN/negative quote sentinels.  They are normalized
+            # to null above, so retain the raw invalid-field provenance for
+            # deterministic replay and acceptance audits.
+            'invalid_quote_fields': invalid_quote_fields,
             'liquidity_missing_fields': liquidity_missing_fields,
             'volume_missing': volume is None,
             'open_interest_missing': open_interest is None,
             'warnings': warnings,
+            'exchange': bid_exchange or ask_exchange or last_exchange,
+            **exchange_fields,
+            'contract_exchange': contract_exchange,
+            'contract_primary_exchange': contract_primary_exchange,
+            'quote_condition': quote_condition,
+            'quote_condition_source': quote_condition_source,
+            'quote_condition_available': quote_condition is not None,
         }
         
         return option_snapshot
@@ -2746,6 +4313,10 @@ class IBKRClient:
             result = {
                 'ticker': ticker,
                 'data_source': 'ibkr_tick',
+                'source_timestamp': None,
+                'source_timestamp_status': 'unavailable_from_ticker',
+                'observed_at': _ibkr_observation_timestamp(getattr(ticker_data, 'time', None)),
+                'market_data_type': self._current_market_data_type,
                 'hv_source': 'ibkr_tick104',   # Fix 11: 數據來源標識
                 'div_source': 'ibkr_tick456',
             }
@@ -2906,11 +4477,42 @@ class IBKRClient:
                 except (ValueError, IndexError, TypeError):
                     pass
 
+            bid_value = result.get('bid')
+            ask_value = result.get('ask')
+            bid_ask_mid = (
+                (bid_value + ask_value) / 2.0
+                if bid_value is not None and ask_value is not None and ask_value >= bid_value
+                else None
+            )
             result['price'] = (
                 result.get('last_price')
                 or result.get('mark_price')
+                or bid_ask_mid
                 or result.get('previous_close')
             )
+            result['price_is_previous_close'] = (
+                result.get('last_price') is None and result.get('mark_price') is None
+                and bid_ask_mid is None
+                and result.get('previous_close') is not None
+            )
+            result['price_source'] = (
+                'last' if result.get('last_price') is not None
+                else 'mark' if result.get('mark_price') is not None
+                else 'bid_ask_mid' if bid_ask_mid is not None
+                else 'previous_close' if result.get('previous_close') is not None
+                else 'unavailable'
+            )
+            if result.get('price') is not None and not result.get('price_is_previous_close'):
+                result['observed_at'] = result.get('observed_at') or datetime.now(timezone.utc).isoformat(timespec='seconds')
+                result['quote_observed_at'] = result.get('observed_at')
+                result['price_timestamp_status'] = (
+                    'ibkr_tick_observation_only'
+                    if _ibkr_observation_timestamp(getattr(ticker_data, 'time', None))
+                    else 'local_capture_time_only'
+                )
+            else:
+                result['quote_observed_at'] = None
+                result['price_timestamp_status'] = 'previous_close_not_current_quote' if result.get('price_is_previous_close') else 'timestamp_unavailable'
 
             # 取消訂閱
             try:
@@ -3212,59 +4814,6 @@ class IBKRClient:
         """上下文管理器出口"""
         self.disconnect()
 
-    def _legacy_get_discrete_dividends(self, ticker: str) -> list:
-        """
-        獲取未來離散股息時間表 (Discrete Dividends Schedule)
-        使用 IBKR reqMktData 的 TickType 59 (IB Dividends).
-        
-        返回:
-            list: 包含 (time_to_ex_date_years, dividend_amount) 的列表
-        """
-        if not self.is_connected():
-            return []
-            
-        try:
-            from ib_insync import Stock
-            contract = Stock(ticker, 'SMART', 'USD')
-            self.ib.qualifyContracts(contract)
-            
-            # 請求 tick type 59 包含 IB Dividends
-            ticker_data = self.ib.reqMktData(contract, '59', True, False)
-            self.ib.sleep(2)
-            
-            discrete_divs = []
-            now = datetime.now()
-            
-            if ticker_data and ticker_data.dividends:
-                div = ticker_data.dividends
-                if getattr(div, 'nextDate', None) and getattr(div, 'nextAmount', None):
-                    try:
-                        ex_date = datetime.strptime(str(div.nextDate), "%Y%m%d")
-                        if ex_date > now:
-                            days_to_ex = (ex_date - now).days
-                            years_to_ex = days_to_ex / 365.25
-                            amount = float(div.nextAmount)
-                            discrete_divs.append((years_to_ex, amount))
-                            
-                            # 簡單預測未來一年的股息 (假設每季度一次)
-                            from datetime import timedelta
-                            for i in range(1, 4):
-                                projected_date = ex_date + timedelta(days=91.25 * i)
-                                d_years = (projected_date - now).days / 365.25
-                                if d_years > 0:
-                                    discrete_divs.append((d_years, amount))
-                            
-                            logger.info(f"成功從 IBKR 獲取 {ticker} 離散股息: {discrete_divs}")
-                    except Exception as e:
-                        logger.warning(f"解析 IB 股息日期失敗 {ticker}: {e}")
-            
-            self.ib.cancelMktData(contract)
-            return discrete_divs
-            
-        except Exception as e:
-            logger.error(f"獲取 IBKR 離散股息失敗 {ticker}: {e}")
-            return []
-            
     def get_discrete_dividends(self, ticker: str) -> list:
         """
         取得股票的離散股息時程。
@@ -3272,13 +4821,18 @@ class IBKRClient:
         返回:
             list: [(time_to_ex_date_years, dividend_amount), ...]
         """
+        event_store = getattr(self, '_dividend_events_by_ticker', None)
+        if event_store is None:
+            event_store = self._dividend_events_by_ticker = {}
+        event_store[str(ticker).upper()] = []
         if not self.is_connected():
             return []
 
         try:
             from ib_insync import Stock
 
-            now = datetime.now()
+            from calculation_layer.intraday_session import EASTERN
+            now = datetime.now(EASTERN)
 
             def _extract_discrete_dividends(ticker_data) -> list:
                 discrete_divs = []
@@ -3305,21 +4859,20 @@ class IBKRClient:
                     if ex_date is None:
                         raise ValueError(f"unsupported dividend date format: {next_date_str}")
 
+                    ex_date = ex_date.replace(tzinfo=EASTERN)
                     if ex_date <= now:
                         return discrete_divs
 
-                    days_to_ex = (ex_date - now).days
-                    years_to_ex = days_to_ex / 365.25
+                    years_to_ex = (ex_date.astimezone(timezone.utc) - now.astimezone(timezone.utc)).total_seconds() / (365 * 86400)
                     amount = float(next_amount)
+                    if not math.isfinite(amount) or amount < 0:
+                        return []
                     discrete_divs.append((years_to_ex, amount))
-
-                    # Only the next dividend is exposed, so project a few quarterly payments.
-                    from datetime import timedelta
-                    for i in range(1, 4):
-                        projected_date = ex_date + timedelta(days=91.25 * i)
-                        d_years = (projected_date - now).days / 365.25
-                        if d_years > 0:
-                            discrete_divs.append((d_years, amount))
+                    event_store[str(ticker).upper()] = [{
+                        'ex_date': ex_date.date().isoformat(), 'amount': amount,
+                        'status': 'provider_reported_next', 'source': 'IBKR_generic_tick_456',
+                        'observed_at': now.isoformat(), 'issuer_confirmed': False,
+                    }]
                 except Exception as e:
                     logger.warning(f"解析 IB 股息資料失敗 {ticker}: {e}")
 
@@ -3338,6 +4891,16 @@ class IBKRClient:
                             self.ib.cancelMktData(contract_to_use)
                         except Exception:
                             pass
+
+            monitor = getattr(self, '_stock_quote_monitors', {}).get(str(ticker).upper())
+            if monitor is not None:
+                # The monitor already requested tick 456. Read its ticker;
+                # never cancel it or retry via a second stock subscription.
+                schedule = _extract_discrete_dividends(monitor[1])
+                if not schedule:
+                    self.ib.sleep(0.2)
+                    schedule = _extract_discrete_dividends(monitor[1])
+                return schedule
 
             base_contract = Stock(ticker, 'SMART', 'USD')
             qualified = self.ib.qualifyContracts(base_contract)
