@@ -21,7 +21,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from calculation_layer.cross_ticker_ranker import candidates_from_snapshots, rank_candidates
+from calculation_layer.cross_ticker_ranker import (
+    _candidate_gate_audit,
+    candidates_from_snapshots,
+    rank_candidates,
+)
 from scripts.audit_rth_repair_batch import audit as audit_selected_rows
 from scripts.audit_saved_option_data import audit_snapshot
 
@@ -439,6 +443,7 @@ def _audit_full_candidate_arithmetic(
 
     persisted_compared = 0
     unreplayable_quote_rows: set[tuple[str, str]] = set()
+    trading_contexts = payload.get("trading_context_by_ticker") or {}
     for identity, row in persisted.items():
         rebuilt = generated.get(identity)
         if rebuilt is None:
@@ -449,15 +454,28 @@ def _audit_full_candidate_arithmetic(
         persisted_compared += 1
         fields_to_compare = set(row) | set(rebuilt) if has_full_rows else set(PAYOFF_FIELDS)
         for field in sorted(fields_to_compare):
-            if has_full_rows and (field not in row or field not in rebuilt):
+            if has_full_rows and field == "gates" and field in row and field not in rebuilt:
+                # Full WP0 rows persist layered gates. Rebuild the gates from
+                # the same candidate and technical context before comparing,
+                # instead of treating the audit tool's omitted derived field
+                # as a data corruption.
+                ticker = str(rebuilt.get("ticker") or row.get("ticker") or "").upper()
+                rebuilt_value = _candidate_gate_audit(
+                    rebuilt, trading_contexts.get(ticker, {})
+                )
+                equal = _same_candidate_field(field, row.get(field), rebuilt_value)
+            elif has_full_rows and (field not in row or field not in rebuilt):
                 equal = (
                     _same_candidate_field(field, row.get(field), rebuilt.get(field))
                     if field == "invalid_quote_fields" else False
                 )
+                rebuilt_value = rebuilt.get(field)
             elif field in row and not has_full_rows:
                 equal = _same_value(row.get(field), rebuilt.get(field))
+                rebuilt_value = rebuilt.get(field)
             else:
                 equal = _same_candidate_field(field, row.get(field), rebuilt.get(field))
+                rebuilt_value = rebuilt.get(field)
             if not equal:
                 if _is_unreplayable_normalized_quote_marker(field, row, rebuilt, quote):
                     unreplayable_quote_rows.add(identity)
@@ -471,7 +489,7 @@ def _audit_full_candidate_arithmetic(
                     "con_id": identity[0],
                     "strategy": identity[1],
                     "actual": row.get(field),
-                    "rebuilt": rebuilt.get(field),
+                    "rebuilt": rebuilt_value,
                 })
     if not has_full_rows:
         limitations["historical_candidate_rows_not_persisted"] = max(0, len(expected_keys) - persisted_compared)

@@ -270,6 +270,27 @@ def test_support_resistance_band_is_not_used_as_expected_value_forecast(monkeypa
     assert all(target is None for target in seen_targets)
 
 
+@pytest.mark.parametrize(
+    ('raw_iv', 'expected_decimal'),
+    [(1.05, 1.05), (72.87, 0.7287), (0.7287, 0.7287)],
+)
+def test_module22_surface_iv_uses_shared_volatility_units(raw_iv, expected_decimal):
+    surface = OptimalStrikeCalculator._build_surface_from_option_chain(
+        {
+            'calls': [
+                {'strike': strike, 'impliedVolatility': raw_iv}
+                for strike in (90, 95, 100, 105, 110)
+            ],
+            'puts': [],
+        },
+        current_price=100,
+        days_to_expiration=30,
+    )
+
+    assert surface is not None
+    assert surface.get_iv(100, 30, 100) == pytest.approx(expected_decimal)
+
+
 def test_explicit_horizon_target_is_forwarded_to_expected_value_model(monkeypatch):
     calc = OptimalStrikeCalculator()
     seen_targets = []
@@ -327,8 +348,8 @@ def test_module22_preserves_ibkr_missing_liquidity_metadata_in_ranking_output():
 
     assert result['top_recommendations']
     top = result['top_recommendations'][0]
-    assert top['volume'] == 0
-    assert top['open_interest'] == 0
+    assert top['volume'] is None
+    assert top['open_interest'] is None
     assert top['raw_volume'] is None
     assert top['raw_open_interest'] is None
     assert top['raw_delta'] is None
@@ -341,6 +362,7 @@ def test_module22_preserves_ibkr_missing_liquidity_metadata_in_ranking_output():
         'theta',
         'vega',
     ]
+    assert top['liquidity_score'] == 0.0
 
 
 def test_module22_priority_a3_event_penalty_reduces_short_call_score():

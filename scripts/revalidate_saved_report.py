@@ -10,43 +10,14 @@ from __future__ import annotations
 import argparse
 import copy
 import json
-import math
 import sys
 from pathlib import Path
-from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 from output_layer.report_generator import ReportGenerator
-
-
-def _repair_open_interest(value: Any) -> None:
-    """Align candidate OI with its quote-quality OI when aliases are null/NaN."""
-    if not isinstance(value, dict):
-        return
-    quality = value.get("quote_quality")
-    quality_oi = quality.get("open_interest") if isinstance(quality, dict) else None
-    try:
-        quality_oi = float(quality_oi)
-    except (TypeError, ValueError):
-        quality_oi = None
-    current_oi = value.get("open_interest")
-    try:
-        current_oi = float(current_oi)
-    except (TypeError, ValueError):
-        current_oi = None
-    if quality_oi is not None and math.isfinite(quality_oi) and quality_oi > 0:
-        if current_oi is None or not math.isfinite(current_oi) or current_oi == 0:
-            value["open_interest"] = int(quality_oi) if quality_oi.is_integer() else quality_oi
-    for child in value.values():
-        if isinstance(child, dict):
-            _repair_open_interest(child)
-        elif isinstance(child, list):
-            for item in child:
-                if isinstance(item, dict):
-                    _repair_open_interest(item)
 
 
 def revalidate_saved_report(
@@ -64,7 +35,6 @@ def revalidate_saved_report(
     document = json.loads(source_path.read_text(encoding="utf-8"))
     raw_data = copy.deepcopy(document.get("raw_data") or {})
     calculations = copy.deepcopy(document.get("calculations") or {})
-    _repair_open_interest(calculations.get("option_candidate_comparison") or {})
 
     metadata = document.get("metadata") or {}
     resolved_ticker = str(ticker or raw_data.get("ticker") or metadata.get("ticker") or "UNKNOWN").upper()

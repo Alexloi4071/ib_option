@@ -15,7 +15,7 @@
 | 正股／期權觀察對齊 | 602／602 合約保存 stock_quote_context；本地觀察間隔 0–2 秒，資料經排名保留 | 補算沿用初始股價的缺陷已於全鏈掃描後修復並單合約補驗；本地接收時間不是提供者模型計算時間 |
 | 正股訂閱／股息重用 | 單合約補驗只有一次正股 tick 456 串流及一次期權串流；股息和補算沒有增加行情請求 | 全鏈掃描當時的 monitor 計數未含股息 helper 額外訂閱，該缺陷其後已修；不能宣稱所有底層 API 已全面去重 |
 | 期權成交量及 OI 數值 | 舊官方 tick 文件列出成交量 29／30、generic 100，以及 OI 27／28、generic 101；保存樣本有數值 | 可保留原值、缺失及收到時間；數值可取不代表 OI 的計算日期可取 |
-| OI as-of 日期 | 最新 RTH 602／602 缺失；舊樣本 626／626 亦缺失；目前讀到的 tickSize 回呼沒有隨附 OI 日期 | 不能用抓取日期、昨日或本地時間推定；新鮮 OI 證據閘門維持未通過 |
+| OI as-of 日期 | 最新 RTH 602／602 缺失；舊樣本 626／626 亦缺失；目前讀到的 tickSize 回呼沒有隨附 OI 日期 | 原 fail-closed 規則仍適用於 OI 變化、Max Pain／GEX、日對日比較及 quote condition。原始限制文字保留為歷史規則：「不能用抓取日期、昨日或本地時間推定；新鮮 OI 證據閘門維持未通過」。根據使用者 2026-11-28 的明確窄範圍例外，只可用 NYSE previous-trading-day close 推定日期作流動性判斷，來源必須標記 `inferred_previous_trading_day_close`，不可宣稱為 IBKR API 日期。User decision 2026-11-28: OI as-of inference APPROVED, LIMITED TO LIQUIDITY JUDGEMENT ONLY. |
 | Quote-condition／報價 firmness | 最新 RTH 602／602 缺失；普通 reqMktData 和專用探測仍無可用證據 | 沒有提供者證據就維持不可驗證；AllLast.specialConditions 是成交條件，不可代替 |
 | 提供者報價時間 | 最新 RTH 602／602 無提供者 quote timestamp；有本地 observation time | 收到時間與來源時間分開；tick 45 是最後成交時間，不可填成 bid／ask 或 OI 的 as-of |
 | 合約乘數及股份交付 | 保存身份可核對乘數；最新 602 張缺少明確股份交付內容 | 乘數 100 不能單獨證明合約未經公司行動調整；調整合約的資金／交付需另驗 |

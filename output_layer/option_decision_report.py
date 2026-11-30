@@ -83,8 +83,8 @@ def _find_quote(result: dict, ticker: str, expiry: str, candidate: dict) -> dict
         "calls" if right == "C" else "puts", []
     )
     identity = candidate.get("contract_identity") or {}
-    con_id = identity.get("conId") or identity.get("con_id")
-    symbol = identity.get("localSymbol") or identity.get("local_symbol")
+    con_id = identity.get("conId") or identity.get("con_id") or candidate.get("conId") or candidate.get("con_id")
+    symbol = identity.get("localSymbol") or identity.get("local_symbol") or candidate.get("localSymbol") or candidate.get("local_symbol")
     if not con_id and not symbol:
         return {}
     matches = []
@@ -103,7 +103,98 @@ def _find_quote(result: dict, ticker: str, expiry: str, candidate: dict) -> dict
         if row.get("right", right) != right or _number(row.get("strike")) != _number(candidate.get("strike")):
             continue
         matches.append(row)
-    return matches[0] if len(matches) == 1 else {}
+    if len(matches) != 1:
+        return {}
+
+    # The ranking/audit row is part of the same saved candidate snapshot, but
+    # older collectors did not copy OI provenance into ``snapshots``.  Merge
+    # only fields belonging to this exact contract so the report cannot show a
+    # different OI date in another section.  A conflicting value is retained
+    # as an explicit diagnostic instead of being silently overwritten.
+    quote = dict(matches[0])
+    candidate_identity = candidate.get("contract_identity") or {}
+    candidate_con_id = (
+        candidate_identity.get("conId") or candidate_identity.get("con_id")
+        or candidate.get("conId") or candidate.get("con_id")
+    )
+    candidate_symbol = (
+        candidate_identity.get("localSymbol") or candidate_identity.get("local_symbol")
+        or candidate.get("localSymbol") or candidate.get("local_symbol")
+    )
+    candidate_strategy = candidate.get("strategy")
+
+    def same_candidate(row: Any) -> bool:
+        if not isinstance(row, dict):
+            return False
+        if row.get("ticker", ticker) != ticker or row.get("expiration", expiry) != expiry:
+            return False
+        if row.get("strategy") and row.get("strategy") != candidate_strategy:
+            return False
+        row_id = row.get("conId") or row.get("con_id")
+        row_symbol = row.get("localSymbol") or row.get("local_symbol")
+        if candidate_con_id and row_id is not None:
+            return str(row_id) == str(candidate_con_id)
+        if candidate_symbol and row_symbol:
+            return row_symbol == candidate_symbol
+        return False
+
+    provenance_rows = [
+        row for row in result.get("candidate_audit_rows") or [] if same_candidate(row)
+    ]
+    provenance_rows.extend(
+        row for row in result.get("ranked") or []
+        if same_candidate(row) and row not in provenance_rows
+    )
+    provenance_rows.append(candidate)
+    provenance_fields = (
+        "open_interest_as_of",
+        "open_interest_as_of_source",
+        "open_interest_as_of_status",
+        "open_interest_observed_at",
+        "open_interest_age_days",
+        "open_interest_age_trading_days",
+        "open_interest_freshness",
+        "open_interest_source",
+    )
+
+    def provenance_missing(value: Any) -> bool:
+        return value is None or str(value).strip().lower() in {
+            "", "none", "unknown", "unavailable", "missing", "not_provided",
+        }
+
+    conflicts = []
+    candidate_oi_values = [
+        _number(row.get("open_interest", row.get("openInterest")))
+        for row in provenance_rows if isinstance(row, dict)
+    ]
+    candidate_oi_values = [value for value in candidate_oi_values if value is not None]
+    snapshot_oi = _number(quote.get("open_interest", quote.get("openInterest")))
+    if snapshot_oi is not None and any(value != snapshot_oi for value in candidate_oi_values):
+        conflicts.append("open_interest")
+    elif snapshot_oi is None and candidate_oi_values and len(set(candidate_oi_values)) == 1:
+        quote["open_interest"] = candidate_oi_values[0]
+    elif len(set(candidate_oi_values)) > 1:
+        conflicts.append("open_interest")
+
+    for field in provenance_fields:
+        snapshot_value = quote.get(field)
+        source_values = list(dict.fromkeys(
+            str(row.get(field)) for row in provenance_rows
+            if isinstance(row, dict) and not provenance_missing(row.get(field))
+        ))
+        if len(source_values) > 1:
+            conflicts.append(field)
+        elif provenance_missing(snapshot_value) and source_values:
+            source_value = next(
+                row.get(field) for row in provenance_rows
+                if isinstance(row, dict) and not provenance_missing(row.get(field))
+            )
+            quote[field] = source_value
+        elif not provenance_missing(snapshot_value) and source_values and str(snapshot_value) != source_values[0]:
+            conflicts.append(field)
+    if conflicts:
+        quote["open_interest_provenance_conflicts"] = conflicts
+    return quote
 
 
 def _observation_time(result: dict) -> str:
@@ -127,6 +218,131 @@ def _observation_time(result: dict) -> str:
         return "未提供可識別的資料時間"
 
 
+def build_ibkr_session_metadata(result: dict) -> dict:
+    """Normalize read-only IBKR session provenance for saved reports."""
+    result = result if isinstance(result, dict) else {}
+    context = result.get("ibkr_context") or {}
+    context = context if isinstance(context, dict) else {}
+    api_status = result.get("api_status") or {}
+    api_status = api_status if isinstance(api_status, dict) else {}
+    metadata = result.get("metadata") or {}
+    metadata = metadata if isinstance(metadata, dict) else {}
+    prior = metadata.get("ibkr_session") or result.get("ibkr_session") or {}
+    prior = prior if isinstance(prior, dict) else {}
+    mode = str(prior.get("ibkr_mode") or api_status.get("ibkr_mode") or result.get("mode") or "").lower()
+    if result.get("dry_run"):
+        mode = "off"
+
+    enabled = prior.get("ibkr_enabled")
+    if enabled is None:
+        enabled = api_status.get("ibkr_enabled")
+    if enabled is None:
+        enabled = result.get("ibkr_enabled")
+    if enabled is None and mode in {"paper", "live"}:
+        enabled = True
+    if enabled is None and context.get("connection") == "failed":
+        enabled = True
+    if enabled is None and context:
+        enabled = bool(context.get("read_only") or context.get("market_data"))
+
+    connected = prior.get("ibkr_connected")
+    if connected is None:
+        connected = api_status.get("ibkr_connected")
+    if connected is None:
+        connected = bool(context) and context.get("connection") != "failed" and bool(
+            context.get("market_data") or context.get("read_only")
+        )
+
+    market = context.get("market_data") or context.get("market_data_type") or {}
+    if not market:
+        market = prior.get("market_data") or {}
+    if not market:
+        market = api_status.get("market_data") or {}
+    if isinstance(market, dict):
+        market_type = market.get("code", market.get("market_data_type", market.get("type")))
+        market_label = market.get("data_type") or market.get("name")
+    else:
+        market_type = market
+        market_label = None
+    if market_label is None:
+        market_label = {
+            1: "Live", 2: "Frozen", 3: "Delayed", 4: "Delayed frozen",
+            "1": "Live", "2": "Frozen", "3": "Delayed", "4": "Delayed frozen",
+        }.get(market_type)
+    if connected is not True:
+        market_type = None
+        market_label = None
+
+    timestamps = []
+    underlying_observations = context.get("underlying_price_observed_at") or {}
+    if not isinstance(underlying_observations, dict):
+        underlying_observations = {}
+    for value in underlying_observations.values():
+        if value:
+            timestamps.append(value)
+    for row in result.get("candidate_audit_rows") or result.get("ranked") or []:
+        if isinstance(row, dict):
+            value = row.get("quote_observed_at") or row.get("observed_at") or row.get("captured_at")
+            if value:
+                timestamps.append(value)
+    parsed_timestamps = []
+    for value in timestamps:
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if parsed.tzinfo is not None:
+                parsed_timestamps.append(parsed)
+        except (TypeError, ValueError):
+            continue
+    observed_at = max(parsed_timestamps).astimezone(ZoneInfo("UTC")) if parsed_timestamps else None
+    configured_opra = prior.get("opra_subscribed", api_status.get("opra_subscribed"))
+    if configured_opra is None:
+        configured_opra = context.get("opra_subscribed") or "unknown_verify_in_client_portal"
+
+    return {
+        "ibkr_enabled": enabled,
+        "ibkr_connected": connected,
+        "ibkr_mode": mode if mode in {"paper", "live"} and enabled is not False else "off" if enabled is False or result.get("dry_run") else "unknown",
+        "ibkr_host": context.get("host", prior.get("ibkr_host", api_status.get("ibkr_host"))),
+        "ibkr_port": context.get("port", prior.get("ibkr_port", api_status.get("ibkr_port"))),
+        "client_id": context.get("client_id", prior.get("client_id", api_status.get("ibkr_client_id"))),
+        "market_data_type": market_type,
+        "market_data_type_label": market_label,
+        "market_data_type_source": (
+            context.get("market_data_type_source") or prior.get("market_data_type_source")
+            or api_status.get("market_data_type_source")
+            or ("live_session" if connected is True and market_type is not None else "unavailable")
+        ),
+        "opra_subscribed": configured_opra,
+        "observed_at_et": observed_at.astimezone(ZoneInfo("America/New_York")).isoformat() if observed_at else None,
+        "observed_at_local": observed_at.astimezone(ZoneInfo("Asia/Macau")).isoformat() if observed_at else None,
+        "provider_timestamp": "not_provided_by_ibkr_api",
+    }
+
+
+def _ibkr_session_lines(session: dict) -> list[str]:
+    enabled = {True: "是", False: "否", None: "未提供"}.get(session.get("ibkr_enabled"), "未提供")
+    connected = {True: "是", False: "否", None: "未提供"}.get(session.get("ibkr_connected"), "未提供")
+    mode = {"paper": "Paper", "live": "Live", "off": "關閉", "unknown": "未提供"}.get(
+        session.get("ibkr_mode"), "未提供"
+    )
+    market_type = session.get("market_data_type")
+    market_label = session.get("market_data_type_label") or "未提供"
+    opra = session.get("opra_subscribed")
+    if opra in (None, "unknown_verify_in_client_portal", "unknown — verify in Client Portal"):
+        opra = "未知，請於 Client Portal 核實"
+    lines = [
+        f"IBKR 工作階段：啟用={enabled}；連線={connected}；模式={mode}；連接埠={session.get('ibkr_port') or '未提供'}；Client ID={session.get('client_id') or '未提供'}。",
+        f"市場資料類型：{market_type if market_type is not None else '未提供'}（{market_label}）；來源={session.get('market_data_type_source') or '未提供'}；OPRA={opra}。",
+        f"本機觀察時間：美東={session.get('observed_at_et') or '未提供'}；澳門={session.get('observed_at_local') or '未提供'}；供應商時間戳={session.get('provider_timestamp') or '未提供'}。",
+    ]
+    if session.get("ibkr_enabled") is False:
+        lines.extend([
+            "IBKR 已停用，因此本次無法取得期權鏈；這是系統設定狀態，並非市場數據訂閱問題。",
+            "決策狀態：NO_TRADE；原因：ibkr_disabled。",
+        ])
+    return lines
+
+
 def _candidate_lines(result: dict, ticker: str, expiry: str, strategy: str, candidate: dict, *,
                      model_spot: float | None = None) -> list[str]:
     metrics = _metrics(candidate)
@@ -144,6 +360,8 @@ def _candidate_lines(result: dict, ticker: str, expiry: str, strategy: str, cand
         f"  損益兩平價 {_money(metrics.get('breakeven'))}。",
         f"  最大盈利 {profit_text}；最大虧損 {loss_text}。",
         f"  模型預期損益 {_money(metrics.get('expected_value_per_contract'), signed=True)}／張。",
+        f"  預測波動率 EV {_money(metrics.get('ev_forecast_vol', metrics.get('ev_forecast', metrics.get('expected_value_per_contract'))), signed=True)}／張；"
+        f"市場 IV {_percent(metrics.get('market_iv_decimal'))} 下 EV {_money(metrics.get('ev_at_market_iv'), signed=True)}／張。",
         f"  預期損益／最大風險 {_percent(metrics.get('expected_return_on_max_loss'))}。",
         f"  到期獲利機率 {_percent(metrics.get('probability_of_profit_at_expiry'), probability=True)}。",
         f"  期間觸及行使價機率 {_percent(metrics.get('probability_of_touch_strike'), probability=True)}。",
@@ -453,6 +671,154 @@ def _candidate_rank_row(result: dict, ticker: str, expiry: str, candidate: dict)
     return {}
 
 
+_GATE_LABELS = {
+    "provider_evidence": "提供者證據",
+    "quote_execution": "報價執行品質",
+    "liquidity": "流動性",
+    "model_ev": "模型預期值",
+    "direction": "技術方向",
+    "risk_and_capital": "風險與資金",
+}
+
+_GATE_REASON_LABELS = {
+    "exchange_provenance_missing,quote_condition_unverified": "交易所來源及報價條件未提供",
+    "provider_evidence_warnings_do_not_block_execution_review": "提供者欄位缺失只作警告，不單獨阻擋覆核",
+    "ranking_feature_only_no_standalone_trade_threshold": "只作排名特徵，沒有獨立交易門檻",
+    "diagnostic_expected_value_available": "診斷模型預期值可計算",
+    "direction_unavailable_or_not_aligned": "方向資料未取得或策略方向未對齊",
+    "assignment_capital_unverified": "指派資金或備兌條件未核實",
+}
+
+_GATE_THRESHOLD_LABELS = {
+    "provider metadata gaps are warnings and cannot prove quote execution quality": "提供者欄位缺失只可列為警告，不能證明可成交品質",
+    "valid, current, two-sided executable entry quote and no hard execution blockers": "入場報價有效、最近觀察、具雙邊報價且沒有硬性執行阻擋",
+    "reported as ranking inputs; no independent hard threshold configured": "只報告為排名輸入，未設定獨立硬性門檻",
+    "input completeness only; expected value is a model estimate, not calibrated win rate or trade approval": "只檢查輸入完整性；預期值是模型估計，不是校準勝率或交易批准",
+    "directional strategy must agree with available technical bias; neutral/unavailable is not an alignment": "方向性策略必須與可用技術方向一致；中性或未取得不算一致",
+    "finite-risk structure and verified required capital/coverage for short positions": "短倉須有有限風險結構及已核實的資金／備兌條件",
+}
+
+
+def _gate_scalar_text(value: Any) -> str:
+    if isinstance(value, bool):
+        return "是" if value else "否"
+    if value is None:
+        return "未提供"
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return "未提供"
+        return f"{value:.4g}"
+    return str(value)
+
+
+def _gate_value_text(value: Any) -> str:
+    if isinstance(value, dict):
+        return "；".join(
+            f"{key}={_gate_value_text(item)}" for key, item in value.items()
+        ) or "未提供"
+    if isinstance(value, (list, tuple)):
+        return "、".join(_gate_value_text(item) for item in value) or "未提供"
+    return _gate_scalar_text(value)
+
+
+def _event_gate_text(context: dict, expiry: str) -> str:
+    event = context.get("earnings") or {}
+    event_date = event.get("date")
+    if not event_date:
+        return "未提供（本次沒有財報事件日期證據）"
+    try:
+        crosses = datetime.fromisoformat(str(event_date)).date() <= datetime.fromisoformat(expiry).date()
+    except (TypeError, ValueError):
+        return "未提供（財報日期格式無法核對）"
+    status = "會跨越到期日" if crosses else "不會跨越到期日"
+    source = event.get("source") or "來源未提供"
+    return f"{status}；事件日={event_date}；狀態={event.get('status') or '未提供'}；來源={source}"
+
+
+def _final_gate_lines(result: dict, ticker: str, expiry: str, decision: dict) -> list[str]:
+    """Render the saved final-condition evidence without inventing missing gates."""
+    context = _trading_context(result, ticker)
+    lines = [
+        "",
+        "交易條件檢查（Final Gates）",
+        "本段只列出同一保存快照已有的條件證據；未提供的項目不視為通過。",
+        "模型 EV 閘門記錄排名引擎的預期值輸入；逐策略詳解的共用分布 EV 是另一計算口徑，兩者數值不應直接視為同一結果。",
+    ]
+    for strategy, label in STRATEGIES.items():
+        summary = (decision.get("strategy_summary") or {}).get(strategy) or {}
+        candidate = summary.get("best_candidate") or summary.get("diagnostic_candidate")
+        lines.append("")
+        lines.append(f"  {label}")
+        if not isinstance(candidate, dict):
+            lines.append("    沒有保存可供逐 gate 覆核的候選。")
+            continue
+        row = _candidate_rank_row(result, ticker, expiry, candidate)
+        gates = row.get("gates") or []
+        gate_by_name = {
+            str(item.get("gate")): item for item in gates if isinstance(item, dict) and item.get("gate")
+        }
+
+        def append_gate(name: str) -> None:
+            gate = gate_by_name.get(name)
+            if not gate:
+                lines.append(f"    {_GATE_LABELS.get(name, name)}：未提供 gate 證據。")
+                return
+            passed = "通過" if gate.get("passed") is True else "未通過"
+            severity = {"BLOCKER": "硬性阻擋", "WARNING": "警告", "INFO": "資訊"}.get(
+                str(gate.get("severity") or ""), str(gate.get("severity") or "未提供")
+            )
+            reason = _GATE_REASON_LABELS.get(str(gate.get("reason")), str(gate.get("reason") or "未提供"))
+            threshold = _GATE_THRESHOLD_LABELS.get(
+                str(gate.get("threshold")), str(gate.get("threshold") or "未提供")
+            )
+            lines.append(
+                f"    {_GATE_LABELS.get(name, name)}：{passed}（{severity}）；"
+                f"原因={reason}；實際值={_gate_value_text(gate.get('value'))}；門檻={threshold}。"
+            )
+
+        append_gate("direction")
+        append_gate("quote_execution")
+        lines.append(f"    財報跨期檢查：{_event_gate_text(context, expiry)}。")
+        if strategy == "short_put":
+            module22 = row.get("module22_short_put_filter") or row.get("module22_filter")
+            if module22 is None:
+                lines.append("    Module 22 短 Put 過濾：未提供本次跨標的掃描的 Module 22 過濾證據。")
+            else:
+                lines.append(f"    Module 22 短 Put 過濾：{_gate_value_text(module22)}。")
+        else:
+            lines.append("    Module 22 短 Put 過濾：不適用此策略。")
+        append_gate("risk_and_capital")
+        expiry_scope = row.get("module27_expiry_scope") or row.get("expiry_scope")
+        if expiry_scope is None:
+            lines.append("    Module 27 到期日範圍：未執行多期限比較；本報告只覆核指定到期日。")
+        else:
+            lines.append(f"    Module 27 到期日範圍：{_gate_value_text(expiry_scope)}。")
+        execution_gate = row.get("execution_gate")
+        execution_label = {
+            "pass": "通過",
+            "review_required": "需要人工覆核",
+            "blocked": "阻擋",
+        }.get(str(execution_gate), "未提供")
+        lines.append(f"    最終執行 wrapper：{execution_label}；保存狀態={execution_gate or '未提供'}。")
+        account = result.get("account_evidence") or {}
+        if account:
+            lines.append(f"    account_context：{_gate_value_text(account.get('status') or '未提供')}。")
+        else:
+            lines.append("    account_context：未提供；本次沒有帳戶現金／保證金證據。")
+
+        failed = [
+            gate for gate in gates
+            if isinstance(gate, dict) and gate.get("passed") is not True
+            and gate.get("gate") != "provider_evidence"
+        ]
+        if failed:
+            remaining = "、".join(_GATE_LABELS.get(str(gate.get("gate")), str(gate.get("gate"))) for gate in failed)
+            lines.append(f"    排除提供者證據警告後的剩餘阻擋／覆核：{remaining}。")
+        else:
+            lines.append("    排除提供者證據警告後：沒有保存的失敗 gate。")
+    return lines
+
+
 def _model_interpretation_lines(strategy: str, candidate: dict, metrics: dict, quote: dict, row: dict) -> list[str]:
     blockers = []
     blockers.extend(metrics.get("selection_blockers") or [])
@@ -507,10 +873,21 @@ def _strategy_rank_detail_lines(result: dict, ticker: str, expiry: str, strategy
                        and str((candidate.get('contract_identity') or {})['conId']) == str(row.get('conId') or row.get('con_id'))), {})
         common_available = common.get('status') == 'available'
         ev = common.get('expected_value_per_contract') if common_available else row.get('diagnostic_expected_value_per_contract')
+        forecast_ev = common.get('ev_forecast_vol', common.get('ev_forecast', ev)) if common_available else (
+            row.get('ev_forecast_vol', row.get('ev_forecast', ev))
+        )
+        market_iv = common.get('market_iv_decimal') if common_available else None
+        market_iv_ev = common.get('ev_at_market_iv') if common_available else None
         pop = common.get('probability_of_profit_at_expiry') if common_available else row.get('diagnostic_probability_of_profit')
         model_label = '共用分布模型' if common_available else '原特徵引擎診斷'
-        oi = _fixed(row.get("open_interest"), 0)
-        oi_date = row.get("open_interest_as_of") or "日期未確認"
+        quote = _find_quote(result, ticker, expiry, row)
+        oi_value = quote.get("open_interest") if quote.get("open_interest") is not None else row.get("open_interest")
+        oi = _fixed(oi_value, 0) if _number(oi_value) is not None else "未提供"
+        oi_date = quote.get("open_interest_as_of") or row.get("open_interest_as_of") or "日期未確認"
+        volume_value = quote.get("volume") if quote.get("volume") is not None else row.get("volume")
+        volume = _fixed(volume_value, 0) if _number(volume_value) is not None else "未提供"
+        oi_conflicts = quote.get("open_interest_provenance_conflicts") or []
+        oi_warning = "；來源不一致，未核實" if oi_conflicts else ""
         quote_time = row.get("quote_observed_at") or row.get("observed_at") or "觀察時間未提供"
         gate = "受阻／僅供診斷" if row.get("execution_blocked", True) else "可供覆核"
         reasons = list(dict.fromkeys(_reason_label(value) for value in row.get("execution_block_reasons") or []))
@@ -539,9 +916,11 @@ def _strategy_rank_detail_lines(result: dict, ticker: str, expiry: str, strategy
             f"         Delta={_fixed(row.get('delta'), 4)}；IV={_percentage_points(row.get('implied_volatility_percent'))}。",
             f"         行情：買價/賣價={_money(row.get('bid'))}/股 / {_money(row.get('ask'))}/股。",
             f"         報價品質：價差={_percentage_points(row.get('spread_pct'))}。",
-            f"         流動性：OI={oi}（{oi_date}）；成交量={_fixed(row.get('volume'), 0)}。",
+            f"         流動性：OI={oi}（{oi_date}{oi_warning}）；成交量={volume}。",
             f"         {model_label}：診斷 EV {_money(ev, signed=True)}／張；"
             f"到期獲利機率 {_percent(pop, probability=True)}。",
+            f"         EV 對照：預測波動率 EV {_money(forecast_ev, signed=True)}／張；"
+            f"市場 IV {_percent(market_iv)}；市場 IV EV {_money(market_iv_ev, signed=True)}／張。",
             f"         排名分項：{component_lines[0]}。",
             *[f"         {part}。" for part in component_lines[1:]],
             f"         數據來源：{_status_label(row.get('snapshot_source'))}；本機觀察 {quote_time}。",
@@ -681,7 +1060,8 @@ def _model_detail_lines(result: dict, ticker: str, expiry: str, decision: dict) 
         metrics = _metrics(candidate)
         quote = _find_quote(result, ticker, expiry, candidate)
         row = _candidate_rank_row(result, ticker, expiry, candidate)
-        merged_quote = {**row, **quote}
+        merged_quote = dict(row)
+        merged_quote.update({key: value for key, value in quote.items() if value is not None})
         identity = candidate.get("contract_identity") or {}
         lines.extend([
             f"    合約：行使價 {_strike(candidate.get('strike'))}；conId={identity.get('conId') or identity.get('con_id') or '未提供'}；"
@@ -691,12 +1071,17 @@ def _model_detail_lines(result: dict, ticker: str, expiry: str, decision: dict) 
             lines.extend([
             f"    行情輸入：市場買價={_money(merged_quote.get('bid'))}／股；"
             f"市場賣價={_money(merged_quote.get('ask'))}／股。",
-            f"    成交量={_fixed(merged_quote.get('volume'), 0)}；OI={_fixed(merged_quote.get('open_interest'), 0)}；"
+            f"    成交量={_fixed(merged_quote.get('volume'), 0) if _number(merged_quote.get('volume')) is not None else '未提供'}；"
+            f"OI={_fixed(merged_quote.get('open_interest'), 0) if _number(merged_quote.get('open_interest')) is not None else '未提供'}；"
             f"OI 日期={merged_quote.get('open_interest_as_of') or '未確認'}。",
                 f"    波動率輸入：IV={_percentage_points(merged_quote.get('implied_volatility_percent'))}；"
                 f"HV={_percentage_points(merged_quote.get('realized_volatility_pct'))}；"
                 f"IV 來源={_status_label(merged_quote.get('iv_source_effective') or merged_quote.get('iv_source'))}。",
             ])
+            oi_conflicts = merged_quote.get("open_interest_provenance_conflicts") or []
+            if oi_conflicts:
+                fields = "、".join(oi_conflicts)
+                lines.append(f"    警告：同一合約的保存 OI 欄位來源不一致（{fields}），本報告不視為已核實。")
         else:
             lines.extend([
                 "    行情輸入：沒有與合約身份一致的保存報價；未顯示買賣價、成交量和 OI。",
@@ -880,7 +1265,10 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
     """Present trading costs, payoffs and probabilities from one common model."""
     separator = "=" * 64
     lines = [separator, f"期權交易分析報告｜{ticker}", separator,
-             f"行情觀察：{_observation_time(result)}", "金額以每張合約美元計；以下沿用該次保存行情。", ""]
+             f"行情觀察：{_observation_time(result)}"]
+    session = build_ibkr_session_metadata(result)
+    lines.extend(_ibkr_session_lines(session))
+    lines.extend(["金額以每張合約美元計；以下沿用該次保存行情。", ""])
     fallback_note = render_expiry_fallback_note(result, ticker)
     if fallback_note:
         lines.extend([fallback_note, ""])
@@ -904,12 +1292,15 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
         independent = decision.get('selection_scope') == 'independent_strategies'
         selected = decision.get("selected_candidate")
         eligible = _number(decision.get("eligible_count")) or 0
+        if session.get("ibkr_enabled") is False:
+            eligible = 0
         preferred = selected if (
             isinstance(selected, dict) and decision.get("status") == "available"
             and decision.get("action") == "MODEL_PREFERENCE" and eligible > 0
             and selected.get("execution_gate") == "pass"
             and _metrics(selected).get("status") == "available"
             and not _metrics(selected).get("selection_blockers")
+            and session.get("ibkr_enabled") is not False
         ) else None
         reference = None if independent else preferred or decision.get("diagnostic_candidate")
         lines.extend([f"到期日：{expiry}", "", "決策摘要", ""])
@@ -1016,12 +1407,20 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
             if independent:
                 quote = _find_quote(result, ticker, expiry, candidate)
                 if quote:
+                    oi_value = _number(quote.get("open_interest"))
+                    volume_value = _number(quote.get("volume"))
+                    oi_text = _fixed(oi_value, 0) if oi_value is not None else "未提供"
+                    volume_text = _fixed(volume_value, 0) if volume_value is not None else "未提供"
+                    oi_warning = (
+                        "；來源不一致，未核實"
+                        if quote.get("open_interest_provenance_conflicts") else ""
+                    )
                     lines.extend([
                         "  合約行情",
                         f"    買價 {_money(quote.get('bid'))}／股；賣價 {_money(quote.get('ask'))}／股。",
                         f"    Delta {_fixed(quote.get('delta'), 4)}；IV {_percentage_points(quote.get('implied_volatility_percent'))}。",
-                        f"    OI {_fixed(quote.get('open_interest'), 0)}（{quote.get('open_interest_as_of') or '日期未確認'}）；"
-                        f"成交 {_fixed(quote.get('volume'), 0)}。",
+                        f"    OI {oi_text}（{quote.get('open_interest_as_of') or '日期未確認'}{oi_warning}）；"
+                        f"成交 {volume_text}。",
                     ])
                 assessment = _metrics(candidate).get('direction_assessment')
                 direction_note = {'aligned': '與日線方向相符', 'against': '與日線方向相反，需要反轉或對沖目的',
@@ -1048,7 +1447,12 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
                               f"市場買價 {_money(quote.get('bid'))}／股；市場賣價 {_money(quote.get('ask'))}／股。"])
                 oi, volume = _number(quote.get("open_interest")), _number(quote.get("volume"))
                 oi_date = "日期未確認" if not quote.get("open_interest_as_of") else str(quote["open_interest_as_of"])
-                lines.append(f"未平倉合約 {oi:,.0f}（{oi_date}）；當日成交 {volume:,.0f}。" if oi is not None and volume is not None else "未平倉合約或成交量資料未齊。")
+                if quote.get("open_interest_provenance_conflicts"):
+                    lines.append("警告：同一合約的保存 OI 欄位來源不一致，該 OI 日期不可視為已核實。")
+                lines.append(
+                    f"未平倉合約 {_fixed(oi, 0) if oi is not None else '未提供'}（{oi_date}）；"
+                    f"當日成交 {_fixed(volume, 0) if volume is not None else '未提供'}。"
+                )
                 exchange_sources = (
                     quote.get("bid_exchange_venues") or quote.get("ask_exchange_venues")
                     or quote.get("bid_exchange_decoded") or quote.get("ask_exchange_decoded")
@@ -1087,6 +1491,7 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
         lines.append("")
         lines.extend(_event_lines(context, expiry))
         lines.extend(_model_detail_lines(result, ticker, expiry, decision))
+        lines.extend(_final_gate_lines(result, ticker, expiry, decision))
         lines.extend(_legacy_model_detail_lines(result, ticker, expiry))
     lines.append("影響建倉的限制")
     blockers = (result.get("candidate_execution_quality") or {}).get("blocker_counts") or {}

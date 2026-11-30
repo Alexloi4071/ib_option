@@ -872,7 +872,12 @@ class DataFetcher:
                             host=settings.IBKR_HOST,
                             port=port,
                             client_id=settings.IBKR_CLIENT_ID,
-                            mode=mode
+                            mode=mode,
+                            tick_tag_categories=[
+                                item.strip() for item in str(
+                                    settings.IBKR_TICK_TAG_CATEGORIES
+                                ).split(',') if item.strip()
+                            ],
                         )
 
                         # 尝试连接（不强制，失败时使用降级方案）
@@ -3315,12 +3320,50 @@ class DataFetcher:
             success_rate_stats
         )
 
+        client = self.ibkr_client
+        connected = bool(client and client.is_connected())
+        observed_at_utc = datetime.now(timezone.utc)
+        try:
+            from zoneinfo import ZoneInfo
+            observed_at_et = observed_at_utc.astimezone(ZoneInfo('America/New_York'))
+            observed_at_local = observed_at_utc.astimezone()
+        except Exception:
+            observed_at_et = observed_at_utc
+            observed_at_local = observed_at_utc
+        market_data = {}
+        if connected and client is not None:
+            try:
+                market_data = client.get_market_data_type() or {}
+            except Exception as exc:
+                market_data = {'status': 'unavailable', 'error': str(exc)}
+        tick_tag_metadata = {}
+        if client is not None:
+            getter = getattr(client, 'get_tick_tag_metadata', None)
+            if callable(getter):
+                try:
+                    tick_tag_metadata = getter() or {}
+                except Exception as exc:
+                    tick_tag_metadata = {'status': 'unavailable', 'error': str(exc)}
+
         return {
             # 原有字段
             'api_failures': self.api_failures,
             'fallback_used': self.fallback_used,
             'ibkr_enabled': self.use_ibkr,
-            'ibkr_connected': self.ibkr_client.is_connected() if self.ibkr_client else False,
+            'ibkr_connected': connected,
+            'ibkr_mode': getattr(client, 'mode', 'off') if client is not None else 'off',
+            'ibkr_host': getattr(client, 'host', None) if client is not None else None,
+            'ibkr_port': getattr(client, 'port', None) if client is not None else None,
+            'ibkr_client_id': getattr(client, 'client_id', None) if client is not None else None,
+            'opra_subscribed': 'unknown_verify_in_client_portal',
+            'market_data_type': market_data.get('code') if connected else None,
+            'market_data_type_name': market_data.get('data_type') if connected else None,
+            'market_data_type_source': 'live_session' if connected else 'unavailable',
+            'market_data_is_rth': market_data.get('is_rth') if connected else None,
+            'observed_at_et': observed_at_et.isoformat(),
+            'observed_at_local': observed_at_local.isoformat(),
+            'provider_timestamp': 'not_provided_by_ibkr_api',
+            'tick_tag_metadata': tick_tag_metadata,
 
             # 新增統計字段
             'statistics': {
@@ -7103,8 +7146,12 @@ class DataFetcher:
 
         return None
 
-    def _resolve_risk_free_rate_fallback(self, failure_reason: str) -> float:
-        """Provide a non-None fallback when FRED is unavailable."""
+    def _resolve_risk_free_rate_fallback(self, failure_reason: str) -> Optional[float]:
+        """Return only a dated/previously fetched rate when FRED is unavailable.
+
+        A hard-coded rate would make a missing macro input look like an
+        observed market value and would silently change option valuation.
+        """
         had_session_rate = isinstance(
             getattr(self, '_last_successful_risk_free_rate', None),
             (int, float),
@@ -7120,14 +7167,11 @@ class DataFetcher:
             self._record_fallback('risk_free_rate', cache_source)
             return float(cached_rate)
 
-        default_rate = 4.5
         logger.warning(
-            "! 無風險利率改用預設值 %.2f%% (原因: %s)",
-            default_rate,
+            "! 無風險利率不可用，沒有使用預設值 (原因: %s)",
             failure_reason,
         )
-        self._record_fallback('risk_free_rate', f'Default rate ({default_rate:.2f}%)')
-        return default_rate
+        return None
 
     def get_vix(self):
         """

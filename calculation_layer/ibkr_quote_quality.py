@@ -1,15 +1,18 @@
 """Quality and provenance checks for IBKR/OPRA option quotes."""
 import math
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 from typing import Any, Dict
+from zoneinfo import ZoneInfo
 
 from data_layer.freshness import DEFAULT_MAX_AGE_SECONDS, assess_freshness
+from utils.options_calendar import previous_trading_day, trading_days_between
 
 
 _NON_EXECUTABLE_CONDITIONS = {
     "invalid", "non_firm", "nonfirm", "indicative", "unreliable",
     "not firm", "not_firm", "closed", "halted", "suspended",
 }
+_EASTERN = ZoneInfo("America/New_York")
 
 
 def is_degraded_market_data(value: Any) -> bool:
@@ -64,7 +67,7 @@ def _text_or_none(value: Any) -> str | None:
 
 
 def _parse_timestamp(value: Any) -> datetime | None:
-    """Parse an ISO timestamp without inventing a timezone or source time."""
+    """Parse ISO timestamps, treating legacy naive values as Eastern time."""
     text = _text_or_none(value)
     if text is None:
         return None
@@ -72,7 +75,12 @@ def _parse_timestamp(value: Any) -> datetime | None:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except (TypeError, ValueError):
         return None
-    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+    return parsed.replace(tzinfo=_EASTERN) if parsed.tzinfo is None else parsed
+
+
+def _eastern_date(value: Any):
+    parsed = _parse_timestamp(value)
+    return parsed.astimezone(_EASTERN).date() if parsed is not None else None
 
 
 def _open_interest_timestamps(row: Dict[str, Any]) -> tuple[str | None, str | None]:
@@ -81,6 +89,8 @@ def _open_interest_timestamps(row: Dict[str, Any]) -> tuple[str | None, str | No
     )
     observed_at = _text_or_none(
         row.get("open_interest_observed_at")
+        or row.get("observed_at_et")
+        or row.get("quote_observed_at_et")
         or row.get("quote_observed_at")
         or row.get("observed_at")
         or row.get("captured_at")
@@ -134,10 +144,19 @@ def assess_ibkr_quote(
         warnings.append("invalid_quote_value")
     quote_age = row.get("quote_age_seconds")
     market_data_type = row.get("market_data_type")
-    is_live_ibkr = (
+    # IBKR's Ticker does not carry a provider timestamp.  A live market-data
+    # type plus a local observation is therefore sufficient for the
+    # observation-only freshness state even when an older row omitted its
+    # ``data_source`` label.  The provider timestamp remains unavailable and
+    # is reported separately by ``assess_freshness``.
+    live_market_data = (
         not is_degraded_market_data(market_data_type)
         and market_data_type in (1, "1", "Live", "live")
-        and "ibkr" in str(row.get("data_source") or row.get("snapshot_source") or "").lower()
+    )
+    is_live_ibkr = live_market_data and bool(
+        row.get("quote_observed_at")
+        or row.get("observed_at")
+        or row.get("captured_at")
     )
     quote_freshness = assess_freshness(
         row.get("source_timestamp") or row.get("quote_source_timestamp"),
@@ -148,13 +167,27 @@ def assess_ibkr_quote(
     )
     oi_age = row.get("open_interest_age_days")
     oi_as_of, oi_observed_at = _open_interest_timestamps(row)
+    oi_as_of_source = _text_or_none(row.get("open_interest_as_of_source"))
     oi_source = _text_or_none(
         row.get("open_interest_source") or row.get("openInterestSource")
     )
+    oi_value = row.get("open_interest")
+    if _is_missing(oi_value):
+        oi_value = row.get("openInterest")
+    has_oi_value = not _is_missing(oi_value)
+    if not oi_as_of and has_oi_value and oi_observed_at:
+        try:
+            as_of_date = previous_trading_day(oi_observed_at)
+            oi_as_of = datetime.combine(as_of_date, time(16, 0), tzinfo=_EASTERN).isoformat()
+            oi_as_of_source = "inferred_previous_trading_day_close"
+        except (TypeError, ValueError, RuntimeError):
+            warnings.append("open_interest_as_of_inference_unavailable")
     oi_as_of_status = "available" if oi_as_of else "unavailable"
     if oi_as_of and _parse_timestamp(oi_as_of) is None:
         oi_as_of_status = "invalid"
     oi_freshness = "unknown"
+    oi_age_trading_days = None
+    oi_age_calendar_days = _finite_number(oi_age)
     try:
         quote_age_number = _finite_number(quote_age)
         if quote_age_number is not None and quote_age_number > max_age_seconds:
@@ -169,31 +202,28 @@ def assess_ibkr_quote(
     except (TypeError, ValueError):
         warnings.append("invalid_quote_age")
     try:
-        oi_age_number = _finite_number(oi_age)
-        if oi_age_number is None and oi_as_of:
-            as_of_dt = _parse_timestamp(oi_as_of)
-            observed_dt = _parse_timestamp(oi_observed_at)
-            if as_of_dt is None:
-                warnings.append("invalid_open_interest_as_of")
-            elif observed_dt is not None:
-                derived_age = (observed_dt - as_of_dt).total_seconds() / 86400.0
-                if derived_age >= 0 and math.isfinite(derived_age):
-                    oi_age_number = derived_age
-                else:
-                    warnings.append("invalid_open_interest_age")
-            else:
-                warnings.append("open_interest_age_reference_unavailable")
-        if oi_age_number is not None and oi_age_number > 2:
+        if oi_as_of and oi_observed_at:
+            oi_age_trading_days = trading_days_between(oi_as_of, oi_observed_at)
+            as_of_date = _eastern_date(oi_as_of)
+            observed_date = _eastern_date(oi_observed_at)
+            if as_of_date is not None and observed_date is not None:
+                oi_age_calendar_days = max((observed_date - as_of_date).days, 0)
+        elif oi_age_calendar_days is not None:
+            oi_age_trading_days = int(math.ceil(oi_age_calendar_days))
+
+        if oi_age_trading_days is not None and oi_age_trading_days > 5:
             warnings.append("stale_open_interest")
             oi_freshness = "stale"
-        elif oi_age_number is not None and oi_age_number >= 0:
+        elif oi_age_trading_days is not None and oi_age_trading_days > 1:
+            warnings.append("open_interest_may_be_stale")
+            oi_freshness = "stale"
+        elif oi_age_trading_days is not None and oi_age_trading_days >= 0:
             oi_freshness = "fresh"
         elif not _is_missing(oi_age):
             warnings.append("invalid_open_interest_age")
             oi_freshness = "unknown"
         else:
-            oi_value = row.get("open_interest") or row.get("openInterest")
-            oi_freshness = "unknown" if not _is_missing(oi_value) else "unavailable"
+            oi_freshness = "unknown" if has_oi_value else "unavailable"
             if oi_freshness == "unknown":
                 warnings.append("open_interest_age_unavailable")
     except (TypeError, ValueError):
@@ -284,8 +314,10 @@ def assess_ibkr_quote(
             "open_interest_source": oi_source,
             "open_interest_as_of": oi_as_of,
             "open_interest_as_of_status": oi_as_of_status,
+            "open_interest_as_of_source": oi_as_of_source,
             "open_interest_observed_at": oi_observed_at,
-            "open_interest_age_days": round(oi_age_number, 6) if oi_age_number is not None else None,
+            "open_interest_age_days": round(oi_age_calendar_days, 6) if oi_age_calendar_days is not None else None,
+            "open_interest_age_trading_days": oi_age_trading_days,
             "open_interest_freshness": oi_freshness,
             "spread_pct": round(spread_pct, 4) if spread_pct is not None else None,
             "warnings": warnings, "status": "degraded" if warnings else "good",

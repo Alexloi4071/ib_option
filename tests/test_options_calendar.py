@@ -6,11 +6,24 @@ import pytest
 from utils.options_calendar import (
     EASTERN,
     remaining_trading_sessions,
+    previous_trading_day,
+    trading_days_between,
     select_explicit_intraday_expirations,
     select_default_expiration,
     select_listed_expirations,
     time_to_option_expiration_years,
 )
+
+
+def test_previous_trading_day_skips_weekends_and_thanksgiving_holiday():
+    assert previous_trading_day("2026-11-25T09:43:00-05:00") == date(2026, 11, 24)
+    assert previous_trading_day("2026-11-27T09:00:00-05:00") == date(2026, 11, 25)
+    assert previous_trading_day("2026-11-30T09:00:00-05:00") == date(2026, 11, 27)
+
+
+def test_trading_day_age_counts_sessions_after_asof_through_observation_day():
+    assert trading_days_between("2026-11-27", "2026-11-30") == 1
+    assert trading_days_between("2026-11-24", "2026-11-30") == 3
 
 
 class _MarketCalendar:

@@ -32,7 +32,11 @@ from config.settings import settings
 from data_layer.data_fetcher import DataFetcher
 from data_layer.ibkr_client import IBKRClient, normalize_ibkr_expiration
 from output_layer.output_manager import OutputPathManager
-from output_layer.option_decision_report import render_expiry_fallback_note, render_option_decision_report
+from output_layer.option_decision_report import (
+    build_ibkr_session_metadata,
+    render_expiry_fallback_note,
+    render_option_decision_report,
+)
 from scanner_service import ScannerService
 from utils.options_calendar import EASTERN, select_listed_expirations
 
@@ -262,8 +266,34 @@ def render_markdown(result: Dict[str, Any]) -> str:
         for ticker in (result.get("expiry_selection") or {}).get("fallback_by_ticker") or {}
         if (note := render_expiry_fallback_note(result, ticker))
     ]
+    session = build_ibkr_session_metadata(result)
+    if session.get("ibkr_enabled") is False:
+        session_lines = [
+            "IBKR 已停用，因此本次無法取得期權鏈；這是系統設定狀態，並非市場數據訂閱問題。",
+            "決策狀態：NO_TRADE；原因：ibkr_disabled。",
+        ]
+    else:
+        opra = session.get("opra_subscribed") or "未知，請於 Client Portal 核實"
+        enabled = session.get("ibkr_enabled")
+        connected = session.get("ibkr_connected")
+        session_lines = [
+            f"啟用={display(enabled) if enabled is not None else '未提供'}；"
+            f"連線={display(connected) if connected is not None else '未提供'}；"
+            f"模式={session.get('ibkr_mode') or '未提供'}；連接埠={session.get('ibkr_port') or '未提供'}；"
+            f"Client ID={session.get('client_id') or '未提供'}。",
+            f"市場資料類型={session.get('market_data_type') if session.get('market_data_type') is not None else '未提供'}"
+            f"（{session.get('market_data_type_label') or '未提供'}）；"
+            f"來源={session.get('market_data_type_source') or '未提供'}；OPRA={opra}。",
+            f"觀察時間：美東={session.get('observed_at_et') or '未提供'}；"
+            f"澳門={session.get('observed_at_local') or '未提供'}；"
+            f"供應商時間戳={session.get('provider_timestamp') or '未提供'}。",
+        ]
     lines = [
         "# 跨標的期權排名（唯讀）",
+        "",
+        "## IBKR 唯讀工作階段",
+        "",
+        *[f"- {line}" for line in session_lines],
         "",
         f"- 產生時間：{result.get('generated_at', 'n/a')}",
         f"- 狀態：{display(status)}",
@@ -362,7 +392,7 @@ def render_markdown(result: Dict[str, Any]) -> str:
             "## 重驗範圍",
             "",
             f"- 來源檔案：{revalidation.get('source_artifact', 'n/a')}",
-            f"- 是否重新抓取即時資料：{revalidation.get('live_refresh', False)}",
+            f"- 是否重新抓取即時資料：{display(revalidation.get('live_refresh', False))}",
             f"- 目的：{revalidation.get('purpose', 'n/a')}",
             f"- 注意：{revalidation.get('warning', '歷史重驗，不代表目前市場建議')}",
             "",
@@ -461,6 +491,23 @@ def render_markdown(result: Dict[str, Any]) -> str:
                 return "未提供"
             return f"{number * 100.0:.2f}%" if 0.0 <= number <= 1.0 else f"{number:.2f}"
 
+        def volatility_text(value: Any) -> str:
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                return display(value if value is not None else "n/a")
+            if not math.isfinite(number) or number < 0:
+                return "未提供"
+            return f"{number * 100.0:.2f}%"
+
+        def ev_comparison_text(metrics: Dict[str, Any]) -> str:
+            forecast_ev = metrics.get("ev_forecast", metrics.get("expected_value_per_contract"))
+            return (
+                f"預測波動率 EV/張={metric_text(forecast_ev)}；"
+                f"市場 IV={volatility_text(metrics.get('market_iv_decimal'))}；"
+                f"市場 IV EV/張={metric_text(metrics.get('ev_at_market_iv'))}"
+            )
+
         for key, decision in sorted(joint_decisions.items()):
             if not isinstance(decision, dict):
                 continue
@@ -482,7 +529,7 @@ def render_markdown(result: Dict[str, Any]) -> str:
                 lines.append(
                         f"  - 可執行 winner：`{strategy_labels.get(selected.get('strategy'), selected.get('strategy', 'n/a'))}` "
                     f"行使價={selected.get('strike', 'n/a')}；"
-                    f"共同 EV/張={metric_text(metrics.get('expected_value_per_contract'))}；"
+                    f"{ev_comparison_text(metrics)}；"
                     f"最大損失/張={metric_text(metrics.get('max_loss_per_contract'))}；"
                     f"到期獲利機率={probability_text(metrics.get('probability_of_profit_at_expiry'))}；"
                     f"觸及行使價機率={probability_text(metrics.get('probability_of_touch_strike'))}"
@@ -495,7 +542,7 @@ def render_markdown(result: Dict[str, Any]) -> str:
                     diagnostic_text = (
                         f"；最高診斷候選={strategy_labels.get(diagnostic.get('strategy'), diagnostic.get('strategy', 'n/a'))} "
                         f"行使價={diagnostic.get('strike', 'n/a')}；"
-                        f"診斷 EV/張={metric_text(diagnostic_metrics.get('expected_value_per_contract'))}"
+                        f"{ev_comparison_text(diagnostic_metrics)}"
                     )
                 lines.append(f"  - 可執行 winner：無（不能視為交易建議）{diagnostic_text}")
             for strategy, summary in sorted((decision.get("strategy_summary") or {}).items()):
@@ -512,7 +559,7 @@ def render_markdown(result: Dict[str, Any]) -> str:
                     diagnostic_metrics = diagnostic.get("joint_metrics") or {}
                     diagnostic_text = (
                         f"行使價={diagnostic.get('strike', 'n/a')}；"
-                        f"EV/張={metric_text(diagnostic_metrics.get('expected_value_per_contract'))}；"
+                        f"{ev_comparison_text(diagnostic_metrics)}；"
                         f"到期獲利機率={probability_text(diagnostic_metrics.get('probability_of_profit_at_expiry'))}"
                     )
                 lines.append(
@@ -1253,6 +1300,12 @@ def main() -> int:
     result.setdefault("generated_at", datetime.now(timezone.utc).isoformat())
     result.setdefault("tickers", list(dict.fromkeys(str(item).strip().upper() for item in args.tickers)))
     result.setdefault("dry_run", bool(args.dry_run))
+    session_metadata = build_ibkr_session_metadata(result)
+    if not isinstance(result.get("metadata"), dict):
+        result["metadata"] = {}
+    result.setdefault("metadata", {})
+    result["metadata"].setdefault("schema_version", "option_scan_report_v1")
+    result["metadata"]["ibkr_session"] = session_metadata
     output.parent.mkdir(parents=True, exist_ok=True)
     result["artifacts"] = {"ranking": str(output), "ranking_markdown": str(output.with_suffix('.md'))}
     output.write_text(json.dumps(_json_safe(result), indent=2, ensure_ascii=False, allow_nan=False, default=str), encoding="utf-8")

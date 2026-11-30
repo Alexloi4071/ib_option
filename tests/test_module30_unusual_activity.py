@@ -7,12 +7,20 @@ from output_layer.report_generator import ReportGenerator
 def test_module30_detects_opening_build_from_oi_change():
     analyzer = UnusualActivityAnalyzer()
     calls = pd.DataFrame([
-        {'strike': 100.0, 'volume': 200, 'openInterest': 260, 'lastPrice': 3.5},
+        {
+            'strike': 100.0, 'volume': 200, 'openInterest': 260, 'lastPrice': 3.5,
+            'open_interest_as_of': '2026-11-27T16:00:00-05:00',
+            'open_interest_as_of_source': 'saved_local_oi_history',
+        },
     ])
     puts = pd.DataFrame(columns=['strike', 'volume', 'openInterest', 'lastPrice'])
     history = {
         'calls': [
-            {'strike': 100.0, 'volume': 20, 'openInterest': 100},
+            {
+                'strike': 100.0, 'volume': 20, 'openInterest': 100,
+                'open_interest_as_of': '2026-11-26T16:00:00-05:00',
+                'open_interest_as_of_source': 'saved_local_oi_history',
+            },
         ],
         'puts': [],
     }
@@ -24,18 +32,28 @@ def test_module30_detects_opening_build_from_oi_change():
     signal = opening[0].to_dict()
     assert signal['metrics']['oi_change'] == 160.0
     assert signal['metrics']['previous_open_interest'] == 100.0
+    assert result['oi_change_status'] == 'available'
+    assert result['oi_change_source'] == 'saved_local_oi_history'
 
 
 def test_module30_detects_closing_flow_from_oi_drop():
     analyzer = UnusualActivityAnalyzer()
     calls = pd.DataFrame(columns=['strike', 'volume', 'openInterest', 'lastPrice'])
     puts = pd.DataFrame([
-        {'strike': 95.0, 'volume': 150, 'openInterest': 120, 'lastPrice': 4.0},
+        {
+            'strike': 95.0, 'volume': 150, 'openInterest': 120, 'lastPrice': 4.0,
+            'open_interest_as_of': '2026-11-27T16:00:00-05:00',
+            'open_interest_as_of_source': 'saved_local_oi_history',
+        },
     ])
     history = {
         'calls': [],
         'puts': [
-            {'strike': 95.0, 'volume': 30, 'openInterest': 220},
+            {
+                'strike': 95.0, 'volume': 30, 'openInterest': 220,
+                'open_interest_as_of': '2026-11-26T16:00:00-05:00',
+                'open_interest_as_of_source': 'saved_local_oi_history',
+            },
         ],
     }
 
@@ -46,6 +64,70 @@ def test_module30_detects_closing_flow_from_oi_drop():
     signal = closing[0].to_dict()
     assert signal['metrics']['oi_change'] == -100.0
     assert signal['metrics']['open_interest'] == 120.0
+
+
+def test_module30_does_not_use_inferred_oi_as_of_for_change():
+    analyzer = UnusualActivityAnalyzer()
+    calls = pd.DataFrame([
+        {
+            'strike': 100.0, 'volume': 200, 'openInterest': 260, 'lastPrice': 3.5,
+            'open_interest_as_of_source': 'inferred_previous_trading_day_close',
+        },
+    ])
+    puts = pd.DataFrame(columns=['strike', 'volume', 'openInterest', 'lastPrice'])
+    history = {
+        'calls': [{
+            'strike': 100.0, 'volume': 20, 'openInterest': 100,
+            'open_interest_as_of': '2026-11-26T16:00:00-05:00',
+            'open_interest_as_of_source': 'saved_local_oi_history',
+        }],
+        'puts': [],
+    }
+
+    result = analyzer.analyze_chain(calls, puts, historical_data=history)
+
+    assert result['oi_change_status'] == 'no_oi_history'
+    assert result['oi_change_reason'] == 'no_oi_history'
+    assert not any(signal.metrics.get('oi_change') is not None for signal in result['calls'])
+
+
+def test_module30_missing_oi_is_not_treated_as_zero():
+    analyzer = UnusualActivityAnalyzer()
+    calls = pd.DataFrame([{
+        'strike': 100.0,
+        'volume': 200,
+        'lastPrice': 3.5,
+    }])
+    puts = pd.DataFrame(columns=['strike', 'volume', 'lastPrice'])
+
+    result = analyzer.analyze_chain(calls, puts)
+
+    assert not any(signal.signal_type == 'high_vol_oi' for signal in result['calls'])
+    smart_money = [signal for signal in result['calls'] if signal.signal_type == 'smart_money']
+    assert smart_money
+    assert smart_money[0].metrics['open_interest'] is None
+    assert smart_money[0].to_dict()['metrics']['open_interest'] is None
+
+
+def test_module30_explicit_zero_oi_keeps_zero_oi_signal():
+    analyzer = UnusualActivityAnalyzer()
+    calls = pd.DataFrame([{
+        'strike': 100.0,
+        'volume': 200,
+        'openInterest': 0,
+        'lastPrice': 3.5,
+    }])
+    puts = pd.DataFrame(columns=['strike', 'volume', 'openInterest', 'lastPrice'])
+
+    result = analyzer.analyze_chain(calls, puts)
+
+    zero_oi_signals = [
+        signal for signal in result['calls']
+        if signal.signal_type == 'high_vol_oi'
+    ]
+    assert zero_oi_signals
+    assert zero_oi_signals[0].metrics['open_interest'] == 0.0
+    assert zero_oi_signals[0].metrics['ratio'] is None
 
 
 def test_module30_formatter_shows_oi_history_context(tmp_path):
@@ -74,6 +156,20 @@ def test_module30_formatter_shows_oi_history_context(tmp_path):
     assert 'OI History Timestamp' in text
     assert 'dOI=160' in text
     assert 'Vol/OI=4.13x' in text
+
+
+def test_module30_formatter_discloses_missing_oi_history(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    text = generator._format_module30_unusual_activity({
+        'status': 'success',
+        'oi_change_status': 'no_oi_history',
+        'oi_change_reason': 'no_oi_history',
+        'total_signals': 0,
+        'calls': [],
+        'puts': [],
+    })
+
+    assert 'OI 變化: 未計算（no_oi_history）' in text
 
 
 def test_module30_formatter_uses_clean_text_layout(tmp_path):

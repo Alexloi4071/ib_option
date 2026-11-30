@@ -1,91 +1,34 @@
-# 項目初始化文件
+# 期權交易系統初始化設定（已移除憑證）
 
-## .env.example
-```
-# FRED API Key (從 https://fred.stlouisfed.org/docs/api/api_key.html 獲取)
-FRED_API_KEY=your_fred_api_key_here
+本文件只記錄設定欄位和初始化步驟，不保存任何 API key、OAuth secret、密碼或
+Supabase service-role key。所有真實憑證必須放在未追蹤的 `.env`，並由供應商
+控制台撤銷及輪替。
 
-# Finnhub API Key (可選備用)
-FINNHUB_API_KEY=your_finnhub_api_key_here
+## 設定檔
 
-# IBKR / TWS 設定（若未使用可留空）
-IBKR_ENABLED=False
-IBKR_HOST=127.0.0.1
-IBKR_PORT_PAPER=7497
-IBKR_PORT_LIVE=7496
-IBKR_CLIENT_ID=100
-IBKR_ACCOUNT_ID=
+複製 `.env.example` 為 `.env`，再填入本機需要的設定。佔位符不是可用憑證。
 
-# 調試模式
-DEBUG=False
+需要由外部服務提供的欄位包括：
 
-# 日誌級別
-LOG_LEVEL=INFO
-```
+- `FINNHUB_API_KEY`
+- `FRED_API_KEY`
+- `RAPIDAPI_KEY`
+- `NVIDIA_API_KEY`
+- `ALPHA_VANTAGE_API_KEY`
+- `MASSIVE_API_KEY`
+- Yahoo OAuth client id、client secret 及相關 callback 設定
+- Supabase URL、key、資料庫連線密碼
 
-## requirements.txt
-```
-yfinance==0.2.32
-pandas==2.0.3
-numpy==1.24.3
-fredapi==0.5.1
-python-dotenv==1.0.0
-requests==2.31.0
-openpyxl==3.10.10
-pytz==2023.3
-pytest==7.4.0
-```
+## IBKR
 
-## README.md
-```
-# 美股期權分析系統
-## 基於《期權制勝》系列書籍的100%實現
+IBKR 連線必須使用 paper 帳戶和唯讀資料路徑。請在 `.env` 設定
+`IBKR_ENABLED`、主機、paper/live 連接埠、client id 及帳戶 id。系統不會提交訂單。
 
-### 快速開始
+## 初始化步驟
 
-1. 克隆項目
-2. 安裝依賴: `pip install -r requirements.txt`
-3. 複製配置: `cp .env.example .env`
-4. 填入FRED_API_KEY
-5. 運行: `python main.py --ticker AAPL`
+1. 建立虛擬環境並安裝 `requirements.txt`。
+2. 複製 `.env.example` 為 `.env`，只在本機填寫有效憑證。
+3. 執行測試確認資料來源和報告輸出。
 
-### 系統架構
-
-- 數據層: 完整的數據獲取和驗證
-- 計算層: 14個書籍核心計算模塊
-- 輸出層: 專業的報告生成系統
-
-### 第1階段交付
-
-✅ 完整項目結構
-✅ 配置系統
-✅ 數據層實現
-✅ 驗證系統
-```
-fred :47a6a46999d6e6c6d0b5997728e2826f 
-finnhub : d2jc6c9r01qqoajajfugd2jc6c9r01qqoajajfv0
-rapidapi : 
-APP : default-application_11235303
-X-RapidAPI-Key : 
-15e9701e65msh8832929bc42506bp12cc88jsnecb8af885c47
-Request URL: 
-rapidapi.com
-
-
-
-Yahoo Finance 2.0 API
-App ID
-QVJhMct5
-Client ID (Consumer Key)
-dj0yJmk9cGVrUG5hYTFRTTRrJmQ9WVdrOVVWWkthRTFqZERVbWNHbzlNQT09JnM9Y29uc3VtZXJzZWNyZXQmc3Y9MCZ4PTUy
-Client Secret (Consumer Secret)
-28cf158451d9cb996f8c789c9442af80d638577b
-
-Application Name
-MyFinanceApp
-Description
-MyFinanceApp
-Homepage URL
-https://yourdomain.com/callback
-Redirect URI(s)
-https://yourdomain.com/callback
+若憑證曾經提交到 Git，必須先在對應供應商控制台撤銷，再使用新的值。Git 歷史
+清理應在確認遠端協作安排後進行。

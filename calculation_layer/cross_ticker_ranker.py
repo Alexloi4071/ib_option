@@ -21,6 +21,12 @@ from calculation_layer.trading_context import (
 
 _EXPECTED_VALUE_ENGINE = ExpectedValueEngine()
 
+_PROVIDER_EVIDENCE_WARNINGS = {
+    "exchange_provenance_missing",
+    "open_interest_not_fresh",
+    "quote_condition_unverified",
+}
+
 # These are project heuristics shared with Module 22, not universal numeric
 # rules prescribed by the books. User references are applied only when an
 # explicit preference is provided; a prior example at .30 is not a default.
@@ -767,14 +773,8 @@ def _expected_value_coverage(candidates: Iterable[Dict[str, Any]]) -> Dict[str, 
     }
 
 
-_PROVIDER_EVIDENCE_BLOCKERS = {
-    "open_interest_not_fresh",
-    "quote_condition_unverified",
-}
-
-
 def _summarize_execution_quality(candidates: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
-    """Summarize hard blockers without treating missing evidence as a pass."""
+    """Summarize execution blockers and provider-evidence warnings separately."""
     rows = [row for row in candidates or [] if isinstance(row, dict)]
     blocked_count = 0
     eligible_count = 0
@@ -782,6 +782,7 @@ def _summarize_execution_quality(candidates: Iterable[Dict[str, Any]]) -> Dict[s
     other_blocked_count = 0
     unclassified_blocked_count = 0
     blocker_counts: Counter[str] = Counter()
+    provider_warning_counts: Counter[str] = Counter()
     blocker_combinations: Counter[str] = Counter()
     by_strategy: Dict[str, Dict[str, Any]] = {}
 
@@ -792,7 +793,14 @@ def _summarize_execution_quality(candidates: Iterable[Dict[str, Any]]) -> Dict[s
             for reason in row.get("execution_block_reasons") or []
             if str(reason).strip()
         }
-        blocked = bool(row.get("execution_blocked", False))
+        # Older saved rows may have been produced before the provider-evidence
+        # downgrade.  Normalize those rows for reporting without changing the
+        # source snapshot values.
+        effective_reasons = reasons - _PROVIDER_EVIDENCE_WARNINGS
+        execution_blocked = bool(row.get("execution_blocked", False))
+        # A legacy provider-only block becomes reviewable. An unexplained block
+        # stays blocked because missing reasons do not prove execution quality.
+        blocked = execution_blocked and (not reasons or bool(effective_reasons))
         bucket = by_strategy.setdefault(strategy, {
             "candidate_count": 0,
             "review_candidate_count": 0,
@@ -801,8 +809,19 @@ def _summarize_execution_quality(candidates: Iterable[Dict[str, Any]]) -> Dict[s
             "other_blocked_count": 0,
             "unclassified_blocked_count": 0,
             "blocker_counts": Counter(),
+            "provider_warning_counts": Counter(),
         })
         bucket["candidate_count"] += 1
+        raw_warnings = row.get("quote_quality_warnings") or []
+        if isinstance(raw_warnings, str):
+            raw_warnings = [raw_warnings]
+        provider_warnings = (reasons | {str(item).strip() for item in raw_warnings if str(item).strip()}) & _PROVIDER_EVIDENCE_WARNINGS
+        for warning in provider_warnings:
+            provider_warning_counts[warning] += 1
+            bucket["provider_warning_counts"][warning] += 1
+        if execution_blocked and reasons and not effective_reasons:
+            provider_evidence_only_count += 1
+            bucket["provider_evidence_only_blocked_count"] += 1
 
         if not blocked:
             eligible_count += 1
@@ -811,28 +830,25 @@ def _summarize_execution_quality(candidates: Iterable[Dict[str, Any]]) -> Dict[s
 
         blocked_count += 1
         bucket["diagnostic_only_count"] += 1
-        if not reasons:
+        if not effective_reasons:
             unclassified_blocked_count += 1
             bucket["unclassified_blocked_count"] += 1
             blocker_combinations["unclassified_execution_block"] += 1
             continue
 
-        for reason in reasons:
+        for reason in effective_reasons:
             blocker_counts[reason] += 1
             bucket["blocker_counts"][reason] += 1
-        combination = "|".join(sorted(reasons))
+        combination = "|".join(sorted(effective_reasons))
         blocker_combinations[combination] += 1
-        if reasons <= _PROVIDER_EVIDENCE_BLOCKERS:
-            provider_evidence_only_count += 1
-            bucket["provider_evidence_only_blocked_count"] += 1
-        else:
-            other_blocked_count += 1
-            bucket["other_blocked_count"] += 1
+        other_blocked_count += 1
+        bucket["other_blocked_count"] += 1
 
     normalized_by_strategy = {
         strategy: {
             **values,
             "blocker_counts": dict(sorted(values["blocker_counts"].items())),
+            "provider_warning_counts": dict(sorted(values["provider_warning_counts"].items())),
         }
         for strategy, values in sorted(by_strategy.items())
     }
@@ -841,6 +857,7 @@ def _summarize_execution_quality(candidates: Iterable[Dict[str, Any]]) -> Dict[s
         "review_candidate_count": eligible_count,
         "diagnostic_only_count": blocked_count,
         "blocker_counts": dict(sorted(blocker_counts.items())),
+        "provider_evidence_warning_counts": dict(sorted(provider_warning_counts.items())),
         "blocker_counts_by_strategy": {
             strategy: values["blocker_counts"]
             for strategy, values in normalized_by_strategy.items()
@@ -1279,8 +1296,10 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                           "open_interest_source": _safe_text(contract.get("open_interest_source") or contract.get("openInterestSource")),
                           "open_interest_as_of": _safe_text(contract.get("open_interest_as_of") or contract.get("openInterestAsOf")),
                          "open_interest_as_of_status": _safe_text(contract.get("open_interest_as_of_status")),
+                          "open_interest_as_of_source": _safe_text(contract.get("open_interest_as_of_source")),
                          "open_interest_observed_at": _safe_text(contract.get("open_interest_observed_at")),
                          "open_interest_age_days": _safe_float(contract.get("open_interest_age_days")),
+                          "open_interest_age_trading_days": _safe_float(contract.get("open_interest_age_trading_days")),
                          "open_interest_freshness": _safe_text(contract.get("open_interest_freshness")),
                          "bid_exchange": _safe_text(contract.get("bid_exchange")),
                          "ask_exchange": _safe_text(contract.get("ask_exchange")),
@@ -1450,8 +1469,10 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                 base['open_interest_source'] = quote_quality.get('open_interest_source') or base.get('open_interest_source')
                 base['open_interest_as_of'] = quote_quality.get('open_interest_as_of') or base.get('open_interest_as_of')
                 base['open_interest_as_of_status'] = quote_quality.get('open_interest_as_of_status') or base.get('open_interest_as_of_status')
+                base['open_interest_as_of_source'] = quote_quality.get('open_interest_as_of_source') or base.get('open_interest_as_of_source')
                 base['open_interest_observed_at'] = quote_quality.get('open_interest_observed_at') or base.get('open_interest_observed_at')
                 base['open_interest_age_days'] = quote_quality.get('open_interest_age_days')
+                base['open_interest_age_trading_days'] = quote_quality.get('open_interest_age_trading_days')
                 base['open_interest_freshness'] = quote_quality.get('open_interest_freshness')
                 base['exchange_provenance_status'] = quote_quality.get('exchange_provenance_status')
                 base['quote_condition_status'] = quote_quality.get('quote_condition_status')
@@ -1491,10 +1512,9 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                 base['quote_quality_warnings'] = list(quality_warnings) if isinstance(quality_warnings, list) else [str(quality_warnings)]
                 execution_gate_warnings = (
                     'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
-                    'exchange_provenance_missing', 'non_executable_quote_condition',
+                    'non_executable_quote_condition',
                     'invalid_quote_value', 'delayed_or_frozen_market_data', 'outside_rth',
                     'outside_rth_unverified', 'wide_spread', 'stale_open_interest',
-                    'quote_condition_unverified', 'open_interest_not_fresh',
                     'quote_freshness_unknown', 'invalid_quote_timestamp',
                     'underlying_quote_not_fresh',
                     'stock_and_option_model_underlying_are_different_snapshots',
@@ -1630,9 +1650,30 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
                 'contract_identity': row.get('contract_identity'), 'execution_gate': gate,
                 'strategy_rank': row.get('strategy_rank'), 'ranking_score': row.get('ranking_score'),
                 'delta': row.get('delta'),
+                'implied_volatility_decimal': row.get('implied_volatility_decimal'),
+                'implied_volatility_percent': row.get('implied_volatility_percent'),
+                'implied_volatility': row.get('implied_volatility'),
+                'iv_source': row.get('iv_source'),
+                'open_interest': row.get('open_interest'),
+                'open_interest_source': row.get('open_interest_source'),
+                'open_interest_as_of': row.get('open_interest_as_of'),
+                'open_interest_as_of_source': row.get('open_interest_as_of_source'),
+                'open_interest_age_trading_days': row.get('open_interest_age_trading_days'),
+                'open_interest_freshness': row.get('open_interest_freshness'),
+                'quote_quality': row.get('quote_quality'),
+                'quote_quality_warnings': row.get('quote_quality_warnings'),
+                'execution_block_reasons': row.get('execution_block_reasons'),
+                'assignment_capital_required': row.get('assignment_capital_required'),
+                'assignment_capital_status': row.get('assignment_capital_status'),
+                'cash_secured': row.get('cash_secured'),
+                'covered_position': row.get('covered_position'),
+                'shares_available': row.get('shares_available'),
                 'underlying_price': contract_spot,
                 'covered_status': assignment.get('covered_status'), 'deliverable': assignment.get('deliverable'),
                 'deliverable_status': assignment.get('deliverable_status'),
+                'underlying_shares_per_contract': row.get('underlying_shares_per_contract'),
+                'assignment_gate': assignment.get('assignment_gate'),
+                'assignment_gate_reason': assignment.get('assignment_gate_reason'),
             })
         decisions[key] = build_joint_decision(
             converted, current_price=spot, forecast_volatility=sigma, forecast_source=source,
@@ -1647,6 +1688,144 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
             'selection_rule': 'earliest_saved_stock_observation_then_contract_id',
         }
     return decisions
+
+
+def _candidate_gate_audit(row: Dict[str, Any], trading_context: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Persist the evidence and selection gates for one full-universe row."""
+    def _reason_values(value: Any) -> set[str]:
+        if value is None:
+            return set()
+        if isinstance(value, str):
+            values = [value]
+        elif isinstance(value, (list, tuple, set)):
+            values = value
+        else:
+            values = [value]
+        return {
+            str(item).strip()
+            for item in values
+            if str(item).strip()
+        }
+
+    raw_provider_warnings = _reason_values(row.get('quote_quality_warnings'))
+    raw_execution_reasons = _reason_values(row.get('execution_block_reasons'))
+    provider_warnings = sorted(
+        (raw_provider_warnings | raw_execution_reasons) & _PROVIDER_EVIDENCE_WARNINGS
+    )
+    execution_reasons = sorted(
+        raw_execution_reasons - _PROVIDER_EVIDENCE_WARNINGS
+    )
+    execution_blocked = bool(row.get('execution_blocked'))
+    hard_execution_blocked = bool(execution_reasons) or (execution_blocked and not raw_execution_reasons)
+    technical = (trading_context or {}).get('technical') or {}
+    trend = str(technical.get('trend') or '').strip().lower()
+    strategy = str(row.get('strategy') or '').lower()
+    expected_direction = (
+        'bullish' if strategy in {'long_call', 'short_put'}
+        else 'bearish' if strategy in {'long_put', 'short_call'}
+        else None
+    )
+    observed_direction = trend if trend in {'bullish', 'bearish', 'neutral'} else None
+    direction_passed = observed_direction == expected_direction
+    ev = _safe_float(row.get('diagnostic_expected_value_per_contract'))
+    if ev is None:
+        ev = _safe_float(row.get('expected_value_per_contract'))
+    ev_input_gate = row.get('expected_value_execution_gate') or {}
+    ev_inputs_ready = str(ev_input_gate.get('status') or '').lower() == 'ready'
+    max_loss_label = str(row.get('max_loss_label') or '')
+    naked_short_call = strategy == 'short_call' and max_loss_label == 'unlimited_without_coverage'
+    capital_status = str(row.get('assignment_capital_status') or '').lower()
+
+    gates = [
+        {
+            'gate': 'provider_evidence',
+            'severity': 'WARNING' if provider_warnings else 'INFO',
+            'passed': not provider_warnings,
+            'reason': ','.join(provider_warnings) if provider_warnings else 'provider_evidence_available_or_not_required',
+            'value': {
+                'open_interest_as_of': row.get('open_interest_as_of'),
+                'open_interest_as_of_source': row.get('open_interest_as_of_source'),
+                'open_interest_age_trading_days': row.get('open_interest_age_trading_days'),
+                'exchange_provenance_status': row.get('exchange_provenance_status'),
+                'quote_condition_status': row.get('quote_condition_status'),
+            },
+            'threshold': 'provider metadata gaps are warnings and cannot prove quote execution quality',
+        },
+        {
+            'gate': 'quote_execution',
+            'severity': 'BLOCKER' if hard_execution_blocked else 'WARNING' if provider_warnings else 'INFO',
+            'passed': not hard_execution_blocked,
+            'reason': (
+                ','.join(execution_reasons)
+                if execution_reasons
+                else 'provider_evidence_warnings_do_not_block_execution_review'
+                if provider_warnings
+                else 'unclassified_execution_block'
+                if execution_blocked
+                else 'no_execution_blocker_recorded'
+            ),
+            'value': {
+                'bid': row.get('bid'), 'ask': row.get('ask'),
+                'price_validation_status': row.get('price_validation_status'),
+                'market_data_type': row.get('market_data_type'),
+                'quote_freshness': row.get('quote_freshness'),
+                'execution_blocked': execution_blocked,
+            },
+            'threshold': 'valid, current, two-sided executable entry quote and no hard execution blockers',
+        },
+        {
+            'gate': 'liquidity',
+            'severity': 'INFO' if row.get('liquidity_score') is not None else 'WARNING',
+            'passed': row.get('liquidity_score') is not None,
+            'reason': 'ranking_feature_only_no_standalone_trade_threshold' if row.get('liquidity_score') is not None else 'liquidity_inputs_incomplete',
+            'value': {
+                'score': row.get('liquidity_score'), 'open_interest': row.get('open_interest'),
+                'volume': row.get('volume'), 'spread_pct': row.get('spread_pct'),
+                'open_interest_freshness': row.get('open_interest_freshness'),
+            },
+            'threshold': 'reported as ranking inputs; no independent hard threshold configured',
+        },
+        {
+            'gate': 'model_ev',
+            'severity': 'INFO' if ev_inputs_ready and ev is not None else 'WARNING',
+            'passed': ev_inputs_ready and ev is not None,
+            'reason': 'diagnostic_expected_value_available' if ev_inputs_ready and ev is not None else str(ev_input_gate.get('reason') or 'expected_value_inputs_incomplete'),
+            'value': {
+                'expected_value_per_contract': ev,
+                'model': row.get('expected_value_model'),
+                'scope': row.get('expected_value_scope'),
+            },
+            'threshold': 'input completeness only; expected value is a model estimate, not calibrated win rate or trade approval',
+        },
+        {
+            'gate': 'direction',
+            'severity': 'BLOCKER' if observed_direction and observed_direction != 'neutral' else 'WARNING',
+            'passed': direction_passed,
+            'reason': 'direction_aligned' if direction_passed else 'direction_unavailable_or_not_aligned',
+            'value': {
+                'technical_status': technical.get('status'),
+                'observed_direction': observed_direction,
+                'strategy_direction': expected_direction,
+            },
+            'threshold': 'directional strategy must agree with available technical bias; neutral/unavailable is not an alignment',
+        },
+        {
+            'gate': 'risk_and_capital',
+            'severity': 'BLOCKER' if naked_short_call else 'WARNING' if capital_status.startswith('unknown') else 'INFO',
+            'passed': not naked_short_call and not capital_status.startswith('unknown'),
+            'reason': 'naked_short_call_unlimited_loss' if naked_short_call else 'assignment_capital_unverified' if capital_status.startswith('unknown') else 'finite_loss_or_risk_context_available',
+            'value': {
+                'max_loss_label': max_loss_label,
+                'max_loss_per_contract': row.get('max_loss_per_contract'),
+                'assignment_capital_required': row.get('assignment_capital_required'),
+                'assignment_capital_status': row.get('assignment_capital_status'),
+                'covered_position': row.get('covered_position'),
+                'shares_available': row.get('shares_available'),
+            },
+            'threshold': 'finite-risk structure and verified required capital/coverage for short positions',
+        },
+    ]
+    return gates
 
 
 def scan_and_rank(
@@ -1793,8 +1972,8 @@ def scan_and_rank(
         **execution_quality,
         'meaning': 'Quote-quality review status only; it does not authorize order submission or establish account suitability.',
         'counterfactual_meaning': (
-            'Sensitivity count only. Removing missing provider-evidence blockers is not an approved policy change '
-            'and does not make these rows recommendations.'
+            'Sensitivity count only. Provider evidence fields unavailable from IBKR are reported as warnings '
+            'and do not establish that a candidate is suitable or executable.'
         ),
     }
     snapshot_payloads = [
@@ -1826,19 +2005,25 @@ def scan_and_rank(
             else "unavailable"
         ),
     }
+    joint_decisions = joint_decisions_from_rank_rows(
+        all_ranked, forecast_contexts=forecast_contexts, evaluation_time=resolved_evaluation_time,
+        account_context_by_ticker=account_context_by_ticker,
+        trading_contexts=trading_contexts,
+    )
+    for row in all_ranked:
+        row['gates'] = _candidate_gate_audit(
+            row, trading_contexts.get(str(row.get('ticker') or '').upper(), {})
+        )
     scan_result = {
         **snapshots,
-        "joint_decision_by_ticker_expiry": joint_decisions_from_rank_rows(
-            all_ranked, forecast_contexts=forecast_contexts, evaluation_time=resolved_evaluation_time,
-            account_context_by_ticker=account_context_by_ticker,
-            trading_contexts=trading_contexts,
-        ),
+        "joint_decision_by_ticker_expiry": joint_decisions,
         "strike_scan": strike_scan,
         "candidate_count": len(candidates),
         "underlying_price_lineage": underlying_price_lineage,
         "candidate_execution_quality": candidate_execution_quality,
         "ranked": ranked,
         "candidate_audit_schema": "full_ranked_candidate_rows_v1",
+        "candidate_audit_gate_schema": "layered_decision_gates_v1",
         "candidate_audit_rows": all_ranked,
         "candidate_audit_row_count": len(all_ranked),
         "summary": summarize_rankings(ranked),
@@ -2220,7 +2405,7 @@ def _enrich_ranking_features(item: Dict[str, Any]) -> Dict[str, Any]:
 
 _COST_QUOTE_BLOCKERS = {
     "stale_quote", "crossed_market", "one_sided_or_missing_quote",
-    "exchange_provenance_missing", "non_executable_quote_condition",
+    "non_executable_quote_condition",
     "invalid_quote_value", "delayed_or_frozen_market_data", "outside_rth",
     "outside_rth_unverified", "wide_spread", "quote_freshness_unknown",
     "invalid_quote_timestamp", "invalid_quote_age", "underlying_quote_not_fresh",

@@ -25,23 +25,58 @@ def test_module31_marks_oi_metrics_unavailable_when_chain_has_no_open_interest()
     assert result['pcr_oi'] is None
     assert result['max_pain'] is None
     assert result['total_gex'] is None
+    assert result['oi_history_status'] == 'no_oi_history'
     assert result['max_pain_status'] == 'unavailable'
     assert result['gex_status'] == 'unavailable'
-    assert any('open interest' in warning.lower() for warning in result['warnings'])
+    assert 'no_oi_history' in result['warnings']
+
+
+def test_module31_does_not_use_inferred_oi_as_of_for_oi_metrics():
+    analyzer = AdvancedMetricsAnalyzer()
+    inferred_metadata = {
+        'open_interest_as_of': '2026-11-27T16:00:00-05:00',
+        'open_interest_as_of_source': 'inferred_previous_trading_day_close',
+    }
+    calls = pd.DataFrame([
+        {'strike': 100.0, 'openInterest': 100, 'gamma': 0.020, 'volume': 120,
+         'underlying_shares_per_contract': 100, **inferred_metadata},
+        {'strike': 105.0, 'openInterest': 60, 'gamma': 0.015, 'volume': 80,
+         'underlying_shares_per_contract': 100, **inferred_metadata},
+    ])
+    puts = pd.DataFrame([
+        {'strike': 100.0, 'openInterest': 40, 'gamma': 0.018, 'volume': 90,
+         'underlying_shares_per_contract': 100, **inferred_metadata},
+        {'strike': 105.0, 'openInterest': 90, 'gamma': 0.017, 'volume': 110,
+         'underlying_shares_per_contract': 100, **inferred_metadata},
+    ])
+
+    result = analyzer.calculate_metrics(calls, puts, current_price=102.0).to_dict()
+
+    assert result['oi_history_status'] == 'no_oi_history'
+    assert result['pcr_oi'] is None
+    assert result['pcr_oi_reason'] == 'no_oi_history'
+    assert result['max_pain'] is None
+    assert result['max_pain_reason'] == 'no_oi_history'
+    assert result['total_gex'] is None
+    assert result['gex_reason'] == 'no_oi_history'
+    # Calls total 200 contracts and puts total 200 contracts.  The inferred
+    # OI date is rejected only for OI-derived metrics, while volume PCR stays
+    # a direct same-snapshot calculation.
+    assert result['pcr_volume'] == 1.0
 
 
 def test_module31_normalizes_open_interest_alias_and_computes_valid_metrics():
     analyzer = AdvancedMetricsAnalyzer()
     calls = pd.DataFrame(
         [
-            {'strike': 100.0, 'open_interest': 100, 'gamma': 0.020, 'volume': 120, 'underlying_shares_per_contract': 100},
-            {'strike': 105.0, 'open_interest': 60, 'gamma': 0.015, 'volume': 80, 'underlying_shares_per_contract': 100},
+            {'strike': 100.0, 'open_interest': 100, 'gamma': 0.020, 'volume': 120, 'underlying_shares_per_contract': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
+            {'strike': 105.0, 'open_interest': 60, 'gamma': 0.015, 'volume': 80, 'underlying_shares_per_contract': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
         ]
     )
     puts = pd.DataFrame(
         [
-            {'strike': 100.0, 'open_interest': 40, 'gamma': 0.018, 'volume': 90, 'underlying_shares_per_contract': 100},
-            {'strike': 105.0, 'open_interest': 90, 'gamma': 0.017, 'volume': 110, 'underlying_shares_per_contract': 100},
+            {'strike': 100.0, 'open_interest': 40, 'gamma': 0.018, 'volume': 90, 'underlying_shares_per_contract': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
+            {'strike': 105.0, 'open_interest': 90, 'gamma': 0.017, 'volume': 110, 'underlying_shares_per_contract': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
         ]
     )
 
@@ -60,14 +95,14 @@ def test_module31_marks_partial_open_interest_as_degraded_but_keeps_real_values(
     analyzer = AdvancedMetricsAnalyzer()
     calls = pd.DataFrame(
         [
-            {'strike': 100.0, 'openInterest': 100, 'gamma': 0.020, 'volume': 120, 'underlying_shares_per_contract': 100},
-            {'strike': 105.0, 'openInterest': 60, 'gamma': 0.015, 'volume': 80, 'underlying_shares_per_contract': 100},
+            {'strike': 100.0, 'openInterest': 100, 'gamma': 0.020, 'volume': 120, 'underlying_shares_per_contract': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
+            {'strike': 105.0, 'openInterest': 60, 'gamma': 0.015, 'volume': 80, 'underlying_shares_per_contract': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
         ]
     )
     puts = pd.DataFrame(
         [
-            {'strike': 100.0, 'openInterest': 0, 'gamma': 0.018, 'volume': 90, 'underlying_shares_per_contract': 100},
-            {'strike': 105.0, 'openInterest': 0, 'gamma': 0.017, 'volume': 110, 'underlying_shares_per_contract': 100},
+            {'strike': 100.0, 'openInterest': 0, 'gamma': 0.018, 'volume': 90, 'underlying_shares_per_contract': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
+            {'strike': 105.0, 'openInterest': 0, 'gamma': 0.017, 'volume': 110, 'underlying_shares_per_contract': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
         ]
     )
 
@@ -189,10 +224,10 @@ def test_module31_marks_volume_ratio_unavailable_when_chain_has_no_volume():
 def test_module31_does_not_assume_100_share_deliverable_for_gex():
     analyzer = AdvancedMetricsAnalyzer()
     calls = pd.DataFrame([
-        {'strike': 100.0, 'openInterest': 100, 'gamma': 0.020, 'multiplier': 100},
+        {'strike': 100.0, 'openInterest': 100, 'gamma': 0.020, 'multiplier': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
     ])
     puts = pd.DataFrame([
-        {'strike': 100.0, 'openInterest': 100, 'gamma': 0.018, 'multiplier': 100},
+        {'strike': 100.0, 'openInterest': 100, 'gamma': 0.018, 'multiplier': 100, 'open_interest_as_of': '2026-11-27T16:00:00-05:00', 'open_interest_as_of_source': 'saved_local_oi_history'},
     ])
 
     result = analyzer.calculate_metrics(calls, puts, current_price=102.0).to_dict()

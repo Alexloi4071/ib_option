@@ -392,9 +392,11 @@ class OptionPipelineDiagnostics:
                      'open_interest': self._safe_int(row.get('openInterest', row.get('open_interest'))),
                      'open_interest_source': row.get('open_interest_source') or row.get('openInterestSource'),
                      'open_interest_as_of': row.get('open_interest_as_of') or row.get('openInterestAsOf'),
-                     'open_interest_as_of_status': row.get('open_interest_as_of_status'),
+                      'open_interest_as_of_status': row.get('open_interest_as_of_status'),
+                      'open_interest_as_of_source': row.get('open_interest_as_of_source'),
                      'open_interest_observed_at': row.get('open_interest_observed_at'),
                      'open_interest_age_days': self._safe_float(row.get('open_interest_age_days')),
+                      'open_interest_age_trading_days': self._safe_int(row.get('open_interest_age_trading_days')),
                     'implied_volatility': self._safe_float(row.get('impliedVolatility', row.get('implied_volatility'))),
                     'impliedVolatility': self._safe_float(row.get('impliedVolatility', row.get('implied_volatility'))),
                     'implied_volatility_percent': self._safe_float(row.get('implied_volatility_percent')),
@@ -468,7 +470,8 @@ class OptionPipelineDiagnostics:
             for field_name in (
                 'open_interest_source', 'open_interest_as_of',
                 'open_interest_as_of_status', 'open_interest_observed_at',
-                'open_interest_age_days', 'open_interest_freshness',
+                'open_interest_as_of_source', 'open_interest_age_days',
+                'open_interest_age_trading_days', 'open_interest_freshness',
                 'exchange_provenance_status', 'quote_condition_status',
                 'bid_ask_estimated', 'bid_ask_source', 'quote_execution_status',
                 'source_timestamp', 'quote_observed_at', 'quote_freshness',
@@ -505,11 +508,15 @@ class OptionPipelineDiagnostics:
         oi_fresh = sum(1 for row in rows if row.get('open_interest_freshness') == 'fresh')
         oi_stale = sum(1 for row in rows if row.get('open_interest_freshness') == 'stale')
         oi_unknown = sum(1 for row in rows if row.get('open_interest_freshness') == 'unknown')
-        # Count provider as-of timestamps only.  A local observed_at timestamp
-        # records when we received OI, not when the provider measured it.
+        # Inferred dates support liquidity screening, with provider dates
+        # counted separately so the report does not misstate provenance.
         oi_as_of = sum(
             1 for row in rows
             if row.get('open_interest_as_of') or row.get('openInterestAsOf')
+        )
+        oi_as_of_inferred = sum(
+            1 for row in rows
+            if row.get('open_interest_as_of_source') == 'inferred_previous_trading_day_close'
         )
         volume_missing = sum(1 for row in rows if row.get('volume') is None)
         volume_positive = sum(1 for row in rows if (row.get('volume') or 0) > 0)
@@ -562,6 +569,7 @@ class OptionPipelineDiagnostics:
             'open_interest_stale_count': oi_stale,
             'open_interest_unknown_freshness_count': oi_unknown,
             'open_interest_as_of_count': oi_as_of,
+            'open_interest_as_of_inferred_count': oi_as_of_inferred,
             'volume_missing_rate_pct': round((volume_missing / total) * 100.0, 2),
             'volume_positive_rate_pct': round((volume_positive / total) * 100.0, 2),
             'atm_nearby_contracts': atm_contracts,
@@ -671,7 +679,7 @@ class OptionPipelineDiagnostics:
         quality_warnings = contract.get('quote_quality_warnings') or []
         execution_gate_warnings = (
             'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
-            'exchange_provenance_missing', 'non_executable_quote_condition',
+            'non_executable_quote_condition',
             'estimated_bid_ask', 'quote_freshness_unknown',
             'invalid_quote_timestamp',
         )
@@ -698,6 +706,7 @@ class OptionPipelineDiagnostics:
             'entry_exit_timing': timing,
             'execution_blocked': execution_blocked,
             'execution_block_reasons': [item for item in quality_warnings if item in execution_gate_warnings],
+            'quote_quality_warnings': list(quality_warnings),
         }
 
     def _build_vertical_spread_payoff(

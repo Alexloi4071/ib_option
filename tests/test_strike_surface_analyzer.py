@@ -115,6 +115,13 @@ def test_strike_surface_reports_oi_build_and_unusual_activity_from_previous_snap
         _option_row(105.0, 5.7, 6.1, 5.9, 150, 22, 24.1, -0.61),
     ]
 
+    for row in previous_calls + previous_puts:
+        row['open_interest_as_of'] = '2026-04-13T16:00:00-04:00'
+        row['open_interest_as_of_source'] = 'saved_local_oi_history'
+    for row in current_calls + current_puts:
+        row['open_interest_as_of'] = '2026-04-14T16:00:00-04:00'
+        row['open_interest_as_of_source'] = 'saved_local_oi_history'
+
     previous_report = _build_report('2026-04-13T15:59:00', previous_calls, previous_puts)
     current_report = _build_report('2026-04-14T09:40:00', current_calls, current_puts)
 

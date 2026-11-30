@@ -65,9 +65,9 @@ CREATE TABLE IF NOT EXISTS trade_decisions (
 
 CREATE INDEX IF NOT EXISTS idx_trade_decisions_ticker ON trade_decisions(ticker);
 
--- Disable Row Level Security (RLS) to allow easy REST API access 
--- (If you want to secure it later, you can enable RLS and create policies)
-ALTER TABLE iv_surface_history DISABLE ROW LEVEL SECURITY;
-ALTER TABLE module_run_log DISABLE ROW LEVEL SECURITY;
-ALTER TABLE ibkr_scanner_alerts DISABLE ROW LEVEL SECURITY;
-ALTER TABLE trade_decisions DISABLE ROW LEVEL SECURITY;
+-- Keep RLS enabled. Server-side service-role access can still bypass RLS,
+-- while anonymous and browser clients cannot access these tables by default.
+ALTER TABLE iv_surface_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE module_run_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ibkr_scanner_alerts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trade_decisions ENABLE ROW LEVEL SECURITY;

@@ -15,7 +15,7 @@ def test_quote_quality_recognizes_market_data_names():
 def test_quote_quality_flags_stale_quote_and_oi():
     result = assess_ibkr_quote({"bid": 1, "ask": 1.1, "quote_age_seconds": 901, "open_interest_age_days": 3, "exchange": "CBOE"})
     assert "stale_quote" in result["warnings"]
-    assert "stale_open_interest" in result["warnings"]
+    assert "open_interest_may_be_stale" in result["warnings"]
     assert result["exchange"] == "CBOE"
     assert result['open_interest_freshness'] == 'stale'
 

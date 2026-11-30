@@ -185,7 +185,7 @@ def test_get_risk_free_rate_uses_local_cache_when_fred_is_unavailable(tmp_path):
     assert recorded_success[-1] == ('risk_free_rate', 'FRED local cache')
 
 
-def test_get_risk_free_rate_uses_default_when_no_cache_is_available(tmp_path):
+def test_get_risk_free_rate_stays_unavailable_when_no_cache_is_available(tmp_path):
     class FailingFred:
         def get_series(self, symbol):
             raise RuntimeError('Internal Server Error')
@@ -202,8 +202,8 @@ def test_get_risk_free_rate_uses_default_when_no_cache_is_available(tmp_path):
 
     rate = fetcher.get_risk_free_rate()
 
-    assert rate == 4.5
-    assert recorded_success[-1] == ('risk_free_rate', 'Default rate (4.50%)')
+    assert rate is None
+    assert not recorded_success
 
 
 

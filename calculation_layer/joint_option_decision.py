@@ -8,6 +8,8 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping
 
+from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
+
 STRATEGIES = ('long_call', 'long_put', 'short_call', 'short_put')
 
 
@@ -46,6 +48,28 @@ def _cdf(x):
     return .5 * math.erfc(-x / math.sqrt(2))
 
 
+def _expected_intrinsic(*, strategy: str, spot: float, strike: float,
+                        horizon: float, sigma: float) -> tuple[float, float, float]:
+    """Return expected intrinsic value, ITM probability and log scale.
+
+    The same zero-drift lognormal distribution is used for both EV views.  The
+    market-IV view changes only ``sigma`` so the report can expose pricing
+    sensitivity without silently replacing the forecast-volatility baseline.
+    """
+    scale = sigma * math.sqrt(horizon)
+    mean_log = -.5 * sigma * sigma * horizon
+
+    def below(barrier: float) -> float:
+        return _cdf((math.log(barrier / spot) - mean_log) / scale) if barrier > 0 else 0.0
+
+    d2 = (math.log(spot / strike) + mean_log) / scale
+    d1 = d2 + scale
+    call = max(0.0, spot * _cdf(d1) - strike * _cdf(d2))
+    put = max(0.0, strike * _cdf(-d2) - spot * _cdf(-d1))
+    is_call = strategy.endswith('call')
+    return (call if is_call else put), (1 - below(strike) if is_call else below(strike)), scale
+
+
 def _metrics(candidate, *, spot, sigma):
     t = _number(candidate.get('time_to_expiration_years'))
     k = _number(candidate.get('strike'))
@@ -60,21 +84,17 @@ def _metrics(candidate, *, spot, sigma):
     if contract_spot is not None and abs(contract_spot-spot)/spot > .0025:
         return {'status': 'unavailable', 'reason': '合約正股觀測與共同分布基準不在同一價格範圍'}
     strategy = candidate['strategy']
-    scale = sigma * math.sqrt(t)
     # Zero expected price return is a declared baseline, not an inferred
     # risk-free return or a conversion of technical confidence into a drift.
+    intrinsic_expectation, itm, scale = _expected_intrinsic(
+        strategy=strategy, spot=spot, strike=k, horizon=t, sigma=sigma
+    )
     mean_log = -.5 * sigma * sigma * t
 
     def below(barrier):
         return _cdf((math.log(barrier / spot) - mean_log) / scale) if barrier > 0 else 0.0
 
-    d2 = (math.log(spot/k) + mean_log) / scale
-    d1 = d2 + scale
-    call = max(0.0, spot * _cdf(d1) - k * _cdf(d2))
-    put = max(0.0, k * _cdf(-d2) - spot * _cdf(-d1))
     is_call = strategy.endswith('call')
-    itm = 1 - below(k) if is_call else below(k)
-    intrinsic_expectation = call if is_call else put
     long = strategy.startswith('long')
     ev = intrinsic_expectation - p if long else p - intrinsic_expectation
     breakeven = k + p if is_call else k - p
@@ -92,7 +112,10 @@ def _metrics(candidate, *, spot, sigma):
         # Mark existing shares at today's opportunity cost; historical cost
         # basis must not inflate the current trade's expected return.
         position_basis = 'covered_stock_plus_call'
-        ev = p - call
+        call_intrinsic, _, _ = _expected_intrinsic(
+            strategy='short_call', spot=spot, strike=k, horizon=t, sigma=sigma
+        )
+        ev = p - call_intrinsic
         breakeven = spot - p
         max_loss = spot - p
         max_profit = k - spot + p
@@ -114,11 +137,29 @@ def _metrics(candidate, *, spot, sigma):
         exponent = 2 * signed_mean * a / (scale * scale)
         touch = _cdf((signed_mean - a)/scale) + math.exp(min(exponent, 700)) * _cdf((-signed_mean-a)/scale)
     risk = max_loss * multiplier if max_loss is not None else None
+    market_iv = decimal_vol(candidate.get('implied_volatility_decimal'))
+    if market_iv is None:
+        market_iv = percent_field_to_decimal(candidate.get('implied_volatility_percent'))
+    if market_iv is None:
+        market_iv = decimal_vol(candidate.get('implied_volatility'))
+    ev_at_market_iv = None
+    if market_iv is not None and 0.0001 <= market_iv <= 5:
+        market_intrinsic, _, _ = _expected_intrinsic(
+            strategy=strategy, spot=spot, strike=k, horizon=t, sigma=market_iv
+        )
+        market_ev = market_intrinsic - p if long else p - market_intrinsic
+        if position_basis == 'covered_stock_plus_call':
+            market_ev = p - market_intrinsic
+        ev_at_market_iv = market_ev * multiplier
+    naked_short_call = strategy == 'short_call' and position_basis == 'single_option'
     return {
         'status': 'available', 'position_basis': position_basis,
         'forecast_volatility_decimal': sigma, 'horizon_years': t,
         'expected_price_return_annual': 0.0,
         'expected_value_per_contract': ev * multiplier,
+        'ev_forecast_vol': ev * multiplier,
+        'ev_at_market_iv': ev_at_market_iv,
+        'market_iv_decimal': market_iv,
         'expected_return_on_max_loss': ev * multiplier / risk if risk and not comparability_reasons else None,
         'max_loss_per_contract': risk, 'max_profit_per_contract': max_profit * multiplier if max_profit is not None else None,
         'max_loss_is_unlimited': max_loss is None,
@@ -132,6 +173,9 @@ def _metrics(candidate, *, spot, sigma):
             1-itm if not long else 0.0 if strategy == 'long_put' else None
         ),
         'comparability_reasons': comparability_reasons,
+        'eligible': not naked_short_call,
+        'eligibility_reason_code': 'naked_short_call_unlimited_loss' if naked_short_call else None,
+        'comparability': 'excluded_from_cross_strategy_comparison' if naked_short_call else 'comparable_within_strategy',
         'probability_calibrated': False, 'commissions_funding_and_dividends_included': False,
     }
 

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from output_layer.option_decision_report import _money, _percent, render_option_decision_report
+from output_layer.option_decision_report import _find_quote, _money, _percent, render_option_decision_report
 
 
 def saved_result():
@@ -264,6 +264,84 @@ def test_report_discloses_full_candidate_rows_without_claiming_audit_was_run():
     assert "此舊格式產物未保存全量候選" not in text
 
 
+def test_report_renders_forecast_and_market_iv_ev_side_by_side():
+    result = saved_result()
+    decision = result["joint_decision_by_ticker_expiry"]["NVDA:2026-12-31"]
+    candidate = deepcopy(decision["diagnostic_candidate"])
+    candidate["joint_metrics"].update(
+        ev_forecast_vol=-12.34,
+        ev_at_market_iv=-0.41,
+        market_iv_decimal=0.7287,
+    )
+    decision["strategy_summary"]["short_put"] = {
+        "candidate_count": 1,
+        "eligible_count": 0,
+        "diagnostic_candidate": candidate,
+        "diagnostic_top_candidates": [candidate],
+    }
+
+    text = render_option_decision_report(result, ticker="NVDA")
+
+    assert "預測波動率 EV -12.34 美元／張" in text
+    assert "市場 IV 72.87% 下 EV -0.41 美元／張" in text
+
+
+def test_report_includes_saved_layered_final_gates():
+    result = saved_result()
+    decision = result["joint_decision_by_ticker_expiry"]["NVDA:2026-12-31"]
+    candidate = deepcopy(decision["diagnostic_candidate"])
+    decision["strategy_summary"]["short_put"] = {
+        "candidate_count": 1,
+        "eligible_count": 0,
+        "diagnostic_candidate": candidate,
+        "diagnostic_top_candidates": [candidate],
+    }
+    result["candidate_audit_rows"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "execution_gate": "review_required",
+        "gates": [{
+            "gate": "direction",
+            "severity": "BLOCKER",
+            "passed": False,
+            "reason": "direction_unavailable_or_not_aligned",
+            "value": {"observed_direction": "bearish", "strategy_direction": "bullish"},
+            "threshold": "directional strategy must agree with available technical bias; neutral/unavailable is not an alignment",
+        }],
+    }]
+
+    text = render_option_decision_report(result, ticker="NVDA")
+
+    assert "交易條件檢查（Final Gates）" in text
+    assert "技術方向：未通過（硬性阻擋）" in text
+    assert "方向資料未取得或策略方向未對齊" in text
+
+
+def test_report_does_not_claim_missing_gate_evidence_passed():
+    result = saved_result()
+    decision = result["joint_decision_by_ticker_expiry"]["NVDA:2026-12-31"]
+    candidate = deepcopy(decision["diagnostic_candidate"])
+    decision["strategy_summary"]["short_put"] = {
+        "candidate_count": 1,
+        "eligible_count": 0,
+        "diagnostic_candidate": candidate,
+    }
+    result["candidate_audit_rows"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "gates": [],
+    }]
+
+    text = render_option_decision_report(result, ticker="NVDA")
+
+    assert "技術方向：未提供 gate 證據" in text
+    assert "報價執行品質：未提供 gate 證據" in text
+
+
 @pytest.mark.parametrize("change", ["conId", "right", "expiration", "localSymbol"])
 def test_quote_enrichment_never_joins_a_different_contract(change):
     result = saved_result()
@@ -274,6 +352,123 @@ def test_quote_enrichment_never_joins_a_different_contract(change):
     assert "854（日期未確認）" not in text
     assert "市場買價" not in text
     assert "模型預期損益 +184.67" in text
+
+
+def test_quote_enrichment_reuses_exact_candidate_oi_provenance_when_snapshot_is_legacy():
+    result = saved_result()
+    candidate = result["joint_decision_by_ticker_expiry"]["NVDA:2026-12-31"]["diagnostic_candidate"]
+    result["candidate_audit_rows"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "strike": 135,
+        "open_interest_as_of": "2026-11-24T16:00:00-05:00",
+        "open_interest_as_of_source": "inferred_previous_trading_day_close",
+        "open_interest_as_of_status": "available",
+        "open_interest_age_trading_days": 1,
+        "open_interest_freshness": "fresh",
+    }]
+    result["snapshots"]["NVDA:2026-12-31"]["puts"][0]["open_interest_as_of_status"] = "unavailable"
+
+    quote = _find_quote(result, "NVDA", "2026-12-31", candidate)
+
+    assert quote["open_interest"] == 854
+    assert quote["open_interest_as_of"] == "2026-11-24T16:00:00-05:00"
+    assert quote["open_interest_as_of_source"] == "inferred_previous_trading_day_close"
+    assert quote["open_interest_as_of_status"] == "available"
+    assert quote["open_interest_age_trading_days"] == 1
+    assert quote["open_interest_freshness"] == "fresh"
+    assert "open_interest_provenance_conflicts" not in quote
+
+
+def test_quote_enrichment_surfaces_oi_provenance_conflict_without_overwriting_snapshot():
+    result = saved_result()
+    candidate = result["joint_decision_by_ticker_expiry"]["NVDA:2026-12-31"]["diagnostic_candidate"]
+    result["snapshots"]["NVDA:2026-12-31"]["puts"][0]["open_interest_as_of"] = "2026-11-25T16:00:00-05:00"
+    result["candidate_audit_rows"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "strike": 135,
+        "open_interest": 900,
+        "open_interest_as_of": "2026-11-24T16:00:00-05:00",
+    }]
+
+    quote = _find_quote(result, "NVDA", "2026-12-31", candidate)
+
+    assert quote["open_interest_as_of"] == "2026-11-25T16:00:00-05:00"
+    assert quote["open_interest_provenance_conflicts"] == ["open_interest", "open_interest_as_of"]
+
+
+def test_report_discloses_conflicting_oi_provenance_and_keeps_source_values():
+    result = saved_result()
+    candidate = result["joint_decision_by_ticker_expiry"]["NVDA:2026-12-31"]["diagnostic_candidate"]
+    result["snapshots"]["NVDA:2026-12-31"]["puts"][0]["open_interest_as_of"] = "2026-11-25T16:00:00-05:00"
+    result["candidate_audit_rows"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "strike": 135,
+        "open_interest": 854,
+        "open_interest_as_of": "2026-11-24T16:00:00-05:00",
+    }]
+
+    text = render_option_decision_report(result, ticker="NVDA")
+
+    assert "保存 OI 欄位來源不一致（open_interest_as_of）" in text
+    assert "2026-11-25T16:00:00-05:00" in text
+
+
+def test_strategy_rank_detail_uses_the_same_candidate_oi_provenance():
+    result = saved_result()
+    result["candidate_audit_rows"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "strike": 135,
+        "open_interest_as_of": "2026-11-24T16:00:00-05:00",
+        "open_interest_as_of_source": "inferred_previous_trading_day_close",
+    }]
+    result["ranked"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "strike": 135,
+        "strategy_rank": 1,
+        "ranking_score": 50,
+        "open_interest": 854,
+        "volume": 169,
+    }]
+
+    text = render_option_decision_report(result, ticker="NVDA")
+
+    assert "流動性：OI=854（2026-11-24T16:00:00-05:00）；成交量=169" in text
+
+
+def test_rank_detail_displays_missing_oi_and_volume_as_unprovided_not_zero():
+    result = saved_result()
+    result["snapshots"]["NVDA:2026-12-31"]["puts"][0]["open_interest"] = None
+    result["snapshots"]["NVDA:2026-12-31"]["puts"][0]["volume"] = None
+    result["ranked"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "strike": 135,
+        "strategy_rank": 1,
+        "ranking_score": 50,
+        "open_interest": None,
+        "volume": None,
+    }]
+
+    text = render_option_decision_report(result, ticker="NVDA")
+
+    assert "流動性：OI=未提供（日期未確認）；成交量=未提供" in text
 
 
 def test_zero_probability_is_retained_but_out_of_range_probability_is_not_reinterpreted():

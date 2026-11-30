@@ -304,7 +304,7 @@ class StrikeSurfaceAnalyzer:
         positive_oi = [row.get('open_interest') for row in rows if (row.get('open_interest') or 0.0) > 0]
         oi_mean = statistics.fmean(positive_oi) if positive_oi else 0.0
         oi_stdev = statistics.pstdev(positive_oi) if len(positive_oi) >= 2 else 0.0
-        oi_change_available = bool(positive_oi)
+        oi_change_available = self._oi_comparison_available(rows, previous_rows)
         iv_change_available = any(row.get('market_iv') is not None and row.get('market_iv') > 0 for row in rows)
 
         atm_idx = 0
@@ -384,6 +384,35 @@ class StrikeSurfaceAnalyzer:
             'reference_iv_source': reference_iv_source,
         }
 
+    @staticmethod
+    def _oi_comparison_available(
+        current_rows: List[Dict[str, Any]],
+        previous_rows: List[Dict[str, Any]],
+    ) -> bool:
+        """Permit OI changes only for dated local snapshots."""
+        current_with_oi = [row for row in current_rows if row.get('open_interest') is not None]
+        previous_with_oi = [row for row in previous_rows if row.get('open_interest') is not None]
+        if not current_with_oi or not previous_with_oi:
+            return False
+        source = 'saved_local_oi_history'
+        current_dates = {
+            str(row.get('open_interest_as_of') or '')[:10]
+            for row in current_with_oi
+        }
+        previous_dates = {
+            str(row.get('open_interest_as_of') or '')[:10]
+            for row in previous_with_oi
+        }
+        return (
+            all(row.get('open_interest_as_of_source') == source for row in current_with_oi)
+            and all(row.get('open_interest_as_of_source') == source for row in previous_with_oi)
+            and len(current_dates) == 1
+            and '' not in current_dates
+            and len(previous_dates) == 1
+            and '' not in previous_dates
+            and next(iter(current_dates)) > next(iter(previous_dates))
+        )
+
     def _normalize_chain_rows(self, raw_data: Dict[str, Any], option_type: str) -> List[Dict[str, Any]]:
         option_chain = raw_data.get('option_chain') or {}
         key = 'calls' if option_type == 'call' else 'puts'
@@ -426,6 +455,8 @@ class StrikeSurfaceAnalyzer:
                     'theta': self._round_or_none(self._safe_float(row.get('theta')), 6),
                     'vega': self._round_or_none(self._safe_float(row.get('vega')), 6),
                     'rho': self._round_or_none(self._safe_float(row.get('rho')), 6),
+                    'open_interest_as_of': row.get('open_interest_as_of') or row.get('openInterestAsOf'),
+                    'open_interest_as_of_source': row.get('open_interest_as_of_source'),
                     'contract_symbol': row.get('contractSymbol', row.get('contract_symbol')),
                 }
             )
@@ -686,6 +717,8 @@ class StrikeSurfaceAnalyzer:
             'previous_open_interest': self._round_or_none(previous_oi, 4),
             'oi_change': self._round_or_none(oi_change, 4),
             'oi_change_ratio': self._round_or_none(oi_change_ratio, 4),
+            'oi_change_status': 'available' if oi_change is not None else 'no_oi_history',
+            'oi_change_reason': None if oi_change is not None else 'no_oi_history',
             'previous_market_price': self._round_or_none(previous_market, 4),
             'market_price_change': self._round_or_none(market_price_change, 4),
             'previous_iv_percent': self._round_or_none(previous_iv * 100.0 if previous_iv is not None else None, 4),
@@ -699,9 +732,14 @@ class StrikeSurfaceAnalyzer:
         current_puts: List[Dict[str, Any]],
         previous_calls: List[Dict[str, Any]],
         previous_puts: List[Dict[str, Any]],
-    ) -> Dict[str, List[Dict[str, Any]]]:
+    ) -> Dict[str, Any]:
         if not previous_calls and not previous_puts:
-            return {'calls': [], 'puts': []}
+            return {
+                'calls': [],
+                'puts': [],
+                'oi_change_status': 'no_oi_history',
+                'oi_change_reason': 'no_oi_history',
+            }
 
         current_calls_df = pd.DataFrame(self._to_uoa_rows(current_calls))
         current_puts_df = pd.DataFrame(self._to_uoa_rows(current_puts))
@@ -709,6 +747,20 @@ class StrikeSurfaceAnalyzer:
             'calls': self._to_uoa_rows(previous_calls),
             'puts': self._to_uoa_rows(previous_puts),
         }
+        current_sources = [
+            row.get('open_interest_as_of_source')
+            for row in (*current_calls, *current_puts)
+            if row.get('open_interest_as_of_source')
+        ]
+        previous_sources = [
+            row.get('open_interest_as_of_source')
+            for row in (*previous_calls, *previous_puts)
+            if row.get('open_interest_as_of_source')
+        ]
+        if current_sources:
+            history_payload['open_interest_as_of_source'] = current_sources[0]
+        elif previous_sources:
+            history_payload['open_interest_as_of_source'] = previous_sources[0]
 
         result = self.unusual_activity_analyzer.analyze_chain(
             current_calls_df,
@@ -718,6 +770,8 @@ class StrikeSurfaceAnalyzer:
         return {
             'calls': [signal.to_dict() if hasattr(signal, 'to_dict') else signal for signal in result.get('calls', [])[:5]],
             'puts': [signal.to_dict() if hasattr(signal, 'to_dict') else signal for signal in result.get('puts', [])[:5]],
+            'oi_change_status': result.get('oi_change_status', 'no_oi_history'),
+            'oi_change_reason': result.get('oi_change_reason', 'no_oi_history'),
         }
 
     def _to_uoa_rows(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -729,6 +783,8 @@ class StrikeSurfaceAnalyzer:
                     'volume': row.get('volume') or 0.0,
                     'openInterest': row.get('open_interest') or 0.0,
                     'lastPrice': row.get('last_price') or row.get('market_price') or 0.0,
+                    'open_interest_as_of': row.get('open_interest_as_of'),
+                    'open_interest_as_of_source': row.get('open_interest_as_of_source'),
                 }
             )
         return payload

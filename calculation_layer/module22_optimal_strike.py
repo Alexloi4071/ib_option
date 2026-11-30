@@ -177,8 +177,11 @@ class StrikeAnalysis:
     greek_unit_warnings: List[str] = field(default_factory=list)
 
     # 流動性指標
-    volume: int = 0
-    open_interest: int = 0
+    # ``None`` means the provider did not deliver the tick.  It must remain
+    # distinguishable from an explicit zero because the latter is a real
+    # liquidity observation and can trigger a different gate.
+    volume: Optional[int] = None
+    open_interest: Optional[int] = None
     bid_ask_spread_pct: float = 0.0
 
     # IV 指標
@@ -554,7 +557,7 @@ class OptimalStrikeCalculator:
                     continue
                 if strike <= 0 or raw_iv <= 0:
                     continue
-                iv_decimal = raw_iv if raw_iv < 1.0 else raw_iv / 100.0
+                iv_decimal = decimal_vol(raw_iv)
                 rows.append(
                     {
                         'strike': strike,
@@ -1864,8 +1867,8 @@ class OptimalStrikeCalculator:
             mark_price = raw_mark_price if raw_mark_price is not None else 0.0
             if last_price <= 0 and mark_price and mark_price > 0:
                 last_price = mark_price
-            volume = raw_volume if raw_volume is not None else 0
-            oi = raw_oi if raw_oi is not None else 0
+            volume = raw_volume
+            oi = raw_oi
             data_missing_fields = list(option.get('liquidity_missing_fields') or [])
             for field_name, raw_value in (
                 ('bid', raw_bid),
@@ -2166,30 +2169,35 @@ class OptimalStrikeCalculator:
         """
         score = 0.0
 
+        # Scoring needs numeric inputs, but the public analysis object must
+        # preserve missing values as ``None`` for report and gate evidence.
+        volume = analysis.volume if analysis.volume is not None else 0
+        open_interest = analysis.open_interest if analysis.open_interest is not None else 0
+
         # Volume 評分 (35%) - 增加更細緻的區間
         EXCELLENT_VOLUME = 500
-        if analysis.volume >= EXCELLENT_VOLUME:
+        if volume >= EXCELLENT_VOLUME:
             volume_score = 35.0
-        elif analysis.volume >= self.RECOMMENDED_VOLUME:
+        elif volume >= self.RECOMMENDED_VOLUME:
             # 100-500: 線性插值 25-35
-            volume_score = 25.0 + (analysis.volume - self.RECOMMENDED_VOLUME) / (EXCELLENT_VOLUME - self.RECOMMENDED_VOLUME) * 10.0
-        elif analysis.volume >= self.MIN_VOLUME:
+            volume_score = 25.0 + (volume - self.RECOMMENDED_VOLUME) / (EXCELLENT_VOLUME - self.RECOMMENDED_VOLUME) * 10.0
+        elif volume >= self.MIN_VOLUME:
             # 10-100: 線性插值 10-25
-            volume_score = 10.0 + (analysis.volume - self.MIN_VOLUME) / (self.RECOMMENDED_VOLUME - self.MIN_VOLUME) * 15.0
+            volume_score = 10.0 + (volume - self.MIN_VOLUME) / (self.RECOMMENDED_VOLUME - self.MIN_VOLUME) * 15.0
         else:
             volume_score = 0.0
         score += volume_score
 
         # Open Interest 評分 (35%) - 增加更細緻的區間
         EXCELLENT_OI = 2000
-        if analysis.open_interest >= EXCELLENT_OI:
+        if open_interest >= EXCELLENT_OI:
             oi_score = 35.0
-        elif analysis.open_interest >= self.RECOMMENDED_OPEN_INTEREST:
+        elif open_interest >= self.RECOMMENDED_OPEN_INTEREST:
             # 500-2000: 線性插值 25-35
-            oi_score = 25.0 + (analysis.open_interest - self.RECOMMENDED_OPEN_INTEREST) / (EXCELLENT_OI - self.RECOMMENDED_OPEN_INTEREST) * 10.0
-        elif analysis.open_interest >= self.MIN_OPEN_INTEREST:
+            oi_score = 25.0 + (open_interest - self.RECOMMENDED_OPEN_INTEREST) / (EXCELLENT_OI - self.RECOMMENDED_OPEN_INTEREST) * 10.0
+        elif open_interest >= self.MIN_OPEN_INTEREST:
             # 100-500: 線性插值 10-25
-            oi_score = 10.0 + (analysis.open_interest - self.MIN_OPEN_INTEREST) / (self.RECOMMENDED_OPEN_INTEREST - self.MIN_OPEN_INTEREST) * 15.0
+            oi_score = 10.0 + (open_interest - self.MIN_OPEN_INTEREST) / (self.RECOMMENDED_OPEN_INTEREST - self.MIN_OPEN_INTEREST) * 15.0
         else:
             oi_score = 0.0
         score += oi_score

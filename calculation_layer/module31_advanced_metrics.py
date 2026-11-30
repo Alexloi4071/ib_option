@@ -28,6 +28,8 @@ class MarketMetrics:
     pcr_oi: Optional[float] = None
     pcr_oi_status: str = 'available'
     pcr_oi_reason: Optional[str] = None
+    oi_history_status: str = 'no_oi_history'
+    oi_history_as_of: Optional[str] = None
     max_pain: Optional[float] = None
     max_pain_status: str = 'available'
     max_pain_reason: Optional[str] = None
@@ -54,6 +56,8 @@ class MarketMetrics:
             'pcr_oi': self._round_or_none(self.pcr_oi, 2),
             'pcr_oi_status': self.pcr_oi_status,
             'pcr_oi_reason': self.pcr_oi_reason,
+            'oi_history_status': self.oi_history_status,
+            'oi_history_as_of': self.oi_history_as_of,
             'max_pain': self._round_or_none(self.max_pain, 2),
             'max_pain_status': self.max_pain_status,
             'max_pain_reason': self.max_pain_reason,
@@ -81,24 +85,35 @@ class AdvancedMetricsAnalyzer:
             calls_df = self._normalize_option_chain(calls_df)
             puts_df = self._normalize_option_chain(puts_df)
             volume_support = self._summarize_metric_support(calls_df, puts_df, 'volume')
-            oi_support = self._summarize_metric_support(calls_df, puts_df, 'openInterest')
+            has_saved_oi_history, oi_history_as_of = self._has_saved_local_oi_history(calls_df, puts_df)
 
             metrics = MarketMetrics()
+            metrics.oi_history_status = 'available' if has_saved_oi_history else 'no_oi_history'
+            metrics.oi_history_as_of = oi_history_as_of
             metrics.pcr_volume, metrics.pcr_volume_status, metrics.pcr_volume_reason = self._calculate_volume_pcr(
                 calls_df, puts_df, volume_support
             )
-            metrics.pcr_oi, metrics.pcr_oi_status, metrics.pcr_oi_reason = self._calculate_oi_pcr(
-                calls_df, puts_df, oi_support
-            )
-            metrics.max_pain, metrics.max_pain_status, metrics.max_pain_reason = self._calculate_max_pain(
-                calls_df, puts_df, oi_support
-            )
-            (
-                metrics.total_gex,
-                metrics.gex_profile,
-                metrics.gex_status,
-                metrics.gex_reason,
-            ) = self._calculate_gex(calls_df, puts_df, current_price, oi_support)
+            if has_saved_oi_history:
+                oi_support = self._summarize_metric_support(calls_df, puts_df, 'openInterest')
+                metrics.pcr_oi, metrics.pcr_oi_status, metrics.pcr_oi_reason = self._calculate_oi_pcr(
+                    calls_df, puts_df, oi_support
+                )
+                metrics.max_pain, metrics.max_pain_status, metrics.max_pain_reason = self._calculate_max_pain(
+                    calls_df, puts_df, oi_support
+                )
+                (
+                    metrics.total_gex,
+                    metrics.gex_profile,
+                    metrics.gex_status,
+                    metrics.gex_reason,
+                ) = self._calculate_gex(calls_df, puts_df, current_price, oi_support)
+            else:
+                metrics.pcr_oi_status = 'unavailable'
+                metrics.pcr_oi_reason = 'no_oi_history'
+                metrics.max_pain_status = 'unavailable'
+                metrics.max_pain_reason = 'no_oi_history'
+                metrics.gex_status = 'unavailable'
+                metrics.gex_reason = 'no_oi_history'
 
             for status, reason in (
                 (metrics.pcr_volume_status, metrics.pcr_volume_reason),
@@ -140,6 +155,34 @@ class AdvancedMetricsAnalyzer:
                 gex_reason=str(e),
                 warnings=[str(e)],
             )
+
+    @staticmethod
+    def _has_saved_local_oi_history(
+        calls: pd.DataFrame,
+        puts: pd.DataFrame,
+    ) -> Tuple[bool, Optional[str]]:
+        """Require explicit, consistent saved-history provenance for OI metrics."""
+        dates = set()
+        has_oi_rows = False
+        for frame in (calls, puts):
+            if frame is None or frame.empty or 'openInterest' not in frame.columns:
+                continue
+            rows = frame[frame['openInterest'].notna()]
+            if rows.empty:
+                continue
+            has_oi_rows = True
+            if 'open_interest_as_of_source' not in rows.columns or 'open_interest_as_of' not in rows.columns:
+                return False, None
+            if not rows['open_interest_as_of_source'].eq('saved_local_oi_history').all():
+                return False, None
+            row_dates = rows['open_interest_as_of'].dropna().astype(str).str[:10]
+            if len(row_dates) != len(rows):
+                return False, None
+            dates.update(row_dates.tolist())
+
+        if not has_oi_rows or len(dates) != 1:
+            return False, None
+        return True, next(iter(dates))
 
     def _normalize_option_chain(self, df: pd.DataFrame) -> pd.DataFrame:
         """Normalize column aliases used by different provider paths."""

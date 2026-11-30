@@ -12,15 +12,19 @@ import argparse
 import json
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, time
 from pathlib import Path
 from typing import Any, Dict, Iterable
+from zoneinfo import ZoneInfo
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from calculation_layer.paper_rth_scheduler import load_collection_batch, merge_collection_batches
+from utils.options_calendar import previous_trading_day
+
+_EASTERN = ZoneInfo("America/New_York")
 
 
 def _json(path: Path) -> Dict[str, Any]:
@@ -78,6 +82,26 @@ def _provenance_coverage(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
         value = field(quote, "open_interest_freshness")
         if value is not None:
             return str(value).strip().lower()
+        as_of = field(quote, "open_interest_as_of", "openInterestAsOf")
+        observed = field(
+            quote,
+            "open_interest_observed_at", "observed_at_et", "quote_observed_at",
+            "captured_at", "observed_at",
+        )
+        if oi_present(quote) and as_of and observed:
+            try:
+                observed_dt = datetime.fromisoformat(str(observed).replace("Z", "+00:00"))
+                if observed_dt.tzinfo is None:
+                    observed_dt = observed_dt.replace(tzinfo=_EASTERN)
+                as_of_dt = datetime.fromisoformat(str(as_of).replace("Z", "+00:00"))
+                if as_of_dt.tzinfo is None:
+                    as_of_dt = as_of_dt.replace(tzinfo=_EASTERN)
+                expected_date = previous_trading_day(observed_dt)
+                expected = datetime.combine(expected_date, time(16, 0), tzinfo=_EASTERN)
+                if as_of_dt.astimezone(_EASTERN) == expected:
+                    return "fresh"
+            except (TypeError, ValueError, RuntimeError):
+                pass
         return "unknown" if oi_present(quote) and not has_oi_as_of(quote) else None
     total = len(quotes)
     return {
@@ -171,12 +195,13 @@ def _live_row_acceptance(payload: Dict[str, Any]) -> Dict[str, Any]:
         blockers.append("no_ranked_or_captured_rows")
     if execution_blocked:
         blockers.append("row_execution_blocked")
-    if quote_condition_available != len(normalized_rows):
-        blockers.append("quote_condition_not_fully_verified")
-    if oi_fresh != len(normalized_rows):
-        blockers.append("open_interest_freshness_not_fully_verified")
     if forecast != len(normalized_rows):
         blockers.append("forecast_volatility_not_fully_available")
+    evidence_warnings = []
+    if quote_condition_available != len(normalized_rows):
+        evidence_warnings.append("quote_condition_not_fully_verified")
+    if oi_fresh != len(normalized_rows):
+        evidence_warnings.append("open_interest_freshness_not_fully_verified")
     return {
         "row_count": len(normalized_rows),
         "execution_blocked_count": execution_blocked,
@@ -186,6 +211,7 @@ def _live_row_acceptance(payload: Dict[str, Any]) -> Dict[str, Any]:
         "forecast_volatility_count": forecast,
         "live_market_data_type_count": live_rows,
         "rth_row_count": rth_rows,
+        "evidence_warnings": evidence_warnings,
         "blockers": blockers,
         "status": "accepted" if not blockers else "not_accepted",
     }

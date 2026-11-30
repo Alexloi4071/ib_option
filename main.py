@@ -5946,7 +5946,10 @@ class OptionsAnalysisSystem:
                                 'status': 'success',
                                 'calls': [s.to_dict() if hasattr(s, 'to_dict') else s for s in uoa_result.get('calls', [])],
                                 'puts': [s.to_dict() if hasattr(s, 'to_dict') else s for s in uoa_result.get('puts', [])],
-                                'total_signals': len(uoa_result.get('calls', [])) + len(uoa_result.get('puts', []))
+                                'total_signals': len(uoa_result.get('calls', [])) + len(uoa_result.get('puts', [])),
+                                'oi_change_status': uoa_result.get('oi_change_status', 'no_oi_history'),
+                                'oi_change_reason': uoa_result.get('oi_change_reason', 'no_oi_history'),
+                                'oi_change_source': uoa_result.get('oi_change_source'),
                             }
                             logger.info(f"* 模塊30完成: 發現 {len(uoa_result.get('calls', []))} 個 Call 異動, {len(uoa_result.get('puts', []))} 個 Put 異動")
                         else:
@@ -5981,6 +5984,8 @@ class OptionsAnalysisSystem:
                         self.analysis_results['module31_advanced_metrics'] = {
                             'status': result_dict.get('status', 'success'),
                             'warnings': result_dict.get('warnings', []),
+                            'oi_history_status': result_dict.get('oi_history_status', 'no_oi_history'),
+                            'oi_history_as_of': result_dict.get('oi_history_as_of'),
                             'session_type': (self.analysis_results.get('module22_optimal_strike', {}) or {}).get('session_type'),
                             'execution_mode': (self.analysis_results.get('module22_optimal_strike', {}) or {}).get('execution_mode'),
                             'option_chain_session_type': analysis_data.get('option_chain_session_type'),
@@ -7295,8 +7300,13 @@ class OptionsAnalysisSystem:
             if not risk_free_rate:
                 try:
                     risk_free_rate = self.fetcher.get_risk_free_rate()
-                except:
-                    risk_free_rate = 4.5
+                except Exception:
+                    risk_free_rate = None
+            if risk_free_rate is None:
+                raise ValueError(
+                    "無風險利率不可用，不能使用未核實的預設值進行混合模式期權定價；"
+                    "請提供 risk_free_rate 或恢復可核對的利率來源。"
+                )
             
             # 合併數據：API 數據 + 用戶覆蓋
             stock_price = user_overrides.get('stock_price') or stock_info.get('current_price') or stock_info.get('price')

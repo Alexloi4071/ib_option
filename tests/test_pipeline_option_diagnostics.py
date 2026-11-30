@@ -136,7 +136,7 @@ def test_normalize_option_chain_does_not_relabel_effective_fallback_as_raw_sourc
     assert row['greeks_source_effective'] == 'local_calculator_fallback'
 
 
-def test_chain_coverage_does_not_treat_local_oi_observation_time_as_provider_asof():
+def test_chain_coverage_infers_oi_asof_from_previous_trading_day():
     diagnostics = OptionPipelineDiagnostics()
     chain = {
         'calls': [{
@@ -154,7 +154,7 @@ def test_chain_coverage_does_not_treat_local_oi_observation_time_as_provider_aso
 
     audit = diagnostics.assess_chain_completeness(chain, current_price=100.0)
 
-    assert audit['calls']['open_interest_as_of_count'] == 0
+    assert audit['calls']['open_interest_as_of_count'] == 1
     assert audit['puts']['open_interest_as_of_count'] == 1
 
 
@@ -475,15 +475,17 @@ def test_quote_based_payoff_enriches_timing_from_final_trend_and_orb_context():
     assert 'iv_rich_vs_realized' in timing['reasons']
 
 
-def test_quote_based_payoff_blocks_missing_exchange_provenance():
+def test_quote_based_payoff_warns_but_does_not_block_missing_exchange_provenance():
     diagnostics = OptionPipelineDiagnostics()
     result = diagnostics.build_quote_based_payoffs(
         {'calls': [{**_option_row(100.0, bid=3.8, ask=4.2, mark=4.0), 'market_data_type': 1}], 'puts': []},
         current_price=100.0,
         module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
     )
-    assert result['strategies']['long_call']['execution_blocked'] is True
-    assert 'exchange_provenance_missing' in result['strategies']['long_call']['execution_block_reasons']
+    payoff = result['strategies']['long_call']
+    assert payoff['execution_blocked'] is False
+    assert 'exchange_provenance_missing' not in payoff['execution_block_reasons']
+    assert 'exchange_provenance_missing' in payoff['quote_quality_warnings']
 
 
 def test_ranking_stability_flags_liquidity_dominance_and_tight_rankings():

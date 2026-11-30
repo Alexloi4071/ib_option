@@ -10,6 +10,73 @@ from zoneinfo import ZoneInfo
 EASTERN = ZoneInfo("America/New_York")
 
 
+def _get_nyse_calendar(market_calendar: Any = None) -> Any:
+    """Return the NYSE calendar used for all trading-day calculations."""
+    if market_calendar is not None:
+        return market_calendar
+    try:
+        import pandas_market_calendars as calendars
+
+        return calendars.get_calendar("NYSE")
+    except Exception as exc:  # pragma: no cover - dependency is required in production
+        raise RuntimeError("pandas_market_calendars with the NYSE calendar is required") from exc
+
+
+def _as_eastern_date(value: date | datetime | str) -> date:
+    if isinstance(value, datetime):
+        parsed = value
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=EASTERN)
+        return parsed.astimezone(EASTERN).date()
+    if isinstance(value, date):
+        return value
+    text = str(value).strip().replace("Z", "+00:00")
+    parsed = datetime.fromisoformat(text)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=EASTERN)
+    return parsed.astimezone(EASTERN).date()
+
+
+def previous_trading_day(
+    observed_date: date | datetime | str,
+    *,
+    market_calendar: Any = None,
+) -> date:
+    """Return the NYSE session immediately before ``observed_date``.
+
+    The calculation deliberately uses the exchange calendar so weekends and
+    holidays, including Thanksgiving, cannot be mistaken for an OI session.
+    """
+    observed = _as_eastern_date(observed_date)
+    calendar = _get_nyse_calendar(market_calendar)
+    start = observed - timedelta(days=14)
+    end = observed - timedelta(days=1)
+    valid_days = calendar.valid_days(start_date=start.isoformat(), end_date=end.isoformat())
+    if len(valid_days) == 0:
+        raise ValueError(f"No NYSE trading day before {observed.isoformat()}")
+    last = valid_days[-1]
+    return last.date() if hasattr(last, "date") else date.fromisoformat(str(last)[:10])
+
+
+def trading_days_between(
+    earlier: date | datetime | str,
+    later: date | datetime | str,
+    *,
+    market_calendar: Any = None,
+) -> int:
+    """Count NYSE sessions strictly after ``earlier`` through ``later``."""
+    start = _as_eastern_date(earlier)
+    end = _as_eastern_date(later)
+    if end <= start:
+        return 0
+    calendar = _get_nyse_calendar(market_calendar)
+    valid_days = calendar.valid_days(
+        start_date=(start + timedelta(days=1)).isoformat(),
+        end_date=end.isoformat(),
+    )
+    return int(len(valid_days))
+
+
 def time_to_option_expiration_years(
     expiration_date: str | date | datetime,
     *,

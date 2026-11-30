@@ -334,6 +334,17 @@ class ReportGenerator:
                 'analysis_date': analysis_date,
                 'review_reference': reference,
                 'market_data_provenance': market_provenance,
+                'ibkr_session': {
+                    key: api_status.get(key)
+                    for key in (
+                        'ibkr_enabled', 'ibkr_connected', 'ibkr_mode', 'ibkr_host',
+                        'ibkr_port', 'ibkr_client_id', 'opra_subscribed',
+                        'market_data_type', 'market_data_type_name',
+                        'market_data_type_source', 'market_data_is_rth',
+                        'observed_at_et', 'observed_at_local', 'provider_timestamp',
+                        'tick_tag_metadata',
+                    )
+                } if isinstance(api_status, dict) else {'status': 'unavailable'},
             },
             'raw_data': normalized_raw_data,
             'calculations': normalized_calculations,
@@ -862,6 +873,26 @@ class ReportGenerator:
                 f.write("=" * 70 + "\n")
                 f.write(f"IBKR 啟用: {'是' if api_status.get('ibkr_enabled') else '否'}\n")
                 f.write(f"IBKR 連接: {'是' if api_status.get('ibkr_connected') else '否'}\n")
+                if not api_status.get('ibkr_enabled'):
+                    f.write("IBKR is OFF — option chain is unavailable. This is a configuration choice, not a market-data subscription problem.\n")
+                for label, key in (
+                    ('IBKR 模式', 'ibkr_mode'), ('IBKR 主機', 'ibkr_host'),
+                    ('IBKR 連接埠', 'ibkr_port'), ('IBKR Client ID', 'ibkr_client_id'),
+                    ('OPRA 訂閱狀態', 'opra_subscribed'),
+                    ('市場資料類型', 'market_data_type_name'),
+                    ('市場資料類型代碼', 'market_data_type'),
+                    ('市場資料類型來源', 'market_data_type_source'),
+                    ('正常交易時段', 'market_data_is_rth'),
+                    ('本地觀察時間（ET）', 'observed_at_et'),
+                    ('本地觀察時間', 'observed_at_local'),
+                    ('供應商時間戳', 'provider_timestamp'),
+                ):
+                    value = api_status.get(key)
+                    if value is not None:
+                        f.write(f"{label}: {value}\n")
+                tick_tags = api_status.get('tick_tag_metadata')
+                if tick_tags:
+                    f.write(f"IBKR Tick Tag 設定: {tick_tags}\n")
                 if api_status.get('fallback_used'):
                     f.write("\n降級數據源使用情況:\n")
                     for data_type, sources in api_status['fallback_used'].items():
@@ -9157,10 +9188,17 @@ class ReportGenerator:
             puts = data.get('puts', [])
             total = data.get('total_signals', 0)
             history_timestamp = data.get('history_timestamp')
+            oi_change_status = data.get('oi_change_status')
+            if oi_change_status is None:
+                oi_change_status = 'available' if history_timestamp else 'no_oi_history'
 
             report += f"總信號數: {total}\n"
             if history_timestamp:
                 report += f"OI History Timestamp: {history_timestamp}\n"
+            if oi_change_status == 'no_oi_history':
+                report += "OI 變化: 未計算（no_oi_history）\n"
+            elif oi_change_status == 'available':
+                report += "OI 變化: 使用已保存的本地 OI 歷史\n"
             report += "\n"
 
             if calls:
@@ -12661,10 +12699,12 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
         blockers.append('entry timing: ' + ', '.join(str(item) for item in timing_blockers))
     if review_blocker:
         blockers.append(review_blocker)
+    if isinstance(api_status, dict) and api_status.get('ibkr_enabled') is False:
+        blockers.append('ibkr_disabled')
     joint = (normalized.get('option_candidate_comparison') or {}).get('joint_decision')
     if isinstance(joint, dict):
         summary['joint_option_decision'] = copy.deepcopy(joint)
-        if not joint.get('selected_candidate'):
+        if joint.get('selection_scope') == 'joint_comparison' and not joint.get('selected_candidate'):
             blockers.append('四策略共同決策未產生通過全部條件的候選')
     if blockers:
         summary['trade_recommendation'] = 'NO_TRADE'

@@ -21,7 +21,7 @@ from calculation_layer.cross_ticker_ranker import (
 )
 
 
-def test_execution_quality_breakdown_keeps_provider_evidence_blockers_diagnostic():
+def test_execution_quality_downgrades_provider_evidence_and_keeps_unknown_blocks():
     summary = _summarize_execution_quality([
         {"strategy": "long_call", "execution_blocked": False, "execution_block_reasons": []},
         {
@@ -38,15 +38,23 @@ def test_execution_quality_breakdown_keeps_provider_evidence_blockers_diagnostic
     ])
 
     assert summary["candidate_count"] == 4
-    assert summary["review_candidate_count"] == 1
-    assert summary["diagnostic_only_count"] == 3
+    assert summary["review_candidate_count"] == 2
+    assert summary["diagnostic_only_count"] == 2
     assert summary["provider_evidence_only_blocked_count"] == 1
     assert summary["other_blocked_count"] == 1
     assert summary["unclassified_blocked_count"] == 1
-    assert summary["counterfactual_review_candidate_count_after_removing_provider_evidence_gates"] == 2
+    assert summary["counterfactual_review_candidate_count_after_removing_provider_evidence_gates"] == 3
     assert summary["counterfactual_is_diagnostic_only"] is True
-    assert summary["by_strategy"]["long_call"]["provider_evidence_only_blocked_count"] == 1
-    assert summary["blocker_counts"]["open_interest_not_fresh"] == 2
+    assert summary["by_strategy"]["long_call"]["provider_warning_counts"] == {
+        "open_interest_not_fresh": 1,
+        "quote_condition_unverified": 1,
+    }
+    assert summary["blocker_counts"] == {"wide_spread": 1}
+    assert summary["provider_evidence_warning_counts"] == {
+        "open_interest_not_fresh": 2,
+        "quote_condition_unverified": 1,
+    }
+    assert summary["unclassified_blocked_count"] == 1
 
 
 def test_underlying_provenance_uses_current_price_observation_time():
@@ -527,8 +535,9 @@ def test_scan_and_rank_returns_auditable_workflow():
     assert result['candidate_execution_quality']['status'] == 'all_blocked'
     assert result['candidate_execution_quality']['candidate_count'] == result['candidate_count']
     assert result['candidate_execution_quality']['review_candidate_count'] == 0
-    assert result['candidate_execution_quality']['blocker_counts']['quote_condition_unverified'] == result['candidate_count']
-    assert all(row['execution_block_reasons'] for row in result['ranked'])
+    assert 'quote_condition_unverified' not in result['candidate_execution_quality']['blocker_counts']
+    assert result['candidate_execution_quality']['provider_evidence_warning_counts']['quote_condition_unverified'] == result['candidate_count']
+    assert all('quote_condition_unverified' in row['quote_quality_warnings'] for row in result['ranked'])
 
 
 def test_scan_and_rank_reports_full_strike_scope_only_when_provider_confirms_it():

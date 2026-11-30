@@ -32,11 +32,15 @@ class Settings:
     # Live connections remain opt-in through IBKR_USE_PAPER=False or --live.
     IBKR_USE_PAPER = os.getenv("IBKR_USE_PAPER", "True").lower() == "true"  # 使用 Paper Trading
     IBKR_ACCOUNT_ID = os.getenv("IBKR_ACCOUNT_ID", "")
+    # The option-safe category is the canonical default used by TICK_TAGS_CONFIG.
+    IBKR_TICK_TAG_CATEGORIES = os.getenv(
+        "IBKR_TICK_TAG_CATEGORIES",
+        "CORE,RECOMMENDED,ADVANCED_OPTION_SAFE",
+    )
     
     # IBKR API 優化配置
     IBKR_GREEKS_TIMEOUT = int(os.getenv("IBKR_GREEKS_TIMEOUT", "10"))  # Greeks 收斂超時（秒）
     IBKR_GREEKS_STABILIZATION = int(os.getenv("IBKR_GREEKS_STABILIZATION", "3"))  # 穩定等待（秒）
-    IBKR_TICK_TAG_CATEGORIES = os.getenv("IBKR_TICK_TAG_CATEGORIES", "CORE,RECOMMENDED,ADVANCED")  # Tick Tags 類別
     IBKR_REJECT_OUTSIDE_RTH = os.getenv("IBKR_REJECT_OUTSIDE_RTH", "False").lower() == "true"  # 拒絕盤外數據
     IBKR_IV_SPIKE_THRESHOLD = float(os.getenv("IBKR_IV_SPIKE_THRESHOLD", "3.0"))  # 300% IV 異常閾值
     IBKR_PRICE_MISMATCH_THRESHOLD = float(os.getenv("IBKR_PRICE_MISMATCH_THRESHOLD", "0.01"))  # 1% 價格偏差閾值
@@ -94,7 +98,7 @@ class Settings:
     # provider publishes a quote at this cadence.
     MAX_REALTIME_AGE_SECONDS = int(os.getenv("MAX_REALTIME_AGE_SECONDS", "900"))
     REQUIRE_SOURCE_TIMESTAMP_FOR_EXTERNAL_QUOTES = os.getenv(
-        "REQUIRE_SOURCE_TIMESTAMP_FOR_EXTERNAL_QUOTES", "True"
+        "REQUIRE_SOURCE_TIMESTAMP_FOR_EXTERNAL_QUOTES", "False"
     ).lower() == "true"
     
     # 錯誤處理設置
@@ -195,8 +199,10 @@ class Settings:
                 warnings.append("IBKR_CLIENT_ID 為 0 是有效的但不推薦，建議使用 1-9999")
             elif cls.IBKR_CLIENT_ID > 9999:
                 warnings.append(f"IBKR_CLIENT_ID ({cls.IBKR_CLIENT_ID}) 超過推薦範圍 (1-9999)")
-            # IBKR 未配置時不報錯，僅記錄信息（將使用降級方案）
-        # 注意：IBKR 未啟用時不顯示警告，因為這是正常的降級情況
+        else:
+            warnings.append(
+                "IBKR_ENABLED=False：IBKR 已關閉，期權鏈不可用；這是配置選擇，不是市場數據訂閱問題"
+            )
         
         # 緩存設置驗證
         cache_settings = [

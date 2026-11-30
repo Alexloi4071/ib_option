@@ -149,6 +149,22 @@ def test_saved_ranking_audit_accepts_consistent_four_strategy_copies_and_bom_rep
     )
 
 
+def test_full_candidate_audit_rebuilds_persisted_layered_gates(tmp_path):
+    payload = _evidence()
+    from calculation_layer.cross_ticker_ranker import _candidate_gate_audit
+
+    context = {"technical": {"status": "available", "trend": "Bullish"}}
+    for row in payload["candidate_audit_rows"]:
+        row["gates"] = _candidate_gate_audit(row, context)
+    payload["trading_context_by_ticker"] = {"AAPL": context}
+    source, report = _write_inputs(tmp_path, payload)
+
+    result = audit(source, report=report)
+
+    assert result["status"] == "PASS"
+    assert result["internal_consistency"]["full_candidate_arithmetic"]["status"] == "PASS"
+
+
 def test_saved_ranking_audit_detects_bid_ask_copy_corruption(tmp_path):
     payload = _evidence()
     payload["ranked"][0]["ask"] = 9.99

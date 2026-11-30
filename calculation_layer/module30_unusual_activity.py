@@ -64,10 +64,27 @@ class UnusualActivityAnalyzer:
         call_signals = self._analyze_options(calls_df, 'call')
         put_signals = self._analyze_options(puts_df, 'put')
 
-        if historical_data:
+        oi_change_status = 'no_oi_history'
+        oi_change_reason = 'no_oi_history'
+        oi_change_source = None
+        if historical_data and (
+            self._history_uses_inferred_as_of(historical_data)
+            or self._frame_uses_inferred_as_of(calls_df)
+            or self._frame_uses_inferred_as_of(puts_df)
+        ):
+            # An inferred previous-session OI date is allowed for liquidity
+            # judgement only. It cannot establish a day-over-day change.
+            oi_change_source = 'inferred_previous_trading_day_close'
+            oi_change_reason = 'no_oi_history'
+        elif historical_data and self._has_saved_oi_comparison_history(
+            calls_df, puts_df, historical_data
+        ):
             oi_signals = self._analyze_oi_change(calls_df, puts_df, historical_data)
             call_signals.extend(oi_signals.get('call', []))
             put_signals.extend(oi_signals.get('put', []))
+            oi_change_status = 'available'
+            oi_change_reason = None
+            oi_change_source = 'saved_local_oi_history'
 
         call_signals.sort(key=lambda item: item.strength, reverse=True)
         put_signals.sort(key=lambda item: item.strength, reverse=True)
@@ -78,27 +95,108 @@ class UnusualActivityAnalyzer:
             len(call_signals),
             len(put_signals),
         )
-        return {'calls': call_signals, 'puts': put_signals}
+        return {
+            'calls': call_signals,
+            'puts': put_signals,
+            'oi_change_status': oi_change_status,
+            'oi_change_reason': oi_change_reason,
+            'oi_change_source': oi_change_source,
+        }
+
+    @staticmethod
+    def _has_saved_oi_comparison_history(
+        calls: pd.DataFrame,
+        puts: pd.DataFrame,
+        history: Dict[str, Any],
+    ) -> bool:
+        current_rows = []
+        for frame in (calls, puts):
+            if frame is None or frame.empty:
+                continue
+            for row in frame.to_dict('records'):
+                oi = row.get('openInterest', row.get('open_interest'))
+                if UnusualActivityAnalyzer._safe_float(oi) is not None:
+                    current_rows.append(row)
+
+        previous_rows = [
+            row
+            for side in ('calls', 'puts')
+            for row in history.get(side) or []
+            if isinstance(row, dict)
+            and UnusualActivityAnalyzer._safe_float(
+                row.get('openInterest', row.get('open_interest'))
+            ) is not None
+        ]
+        if not current_rows or not previous_rows:
+            return False
+
+        source = 'saved_local_oi_history'
+        current_dates = {
+            str(row.get('open_interest_as_of') or row.get('openInterestAsOf') or '')[:10]
+            for row in current_rows
+            if row.get('open_interest_as_of') or row.get('openInterestAsOf')
+        }
+        previous_dates = {
+            str(row.get('open_interest_as_of') or row.get('openInterestAsOf') or '')[:10]
+            for row in previous_rows
+            if row.get('open_interest_as_of') or row.get('openInterestAsOf')
+        }
+        return (
+            all(row.get('open_interest_as_of_source') == source for row in current_rows)
+            and all(row.get('open_interest_as_of_source') == source for row in previous_rows)
+            and len(current_dates) == 1
+            and len(previous_dates) == 1
+            and next(iter(current_dates)) > next(iter(previous_dates))
+        )
+
+    @staticmethod
+    def _history_uses_inferred_as_of(history: Dict[str, Any]) -> bool:
+        inferred = 'inferred_previous_trading_day_close'
+        if history.get('open_interest_as_of_source') == inferred:
+            return True
+        if history.get('oi_as_of_source') == inferred:
+            return True
+        for side in ('calls', 'puts'):
+            for row in history.get(side) or []:
+                if isinstance(row, dict) and (
+                    row.get('open_interest_as_of_source') == inferred
+                    or row.get('oi_as_of_source') == inferred
+                ):
+                    return True
+        return False
+
+    @staticmethod
+    def _frame_uses_inferred_as_of(frame: pd.DataFrame) -> bool:
+        if frame is None or frame.empty:
+            return False
+        source_columns = ('open_interest_as_of_source', 'oi_as_of_source')
+        inferred = 'inferred_previous_trading_day_close'
+        return any(
+            column in frame.columns and frame[column].eq(inferred).any()
+            for column in source_columns
+        )
 
     def _analyze_options(self, df: pd.DataFrame, option_type: str) -> List[UnusualActivitySignal]:
         signals: List[UnusualActivitySignal] = []
         if df is None or df.empty:
             return signals
 
-        required_cols = {'strike', 'volume', 'openInterest', 'lastPrice'}
+        required_cols = {'strike', 'volume', 'lastPrice'}
         if not required_cols.issubset(df.columns):
             return signals
 
         for _, row in df.iterrows():
             strike = self._safe_float(row.get('strike'))
             vol = self._safe_float(row.get('volume'))
-            oi = self._safe_float(row.get('openInterest'))
+            oi_value = row.get('openInterest')
+            if oi_value is None:
+                oi_value = row.get('open_interest')
+            oi = self._safe_float(oi_value)
             price = self._safe_float(row.get('lastPrice'))
             if strike is None or vol is None or price is None or vol < self.MIN_VOLUME:
                 continue
-            oi = oi or 0.0
 
-            if oi > 0:
+            if oi is not None and oi > 0:
                 ratio = vol / oi
                 if ratio >= self.HIGH_VOL_OI_RATIO and vol > 50:
                     strength = min(100.0, 35.0 + ratio * 15.0)
@@ -116,7 +214,7 @@ class UnusualActivityAnalyzer:
                             },
                         )
                     )
-            elif vol > 50:
+            elif oi == 0 and vol > 50:
                 signals.append(
                     UnusualActivitySignal(
                         strike=strike,

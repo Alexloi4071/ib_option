@@ -65,6 +65,7 @@ def test_fx_conversion_can_invert_a_two_sided_quote():
 
 def test_fx_conversion_does_not_request_unqualified_direct_pair():
     calls = []
+    cancellations = []
 
     class FakeIB:
         def qualifyContracts(self, contract):
@@ -80,7 +81,7 @@ def test_fx_conversion_does_not_request_unqualified_direct_pair():
             return SimpleNamespace(bid=19.0, ask=21.0)
 
         def cancelMktData(self, contract):
-            raise AssertionError("snapshot cancellation is not needed in this fake")
+            cancellations.append(f"{contract.symbol}{contract.currency}")
 
         def sleep(self, seconds):
             return None
@@ -98,6 +99,7 @@ def test_fx_conversion_does_not_request_unqualified_direct_pair():
     assert result["status"] == "available"
     assert result["rate_metadata"]["JPY"]["pair"] == "HKDJPY"
     assert calls == ["HKDJPY"]
+    assert cancellations == ["HKDJPY"]
 
 
 def test_fx_conversion_rejects_last_only_or_missing_two_sided_quote():
