@@ -1,0 +1,17 @@
+R-21 T-36 repository-side security verification (offline)
+Date: 2026-12-01
+
+WORKTREE_STATUS=clean before this evidence file was created.
+DOTENV_PRESENT=false
+DOTENV_EXAMPLE_PRESENT=true
+HARDCODED_SECRET_ASSIGNMENTS=0 (scan reported paths and line numbers only and never printed values).
+
+項目初始化.txt contains configuration names and placeholder-only instructions. It does not contain a credential value.
+
+iv_surface_history=RLS_ENABLED
+module_run_log=RLS_ENABLED
+ibkr_scanner_alerts=RLS_ENABLED
+trade_decisions=RLS_ENABLED
+ANON_POLICY_OR_GRANT=none
+
+The repository database path only calls insert_* methods in data_layer/data_logger.py. No anonymous read path was found in the inspected database modules. Provider rotation/revocation proof and Git history cleanup are user-owned and remain UNVERIFIED. No history rewrite was performed.
