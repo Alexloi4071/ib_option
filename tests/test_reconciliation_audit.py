@@ -48,6 +48,7 @@ def test_reconciliation_counts_source_batches_and_flags_stale_report(tmp_path):
     assert result["provenance_coverage"]["open_interest_freshness_unknown"] == 2
     assert result["provenance_coverage"]["quote_condition_limitation"] == 2
     assert result["status"] == "needs_document_correction"
+    assert "phase_gates" not in result
     assert {item["type"] for item in result["mismatches"]} == {"empirical_report_count_mismatch"}
 
 

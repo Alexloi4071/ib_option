@@ -409,12 +409,6 @@ def build_reconciliation(
         "unmerged_source_files": [str(path) for path in source_paths
                                   if _source_key(path, repo) in unmerged_sources],
         "mismatches": mismatches,
-        "phase_gates": {
-            "phase_8_review_report_sync": "implemented_and_tested",
-            "phase_9_one_day_same_contract_outcome": "blocked_until_later_rth_executable_exit",
-            "calibration": "blocked_until_labeled_sample_gate",
-            "automatic_order_submission": "disabled",
-        },
         "document_reconciliation": {
             "status": "consistent" if not mismatches else "needs_document_correction",
             "observation_count": observed_count,

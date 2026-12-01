@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 15/24（62.5%）。** R-01 至 R-15 已逐項完成離線驗收，R-16 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 16/24（66.7%）。** R-01 至 R-16 已逐項完成離線驗收，R-17 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -228,9 +228,15 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行 `tests/test_report_summary_consistency.py tests/test_strike_selection_report.py`。結果為 70 passed、1 warning、2.35 秒。完整日誌見 [R-15.log](../output/verify/wp0-r/R-15.log)。所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。
 - 額外執行整個 `tests/test_module22_priority_a3.py` 時有一個既有 PositionTracker 測試失敗：`theta_per_contract` 得到 `None` 而測試期待 `-3.259`。該測試不在 R-15 驗收命令內，R-15 只改報告 formatter，未改 PositionTracker。
 
+### R-16 刪除未有證據的 phase gates — PASS
+
+- [audit_option_decision_docs.py](../scripts/audit_option_decision_docs.py#L412) 原本回傳四個固定 phase gate 狀態，沒有從 artifact 或測試證據計算。依規格允許的刪除方案，現已移除整個 `phase_gates` 欄位，不再宣稱未驗證的階段狀態。
+- 更新 reconciliation 測試，確認輸出沒有 `phase_gates`，其餘文件一致性和唯讀行為維持不變。
+- 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行 `tests/test_reconciliation_audit.py`。結果為 6 passed、無 warning、0.44 秒。完整日誌見 [R-16.log](../output/verify/wp0-r/R-16.log)。測試沒有連線 IBKR Gateway。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 15 項（62.5%）。R-16 至 R-24 共 9 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 16 項（66.7%）。R-17 至 R-24 共 8 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -249,7 +255,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-13 OI 日期來源 | 屬實。OI 日期原先在四個位置裸顯示，source 只用於 conflict detection，沒有給讀者看。 | **完成，本項 99 項離線測試通過**。所有日期顯示已附 source label，見 R-13 證據。 |
 | R-14 模組 30 OI 歷史 | 屬實。formatter 原先只要有 `history_timestamp` 就會推定可用，且上游 guard 沒有要求每個有 OI row 都有日期。 | **完成，本項 20 項離線測試通過**。已要求明確本機歷史狀態和完整日期 guard，見 R-14 證據。 |
 | R-15 模組 22 缺失分數 | 部分屬實。最後 formatter 的 liquidity score 確實以 100 作缺值 fallback；data completeness 目前由 helper 計算，未見直接 100 fallback。 | **完成，本項 70 項離線測試通過**。缺值顯示未提供且不視為通過，見 R-15 證據。 |
-| R-16 驗收階段狀態 | 屬實。[文件稽核腳本](../scripts/audit_option_decision_docs.py#L404) 有四個固定狀態字串。 | 待修。 |
+| R-16 驗收階段狀態 | 屬實。audit 輸出原有四個沒有證據來源的固定 phase gate 狀態。 | **完成，6 項離線測試通過**。已刪除 `phase_gates` 欄位，見 R-16 證據。 |
 | R-17 保存報告的即時刷新 | 屬實。[重驗腳本](../scripts/revalidate_saved_report.py#L54) 預設宣稱刷新嘗試失敗，流程沒有發送刷新請求。 | 待修。 |
 | R-18 Final Gates 與 H1／H2 | 屬實。[原有輸出方法](../output_layer/report_generator.py#L3520) 有 Final Gates，後來在 [綁定](../output_layer/report_generator.py#L10556) 被覆蓋。[排名決策報告](../output_layer/option_decision_report.py#L738) 有其自身的 Final Gates。未找到同時走 `compare` 及摘要的 NVDA K=115 驗收。 | 待修。 |
 | R-19 修復紀錄 | 屬實。[英文提示](../output_layer/report_generator.py#L877) 仍存在，舊紀錄也缺成交量／OI sentinel、T-28 檢查和提交內的 TXT 證據。前次試算刪改與批次腳本應補記。 | 待整理。先前未有佐證的敘述應讀作未驗證。 |
