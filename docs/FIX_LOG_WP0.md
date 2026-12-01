@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 21/24（87.5%）。** R-01 至 R-20 已逐項完成離線驗收，R-21 已完成 repository-side 部分但 T-36 仍未完成，R-22 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 22/24（91.7%）。** R-01 至 R-20 已逐項完成離線驗收，R-21 已完成 repository-side 部分但 T-36 仍未完成，R-22 已完成預檢修復，R-23 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -285,9 +285,16 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 - `data_layer/data_logger.py` 只呼叫四個 `insert_*` 方法；本次檢查的資料庫模組沒有匿名讀取路徑。完整離線結果見 [R-21.log](../output/verify/wp0-r/R-21.log)。
 - **未完成且不能由本機 clone 證明。** Finnhub、RapidAPI、Yahoo OAuth、NVIDIA、Alpha Vantage、Massive、Supabase 等供應商 key 的撤銷／輪替 proof 尚未提供；Git 歷史清理也未執行。T-36 維持「部分完成，安全驗收未完成」，沒有把 R-21 當成秘密已撤銷或歷史已清理的證明。
 
+### R-22 Live 批次預檢 — PASS（唯讀）
+
+- `scripts/wp0_live_batch_20261201.ps1` 現在會先檢查 repository 路徑、`IBKR_ENABLED`、Gateway 4001 listener 及美股 RTH。任一項失敗會以非零碼停止，並在預檢階段不建立 ranking artifact；每個 ticker 也會寫入 `preflight_ok=true`。
+- PowerShell parser 檢查為 0 errors。`IBKR_ENABLED=false` 的受控停止為 exit code 2；以 mocked no-listener probe 驗證 Gateway 分支同樣為 exit code 2、`gateway_port_4001_not_listening`，兩次均沒有 ranking artifact。真實 Gateway 沒有被停止。
+- 使用者已在本聊天明確授權唯讀 Live 分析，且本機當時為 RTH、4001 有 listener；因此腳本曾完成 GOOG、NVDA、KO、META 的唯讀批次。輸出只留在工作樹等待 R-24 審查，本任務 commit 不包含 Live JSON/TXT。沒有呼叫下單、取消訂單或修改持倉 API。
+- 完整預檢證據見 [R-22.log](../output/verify/wp0-r/R-22.log)。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 21 項（87.5%）。R-22 至 R-24 共 3 項待順序執行；T-36 的使用者端撤銷／輪替與 Git 歷史清理仍未完成。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 22 項（91.7%）。R-23 至 R-24 共 2 項待順序執行；T-36 的使用者端撤銷／輪替與 Git 歷史清理仍未完成。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -312,7 +319,7 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 | R-19 修復紀錄 | 屬實。英文停用提示、volume／OI sentinel、T-28 phase gate／Live refresh、R-03 restoration、R-22 批次及 T-29 舊→新斷言均已補記；未存在的 NVDA TXT 已標作待 R-20 處理。 | **完成，見 R-19 證據**。 |
 | R-20 驗收證據 | 屬實。規格基準的 Git tree 不含 NVDA `output/` artifact；本分支已提交 R-01 至 R-18 logs。 | **完成，未有 artifact 的歷史數字逐行標示 `UNVERIFIED`，見 R-20.log**。 |
 | R-21 金鑰與 RLS | 部分核實。工作樹沒有 `.env`，硬編碼秘密掃描為 0；[SQL](../supabase_schema.sql#L70) 四張表均啟用了 RLS 且沒有匿名政策。[資料庫用戶端](../data_layer/database_manager.py#L19) 只以環境 key 做 REST insert。供應商撤銷／輪替 proof、部署狀態及 Git 歷史清理不能由 clone 證明。 | **部分完成，安全驗收未完成，見 R-21.log**。 |
-| R-22 Live 批次 | 屬實。[腳本](../scripts/wp0_live_batch_20261201.ps1) 沒有預檢，目標時間過後可直接啟動，個別 ticker 失敗也會繼續下一個。 | 待修。批次未執行。 |
+| R-22 Live 批次 | 屬實。[腳本](../scripts/wp0_live_batch_20261201.ps1) 原本沒有預檢，目標時間過後可直接啟動，個別 ticker 失敗也會繼續下一個。 | **完成預檢修復，見 R-22.log**。Live 輸出留待 R-24 審查，沒有納入本任務 commit。 |
 | R-23 Colab 檔案 | 屬實。規格基準含 `Untitled0.ipynb`，只有一格 Markdown badge。 | 待刪除。 |
 | R-24 全套驗收 | 規格基準缺少原始 NVDA 快照及舊測試日誌。現有本機驗收紀錄不等於重跑證據。 | 待 R-01 至 R-23 驗收後開始，未執行。 |
 

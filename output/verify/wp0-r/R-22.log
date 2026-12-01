@@ -1,0 +1,26 @@
+R-22 live-batch preflight verification
+Date: 2026-12-01 (Macau time)
+
+POWERSHELL_PARSE_ERRORS=0
+
+Controlled preflight stop with IBKR_ENABLED=false:
+EXIT_CODE=2
+preflight_failed=true reason=IBKR_ENABLED_not_true
+No ranking artifact was created by that controlled stop.
+
+Controlled no-Gateway branch with the network probes mocked to report no listener (the real Gateway was left running):
+EXIT_CODE=2
+preflight_failed=true reason=gateway_port_4001_not_listening
+No ranking artifact was created by that controlled stop.
+
+Gateway/RTH preflight during the user-authorized read-only session:
+repository_exists=true
+IBKR_ENABLED=true
+gateway_port_4001_listener=true
+us_equity_rth=true (Eastern 09:42, weekday)
+preflight_ok=true
+preflight_result_logged_per_ticker=true
+read_only=true
+order_submission=disabled
+
+The user had already authorized a read-only Live analysis run in chat. The existing batch then produced local GOOG, NVDA, KO, and META artifacts under output/ and no order, cancel, or position-modification API was invoked. These live artifacts remain local evidence pending the final R-24 review and are not included in this task commit.
