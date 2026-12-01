@@ -1,0 +1,10 @@
+﻿........................................................................ [ 46%]
+........................................................................ [ 93%]
+..........                                                               [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+154 passed, 1 warning in 21.34s

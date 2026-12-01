@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 10/24（41.7%）。** R-01 至 R-10 已逐項完成離線驗收，R-11 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 11/24（45.8%）。** R-01 至 R-11 已逐項完成離線驗收，R-12 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -183,9 +183,23 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行 `python -m pytest tests/test_yfinance_resilience.py tests/test_data_fetcher_optional_clients.py tests/test_data_fetcher_default_expiry_integration.py tests/test_fundamentals_source_priority.py tests/test_volatility_data_policy.py -q`。結果為 38 passed、1 warning、3.80 秒。完整日誌見 [R-10.log](../output/verify/wp0-r/R-10.log)，修改前基線摘要見 [R-10-baseline.log](../output/verify/wp0-r/R-10-baseline.log)。
 - 所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。唯一 warning 是 eventkit 的「There is no current event loop」DeprecationWarning。
 
+### R-11 IBKR volume／OI 負值 sentinel 及行情取消 — PASS
+
+- 修正 [IBKRClient._optional_int](../data_layer/ibkr_client.py#L2144)，任何負值、NaN、Inf 的 volume／OI 都轉為 `None`；0 保持為已收到的真實零值。`_get_option_open_interest_with_source`、`get_option_quote`、`get_option_greeks`、`_get_option_data`、`_convert_ticker_to_option_snapshot`、`_tick_available` 及兩條期權鏈快照等待路徑均使用這個規則。缺值會列入 `liquidity_missing_fields`，不再產生 `ibkr_ticker_*` 來源或 OI 日期推定。
+- `get_bid_ask_spread` 建立的 `Option` 合約明確加入 `currency='USD'`。本項保留 `_is_valid_price` 將 0 視為可用的既有行為，因為規格要求只記錄這個限制，不在 R-11 擅自改變價格驗證。
+- 非批次期權鏈的請求追蹤清單會在成功、例外及延遲行情重試前後於 `finally` 取消；批次 helper 原有 `finally` 亦保留。股息 generic tick 456 請求即使 adapter 回傳 `None`，只要請求已送出也會取消。完整行情請求／清理稽核如下：
+  - `get_option_greeks`：期權及本地 Greeks fallback 的 underlying stock 在 `finally` 取消。
+  - `get_option_quote`、`get_bid_ask_spread`、`_get_option_data`：單一期權請求在 `finally` 取消。
+  - `start_stock_quote_monitor`／`stop_stock_quote_monitors`：持續監控由 stop 方法取消，不在讀取途中取消。
+  - `get_stock_price_snapshot`、`get_option_quote_conditions`、`get_option_position_greeks`：snapshot／reqTickers 使用 active-request guard 清理。
+  - `_snapshot_option_contract_batch`、`get_option_chain_snapshot`：批次及非批次每個合約於 `finally` 取消，延遲重試先取消再重新請求。
+  - `get_stock_full_data`、`get_dark_pool_ticks`、`get_discrete_dividends`：各自的 stock／tick 及 generic tick 456 請求於 `finally` 取消；tick-by-tick stream 在 generator 結束時呼叫 `cancelTickByTickData(contract, tick_type)`。
+- 新增測試覆蓋 `-1`／負值、0、None、NaN／Inf 的 volume／OI 轉換，side-specific OI 回退、`liquidity_missing_fields`、USD 價差合約、非批次例外清理及無 ticker 的股息請求清理。
+- 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行所有 `tests/test_ibkr_*.py` 加上 `tests/test_option_snapshot_store.py tests/test_revalue_saved_option_snapshot.py`。結果為 154 passed、1 warning、21.34 秒。完整日誌見 [R-11.log](../output/verify/wp0-r/R-11.log)。所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 10 項（41.7%）。R-11 至 R-24 共 14 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 11 項（45.8%）。R-12 至 R-24 共 13 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -199,7 +213,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-08 Theta 日基準 | 模組 16、美式 CRR、期限 `T` 與主要消費端已統一 ACT/365；明確核實的舊 252 日資料只轉換一次；未核實值不參與日損耗及組合 Theta 投射。EV Engine 不再接受沒有精確曆日期限的交易日 DTE。 | **完成，258 項離線測試通過**。IBKR Theta 日數本身仍未核實，僅保存供診斷。見 R-08 證據。 |
 | R-09 JSON／CSV／TXT | 屬實。正式生成流程原先只正規化 JSON；CSV／TXT 用原始計算資料，CSV 沒有最終狀態欄位。現由正式入口共用 JSON 正規化計算結果，CSV 寫入摘要 `trade_recommendation` 和 `final_status`。 | **完成，本項 68 項離線測試通過**。見 R-09 證據。 |
 | R-10 Yahoo 缺值 | 屬實。Yahoo v2／quick 與 DataFetcher 對缺失欄位的零值預設，以及 IBKR 零量覆蓋 Yahoo 有效成交量的問題均有實際路徑。Simple client 只回傳原始 payload。 | **完成，本項 38 項離線測試通過**。見 R-10 證據。 |
-| R-11 IBKR 無效成交量／OI | 屬實。[整數轉換](../data_layer/ibkr_client.py#L2134) 可接受負數，單次期權鏈的 [行情取消](../data_layer/ibkr_client.py#L3887) 在成功路徑。價差請求未填 USD。 | 待修。 |
+| R-11 IBKR 無效成交量／OI | 屬實。原整數轉換、等待統計、OI 來源和快照 schema 都可接受負值，非批次鏈只在成功路徑取消，價差合約缺 USD。 | **完成，本項 154 項離線測試通過**。見 R-11 證據。 |
 | R-12 OI 過期分級 | 屬實。[品質檢查](../calculation_layer/ibkr_quote_quality.py#L214) 把 2–5 日及逾 5 日都標為 `stale`。[覆蓋統計](../calculation_layer/pipeline_option_diagnostics.py#L509) 只讀這個合併標籤。 | 待修。 |
 | R-13 OI 日期來源 | 屬實。OI 來源已有欄位，部分 [報告顯示](../output_layer/option_decision_report.py#L1076) 仍只有日期。 | 待修。 |
 | R-14 模組 30 OI 歷史 | 屬實。[報告](../output_layer/report_generator.py#L9190) 會在缺少狀態時把單個歷史時間戳當成可用。 | 待修。 |

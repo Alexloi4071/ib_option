@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import data_layer.ibkr_client as ibkr_client_module
 from data_layer.ibkr_client import IBKRClient, MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_LIVE
 
 
@@ -39,6 +40,22 @@ class _FakeIB:
 
 def _build_client(ticker_data):
     return IBKRClient(mode='paper', ib_instance=_FakeIB(ticker_data))
+
+
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [(-1, None), (-100, None), (0, 0), (12, 12), (None, None), (float('nan'), None), (float('inf'), None)],
+)
+def test_optional_int_rejects_negative_ibkr_liquidity_ticks(value, expected):
+    assert IBKRClient._optional_int(value) == expected
+
+
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [(-1, False), (0, True), (15, True), (None, False), (float('nan'), False)],
+)
+def test_tick_available_treats_negative_liquidity_as_missing(value, expected):
+    assert IBKRClient._tick_available(value) is expected
 
 
 def test_live_market_data_conflict_falls_back_to_delayed_and_stays_delayed():
@@ -111,6 +128,88 @@ def test_get_option_quote_uses_side_specific_open_interest_and_keeps_zero_volume
     assert result['volume'] == 0
     assert result['openInterest'] == 321
     assert result['open_interest'] == 321
+
+
+def test_get_option_quote_marks_negative_volume_and_oi_as_missing():
+    ticker_data = SimpleNamespace(
+        bid=1.2,
+        ask=1.4,
+        last=None,
+        volume=-1,
+        callOpenInterest=-1,
+        putOpenInterest=None,
+        openInterest=-1,
+        modelGreeks=None,
+    )
+
+    result = _build_client(ticker_data).get_option_quote('VZ', 40, '2026/6/18', 'C')
+
+    assert result is not None
+    assert result.get('volume') is None
+    assert result.get('openInterest') is None
+    assert result.get('open_interest') is None
+    assert result['liquidity_missing_fields'] == ['volume', 'openInterest']
+    assert result['open_interest_source'] is None
+
+
+@pytest.mark.parametrize(
+    ('raw_value', 'expected_value'),
+    [(-1, None), (None, None), (0, 0)],
+)
+def test_get_option_data_normalizes_negative_volume_and_oi(
+    raw_value,
+    expected_value,
+):
+    ticker_data = SimpleNamespace(
+        bid=1.2,
+        ask=1.4,
+        last=1.3,
+        impliedVolatility=0.25,
+        volume=raw_value,
+        callOpenInterest=raw_value,
+        putOpenInterest=None,
+        openInterest=None,
+        modelGreeks=None,
+    )
+    client = _build_client(ticker_data)
+    contract = SimpleNamespace(
+        right='C',
+        strike=40,
+        lastTradeDateOrContractMonth='20260618',
+    )
+
+    result = client._get_option_data(contract)
+
+    assert result['volume'] == expected_value
+    assert result['openInterest'] == expected_value
+    assert result['liquidity_missing_fields'] == (
+        ['volume', 'openInterest'] if expected_value is None else []
+    )
+
+
+def test_open_interest_tick_skips_negative_side_value_and_uses_valid_generic_value():
+    client = _build_client(SimpleNamespace(callOpenInterest=-1, openInterest=321))
+
+    value, source = client._get_option_open_interest_with_source(
+        client.ib._ticker_data,
+        'C',
+    )
+
+    assert value == 321
+    assert source == 'ibkr_ticker_openInterest'
+
+
+def test_get_bid_ask_spread_uses_usd_option_contract_and_cancels_request():
+    ticker_data = SimpleNamespace(bid=1.2, ask=1.5)
+    client = _build_client(ticker_data)
+    cancelled = []
+    client.ib.cancelMktData = cancelled.append
+
+    spread = client.get_bid_ask_spread('VZ', 40, '2026/6/18', 'C')
+
+    assert spread == pytest.approx(0.3)
+    assert len(cancelled) == 1
+    assert cancelled[0].currency == 'USD'
 
 
 def test_get_option_greeks_exposes_pv_dividend():
@@ -442,6 +541,42 @@ def test_option_snapshot_preserves_missing_volume_and_oi_ticks_as_none():
     assert result['liquidity_missing_fields'] == ['volume', 'openInterest']
 
 
+def test_option_snapshot_treats_negative_volume_and_oi_as_missing():
+    ticker_data = SimpleNamespace(
+        bid=1.2,
+        ask=1.4,
+        last=1.3,
+        markPrice=1.3,
+        volume=-1,
+        callOpenInterest=-1,
+        putOpenInterest=None,
+        openInterest=-1,
+        modelGreeks=SimpleNamespace(
+            impliedVol=0.22,
+            delta=0.4,
+            gamma=0.01,
+            theta=-0.02,
+            vega=0.05,
+            rho=None,
+            pvDividend=None,
+        ),
+    )
+    client = _build_client(ticker_data)
+    client.is_rth = lambda: True
+    contract = SimpleNamespace(strike=40, right='C')
+    client.ib.ticker = lambda requested_contract: ticker_data
+
+    result = client._convert_ticker_to_option_snapshot(contract, 'VZ', '20260618')
+
+    assert result['volume'] is None
+    assert result['open_interest'] is None
+    assert result['openInterest'] is None
+    assert result['open_interest_source'] is None
+    assert result['liquidity_missing_fields'] == ['volume', 'openInterest']
+    assert result['volume_missing'] is True
+    assert result['open_interest_missing'] is True
+
+
 def test_option_snapshot_preserves_invalid_quote_field_provenance():
     ticker_data = SimpleNamespace(
         bid=float('nan'), ask=1.2, last=-1.0, markPrice=1.1,
@@ -534,3 +669,99 @@ def test_option_snapshot_preserves_missing_greeks_as_none_not_zero():
     assert result['greeks_were_calculated'] is False
     assert result['open_interest'] == 0
     assert result['openInterest'] == 0
+
+
+class _SnapshotIB(_FakeIB):
+    def __init__(self, ticker_data, contracts):
+        super().__init__(ticker_data)
+        self.contracts = contracts
+        self.requested = []
+        self.cancelled = []
+
+    def qualifyContracts(self, contract):
+        contract.conId = getattr(contract, 'conId', None) or len(self.requested) + 1
+        return [contract]
+
+    def reqMktData(self, contract, *args, **kwargs):
+        self.requested.append(contract)
+        return self._ticker_data
+
+    def ticker(self, contract):
+        return self._ticker_data
+
+    def cancelMktData(self, contract):
+        self.cancelled.append(contract)
+
+
+def test_non_batched_option_chain_cancels_all_requests_when_snapshot_conversion_raises(monkeypatch):
+    ticker_data = SimpleNamespace(
+        bid=1.2,
+        ask=1.4,
+        last=1.3,
+        markPrice=1.3,
+        volume=-1,
+        callOpenInterest=-1,
+        putOpenInterest=None,
+        openInterest=-1,
+        modelGreeks=None,
+    )
+    contracts = [
+        {'strike': 40.0, 'conId': 1},
+        {'strike': 41.0, 'conId': 2},
+    ]
+    client = _build_client(ticker_data)
+    fake_ib = _SnapshotIB(ticker_data, contracts)
+    client.ib = fake_ib
+    client.is_rth = lambda: True
+    client.get_option_chain = lambda *_args, **_kwargs: {
+        'calls': contracts,
+        'puts': [],
+    }
+    client._option_snapshot_wait_stats = lambda _contracts: {
+        'total_contracts': 2,
+        'quote_liquidity_pending': 2,
+        'quote_data_count': 0,
+        'liquidity_tick_count': 0,
+        'model_greeks_count': 0,
+        'model_iv_count': 0,
+        'two_sided_quote_count': 0,
+        'wide_spread_count': 0,
+        'mark_only_count': 0,
+        'mark_without_two_sided_quote_count': 0,
+        'open_interest_source_count': 0,
+        'open_interest_as_of_count': 0,
+        'open_interest_as_of_unavailable_count': 0,
+        'quote_condition_available_count': 0,
+        'quote_condition_unavailable_count': 2,
+        'exchange_provenance_count': 0,
+    }
+    client._smart_component_maps_for_tickers = lambda _tickers: {}
+    client._convert_ticker_to_option_snapshot = lambda *_args, **_kwargs: (
+        (_ for _ in ()).throw(RuntimeError('conversion failure'))
+    )
+
+    fake_clock = {'now': 0.0}
+    monkeypatch.setattr(
+        ibkr_client_module.time,
+        'time',
+        lambda: fake_clock['now'],
+    )
+    fake_ib.sleep = lambda seconds: fake_clock.__setitem__(
+        'now', fake_clock['now'] + seconds
+    )
+    result = client.get_option_chain_snapshot('VZ', '2026-06-18', center_strike=40)
+
+    assert result is None
+    assert len(fake_ib.requested) == 2
+    assert {item.conId for item in fake_ib.cancelled} == {
+        item.conId for item in fake_ib.requested
+    }
+
+
+def test_discrete_dividend_request_is_cancelled_when_adapter_returns_no_ticker():
+    client = _build_client(None)
+    cancelled = []
+    client.ib.cancelMktData = cancelled.append
+
+    assert client.get_discrete_dividends('VZ') == []
+    assert len(cancelled) == 1

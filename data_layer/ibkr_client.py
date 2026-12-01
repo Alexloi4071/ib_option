@@ -1356,7 +1356,7 @@ class IBKRClient:
                     'High': bar.high,
                     'Low': bar.low,
                     'Close': bar.close,
-                    'Volume': bar.volume
+                    'Volume': self._optional_int(bar.volume)
                 })
             
             # 使用 bar.date 作為索引
@@ -2056,8 +2056,11 @@ class IBKRClient:
                 
                 # Volume 和 OI
                 volume_value = self._optional_int(getattr(ticker_data, 'volume', None))
+                liquidity_missing_fields = []
                 if volume_value is not None:
                     result['volume'] = volume_value
+                else:
+                    liquidity_missing_fields.append('volume')
                 open_interest_value, open_interest_source = self._get_option_open_interest_with_source(
                     ticker_data,
                     option_type,
@@ -2065,6 +2068,9 @@ class IBKRClient:
                 if open_interest_value is not None:
                     result['openInterest'] = open_interest_value
                     result['open_interest'] = open_interest_value
+                else:
+                    liquidity_missing_fields.append('openInterest')
+                result['liquidity_missing_fields'] = liquidity_missing_fields
                 result['open_interest_source'] = open_interest_source
                 result['open_interest_as_of'] = None
                 result['open_interest_as_of_status'] = 'unavailable'
@@ -2142,7 +2148,7 @@ class IBKRClient:
             numeric_value = float(value)
         except (TypeError, ValueError):
             return None
-        if numeric_value != numeric_value:
+        if not math.isfinite(numeric_value) or numeric_value < 0:
             return None
         return int(numeric_value)
 
@@ -2405,7 +2411,14 @@ class IBKRClient:
             # 轉換日期格式: YYYY-MM-DD -> YYYYMMDD
             exp_formatted = expiration_info['ibkr']
             
-            option = Option(ticker, exp_formatted, strike, option_type, 'SMART')
+            option = Option(
+                ticker,
+                exp_formatted,
+                strike,
+                option_type,
+                'SMART',
+                currency='USD',
+            )
             qualified = self.ib.qualifyContracts(option)
             if not qualified or not getattr(option, 'conId', None):
                 return None
@@ -2456,12 +2469,17 @@ class IBKRClient:
                 logger.debug(f"IV = 0 (無效數據)，設為 None")
                 normalized_iv = None
             
-            # 🔧 P-5 Fix: 過濾 openInterest = 0 的情況（設為 None 而非 0，避免下游除零）
+            # Keep received zero values and normalize unavailable volume/OI ticks.
             open_interest = self._get_option_open_interest_from_ticker(
                 ticker_data,
                 getattr(contract, 'right', ''),
             )
             volume = self._optional_int(getattr(ticker_data, 'volume', None))
+            liquidity_missing_fields = []
+            if volume is None:
+                liquidity_missing_fields.append('volume')
+            if open_interest is None:
+                liquidity_missing_fields.append('openInterest')
             bid = float(ticker_data.bid) if self._is_valid_price(getattr(ticker_data, 'bid', None)) else None
             ask = float(ticker_data.ask) if self._is_valid_price(getattr(ticker_data, 'ask', None)) else None
             last = float(ticker_data.last) if self._is_valid_price(getattr(ticker_data, 'last', None)) else None
@@ -2500,6 +2518,7 @@ class IBKRClient:
                 'vega': float(ticker_data.modelGreeks.vega) if ticker_data.modelGreeks and ticker_data.modelGreeks.vega is not None else None,
                 'volume_missing': volume is None,
                 'open_interest_missing': open_interest is None,
+                'liquidity_missing_fields': liquidity_missing_fields,
                 'data_source': 'ibkr'
             }
         except Exception as e:
@@ -2779,9 +2798,10 @@ class IBKRClient:
         if value is None:
             return False
         try:
-            return not math.isnan(value)
+            numeric_value = float(value)
         except (TypeError, ValueError):
-            return True
+            return False
+        return math.isfinite(numeric_value) and numeric_value >= 0
 
     def _option_snapshot_wait_stats(self, contracts: List[Contract]) -> Dict[str, Any]:
         stats = {
@@ -3546,12 +3566,19 @@ class IBKRClient:
                         result['exchange_provenance'].append(str(value))
                 result['exchange_provenance'] = list(dict.fromkeys(result['exchange_provenance']))
                 quote = {}
+                liquidity_missing_fields = []
                 for attr in ('bid', 'ask', 'last', 'markPrice', 'volume', 'openInterest'):
                     value = getattr(ticker, attr, None)
+                    if attr in {'volume', 'openInterest'}:
+                        value = self._optional_int(value)
+                        if value is None:
+                            liquidity_missing_fields.append(attr)
                     if value is not None:
                         quote[attr] = value
                 if quote:
                     result['snapshot_quote'] = quote
+                if liquidity_missing_fields:
+                    result['liquidity_missing_fields'] = liquidity_missing_fields
 
             result['quote_condition_available'] = bool(result['quote_conditions'])
             if result['quote_condition_available']:
@@ -3655,6 +3682,19 @@ class IBKRClient:
             
         import math
         from data_layer.data_policy import DataSource
+
+        requested_market_data_contracts = []
+
+        def cancel_requested_market_data():
+            while requested_market_data_contracts:
+                contract = requested_market_data_contracts.pop()
+                try:
+                    self.ib.cancelMktData(contract)
+                except Exception:
+                    logger.debug(
+                        "Unable to cancel option-chain market data",
+                        exc_info=True,
+                    )
             
         try:
             expiration_info = normalize_ibkr_expiration(expiration)
@@ -3832,6 +3872,7 @@ class IBKRClient:
             
             # 使用流式訂閱 + 短暫等待 + 取消訂閱 (Streaming Burst)
             for contract in all_contracts:
+                requested_market_data_contracts.append(contract)
                 self.ib.reqMktData(contract, self._generic_tick_list, False, False) 
             
             # 3. 等待數據填充（最多 8 秒）
@@ -3843,9 +3884,9 @@ class IBKRClient:
                 self.ib.sleep(0.2)
                 if self._live_market_data_conflict_detected and not delayed_retry_done:
                     if self._switch_to_delayed_market_data_for_live_conflict():
+                        cancel_requested_market_data()
                         for contract in all_contracts:
-                            self.ib.cancelMktData(contract)
-                        for contract in all_contracts:
+                            requested_market_data_contracts.append(contract)
                             self.ib.reqMktData(contract, self._generic_tick_list, False, False)
                         start_time = time.time()
                         quote_liquidity_ready_at = None
@@ -3869,18 +3910,10 @@ class IBKRClient:
                         if c.right == 'C'
                         else getattr(t, 'putOpenInterest', None)
                     )
-                    def tick_available(value):
-                        if value is None:
-                            return False
-                        try:
-                            return not math.isnan(value)
-                        except (TypeError, ValueError):
-                            return True
-
-                    has_volume_tick = tick_available(getattr(t, 'volume', None))
+                    has_volume_tick = self._tick_available(getattr(t, 'volume', None))
                     has_oi_tick = (
-                        tick_available(side_oi) or
-                        tick_available(getattr(t, 'openInterest', None))
+                        self._tick_available(side_oi) or
+                        self._tick_available(getattr(t, 'openInterest', None))
                     )
                     has_liquidity_tick = has_volume_tick and has_oi_tick
                     if not (has_quote_data and has_liquidity_tick):
@@ -3976,10 +4009,6 @@ class IBKRClient:
                 ),
             })
             
-            # 取消訂閱
-            for contract in all_contracts:
-                self.ib.cancelMktData(contract)
-                
             logger.info(f"快照獲取完成。Calls: {len(call_data)}, Puts: {len(put_data)}")
             
             return {
@@ -3997,6 +4026,8 @@ class IBKRClient:
             import traceback
             logger.error(traceback.format_exc())
             return None
+        finally:
+            cancel_requested_market_data()
     
     def _convert_ticker_to_option_snapshot(
         self, 
@@ -4061,14 +4092,7 @@ class IBKRClient:
                 return None
 
         def optional_int(val):
-            if val is None:
-                return None
-            try:
-                if math.isnan(val):
-                    return None
-                return int(val)
-            except (TypeError, ValueError):
-                return None
+            return self._optional_int(val)
         
         # 獲取 Open Interest
         oi = None
@@ -4076,27 +4100,22 @@ class IBKRClient:
         put_oi = getattr(t, 'putOpenInterest', None) 
         generic_oi = getattr(t, 'openInterest', None)
         
-        def first_available_int_source(*values):
-            for value in values:
-                if value is None:
-                    continue
-                try:
-                    if math.isnan(value):
-                        continue
-                except (TypeError, ValueError):
-                    pass
-                return value
-            return None
+        def first_available_int_source(*value_sources):
+            for value, source in value_sources:
+                normalized = optional_int(value)
+                if normalized is not None:
+                    return normalized, source
+            return None, None
 
         if contract.right == 'C':
-            oi, open_interest_source = first_available_int_source(call_oi, generic_oi), (
-                'ibkr_ticker_callOpenInterest' if first_available_int_source(call_oi) is not None
-                else 'ibkr_ticker_openInterest' if first_available_int_source(generic_oi) is not None else None
+            oi, open_interest_source = first_available_int_source(
+                (call_oi, 'ibkr_ticker_callOpenInterest'),
+                (generic_oi, 'ibkr_ticker_openInterest'),
             )
         else:
-            oi, open_interest_source = first_available_int_source(put_oi, generic_oi), (
-                'ibkr_ticker_putOpenInterest' if first_available_int_source(put_oi) is not None
-                else 'ibkr_ticker_openInterest' if first_available_int_source(generic_oi) is not None else None
+            oi, open_interest_source = first_available_int_source(
+                (put_oi, 'ibkr_ticker_putOpenInterest'),
+                (generic_oi, 'ibkr_ticker_openInterest'),
             )
         
         # IV 標準化（統一為百分比格式 0-100）
@@ -4480,12 +4499,9 @@ class IBKRClient:
             if self._is_valid_price(ask_price):
                 result['ask'] = float(ask_price)
 
-            if volume is not None:
-                try:
-                    if float(volume) >= 0:
-                        result['volume'] = int(volume)
-                except (TypeError, ValueError):
-                    pass
+            volume_value = self._optional_int(volume)
+            if volume_value is not None:
+                result['volume'] = volume_value
 
             trade_count = _valid_int(getattr(ticker_data, 'tradeCount', None))
             if trade_count is not None:
@@ -5007,13 +5023,15 @@ class IBKRClient:
 
             def _request_dividends(contract_to_use) -> list:
                 ticker_data = None
+                request_started = False
                 try:
                     # IBKR dividends are exposed on generic tick 456 and must be requested as streaming data.
                     ticker_data = self.ib.reqMktData(contract_to_use, '456', False, False)
+                    request_started = True
                     self.ib.sleep(2)
                     return _extract_discrete_dividends(ticker_data)
                 finally:
-                    if ticker_data is not None:
+                    if request_started:
                         try:
                             self.ib.cancelMktData(contract_to_use)
                         except Exception:
