@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 13/24（54.2%）。** R-01 至 R-13 已逐項完成離線驗收，R-14 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 14/24（58.3%）。** R-01 至 R-14 已逐項完成離線驗收，R-15 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -213,9 +213,16 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 更新 [test_option_decision_report.py](../tests/test_option_decision_report.py) 的 inferred-date fixture，確認報告含 `推算：上一交易日收市`；舊的缺日期 fixture 仍顯示 `日期未確認`，不會產生無來源日期。
 - 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行 `tests/test_option_decision_report.py tests/test_report_summary_consistency.py`。結果為 99 passed、1 warning、2.32 秒。完整日誌見 [R-13.log](../output/verify/wp0-r/R-13.log)。所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。
 
+### R-14 Module 30 OI 歷史可用性 — PASS
+
+- 修正 [report_generator.py](../output_layer/report_generator.py#L9237) 的 Module 30 formatter。`history_timestamp` 單獨存在不再被當成 OI change history。只有上游明確回傳 `oi_change_status=available` 且 `oi_change_source=saved_local_oi_history` 時，報告才顯示歷史 timestamp 和 dOI；其他情況統一顯示 `未計算（no_oi_history）`。
+- 收緊 [module30_unusual_activity.py](../calculation_layer/module30_unusual_activity.py#L112) 的比較 guard。current／previous 兩組有 OI 的 rows 都必須有 `saved_local_oi_history` source、各自只有一個非空 as-of 日期，而且 current 日期晚於 previous 日期。推算上一交易日的 OI 不會用於日變化信號。
+- 更新 Module 30 formatter fixture，新增 timestamp-only 回歸，確認不會顯示歷史 timestamp 或 dOI；strike-surface 和 Module 31 的既有 no-history guard 同步驗收。
+- 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行 `tests/test_module30_unusual_activity.py tests/test_strike_surface_analyzer.py tests/test_module31_advanced_metrics.py`。結果為 20 passed、1 warning、2.16 秒。完整日誌見 [R-14.log](../output/verify/wp0-r/R-14.log)。所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 13 項（54.2%）。R-14 至 R-24 共 11 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 14 項（58.3%）。R-15 至 R-24 共 10 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -232,7 +239,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-11 IBKR 無效成交量／OI | 屬實。原整數轉換、等待統計、OI 來源和快照 schema 都可接受負值，非批次鏈只在成功路徑取消，價差合約缺 USD。 | **完成，本項 154 項離線測試通過**。見 R-11 證據。 |
 | R-12 OI 過期分級 | 屬實。品質檢查原先把 2–5 日及逾 5 日都標為 `stale`，pipeline 與文件 audit 也只計舊值。 | **完成，本項 177 項離線測試通過**。新值為 `stale_2_5_days` 及 `stale_over_5_days`，見 R-12 證據。 |
 | R-13 OI 日期來源 | 屬實。OI 日期原先在四個位置裸顯示，source 只用於 conflict detection，沒有給讀者看。 | **完成，本項 99 項離線測試通過**。所有日期顯示已附 source label，見 R-13 證據。 |
-| R-14 模組 30 OI 歷史 | 屬實。[報告](../output_layer/report_generator.py#L9190) 會在缺少狀態時把單個歷史時間戳當成可用。 | 待修。 |
+| R-14 模組 30 OI 歷史 | 屬實。formatter 原先只要有 `history_timestamp` 就會推定可用，且上游 guard 沒有要求每個有 OI row 都有日期。 | **完成，本項 20 項離線測試通過**。已要求明確本機歷史狀態和完整日期 guard，見 R-14 證據。 |
 | R-15 模組 22 缺失分數 | 部分屬實。[流動性](../output_layer/report_generator.py#L12876) 缺值確實預設 100。[完整度](../output_layer/report_generator.py#L12833) 實際由 helper 計算，異常時回傳 0.0。文件所指的完整度直接預設 100 未在該處找到。 | 待修。 |
 | R-16 驗收階段狀態 | 屬實。[文件稽核腳本](../scripts/audit_option_decision_docs.py#L404) 有四個固定狀態字串。 | 待修。 |
 | R-17 保存報告的即時刷新 | 屬實。[重驗腳本](../scripts/revalidate_saved_report.py#L54) 預設宣稱刷新嘗試失敗，流程沒有發送刷新請求。 | 待修。 |

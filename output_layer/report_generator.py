@@ -9236,11 +9236,16 @@ class ReportGenerator:
             total = data.get('total_signals', 0)
             history_timestamp = data.get('history_timestamp')
             oi_change_status = data.get('oi_change_status')
-            if oi_change_status is None:
-                oi_change_status = 'available' if history_timestamp else 'no_oi_history'
+            oi_change_source = data.get('oi_change_source')
+            oi_change_available = (
+                oi_change_status == 'available'
+                and oi_change_source == 'saved_local_oi_history'
+            )
+            if not oi_change_available:
+                oi_change_status = 'no_oi_history'
 
             report += f"總信號數: {total}\n"
-            if history_timestamp:
+            if oi_change_available and history_timestamp:
                 report += f"OI History Timestamp: {history_timestamp}\n"
             if oi_change_status == 'no_oi_history':
                 report += "OI 變化: 未計算（no_oi_history）\n"
@@ -9257,7 +9262,7 @@ class ReportGenerator:
                     volume = metrics.get('volume', 'N/A')
                     oi = metrics.get('open_interest', 'N/A')
                     extra = []
-                    if metrics.get('oi_change') is not None:
+                    if oi_change_available and metrics.get('oi_change') is not None:
                         extra.append(f"dOI={metrics.get('oi_change'):.0f}")
                     if metrics.get('ratio') is not None:
                         extra.append(f"Vol/OI={metrics.get('ratio'):.2f}x")
@@ -9278,7 +9283,7 @@ class ReportGenerator:
                     volume = metrics.get('volume', 'N/A')
                     oi = metrics.get('open_interest', 'N/A')
                     extra = []
-                    if metrics.get('oi_change') is not None:
+                    if oi_change_available and metrics.get('oi_change') is not None:
                         extra.append(f"dOI={metrics.get('oi_change'):.0f}")
                     if metrics.get('ratio') is not None:
                         extra.append(f"Vol/OI={metrics.get('ratio'):.2f}x")

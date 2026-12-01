@@ -137,6 +137,8 @@ def test_module30_formatter_shows_oi_history_context(tmp_path):
             'status': 'success',
             'total_signals': 2,
             'history_timestamp': '2026-03-17T22:27:06',
+            'oi_change_status': 'available',
+            'oi_change_source': 'saved_local_oi_history',
             'calls': [
                 {
                     'strike': 632.5,
@@ -156,6 +158,25 @@ def test_module30_formatter_shows_oi_history_context(tmp_path):
     assert 'OI History Timestamp' in text
     assert 'dOI=160' in text
     assert 'Vol/OI=4.13x' in text
+
+
+def test_module30_formatter_does_not_infer_oi_history_from_timestamp(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    text = generator._format_module30_unusual_activity({
+        'status': 'success',
+        'history_timestamp': '2026-03-17T22:27:06',
+        'total_signals': 1,
+        'calls': [{
+            'strike': 632.5,
+            'signal_type': 'opening_build',
+            'metrics': {'volume': 417, 'open_interest': 261, 'oi_change': 160},
+        }],
+        'puts': [],
+    })
+
+    assert 'OI 變化: 未計算（no_oi_history）' in text
+    assert 'OI History Timestamp' not in text
+    assert 'dOI=160' not in text
 
 
 def test_module30_formatter_discloses_missing_oi_history(tmp_path):

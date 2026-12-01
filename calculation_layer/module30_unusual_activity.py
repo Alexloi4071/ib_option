@@ -134,18 +134,18 @@ class UnusualActivityAnalyzer:
         current_dates = {
             str(row.get('open_interest_as_of') or row.get('openInterestAsOf') or '')[:10]
             for row in current_rows
-            if row.get('open_interest_as_of') or row.get('openInterestAsOf')
         }
         previous_dates = {
             str(row.get('open_interest_as_of') or row.get('openInterestAsOf') or '')[:10]
             for row in previous_rows
-            if row.get('open_interest_as_of') or row.get('openInterestAsOf')
         }
         return (
             all(row.get('open_interest_as_of_source') == source for row in current_rows)
             and all(row.get('open_interest_as_of_source') == source for row in previous_rows)
             and len(current_dates) == 1
+            and '' not in current_dates
             and len(previous_dates) == 1
+            and '' not in previous_dates
             and next(iter(current_dates)) > next(iter(previous_dates))
         )
 
