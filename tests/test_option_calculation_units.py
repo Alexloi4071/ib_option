@@ -174,12 +174,31 @@ def test_put_call_parity_deviation_is_not_reported_as_executable_arbitrage():
         calculation_date='2026-01-01',
     ).to_dict()
 
+    expected_deviation = 8.0 - 5.0 - (100.0 - 100.0 * math.exp(-0.04 * 0.5))
     assert result['parity_deviation_detected'] is True
-    assert result['arbitrage_opportunity'] is False
+    assert result['arbitrage_opportunity'] is True
     assert result['execution_verified'] is False
     assert result['price_basis'] == 'last_price_parity_screen'
+    assert result['theoretical_profit'] == pytest.approx(round(abs(expected_deviation), 4))
+    assert result['estimated_edge_after_assumed_costs'] == pytest.approx(round(abs(expected_deviation) - 0.5, 4))
+
+
+@pytest.mark.parametrize("call_price", [5.0, 5.5, 4.5])
+def test_put_call_parity_within_cost_tolerance_has_no_theoretical_profit(call_price):
+    result = PutCallParityValidator().validate_parity(
+        call_price=call_price,
+        put_price=5.0,
+        stock_price=100.0,
+        strike_price=100.0,
+        risk_free_rate=0.0,
+        time_to_expiration=0.5,
+        transaction_cost=0.005,
+    ).to_dict()
+
+    assert result['parity_deviation_detected'] is False
+    assert result['arbitrage_opportunity'] is False
     assert result['theoretical_profit'] == 0.0
-    assert result['estimated_edge_after_assumed_costs'] > 0.0
+    assert result['estimated_edge_after_assumed_costs'] == 0.0
 
 
 def test_put_call_parity_rejects_negative_cost_threshold():

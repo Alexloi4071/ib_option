@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 5/24。** 請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 6/24。** 請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -137,9 +137,17 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 測試命令 `python -m pytest tests/test_ibkr_report_metadata.py tests/test_option_decision_report.py tests/test_cross_ticker_rank_runner.py tests/test_revalue_saved_option_snapshot.py -q`。結果為 66 passed、1 warning、7.58 秒。見 [R-05.log](../output/verify/wp0-r/R-05.log)。
 - 目前排名程式的成功結果缺少明確的啟用及連線欄位，這類結果的工作階段會顯示未提供。保留該入口既有資料格式。見 [離線模擬入口的原始觀察](../output/verify/wp0-r/R-05-baseline.log)。
 
+### R-06 恢復模組 19 買賣權平價訊號 — PASS
+
+- 提交 `WP0-R: R-06 calculate the theoretical parity deviation`。程式及測試共兩檔 +24/−5。見 [模組 19](../calculation_layer/module19_put_call_parity.py#L291) 及 [單位測試](../tests/test_option_calculation_units.py#L165)。
+- 原本一律回傳 `arbitrage_opportunity=False`、`theoretical_profit=0.0`。絕對偏差超過原有成本門檻時，現在回傳 `True` 及每股未扣成本的絕對偏差。扣除假設成本後的差額仍由 `estimated_edge_after_assumed_costs` 提供。
+- 既有偏離測試的斷言由 `False/0.0` 改成 `True` 和獨立計算的偏差，仍驗證 `execution_verified=False`。新增無偏差及正負容許邊界的測試，三個案例均應回傳 `False/0.0`。規格所引第 130、149 行屬模組 11。
+- 測試命令 `python -m pytest tests/test_option_calculation_units.py tests/test_report_summary_consistency.py tests/test_pipeline_audit_fixes.py tests/test_module22_priority_a3.py -q`。結果為 138 passed、1 warning、5.99 秒。見 [R-06.log](../output/verify/wp0-r/R-06.log)。
+- 最近成交價篩查的 `execution_verified` 仍為 `False`。指數分析的舊模組 11 路徑會從該旗標產生標為理論的策略示例，該路徑沒有驗證買賣價或成交。如果要限制示例出現的條件，涉及 [main.py](../main.py#L4176) 的報告整合。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 5 項（20.8%），R-06 至 R-24 共 19 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 6 項（25%），R-07 至 R-24 共 18 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -148,7 +156,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-03 保證金試算 | 屬實。原實作及三個原測試已恢復。按使用者確認，舊停用測試改驗連線失敗時停止請求。主分析流程的實際呼叫點仍缺。 | **完成**。見本頁證據。 |
 | R-04 時間戳預設 | 屬實。設定預設已恢復 `True`，範本中的 `False` 覆寫保留。 | **完成**。見本頁證據。 |
 | R-05 IBKR 連線中繼資料 | 屬實。明確失敗會顯示連線失敗及 `NO_TRADE`。舊格式缺少明確成功紀錄時顯示未提供。 | **完成**。見本頁證據及入口資料限制。 |
-| R-06 買賣權平價 | 屬實。[模組 19](../calculation_layer/module19_put_call_parity.py#L291) 已計算偏離和扣除假設成本的理論差額，兩舊欄位仍固定為 `False/0.0`。文件提示的測試第 130、149 行屬模組 11，[模組 19 的測試由第 165 行開始](../tests/test_option_calculation_units.py#L165)。最近成交價只能作理論篩查。 | 待修。 |
+| R-06 買賣權平價 | 屬實。偏離超出門檻時，模組 19 現在回傳理論訊號和差額，保留成交未驗證標示。 | **完成**。見本頁證據。 |
 | R-07 事件波動率 | 屬實。[模組 47](../calculation_layer/module47_event_vol_crush.py#L78) 的不可用分支回傳 `0.0`。序列化也直接 round 該欄位，改成 `None` 時需一起處理。 | 待修。 |
 | R-08 Theta 日基準 | 部分屬實。兩個口徑仍在使用，[模組 22](../calculation_layer/module22_optimal_strike.py#L890) 已按已知基準做 252→365 換算。[美式定價](../calculation_layer/american_option_pricer.py#L247)、[本地備援](../data_layer/data_fetcher.py#L2702)、[回歸測試](../tests/test_ibkr_local_calculation_fallback.py#L114) 及報告也依賴原基準。全流程要求超過單一公式。 | 待修。 |
 | R-09 JSON／CSV／TXT | 屬實。[生成入口](../output_layer/report_generator.py#L257) 給 JSON 正規化資料，CSV 與 TXT 仍走原始資料。[既有 CSV 測試](../tests/test_report_summary_consistency.py#L526) 直接餵 JSON 結果。 | 待修，同次輸出差異尚未重驗。 |
