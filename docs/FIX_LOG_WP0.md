@@ -14,19 +14,19 @@ IBKR 驗收必須唯讀。`IBKRClient.connect()` 保持 `readonly=True`，本批
 
 | 項目 | 狀態 | 實作與證據 |
 | --- | --- | --- |
-| T-01 工作階段來源 | 已實作，離線測試通過 | TXT 與 Markdown 報告輸出模式、連接埠、Client ID、市場資料類型及本機觀察時間；停用 IBKR 的說明已統一為中文。 |
+| T-01 工作階段來源 | 部分完成，保留已知遺漏 | TXT 與 Markdown 報告輸出模式、連接埠、Client ID、市場資料類型及本機觀察時間已測試；`output_layer/report_generator.py:907` 仍有英文 `IBKR is OFF` 提示，因此「全部提示已統一為繁體中文」的舊聲明不成立。 |
 | T-02 報價證據與 OI 推定 | 已實作，單元測試通過 | 缺少交易所來源及 OPRA quote condition 列為 WARNING，不能因此宣稱報價可成交。缺 OI 日期時只按 NYSE 上一交易日 16:00 ET 推定，來源標記 `inferred_previous_trading_day_close`。 |
 | T-02b gate 清冊 | 沿用已結案清冊 | 按規格不重做 1,402 項 gate 的全量盤點。 |
 | T-02c 使用者例外 | 已實作並記錄 | 推定 OI 日期只供流動性判斷，不供 OI 日變化、Max Pain、GEX 或跨日 OI 比較。供應商矩陣保留原 fail-closed 文字，並註明例外。 |
 | T-03 候選 gate trace | 已實作，保存 NVDA 256 列 | 每個候選保存提供者證據、報價執行、流動性、模型 EV、方向、風險與資金六類 gate；報告列出逐策略阻擋和移除 provider-evidence gate 後的候選數。 |
-| T-04 sentinel 與行情取消 | 已實作，相關單元測試通過 | 無效價格不再用 `-1` 當成可用數值；一次性行情請求在成功或失敗後取消。 |
+| T-04 sentinel 與行情取消 | 已實作，相關單元測試通過 | 無效價格、成交量及 OI 不再用 `-1` 當成可用數值；一次性行情請求在成功或失敗後取消。成交量／OI 的專項證據見 R-11。 |
 | T-05 Short Put K=115 | Trace 完成，發現方向 gate 範圍不一致 | 下節列出保存值。方向 audit 標為 BLOCKER，但 `independent_strategies` 的共同決策程式未把方向不符放進選擇 blockers；依 handover 指示不在 T-05 改交易邏輯，列為 WP1 必修問題。 |
 | T-06 Module 22 IV 單位 | 已修正，相關回歸測試通過 | 曲面 IV 的小數／百分比輸入以明示欄位判斷，避免百分比再次除以 100 或小數再次縮放。 |
 | T-07 tick-tag 設定 | 已修正，相關測試通過 | 預設類別名稱改為 `TICK_TAGS_CONFIG` 實際支援的 `ADVANCED_OPTION_SAFE`。 |
 | T-08 兩種 EV 視角 | 已實作並在報告標示口徑 | 排名引擎 EV 與共同分布模型 EV 分開保留，另列 forecast-vol EV 及 market-IV EV。不同模型數值不能直接當成同一結果。 |
 | T-09 裸賣 Call | 已實作，相關測試通過 | 裸賣 Call 不參與有限風險的跨策略比較，不會阻止 Long Call、Long Put 或 Short Put 的獨立分析。 |
 | T-26 Final Gates | 已實作，報告回歸測試通過 | TXT 輸出逐策略條件與沒有提供的 gate 證據，不把缺失資料視為通過。 |
-| T-28 文件驗收腳本 | 已對齊上一交易日定義 | 文件 audit 使用相同 NYSE calendar previous-trading-day 定義，不以日曆日減一估算。 |
+| T-28 文件驗收腳本 | 部分完成，舊聲明已更正 | 文件 audit 使用相同 NYSE calendar previous-trading-day 定義，不以日曆日減一估算；R-16 已移除沒有證據來源的固定 `phase_gates`，R-17 已停止宣稱未嘗試的 Live refresh。 |
 | T-29 同批測試修正 | WP0 涉及部分已更新 | 更新本批觸及的 OI 缺值、行情取消、IV 單位、report gate 等鎖定測試；WP1 計算修復所對應的其餘測試不在此標為完成。 |
 | T-36 憑證與 RLS | 部分完成，安全驗收未完成 | `項目初始化.txt` 已移除明文憑證，`.env.example` 使用佔位值，四張 Supabase 表啟用 RLS。尚未確認供應商端 key 已撤銷／輪替，也未清除 Git 歷史中的舊值；不可宣稱 T-36 完成。 |
 
@@ -249,6 +249,30 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 測試命令 `python -m pytest tests/test_report_summary_consistency.py tests/test_option_decision_report.py -q`。結果 **101 passed、1 warning、3.02 秒**。完整日誌見 [R-18.log](../output/verify/wp0-r/R-18.log)。測試只用本地合成資料，沒有連線 IBKR Gateway。
 - 本項沒有改變方向或策略選擇規則。Final Gates 只補回正常報告入口的證據顯示，`independent_strategies` 的共同選擇行為仍按 R-02 的 WP1 記錄保留。
 
+### R-19 FIX_LOG 誠實性修正 — PASS
+
+- **T-01 舊聲明修正。** 舊紀錄曾寫「停用 IBKR 的說明已統一為中文」。`output_layer/report_generator.py:907` 仍輸出英文 `IBKR is OFF — option chain is unavailable...`，所以本項只可記為部分完成；本任務沒有把不在檔案清單內的報告提示翻譯成另一項功能修復。
+- **T-04 遺漏補記。** R-11 已把 volume／OI 的負值、NaN、Inf 轉為 `None`，0 保留為真實值，並在 `data_layer/ibkr_client.py:2144` 及 R-11 測試中留下證據。舊紀錄未列 sentinel，現已補回。
+- **T-28 遺漏補記。** R-16 已移除 `scripts/audit_option_decision_docs.py:412` 的無證據 `phase_gates`；R-17 已在 `scripts/revalidate_saved_report.py:44` 記錄 `live_refresh_attempted=False`。函式參數及 CLI 預設字串仍保留相容性，但未嘗試刷新時不會寫入失敗證據。
+- **R-03 遺漏補記。** 依使用者「同意恢復 R-03，更新舊測試，只做離線驗收」的決定，`data_layer/ibkr_client.py` 的 `get_margin_what_if` 及三個 margin 測試已恢復。`whatIfOrder` 是唯讀保證金試算，沒有下單。
+- **R-22 遺漏補記。** `scripts/wp0_live_batch_20261201.ps1` 仍未加入預檢，亦未執行；它會嘗試 GOOG、NVDA、KO、META 的 Live 批次，必須等 R-22 完成且得到使用者明確確認後才能執行。
+
+#### T-02c 使用者 OI 例外原文
+
+> User decision 2026-11-28: OI as-of inference APPROVED, LIMITED TO LIQUIDITY JUDGEMENT ONLY. oi_as_of = previous trading day close (16:00 ET), source labelled inferred_previous_trading_day_close, never ibkr_api; age 0–1 trading days INFO, 2–5 WARNING, >5 WARNING stale, never BLOCKER. FORBIDDEN for OI change (Module 30), Max Pain/GEX (Module 31), or any day-over-day OI comparison — those need saved local OI history.
+
+#### T-29 舊斷言 → 新斷言 → 原因
+
+| 任務 | 舊斷言（修正前） | 新斷言（修正後） | 原因及證據 |
+| --- | --- | --- | --- |
+| R-06 | 偏離平價時仍固定 `arbitrage_opportunity=False`、`theoretical_profit=0.0`。 | 超過既有成本容許值時回傳 `True` 及實際絕對偏差；沒有偏離時才是 `False`／`0.0`。 | 讓 Module 19 的訊號可由真實偏離觸發，保留成交未驗證。見 `calculation_layer/module19_put_call_parity.py` 及 R-06.log。 |
+| R-07 | 事件資料不可用時把 `expected_crush_percent_points` 寫成 `0.0`。 | 不可用時為 `None`，並保留 `status=unavailable` 及原因；有效資料才有數值。 | 未知不可當成無收縮，避免下游錯誤解讀。見 `calculation_layer/module47_event_vol_crush.py` 及 R-07.log。 |
+| R-08 | Module 16 Theta 用 252 交易日，主要 T／Module 22 用 ACT/365，消費端可能重複轉換。 | 期權 T、Theta 投射與主要 producer／consumer 採 ACT/365；未核實基準的值標為 `basis unverified`，不投射每日損耗。 | 統一期限基準並停止未核實 Theta 的虛假精度。見 R-08.log 及 R-08-blocker.log。 |
+| R-09 | JSON 使用正規化狀態，CSV/TXT 仍可用原始資料，格式間可能出現不同最終狀態。 | JSON、CSV、TXT 由同一份正規化資料產生；CSV 額外保存 `trade_recommendation`／`final_status`。 | 防止同一執行結果跨格式矛盾。見 R-09.log。 |
+| R-10 | Yahoo 缺值／NaN 轉成 0，IBKR 0 可覆蓋另一來源有效值。 | Yahoo 缺值維持 `None`；跨來源合併只以有效值補缺，不以 0 覆蓋另一來源有效值。 | 0 是真實觀測值時不能當成缺值，缺值也不能製造數據。見 R-10.log。 |
+
+本項的四項更正均有檔案行號或既有 R-xx 證據。尚未存在於本分支的保存 NVDA TXT，不在本項繼續引用，按 R-20 處理為 `UNVERIFIED`。
+
 ### 規格逐項對照
 
 本輪核對 24 項，完成驗收 18 項（75.0%）。R-19 至 R-24 共 6 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
@@ -273,7 +297,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-16 驗收階段狀態 | 屬實。audit 輸出原有四個沒有證據來源的固定 phase gate 狀態。 | **完成，6 項離線測試通過**。已刪除 `phase_gates` 欄位，見 R-16 證據。 |
 | R-17 保存報告的即時刷新 | 屬實。default path 原先在沒有 refresh 呼叫時仍宣稱 failed。 | **完成，本項 11 項離線測試通過**。未嘗試時只記錄 `live_refresh_attempted=False`，見 R-17 證據。 |
 | R-18 Final Gates 與 H1／H2 | 屬實。原有 Final Gates 位於另一個報告層，正常 `ReportGenerator` 綁定沒有輸出；現已把正規化比較結果接入正式摘要並加入 H1/H2 離線測試。 | **完成，見 R-18 證據**。 |
-| R-19 修復紀錄 | 屬實。[英文提示](../output_layer/report_generator.py#L877) 仍存在，舊紀錄也缺成交量／OI sentinel、T-28 檢查和提交內的 TXT 證據。前次試算刪改與批次腳本應補記。 | 待整理。先前未有佐證的敘述應讀作未驗證。 |
+| R-19 修復紀錄 | 屬實。英文停用提示、volume／OI sentinel、T-28 phase gate／Live refresh、R-03 restoration、R-22 批次及 T-29 舊→新斷言均已補記；未存在的 NVDA TXT 已標作待 R-20 處理。 | **完成，見 R-19 證據**。 |
 | R-20 驗收證據 | 屬實。規格基準的 Git tree 不含 `output/`。主工作區有本機輸出，引用的檔案不在規格基準。 | 舊數字未驗證。R-01、R-02 有本輪提交的離線日誌。 |
 | R-21 金鑰與 RLS | 部分核實。[SQL](../supabase_schema.sql#L70) 四張表均啟用了 RLS，檔案沒有匿名政策。[資料庫用戶端](../data_layer/database_manager.py#L19) 用環境提供的 key 做 REST insert。初始化文件的有限格式檢查無命中。全樹檢查、部署狀態、供應商撤銷及歷史清理尚未驗收。 | 安全驗收未完成。 |
 | R-22 Live 批次 | 屬實。[腳本](../scripts/wp0_live_batch_20261201.ps1) 沒有預檢，目標時間過後可直接啟動，個別 ticker 失敗也會繼續下一個。 | 待修。批次未執行。 |
