@@ -98,7 +98,7 @@ class Settings:
     # provider publishes a quote at this cadence.
     MAX_REALTIME_AGE_SECONDS = int(os.getenv("MAX_REALTIME_AGE_SECONDS", "900"))
     REQUIRE_SOURCE_TIMESTAMP_FOR_EXTERNAL_QUOTES = os.getenv(
-        "REQUIRE_SOURCE_TIMESTAMP_FOR_EXTERNAL_QUOTES", "False"
+        "REQUIRE_SOURCE_TIMESTAMP_FOR_EXTERNAL_QUOTES", "True"
     ).lower() == "true"
     
     # 錯誤處理設置

@@ -1,0 +1,2 @@
+python - checks Settings with dotenv stubbed and verifies .env.example
+PASS: no environment override -> True; explicit False -> False; .env.example has False and the original IBKR comment.
