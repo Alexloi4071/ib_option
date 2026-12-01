@@ -693,10 +693,14 @@ class OptionCandidateComparator:
             execution_review_reasons.append(
                 f"quote freshness is {freshness or 'unknown'}"
             )
-        # IBKR reqMktData does not expose OPRA quote-condition or OI as-of
-        # evidence on every Ticker.  Missing exchange provenance has the same
-        # provider limitation.  These facts remain warnings in quote_quality
-        # and candidate provenance, but cannot independently veto execution.
+        if quote_quality.get("quote_condition_status") != "available":
+            execution_review_reasons.append("quote-condition evidence is unavailable")
+            quote_quality["warnings"].append("quote_condition_unverified")
+        if quote_quality.get("open_interest_freshness") != "fresh":
+            execution_review_reasons.append("open-interest freshness is not confirmed")
+            quote_quality["warnings"].append("open_interest_not_fresh")
+        if quote_quality.get("exchange_provenance_status") != "present":
+            execution_review_reasons.append("quote exchange provenance is unavailable")
 
         execution_reasons.extend(quality_blockers)
 

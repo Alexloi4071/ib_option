@@ -505,6 +505,56 @@ def test_recent_live_ibkr_observation_without_provider_asof_can_pass_freshness_g
     assert result["strategy_summary"]["long_call"]["executable_quote_count"] == 1
 
 
+def test_provider_evidence_defects_are_review_required_until_all_three_resolve():
+    contract = _contract(100, 2.0, 2.2)
+    contract.update({
+        "open_interest_as_of": "2020-01-01T16:00:00-05:00",
+        "open_interest_as_of_source": "saved_local_oi_history",
+    })
+    for key in ("exchange", "quote_condition", "quote_condition_available"):
+        contract.pop(key, None)
+
+    result = OptionCandidateComparator().compare(
+        expiration_data=[{
+            "expiration": "2026-12-01",
+            "calendar_days": 30,
+            "trading_days": 21,
+            "time_to_expiration_years": 30 / 365,
+            "calls": [contract],
+            "puts": [],
+        }],
+        current_price=100,
+    )
+    review = next(item for item in result["candidates"] if item["strategy"] == "long_call")
+    assert review["execution_gate"] == "review_required"
+    assert "quote-condition evidence is unavailable" in review["execution_review_reasons"]
+    assert "open-interest freshness is not confirmed" in review["execution_review_reasons"]
+    assert "quote exchange provenance is unavailable" in review["execution_review_reasons"]
+    assert review["execution_blockers"] == []
+    assert {
+        "exchange_provenance_missing", "open_interest_not_fresh", "quote_condition_unverified",
+    } <= set(review["quote_quality"]["warnings"])
+    assert result["strategy_summary"]["long_call"]["executable_quote_count"] == 0
+    assert result["strategy_summary"]["long_call"]["best_risk_adjusted_candidate"] is None
+    assert result["overall_preferred_candidate"] is None
+
+    resolved_contract = _contract(100, 2.0, 2.2)
+    resolved = OptionCandidateComparator().compare(
+        expiration_data=[{
+            "expiration": "2026-12-01",
+            "calendar_days": 30,
+            "trading_days": 21,
+            "time_to_expiration_years": 30 / 365,
+            "calls": [resolved_contract],
+            "puts": [],
+        }],
+        current_price=100,
+    )
+    passed = next(item for item in resolved["candidates"] if item["strategy"] == "long_call")
+    assert passed["execution_gate"] == "pass"
+    assert resolved["strategy_summary"]["long_call"]["executable_quote_count"] == 1
+
+
 def test_delayed_market_data_blocks_comparator_candidate():
     contract = _contract(100, 2.0, 2.2)
     contract["market_data_type"] = 2

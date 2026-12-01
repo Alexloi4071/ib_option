@@ -18,6 +18,8 @@ from calculation_layer.cross_ticker_ranker import (
     _underlying_provenance,
     _summarize_underlying_price_lineage,
     _summarize_execution_quality,
+    _has_comparable_entry_quote,
+    joint_decisions_from_rank_rows,
 )
 
 
@@ -55,6 +57,51 @@ def test_execution_quality_downgrades_provider_evidence_and_keeps_unknown_blocks
         "quote_condition_unverified": 1,
     }
     assert summary["unclassified_blocked_count"] == 1
+
+
+def test_provider_evidence_warnings_fail_comparable_entry_quote_until_resolved():
+    observed_at = "2026-11-30T15:00:00+00:00"
+    key = "AAPL:2026-12-31"
+    contract = {
+        "strike": 100.0, "bid": 2.0, "ask": 2.2, "multiplier": 100,
+        "open_interest": 100, "outside_rth": False,
+        "quote_observed_at": observed_at,
+        "open_interest_as_of": "2026-11-17T16:00:00-05:00",
+        "open_interest_as_of_source": "saved_local_oi_history",
+        "quote_condition_available": False,
+        "realized_volatility_pct": 30,
+    }
+
+    def rank_call(quote):
+        rows = candidates_from_snapshots(
+            {"snapshots": {key: {
+                "market_data_type": 1, "data_source": "ibkr_snapshot",
+                "calls": [quote], "puts": [],
+            }}},
+            current_prices={"AAPL": 100.0},
+            evaluation_time=observed_at,
+        )
+        row = next(row for row in rank_candidates(rows) if row["strategy"] == "long_call")
+        decision = joint_decisions_from_rank_rows([row], evaluation_time=observed_at)[key]
+        return row, decision["strategy_summary"]["long_call"]
+
+    row, review = rank_call(contract)
+    assert {
+        "exchange_provenance_missing", "open_interest_not_fresh", "quote_condition_unverified",
+    } <= set(row["quote_quality_warnings"])
+    assert row["execution_blocked"] is False
+    assert _has_comparable_entry_quote(row) is False
+    assert review["best_candidate"] is None
+    assert review["diagnostic_candidate"]["execution_gate"] == "review_required"
+
+    resolved, eligible = rank_call({
+        **contract,
+        "bid_exchange": "CBOE", "ask_exchange": "CBOE",
+        "open_interest_as_of": "2026-11-27T16:00:00-05:00",
+        "quote_condition_available": True,
+    })
+    assert _has_comparable_entry_quote(resolved) is True
+    assert eligible["best_candidate"]["execution_gate"] == "pass"
 
 
 def test_underlying_provenance_uses_current_price_observation_time():

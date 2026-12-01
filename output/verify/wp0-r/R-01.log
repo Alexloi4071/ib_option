@@ -1,0 +1,11 @@
+python -m pytest tests/test_option_candidate_comparator.py tests/test_pipeline_option_diagnostics.py tests/test_cross_ticker_ranker.py tests/test_joint_option_decision.py tests/test_ibkr_option_model_mapping.py tests/test_provider_degradation_governance.py tests/test_module22_priority_a3.py -q
+........................................................................ [ 37%]
+........................................................................ [ 75%]
+...............................................                          [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+191 passed, 1 warning in 81.54s (0:01:21)

@@ -676,14 +676,26 @@ class OptionPipelineDiagnostics:
             is_short_premium=strategy_key.startswith('short'),
         )
         quality_status = (contract.get('quote_quality_status') or '').lower()
-        quality_warnings = contract.get('quote_quality_warnings') or []
+        quality_warnings = list(contract.get('quote_quality_warnings') or [])
+        provider_review_reasons = [
+            warning
+            for field, expected, warning in (
+                ('exchange_provenance_status', 'present', 'exchange_provenance_missing'),
+                ('quote_condition_status', 'available', 'quote_condition_unverified'),
+                ('open_interest_freshness', 'fresh', 'open_interest_not_fresh'),
+            )
+            if contract.get(field) != expected
+        ]
+        quality_warnings.extend(reason for reason in provider_review_reasons if reason not in quality_warnings)
         execution_gate_warnings = (
             'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
             'non_executable_quote_condition',
             'estimated_bid_ask', 'quote_freshness_unknown',
             'invalid_quote_timestamp',
         )
-        execution_blocked = quality_status == 'degraded' and any(item in quality_warnings for item in execution_gate_warnings)
+        execution_reasons = list(provider_review_reasons)
+        if quality_status == 'degraded':
+            execution_reasons.extend(item for item in quality_warnings if item in execution_gate_warnings)
         return {
             **evaluated,
             'strategy_name': self.STRATEGY_LABELS[strategy_key],
@@ -704,9 +716,9 @@ class OptionPipelineDiagnostics:
             'max_loss': max_loss if isinstance(max_loss, str) else (round(max_loss, 2) if max_loss is not None else None),
             'breakeven': round(evaluated['breakeven'], 4),
             'entry_exit_timing': timing,
-            'execution_blocked': execution_blocked,
-            'execution_block_reasons': [item for item in quality_warnings if item in execution_gate_warnings],
-            'quote_quality_warnings': list(quality_warnings),
+            'execution_blocked': bool(execution_reasons),
+            'execution_block_reasons': execution_reasons,
+            'quote_quality_warnings': quality_warnings,
         }
 
     def _build_vertical_spread_payoff(

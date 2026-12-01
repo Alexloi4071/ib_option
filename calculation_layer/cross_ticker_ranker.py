@@ -1514,7 +1514,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                     'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
                     'non_executable_quote_condition',
                     'invalid_quote_value', 'delayed_or_frozen_market_data', 'outside_rth',
-                    'outside_rth_unverified', 'wide_spread', 'stale_open_interest',
+                    'outside_rth_unverified', 'wide_spread',
                     'quote_freshness_unknown', 'invalid_quote_timestamp',
                     'underlying_quote_not_fresh',
                     'stock_and_option_model_underlying_are_different_snapshots',
@@ -1639,9 +1639,20 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
                 account_context=(account_context_by_ticker or {}).get(row.get('ticker')),
             ) if valid_inputs else {}
             same_stock = spot is not None and contract_spot is not None and abs(contract_spot-spot) <= max(.01, spot*.0025)
-            gate = 'blocked' if row.get('execution_blocked') or not same_stock else 'review_required' if (
-                assignment.get('assignment_gate') not in {'pass', 'not_applicable'}
-            ) else 'pass'
+            execution_reasons = set(row.get('execution_block_reasons') or [])
+            quote_warnings = row.get('quote_quality_warnings') or []
+            if isinstance(quote_warnings, str):
+                quote_warnings = [quote_warnings]
+            provider_warnings = (execution_reasons | set(quote_warnings)) & _PROVIDER_EVIDENCE_WARNINGS
+            hard_block = row.get('execution_blocked') and (
+                not execution_reasons or bool(execution_reasons - _PROVIDER_EVIDENCE_WARNINGS)
+            )
+            if hard_block or not same_stock:
+                gate = 'blocked'
+            elif provider_warnings or assignment.get('assignment_gate') not in {'pass', 'not_applicable'}:
+                gate = 'review_required'
+            else:
+                gate = 'pass'
             converted.append({
                 'strategy': row['strategy'], 'expiration': row.get('expiration'), 'strike': row.get('strike'),
                 'time_to_expiration_years': horizon, 'entry_premium_per_share': premium,
@@ -2405,6 +2416,7 @@ def _enrich_ranking_features(item: Dict[str, Any]) -> Dict[str, Any]:
 
 _COST_QUOTE_BLOCKERS = {
     "stale_quote", "crossed_market", "one_sided_or_missing_quote",
+    *_PROVIDER_EVIDENCE_WARNINGS,
     "non_executable_quote_condition",
     "invalid_quote_value", "delayed_or_frozen_market_data", "outside_rth",
     "outside_rth_unverified", "wide_spread", "quote_freshness_unknown",

@@ -475,17 +475,46 @@ def test_quote_based_payoff_enriches_timing_from_final_trend_and_orb_context():
     assert 'iv_rich_vs_realized' in timing['reasons']
 
 
-def test_quote_based_payoff_warns_but_does_not_block_missing_exchange_provenance():
+def test_quote_based_payoff_blocks_missing_provider_evidence_for_review():
     diagnostics = OptionPipelineDiagnostics()
-    result = diagnostics.build_quote_based_payoffs(
-        {'calls': [{**_option_row(100.0, bid=3.8, ask=4.2, mark=4.0), 'market_data_type': 1}], 'puts': []},
-        current_price=100.0,
-        module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
-    )
-    payoff = result['strategies']['long_call']
-    assert payoff['execution_blocked'] is False
-    assert 'exchange_provenance_missing' not in payoff['execution_block_reasons']
+    option = {
+        **_option_row(100.0, bid=3.8, ask=4.2, mark=4.0),
+        'market_data_type': 1,
+        'open_interest_as_of': '2020-01-01T16:00:00-05:00',
+        'open_interest_as_of_source': 'saved_local_oi_history',
+    }
+
+    def payoff_for(quote):
+        result = diagnostics.build_quote_based_payoffs(
+            {'calls': [quote], 'puts': []},
+            current_price=100.0,
+            module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
+        )
+        return result['strategies']['long_call']
+
+    payoff = payoff_for(option)
+    assert payoff['execution_blocked'] is True
+    assert set(payoff['execution_block_reasons']) == {
+        'exchange_provenance_missing',
+        'open_interest_not_fresh',
+        'quote_condition_unverified',
+    }
     assert 'exchange_provenance_missing' in payoff['quote_quality_warnings']
+
+    option.update({
+        'exchange': 'CBOE',
+        'quote_condition': 'firm',
+        'quote_condition_available': True,
+    })
+    option.pop('open_interest_as_of')
+    option.pop('open_interest_as_of_source')
+    resolved = payoff_for(option)
+    assert resolved['execution_blocked'] is False
+    assert resolved['execution_block_reasons'] == []
+
+    condition_unverified = payoff_for({**option, 'quote_condition_available': False})
+    assert condition_unverified['execution_blocked'] is True
+    assert condition_unverified['execution_block_reasons'] == ['quote_condition_unverified']
 
 
 def test_ranking_stability_flags_liquidity_dominance_and_tight_rankings():

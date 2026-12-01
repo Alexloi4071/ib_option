@@ -87,3 +87,17 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 2. 完成 T-36 外部 key 撤銷／輪替與 Git 歷史清理前，不宣稱憑證安全驗收完成。清理遠端歷史需要另行安排，不能用普通 commit 取代。
 3. 於 RTH 以單一序列、唯讀 Live client 測試 GOOG、NVDA、KO、META；目標到期日 2026-12-31，缺少時只回退至最近較早的 IBKR 上市日期，並保存請求日與實際日。
 4. WP1、WP2、WP0b 其他任務及計算公式全量稽核仍未完成；本批測試不代表全部 option pricing 公式、供應商真值或樣本外勝率已驗證。
+
+## 2026-12-01 WP0-R 驗收
+
+本節以規格指定的 `af9bde57` 為基準。規格所列的舊版測試統計與 NVDA 報告在該提交缺少佐證，現列為未驗證。本節的測試結果可在各任務提交的日誌核對。
+
+### R-01 恢復供應商證據覆核 — PASS
+
+- 提交 `WP0-R: R-01 restore provider evidence review`。含本段及檔案清單的同一筆提交。
+- 程式差異為六檔 +176/−22。比較器 `calculation_layer/option_candidate_comparator.py:696`，診斷器 `calculation_layer/pipeline_option_diagnostics.py:678`，排名及共同決策轉接 `calculation_layer/cross_ticker_ranker.py:1513`、`:1642`、`:2417`。回歸測試在 `tests/test_option_candidate_comparator.py:508`、`tests/test_pipeline_option_diagnostics.py:478`、`tests/test_cross_ticker_ranker.py:62`。
+- 修正前，僅缺少交易所來源、OI 新鮮度或報價條件的候選可通過執行或成本比較。修正後，缺項保留警告，比較器與排名共同決策回傳 `review_required`，診斷回傳 `execution_blocked=True`，成本比較無法通過。補齊三項後可通過原有檢查。OI 過期列入覆核，供應商證據缺項在共同決策不算硬性阻擋。
+- 診斷測試原本斷言交易所來源缺失時 `execution_blocked is False`，現在斷言 `is True` 且證據理由完整。新增比較器及排名測試，確認缺項候選無法成為可執行或優先候選，並覆蓋補齊證據的情況。
+- 測試命令 `python -m pytest tests/test_option_candidate_comparator.py tests/test_pipeline_option_diagnostics.py tests/test_cross_ticker_ranker.py tests/test_joint_option_decision.py tests/test_ibkr_option_model_mapping.py tests/test_provider_degradation_governance.py tests/test_module22_priority_a3.py -q`。
+- 測試結果為 191 passed、1 warning、81.54 秒。日誌與證據在 [R-01.log](../output/verify/wp0-r/R-01.log)。
+- 驗收範圍為本地測試資料。實盤行情、訂閱與校準另行驗收。
