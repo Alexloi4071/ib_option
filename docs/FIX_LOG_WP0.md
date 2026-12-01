@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 8/24。** R-01 至 R-08 已逐項完成離線驗收，R-09 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 9/24。** R-01 至 R-09 已逐項完成離線驗收，R-10 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -165,9 +165,18 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 測試結果：258 passed、1 warning、13.93 秒。完整輸出見 [R-08.log](../output/verify/wp0-r/R-08.log)。修改前受影響測試為 36 passed、1 warning、9.49 秒，見 [R-08-baseline.log](../output/verify/wp0-r/R-08-baseline.log)。
 - 範圍限制：IBKR 並未提供可核實的 Theta 日數基準，所以其原始 Theta 仍只供診斷。ACT/365 只統一期限及 Theta 日數尺度，不驗證 IV、報價、模型價格或勝率校準。
 
+### R-09 JSON／CSV／TXT 最終狀態一致 — PASS
+
+- Commit: 本 R-09 證據提交，提交訊息為 `WP0-R: R-09 align report final status`。
+- Files changed: `output_layer/report_generator.py`、`tests/test_report_summary_consistency.py`、`docs/FIX_LOG_WP0.md`、`output/verify/wp0-r/R-09.log`。
+- 修正前，JSON 會按最終摘要正規化並重分類計算資料；同一個 `generate()` 仍把原始計算資料交給 CSV 與 TXT。CSV 沒有明確的整體最終決策狀態。修正後，CSV 與 TXT 都接收 JSON 同一份正規化後的 `calculations`；CSV 另外輸出 `trade_recommendation` 及 `final_status` 兩列，取自同一份 JSON `report_summary`。
+- 新增離線回歸透過正式 `ReportGenerator.generate()` 同次寫出 JSON、CSV、TXT。測試以 NO_TRADE／候選買入資料確認 JSON 的 `NO_TRADE` 等於 CSV `trade_recommendation`，JSON 與 CSV 的 Module 26 行動同為 `CANDIDATE_ONLY`，TXT 顯示候選分析及觀望狀態。舊 CSV 相容測試仍通過。
+- 測試命令是在 PowerShell 設定 `IBKR_ENABLED=False` 後執行 `python -m pytest tests/test_report_summary_consistency.py -q`。結果為 68 passed、1 warning、2.30 秒。完整日誌見 [R-09.log](../output/verify/wp0-r/R-09.log)。
+- 驗收使用合成原始資料，沒有 IBKR 連線。CSV 的一般舊 helper 若被單獨呼叫且未提供摘要，不附加最終狀態列；正式 `generate()` 路徑會傳入 JSON 的摘要。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 8 項（33.3%）。R-09 至 R-24 共 16 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 9 項（37.5%）。R-10 至 R-24 共 15 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -179,7 +188,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-06 買賣權平價 | 屬實。偏離超出門檻時，模組 19 現在回傳理論訊號和差額，保留成交未驗證標示。 | **完成，`f1bdb58`**。見本頁證據。 |
 | R-07 事件波動率 | 屬實。模組 47 在無可用事件資料時保留缺值及原因，TXT 會省略未能估算的收縮幅度。 | **完成，`4270f24`**。見本頁證據。 |
 | R-08 Theta 日基準 | 模組 16、美式 CRR、期限 `T` 與主要消費端已統一 ACT/365；明確核實的舊 252 日資料只轉換一次；未核實值不參與日損耗及組合 Theta 投射。EV Engine 不再接受沒有精確曆日期限的交易日 DTE。 | **完成，258 項離線測試通過**。IBKR Theta 日數本身仍未核實，僅保存供診斷。見 R-08 證據。 |
-| R-09 JSON／CSV／TXT | 屬實。[生成入口](../output_layer/report_generator.py#L257) 給 JSON 正規化資料，CSV 與 TXT 仍走原始資料。[既有 CSV 測試](../tests/test_report_summary_consistency.py#L526) 直接餵 JSON 結果。 | 待修，同次輸出差異尚未重驗。 |
+| R-09 JSON／CSV／TXT | 屬實。正式生成流程原先只正規化 JSON；CSV／TXT 用原始計算資料，CSV 沒有最終狀態欄位。現由正式入口共用 JSON 正規化計算結果，CSV 寫入摘要 `trade_recommendation` 和 `final_status`。 | **完成，本項 68 項離線測試通過**。見 R-09 證據。 |
 | R-10 Yahoo 缺值 | 屬實。Yahoo v2 有零值預設，PE／EPS 及 IBKR 成交量覆蓋 Yahoo 的具體測試走 [DataFetcher](../data_layer/data_fetcher.py#L4873) 與 [合併入口](../data_layer/data_fetcher.py#L5497)。後一檔案沒有列在 R-10 檔案清單。 | 待修，檔案範圍需確認。 |
 | R-11 IBKR 無效成交量／OI | 屬實。[整數轉換](../data_layer/ibkr_client.py#L2134) 可接受負數，單次期權鏈的 [行情取消](../data_layer/ibkr_client.py#L3887) 在成功路徑。價差請求未填 USD。 | 待修。 |
 | R-12 OI 過期分級 | 屬實。[品質檢查](../calculation_layer/ibkr_quote_quality.py#L214) 把 2–5 日及逾 5 日都標為 `stale`。[覆蓋統計](../calculation_layer/pipeline_option_diagnostics.py#L509) 只讀這個合併標籤。 | 待修。 |

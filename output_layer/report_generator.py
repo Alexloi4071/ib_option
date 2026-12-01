@@ -268,11 +268,17 @@ class ReportGenerator:
             self._save_json_to_path(json_report, json_path)
 
             # 2. 生成CSV報告
-            self._generate_csv_report_to_path(calculation_results, csv_path, api_status)
+            normalized_calculations = json_report['calculations']
+            report_summary = json_report['report_summary']
+            self._generate_csv_report_to_path(
+                normalized_calculations, csv_path, api_status,
+                report_summary=report_summary,
+            )
 
             # 3. 生成純文本報告
             self._generate_text_report_to_path(
-                ticker, analysis_date, raw_data, calculation_results, text_path, api_status, delta_report
+                ticker, analysis_date, raw_data, normalized_calculations,
+                text_path, api_status, delta_report,
             )
 
             logger.info(f"* 報告已生成 (按股票代號分類)")
@@ -428,9 +434,24 @@ class ReportGenerator:
             logger.error(f"x JSON報告保存失敗: {filepath} - {e}")
             raise
 
-    def _prepare_csv_rows(self, calculation_results, api_status=None):
+    def _prepare_csv_rows(self, calculation_results, api_status=None, report_summary=None):
         """準備 CSV 數據行（增強版 - 支持深度嵌套）"""
         csv_rows = []
+        if isinstance(report_summary, dict):
+            trade_status = report_summary.get('trade_recommendation') or 'NO_TRADE'
+            final_plan = report_summary.get('final_trade_plan') or {}
+            csv_rows.extend([
+                {
+                    '模塊': '報告最終決策',
+                    '指標': 'trade_recommendation',
+                    '數值': trade_status,
+                },
+                {
+                    '模塊': '報告最終決策',
+                    '指標': 'final_status',
+                    '數值': final_plan.get('status') or trade_status,
+                },
+            ])
 
         def flatten_dict(data, prefix=''):
             """遞歸展平嵌套字典"""
@@ -593,11 +614,11 @@ class ReportGenerator:
 
         return csv_rows
 
-    def _generate_csv_report(self, calculation_results, filename, api_status=None):
+    def _generate_csv_report(self, calculation_results, filename, api_status=None, report_summary=None):
         """
         生成CSV報告（使用 CSVExporter）- 舊方法，保留向後兼容
         """
-        csv_rows = self._prepare_csv_rows(calculation_results, api_status)
+        csv_rows = self._prepare_csv_rows(calculation_results, api_status, report_summary)
 
         # 使用 CSVExporter 導出
         success = self.csv_exporter.export_results(
@@ -610,7 +631,9 @@ class ReportGenerator:
         else:
             logger.error(f"x CSV報告保存失敗: {filename}")
 
-    def _generate_csv_report_to_path(self, calculation_results, filepath: str, api_status=None):
+    def _generate_csv_report_to_path(
+        self, calculation_results, filepath: str, api_status=None, report_summary=None
+    ):
         """
         生成CSV報告到指定路徑（使用 OutputPathManager）
 
@@ -619,7 +642,7 @@ class ReportGenerator:
         import csv
         import os
 
-        csv_rows = self._prepare_csv_rows(calculation_results, api_status)
+        csv_rows = self._prepare_csv_rows(calculation_results, api_status, report_summary)
 
         # 確保目錄存在
         self.output_manager.ensure_directory_exists(os.path.dirname(filepath))

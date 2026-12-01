@@ -1,4 +1,5 @@
 import codecs
+import csv
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -139,6 +140,63 @@ def test_json_report_keeps_full_candidate_rows_in_one_canonical_location(tmp_pat
         assert compact['candidate_data_location'] == (
             'calculations.option_candidate_comparison.candidates'
         )
+
+
+def test_generate_uses_json_final_status_for_csv_and_normalized_data_for_text(tmp_path):
+    generator = _build_generator(tmp_path)
+    raw_data, calculations = _build_inputs()
+    calculations['module26_long_option_analysis'] = {
+        'long_call': {
+            'status': 'success',
+            'input': {
+                'strike_price': 210.0,
+                'premium': 5.0,
+                'contract_expiration': '2026-12-18',
+            },
+            'recommendation': {
+                'action': 'BUY',
+                'confidence': 'HIGH',
+                'recommendations': ['BUY'],
+                'position_suggestion': '1 contract',
+            },
+            'score': {'total_score': 80, 'grade_description': 'A'},
+            'iv_analysis': {'buy_timing': {'action': 'buy_now'}},
+        },
+    }
+
+    paths = generator.generate(
+        ticker='AAPL',
+        analysis_date='2026-12-01',
+        raw_data=raw_data,
+        calculation_results=calculations,
+        timestamp='20261201_r09_offline',
+    )
+
+    json_report = json.loads(Path(paths['json_file']).read_text(encoding='utf-8'))
+    with Path(paths['csv_file']).open(encoding='utf-8-sig', newline='') as csv_file:
+        csv_rows = list(csv.DictReader(csv_file))
+    csv_status = next(
+        row['數值'] for row in csv_rows
+        if row['模塊'] == '報告最終決策' and row['指標'] == 'trade_recommendation'
+    )
+    txt_report = Path(paths['text_file']).read_text(encoding='utf-8-sig')
+
+    assert json_report['report_summary']['trade_recommendation'] == 'NO_TRADE'
+    assert csv_status == json_report['report_summary']['trade_recommendation']
+    csv_final_status = next(
+        row['數值'] for row in csv_rows
+        if row['模塊'] == '報告最終決策' and row['指標'] == 'final_status'
+    )
+    assert csv_final_status == json_report['report_summary']['final_trade_plan']['status']
+    normalized_call = json_report['calculations']['module26_long_option_analysis']['long_call']
+    assert normalized_call['recommendation']['action'] == 'CANDIDATE_ONLY'
+    assert any(
+        row['模塊'] == 'module26_long_option_analysis'
+        and row['指標'] == 'long_call.recommendation.action'
+        and row['數值'] == 'CANDIDATE_ONLY'
+        for row in csv_rows
+    )
+    assert '只供候選分析；最終決策為觀望／等待。' in txt_report
 
 
 def test_report_suppresses_unrequested_intraday_option_recommendations(tmp_path):
