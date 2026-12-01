@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 12/24（50.0%）。** R-01 至 R-12 已逐項完成離線驗收，R-13 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 13/24（54.2%）。** R-01 至 R-13 已逐項完成離線驗收，R-14 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -205,9 +205,17 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 更新 [test_ibkr_quote_quality.py](../tests/test_ibkr_quote_quality.py) 的 3 日 fixture，並新增 6 日 fixture；新增 pipeline coverage 和文件 audit 的雙 band 計數測試。
 - 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行 `tests/test_ibkr_quote_quality.py tests/test_pipeline_option_diagnostics.py tests/test_reconciliation_audit.py tests/test_cross_ticker_ranker.py tests/test_option_candidate_comparator.py tests/test_saved_rth_session_comparison.py tests/test_paper_snapshot_collector.py`。結果為 177 passed、1 warning、69.98 秒。完整日誌見 [R-12.log](../output/verify/wp0-r/R-12.log)。所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。
 
+### R-13 報告顯示 OI 日期來源 — PASS
+
+- 修正 [option_decision_report.py](../output_layer/option_decision_report.py#L60) 的四個 OI 日期顯示位置。所有日期都經由同一個 helper 加上來源標籤，不再輸出裸日期。
+- `inferred_previous_trading_day_close` 顯示為 `推算：上一交易日收市`，`saved_local_oi_history` 顯示為 `本機保存歷史`，明確的 IBKR provider source 才顯示 `IBKR 提供`；其他來源會保留原值並顯示 `來源：...`，沒有 source 時顯示 `來源未提供`。沒有日期時仍顯示 `日期未確認`。
+- OI 日期與 source 仍先經 exact contract identity 合併及 provenance conflict 檢查，渲染只增加證據標籤，不改寫 OI 值或 gate。
+- 更新 [test_option_decision_report.py](../tests/test_option_decision_report.py) 的 inferred-date fixture，確認報告含 `推算：上一交易日收市`；舊的缺日期 fixture 仍顯示 `日期未確認`，不會產生無來源日期。
+- 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行 `tests/test_option_decision_report.py tests/test_report_summary_consistency.py`。結果為 99 passed、1 warning、2.32 秒。完整日誌見 [R-13.log](../output/verify/wp0-r/R-13.log)。所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 12 項（50.0%）。R-13 至 R-24 共 12 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 13 項（54.2%）。R-14 至 R-24 共 11 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -223,7 +231,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-10 Yahoo 缺值 | 屬實。Yahoo v2／quick 與 DataFetcher 對缺失欄位的零值預設，以及 IBKR 零量覆蓋 Yahoo 有效成交量的問題均有實際路徑。Simple client 只回傳原始 payload。 | **完成，本項 38 項離線測試通過**。見 R-10 證據。 |
 | R-11 IBKR 無效成交量／OI | 屬實。原整數轉換、等待統計、OI 來源和快照 schema 都可接受負值，非批次鏈只在成功路徑取消，價差合約缺 USD。 | **完成，本項 154 項離線測試通過**。見 R-11 證據。 |
 | R-12 OI 過期分級 | 屬實。品質檢查原先把 2–5 日及逾 5 日都標為 `stale`，pipeline 與文件 audit 也只計舊值。 | **完成，本項 177 項離線測試通過**。新值為 `stale_2_5_days` 及 `stale_over_5_days`，見 R-12 證據。 |
-| R-13 OI 日期來源 | 屬實。OI 來源已有欄位，部分 [報告顯示](../output_layer/option_decision_report.py#L1076) 仍只有日期。 | 待修。 |
+| R-13 OI 日期來源 | 屬實。OI 日期原先在四個位置裸顯示，source 只用於 conflict detection，沒有給讀者看。 | **完成，本項 99 項離線測試通過**。所有日期顯示已附 source label，見 R-13 證據。 |
 | R-14 模組 30 OI 歷史 | 屬實。[報告](../output_layer/report_generator.py#L9190) 會在缺少狀態時把單個歷史時間戳當成可用。 | 待修。 |
 | R-15 模組 22 缺失分數 | 部分屬實。[流動性](../output_layer/report_generator.py#L12876) 缺值確實預設 100。[完整度](../output_layer/report_generator.py#L12833) 實際由 helper 計算，異常時回傳 0.0。文件所指的完整度直接預設 100 未在該處找到。 | 待修。 |
 | R-16 驗收階段狀態 | 屬實。[文件稽核腳本](../scripts/audit_option_decision_docs.py#L404) 有四個固定狀態字串。 | 待修。 |

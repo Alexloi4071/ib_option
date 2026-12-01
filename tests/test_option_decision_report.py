@@ -447,7 +447,35 @@ def test_strategy_rank_detail_uses_the_same_candidate_oi_provenance():
 
     text = render_option_decision_report(result, ticker="NVDA")
 
-    assert "流動性：OI=854（2026-11-24T16:00:00-05:00）；成交量=169" in text
+    assert "流動性：OI=854（2026-11-24T16:00:00-05:00（推算：上一交易日收市））；成交量=169" in text
+
+
+def test_report_renders_oi_as_of_source_for_inferred_date():
+    result = saved_result()
+    result["candidate_audit_rows"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "strike": 135,
+        "open_interest_as_of": "2026-11-24T16:00:00-05:00",
+        "open_interest_as_of_source": "inferred_previous_trading_day_close",
+    }]
+    result["ranked"] = [{
+        "ticker": "NVDA",
+        "expiration": "2026-12-31",
+        "strategy": "short_put",
+        "conId": 123,
+        "strike": 135,
+        "strategy_rank": 1,
+        "ranking_score": 50,
+        "open_interest": 854,
+        "volume": 169,
+    }]
+
+    text = render_option_decision_report(result, ticker="NVDA")
+
+    assert "OI=854（2026-11-24T16:00:00-05:00（推算：上一交易日收市））" in text
 
 
 def test_rank_detail_displays_missing_oi_and_volume_as_unprovided_not_zero():

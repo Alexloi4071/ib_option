@@ -57,6 +57,25 @@ def _percentage_points(value: Any) -> str:
     return f"{number:.2f}%" if number is not None else "未提供"
 
 
+def _format_open_interest_as_of(value: Any, source: Any = None) -> str:
+    """Render an OI date together with the evidence source."""
+    date_text = str(value).strip() if value not in (None, "") else ""
+    if not date_text:
+        return "日期未確認"
+
+    source_key = str(source or "").strip().lower()
+    source_labels = {
+        "inferred_previous_trading_day_close": "推算：上一交易日收市",
+        "saved_local_oi_history": "本機保存歷史",
+        "ibkr_api": "IBKR 提供",
+        "ibkr": "IBKR 提供",
+    }
+    source_label = source_labels.get(source_key)
+    if source_label is None:
+        source_label = f"來源：{source}" if source_key else "來源未提供"
+    return f"{date_text}（{source_label}）"
+
+
 def _et_observation_time(value: Any) -> str | None:
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
@@ -892,7 +911,10 @@ def _strategy_rank_detail_lines(result: dict, ticker: str, expiry: str, strategy
         quote = _find_quote(result, ticker, expiry, row)
         oi_value = quote.get("open_interest") if quote.get("open_interest") is not None else row.get("open_interest")
         oi = _fixed(oi_value, 0) if _number(oi_value) is not None else "未提供"
-        oi_date = quote.get("open_interest_as_of") or row.get("open_interest_as_of") or "日期未確認"
+        oi_date = _format_open_interest_as_of(
+            quote.get("open_interest_as_of") or row.get("open_interest_as_of"),
+            quote.get("open_interest_as_of_source") or row.get("open_interest_as_of_source"),
+        )
         volume_value = quote.get("volume") if quote.get("volume") is not None else row.get("volume")
         volume = _fixed(volume_value, 0) if _number(volume_value) is not None else "未提供"
         oi_conflicts = quote.get("open_interest_provenance_conflicts") or []
@@ -1082,7 +1104,7 @@ def _model_detail_lines(result: dict, ticker: str, expiry: str, decision: dict) 
             f"市場賣價={_money(merged_quote.get('ask'))}／股。",
             f"    成交量={_fixed(merged_quote.get('volume'), 0) if _number(merged_quote.get('volume')) is not None else '未提供'}；"
             f"OI={_fixed(merged_quote.get('open_interest'), 0) if _number(merged_quote.get('open_interest')) is not None else '未提供'}；"
-            f"OI 日期={merged_quote.get('open_interest_as_of') or '未確認'}。",
+            f"OI 日期={_format_open_interest_as_of(merged_quote.get('open_interest_as_of'), merged_quote.get('open_interest_as_of_source'))}。",
                 f"    波動率輸入：IV={_percentage_points(merged_quote.get('implied_volatility_percent'))}；"
                 f"HV={_percentage_points(merged_quote.get('realized_volatility_pct'))}；"
                 f"IV 來源={_status_label(merged_quote.get('iv_source_effective') or merged_quote.get('iv_source'))}。",
@@ -1431,7 +1453,7 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
                         "  合約行情",
                         f"    買價 {_money(quote.get('bid'))}／股；賣價 {_money(quote.get('ask'))}／股。",
                         f"    Delta {_fixed(quote.get('delta'), 4)}；IV {_percentage_points(quote.get('implied_volatility_percent'))}。",
-                        f"    OI {oi_text}（{quote.get('open_interest_as_of') or '日期未確認'}{oi_warning}）；"
+                        f"    OI {oi_text}（{_format_open_interest_as_of(quote.get('open_interest_as_of'), quote.get('open_interest_as_of_source'))}{oi_warning}）；"
                         f"成交 {volume_text}。",
                     ])
                 assessment = _metrics(candidate).get('direction_assessment')
@@ -1458,7 +1480,10 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
                 lines.extend(["觀察合約的報價與流動性",
                               f"市場買價 {_money(quote.get('bid'))}／股；市場賣價 {_money(quote.get('ask'))}／股。"])
                 oi, volume = _number(quote.get("open_interest")), _number(quote.get("volume"))
-                oi_date = "日期未確認" if not quote.get("open_interest_as_of") else str(quote["open_interest_as_of"])
+                oi_date = _format_open_interest_as_of(
+                    quote.get("open_interest_as_of"),
+                    quote.get("open_interest_as_of_source"),
+                )
                 if quote.get("open_interest_provenance_conflicts"):
                     lines.append("警告：同一合約的保存 OI 欄位來源不一致，該 OI 日期不可視為已核實。")
                 lines.append(
