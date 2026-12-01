@@ -1,7 +1,7 @@
-"""Re-render a saved report after a failed live refresh.
+"""Re-render a saved report without claiming an unperformed live refresh.
 
 This utility is deliberately read-only with respect to the source report.  It
-copies the saved payload, records the live-refresh failure as provenance, and
+copies the saved payload, records that no live refresh was attempted, and
 publishes a new JSON/CSV/text report through the normal ReportGenerator.
 """
 
@@ -39,28 +39,14 @@ def revalidate_saved_report(
     metadata = document.get("metadata") or {}
     resolved_ticker = str(ticker or raw_data.get("ticker") or metadata.get("ticker") or "UNKNOWN").upper()
     snapshot_timestamp = raw_data.get("timestamp") or raw_data.get("current_price_observed_at")
-    if snapshot_only:
-        raw_data["revalidation_context"] = {
-            "status": "historical_snapshot",
-            "live_refresh_attempted": False,
-            "snapshot_generated_at": snapshot_timestamp or metadata.get("generated_at"),
-            "snapshot_analysis_timestamp": raw_data.get("current_price_observed_at") or snapshot_timestamp,
-            "current_intraday": False,
-            "note": "\u6b64\u5831\u544a\u7531\u5df2\u4fdd\u5b58\u7684\u6b77\u53f2\u5feb\u7167\u96e2\u7dda\u91cd\u65b0\u7522\u751f\uff0c\u672a\u9023\u7dda\u66f4\u65b0\u5e02\u5834\u8cc7\u6599\uff0c\u4e0d\u80fd\u8996\u70ba\u5373\u6642\u76e4\u4e2d\u8cc7\u6599\u3002",
-        }
-    else:
-        raw_data["revalidation_context"] = {
-            "status": "historical_snapshot",
-            "live_refresh_attempted": True,
-            "live_refresh_status": "failed",
-            "live_refresh_target": live_refresh_target,
-            "live_refresh_error": live_refresh_error,
-            "fallback_status": fallback_status,
-            "snapshot_generated_at": snapshot_timestamp,
-            "snapshot_analysis_timestamp": raw_data.get("current_price_observed_at") or snapshot_timestamp,
-            "current_intraday": False,
-            "note": "This report reuses the latest available snapshot and must not be treated as current intraday data.",
-        }
+    raw_data["revalidation_context"] = {
+        "status": "historical_snapshot",
+        "live_refresh_attempted": False,
+        "snapshot_generated_at": snapshot_timestamp or metadata.get("generated_at"),
+        "snapshot_analysis_timestamp": raw_data.get("current_price_observed_at") or snapshot_timestamp,
+        "current_intraday": False,
+        "note": "\u6b64\u5831\u544a\u7531\u5df2\u4fdd\u5b58\u7684\u6b77\u53f2\u5feb\u7167\u96e2\u7dda\u91cd\u65b0\u7522\u751f\uff0c\u672a\u9023\u7dda\u66f4\u65b0\u5e02\u5834\u8cc7\u6599\uff0c\u4e0d\u80fd\u8996\u70ba\u5373\u6642\u76e4\u4e2d\u8cc7\u6599\u3002",
+    }
     report_timestamp = timestamp or f"{resolved_ticker}_revalidated"
     generator = ReportGenerator(output_dir=str(output_dir))
     return generator.generate(
