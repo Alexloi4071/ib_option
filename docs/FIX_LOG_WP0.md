@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 6/24。** 請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 7/24。** 請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -145,9 +145,16 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 測試命令 `python -m pytest tests/test_option_calculation_units.py tests/test_report_summary_consistency.py tests/test_pipeline_audit_fixes.py tests/test_module22_priority_a3.py -q`。結果為 138 passed、1 warning、5.99 秒。見 [R-06.log](../output/verify/wp0-r/R-06.log)。
 - 最近成交價篩查的 `execution_verified` 仍為 `False`。指數分析的舊模組 11 路徑會從該旗標產生標為理論的策略示例，該路徑沒有驗證買賣價或成交。如果要限制示例出現的條件，涉及 [main.py](../main.py#L4176) 的報告整合。
 
+### R-07 保留無法估算的事件波動率收縮幅度 — PASS
+
+- 提交 `WP0-R: R-07 preserve unavailable event crush`。程式及測試共兩檔 +12/−5。見 [模組 47](../calculation_layer/module47_event_vol_crush.py#L26) 及 [不可用測試](../tests/test_module47_event_vol_crush.py#L32)。
+- 不可用分支原本回傳 `0.0`，現以 `None` 序列化為缺值，並保留 `status="unavailable"` 及原有原因。既有測試由 `== 0.0` 改為 `is None`，同時核對原因及 TXT 不列收縮數字。有效財報案例仍驗證負值。
+- 直接使用幅度欄位的兩個 [報表格式器](../output_layer/report_generator.py#L12606) 都有缺值判斷。現行 [TXT 綁定](../output_layer/report_generator.py#L13064) 在此分支省略數值。[模組 42](../calculation_layer/module42_volatility_forecast.py#L160) 使用獨立的跨期事件條件與 `expected_crush_bias`。[快照儲存](../output_layer/option_snapshot_store.py#L227)、[舊資料回填](../scripts/backfill_legacy_feature_records.py#L127) 與 [特徵輸出](../calculation_layer/module63_feature_store.py#L71) 不將此幅度欄位轉為零。
+- 測試命令 `python -m pytest tests/test_module47_event_vol_crush.py tests/test_module42_surface_integration.py tests/test_module27_expiry_choice_integration.py tests/test_expected_value_engine_regime.py tests/test_option_snapshot_store.py tests/test_module22_priority_a3.py -q`。結果為 69 passed、1 warning、10.39 秒。見 [R-07.log](../output/verify/wp0-r/R-07.log)。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 6 項（25%），R-07 至 R-24 共 18 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 7 項（29.2%），R-08 至 R-24 共 17 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -157,7 +164,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-04 時間戳預設 | 屬實。設定預設已恢復 `True`，範本中的 `False` 覆寫保留。 | **完成**。見本頁證據。 |
 | R-05 IBKR 連線中繼資料 | 屬實。明確失敗會顯示連線失敗及 `NO_TRADE`。舊格式缺少明確成功紀錄時顯示未提供。 | **完成**。見本頁證據及入口資料限制。 |
 | R-06 買賣權平價 | 屬實。偏離超出門檻時，模組 19 現在回傳理論訊號和差額，保留成交未驗證標示。 | **完成**。見本頁證據。 |
-| R-07 事件波動率 | 屬實。[模組 47](../calculation_layer/module47_event_vol_crush.py#L78) 的不可用分支回傳 `0.0`。序列化也直接 round 該欄位，改成 `None` 時需一起處理。 | 待修。 |
+| R-07 事件波動率 | 屬實。模組 47 在無可用事件資料時保留缺值及原因，TXT 會省略未能估算的收縮幅度。 | **完成**。見本頁證據。 |
 | R-08 Theta 日基準 | 部分屬實。兩個口徑仍在使用，[模組 22](../calculation_layer/module22_optimal_strike.py#L890) 已按已知基準做 252→365 換算。[美式定價](../calculation_layer/american_option_pricer.py#L247)、[本地備援](../data_layer/data_fetcher.py#L2702)、[回歸測試](../tests/test_ibkr_local_calculation_fallback.py#L114) 及報告也依賴原基準。全流程要求超過單一公式。 | 待修。 |
 | R-09 JSON／CSV／TXT | 屬實。[生成入口](../output_layer/report_generator.py#L257) 給 JSON 正規化資料，CSV 與 TXT 仍走原始資料。[既有 CSV 測試](../tests/test_report_summary_consistency.py#L526) 直接餵 JSON 結果。 | 待修，同次輸出差異尚未重驗。 |
 | R-10 Yahoo 缺值 | 屬實。Yahoo v2 有零值預設，PE／EPS 及 IBKR 成交量覆蓋 Yahoo 的具體測試走 [DataFetcher](../data_layer/data_fetcher.py#L4873) 與 [合併入口](../data_layer/data_fetcher.py#L5497)。後一檔案沒有列在 R-10 檔案清單。 | 待修，檔案範圍需確認。 |

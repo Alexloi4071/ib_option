@@ -29,7 +29,7 @@ def test_module47_pre_earnings_high_iv_penalizes_long_premium():
     assert result["structure_suitability"]["preferred_bias"] == "defined_risk_premium_or_wait"
 
 
-def test_module47_index_underlying_has_no_equity_earnings_penalty():
+def test_module47_index_underlying_has_no_equity_earnings_penalty(tmp_path):
     analyzer = EventVolCrushAnalyzer()
 
     result = analyzer.analyze(
@@ -44,7 +44,10 @@ def test_module47_index_underlying_has_no_equity_earnings_penalty():
 
     assert result["status"] == "unavailable"
     assert result["event_context"]["has_event"] is False
-    assert result["expected_crush_percent_points"] == 0.0
+    assert result["expected_crush_percent_points"] is None
+    assert result["notes"] == ["No usable equity event date is available for event-volatility analysis."]
+    text = ReportGenerator(output_dir=str(tmp_path))._format_module47_event_vol_crush(result)
+    assert "預期收縮幅度" not in text
 
 
 def test_module42_uses_module47_event_context_when_supplied():

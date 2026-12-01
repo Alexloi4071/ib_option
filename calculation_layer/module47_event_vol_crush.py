@@ -23,7 +23,7 @@ class EventVolCrushResult:
     model_name: str
     event_context: Dict[str, Any]
     event_iv_richness: str
-    expected_crush_percent_points: float
+    expected_crush_percent_points: Optional[float]
     structure_suitability: Dict[str, Any]
     expected_move_context: Dict[str, Any]
     notes: list[str]
@@ -34,7 +34,11 @@ class EventVolCrushResult:
             "model_name": self.model_name,
             "event_context": self.event_context,
             "event_iv_richness": self.event_iv_richness,
-            "expected_crush_percent_points": round(self.expected_crush_percent_points, 2),
+            "expected_crush_percent_points": (
+                round(self.expected_crush_percent_points, 2)
+                if self.expected_crush_percent_points is not None
+                else None
+            ),
             "structure_suitability": self.structure_suitability,
             "expected_move_context": self.expected_move_context,
             "notes": self.notes,
@@ -75,7 +79,7 @@ class EventVolCrushAnalyzer:
                 model_name=self.model_name,
                 event_context=event_context,
                 event_iv_richness="unavailable",
-                expected_crush_percent_points=0.0,
+                expected_crush_percent_points=None,
                 structure_suitability={},
                 expected_move_context={},
                 notes=["No usable equity event date is available for event-volatility analysis."],
