@@ -9,6 +9,7 @@ import logging
 import requests
 from datetime import datetime
 from typing import Optional, Dict, Any
+from utils.data_normalization import normalize_numeric_value
 
 logger = logging.getLogger(__name__)
 
@@ -169,11 +170,17 @@ class YahooFinanceQuickClient:
             if 'chart' in data and data['chart']['result']:
                 result = data['chart']['result'][0]
                 meta = result.get('meta', {})
+                current_price = normalize_numeric_value(meta.get('regularMarketPrice'))
+                previous_close = normalize_numeric_value(meta.get('previousClose'))
+                if current_price is not None and current_price <= 0:
+                    current_price = None
+                if previous_close is not None and previous_close <= 0:
+                    previous_close = None
                 
                 return {
                     'symbol': symbol,
-                    'current_price': meta.get('regularMarketPrice', 0),
-                    'previous_close': meta.get('previousClose', 0),
+                    'current_price': current_price,
+                    'previous_close': previous_close,
                     'currency': meta.get('currency', 'USD'),
                     'market_state': meta.get('marketState', 'CLOSED'),
                     'exchange': meta.get('exchangeName', 'NASDAQ'),

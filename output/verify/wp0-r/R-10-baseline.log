@@ -1,0 +1,8 @@
+R-10 baseline captured before code changes
+
+Command: python -m pytest tests/test_yfinance_resilience.py -q
+Result: 18 passed, 1 warning in 1.90s
+Warning: eventkit DeprecationWarning, "There is no current event loop"
+
+The baseline tests passed while asserting the old behavior: missing Yahoo volume,
+PE, and EPS became zero, and IBKR volume zero replaced Yahoo volume 10.

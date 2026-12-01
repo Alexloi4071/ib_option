@@ -22,6 +22,7 @@ from requests.adapters import HTTPAdapter
 from .utils.user_agent_rotator import UserAgentRotator
 from .utils.retry_handler import RetryHandler, RetryConfig
 from .utils import ConnectionConfig, YAHOO_CONNECTION_CONFIG
+from utils.data_normalization import normalize_numeric_value
 
 # 配置日志
 logger = logging.getLogger(__name__)
@@ -763,13 +764,13 @@ class YahooDataParser:
             - low: 最低價
             - volume: 成交量
             - previous_close: 前收盤價
-            - market_cap: 市值（Chart API 不提供，返回 0）
-            - pe_ratio: 市盈率（Chart API 不提供，返回 0）
-            - dividend_rate: 股息率（Chart API 不提供，返回 0）
-            - eps: 每股收益（Chart API 不提供，返回 0）
-            - fifty_two_week_high: 52週最高價（Chart API 不提供，返回 0）
-            - fifty_two_week_low: 52週最低價（Chart API 不提供，返回 0）
-            - beta: Beta 係數（Chart API 不提供，返回 0）
+            - market_cap: 市值（Chart API 不提供，返回 None）
+            - pe_ratio: 市盈率（Chart API 不提供，返回 None）
+            - dividend_rate: 股息率（Chart API 不提供，返回 None）
+            - eps: 每股收益（Chart API 不提供，返回 None）
+            - fifty_two_week_high: 52週最高價（Chart API 不提供，返回 None）
+            - fifty_two_week_low: 52週最低價（Chart API 不提供，返回 None）
+            - beta: Beta 係數（Chart API 不提供，返回 None）
             - company_name: 公司名稱（Chart API 不提供，返回空字符串）
             - sector: 行業（Chart API 不提供，返回空字符串）
             - industry: 子行業（Chart API 不提供，返回空字符串）
@@ -806,32 +807,37 @@ class YahooDataParser:
             # 提取價格數據
             parsed_data = {
                 'symbol': meta.get('symbol', ''),
-                'current_price': meta.get('regularMarketPrice', 0),
-                'open': meta.get('regularMarketOpen', 0),
-                'high': meta.get('regularMarketDayHigh', 0),
-                'low': meta.get('regularMarketDayLow', 0),
-                'volume': meta.get('regularMarketVolume', 0),
-                'previous_close': meta.get('previousClose', 0),
-                # Chart API 不提供的字段（使用默認值）
-                'market_cap': 0,
-                'pe_ratio': 0,
-                'dividend_rate': 0,
-                'eps': 0,
-                'fifty_two_week_high': 0,
-                'fifty_two_week_low': 0,
-                'beta': 0,
+                'current_price': normalize_numeric_value(meta.get('regularMarketPrice')),
+                'open': normalize_numeric_value(meta.get('regularMarketOpen')),
+                'high': normalize_numeric_value(meta.get('regularMarketDayHigh')),
+                'low': normalize_numeric_value(meta.get('regularMarketDayLow')),
+                'volume': normalize_numeric_value(meta.get('regularMarketVolume')),
+                'previous_close': normalize_numeric_value(meta.get('previousClose')),
+                # Chart API 不提供的欄位保留為缺值。
+                'market_cap': None,
+                'pe_ratio': None,
+                'dividend_rate': None,
+                'eps': None,
+                'fifty_two_week_high': None,
+                'fifty_two_week_low': None,
+                'beta': None,
                 'company_name': '',
                 'sector': '',
                 'industry': '',
                 'data_source': 'yahoo_finance'
             }
+
+            for field_name in ('current_price', 'open', 'high', 'low', 'previous_close'):
+                value = parsed_data[field_name]
+                if value is not None and value <= 0:
+                    parsed_data[field_name] = None
             
             # 驗證關鍵字段
             if not parsed_data['symbol']:
                 logger.warning("! Missing symbol in parsed data")
             
-            if parsed_data['current_price'] == 0:
-                logger.warning("! Current price is 0, data may be incomplete")
+            if parsed_data['current_price'] is None or parsed_data['current_price'] == 0:
+                logger.warning("! Current price is unavailable, data may be incomplete")
             
             logger.debug(f"* Successfully parsed quote for {parsed_data['symbol']}")
             return parsed_data

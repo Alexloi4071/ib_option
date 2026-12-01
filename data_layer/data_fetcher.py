@@ -3234,8 +3234,8 @@ class DataFetcher:
         """
         Merge two dictionaries with field-level priority preservation.
 
-        Only copies fields from source to target when the target field is None or missing.
-        This ensures that high-priority data sources are not overwritten by lower-priority sources.
+        Fills missing fields while retaining source priority. Legacy Yahoo zero
+        sentinels for volume, PE, and EPS are normalized to missing values.
 
         Args:
             target: Target dictionary (higher priority data)
@@ -3247,16 +3247,60 @@ class DataFetcher:
         Requirements: 1.1, 2.1, 3.1
         """
         if not target:
-            return source.copy() if source else {}
+            target = {}
+        result = target.copy()
+        target_name = str(target.get('data_source') or '').lower()
+        target_is_yahoo = 'yahoo' in target_name or 'yfinance' in target_name
+        zero_missing_fields = {'volume', 'pe_ratio', 'eps'}
+
+        def is_zero_numeric(value):
+            numeric = self._to_finite_number(value, default=None)
+            return numeric is not None and numeric == 0
+
+        def is_missing_numeric(value):
+            return self._to_finite_number(value, default=None) is None
+
+        if target_is_yahoo:
+            for key in zero_missing_fields:
+                if key in result and (
+                    is_missing_numeric(result[key]) or is_zero_numeric(result[key])
+                ):
+                    result[key] = None
 
         if not source:
-            return target.copy()
+            return result
 
-        result = target.copy()
+        source_name = str(source.get('data_source') or '').lower()
+        source_is_yahoo = 'yahoo' in source_name or 'yfinance' in source_name
 
         for key, value in source.items():
-            # Only copy from source if target doesn't have this field or it's None
-            if key not in result or result[key] is None:
+            if key in zero_missing_fields:
+                if is_missing_numeric(value) or (source_is_yahoo and is_zero_numeric(value)):
+                    value = None
+
+            current_value = result.get(key)
+            if (
+                key in zero_missing_fields
+                and target_is_yahoo
+                and (is_missing_numeric(current_value) or is_zero_numeric(current_value))
+            ):
+                current_value = None
+                result[key] = None
+            target_value_is_missing = (
+                key in zero_missing_fields and is_missing_numeric(current_value)
+            )
+            target_has_zero_sentinel = (
+                key in zero_missing_fields and is_zero_numeric(current_value)
+            )
+            source_has_value = value is not None and not is_zero_numeric(value)
+
+            # Zero is an unavailable-value sentinel for these Yahoo fields.
+            if (
+                key not in result
+                or current_value is None
+                or target_value_is_missing
+                or (target_has_zero_sentinel and source_has_value)
+            ):
                 result[key] = value
 
         return result
@@ -3794,11 +3838,11 @@ class DataFetcher:
                 quote_data = self._stamp_market_payload({
                     'ticker': ticker,
                     'current_price': current_price,
-                    'open': self._to_finite_number(info.get('open'), default=0.0),
-                    'intraday_high': self._to_finite_number(info.get('dayHigh'), default=0.0),
-                    'intraday_low': self._to_finite_number(info.get('dayLow'), default=0.0),
-                    'previous_close': self._to_finite_number(info.get('previousClose'), default=0.0),
-                    'volume': self._to_finite_number(info.get('volume'), default=0, cast=int),
+                    'open': self._first_positive_number(info.get('open'), default=None),
+                    'intraday_high': self._first_positive_number(info.get('dayHigh'), default=None),
+                    'intraday_low': self._first_positive_number(info.get('dayLow'), default=None),
+                    'previous_close': self._first_positive_number(info.get('previousClose'), default=None),
+                    'volume': self._to_finite_number(info.get('volume'), default=None, cast=int),
                     'data_source': DataSource.YFINANCE,
                     'data_timestamp': _dt.now().isoformat(),
                 }, source_timestamp=info.get('regularMarketTime') or info.get('regularMarketTimestamp'))
@@ -3888,15 +3932,27 @@ class DataFetcher:
         # yfinance is the first fallback and is used only for company info.
         try:
             info = self._get_cached_yfinance_payload(ticker, 'info') or {}
+            yfinance_pe = self._to_finite_number(info.get('trailingPE'), default=None)
+            yfinance_forward_pe = self._to_finite_number(info.get('forwardPE'), default=None)
+            yfinance_eps = self._to_finite_number(info.get('trailingEps'), default=None)
+            yfinance_forward_eps = self._to_finite_number(info.get('forwardEps'), default=None)
+            if yfinance_pe == 0:
+                yfinance_pe = None
+            if yfinance_forward_pe == 0:
+                yfinance_forward_pe = None
+            if yfinance_eps == 0:
+                yfinance_eps = None
+            if yfinance_forward_eps == 0:
+                yfinance_forward_eps = None
             yfinance_data: StockFundamentalsSchema = {
                 'ticker': ticker,
-                'market_cap': self._to_finite_number(info.get('marketCap'), default=None),
-                'pe_ratio': self._to_finite_number(info.get('trailingPE'), default=None),
-                'forward_pe': self._to_finite_number(info.get('forwardPE'), default=None),
+                'market_cap': self._first_positive_number(info.get('marketCap'), default=None),
+                'pe_ratio': yfinance_pe,
+                'forward_pe': yfinance_forward_pe,
                 'peg_ratio': self._to_finite_number(info.get('pegRatio'), default=None),
-                'eps': self._to_finite_number(info.get('trailingEps'), default=None),
-                'eps_ttm': self._to_finite_number(info.get('trailingEps'), default=None),
-                'eps_next_y': self._to_finite_number(info.get('forwardEps'), default=None),
+                'eps': yfinance_eps,
+                'eps_ttm': yfinance_eps,
+                'eps_next_y': yfinance_forward_eps,
                 'beta': self._to_finite_number(info.get('beta'), default=None),
                 'sector': info.get('sector'),
                 'industry': info.get('industry'),
@@ -4857,25 +4913,32 @@ class DataFetcher:
             current_price = self._first_positive_number(
                 info.get('currentPrice'),
                 info.get('regularMarketPrice'),
-                default=0.0,
+                default=None,
             )
+
+            pe_ratio = self._to_finite_number(info.get('trailingPE'), default=None)
+            eps = self._to_finite_number(info.get('trailingEps'), default=None)
+            if pe_ratio == 0:
+                pe_ratio = None
+            if eps == 0:
+                eps = None
 
             yahoo_stock_data = {
                 'ticker': ticker,
                 'current_price': current_price,
                 'current_price_source': 'yfinance',
-                'open': self._to_finite_number(info.get('open'), default=0.0),
-                'high': self._to_finite_number(info.get('dayHigh'), default=0.0),
-                'low': self._to_finite_number(info.get('dayLow'), default=0.0),
-                'volume': self._to_finite_number(info.get('volume'), default=0, cast=int),
-                'market_cap': self._to_finite_number(info.get('marketCap'), default=0.0),
-                'pe_ratio': self._to_finite_number(info.get('trailingPE'), default=0.0),
-                'dividend_rate': self._to_finite_number(info.get('dividendRate'), default=0.0),
+                'open': self._first_positive_number(info.get('open'), default=None),
+                'high': self._first_positive_number(info.get('dayHigh'), default=None),
+                'low': self._first_positive_number(info.get('dayLow'), default=None),
+                'volume': self._to_finite_number(info.get('volume'), default=None, cast=int),
+                'market_cap': self._first_positive_number(info.get('marketCap'), default=None),
+                'pe_ratio': pe_ratio,
+                'dividend_rate': self._to_finite_number(info.get('dividendRate'), default=None),
                 'dividend_rate_unit': 'annual_per_share',
-                'eps': self._to_finite_number(info.get('trailingEps'), default=0.0),
-                'fifty_two_week_high': self._to_finite_number(info.get('fiftyTwoWeekHigh'), default=0.0),
-                'fifty_two_week_low': self._to_finite_number(info.get('fiftyTwoWeekLow'), default=0.0),
-                'beta': self._to_finite_number(info.get('beta'), default=0.0),
+                'eps': eps,
+                'fifty_two_week_high': self._first_positive_number(info.get('fiftyTwoWeekHigh'), default=None),
+                'fifty_two_week_low': self._first_positive_number(info.get('fiftyTwoWeekLow'), default=None),
+                'beta': self._to_finite_number(info.get('beta'), default=None),
                 'company_name': info.get('longName', ''),
                 'sector': info.get('sector', ''),
                 'industry': info.get('industry', ''),
@@ -4903,7 +4966,8 @@ class DataFetcher:
             stock_data = self._enforce_stock_quote_freshness(stock_data)
 
             logger.info(f"* 成功獲取 {ticker} 基本信息 (yfinance)")
-            logger.info(f"  當前股價: ${stock_data['current_price']:.2f}")
+            if stock_data.get('current_price') is not None:
+                logger.info(f"  當前股價: ${stock_data['current_price']:.2f}")
             if stock_data['pe_ratio']:
                 logger.info(f"  市盈率: {stock_data['pe_ratio']:.2f}")
             if stock_data['eps']:
@@ -5495,16 +5559,60 @@ class DataFetcher:
 
             for field_name in ('volume', 'mid'):
                 value = quote.get(field_name)
-                if value is not None:
-                    yahoo_df.at[row_index, field_name] = value
+                if value is None or pd.isna(value):
+                    continue
+                existing_value = (
+                    yahoo_df.at[row_index, field_name]
+                    if field_name in yahoo_df.columns else None
+                )
+                if (
+                    value == 0
+                    and existing_value is not None
+                    and not pd.isna(existing_value)
+                    and existing_value != 0
+                ):
+                    continue
+                yahoo_df.at[row_index, field_name] = value
 
             mark_price = quote.get('markPrice', quote.get('mark_price'))
-            if mark_price is not None:
+            existing_mark_price = None
+            for field_name in ('markPrice', 'mark_price'):
+                if field_name in yahoo_df.columns:
+                    candidate = yahoo_df.at[row_index, field_name]
+                    if candidate is not None and not pd.isna(candidate):
+                        existing_mark_price = candidate
+                        break
+            if (
+                mark_price is not None
+                and not pd.isna(mark_price)
+                and not (
+                    mark_price == 0
+                    and existing_mark_price is not None
+                    and not pd.isna(existing_mark_price)
+                    and existing_mark_price != 0
+                )
+            ):
                 yahoo_df.at[row_index, 'markPrice'] = mark_price
                 yahoo_df.at[row_index, 'mark_price'] = mark_price
 
             open_interest = quote.get('openInterest', quote.get('open_interest'))
-            if open_interest is not None:
+            existing_open_interest = None
+            for field_name in ('openInterest', 'open_interest'):
+                if field_name in yahoo_df.columns:
+                    candidate = yahoo_df.at[row_index, field_name]
+                    if candidate is not None and not pd.isna(candidate):
+                        existing_open_interest = candidate
+                        break
+            if (
+                open_interest is not None
+                and not pd.isna(open_interest)
+                and not (
+                    open_interest == 0
+                    and existing_open_interest is not None
+                    and not pd.isna(existing_open_interest)
+                    and existing_open_interest != 0
+                )
+            ):
                 yahoo_df.at[row_index, 'openInterest'] = open_interest
                 yahoo_df.at[row_index, 'open_interest'] = open_interest
 
@@ -6764,9 +6872,11 @@ class DataFetcher:
         try:
             logger.info(f"開始獲取 {ticker} EPS...")
             info = self._get_cached_yfinance_payload(ticker, 'info') or {}
-            eps = info.get('trailingEps', None)
+            eps = self._to_finite_number(info.get('trailingEps'), default=None)
+            if eps == 0:
+                eps = None
 
-            if eps:
+            if eps is not None:
                 logger.info(f"* {ticker} EPS: ${eps:.2f}")
             else:
                 logger.warning(f"! {ticker} 無EPS數據")

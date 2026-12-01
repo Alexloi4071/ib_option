@@ -8,6 +8,8 @@ import pytest
 import data_layer.data_fetcher as data_fetcher_module
 from calculation_layer.strategy_recommendation import StrategyRecommender
 from data_layer.data_fetcher import DataFetcher
+from data_layer.yahoo_finance_quick import YahooFinanceQuickClient
+from data_layer.yahoo_finance_v2_client import YahooDataParser
 from output_layer.report_generator import ReportGenerator
 
 
@@ -137,8 +139,66 @@ def test_get_stock_quote_primary_uses_nonzero_yfinance_price(monkeypatch):
     assert result is not None
     assert result['current_price'] == 67.25
     assert result['intraday_high'] == 68.10
+    assert result['intraday_low'] is None
     assert result['previous_close'] == 66.80
-    assert result['volume'] == 0
+    assert result['volume'] is None
+
+
+def test_yahoo_v2_parser_keeps_missing_quote_fields_none():
+    parsed = YahooDataParser.parse_quote({
+        'chart': {
+            'result': [{
+                'meta': {
+                    'symbol': 'TQQQ',
+                    'regularMarketPrice': 67.25,
+                    'regularMarketVolume': np.nan,
+                }
+            }]
+        }
+    })
+
+    assert parsed is not None
+    assert parsed['current_price'] == 67.25
+    assert parsed['volume'] is None
+    assert parsed['open'] is None
+    assert parsed['previous_close'] is None
+    assert parsed['market_cap'] is None
+    assert parsed['pe_ratio'] is None
+    assert parsed['eps'] is None
+
+
+@pytest.mark.parametrize('raw_price', [np.nan, 0])
+def test_yahoo_quick_quote_keeps_missing_prices_none(monkeypatch, raw_price):
+    class FakeResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {'chart': {'result': [{'meta': {'regularMarketPrice': raw_price}}]}}
+
+    client = YahooFinanceQuickClient.__new__(YahooFinanceQuickClient)
+    client._rate_limit = lambda: None
+    client._clear_session_if_needed = lambda: None
+    client.API_BASE_URL_V2 = 'https://query2.finance.yahoo.com'
+    client.CHART_ENDPOINT = '/v8/finance/chart'
+    client.session = SimpleNamespace(get=lambda *_args, **_kwargs: FakeResponse())
+
+    result = client.get_quote_data('TQQQ')
+
+    assert result is not None
+    assert result['current_price'] is None
+    assert result['previous_close'] is None
+
+
+def test_yahoo_v2_parser_maps_zero_price_to_missing():
+    parsed = YahooDataParser.parse_quote({
+        'chart': {'result': [{'meta': {'symbol': 'TQQQ', 'regularMarketPrice': 0}}]}
+    })
+
+    assert parsed is not None
+    assert parsed['current_price'] is None
 
 
 def test_get_stock_quote_primary_uses_ibkr_before_yfinance(monkeypatch):
@@ -181,7 +241,7 @@ def test_get_stock_info_prefers_regular_market_price_when_current_price_is_nan(m
         'open': np.nan,
         'dayHigh': 67.20,
         'dayLow': 65.90,
-        'volume': 1250000,
+        'volume': np.nan,
         'marketCap': '123456789',
         'trailingPE': np.nan,
         'dividendRate': np.nan,
@@ -205,9 +265,22 @@ def test_get_stock_info_prefers_regular_market_price_when_current_price_is_nan(m
     assert result is not None
     assert result['current_price'] == 66.50
     assert result['market_cap'] == 123456789.0
-    assert result['pe_ratio'] == 0
-    assert result['eps'] == 0
+    assert result['volume'] is None
+    assert result['pe_ratio'] is None
+    assert result['eps'] is None
     assert result['company_name'] == 'ProShares UltraPro QQQ'
+
+
+@pytest.mark.parametrize('raw_eps', [0, np.nan])
+def test_get_eps_keeps_yahoo_zero_or_nan_as_missing(monkeypatch, raw_eps):
+    fetcher = _build_fetcher()
+    monkeypatch.setattr(
+        fetcher,
+        '_get_cached_yfinance_payload',
+        lambda _ticker, _payload_name: {'trailingEps': raw_eps},
+    )
+
+    assert fetcher.get_eps('TQQQ') is None
 
 
 def test_validate_and_supplement_finviz_data_accepts_missing_eps_and_pe_without_yfinance(monkeypatch):
@@ -476,6 +549,35 @@ def test_sanitize_yfinance_option_chain_frame_drops_dead_rows():
     assert cleaned.iloc[0]['bid'] == 1.20
 
 
+def test_merge_with_priority_does_not_let_zero_sentinels_replace_real_values():
+    fetcher = _build_fetcher()
+
+    yahoo_real = fetcher._merge_with_priority(
+        {'volume': 10, 'pe_ratio': 22.5, 'eps': 1.25, 'data_source': 'yfinance'},
+        {'volume': 0, 'pe_ratio': 0, 'eps': 0, 'data_source': 'ibkr'},
+    )
+    ibkr_real = fetcher._merge_with_priority(
+        {'volume': 10, 'pe_ratio': 22.5, 'eps': 1.25, 'data_source': 'ibkr'},
+        {'volume': 0, 'pe_ratio': 0, 'eps': 0, 'data_source': 'yfinance'},
+    )
+    replacement = fetcher._merge_with_priority(
+        {'volume': 0, 'pe_ratio': 0, 'eps': 0, 'data_source': 'ibkr'},
+        {'volume': 10, 'pe_ratio': 22.5, 'eps': 1.25, 'data_source': 'yfinance'},
+    )
+    legacy_yahoo_missing = fetcher._merge_with_priority(
+        {'volume': 0, 'pe_ratio': 0, 'eps': 0, 'data_source': 'yfinance'},
+        {},
+    )
+
+    for result in (yahoo_real, ibkr_real, replacement):
+        assert result['volume'] == 10
+        assert result['pe_ratio'] == 22.5
+        assert result['eps'] == 1.25
+    assert legacy_yahoo_missing['volume'] is None
+    assert legacy_yahoo_missing['pe_ratio'] is None
+    assert legacy_yahoo_missing['eps'] is None
+
+
 def test_merge_ibkr_opra_with_yahoo_preserves_quote_aliases_and_oi():
     fetcher = _build_fetcher()
     fetcher.ibkr_client = SimpleNamespace(
@@ -512,12 +614,72 @@ def test_merge_ibkr_opra_with_yahoo_preserves_quote_aliases_and_oi():
     row = merged.iloc[0]
     assert row['bid'] == pytest.approx(1.25)
     assert row['ask'] == pytest.approx(1.45)
-    assert row['volume'] == 0
+    assert row['volume'] == 10
     assert row['openInterest'] == 321
     assert row['open_interest'] == 321
     assert row['markPrice'] == pytest.approx(1.35)
     assert row['mark_price'] == pytest.approx(1.35)
     assert row['bid_ask_source'] == 'ibkr_opra'
+
+
+def test_merge_ibkr_zero_does_not_replace_real_yahoo_volume():
+    fetcher = _build_fetcher()
+    fetcher.ibkr_client = SimpleNamespace(
+        is_connected=lambda: True,
+        get_option_quote=lambda *_args, **_kwargs: {
+            'bid': 1.25,
+            'ask': 1.45,
+            'volume': 0,
+            'openInterest': 0,
+        },
+    )
+    yahoo_df = pd.DataFrame([{
+        'strike': 40.0,
+        'bid': 0.0,
+        'ask': 0.0,
+        'volume': 10,
+        'openInterest': 50,
+    }])
+
+    merged = fetcher._merge_ibkr_opra_with_yahoo(
+        yahoo_df,
+        ticker='VZ',
+        expiration='2026-06-18',
+        option_type='call',
+    )
+
+    assert merged.iloc[0]['volume'] == 10
+    assert merged.iloc[0]['openInterest'] == 50
+
+
+def test_merge_ibkr_real_volume_replaces_yahoo_zero():
+    fetcher = _build_fetcher()
+    fetcher.ibkr_client = SimpleNamespace(
+        is_connected=lambda: True,
+        get_option_quote=lambda *_args, **_kwargs: {
+            'bid': 1.25,
+            'ask': 1.45,
+            'volume': 12,
+            'openInterest': 321,
+        },
+    )
+    yahoo_df = pd.DataFrame([{
+        'strike': 40.0,
+        'bid': 0.0,
+        'ask': 0.0,
+        'volume': 0,
+        'openInterest': 0,
+    }])
+
+    merged = fetcher._merge_ibkr_opra_with_yahoo(
+        yahoo_df,
+        ticker='VZ',
+        expiration='2026-06-18',
+        option_type='call',
+    )
+
+    assert merged.iloc[0]['volume'] == 12
+    assert merged.iloc[0]['openInterest'] == 321
 
 
 def test_report_generator_explains_module22_skip_reason(tmp_path):
