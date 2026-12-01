@@ -1,0 +1,9 @@
+R-20 artifact audit (offline only)
+Date: 2026-12-01
+
+Committed evidence directory: output/verify/wp0-r/
+Verified task logs present: R-01.log through R-18.log, plus the R-03 blocker, R-05 baseline, R-08 baseline/blocker, and R-10 baseline logs.
+
+Historical NVDA snapshot, revaluation JSON/TXT, and the previously cited live-batch outputs are absent from this branch. Their row counts, contract identifiers, quote values, OI values, EV values, POP values, and test totals are marked UNVERIFIED in docs/FIX_LOG_WP0.md.
+
+No credentials, .env files, live IBKR snapshots, or live orders were used or committed.
