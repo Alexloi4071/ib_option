@@ -11614,6 +11614,7 @@ def _report_generator_localized_format_decision_summary(self, ticker, raw_data, 
     comparison = (summary or {}).get('option_candidate_comparison')
     if isinstance(comparison, dict) and comparison:
         report += _report_generator_format_option_candidate_comparison(self, comparison)
+        report += _report_generator_format_live_final_gates(self, summary, comparison)
 
     report += (
         '檢查範圍：一致性檢查核對報告欄位、合約及資料來源；有保存候選合約資料時另行重算損益公式。'
@@ -12758,6 +12759,11 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
         blockers.append('ibkr_disabled')
     joint = (normalized.get('option_candidate_comparison') or {}).get('joint_decision')
     if isinstance(joint, dict):
+        comparison = normalized.get('option_candidate_comparison') or {}
+        if isinstance(comparison, dict):
+            # Keep the normalized comparison available to the final-gates
+            # formatter. JSON serialization compacts this field later.
+            summary['option_candidate_comparison'] = copy.deepcopy(comparison)
         summary['joint_option_decision'] = copy.deepcopy(joint)
         if not joint.get('selected_candidate'):
             blockers.append('四策略共同決策未產生通過全部條件的候選')
@@ -12804,6 +12810,63 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
 
 
 ReportGenerator._build_report_summary = _report_generator_build_summary_with_final_gates
+
+
+def _report_generator_format_live_final_gates(self, summary: dict, comparison: dict) -> str:
+    """Render execution evidence from the comparator used by this report."""
+    labels = {
+        'long_call': '看漲買入',
+        'long_put': '看跌買入',
+        'short_call': '看漲賣出',
+        'short_put': '賣出看跌',
+    }
+    gate_labels = {
+        'pass': '通過',
+        'review_required': '需要覆核',
+        'blocked': '受阻',
+    }
+    reason_labels = {
+        'short_put_assignment_capital_unknown': '賣出看跌期權指派資金未知',
+        'standard_or_adjusted_deliverable_status_unknown': '合約交付狀態未知',
+        'short_put_assignment_capital_insufficient': '賣出看跌期權指派資金不足',
+        'naked_short_call_not_authorized': '裸賣看漲期權未獲授權',
+    }
+
+    lines = ['\n交易條件檢查（Final Gates）：']
+    strategy_summary = comparison.get('strategy_summary') or {}
+    for strategy in ('long_call', 'long_put', 'short_call', 'short_put'):
+        data = strategy_summary.get(strategy) or {}
+        candidate = (
+            data.get('best_risk_adjusted_candidate')
+            or data.get('best_model_candidate')
+            or data.get('highest_credit_candidate')
+            or data.get('lowest_debit_candidate')
+        )
+        label = labels[strategy]
+        if not isinstance(candidate, dict):
+            lines.append(f'  {label}：沒有可供 Final Gates 檢查的候選。')
+            continue
+        gate = str(candidate.get('execution_gate') or 'unavailable').lower()
+        gate_text = gate_labels.get(gate, '未確認')
+        reasons = list(candidate.get('execution_review_reasons') or [])
+        reasons.extend(candidate.get('execution_blockers') or [])
+        reason_text = '；'.join(reason_labels.get(str(item), str(item)) for item in reasons if item)
+        hypothesis_prefix = 'H1 ' if 'short_put_assignment_capital_unknown' in reasons else ''
+        line = f'  {hypothesis_prefix}{label}：執行條件={gate_text}（{gate}）'
+        if reason_text:
+            line += f'；觸發原因：{reason_text}'
+        lines.append(line + '。')
+
+    joint = comparison.get('joint_decision') or summary.get('joint_option_decision')
+    if isinstance(joint, dict) and joint.get('selected_candidate'):
+        selected = joint.get('selected_candidate') or {}
+        lines.append(
+            '  H2 最終閘門：共同決策已產生候選，'
+            f"策略={labels.get(selected.get('strategy'), selected.get('strategy', '未提供'))}，可否交易仍須通過執行條件。"
+        )
+    else:
+        lines.append('  H2 最終閘門：共同決策未產生候選，最終狀態為暫不交易。')
+    return '\n'.join(lines) + '\n'
 
 
 _report_generator_localized_summary_before_final_fields = ReportGenerator._format_decision_summary

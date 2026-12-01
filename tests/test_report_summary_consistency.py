@@ -1,6 +1,7 @@
 import codecs
 import csv
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ import pytest
 from output_layer.delta_analyzer import DeltaAnalyzer
 from output_layer.report_generator import ReportGenerator
 from output_layer.report_generator import _report_summary_zh_text
+from calculation_layer.option_candidate_comparator import OptionCandidateComparator
 
 
 
@@ -55,6 +57,72 @@ def _build_inputs():
         },
     }
     return raw_data, calculation_results
+
+
+def test_live_report_generator_final_gates_names_h1_and_h2(tmp_path):
+    """The live formatter must expose the assignment and final-selection gates."""
+    observed_at = datetime.now(timezone.utc).isoformat()
+    contract = {
+        'strike': 115.0,
+        'multiplier': 100,
+        'bid': 4.10,
+        'ask': 4.20,
+        'markPrice': 4.15,
+        'lastPrice': 4.15,
+        'impliedVolatility': 30.0,
+        'implied_volatility_percent': 30.0,
+        'implied_volatility_decimal': 0.30,
+        'delta': -0.5,
+        'gamma': 0.02,
+        'theta': -0.03,
+        'vega': 0.12,
+        'volume': 250,
+        'openInterest': 1200,
+        'open_interest_age_days': 0.5,
+        'market_data_type': 1,
+        'data_source': 'IBKR option snapshot',
+        'exchange': 'CBOE',
+        'quote_condition': 'firm',
+        'quote_condition_available': True,
+        'quote_condition_source': 'ibkr_ticker',
+        'quote_observed_at': observed_at,
+        'observed_at': observed_at,
+        'outside_rth': False,
+        'is_adjusted': False,
+    }
+    comparison = OptionCandidateComparator().compare(
+        expiration_data=[{
+            'expiration': '2026-12-31',
+            'calendar_days': 30,
+            'trading_days': 21,
+            'time_to_expiration_years': 30 / 365,
+            'calls': [],
+            'puts': [contract],
+        }],
+        current_price=115.0,
+        direction_bias='bullish',
+        fallback_volatility=0.30,
+    )
+    short_put = comparison['strategy_summary']['short_put']['best_model_candidate']
+    assert short_put['execution_gate'] == 'review_required'
+    assert 'short_put_assignment_capital_unknown' in short_put['execution_review_reasons']
+
+    generator = _build_generator(tmp_path)
+    raw_data = {
+        'current_price': 115.0,
+        'days_to_expiration': 30,
+        'analysis_date': '2026-12-01',
+    }
+    calculations = {'option_candidate_comparison': comparison}
+    summary = generator._build_report_summary(raw_data, calculations)
+    assert summary['option_candidate_comparison']['joint_decision']['selected_candidate'] is None
+
+    text = generator._format_decision_summary('NVDA', raw_data, calculations)
+    assert '交易條件檢查（Final Gates）' in text
+    assert 'H1' in text
+    assert 'review_required' in text
+    assert '指派資金未知' in text
+    assert 'H2 最終閘門：共同決策未產生候選' in text
 
 
 def test_decision_summary_translates_execution_quality_and_direction_confidence():

@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 17/24（70.8%）。** R-01 至 R-17 已逐項完成離線驗收，R-18 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 18/24（75.0%）。** R-01 至 R-18 已逐項完成離線驗收，R-19 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -241,9 +241,17 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 新增 default-path regression，確認沒有 `live_refresh_status` 或 `live refresh failed` 字串；既有 snapshot-only 和資料新鮮度測試仍通過。
 - 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行 `tests/test_revalidate_saved_report.py tests/test_report_data_freshness.py`。結果為 11 passed、1 warning、1.96 秒。完整日誌見 [R-17.log](../output/verify/wp0-r/R-17.log)。所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。
 
+### R-18 Final Gates 與 H1／H2 — PASS
+
+- R-18 確認原有 `option_decision_report.py` 的 Final Gates 不是正常 `ReportGenerator` 摘要的實際綁定。正式 TXT 摘要最後由 `output_layer/report_generator.py:11614` 的本地化 formatter 輸出，現在會使用同一個正規化 `option_candidate_comparison`，並渲染 `交易條件檢查（Final Gates）`。
+- `output_layer/report_generator.py:12759` 將比較結果保存到摘要供 JSON/TXT 共用；`output_layer/report_generator.py:12815` 的 Final Gates formatter 只讀取候選已有的 `execution_gate`、覆核原因及阻擋原因，不把缺失資料推定為通過。
+- H1/H2 測試位於 `tests/test_report_summary_consistency.py:62`。測試先以 `OptionCandidateComparator.compare` 建立 NVDA 行使價 115、2026-12-31、沒有 `account_context` 的 Short Put。H1 斷言 `execution_gate=review_required` 並含 `short_put_assignment_capital_unknown`，再經 `_build_report_summary` 及正式 formatter 斷言報告列出指派資金未知。H2 斷言 `independent_strategies` 沒有 `selected_candidate` 時，最終閘門標為暫不交易。
+- 測試命令 `python -m pytest tests/test_report_summary_consistency.py tests/test_option_decision_report.py -q`。結果 **101 passed、1 warning、3.02 秒**。完整日誌見 [R-18.log](../output/verify/wp0-r/R-18.log)。測試只用本地合成資料，沒有連線 IBKR Gateway。
+- 本項沒有改變方向或策略選擇規則。Final Gates 只補回正常報告入口的證據顯示，`independent_strategies` 的共同選擇行為仍按 R-02 的 WP1 記錄保留。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 17 項（70.8%）。R-18 至 R-24 共 7 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 18 項（75.0%）。R-19 至 R-24 共 6 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -264,7 +272,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-15 模組 22 缺失分數 | 部分屬實。最後 formatter 的 liquidity score 確實以 100 作缺值 fallback；data completeness 目前由 helper 計算，未見直接 100 fallback。 | **完成，本項 70 項離線測試通過**。缺值顯示未提供且不視為通過，見 R-15 證據。 |
 | R-16 驗收階段狀態 | 屬實。audit 輸出原有四個沒有證據來源的固定 phase gate 狀態。 | **完成，6 項離線測試通過**。已刪除 `phase_gates` 欄位，見 R-16 證據。 |
 | R-17 保存報告的即時刷新 | 屬實。default path 原先在沒有 refresh 呼叫時仍宣稱 failed。 | **完成，本項 11 項離線測試通過**。未嘗試時只記錄 `live_refresh_attempted=False`，見 R-17 證據。 |
-| R-18 Final Gates 與 H1／H2 | 屬實。[原有輸出方法](../output_layer/report_generator.py#L3520) 有 Final Gates，後來在 [綁定](../output_layer/report_generator.py#L10556) 被覆蓋。[排名決策報告](../output_layer/option_decision_report.py#L738) 有其自身的 Final Gates。未找到同時走 `compare` 及摘要的 NVDA K=115 驗收。 | 待修。 |
+| R-18 Final Gates 與 H1／H2 | 屬實。原有 Final Gates 位於另一個報告層，正常 `ReportGenerator` 綁定沒有輸出；現已把正規化比較結果接入正式摘要並加入 H1/H2 離線測試。 | **完成，見 R-18 證據**。 |
 | R-19 修復紀錄 | 屬實。[英文提示](../output_layer/report_generator.py#L877) 仍存在，舊紀錄也缺成交量／OI sentinel、T-28 檢查和提交內的 TXT 證據。前次試算刪改與批次腳本應補記。 | 待整理。先前未有佐證的敘述應讀作未驗證。 |
 | R-20 驗收證據 | 屬實。規格基準的 Git tree 不含 `output/`。主工作區有本機輸出，引用的檔案不在規格基準。 | 舊數字未驗證。R-01、R-02 有本輪提交的離線日誌。 |
 | R-21 金鑰與 RLS | 部分核實。[SQL](../supabase_schema.sql#L70) 四張表均啟用了 RLS，檔案沒有匿名政策。[資料庫用戶端](../data_layer/database_manager.py#L19) 用環境提供的 key 做 REST insert。初始化文件的有限格式檢查無命中。全樹檢查、部署狀態、供應商撤銷及歷史清理尚未驗收。 | 安全驗收未完成。 |
