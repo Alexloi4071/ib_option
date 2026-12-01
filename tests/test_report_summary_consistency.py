@@ -2524,6 +2524,27 @@ def test_module22_formatter_uses_clean_text_layout(tmp_path):
     assert '📊' not in text
 
 
+def test_module22_formatter_does_not_default_missing_scores_to_pass(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    text = generator._format_module22_optimal_strike({
+        'execution_mode': 'live_ready',
+        'session_type': 'rth',
+        'data_completeness_score': None,
+        'long_call': {
+            'top_recommendations': [{
+                'strike': 100.0,
+                'composite_score': 80.0,
+                'liquidity_score': None,
+            }],
+        },
+    })
+
+    assert '數據完整度：未提供' in text
+    assert '流動性評分：未提供（不視為通過流動性檢查）' in text
+    assert '流動性警告：' not in text
+
+
 def test_strategy_recommendations_formatter_uses_clean_text_layout(tmp_path):
     generator = ReportGenerator(output_dir=str(tmp_path))
 

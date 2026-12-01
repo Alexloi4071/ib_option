@@ -12885,12 +12885,29 @@ def _final_module22_report(self, results: dict) -> str:
     lines = [self._format_module_header(22, "最佳行使價排名")]
     lines.append(f"執行模式：{results.get('execution_mode', '未知')}")
     lines.append(f"交易時段：{results.get('session_type', '未知')}")
-    try:
-        completeness = float(self._calculate_module22_data_completeness(results))
-    except (TypeError, ValueError):
-        completeness = 0.0
-    lines.append(f"數據完整度：{completeness:.1f}%")
-    lines.append(f"信心度：{self._display_confidence_label(self._get_module22_confidence_level(completeness, results))}")
+    explicit_completeness = results.get('data_completeness_score')
+    if 'data_completeness_score' in results and explicit_completeness is None:
+        completeness = None
+        confidence_label = '低'
+        lines.append("數據完整度：未提供")
+    else:
+        try:
+            completeness = float(
+                explicit_completeness
+                if explicit_completeness is not None
+                else self._calculate_module22_data_completeness(results)
+            )
+        except (TypeError, ValueError):
+            completeness = None
+        if completeness is None:
+            confidence_label = '低'
+            lines.append("數據完整度：未提供")
+        else:
+            confidence_label = self._display_confidence_label(
+                self._get_module22_confidence_level(completeness, results)
+            )
+            lines.append(f"數據完整度：{completeness:.1f}%")
+    lines.append(f"信心度：{self._display_confidence_label(confidence_label)}")
 
     strategy_labels = {
         'long_call': '看漲買入（看漲買入）',
@@ -12927,11 +12944,17 @@ def _final_module22_report(self, results: dict) -> str:
         except (TypeError, ValueError):
             score = 0.0
         lines.append(f"  首選：${strike:.2f}（評分 {score:.1f}/100）")
+        raw_liquidity_score = best.get('liquidity_score')
         try:
-            liquidity_score = float(best.get('liquidity_score', 100) or 0)
+            liquidity_score = (
+                float(raw_liquidity_score)
+                if raw_liquidity_score is not None else None
+            )
         except (TypeError, ValueError):
-            liquidity_score = 0.0
-        if liquidity_score < 50:
+            liquidity_score = None
+        if liquidity_score is None:
+            lines.append("  流動性評分：未提供（不視為通過流動性檢查）")
+        elif liquidity_score < 50:
             lines.append(f"  流動性警告：首選行使價評分僅 {liquidity_score:.0f}，須留意成交品質。")
         if best.get('delta') is not None:
             raw_theta = best.get('theta')
