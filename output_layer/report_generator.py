@@ -12704,7 +12704,7 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
     joint = (normalized.get('option_candidate_comparison') or {}).get('joint_decision')
     if isinstance(joint, dict):
         summary['joint_option_decision'] = copy.deepcopy(joint)
-        if joint.get('selection_scope') == 'joint_comparison' and not joint.get('selected_candidate'):
+        if not joint.get('selected_candidate'):
             blockers.append('四策略共同決策未產生通過全部條件的候選')
     if blockers:
         summary['trade_recommendation'] = 'NO_TRADE'

@@ -101,3 +101,13 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 測試命令 `python -m pytest tests/test_option_candidate_comparator.py tests/test_pipeline_option_diagnostics.py tests/test_cross_ticker_ranker.py tests/test_joint_option_decision.py tests/test_ibkr_option_model_mapping.py tests/test_provider_degradation_governance.py tests/test_module22_priority_a3.py -q`。
 - 測試結果為 191 passed、1 warning、81.54 秒。日誌與證據在 [R-01.log](../output/verify/wp0-r/R-01.log)。
 - 驗收範圍為本地測試資料。實盤行情、訂閱與校準另行驗收。
+
+### R-02 恢復最終摘要的候選門檻 — PASS
+
+- 提交 `WP0-R: R-02 restore final gates scope`。含本段及檔案清單的同一筆提交。
+- 程式差異為兩檔 +42/−1。最終摘要門檻在 `output_layer/report_generator.py:12707`，測試在 `tests/test_report_summary_consistency.py:1577`。
+- 修正前，沒有共同候選時只在 `joint_comparison` 觸發阻擋。修正後，只要有共同決策資料且 `selected_candidate` 為空，最終摘要即為 `NO_TRADE`。
+- 新測試輸入一個合格的獨立策略候選及空白的共同候選欄位。測試斷言原始建議 `TRADE` 在最終摘要變為 `NO_TRADE`，交易計劃的 `execution_ready` 為 `False`，獨立策略的合格候選數仍為 1。
+- 測試命令 `python -m pytest tests/test_report_summary_consistency.py tests/test_final_trade_plan.py tests/test_joint_option_decision.py tests/test_book_logic_strategy_upgrade.py -q`。
+- 測試結果為 127 passed、1 warning、5.25 秒。日誌與證據在 [R-02.log](../output/verify/wp0-r/R-02.log)。
+- WP1 決策項目。候選稽核將技術方向列為 `BLOCKER`，共同決策在 `independent_strategies` 模式只保存方向評估，方向不符不會進入 `selection_blockers`。這會令頂層 `NO_TRADE` 與策略層的可覆核候選同時出現。見 `calculation_layer/cross_ticker_ranker.py:1813` 及 `calculation_layer/joint_option_decision.py:277`。

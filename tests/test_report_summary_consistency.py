@@ -1574,6 +1574,47 @@ def test_summary_requires_executable_strike_before_trade_ready(tmp_path):
     assert any('executable strike' in warning.lower() for warning in summary['consistency_checks']['warnings'])
 
 
+def test_final_gates_block_independent_scope_without_selected_candidate(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    generator._get_direction_judgment = lambda calculation_results: ('Bullish', 'High', 'test direction')
+    generator._get_iv_environment = lambda calculation_results: ('LOW', 'test iv')
+    generator._get_recommended_strike = lambda strategy, calculation_results: {'strike': 100.0}
+    generator._get_risk_analysis = lambda strategy, calculation_results, raw_data: None
+    generator._get_trade_recommendation = lambda *args, **kwargs: ('TRADE', 'trade inputs passed')
+    generator.consistency_checker.check_consistency = lambda calculation_results: SimpleNamespace(
+        conflicts=[], consolidated_direction='Bullish', confidence='High',
+        adopted_modules=[], adoption_reason='ok',
+    )
+
+    summary = generator._build_report_summary(
+        {
+            'current_price': 100.0,
+            'days_to_expiration': 30,
+            'trading_days_to_expiration': 21,
+            'calendar_days_to_expiration': 30,
+        },
+        {
+            'strategy_recommendations': [{
+                'strategy_name': 'Long Call', 'confidence': 'High', 'reasoning': ['test'],
+            }],
+            'option_candidate_comparison': {
+                'joint_decision': {
+                    'selection_scope': 'independent_strategies',
+                    'selected_candidate': None,
+                    'action': 'INDEPENDENT_REVIEW',
+                    'eligible_count': 1,
+                },
+            },
+            'module22_optimal_strike': {},
+        },
+    )
+
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert '四策略共同決策未產生通過全部條件的候選' in summary['trade_reason']
+    assert summary['final_trade_plan']['execution_ready'] is False
+    assert summary['joint_option_decision']['eligible_count'] == 1
+
+
 def test_summary_preserves_zero_calendar_dte_and_warns_on_unsynced_atm_iv(tmp_path):
     generator = ReportGenerator(output_dir=str(tmp_path))
     generator._get_direction_judgment = lambda calculation_results: ('Neutral', 'Low', 'test direction')
