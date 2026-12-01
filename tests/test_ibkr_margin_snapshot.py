@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -55,27 +56,91 @@ def test_margin_snapshot_does_not_choose_arbitrary_currency_when_base_missing():
         'strategy': 'short_put', 'bid': 2.5, 'quantity': 1,
     },
 ])
-def test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr(candidate):
-    class FakeIB:
-        def __getattr__(self, name):
-            raise AssertionError(f'IBKR method must not be called: {name}')
-
+def test_margin_what_if_stops_without_broker_calls_when_connection_fails(candidate):
     client = IBKRClient.__new__(IBKRClient)
-    client.ib = FakeIB()
+    client.ib = Mock(spec=['qualifyContracts', 'whatIfOrder'])
     client.is_connected = lambda: False
-
-    def unexpected_connect(*_args, **_kwargs):
-        raise AssertionError('get_margin_what_if must not connect to IBKR')
-
-    client.connect = unexpected_connect
+    client.connect = Mock(return_value=False)
     result = client.get_margin_what_if(candidate)
 
+    client.connect.assert_called_once_with()
+    client.ib.qualifyContracts.assert_not_called()
+    client.ib.whatIfOrder.assert_not_called()
     assert result['status'] == 'unavailable'
-    assert result['source'] == 'disabled_read_only_policy'
+    assert result['source'] == 'ibkr_what_if_order'
     assert result['read_only'] is True
     assert result['order_submitted'] is False
     assert result['values'] == {}
-    assert 'broker_margin_what_if_disabled_read_only_policy' in result['warnings']
+    assert result['warnings'] == ['ibkr_not_connected']
+
+
+def test_margin_what_if_is_read_only_and_preserves_broker_delta():
+    from ib_insync import Option
+
+    class FakeIB:
+        def __init__(self):
+            self.calls = []
+
+        def qualifyContracts(self, contract):
+            self.calls.append(('qualify', contract))
+            return [contract]
+
+        def whatIfOrder(self, contract, order):
+            self.calls.append(('what_if', contract, order))
+            return SimpleNamespace(
+                initMarginChange='1250.0', maintMarginChange='900.0',
+                equityWithLoanChange='-1250.0', commission='1.25',
+                maxCommission='2.0', minCommission='1.0',
+            )
+
+    client = IBKRClient.__new__(IBKRClient)
+    client.ib = FakeIB()
+    client.is_connected = lambda: True
+    result = client.get_margin_what_if({
+        'ticker': 'AAPL', 'expiration': '2026-11-20', 'strike': 340,
+        'strategy': 'short_put', 'bid': 2.5, 'quantity': 1,
+    })
+    assert result['status'] == 'available'
+    assert result['read_only'] is True
+    assert result['order_submitted'] is False
+    assert result['values']['init_margin_change'] == 1250.0
+    assert result['contract']['action'] == 'SELL'
+    assert client.ib.calls[1][2].whatIf is True
+
+
+def test_margin_what_if_blocks_incomplete_candidate_without_api_call():
+    client = IBKRClient.__new__(IBKRClient)
+    client.ib = SimpleNamespace()
+    client.is_connected = lambda: True
+    result = client.get_margin_what_if({'ticker': 'AAPL', 'strategy': 'long_call'})
+    assert result['status'] == 'unavailable'
+    assert 'candidate_contract_incomplete' in result['warnings']
+
+
+def test_margin_what_if_classifies_options_permission_rejection():
+    from types import SimpleNamespace
+
+    class FakeIB:
+        def qualifyContracts(self, contract):
+            return [contract]
+
+        def whatIfOrder(self, contract, order):
+            client._last_ib_error_code = 201
+            client._last_ib_error_message = 'Order rejected because you do not have trading permissions for this options strategy.'
+            return SimpleNamespace(initMarginChange='100')
+
+    client = IBKRClient.__new__(IBKRClient)
+    client.ib = FakeIB()
+    client.is_connected = lambda: True
+    client._last_ib_error_code = None
+    client._last_ib_error_message = ''
+    result = client.get_margin_what_if({
+        'ticker': 'AAPL', 'expiration': '2026-11-20', 'strike': 250,
+        'strategy': 'short_call', 'bid': 2.5, 'quantity': 1,
+    })
+    assert result['error_code'] == 201
+    assert result['broker_rejection_reason'] == 'options_strategy_permission_denied'
+    assert 'options_strategy_permission_denied' in result['warnings']
 
 
 def test_snapshot_provenance_values_are_json_safe():

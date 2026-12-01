@@ -2,6 +2,8 @@
 
 更新於 2026-12-01（澳門時間）
 
+**WP0-R 進度為 3/24。** R-03 的測試衝突已按使用者確認解除。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+
 ## 範圍
 
 本批依照 2026-11-28 WP0 handover 執行 T-01 至 T-09，並處理同批明列的 T-02c、T-26、T-28、T-29。此記錄只表示 WP0 範圍的狀態，不表示整個規格或期權系統已完成。WP1、WP2、WP0b 其餘項目及網頁工作尚未驗收。
@@ -111,3 +113,65 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 測試命令 `python -m pytest tests/test_report_summary_consistency.py tests/test_final_trade_plan.py tests/test_joint_option_decision.py tests/test_book_logic_strategy_upgrade.py -q`。
 - 測試結果為 127 passed、1 warning、5.25 秒。日誌與證據在 [R-02.log](../output/verify/wp0-r/R-02.log)。
 - WP1 決策項目。候選稽核將技術方向列為 `BLOCKER`，共同決策在 `independent_strategies` 模式只保存方向評估，方向不符不會進入 `selection_blockers`。這會令頂層 `NO_TRADE` 與策略層的可覆核候選同時出現。見 `calculation_layer/cross_ticker_ranker.py:1813` 及 `calculation_layer/joint_option_decision.py:277`。
+
+### R-03 恢復保證金試算 — PASS
+
+- 提交 `WP0-R: R-03 restore margin preview`。程式及測試共兩檔 +179/−25。實作見 [ibkr_client.py](../data_layer/ibkr_client.py#L3340)，斷言見 [test_ibkr_margin_snapshot.py](../tests/test_ibkr_margin_snapshot.py#L59)。
+- 依使用者確認「同意恢復 R-03，更新舊測試，只做離線驗收」。原本一律回傳 `disabled_read_only_policy`，現從 `0282603` 逐字恢復 `get_margin_what_if` 及三個原測試。
+- 唯一修改的既有測試原先要求禁止呼叫 `connect()` 並回傳停用政策。新斷言要求呼叫模擬連線一次，連線失敗時回傳 `unavailable`、`ibkr_not_connected`、空結果及 `order_submitted=False`，並確認未呼叫 `qualifyContracts` 或 `whatIfOrder`。
+- 三個恢復的測試覆蓋 `whatIf=True`、保證金變動 1,250、資料不全時提前返回及 Error 201 對應 `options_strategy_permission_denied`。原始測試衝突留存於 [R-03-blocker.log](../output/verify/wp0-r/R-03-blocker.log)。
+- 測試命令 `python -m pytest tests/test_ibkr_margin_snapshot.py tests/test_portfolio_risk_evaluator.py -q`。結果為 38 passed、1 warning、2.20 秒。證據在 [R-03.log](../output/verify/wp0-r/R-03.log)。
+- 此次驗收的 IBKR 物件與連線方法均為模擬。原版及規格基準的正常分析路徑均沒有 `get_margin_what_if` 呼叫點，報告目前仍須由外部提供試算結果。
+
+### 規格逐項對照
+
+本輪核對 24 項，完成驗收 3 項（12.5%），R-04 至 R-24 共 21 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+
+| 項目 | 對照規格基準的結論 | 本輪完成度 |
+| --- | --- | --- |
+| R-01 供應商證據 | 屬實。比較器原先略過三個覆核條件，診斷器漏列交易所來源，成本檢查及排名共同決策也可能讓有證據缺項的合約通過。 | **完成，`b238322`**。見本頁證據。 |
+| R-02 摘要門檻 | 屬實。原條件只在 `joint_comparison` 啟動。獨立策略即使有合格候選，按設計也不產生共同候選。 | **完成，`3626136`**。見本頁證據。 |
+| R-03 保證金試算 | 屬實。原實作及三個原測試已恢復。按使用者確認，舊停用測試改驗連線失敗時停止請求。主分析流程的實際呼叫點仍缺。 | **完成**。見本頁證據。 |
+| R-04 時間戳預設 | 屬實。[設定](../config/settings.py#L100) 由 `True` 改為 `False`。舊版 T-36 只列 [.env.example](../.env.example#L52)，新規格要求設定預設回到 `True`。 | 待修。 |
+| R-05 IBKR 連線中繼資料 | 屬實。[報告](../output_layer/option_decision_report.py#L221) 會從模式和 context 推論啟用，連線失敗也可被標成啟用。[排名腳本](../scripts/run_cross_ticker_rank_scan.py#L1178) 成功分支也缺明確成功欄位。收緊報告判斷時要驗成功與失敗兩條入口。 | 待修。 |
+| R-06 買賣權平價 | 屬實。[模組 19](../calculation_layer/module19_put_call_parity.py#L291) 已計算偏離和扣除假設成本的理論差額，兩舊欄位仍固定為 `False/0.0`。文件提示的測試第 130、149 行屬模組 11，[模組 19 的測試由第 165 行開始](../tests/test_option_calculation_units.py#L165)。最近成交價只能作理論篩查。 | 待修。 |
+| R-07 事件波動率 | 屬實。[模組 47](../calculation_layer/module47_event_vol_crush.py#L78) 的不可用分支回傳 `0.0`。序列化也直接 round 該欄位，改成 `None` 時需一起處理。 | 待修。 |
+| R-08 Theta 日基準 | 部分屬實。兩個口徑仍在使用，[模組 22](../calculation_layer/module22_optimal_strike.py#L890) 已按已知基準做 252→365 換算。[美式定價](../calculation_layer/american_option_pricer.py#L247)、[本地備援](../data_layer/data_fetcher.py#L2702)、[回歸測試](../tests/test_ibkr_local_calculation_fallback.py#L114) 及報告也依賴原基準。全流程要求超過單一公式。 | 待修。 |
+| R-09 JSON／CSV／TXT | 屬實。[生成入口](../output_layer/report_generator.py#L257) 給 JSON 正規化資料，CSV 與 TXT 仍走原始資料。[既有 CSV 測試](../tests/test_report_summary_consistency.py#L526) 直接餵 JSON 結果。 | 待修，同次輸出差異尚未重驗。 |
+| R-10 Yahoo 缺值 | 屬實。Yahoo v2 有零值預設，PE／EPS 及 IBKR 成交量覆蓋 Yahoo 的具體測試走 [DataFetcher](../data_layer/data_fetcher.py#L4873) 與 [合併入口](../data_layer/data_fetcher.py#L5497)。後一檔案沒有列在 R-10 檔案清單。 | 待修，檔案範圍需確認。 |
+| R-11 IBKR 無效成交量／OI | 屬實。[整數轉換](../data_layer/ibkr_client.py#L2134) 可接受負數，單次期權鏈的 [行情取消](../data_layer/ibkr_client.py#L3887) 在成功路徑。價差請求未填 USD。 | 待修。 |
+| R-12 OI 過期分級 | 屬實。[品質檢查](../calculation_layer/ibkr_quote_quality.py#L214) 把 2–5 日及逾 5 日都標為 `stale`。[覆蓋統計](../calculation_layer/pipeline_option_diagnostics.py#L509) 只讀這個合併標籤。 | 待修。 |
+| R-13 OI 日期來源 | 屬實。OI 來源已有欄位，部分 [報告顯示](../output_layer/option_decision_report.py#L1076) 仍只有日期。 | 待修。 |
+| R-14 模組 30 OI 歷史 | 屬實。[報告](../output_layer/report_generator.py#L9190) 會在缺少狀態時把單個歷史時間戳當成可用。 | 待修。 |
+| R-15 模組 22 缺失分數 | 部分屬實。[流動性](../output_layer/report_generator.py#L12876) 缺值確實預設 100。[完整度](../output_layer/report_generator.py#L12833) 實際由 helper 計算，異常時回傳 0.0。文件所指的完整度直接預設 100 未在該處找到。 | 待修。 |
+| R-16 驗收階段狀態 | 屬實。[文件稽核腳本](../scripts/audit_option_decision_docs.py#L404) 有四個固定狀態字串。 | 待修。 |
+| R-17 保存報告的即時刷新 | 屬實。[重驗腳本](../scripts/revalidate_saved_report.py#L54) 預設宣稱刷新嘗試失敗，流程沒有發送刷新請求。 | 待修。 |
+| R-18 Final Gates 與 H1／H2 | 屬實。[原有輸出方法](../output_layer/report_generator.py#L3520) 有 Final Gates，後來在 [綁定](../output_layer/report_generator.py#L10556) 被覆蓋。[排名決策報告](../output_layer/option_decision_report.py#L738) 有其自身的 Final Gates。未找到同時走 `compare` 及摘要的 NVDA K=115 驗收。 | 待修。 |
+| R-19 修復紀錄 | 屬實。[英文提示](../output_layer/report_generator.py#L877) 仍存在，舊紀錄也缺成交量／OI sentinel、T-28 檢查和提交內的 TXT 證據。前次試算刪改與批次腳本應補記。 | 待整理。先前未有佐證的敘述應讀作未驗證。 |
+| R-20 驗收證據 | 屬實。規格基準的 Git tree 不含 `output/`。主工作區有本機輸出，引用的檔案不在規格基準。 | 舊數字未驗證。R-01、R-02 有本輪提交的離線日誌。 |
+| R-21 金鑰與 RLS | 部分核實。[SQL](../supabase_schema.sql#L70) 四張表均啟用了 RLS，檔案沒有匿名政策。[資料庫用戶端](../data_layer/database_manager.py#L19) 用環境提供的 key 做 REST insert。初始化文件的有限格式檢查無命中。全樹檢查、部署狀態、供應商撤銷及歷史清理尚未驗收。 | 安全驗收未完成。 |
+| R-22 Live 批次 | 屬實。[腳本](../scripts/wp0_live_batch_20261201.ps1) 沒有預檢，目標時間過後可直接啟動，個別 ticker 失敗也會繼續下一個。 | 待修。批次未執行。 |
+| R-23 Colab 檔案 | 屬實。規格基準含 `Untitled0.ipynb`，只有一格 Markdown badge。 | 待刪除。 |
+| R-24 全套驗收 | 規格基準缺少原始 NVDA 快照及舊測試日誌。現有本機驗收紀錄不等於重跑證據。 | 待 R-01 至 R-23 驗收後開始，未執行。 |
+
+### 附錄 A 核對
+
+| 項目 | 程式碼對照 |
+| --- | --- |
+| A-01 方向 | 屬實。技術方向在候選稽核為 `BLOCKER`，獨立策略的共同決策只作方向評估。詳見 R-02。 |
+| A-02 Web | 屬實。Flask 路徑仍有 mock 成功回傳及獨立策略推薦。IV Rank 缺值預設 50，技術門檻用支撐判斷接近阻力、用阻力判斷接近支撐。見 [app.py](../web_layer/app.py#L336)。 |
+| A-03 多格式 | 屬實。R-09 是具體狀態不一致；全部輸出欄位的正規化仍為後續項目。 |
+| A-04 日基準 | 部分屬實。252 與 365 仍並存，模組 22 有明示轉換。詳見 R-08。 |
+| A-05 0.30 IV | 屬實。[模組 22](../calculation_layer/module22_optimal_strike.py#L1027) 及 [模組 25](../calculation_layer/module25_volatility_smile.py#L792) 均有預設 0.30。模組 22 的部分回傳已有 `default` 標籤。 |
+| A-06 50 分 | 部分屬實。[排名器](../calculation_layer/cross_ticker_ranker.py#L2197) 多處使用中間值，有些附 `unavailable` 或來源欄位，缺統一的佔位標記。 |
+| A-07 未使用程式片段 | 屬實。[資料擷取器](../data_layer/data_fetcher.py#L8806) 有不可達的 fallback 片段，正式方法另在第 3079 行。 |
+| A-08 資料路徑 | 多個 Yahoo client、未接到正式路徑的 StreamManager、16:00 與 16:15 兩個收市口徑均可定位。Module 2／hybrid 每條路徑及重試的實際覆蓋待專項驗證。見 [session_utils.py](../data_layer/session_utils.py#L25)。 |
+| A-09 計算公式 | 部分屬實。模組 11 的 `exp(+qT)` 是從平價方程反解現貨，與模組 19 的 `S·exp(-qT)` 方向一致。[模組 6](../calculation_layer/module6_hedge_quantity.py#L196) 拒絕負 Delta，[模組 42](../calculation_layer/module42_volatility_forecast.py#L204) 有 0.20 備援，[模組 17](../calculation_layer/module17_implied_volatility.py#L588) 可回傳未收斂值並附旗標。[Volga](../calculation_layer/module16_greeks.py#L1021) 缺股息折現因子，是否要除以 100 取決於報告選定的導數單位。 |
+| A-10 保存證據 | 問題在 `newbug_by_muse.md` 有記載。7 個 collection、88 列及 128 張合約的舊統計在規格基準缺原始佐證，列為未驗證。 |
+| A-11 舊快照 | [hot_options.json](../hot_options.json) 的到期月份確已過期，檔案仍含舊年化報酬數值。文件的各批統計、利率日期及來源需各自核對。 |
+| A-12 報告常數 | 部分屬實。指定價格和日期存在於字串替換規則，未見它們被當成計算輸入。[PCR](../output_layer/report_generator.py#L6106) 確實以成交量 PCR 作情緒解讀的備援且沒註明來源。缺流動性給 100 見 R-15。 |
+| A-13 設定 | 屬實。設定仍有 `OPTION_MULTIPLIER=100` 及 `IBKR_ENABLED=False` 預設；合約乘數解析另有嚴格檢查。 |
+| A-14 OI 統計 | 屬實。現有統計依賴合併的 `stale` 欄位。詳見 R-12。 |
+| A-15 OI 歷史驗證 | 部分屬實。Module 30 的內部方法依靠入口檢查。曲面分析以第一個非空來源補頂層欄位，兩側逐列條件另有獨立 guard。未證實可由正常入口繞過。 |
+
+IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時間時可推算上一交易日的收市日期。沒有 OI 值時直接標為 `unavailable`。有值但無法確定日期時才可能出現 `open_interest_age_unavailable`。因此本機連線失敗會中斷資料取得，而日期警告本身無法判斷 Gateway 或 OPRA 的狀態。依規格，推定日期只供流動性判斷。

@@ -1,0 +1,91 @@
+python -m pytest tests/test_ibkr_margin_snapshot.py::test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr tests/test_ibkr_margin_snapshot.py::test_margin_what_if_is_read_only_and_preserves_broker_delta tests/test_ibkr_margin_snapshot.py::test_margin_what_if_blocks_incomplete_candidate_without_api_call tests/test_ibkr_margin_snapshot.py::test_margin_what_if_classifies_options_permission_rejection -q
+FF...                                                                    [100%]
+================================== FAILURES ===================================
+_ test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr[candidate0] _
+
+candidate = {'strategy': 'long_call', 'ticker': 'AAPL'}
+
+    @pytest.mark.parametrize('candidate', [
+        {'ticker': 'AAPL', 'strategy': 'long_call'},
+        {
+            'ticker': 'AAPL', 'expiration': '2026-11-20', 'strike': 340,
+            'strategy': 'short_put', 'bid': 2.5, 'quantity': 1,
+        },
+    ])
+    def test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr(candidate):
+        class FakeIB:
+            def __getattr__(self, name):
+                raise AssertionError(f'IBKR method must not be called: {name}')
+
+        client = IBKRClient.__new__(IBKRClient)
+        client.ib = FakeIB()
+        client.is_connected = lambda: False
+
+        def unexpected_connect(*_args, **_kwargs):
+            raise AssertionError('get_margin_what_if must not connect to IBKR')
+
+        client.connect = unexpected_connect
+>       result = client.get_margin_what_if(candidate)
+
+tests\test_ibkr_margin_snapshot.py:71:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+data_layer\ibkr_client.py:3355: in get_margin_what_if
+    if not self.is_connected() and not self.connect():
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+_args = (), _kwargs = {}
+
+    def unexpected_connect(*_args, **_kwargs):
+>       raise AssertionError('get_margin_what_if must not connect to IBKR')
+E       AssertionError: get_margin_what_if must not connect to IBKR
+
+tests\test_ibkr_margin_snapshot.py:68: AssertionError
+_ test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr[candidate1] _
+
+candidate = {'bid': 2.5, 'expiration': '2026-11-20', 'quantity': 1, 'strategy': 'short_put', ...}
+
+    @pytest.mark.parametrize('candidate', [
+        {'ticker': 'AAPL', 'strategy': 'long_call'},
+        {
+            'ticker': 'AAPL', 'expiration': '2026-11-20', 'strike': 340,
+            'strategy': 'short_put', 'bid': 2.5, 'quantity': 1,
+        },
+    ])
+    def test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr(candidate):
+        class FakeIB:
+            def __getattr__(self, name):
+                raise AssertionError(f'IBKR method must not be called: {name}')
+
+        client = IBKRClient.__new__(IBKRClient)
+        client.ib = FakeIB()
+        client.is_connected = lambda: False
+
+        def unexpected_connect(*_args, **_kwargs):
+            raise AssertionError('get_margin_what_if must not connect to IBKR')
+
+        client.connect = unexpected_connect
+>       result = client.get_margin_what_if(candidate)
+
+tests\test_ibkr_margin_snapshot.py:71:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+data_layer\ibkr_client.py:3355: in get_margin_what_if
+    if not self.is_connected() and not self.connect():
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+_args = (), _kwargs = {}
+
+    def unexpected_connect(*_args, **_kwargs):
+>       raise AssertionError('get_margin_what_if must not connect to IBKR')
+E       AssertionError: get_margin_what_if must not connect to IBKR
+
+tests\test_ibkr_margin_snapshot.py:68: AssertionError
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_ibkr_margin_snapshot.py::test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr[candidate0]
+FAILED tests/test_ibkr_margin_snapshot.py::test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr[candidate1]
+2 failed, 3 passed, 1 warning in 2.98s

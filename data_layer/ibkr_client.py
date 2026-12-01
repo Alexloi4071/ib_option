@@ -3338,22 +3338,111 @@ class IBKRClient:
         return result
 
     def get_margin_what_if(self, candidate: Dict[str, Any]) -> Dict[str, Any]:
-        """Return an unavailable margin estimate without contacting IBKR.
+        """Request broker margin changes without submitting an order.
 
-        ``whatIfOrder`` is an order-shaped broker endpoint.  This application
-        is intentionally read-only, including when connected to a live
-        Gateway, so margin deltas must come from an account snapshot or remain
-        unavailable.  Keeping this method as an explicit no-op prevents a
-        future caller from accidentally reintroducing an order request.
+        IBKR's ``whatIfOrder`` endpoint returns an ``OrderState`` and does not
+        create an order.  Missing contract or executable-price fields are
+        reported explicitly so callers never turn a partial candidate into a
+        fabricated margin delta.
         """
         result = {
-            'status': 'unavailable',
-            'source': 'disabled_read_only_policy',
-            'read_only': True,
-            'order_submitted': False,
-            'values': {},
-            'warnings': ['broker_margin_what_if_disabled_read_only_policy'],
+            'status': 'unavailable', 'source': 'ibkr_what_if_order',
+            'read_only': True, 'order_submitted': False, 'values': {}, 'warnings': [],
         }
+        if not isinstance(candidate, dict):
+            result['warnings'].append('candidate_missing')
+            return result
+        if not self.is_connected() and not self.connect():
+            result['warnings'].append('ibkr_not_connected')
+            return result
+        ticker = str(candidate.get('ticker') or candidate.get('symbol') or '').upper()
+        strike = candidate.get('strike', candidate.get('suggested_strike'))
+        expiry = candidate.get('expiration') or candidate.get('expiry')
+        strategy = str(candidate.get('strategy') or '').lower()
+        right = str(candidate.get('right') or candidate.get('option_type') or '').upper()
+        if right in {'CALL', 'LONG_CALL', 'SHORT_CALL'}:
+            right = 'C'
+        elif right in {'PUT', 'LONG_PUT', 'SHORT_PUT'}:
+            right = 'P'
+        if not right and strategy.endswith('call'):
+            right = 'C'
+        if not right and strategy.endswith('put'):
+            right = 'P'
+        try:
+            strike = float(strike)
+        except (TypeError, ValueError):
+            strike = None
+        price = candidate.get('limit_price', candidate.get('entry_price'))
+        if price is None:
+            price = candidate.get('ask') if not strategy.startswith('short_') else candidate.get('bid')
+        try:
+            price = float(price)
+        except (TypeError, ValueError):
+            price = None
+        order_type = str(candidate.get('order_type') or 'market').lower()
+        if not ticker or strike is None or not expiry or right not in {'C', 'P'}:
+            result['warnings'].append('candidate_contract_incomplete')
+            return result
+        if order_type == 'limit' and (price is None or not math.isfinite(price) or price <= 0):
+            result['warnings'].append('candidate_limit_price_missing')
+            return result
+        try:
+            normalized_expiry = normalize_ibkr_expiration(expiry)
+            from ib_insync import LimitOrder, MarketOrder
+            contract = Option(ticker, normalized_expiry['ibkr'], strike, right, 'SMART', currency='USD')
+            qualified = self.ib.qualifyContracts(contract) or []
+            if qualified:
+                contract = qualified[0]
+            action = 'SELL' if strategy.startswith('short_') else 'BUY'
+            quantity = max(1, int(float(candidate.get('quantity') or 1)))
+            if order_type == 'limit':
+                if price is None or not math.isfinite(price) or price <= 0:
+                    result['warnings'].append('candidate_limit_price_missing')
+                    return result
+                order = LimitOrder(action, quantity, price, tif='DAY')
+            else:
+                order = MarketOrder(action, quantity, tif='DAY')
+            order.whatIf = True
+            self._last_ib_error_code = None
+            self._last_ib_error_message = ''
+            state = self.ib.whatIfOrder(contract, order)
+            request_error_code = getattr(self, '_last_ib_error_code', None)
+            request_error_message = getattr(self, '_last_ib_error_message', '')
+            if request_error_code is not None:
+                result['error_code'] = request_error_code
+                result['error'] = request_error_message
+                result['warnings'].append(f'ibkr_error_{request_error_code}')
+                if request_error_code == 201 and 'permission' in request_error_message.lower():
+                    # IBKR Error 201 is a broker rejection; preserve the
+                    # actionable account-level options permission reason.
+                    result['broker_rejection_reason'] = 'options_strategy_permission_denied'
+                    result['warnings'].append('options_strategy_permission_denied')
+            fields = {
+                'init_margin_change': 'initMarginChange',
+                'maint_margin_change': 'maintMarginChange',
+                'equity_with_loan_change': 'equityWithLoanChange',
+                'commission': 'commission',
+                'max_commission': 'maxCommission',
+                'min_commission': 'minCommission',
+            }
+            for output_name, attribute in fields.items():
+                value = getattr(state, attribute, None)
+                try:
+                    value = float(value) if value not in (None, '') else None
+                except (TypeError, ValueError):
+                    value = None
+                result['values'][output_name] = value
+            result['contract'] = {
+                'ticker': ticker, 'expiration': normalized_expiry['canonical'],
+                'strike': strike, 'right': right, 'action': action,
+                'quantity': quantity, 'order_type': order_type,
+                'limit_price': price if order_type == 'limit' else None,
+            }
+            result['status'] = 'available' if any(value is not None for value in result['values'].values()) else 'unavailable'
+            if result['status'] != 'available':
+                result['warnings'].append('what_if_margin_fields_missing')
+        except Exception as exc:
+            result['warnings'].append(f'what_if_margin_api_error:{exc}')
         return result
 
     def _get_option_quote_conditions_snapshot(
