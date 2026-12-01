@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 4/24。** 請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 5/24。** 請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -129,9 +129,17 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 未設環境變數時由 `False` 恢復為 `True`。T-36 授權的 `False` 覆寫位於 [.env.example](../.env.example#L54)，並附有 IBKR 行情時間戳的說明。
 - 以 `python -` 在清除環境變數並模擬 dotenv 的測試程序驗證 `Settings`。預設值、明確設定 `False` 的覆寫及範本註解與值三項檢查通過。既有測試無須更新。證據在 [R-04.log](../output/verify/wp0-r/R-04.log)。
 
+### R-05 修正 IBKR 工作階段標示 — PASS
+
+- 提交 `WP0-R: R-05 require explicit connection evidence`。程式及測試共兩檔 +82/−27。見 [工作階段資料](../output_layer/option_decision_report.py#L221) 與 [離線測試](../tests/test_ibkr_report_metadata.py#L58)。
+- 原本從 Live 模式或一般行情欄位推定已啟用。現在只有明確啟用及連線成功證據齊備時才標為已啟用且已連線。連線失敗保存 `connection="failed"`、`ibkr_connected=False`，按規格容許的連線欄位表達失敗。啟用欄保留未確認，以區別使用者設定停用。報告顯示連線失敗及 `NO_TRADE`。
+- 成功測試補上明確的啟用及成功連線資料，原有斷言保留。新增失敗和證據不全的測試，並檢查工作階段資料序列化後仍能回報失敗。
+- 測試命令 `python -m pytest tests/test_ibkr_report_metadata.py tests/test_option_decision_report.py tests/test_cross_ticker_rank_runner.py tests/test_revalue_saved_option_snapshot.py -q`。結果為 66 passed、1 warning、7.58 秒。見 [R-05.log](../output/verify/wp0-r/R-05.log)。
+- 目前排名程式的成功結果缺少明確的啟用及連線欄位，這類結果的工作階段會顯示未提供。保留該入口既有資料格式。見 [離線模擬入口的原始觀察](../output/verify/wp0-r/R-05-baseline.log)。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 4 項（16.7%），R-05 至 R-24 共 20 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 5 項（20.8%），R-06 至 R-24 共 19 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -139,7 +147,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-02 摘要門檻 | 屬實。原條件只在 `joint_comparison` 啟動。獨立策略即使有合格候選，按設計也不產生共同候選。 | **完成，`3626136`**。見本頁證據。 |
 | R-03 保證金試算 | 屬實。原實作及三個原測試已恢復。按使用者確認，舊停用測試改驗連線失敗時停止請求。主分析流程的實際呼叫點仍缺。 | **完成**。見本頁證據。 |
 | R-04 時間戳預設 | 屬實。設定預設已恢復 `True`，範本中的 `False` 覆寫保留。 | **完成**。見本頁證據。 |
-| R-05 IBKR 連線中繼資料 | 屬實。[報告](../output_layer/option_decision_report.py#L221) 會從模式和 context 推論啟用，連線失敗也可被標成啟用。[排名腳本](../scripts/run_cross_ticker_rank_scan.py#L1178) 成功分支也缺明確成功欄位。收緊報告判斷時要驗成功與失敗兩條入口。 | 待修。 |
+| R-05 IBKR 連線中繼資料 | 屬實。明確失敗會顯示連線失敗及 `NO_TRADE`。舊格式缺少明確成功紀錄時顯示未提供。 | **完成**。見本頁證據及入口資料限制。 |
 | R-06 買賣權平價 | 屬實。[模組 19](../calculation_layer/module19_put_call_parity.py#L291) 已計算偏離和扣除假設成本的理論差額，兩舊欄位仍固定為 `False/0.0`。文件提示的測試第 130、149 行屬模組 11，[模組 19 的測試由第 165 行開始](../tests/test_option_calculation_units.py#L165)。最近成交價只能作理論篩查。 | 待修。 |
 | R-07 事件波動率 | 屬實。[模組 47](../calculation_layer/module47_event_vol_crush.py#L78) 的不可用分支回傳 `0.0`。序列化也直接 round 該欄位，改成 `None` 時需一起處理。 | 待修。 |
 | R-08 Theta 日基準 | 部分屬實。兩個口徑仍在使用，[模組 22](../calculation_layer/module22_optimal_strike.py#L890) 已按已知基準做 252→365 換算。[美式定價](../calculation_layer/american_option_pricer.py#L247)、[本地備援](../data_layer/data_fetcher.py#L2702)、[回歸測試](../tests/test_ibkr_local_calculation_fallback.py#L114) 及報告也依賴原基準。全流程要求超過單一公式。 | 待修。 |

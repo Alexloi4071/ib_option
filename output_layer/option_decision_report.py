@@ -230,28 +230,30 @@ def build_ibkr_session_metadata(result: dict) -> dict:
     prior = metadata.get("ibkr_session") or result.get("ibkr_session") or {}
     prior = prior if isinstance(prior, dict) else {}
     mode = str(prior.get("ibkr_mode") or api_status.get("ibkr_mode") or result.get("mode") or "").lower()
+    records = (context, result, api_status, prior)
+    configured = next(
+        (record["ibkr_enabled"] for record in records if isinstance(record.get("ibkr_enabled"), bool)),
+        None,
+    )
+    connection = next(
+        (record["connection"] for record in records if record.get("connection") in ("failed", "connected", "success")),
+        None,
+    )
+    recorded_connected = next(
+        (record["ibkr_connected"] for record in records if isinstance(record.get("ibkr_connected"), bool)),
+        None,
+    )
     if result.get("dry_run"):
-        mode = "off"
-
-    enabled = prior.get("ibkr_enabled")
-    if enabled is None:
-        enabled = api_status.get("ibkr_enabled")
-    if enabled is None:
-        enabled = result.get("ibkr_enabled")
-    if enabled is None and mode in {"paper", "live"}:
-        enabled = True
-    if enabled is None and context.get("connection") == "failed":
-        enabled = True
-    if enabled is None and context:
-        enabled = bool(context.get("read_only") or context.get("market_data"))
-
-    connected = prior.get("ibkr_connected")
-    if connected is None:
-        connected = api_status.get("ibkr_connected")
-    if connected is None:
-        connected = bool(context) and context.get("connection") != "failed" and bool(
-            context.get("market_data") or context.get("read_only")
-        )
+        enabled, connected, connection = False, False, None
+    elif connection == "failed":
+        # Renderers use explicit False as the configuration-disabled state.
+        enabled, connected = None, False
+    elif configured is False:
+        enabled, connected = False, False
+    elif configured is True and (connection in ("connected", "success") or recorded_connected is True):
+        enabled, connected, connection = True, True, "connected"
+    else:
+        enabled, connected = None, False if recorded_connected is False else None
 
     market = context.get("market_data") or context.get("market_data_type") or {}
     if not market:
@@ -301,6 +303,7 @@ def build_ibkr_session_metadata(result: dict) -> dict:
     return {
         "ibkr_enabled": enabled,
         "ibkr_connected": connected,
+        "connection": connection,
         "ibkr_mode": mode if mode in {"paper", "live"} and enabled is not False else "off" if enabled is False or result.get("dry_run") else "unknown",
         "ibkr_host": context.get("host", prior.get("ibkr_host", api_status.get("ibkr_host"))),
         "ibkr_port": context.get("port", prior.get("ibkr_port", api_status.get("ibkr_port"))),
@@ -308,9 +311,9 @@ def build_ibkr_session_metadata(result: dict) -> dict:
         "market_data_type": market_type,
         "market_data_type_label": market_label,
         "market_data_type_source": (
-            context.get("market_data_type_source") or prior.get("market_data_type_source")
-            or api_status.get("market_data_type_source")
-            or ("live_session" if connected is True and market_type is not None else "unavailable")
+            (context.get("market_data_type_source") or prior.get("market_data_type_source")
+             or api_status.get("market_data_type_source") or "live_session")
+            if connected is True and market_type is not None else "unavailable"
         ),
         "opra_subscribed": configured_opra,
         "observed_at_et": observed_at.astimezone(ZoneInfo("America/New_York")).isoformat() if observed_at else None,
@@ -335,7 +338,12 @@ def _ibkr_session_lines(session: dict) -> list[str]:
         f"市場資料類型：{market_type if market_type is not None else '未提供'}（{market_label}）；來源={session.get('market_data_type_source') or '未提供'}；OPRA={opra}。",
         f"本機觀察時間：美東={session.get('observed_at_et') or '未提供'}；澳門={session.get('observed_at_local') or '未提供'}；供應商時間戳={session.get('provider_timestamp') or '未提供'}。",
     ]
-    if session.get("ibkr_enabled") is False:
+    if session.get("connection") == "failed":
+        lines.extend([
+            "IBKR 連線失敗，本次無法取得期權鏈。",
+            "決策狀態：NO_TRADE；原因：ibkr_connection_failed。",
+        ])
+    elif session.get("ibkr_enabled") is False:
         lines.extend([
             "IBKR 已停用，因此本次無法取得期權鏈；這是系統設定狀態，並非市場數據訂閱問題。",
             "決策狀態：NO_TRADE；原因：ibkr_disabled。",
@@ -1292,7 +1300,8 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
         independent = decision.get('selection_scope') == 'independent_strategies'
         selected = decision.get("selected_candidate")
         eligible = _number(decision.get("eligible_count")) or 0
-        if session.get("ibkr_enabled") is False:
+        ibkr_unavailable = session.get("ibkr_enabled") is False or session.get("connection") == "failed"
+        if ibkr_unavailable:
             eligible = 0
         preferred = selected if (
             isinstance(selected, dict) and decision.get("status") == "available"
@@ -1300,7 +1309,7 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
             and selected.get("execution_gate") == "pass"
             and _metrics(selected).get("status") == "available"
             and not _metrics(selected).get("selection_blockers")
-            and session.get("ibkr_enabled") is not False
+            and not ibkr_unavailable
         ) else None
         reference = None if independent else preferred or decision.get("diagnostic_candidate")
         lines.extend([f"到期日：{expiry}", "", "決策摘要", ""])

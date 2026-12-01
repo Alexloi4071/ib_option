@@ -1,0 +1,9 @@
+python -m pytest tests/test_ibkr_report_metadata.py tests/test_option_decision_report.py tests/test_cross_ticker_rank_runner.py tests/test_revalue_saved_option_snapshot.py -q
+..................................................................       [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+66 passed, 1 warning in 7.58s

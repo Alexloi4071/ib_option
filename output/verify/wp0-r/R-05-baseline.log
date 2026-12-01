@@ -1,0 +1,5 @@
+python - via PowerShell here-string: run simulated IBKR connection outcomes through the rank runner and Markdown renderer.
+Successful simulated connection: explicit ibkr_enabled and successful connection fields are absent. The existing metadata infers True.
+Failed simulated connection: status=blocked, candidate_count=0, connection=failed, current metadata ibkr_enabled=True.
+Existing Markdown with the required failed-session flags still prints ibkr_disabled as the decision reason.
+All assertions passed with mock adapters. No external connection occurred.

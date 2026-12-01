@@ -1,3 +1,5 @@
+import pytest
+
 from output_layer.option_decision_report import (
     build_ibkr_session_metadata,
     render_option_decision_report,
@@ -17,10 +19,12 @@ def test_settings_validation_warns_when_ibkr_is_disabled(monkeypatch, capsys):
 def test_live_session_metadata_records_read_only_market_data_context():
     result = {
         "mode": "live",
+        "ibkr_enabled": True,
         "ibkr_context": {
             "host": "127.0.0.1",
             "port": 4001,
             "client_id": 1400,
+            "connection": "connected",
             "read_only": True,
             "market_data": {"code": 1, "data_type": "Live", "is_rth": True},
             "underlying_price_observed_at": {
@@ -48,6 +52,48 @@ def test_live_session_metadata_records_read_only_market_data_context():
     assert "IBKR 工作階段：啟用=是；連線=是；模式=Live；連接埠=4001；Client ID=1400" in text
     assert "OPRA=未知，請於 Client Portal 核實" in text
     assert "市場資料類型=1（Live）" in markdown
+
+
+@pytest.mark.parametrize("configured", [None, True])
+def test_failed_connection_remains_disconnected_after_serializing_session(configured):
+    result = {
+        "mode": "live", "status": "blocked", "candidate_count": 0,
+        "ibkr_enabled": configured,
+        "ibkr_context": {
+            "connection": "failed", "read_only": True,
+            "market_data": {"code": 1},
+        },
+        "ibkr_session": {"ibkr_enabled": True, "ibkr_connected": True},
+        "fetch_errors": [{"key": "ibkr_connection", "error": "IBKR connection failed"}],
+    }
+    session = build_ibkr_session_metadata(result)
+    assert session["connection"] == "failed"
+    assert session["ibkr_enabled"] is None
+    assert session["ibkr_connected"] is False
+    assert session["market_data_type"] is None
+    assert session["market_data_type_source"] == "unavailable"
+
+    result["metadata"] = {"ibkr_session": session}
+    assert build_ibkr_session_metadata(result) == session
+    text = render_option_decision_report(result, ticker="NVDA")
+    markdown = render_markdown(result)
+    assert "IBKR 連線失敗" in text
+    assert "決策狀態：NO_TRADE；原因：ibkr_connection_failed。" in text
+    assert "IBKR connection failed" in markdown
+    assert "ibkr_disabled" not in text
+    assert "ibkr_disabled" not in markdown
+
+
+@pytest.mark.parametrize(("enabled", "connection"), [(None, None), (True, None), (None, "connected")])
+def test_session_requires_both_enabled_and_connection_evidence(enabled, connection):
+    session = build_ibkr_session_metadata({
+        "mode": "live",
+        "ibkr_enabled": enabled,
+        "ibkr_context": {"connection": connection, "market_data": {"code": 1}, "read_only": True},
+    })
+    assert session["ibkr_enabled"] is None
+    assert session["ibkr_connected"] is None
+    assert session["market_data_type"] is None
 
 
 def test_disabled_ibkr_is_an_explicit_no_trade_reason_in_reports():
