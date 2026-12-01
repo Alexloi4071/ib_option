@@ -213,10 +213,10 @@ def assess_ibkr_quote(
 
         if oi_age_trading_days is not None and oi_age_trading_days > 5:
             warnings.append("stale_open_interest")
-            oi_freshness = "stale"
+            oi_freshness = "stale_over_5_days"
         elif oi_age_trading_days is not None and oi_age_trading_days > 1:
             warnings.append("open_interest_may_be_stale")
-            oi_freshness = "stale"
+            oi_freshness = "stale_2_5_days"
         elif oi_age_trading_days is not None and oi_age_trading_days >= 0:
             oi_freshness = "fresh"
         elif not _is_missing(oi_age):

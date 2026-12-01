@@ -1,7 +1,11 @@
 import json
 import sys
 
-from scripts.audit_option_decision_docs import build_reconciliation, main
+from scripts.audit_option_decision_docs import (
+    _provenance_coverage,
+    build_reconciliation,
+    main,
+)
 
 
 def _batch(path, analysis_id, captured_at):
@@ -14,6 +18,17 @@ def _batch(path, analysis_id, captured_at):
                                 "open_interest": 10}}],
         "ibkr_context": {"market_data": {"data_type": "Live", "is_rth": True}},
     }), encoding="utf-8")
+
+
+def test_provenance_coverage_counts_both_open_interest_stale_bands():
+    coverage = _provenance_coverage([
+        {'quote': {'open_interest_freshness': 'stale_2_5_days'}},
+        {'quote': {'open_interest_freshness': 'stale_over_5_days'}},
+    ])
+
+    assert coverage['open_interest_stale'] == 2
+    assert coverage['open_interest_stale_2_5_days'] == 1
+    assert coverage['open_interest_stale_over_5_days'] == 1
 
 
 def test_reconciliation_counts_source_batches_and_flags_stale_report(tmp_path):

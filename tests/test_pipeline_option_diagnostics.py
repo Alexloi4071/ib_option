@@ -73,6 +73,36 @@ def test_chain_completeness_allows_frozen_provisional_ranking_when_quotes_are_co
     assert audit['overall']['atm_executable_count'] >= 2
 
 
+def test_chain_coverage_keeps_open_interest_stale_bands_distinct():
+    diagnostics = OptionPipelineDiagnostics()
+    coverage = diagnostics._build_side_coverage(
+        [
+            {
+                'strike': 100.0,
+                'bid': 1.0,
+                'ask': 1.1,
+                'open_interest': 100,
+                'volume': 10,
+                'open_interest_freshness': 'stale_2_5_days',
+            },
+            {
+                'strike': 105.0,
+                'bid': 1.0,
+                'ask': 1.1,
+                'open_interest': 100,
+                'volume': 10,
+                'open_interest_freshness': 'stale_over_5_days',
+            },
+        ],
+        current_price=100.0,
+        nearby_count=2,
+    )
+
+    assert coverage['open_interest_stale_count'] == 2
+    assert coverage['open_interest_stale_2_5_days_count'] == 1
+    assert coverage['open_interest_stale_over_5_days_count'] == 1
+
+
 def test_normalize_option_chain_preserves_ibkr_greeks_metadata():
     diagnostics = OptionPipelineDiagnostics()
     normalized = diagnostics.normalize_option_chain(

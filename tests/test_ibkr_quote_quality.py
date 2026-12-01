@@ -17,7 +17,19 @@ def test_quote_quality_flags_stale_quote_and_oi():
     assert "stale_quote" in result["warnings"]
     assert "open_interest_may_be_stale" in result["warnings"]
     assert result["exchange"] == "CBOE"
-    assert result['open_interest_freshness'] == 'stale'
+    assert result['open_interest_freshness'] == 'stale_2_5_days'
+
+
+def test_quote_quality_distinguishes_open_interest_over_five_days():
+    result = assess_ibkr_quote({
+        "bid": 1,
+        "ask": 1.1,
+        "open_interest_age_days": 6,
+        "exchange": "CBOE",
+    })
+
+    assert result["open_interest_freshness"] == "stale_over_5_days"
+    assert "stale_open_interest" in result["warnings"]
 
 
 def test_quote_quality_can_be_replayed_at_explicit_historical_time():

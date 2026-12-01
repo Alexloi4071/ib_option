@@ -116,7 +116,15 @@ def _provenance_coverage(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
         "open_interest_source_present": count(lambda item: bool(field(item, "open_interest_source", "openInterestSource"))),
         "open_interest_as_of_present": count(has_oi_as_of),
         "open_interest_fresh": count(lambda item: oi_freshness(item) == "fresh"),
-        "open_interest_stale": count(lambda item: oi_freshness(item) == "stale"),
+        "open_interest_stale": count(
+            lambda item: oi_freshness(item) in {"stale_2_5_days", "stale_over_5_days"}
+        ),
+        "open_interest_stale_2_5_days": count(
+            lambda item: oi_freshness(item) == "stale_2_5_days"
+        ),
+        "open_interest_stale_over_5_days": count(
+            lambda item: oi_freshness(item) == "stale_over_5_days"
+        ),
         "open_interest_freshness_unknown": count(lambda item: oi_freshness(item) == "unknown"),
         "open_interest_freshness_unavailable": count(lambda item: oi_freshness(item) == "unavailable"),
         "exchange_provenance_missing": count(lambda item: (

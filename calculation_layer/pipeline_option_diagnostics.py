@@ -506,7 +506,15 @@ class OptionPipelineDiagnostics:
         oi_missing = sum(1 for row in rows if row.get('open_interest') is None)
         oi_positive = sum(1 for row in rows if (row.get('open_interest') or 0) > 0)
         oi_fresh = sum(1 for row in rows if row.get('open_interest_freshness') == 'fresh')
-        oi_stale = sum(1 for row in rows if row.get('open_interest_freshness') == 'stale')
+        oi_stale_2_5 = sum(
+            1 for row in rows
+            if row.get('open_interest_freshness') == 'stale_2_5_days'
+        )
+        oi_stale_over_5 = sum(
+            1 for row in rows
+            if row.get('open_interest_freshness') == 'stale_over_5_days'
+        )
+        oi_stale = oi_stale_2_5 + oi_stale_over_5
         oi_unknown = sum(1 for row in rows if row.get('open_interest_freshness') == 'unknown')
         # Inferred dates support liquidity screening, with provider dates
         # counted separately so the report does not misstate provenance.
@@ -567,6 +575,8 @@ class OptionPipelineDiagnostics:
             'open_interest_positive_rate_pct': round((oi_positive / total) * 100.0, 2),
             'open_interest_fresh_count': oi_fresh,
             'open_interest_stale_count': oi_stale,
+            'open_interest_stale_2_5_days_count': oi_stale_2_5,
+            'open_interest_stale_over_5_days_count': oi_stale_over_5,
             'open_interest_unknown_freshness_count': oi_unknown,
             'open_interest_as_of_count': oi_as_of,
             'open_interest_as_of_inferred_count': oi_as_of_inferred,

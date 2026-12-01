@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 11/24（45.8%）。** R-01 至 R-11 已逐項完成離線驗收，R-12 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 12/24（50.0%）。** R-01 至 R-12 已逐項完成離線驗收，R-13 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -197,9 +197,17 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 新增測試覆蓋 `-1`／負值、0、None、NaN／Inf 的 volume／OI 轉換，side-specific OI 回退、`liquidity_missing_fields`、USD 價差合約、非批次例外清理及無 ticker 的股息請求清理。
 - 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行所有 `tests/test_ibkr_*.py` 加上 `tests/test_option_snapshot_store.py tests/test_revalue_saved_option_snapshot.py`。結果為 154 passed、1 warning、21.34 秒。完整日誌見 [R-11.log](../output/verify/wp0-r/R-11.log)。所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。
 
+### R-12 OI freshness 分級 — PASS
+
+- [OI 品質檢查](../calculation_layer/ibkr_quote_quality.py#L214) 現在回傳兩個可區分的值：交易日年齡 2–5 日為 `stale_2_5_days`，超過 5 日為 `stale_over_5_days`。既有 warning `open_interest_may_be_stale` 與 `stale_open_interest` 保留，供既有報告和 gate 理解；兩者都不是 `fresh`，不會成為可執行建議。
+- [Pipeline coverage](../calculation_layer/pipeline_option_diagnostics.py#L508) 同時輸出總 stale 數及兩個分級計數。文件 audit [audit_option_decision_docs.py](../scripts/audit_option_decision_docs.py#L119) 也同時輸出總數、2–5 日數和超過 5 日數，避免新值被舊的 `stale` 等值判斷漏算。
+- 已稽核並保留下列 consumer 的既有 fail-closed 行為：`calculation_layer/option_candidate_comparator.py`、`calculation_layer/cross_ticker_ranker.py`、`calculation_layer/paper_snapshot_collector.py`、`calculation_layer/pipeline_option_diagnostics.py`、`scripts/compare_saved_rth_sessions.py` 及 `output_layer/option_decision_report.py`。這些路徑只把 `fresh` 視為新鮮，或只保存／呈現分級值，不會把 stale band 當成 fresh。
+- 更新 [test_ibkr_quote_quality.py](../tests/test_ibkr_quote_quality.py) 的 3 日 fixture，並新增 6 日 fixture；新增 pipeline coverage 和文件 audit 的雙 band 計數測試。
+- 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，執行 `tests/test_ibkr_quote_quality.py tests/test_pipeline_option_diagnostics.py tests/test_reconciliation_audit.py tests/test_cross_ticker_ranker.py tests/test_option_candidate_comparator.py tests/test_saved_rth_session_comparison.py tests/test_paper_snapshot_collector.py`。結果為 177 passed、1 warning、69.98 秒。完整日誌見 [R-12.log](../output/verify/wp0-r/R-12.log)。所有測試使用 mock 或合成資料，沒有連線 IBKR Gateway。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 11 項（45.8%）。R-12 至 R-24 共 13 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 12 項（50.0%）。R-13 至 R-24 共 12 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -214,7 +222,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | R-09 JSON／CSV／TXT | 屬實。正式生成流程原先只正規化 JSON；CSV／TXT 用原始計算資料，CSV 沒有最終狀態欄位。現由正式入口共用 JSON 正規化計算結果，CSV 寫入摘要 `trade_recommendation` 和 `final_status`。 | **完成，本項 68 項離線測試通過**。見 R-09 證據。 |
 | R-10 Yahoo 缺值 | 屬實。Yahoo v2／quick 與 DataFetcher 對缺失欄位的零值預設，以及 IBKR 零量覆蓋 Yahoo 有效成交量的問題均有實際路徑。Simple client 只回傳原始 payload。 | **完成，本項 38 項離線測試通過**。見 R-10 證據。 |
 | R-11 IBKR 無效成交量／OI | 屬實。原整數轉換、等待統計、OI 來源和快照 schema 都可接受負值，非批次鏈只在成功路徑取消，價差合約缺 USD。 | **完成，本項 154 項離線測試通過**。見 R-11 證據。 |
-| R-12 OI 過期分級 | 屬實。[品質檢查](../calculation_layer/ibkr_quote_quality.py#L214) 把 2–5 日及逾 5 日都標為 `stale`。[覆蓋統計](../calculation_layer/pipeline_option_diagnostics.py#L509) 只讀這個合併標籤。 | 待修。 |
+| R-12 OI 過期分級 | 屬實。品質檢查原先把 2–5 日及逾 5 日都標為 `stale`，pipeline 與文件 audit 也只計舊值。 | **完成，本項 177 項離線測試通過**。新值為 `stale_2_5_days` 及 `stale_over_5_days`，見 R-12 證據。 |
 | R-13 OI 日期來源 | 屬實。OI 來源已有欄位，部分 [報告顯示](../output_layer/option_decision_report.py#L1076) 仍只有日期。 | 待修。 |
 | R-14 模組 30 OI 歷史 | 屬實。[報告](../output_layer/report_generator.py#L9190) 會在缺少狀態時把單個歷史時間戳當成可用。 | 待修。 |
 | R-15 模組 22 缺失分數 | 部分屬實。[流動性](../output_layer/report_generator.py#L12876) 缺值確實預設 100。[完整度](../output_layer/report_generator.py#L12833) 實際由 helper 計算，異常時回傳 0.0。文件所指的完整度直接預設 100 未在該處找到。 | 待修。 |
