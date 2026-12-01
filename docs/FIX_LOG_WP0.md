@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 7/24。** 請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 8/24。** R-01 至 R-08 已逐項完成離線驗收，R-09 至 R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -152,20 +152,33 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 - 直接使用幅度欄位的兩個 [報表格式器](../output_layer/report_generator.py#L12606) 都有缺值判斷。現行 [TXT 綁定](../output_layer/report_generator.py#L13064) 在此分支省略數值。[模組 42](../calculation_layer/module42_volatility_forecast.py#L160) 使用獨立的跨期事件條件與 `expected_crush_bias`。[快照儲存](../output_layer/option_snapshot_store.py#L227)、[舊資料回填](../scripts/backfill_legacy_feature_records.py#L127) 與 [特徵輸出](../calculation_layer/module63_feature_store.py#L71) 不將此幅度欄位轉為零。
 - 測試命令 `python -m pytest tests/test_module47_event_vol_crush.py tests/test_module42_surface_integration.py tests/test_module27_expiry_choice_integration.py tests/test_expected_value_engine_regime.py tests/test_option_snapshot_store.py tests/test_module22_priority_a3.py -q`。結果為 69 passed、1 warning、10.39 秒。見 [R-07.log](../output/verify/wp0-r/R-07.log)。
 
+### R-08 統一 Theta 日數基準 — PASS
+
+- Commit: 本 R-08 證據提交，提交訊息為 `WP0-R: R-08 unify Theta ACT/365 basis`。
+- Files changed: `calculation_layer/american_option_pricer.py`、`calculation_layer/cross_ticker_ranker.py`、`calculation_layer/expected_value_engine.py`、`calculation_layer/model_benchmarks.py`、`calculation_layer/module16_greeks.py`、`calculation_layer/module22_optimal_strike.py`、`calculation_layer/module25_volatility_smile.py`、`calculation_layer/module26_long_option_analysis.py`、`calculation_layer/module27_multi_expiry_comparison.py`、`calculation_layer/module29_short_option_analysis.py`、`calculation_layer/module32_complex_strategies.py`、`calculation_layer/module39_position_tracker.py`、`calculation_layer/option_candidate_comparator.py`、`calculation_layer/pipeline_option_diagnostics.py`、`calculation_layer/portfolio_risk_evaluator.py`、`calculation_layer/unified_contract_evaluator.py`、`data_layer/data_fetcher.py`、`data_layer/ibkr_client.py`、`main.py`、`output_layer/option_decision_report.py`、`output_layer/report_generator.py`、`output_layer/web_telegram_formatter.py`、`utils/options_calendar.py`、`tests/test_american_option_pricer.py`、`tests/test_expected_value_engine_regime.py`、`tests/test_ibkr_local_calculation_fallback.py`、`tests/test_module29_probability_terms.py`、`tests/test_option_calculation_units.py`、`docs/FIX_LOG_WP0.md`，以及 `output/verify/wp0-r/R-08-baseline.log`、`R-08-blocker.log`、`R-08.log`。
+- 修正前，模組 16 與美式 CRR 本地 Theta 是每 252 交易日，模組 22 及期限 `T` 使用實際秒數／365 日。DataFetcher 把新計算值錯標成已核實的 252 日，模組 22 因而重複轉換。TXT 還會把基準未核實的 −0.5 當成已知值，投射每日 0.5000 美元及每週 2.5000 美元損耗。離線合成重現見 [R-08-blocker.log](../output/verify/wp0-r/R-08-blocker.log)。
+- 修正後，模組 16 的解析模型及美式 CRR 以年化 Theta／365 表示每曆日值；期限 `T` 統一為 ACT/365。Expected Value Engine 拒絕只有交易日數、無法確定實際曆日期限的輸入。舊資料只有在 `theta_day_count_basis_verified=True` 且明確標出 252 交易日時，才在單一邊界轉成 365 曆日並保留原值及原基準；只有舊標籤、沒有核實旗標的值視為未核實。IBKR model Theta 仍按供應商時間單位保存作診斷，不用於日損耗投射。模組 22 在模型輸入足夠時改用本地 ACT/365 Theta，不能計算就不產生候選。
+- Theta producer／consumer 稽核：生產端及備援為 `calculation_layer/module16_greeks.py`、`calculation_layer/american_option_pricer.py`、`data_layer/data_fetcher.py`、`data_layer/ibkr_client.py`、`calculation_layer/module22_optimal_strike.py` 及 `calculation_layer/module32_complex_strategies.py`。期限與模型消費端為 `calculation_layer/expected_value_engine.py`、`calculation_layer/module27_multi_expiry_comparison.py`、`calculation_layer/module26_long_option_analysis.py`、`calculation_layer/module29_short_option_analysis.py`、`calculation_layer/module39_position_tracker.py`、`calculation_layer/unified_contract_evaluator.py`、`calculation_layer/option_candidate_comparator.py`、`calculation_layer/pipeline_option_diagnostics.py`、`calculation_layer/cross_ticker_ranker.py`、`calculation_layer/portfolio_risk_evaluator.py` 及 `main.py`。報告與序列化為 `output_layer/report_generator.py`、`output_layer/option_decision_report.py`、`output_layer/web_telegram_formatter.py` 及 `calculation_layer/snapshot_model_details.py`。所有可用於每日損耗或組合曝險的 Theta 都要求核實基準；不明基準保留原值及警告，但不計入投射、排序效益或曝險總和。Charm 的 252 交易日基準與歷史波動率的 252 交易日年化是其他指標，沒有當成 Theta／到期 `T`。
+- 舊斷言 → 新斷言：`test_self_calculated_greeks_publish_explicit_units` 由 252 交易日及 USD／交易日改驗 365 曆日及 USD／曆日；DataFetcher 本地備援標籤由 252 改 365。Expected Value Engine 原本容許明確 252 交易日 `T`，改為拒絕沒有精確 ACT/365 horizon 的輸入。新增舊值單次轉換、未核實 Theta 不投射、Module 16 報告、持倉追蹤、投資組合及多腿組合基準測試。
+- 文件外但為符合 R-08「全路徑一致」驗收而需同步修改的呼叫端已逐一列於上方 producer／consumer 稽核。本項沒有改變 EV、Delta、POP、流動性、IV、分數或交易建議門檻。
+- 測試命令在 PowerShell 設定 `IBKR_ENABLED=False`，然後執行 `python -m pytest tests/test_option_calculation_units.py tests/test_ibkr_local_calculation_fallback.py tests/test_model_benchmarks.py tests/test_american_option_pricer.py tests/test_day_count_outputs.py tests/test_expected_value_engine_regime.py tests/test_portfolio_risk_evaluator.py tests/test_unified_contract_evaluator.py tests/test_module26_long_option_analysis.py tests/test_report_model_audit.py tests/test_report_summary_consistency.py tests/test_option_decision_report.py tests/test_module29_probability_terms.py tests/test_book_logic_strategy_upgrade.py tests/test_br03_preservation.py -q`。驗收使用模擬資料及 mock，沒有連線 IBKR。
+- 測試結果：258 passed、1 warning、13.93 秒。完整輸出見 [R-08.log](../output/verify/wp0-r/R-08.log)。修改前受影響測試為 36 passed、1 warning、9.49 秒，見 [R-08-baseline.log](../output/verify/wp0-r/R-08-baseline.log)。
+- 範圍限制：IBKR 並未提供可核實的 Theta 日數基準，所以其原始 Theta 仍只供診斷。ACT/365 只統一期限及 Theta 日數尺度，不驗證 IV、報價、模型價格或勝率校準。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 7 項（29.2%），R-08 至 R-24 共 17 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，完成驗收 8 項（33.3%）。R-09 至 R-24 共 16 項待順序執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
 | R-01 供應商證據 | 屬實。比較器原先略過三個覆核條件，診斷器漏列交易所來源，成本檢查及排名共同決策也可能讓有證據缺項的合約通過。 | **完成，`b238322`**。見本頁證據。 |
 | R-02 摘要門檻 | 屬實。原條件只在 `joint_comparison` 啟動。獨立策略即使有合格候選，按設計也不產生共同候選。 | **完成，`3626136`**。見本頁證據。 |
-| R-03 保證金試算 | 屬實。原實作及三個原測試已恢復。按使用者確認，舊停用測試改驗連線失敗時停止請求。主分析流程的實際呼叫點仍缺。 | **完成**。見本頁證據。 |
-| R-04 時間戳預設 | 屬實。設定預設已恢復 `True`，範本中的 `False` 覆寫保留。 | **完成**。見本頁證據。 |
-| R-05 IBKR 連線中繼資料 | 屬實。明確失敗會顯示連線失敗及 `NO_TRADE`。舊格式缺少明確成功紀錄時顯示未提供。 | **完成**。見本頁證據及入口資料限制。 |
-| R-06 買賣權平價 | 屬實。偏離超出門檻時，模組 19 現在回傳理論訊號和差額，保留成交未驗證標示。 | **完成**。見本頁證據。 |
-| R-07 事件波動率 | 屬實。模組 47 在無可用事件資料時保留缺值及原因，TXT 會省略未能估算的收縮幅度。 | **完成**。見本頁證據。 |
-| R-08 Theta 日基準 | 部分屬實。兩個口徑仍在使用，[模組 22](../calculation_layer/module22_optimal_strike.py#L890) 已按已知基準做 252→365 換算。[美式定價](../calculation_layer/american_option_pricer.py#L247)、[本地備援](../data_layer/data_fetcher.py#L2702)、[回歸測試](../tests/test_ibkr_local_calculation_fallback.py#L114) 及報告也依賴原基準。全流程要求超過單一公式。 | 待修。 |
+| R-03 保證金試算 | 屬實。原實作及三個原測試已恢復。按使用者確認，舊停用測試改驗連線失敗時停止請求。主分析流程的實際呼叫點仍缺。 | **完成，`10b6973`**。見本頁證據。 |
+| R-04 時間戳預設 | 屬實。設定預設已恢復 `True`，範本中的 `False` 覆寫保留。 | **完成，`455859b`**。見本頁證據。 |
+| R-05 IBKR 連線中繼資料 | 屬實。明確失敗會顯示連線失敗及 `NO_TRADE`。舊格式缺少明確成功紀錄時顯示未提供。 | **完成，`9c11d6f`**。見本頁證據及入口資料限制。 |
+| R-06 買賣權平價 | 屬實。偏離超出門檻時，模組 19 現在回傳理論訊號和差額，保留成交未驗證標示。 | **完成，`f1bdb58`**。見本頁證據。 |
+| R-07 事件波動率 | 屬實。模組 47 在無可用事件資料時保留缺值及原因，TXT 會省略未能估算的收縮幅度。 | **完成，`4270f24`**。見本頁證據。 |
+| R-08 Theta 日基準 | 模組 16、美式 CRR、期限 `T` 與主要消費端已統一 ACT/365；明確核實的舊 252 日資料只轉換一次；未核實值不參與日損耗及組合 Theta 投射。EV Engine 不再接受沒有精確曆日期限的交易日 DTE。 | **完成，258 項離線測試通過**。IBKR Theta 日數本身仍未核實，僅保存供診斷。見 R-08 證據。 |
 | R-09 JSON／CSV／TXT | 屬實。[生成入口](../output_layer/report_generator.py#L257) 給 JSON 正規化資料，CSV 與 TXT 仍走原始資料。[既有 CSV 測試](../tests/test_report_summary_consistency.py#L526) 直接餵 JSON 結果。 | 待修，同次輸出差異尚未重驗。 |
 | R-10 Yahoo 缺值 | 屬實。Yahoo v2 有零值預設，PE／EPS 及 IBKR 成交量覆蓋 Yahoo 的具體測試走 [DataFetcher](../data_layer/data_fetcher.py#L4873) 與 [合併入口](../data_layer/data_fetcher.py#L5497)。後一檔案沒有列在 R-10 檔案清單。 | 待修，檔案範圍需確認。 |
 | R-11 IBKR 無效成交量／OI | 屬實。[整數轉換](../data_layer/ibkr_client.py#L2134) 可接受負數，單次期權鏈的 [行情取消](../data_layer/ibkr_client.py#L3887) 在成功路徑。價差請求未填 USD。 | 待修。 |
@@ -190,7 +203,7 @@ EV 輸出有兩個口徑。排名引擎 `ensemble_expected_value` 的 K=115 EV �
 | A-01 方向 | 屬實。技術方向在候選稽核為 `BLOCKER`，獨立策略的共同決策只作方向評估。詳見 R-02。 |
 | A-02 Web | 屬實。Flask 路徑仍有 mock 成功回傳及獨立策略推薦。IV Rank 缺值預設 50，技術門檻用支撐判斷接近阻力、用阻力判斷接近支撐。見 [app.py](../web_layer/app.py#L336)。 |
 | A-03 多格式 | 屬實。R-09 是具體狀態不一致；全部輸出欄位的正規化仍為後續項目。 |
-| A-04 日基準 | 部分屬實。252 與 365 仍並存，模組 22 有明示轉換。詳見 R-08。 |
+| A-04 日基準 | R-08 已統一期限 `T` 及可用於投射的 Theta 為 ACT/365。已核實的舊 252 日 Theta 在單一邊界明示轉換；未核實的 IBKR Theta 不轉換、不投射。Charm 與歷史波動率仍各按其自身定義使用 252 交易日。詳見 R-08。 |
 | A-05 0.30 IV | 屬實。[模組 22](../calculation_layer/module22_optimal_strike.py#L1027) 及 [模組 25](../calculation_layer/module25_volatility_smile.py#L792) 均有預設 0.30。模組 22 的部分回傳已有 `default` 標籤。 |
 | A-06 50 分 | 部分屬實。[排名器](../calculation_layer/cross_ticker_ranker.py#L2197) 多處使用中間值，有些附 `unavailable` 或來源欄位，缺統一的佔位標記。 |
 | A-07 未使用程式片段 | 屬實。[資料擷取器](../data_layer/data_fetcher.py#L8806) 有不可達的 fallback 片段，正式方法另在第 3079 行。 |

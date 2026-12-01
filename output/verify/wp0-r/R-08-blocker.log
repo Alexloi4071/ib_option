@@ -1,0 +1,7 @@
+Command: python - (inline offline fixture using the current DataFetcher, Module 22, and bound TXT formatter).
+Existing local-fallback Theta: -0.078879 USD per trading day.
+Simulated producer changed to calendar days: -0.054459 USD per calendar day, mislabeled by DataFetcher as verified 252 trading days.
+Module 22 applies 252/365 to that mislabeled value again, yielding -0.037599 instead of -0.054459 USD per calendar day.
+TXT formatter omitted the supplied calendar-day label.
+TXT formatter omitted the unverified label and printed a $0.5000/day and $2.5000/week decay for an unverified Theta.
+All assertions reproduced the mismatch. Only synthetic rows and local calculators were used.

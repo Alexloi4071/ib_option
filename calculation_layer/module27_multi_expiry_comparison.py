@@ -5,6 +5,8 @@ Module 27: multi-expiry comparison and expiry selection.
 from __future__ import annotations
 
 import logging
+
+from utils.options_calendar import CALENDAR_THETA_BASIS, theta_per_calendar_day, verified_theta_basis
 import math
 import statistics
 from datetime import date, datetime
@@ -521,6 +523,8 @@ class MultiExpiryAnalyzer:
                             "premium": exp_analysis.get("premium"),
                             "premium_basis": exp_analysis.get("premium_basis"),
                             "iv": exp_analysis.get("iv"),
+                            "theta_day_count_basis": exp_analysis.get("theta_day_count_basis"),
+                            "theta_day_count_basis_verified": exp_analysis.get("theta_day_count_basis_verified"),
                             "theta_daily": exp_analysis.get("theta_daily"),
                             "theta_pct": exp_analysis.get("theta_pct"),
                             "annualized_return": exp_analysis.get("annualized_return"),
@@ -653,7 +657,7 @@ class MultiExpiryAnalyzer:
             if iv is not None and iv <= 0:
                 iv = None
 
-            theta = self._coerce_optional_float(option_data.get("theta"))
+            theta = theta_per_calendar_day(option_data)
             theta_available = theta is not None
 
             delta = self._coerce_optional_float(option_data.get("delta"))
@@ -677,7 +681,7 @@ class MultiExpiryAnalyzer:
                 )
             if not theta_available:
                 data_quality_warnings.append(
-                    "Theta is unavailable; expiry score excludes theta-decay benefit."
+                    "Theta is unavailable or its basis is unverified. The expiry score excludes theta-decay benefit."
                 )
             if not delta_available:
                 data_quality_warnings.append(
@@ -725,6 +729,10 @@ class MultiExpiryAnalyzer:
                 "delta": round(abs(delta), 4) if delta_available else None,
                 "delta_available": delta_available,
                 "theta": round(theta, 4) if theta_available else None,
+                "theta_day_count_basis": CALENDAR_THETA_BASIS if theta_available else "unverified",
+                "theta_day_count_basis_verified": theta_available,
+                "raw_theta": self._coerce_optional_float(option_data.get("theta")),
+                "raw_theta_day_count_basis": verified_theta_basis(option_data),
                 "theta_available": theta_available,
                 "theta_daily": round(theta_daily, 4) if theta_daily is not None else None,
                 "theta_pct": round(theta_pct, 2) if theta_pct is not None else None,
@@ -890,7 +898,7 @@ class MultiExpiryAnalyzer:
             reasons.append("Theta data is unavailable for the selected expiry; theta-decay quality is not scored as a benefit.")
         elif theta_pct < 2:
             reasons.append(
-                f"Theta drag stays contained at about {theta_pct:.1f}% of premium per day."
+                f"Theta drag stays contained at about {theta_pct:.1f}% of premium per calendar day."
             )
 
         variance_ratio = self._coerce_optional_float(best.get("iv_hv_ratio"))
@@ -1007,6 +1015,8 @@ class MultiExpiryAnalyzer:
             {
                 "days": exp.get("days"),
                 "theta_pct": exp.get("theta_pct"),
+                "theta_day_count_basis": exp.get("theta_day_count_basis"),
+                "theta_day_count_basis_verified": exp.get("theta_day_count_basis_verified"),
                 "premium": exp.get("premium"),
             }
             for exp in sorted_by_days

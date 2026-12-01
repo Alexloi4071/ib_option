@@ -10,6 +10,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
+from utils.options_calendar import theta_basis_label
 from zoneinfo import ZoneInfo
 
 
@@ -1101,7 +1102,9 @@ def _model_detail_lines(result: dict, ticker: str, expiry: str, decision: dict) 
             f"（{_status_label(merged_quote.get('vega_unit'))}）。",
             f"    希臘值來源={_status_label(merged_quote.get('greeks_source_effective') or merged_quote.get('greeks_source'))}；"
             f"可靠度={_status_label(merged_quote.get('greeks_reliability'))}。",
-            f"    Theta 基準={_status_label(merged_quote.get('theta_day_count_basis'))}。",
+            f"    Theta 基準={theta_basis_label(merged_quote)}；原值僅供診斷，不用於日損耗投射。"
+            if not merged_quote.get('theta_day_count_basis_verified')
+            else f"    Theta 基準={theta_basis_label(merged_quote)}。",
             f"    報價品質={_status_label(merged_quote.get('quote_quality_status') or merged_quote.get('quote_quality'))}；"
             f"報價條件={_status_label(merged_quote.get('quote_condition_status') or merged_quote.get('quote_condition'))}。",
             f"    買賣價差={_percentage_points(merged_quote.get('spread_pct'))}。",
@@ -1193,7 +1196,7 @@ def _legacy_model_detail_lines(result: dict, ticker: str, expiry: str) -> list[s
         for greek in ('delta', 'gamma', 'theta', 'vega'):
             values = greeks.get(greek) or {}
             unit = {'delta': '股', 'gamma': '股／正股變動1美元',
-                    'theta': '美元／供應商Theta時間單位', 'vega': '美元／IV變動1百分點'}.get(greek)
+                    'theta': '美元／Theta時間單位', 'vega': '美元／IV變動1百分點'}.get(greek)
             lines.append(f"    {greek.title()}：合約原值 {_fixed(values.get('option_quote_value'), 6)}；"
                          f"一張買／賣部位 {_fixed(values.get('position_per_contract'), 6)} {unit}。")
         if not quote.get('theta_day_count_basis_verified'):

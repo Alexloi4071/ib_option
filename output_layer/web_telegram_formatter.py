@@ -12,6 +12,18 @@ logger = logging.getLogger(__name__)
 
 class WebFormatter:
     """Web 界面格式化器"""
+
+    @staticmethod
+    def _display_theta(greeks: dict) -> str:
+        value = greeks.get('theta')
+        if greeks.get('theta_day_count_basis_verified') is True and value is not None:
+            try:
+                return f"{float(value):.4f} ({greeks.get('theta_day_count_basis')})"
+            except (TypeError, ValueError, OverflowError):
+                return '未提供（基準未核實）'
+        if value is None:
+            return '未提供（基準未核實）'
+        return f"原值 {value}（基準未核實）"
     
     @staticmethod
     def format_for_html(structured_data: dict) -> dict:
@@ -83,14 +95,14 @@ class WebFormatter:
             'call': {
                 'delta': f"{data['call']['delta']:.4f}",
                 'gamma': f"{data['call']['gamma']:.6f}",
-                'theta': f"{data['call']['theta']:.4f} ($/天)",
+                'theta': WebFormatter._display_theta(data['call']),
                 'vega': f"{data['call']['vega']:.4f}",
                 'rho': f"{data['call']['rho']:.4f}"
             } if data.get('call') else None,
             'put': {
                 'delta': f"{data['put']['delta']:.4f}",
                 'gamma': f"{data['put']['gamma']:.6f}",
-                'theta': f"{data['put']['theta']:.4f} ($/天)",
+                'theta': WebFormatter._display_theta(data['put']),
                 'vega': f"{data['put']['vega']:.4f}",
                 'rho': f"{data['put']['rho']:.4f}"
             } if data.get('put') else None
@@ -225,7 +237,7 @@ class TelegramFormatter:
             msg += "*Call Greeks:*\n"
             msg += f"  Delta: `{call.get('delta', 0):.4f}`\n"
             msg += f"  Gamma: `{call.get('gamma', 0):.6f}`\n"
-            msg += f"  Theta: `{call.get('theta', 0):.4f}` ($/天)\n"
+            msg += f"  Theta: `{WebFormatter._display_theta(call)}`\n"
             msg += f"  Vega: `{call.get('vega', 0):.4f}`\n"
             msg += f"  Rho: `{call.get('rho', 0):.4f}`\n\n"
         
@@ -234,7 +246,7 @@ class TelegramFormatter:
             msg += "*Put Greeks:*\n"
             msg += f"  Delta: `{put.get('delta', 0):.4f}`\n"
             msg += f"  Gamma: `{put.get('gamma', 0):.6f}`\n"
-            msg += f"  Theta: `{put.get('theta', 0):.4f}` ($/天)\n"
+            msg += f"  Theta: `{WebFormatter._display_theta(put)}`\n"
             msg += f"  Vega: `{put.get('vega', 0):.4f}`\n"
             msg += f"  Rho: `{put.get('rho', 0):.4f}`\n\n"
         

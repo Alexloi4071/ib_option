@@ -11,6 +11,7 @@ import copy
 import logging
 import argparse
 import math
+from utils.options_calendar import theta_basis_metadata, theta_per_calendar_day
 from datetime import datetime, timedelta
 import sys
 import os
@@ -627,6 +628,9 @@ class OptionsAnalysisSystem:
                 if value is not None:
                     option_payload[key] = value
 
+            if greeks_payload.get('theta') is not None:
+                option_payload.update(theta_basis_metadata(greeks_payload))
+
             if greeks_payload.get('pvDividend') is not None:
                 option_payload['pv_dividend'] = greeks_payload['pvDividend']
 
@@ -914,6 +918,10 @@ class OptionsAnalysisSystem:
                     contract[f'module22_{greek_field}'] = metric_value
                     if self._safe_float(contract.get(greek_field)) is None:
                         contract[greek_field] = metric_value
+                        if greek_field == 'theta':
+                            contract.update(theta_basis_metadata(best_recommendation))
+                    if greek_field == 'theta':
+                        contract['module22_theta_day_count_basis'] = best_recommendation.get('theta_day_count_basis')
 
             iv_value = self._safe_float(best_recommendation.get('iv'))
             if iv_value is not None:
@@ -3370,6 +3378,8 @@ class OptionsAnalysisSystem:
                         for k, v in self.greeks_override.items():
                             if v is not None:
                                 greeks_res['call'][k] = v
+                                if k == 'theta':
+                                    greeks_res['call'].update(theta_basis_metadata({}))
                                 overridden_keys.append(k)
                     
                     # Apply to Put
@@ -3377,6 +3387,8 @@ class OptionsAnalysisSystem:
                         for k, v in self.greeks_override.items():
                             if v is not None:
                                 greeks_res['put'][k] = v
+                                if k == 'theta':
+                                    greeks_res['put'].update(theta_basis_metadata({}))
                     
                     if overridden_keys:
                         logger.info(f"* Greeks Override Applied: {list(set(overridden_keys))}")
@@ -5141,8 +5153,8 @@ class OptionsAnalysisSystem:
                     # 獲取 Greeks
                     call_delta = self._safe_float(target_call.get('delta'))
                     put_delta = self._safe_float(target_put.get('delta'))
-                    call_theta = self._safe_float(target_call.get('theta'))
-                    put_theta = self._safe_float(target_put.get('theta'))
+                    call_theta = theta_per_calendar_day(target_call)
+                    put_theta = theta_per_calendar_day(target_put)
                     
                     # 獲取 IV (轉換為小數格式)
                     call_iv_decimal = self._option_iv_decimal(target_call)
@@ -5175,6 +5187,10 @@ class OptionsAnalysisSystem:
                         put_theta=put_theta,
                         call_iv=call_iv_decimal,
                         put_iv=put_iv_decimal,
+                        call_theta_day_count_basis=('365 calendar days' if call_theta is not None else 'unverified'),
+                        put_theta_day_count_basis=('365 calendar days' if put_theta is not None else 'unverified'),
+                        call_theta_day_count_basis_verified=call_theta is not None,
+                        put_theta_day_count_basis_verified=put_theta is not None,
                         direction_bias=direction_bias,
                         direction_confidence=direction_confidence
                     )
@@ -6450,7 +6466,9 @@ class OptionsAnalysisSystem:
                         for key in ('delta', 'gamma', 'theta', 'vega', 'rho')
                         if position_contract.get(key) is not None
                     }
-                    if not greeks_info:
+                    if greeks_info:
+                        greeks_info.update(theta_basis_metadata(position_contract))
+                    else:
                         greeks_info = self.analysis_results.get('module16_greeks', {})
                     expected_move_context = self._build_expected_move_context(
                         current_price=analysis_data.get('current_price', 0),
@@ -7157,6 +7175,7 @@ class OptionsAnalysisSystem:
                 greeks_dict['gamma_source'] = 'manual'
             if theta is not None:
                 greeks_dict['theta'] = theta
+                greeks_dict.update(theta_basis_metadata({}))
                 greeks_dict['theta_source'] = 'manual'
             
             self.analysis_results['module16_greeks'] = greeks_dict
@@ -7568,6 +7587,7 @@ class OptionsAnalysisSystem:
                 greeks_dict['gamma_source'] = 'manual (IBKR)'
             if theta is not None:
                 greeks_dict['theta'] = theta
+                greeks_dict.update(theta_basis_metadata({}))
                 greeks_dict['theta_source'] = 'manual (IBKR)'
             if vega is not None:
                 greeks_dict['vega'] = vega

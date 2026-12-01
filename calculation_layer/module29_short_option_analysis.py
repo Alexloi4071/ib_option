@@ -14,6 +14,12 @@ import logging
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 import math
+
+from utils.options_calendar import (
+    CALENDAR_THETA_BASIS,
+    theta_basis_metadata,
+    theta_per_calendar_day,
+)
 from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
@@ -35,11 +41,14 @@ class ShortOptionAnalyzer:
         iv: float,
         margin_requirement: float = 0.0, # 預估保證金
         contract_multiplier: Optional[int] = None,
+        theta_day_count_basis: Optional[str] = None,
+        theta_day_count_basis_verified: bool = False,
     ) -> Dict[str, Any]:
         """分析 Short Call (看跌/盤整)"""
         return self._analyze_short(
-            stock_price, strike_price, premium, days_to_expiration, 
-            delta, theta, iv, 'call', margin_requirement, contract_multiplier
+            stock_price, strike_price, premium, days_to_expiration,
+            delta, theta, iv, 'call', margin_requirement, contract_multiplier,
+            theta_day_count_basis, theta_day_count_basis_verified,
         )
 
     def analyze_short_put(
@@ -53,11 +62,14 @@ class ShortOptionAnalyzer:
         iv: float,
         margin_requirement: float = 0.0,
         contract_multiplier: Optional[int] = None,
+        theta_day_count_basis: Optional[str] = None,
+        theta_day_count_basis_verified: bool = False,
     ) -> Dict[str, Any]:
         """分析 Short Put (看漲/盤整)"""
         return self._analyze_short(
-            stock_price, strike_price, premium, days_to_expiration, 
-            delta, theta, iv, 'put', margin_requirement, contract_multiplier
+            stock_price, strike_price, premium, days_to_expiration,
+            delta, theta, iv, 'put', margin_requirement, contract_multiplier,
+            theta_day_count_basis, theta_day_count_basis_verified,
         )
 
     def assess_assignment_risk(
@@ -97,9 +109,16 @@ class ShortOptionAnalyzer:
         option_type: str,
         margin_requirement: float,
         contract_multiplier: Optional[int],
+        theta_day_count_basis: Optional[str],
+        theta_day_count_basis_verified: bool,
     ) -> Dict[str, Any]:
         
         try:
+            theta = theta_per_calendar_day({
+                'theta': theta,
+                'theta_day_count_basis': theta_day_count_basis,
+                'theta_day_count_basis_verified': theta_day_count_basis_verified,
+            })
             # 1. 基礎計算
             contract_size, multiplier_status = resolve_contract_multiplier(contract_multiplier)
             max_profit = premium * contract_size if contract_size is not None else None
@@ -145,7 +164,7 @@ class ShortOptionAnalyzer:
             )
             pop = None
 
-            # 4. Theta 收益 (每日)
+            # 4. Theta 收益（日曆日；未核實的值由呼叫端傳入 None）
             daily_theta_income = (
                 abs(theta) * contract_size
                 if contract_size is not None and theta is not None
@@ -185,6 +204,11 @@ class ShortOptionAnalyzer:
                     'delta_pop_proxy_pct': round(delta_pop_proxy, 1) if delta_pop_proxy is not None else None,
                     'delta': delta,
                     'theta_income_day': round(daily_theta_income, 2) if daily_theta_income is not None else None,
+                    **theta_basis_metadata({
+                        'theta': theta,
+                        'theta_day_count_basis': CALENDAR_THETA_BASIS if theta is not None else 'unverified',
+                        'theta_day_count_basis_verified': theta is not None,
+                    }),
                     'assignment_risk': assignment_risk,
                 },
                 'score': score_result,

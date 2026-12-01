@@ -19,6 +19,7 @@ from output_layer.strategy_scenario_generator import StrategyScenarioGenerator
 from output_layer.module_consistency_checker import ModuleConsistencyChecker
 
 # 導入序列化工具（修復 NaN/Inf 處理問題）
+from utils.options_calendar import theta_basis_label
 from utils.serialization import CustomJSONEncoder
 from output_layer.report_audits import build_report_audits, serialize_report_raw_data
 from data_layer.freshness import assess_freshness
@@ -134,6 +135,9 @@ class ReportGenerator:
                 'delta': data.get('call', {}).get('delta'),
                 'gamma': data.get('call', {}).get('gamma'),
                 'theta': data.get('call', {}).get('theta'),
+                'theta_unit': data.get('call', {}).get('theta_unit'),
+                'theta_day_count_basis': data.get('call', {}).get('theta_day_count_basis'),
+                'theta_day_count_basis_verified': data.get('call', {}).get('theta_day_count_basis_verified'),
                 'vega': data.get('call', {}).get('vega'),
                 'rho': data.get('call', {}).get('rho')
             } if data.get('call') else None
@@ -145,6 +149,9 @@ class ReportGenerator:
                 'delta': data.get('put', {}).get('delta'),
                 'gamma': data.get('put', {}).get('gamma'),
                 'theta': data.get('put', {}).get('theta'),
+                'theta_unit': data.get('put', {}).get('theta_unit'),
+                'theta_day_count_basis': data.get('put', {}).get('theta_day_count_basis'),
+                'theta_day_count_basis_verified': data.get('put', {}).get('theta_day_count_basis_verified'),
                 'vega': data.get('put', {}).get('vega'),
                 'rho': data.get('put', {}).get('rho')
             }
@@ -3978,7 +3985,9 @@ class ReportGenerator:
             report += "Call Greeks:\n"
             report += f"  Delta:  {call_delta:8.4f}  (股價變動敏感度)\n"
             report += f"  Gamma:  {call_gamma:8.6f}  (Delta 變化率)\n"
-            report += f"  Theta:  {call_theta:8.4f}  ($/天，時間衰減)\n"
+            call_basis = call_greeks.get('theta_day_count_basis') if call_greeks.get('theta_day_count_basis_verified') is True else '基準未核實'
+            call_theta_display = self._safe_format(call_theta, fmt='.4f')
+            report += f"  Theta:  {call_theta_display}  ({call_basis})\n"
             report += f"  Vega:   {call_vega:8.4f}  (波動率敏感度)\n"
             report += f"  Rho:    {call_rho:8.4f}  (利率敏感度)\n\n"
 
@@ -3990,7 +3999,9 @@ class ReportGenerator:
             report += f"    {delta_interp['sensitivity']}\n\n"
 
             # Theta 解讀 (Requirements: 5.2)
-            theta_interp = self._get_theta_interpretation(call_theta)
+            theta_interp = self._get_theta_interpretation(
+                call_theta, theta_basis_verified=call_greeks.get('theta_day_count_basis_verified') is True
+            )
             report += "  Theta 解讀:\n"
             report += f"    每日衰減: {theta_interp['daily_decay']}\n"
             report += f"    每週衰減: {theta_interp['weekly_decay']}\n"
@@ -4023,7 +4034,9 @@ class ReportGenerator:
             report += "Put Greeks:\n"
             report += f"  Delta:  {put_delta:8.4f}\n"
             report += f"  Gamma:  {put_gamma:8.6f}\n"
-            report += f"  Theta:  {put_theta:8.4f}  ($/天)\n"
+            put_basis = put_greeks.get('theta_day_count_basis') if put_greeks.get('theta_day_count_basis_verified') is True else '基準未核實'
+            put_theta_display = self._safe_format(put_theta, fmt='.4f')
+            report += f"  Theta:  {put_theta_display}  ({put_basis})\n"
             report += f"  Vega:   {put_vega:8.4f}\n"
             report += f"  Rho:    {put_rho:8.4f}\n\n"
 
@@ -4035,7 +4048,9 @@ class ReportGenerator:
             report += f"    {delta_interp['sensitivity']}\n\n"
 
             # Theta 解讀 (Requirements: 5.2)
-            theta_interp = self._get_theta_interpretation(put_theta)
+            theta_interp = self._get_theta_interpretation(
+                put_theta, theta_basis_verified=put_greeks.get('theta_day_count_basis_verified') is True
+            )
             report += "  Theta 解讀:\n"
             report += f"    每日衰減: {theta_interp['daily_decay']}\n"
             report += f"    每週衰減: {theta_interp['weekly_decay']}\n"
@@ -4063,7 +4078,7 @@ class ReportGenerator:
         report += "\nGreeks 快速參考:\n"
         report += "  Delta: 股價每變動 $1，期權價格的變化幅度\n"
         report += "  Gamma: Delta 的變化速度\n"
-        report += "  Theta: 每天時間衰減的價值 ($/天)\n"
+        report += "  Theta: 每日曆日時間衰減的價值\n"
         report += "  Vega: 波動率每變動 1%，期權價格的變化幅度\n"
         report += "  Rho: 利率每變動 1%，期權價格的變化幅度\n"
         return report
@@ -4997,7 +5012,9 @@ class ReportGenerator:
             'sensitivity': sensitivity
         }
 
-    def _get_theta_interpretation(self, theta: float, option_price: float = None) -> dict:
+    def _get_theta_interpretation(
+        self, theta: float, option_price: float = None, *, theta_basis_verified: bool = False
+    ) -> dict:
         """
         獲取 Theta 時間衰減影響總結
 
@@ -5015,17 +5032,17 @@ class ReportGenerator:
                 'strategy_hint': str  # 策略建議
             }
         """
-        if theta is None:
+        if theta is None or not theta_basis_verified:
             return {
-                'daily_decay': '數據不可用',
-                'weekly_decay': '數據不可用',
+                'daily_decay': '基準未核實，不作日損耗投射',
+                'weekly_decay': '基準未核實，不作週損耗投射',
                 'decay_rate': '無法評估',
-                'strategy_hint': '無法提供建議'
+                'strategy_hint': '無法提供 Theta 建議'
             }
 
         # 計算每日和每週衰減
         daily_decay = abs(theta)
-        weekly_decay = daily_decay * 5  # 交易日
+        weekly_decay = daily_decay * 7  # 日曆日
 
         # 計算衰減百分比（如果有期權價格）
         if option_price and option_price > 0:
@@ -5197,7 +5214,7 @@ class ReportGenerator:
         if call_greeks:
             delta = call_greeks.get('delta', 0)
             gamma = call_greeks.get('gamma', 0)
-            theta = call_greeks.get('theta', 0)
+            theta = call_greeks.get('theta', 0) if call_greeks.get('theta_day_count_basis_verified') is True else None
             vega = call_greeks.get('vega', 0)
 
             # Delta 風險
@@ -5211,7 +5228,7 @@ class ReportGenerator:
                 risk_score += 2
 
             # Theta 風險
-            if theta < -0.5:
+            if theta is not None and theta < -0.5:
                 key_risks.append('Call Theta 衰減快，時間價值流失嚴重')
                 risk_score += 1
 
@@ -5224,7 +5241,7 @@ class ReportGenerator:
         if put_greeks:
             delta = put_greeks.get('delta', 0)
             gamma = put_greeks.get('gamma', 0)
-            theta = put_greeks.get('theta', 0)
+            theta = put_greeks.get('theta', 0) if put_greeks.get('theta_day_count_basis_verified') is True else None
             vega = put_greeks.get('vega', 0)
 
             # Delta 風險
@@ -5238,7 +5255,7 @@ class ReportGenerator:
                 risk_score += 2
 
             # Theta 風險
-            if theta < -0.5:
+            if theta is not None and theta < -0.5:
                 key_risks.append('Put Theta 衰減快，時間價值流失嚴重')
                 risk_score += 1
 
@@ -7070,7 +7087,10 @@ class ReportGenerator:
 
             # Theta
             theta = long_call.get('theta_analysis', {})
-            report += f"  Theta: ${theta.get('daily_decay_dollar', 0):.2f}/天 {theta.get('risk_level', '')}\n"
+            if theta.get('theta_day_count_basis_verified') is True and theta.get('daily_decay_dollar') is not None:
+                report += f"  Theta: ${theta['daily_decay_dollar']:.2f}/日曆日（{theta.get('theta_day_count_basis')}） {theta.get('risk_level', '')}\n"
+            else:
+                report += "  Theta 日損耗投射：基準未核實\n"
 
             report += "\n"
 
@@ -7109,7 +7129,10 @@ class ReportGenerator:
 
             # Theta
             theta = long_put.get('theta_analysis', {})
-            report += f"  Theta: ${theta.get('daily_decay_dollar', 0):.2f}/天 {theta.get('risk_level', '')}\n"
+            if theta.get('theta_day_count_basis_verified') is True and theta.get('daily_decay_dollar') is not None:
+                report += f"  Theta: ${theta['daily_decay_dollar']:.2f}/日曆日（{theta.get('theta_day_count_basis')}） {theta.get('risk_level', '')}\n"
+            else:
+                report += "  Theta 日損耗投射：基準未核實\n"
 
             report += "\n"
 
@@ -7218,8 +7241,8 @@ class ReportGenerator:
             comparison = strategy_data.get('comparison_table', [])
             rec = strategy_data.get('recommendation') or {}
             if comparison:
-                report += "  到期日       | T/C | 權利金 | IV   | Theta | 評分\n"
-                report += "  ------------|-----|--------|------|-------|------\n"
+                report += "  到期日       | T/C | 權利金 | IV   | Theta%/日曆日 | 評分\n"
+                report += "  ------------|-----|--------|------|---------------|------\n"
                 for exp in comparison[:5]:  # 最多顯示 5 個
                     expiry = str(exp.get('expiration', 'N/A'))[:10]
                     trading_days = exp.get('trading_days', exp.get('days', 0) or 0)
@@ -7228,12 +7251,13 @@ class ReportGenerator:
                     premium = exp.get('premium', 0) or 0.0
                     premium_basis = exp.get('premium_basis') or '-'
                     iv = exp.get('iv')
-                    theta_pct = exp.get('theta_pct', 0) or 0.0
+                    theta_pct = exp.get('theta_pct')
                     score = exp.get('score', 0) or 0
                     grade = exp.get('grade', '-') or '-'
                     iv_display = '  N/A' if iv is None else f"{iv:5.1f}"
 
-                    report += f"  {expiry:12} | {days_display:>4} | ${premium:5.2f} | {iv_display} | {theta_pct:5.2f} | {score:3}({grade})"
+                    theta_display = '未提供' if theta_pct is None else f"{theta_pct:5.2f}"
+                    report += f"  {expiry:12} | {days_display:>4} | ${premium:5.2f} | {iv_display} | {theta_display:>13} | {score:3}({grade})"
                     if premium_basis != '-':
                         report += f" [{premium_basis}]"
                     report += "\n"
@@ -9406,7 +9430,9 @@ class ReportGenerator:
             lines.append("組合 Greeks:")
             lines.append(f"  Delta: {self._safe_format(greeks.get('delta'), fmt='.4f')}")
             lines.append(f"  Gamma: {self._safe_format(greeks.get('gamma'), fmt='.4f')}")
-            lines.append(f"  Theta: {self._safe_format(greeks.get('theta'), fmt='.4f')}/天")
+            theta_basis = greeks.get('theta_day_count_basis')
+            theta_label = theta_basis if greeks.get('theta_day_count_basis_verified') is True else '基準未核實'
+            lines.append(f"  Theta: {self._safe_format(greeks.get('theta'), fmt='.4f')}（{theta_label}）")
             lines.append(f"  Vega: {self._safe_format(greeks.get('vega'), fmt='.4f')}")
 
         if len(all_strategies) > 1:
@@ -12429,13 +12455,14 @@ def _report_generator_override_format_module39_position_tracker(self, results: d
 
     greeks = results.get("greeks") or {}
     if greeks:
+        theta_basis = theta_basis_label(greeks)
         lines.append(
             "Greeks: "
             f"delta={self._safe_format(greeks.get('delta'), fmt='.4f')}, "
             f"gamma={self._safe_format(greeks.get('gamma'), fmt='.4f')}, "
-            f"theta={self._safe_format(greeks.get('theta'), fmt='.4f')}"
+            f"theta={self._safe_format(greeks.get('theta'), fmt='.4f')} ({theta_basis})"
         )
-        if greeks.get("theta_pct_of_entry_per_day") is not None:
+        if greeks.get("theta_day_count_basis_verified") is True and greeks.get("theta_pct_of_entry_per_day") is not None:
             lines.append(
                 f"Theta drag: {self._safe_format(greeks.get('theta_pct_of_entry_per_day'), suffix='%')} of entry premium/day"
             )
@@ -12879,10 +12906,17 @@ def _final_module22_report(self, results: dict) -> str:
         if liquidity_score < 50:
             lines.append(f"  流動性警告：首選行使價評分僅 {liquidity_score:.0f}，須留意成交品質。")
         if best.get('delta') is not None:
+            raw_theta = best.get('theta')
+            if raw_theta is None:
+                theta_display = '未提供（基準未核實）'
+            elif best.get('theta_day_count_basis_verified') is True:
+                theta_display = f"{float(raw_theta):.4f} {best.get('theta_day_count_basis')}"
+            else:
+                theta_display = f"原值 {raw_theta}（基準未核實）"
             lines.append(
                 f"  希臘值：Δ={float(best.get('delta', 0)):.4f}、"
                 f"Γ={float(best.get('gamma', 0)):.4f}、"
-                f"Θ={float(best.get('theta', 0)):.4f}、"
+                f"Θ={theta_display}、"
                 f"Vega={float(best.get('vega', 0)):.4f}"
             )
         if any(best.get(name) is not None for name in ('volume', 'open_interest', 'bid_ask_spread_pct')):

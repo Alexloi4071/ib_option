@@ -105,7 +105,7 @@ def reference_greeks(
     return {
         "delta": delta,
         "gamma": discounted_spot * _normal_pdf(d1) / (s * sigma * root_t),
-        "theta": theta_annual / 252.0,
+        "theta": theta_annual / 365.0,
         "vega": s * discounted_spot * _normal_pdf(d1) * root_t / 100.0,
         "rho": rho,
     }
@@ -180,7 +180,7 @@ def run_model_benchmarks() -> Dict[str, Any]:
                 getattr(actual_greeks, greek_name),
                 expected_value,
                 1e-10,
-                detail="European formula; theta is USD/trading day and vega/rho are USD per percentage point",
+                detail="European formula; theta is USD/calendar day and vega/rho are USD per percentage point",
             )
 
     # Put-call parity is checked independently from the calculator's parity

@@ -210,7 +210,7 @@ class VolatilitySmileAnalyzer:
         try:
             logger.info(f"開始波動率微笑分析...")
             logger.info(f"  當前股價: ${current_price:.2f}")
-            logger.info(f"  到期時間: {time_to_expiration*252:.0f} 天")
+            logger.info(f"  到期時間: {time_to_expiration*365:.0f} 日曆日")
             
             # 1. 提取 IV 數據
             calls_data = option_chain.get('calls', [])

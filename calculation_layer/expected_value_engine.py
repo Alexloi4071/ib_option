@@ -251,15 +251,11 @@ class ExpectedValueEngine:
 
     @classmethod
     def _horizon_years(cls, days_to_expiration: int, time_basis: str = "calendar_days") -> float:
-        """Convert the supplied DTE to years using an explicit day basis."""
+        """Convert calendar DTE to ACT/365 years."""
         normalized_basis = str(time_basis or "calendar_days").strip().lower()
-        if normalized_basis in {"trading_days", "trading", "252"}:
-            denominator = cls.TRADING_DAYS_PER_YEAR
-        elif normalized_basis in {"calendar_days", "calendar", "365"}:
-            denominator = cls.CALENDAR_DAYS_PER_YEAR
-        else:
-            raise ValueError("time_basis must be calendar_days or trading_days")
-        return max(1, int(days_to_expiration)) / denominator
+        if normalized_basis not in {"calendar_days", "calendar", "365"}:
+            raise ValueError("time_basis must be calendar_days; trading-day DTE cannot identify an ACT/365 horizon")
+        return max(1, int(days_to_expiration)) / cls.CALENDAR_DAYS_PER_YEAR
 
     @classmethod
     def _resolve_horizon_years(
@@ -521,10 +517,7 @@ class ExpectedValueEngine:
             "day_count_basis": (
                 "actual/365 seconds to option expiration close"
                 if time_to_expiration_years is not None
-                else (
-                    "252 trading days" if str(time_basis).strip().lower() in {"trading_days", "trading", "252"}
-                    else "365 calendar days"
-                )
+                else "365 calendar days"
             ),
             "annualized_volatility": round(float(annualized_volatility), 6),
             "contract_multiplier": resolved_multiplier,

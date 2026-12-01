@@ -213,7 +213,7 @@ def test_event_volatility_penalizes_long_premium_ev():
     assert event["regime_adjusted_volatility"] > event["annualized_volatility"]
 
 
-def test_ev_reports_calendar_day_basis_and_allows_explicit_trading_basis():
+def test_ev_uses_one_calendar_day_basis_and_rejects_trading_day_dte():
     engine = ExpectedValueEngine()
     calendar = engine.evaluate_option_trade(
         current_price=100.0,
@@ -238,9 +238,8 @@ def test_ev_reports_calendar_day_basis_and_allows_explicit_trading_basis():
     assert calendar["time_basis"] == "calendar_days"
     assert calendar["day_count_basis"] == "365 calendar days"
     assert calendar["horizon_years"] == pytest.approx(35 / 365, abs=1e-8)
-    assert trading["day_count_basis"] == "252 trading days"
-    assert trading["horizon_years"] == pytest.approx(35 / 252, abs=1e-8)
-    assert trading["probability_of_touch"] > calendar["probability_of_touch"]
+    assert trading["status"] == "unavailable"
+    assert "cannot identify an ACT/365 horizon" in trading["reason"]
 
 
 def test_ev_rejects_unknown_time_basis_without_fabricating_output():
@@ -256,7 +255,7 @@ def test_ev_rejects_unknown_time_basis_without_fabricating_output():
     )
 
     assert result["status"] == "unavailable"
-    assert result["reason"] == "time_basis must be calendar_days or trading_days"
+    assert result["reason"] == "time_basis must be calendar_days; trading-day DTE cannot identify an ACT/365 horizon"
 
 
 def test_ev_accepts_same_day_expiration_with_positive_exact_horizon():

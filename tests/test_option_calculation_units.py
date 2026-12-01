@@ -20,15 +20,150 @@ def test_self_calculated_greeks_publish_explicit_units():
         is_american=False,
     ).to_dict()
 
-    assert result['theta_unit'] == 'USD per trading day'
-    assert result['theta_day_count_basis'] == '252 trading days'
+    assert result['theta_unit'] == 'USD per calendar day'
+    assert result['theta_day_count_basis'] == '365 calendar days'
+    assert result['theta_day_count_basis_verified'] is True
     assert result['vega_unit'] == 'USD per volatility point'
     assert result['vega_basis'] == '1 volatility point'
+
+
+def test_module16_propagates_unverified_american_theta_basis():
+    from types import SimpleNamespace
+
+    calculator = GreeksCalculator()
+    calculator.am_pricer = SimpleNamespace(calculate_american_price=lambda **kwargs: SimpleNamespace(
+        american_price=5.0, delta=.5, gamma=.01, theta=-.2,
+        theta_day_count_basis_verified=False,
+    ))
+    result = calculator.calculate_all_greeks(
+        stock_price=100, strike_price=100, risk_free_rate=.05,
+        time_to_expiration=30 / 365, volatility=.25,
+        option_type='call', is_american=True,
+    ).to_dict()
+
+    assert result['theta'] == -.2
+    assert result['theta_day_count_basis'] == 'unverified'
+    assert result['theta_day_count_basis_verified'] is False
+    assert result['theta_unit'] == 'basis unverified'
 
 
 def test_ibkr_theta_normalization_requires_verified_basis():
     with pytest.raises(ValueError, match='explicitly verified'):
         OptimalStrikeCalculator()._normalize_greeks(-0.10, 0.20, source='IBKR')
+
+
+def test_theta_calendar_day_boundary_conversion_requires_verified_label():
+    from utils.options_calendar import theta_per_calendar_day
+
+    assert theta_per_calendar_day({
+        'theta': -0.10,
+        'theta_day_count_basis': '252 trading days',
+        'theta_day_count_basis_verified': True,
+    }) == pytest.approx(-0.10 * 252 / 365)
+    assert theta_per_calendar_day({
+        'theta': -0.10,
+        'theta_day_count_basis': '365 calendar days',
+        'theta_day_count_basis_verified': True,
+    }) == pytest.approx(-0.10)
+    assert theta_per_calendar_day({
+        'theta': -0.10,
+        'theta_day_count_basis': '252 trading days',
+    }) is None
+
+
+def test_unverified_theta_is_not_rendered_as_a_daily_loss_projection():
+    from output_layer.report_generator import ReportGenerator
+
+    text = ReportGenerator()._get_theta_interpretation(-0.5, theta_basis_verified=False)
+    assert '基準未核實' in text['daily_decay']
+    assert '不作' in text['weekly_decay']
+    assert '0.5000' not in text['daily_decay']
+
+
+def test_multi_leg_net_theta_requires_verified_per_leg_basis():
+    from calculation_layer.module32_complex_strategies import ComplexStrategyAnalyzer, OptionLeg
+
+    known = [
+        OptionLeg(strike=100, option_type='call', action='buy', theta=-0.10,
+                  theta_day_count_basis='365 calendar days'),
+        OptionLeg(strike=105, option_type='call', action='sell', theta=-0.06,
+                  theta_day_count_basis='365 calendar days'),
+    ]
+    assert ComplexStrategyAnalyzer._net_theta(known, 100) == pytest.approx(-4.0)
+    known[1].theta = None
+    assert ComplexStrategyAnalyzer._net_theta(known, 100) is None
+
+
+def test_module22_cache_rejects_locally_unverified_theta(monkeypatch):
+    from types import SimpleNamespace
+    from calculation_layer import module16_greeks
+    from calculation_layer.module22_optimal_strike import _calculate_greeks_cached
+
+    monkeypatch.setattr(
+        module16_greeks.GreeksCalculator,
+        'calculate_all_greeks',
+        lambda self, **kwargs: SimpleNamespace(
+            delta=.5, gamma=.01, theta=0.0, vega=.2, rho=.1,
+            theta_day_count_basis_verified=False,
+        ),
+    )
+    with pytest.raises(ValueError, match='Theta day-count basis is unverified'):
+        _calculate_greeks_cached(
+            'TEST_R08_UNVERIFIED', 100.01, 100.02, .0412, .1234, .2512, 'call',
+        )
+
+
+def test_portfolio_theta_exposure_is_unavailable_without_a_verified_basis():
+    from calculation_layer.portfolio_risk_evaluator import evaluate_portfolio_risk
+
+    result = evaluate_portfolio_risk([{
+        'option_type': 'C', 'quantity': 1, 'multiplier': 100,
+        'greeks': {'delta': .5, 'gamma': .01, 'vega': .2, 'theta': -.1},
+    }])
+
+    assert result['before']['theta'] is None
+    assert result['greek_coverage']['theta']['available_count'] == 0
+    assert 'option_theta_day_count_unverified' in result['risk_warnings']
+
+
+def test_greeks_views_label_unverified_provider_theta_without_daily_projection():
+    from output_layer.web_telegram_formatter import WebFormatter
+
+    raw = {'theta': -0.25, 'theta_day_count_basis': 'unverified',
+           'theta_day_count_basis_verified': False}
+    assert WebFormatter._display_theta(raw) == '原值 -0.25（基準未核實）'
+    assert '0.2500 ($/天)' not in WebFormatter._display_theta(raw)
+
+
+def test_module16_report_does_not_project_unknown_theta_basis():
+    from output_layer.report_generator import ReportGenerator
+
+    report = ReportGenerator()._format_module16_greeks({
+        'call': {
+            'delta': .5, 'gamma': .01, 'theta': -.25, 'vega': .2, 'rho': .1,
+            'theta_day_count_basis': 'unverified',
+            'theta_day_count_basis_verified': False,
+        },
+    })
+
+    assert '基準未核實' in report
+    assert '不作日損耗投射' in report
+    assert '0.2500/天' not in report
+
+
+def test_position_tracker_retains_raw_unverified_theta_without_using_it_for_loss():
+    from calculation_layer.module39_position_tracker import PositionTracker
+
+    result = PositionTracker().evaluate_position(
+        ticker='AAPL', current_price=100, strike=105, option_type='C',
+        days_to_expiry=45, premium=3,
+        greeks={'delta': .3, 'gamma': .02, 'theta': -.25, 'vega': .1},
+    )
+
+    assert result['greeks']['theta'] == -.25
+    assert result['greeks']['theta_day_count_basis_verified'] is False
+    assert result['greeks']['theta_per_calendar_day'] is None
+    assert result['greeks']['theta_pct_of_entry_per_day'] is None
 
 
 @pytest.mark.parametrize('basis,expected_theta', [

@@ -20,6 +20,7 @@ from typing import List, Dict, Optional, Tuple
 import pandas as pd
 
 from calculation_layer.volatility_units import decimal_vol
+from utils.options_calendar import CALENDAR_THETA_BASIS, theta_per_calendar_day
 from utils.option_contract_terms import resolve_contract_multiplier
 
 try:
@@ -41,7 +42,8 @@ class OptionLeg:
     premium: float = 0.0  # 單價
     delta: float = 0.0
     gamma: float = 0.0
-    theta: float = 0.0
+    theta: Optional[float] = None
+    theta_day_count_basis: str = "unverified"
     vega: float = 0.0
     iv: float = 0.0
     multiplier: Optional[int] = None
@@ -71,7 +73,9 @@ class StrategyResult:
     # 組合 Greeks
     net_delta: float = 0.0
     net_gamma: float = 0.0
-    net_theta: float = 0.0
+    net_theta: Optional[float] = None
+    theta_day_count_basis: str = "unverified"
+    theta_day_count_basis_verified: bool = False
     net_vega: float = 0.0
 
     # Assignment / early exercise risk (Priority A1)
@@ -97,7 +101,9 @@ class StrategyResult:
             'greeks': {
                 'delta': float(round(self.net_delta, 4)),
                 'gamma': float(round(self.net_gamma, 4)),
-                'theta': float(round(self.net_theta, 4)),
+                'theta': float(round(self.net_theta, 4)) if self.net_theta is not None else None,
+                'theta_day_count_basis': self.theta_day_count_basis,
+                'theta_day_count_basis_verified': self.theta_day_count_basis_verified,
                 'vega': float(round(self.net_vega, 4))
             },
             'score': float(round(self.priority_score, 1)),
@@ -307,8 +313,11 @@ class ComplexStrategyAnalyzer:
         }
 
         missing_fields = [name for name, value in greek_values.items() if value is None]
+        greek_values['theta'] = theta_per_calendar_day(leg.to_dict())
+        if greek_values['theta'] is None and 'theta' not in missing_fields:
+            missing_fields.append('theta')
         if not missing_fields:
-            return {name: float(value) for name, value in greek_values.items()}
+            return {name: float(value) if value is not None else None for name, value in greek_values.items()}
 
         strike_price = self._safe_numeric(leg.get('strike'))
         implied_volatility = self._resolve_leg_iv(leg, fallback_iv=fallback_iv)
@@ -337,14 +346,28 @@ class ComplexStrategyAnalyzer:
                     is_american=True,
                 )
                 for greek_name in missing_fields:
+                    if greek_name == 'theta' and getattr(estimated, 'theta_day_count_basis_verified', False) is not True:
+                        continue
                     greek_values[greek_name] = float(getattr(estimated, greek_name))
             except Exception as exc:
                 logger.debug("Greeks fallback failed for %s %.2f: %s", option_type, strike_price, exc)
 
         return {
-            name: float(value) if value is not None else 0.0
+            name: float(value) if value is not None else None
             for name, value in greek_values.items()
         }
+
+    @staticmethod
+    def _net_theta(legs: List[OptionLeg], multiplier: int) -> Optional[float]:
+        if any(
+            leg.theta is None or leg.theta_day_count_basis != CALENDAR_THETA_BASIS
+            for leg in legs
+        ):
+            return None
+        return sum(
+            (1 if leg.action == 'buy' else -1) * leg.quantity * float(leg.theta)
+            for leg in legs
+        ) * multiplier
 
     def _build_option_leg(
         self,
@@ -380,6 +403,7 @@ class ComplexStrategyAnalyzer:
             delta=greeks['delta'],
             gamma=greeks['gamma'],
             theta=greeks['theta'],
+            theta_day_count_basis=CALENDAR_THETA_BASIS if greeks['theta'] is not None else 'unverified',
             vega=greeks['vega'],
             iv=(resolved_iv * 100.0) if resolved_iv is not None else 0.0,
             multiplier=multiplier,
@@ -615,14 +639,16 @@ class ComplexStrategyAnalyzer:
                     # 修正: Sell leg contributes negative Greeks (for Long Gamma/Vega assets)
                     # Sell delta = -1 * leg.delta
                     # Sell gamma = -1 * leg.gamma
-                    net_theta= (-1 * leg1.theta * 1) + (leg2.theta * 1)
+                    net_theta=self._net_theta([leg1, leg2], multiplier)
                 )
 
                 # 重新精確計算 Greeks
                 # Sell action: quantity = -1
                 strat.net_delta = ((-1 * leg1.delta) + (1 * leg2.delta)) * multiplier
                 strat.net_gamma = ((-1 * leg1.gamma) + (1 * leg2.gamma)) * multiplier
-                strat.net_theta = ((-1 * leg1.theta) + (1 * leg2.theta)) * multiplier
+                strat.net_theta = self._net_theta(strat.legs, multiplier)
+                strat.theta_day_count_basis = CALENDAR_THETA_BASIS if strat.net_theta is not None else "unverified"
+                strat.theta_day_count_basis_verified = strat.net_theta is not None
                 strat.net_vega  = ((-1 * leg1.vega)  + (1 * leg2.vega)) * multiplier
                 self._attach_strategy_assignment_risk(
                     strategy=strat,
@@ -742,7 +768,9 @@ class ComplexStrategyAnalyzer:
                 priority_score=(net_premium / max_loss * 100) if max_loss > 0 else 0,
                 net_delta=best_put_spread.net_delta + best_call_spread.net_delta,
                 net_gamma=best_put_spread.net_gamma + best_call_spread.net_gamma,
-                net_theta=best_put_spread.net_theta + best_call_spread.net_theta,
+                net_theta=(best_put_spread.net_theta + best_call_spread.net_theta) if best_put_spread.net_theta is not None and best_call_spread.net_theta is not None else None,
+                theta_day_count_basis=CALENDAR_THETA_BASIS if best_put_spread.net_theta is not None and best_call_spread.net_theta is not None else "unverified",
+                theta_day_count_basis_verified=best_put_spread.net_theta is not None and best_call_spread.net_theta is not None,
                 net_vega=best_put_spread.net_vega + best_call_spread.net_vega
             )
             self._attach_strategy_assignment_risk(
@@ -857,7 +885,9 @@ class ComplexStrategyAnalyzer:
                         priority_score=50, # 基礎分
                         net_delta=(leg1.delta + leg2.delta) * multiplier,
                         net_gamma=(leg1.gamma + leg2.gamma) * multiplier,
-                        net_theta=(leg1.theta + leg2.theta) * multiplier,
+                        net_theta=self._net_theta([leg1, leg2], multiplier),
+                        theta_day_count_basis=CALENDAR_THETA_BASIS if leg1.theta is not None and leg2.theta is not None else "unverified",
+                        theta_day_count_basis_verified=leg1.theta is not None and leg2.theta is not None,
                         net_vega=(leg1.vega + leg2.vega) * multiplier
                     )
                     results['straddle'].append(straddle)
@@ -948,7 +978,9 @@ class ComplexStrategyAnalyzer:
                     priority_score=50,
                     net_delta=(leg1.delta + leg2.delta) * multiplier,
                     net_gamma=(leg1.gamma + leg2.gamma) * multiplier,
-                    net_theta=(leg1.theta + leg2.theta) * multiplier,
+                    net_theta=self._net_theta([leg1, leg2], multiplier),
+                    theta_day_count_basis=CALENDAR_THETA_BASIS if leg1.theta is not None and leg2.theta is not None else "unverified",
+                    theta_day_count_basis_verified=leg1.theta is not None and leg2.theta is not None,
                     net_vega=(leg1.vega + leg2.vega) * multiplier
                 )
                 results['strangle'].append(strangle)

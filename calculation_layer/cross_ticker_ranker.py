@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Iterable, List
 
 from calculation_layer.entry_exit_timing import evaluate_entry_exit_timing
+from utils.options_calendar import theta_basis_metadata, theta_per_calendar_day
 from utils.option_contract_terms import resolve_contract_multiplier
 from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
@@ -1207,7 +1208,7 @@ def _candidate_timing(contract: Dict[str, Any], strategy: str, expiry: str,
         event_days=contract.get("event_days"),
         expected_move_pct=expected_move_pct,
         breakeven_move_pct=breakeven_move_pct,
-        theta_daily=contract.get("theta_daily", contract.get("theta")),
+        theta_daily=theta_per_calendar_day(contract),
         iv_crush_risk=contract.get("iv_crush_risk"),
         trend_confirmation=contract.get("trend_confirmation"),
         direction=direction,
@@ -1359,7 +1360,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                           "rho": _safe_float(contract.get("rho")),
                           "theta_unit": _safe_text(contract.get("theta_unit")),
                           "vega_unit": _safe_text(contract.get("vega_unit")),
-                          "theta_day_count_basis": _safe_text(contract.get("theta_day_count_basis")),
+                          **theta_basis_metadata(contract),
                           "vega_basis": _safe_text(contract.get("vega_basis")),
                           "greeks_source_effective": _safe_text(contract.get("greeks_source_effective")),
                           "iv_source_effective": _safe_text(contract.get("iv_source_effective")),

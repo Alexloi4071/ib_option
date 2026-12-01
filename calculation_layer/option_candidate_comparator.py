@@ -14,6 +14,7 @@ from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
 from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
 from calculation_layer.unified_contract_evaluator import UnifiedContractEvaluator
+from utils.options_calendar import theta_basis_metadata
 from utils.option_contract_terms import resolve_contract_multiplier
 
 
@@ -938,6 +939,7 @@ class OptionCandidateComparator:
             "delta": greeks.get("delta"),
             "gamma": greeks.get("gamma"),
             "theta": greeks.get("theta"),
+            **theta_basis_metadata(contract),
             "vega": greeks.get("vega"),
             "volume": volume,
             "open_interest": open_interest,
@@ -1214,6 +1216,7 @@ class OptionCandidateComparator:
             "assignment_gate", "assignment_gate_reasons", "assignment_data_confidence",
             "deliverable_status", "deliverable", "covered_status", "assignment_capital_status",
             "iv", "volatility_source", "delta", "gamma", "theta", "vega", "spread_pct",
+            "theta_day_count_basis", "theta_day_count_basis_verified", "theta_unit",
             "volume", "open_interest", "execution_gate", "contract_identity",
             "execution_blockers", "execution_review_reasons", "quote_quality", "risk_gate",
             "model_assumptions",

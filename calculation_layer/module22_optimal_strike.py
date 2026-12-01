@@ -28,6 +28,12 @@ from calculation_layer.event_volatility_context import build_event_volatility_co
 from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.module41_volatility_surface import VolatilitySurface
 from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
+from utils.options_calendar import (
+    CALENDAR_DAYS_PER_YEAR,
+    CALENDAR_THETA_BASIS,
+    theta_per_calendar_day,
+    verified_theta_basis,
+)
 from utils.option_contract_terms import resolve_contract_multiplier
 
 # 導入異動偵測模塊
@@ -128,13 +134,14 @@ def _calculate_greeks_cached(
             dividend_yield=dividend_yield
         )
 
+        if getattr(result, 'theta_day_count_basis_verified', False) is not True:
+            raise ValueError('Local Theta day-count basis is unverified')
+
         # 返回 tuple（hashable）
         return (
             result.delta,
             result.gamma,
-            # Module 16 publishes theta per 252-day year. Strike scoring
-            # and horizons below use calendar days; convert exactly once.
-            result.theta * 252.0 / 365.0,
+            result.theta,
             result.vega,
             result.rho
         )
@@ -171,7 +178,8 @@ class StrikeAnalysis:
     theta: float = 0.0
     vega: float = 0.0
     theta_unit: str = 'USD per calendar day'
-    theta_day_count_basis: str = '365 calendar days'
+    theta_day_count_basis: str = CALENDAR_THETA_BASIS
+    theta_day_count_basis_verified: bool = True
     vega_unit: str = 'USD per volatility point'
     theta_source: Optional[str] = None
     greek_unit_warnings: List[str] = field(default_factory=list)
@@ -273,6 +281,7 @@ class StrikeAnalysis:
     raw_delta: Optional[float] = None
     raw_gamma: Optional[float] = None
     raw_theta: Optional[float] = None
+    raw_theta_day_count_basis: str = 'unverified'
     raw_vega: Optional[float] = None
     raw_greeks_missing_fields: List[str] = field(default_factory=list)
     greeks_source_raw: Optional[str] = None
@@ -298,6 +307,7 @@ class StrikeAnalysis:
             'vega': round(self.vega, 4),
             'theta_unit': self.theta_unit,
             'theta_day_count_basis': self.theta_day_count_basis,
+            'theta_day_count_basis_verified': self.theta_day_count_basis_verified,
             'vega_unit': self.vega_unit,
             'theta_source': self.theta_source,
             'greek_unit_warnings': self.greek_unit_warnings,
@@ -308,6 +318,7 @@ class StrikeAnalysis:
             'raw_delta': self.raw_delta,
             'raw_gamma': self.raw_gamma,
             'raw_theta': self.raw_theta,
+            'raw_theta_day_count_basis': self.raw_theta_day_count_basis,
             'raw_vega': self.raw_vega,
             'data_missing_fields': self.data_missing_fields,
             'raw_greeks_missing_fields': self.raw_greeks_missing_fields,
@@ -886,12 +897,15 @@ class OptimalStrikeCalculator:
         ``BS`` accepts analytic annual theta and vega per decimal volatility.
         """
         if source == 'BS':
-            return theta / 365.0, vega / 100.0
-        if theta_day_count_basis == '365 calendar days':
-            return theta, vega
-        if theta_day_count_basis == '252 trading days':
-            return theta * 252.0 / 365.0, vega
-        raise ValueError('Theta day-count basis must be explicitly verified')
+            return theta / CALENDAR_DAYS_PER_YEAR, vega / 100.0
+        calendar_theta = theta_per_calendar_day({
+            'theta': theta,
+            'theta_day_count_basis': theta_day_count_basis,
+            'theta_day_count_basis_verified': True,
+        })
+        if calendar_theta is None:
+            raise ValueError('Theta day-count basis must be explicitly verified')
+        return calendar_theta, vega
 
 
     def _get_corrected_iv(
@@ -1315,6 +1329,7 @@ class OptimalStrikeCalculator:
                     'vega': round(s.vega, 4),
                     'theta_unit': s.theta_unit,
                     'theta_day_count_basis': s.theta_day_count_basis,
+                    'theta_day_count_basis_verified': s.theta_day_count_basis_verified,
                     'vega_unit': s.vega_unit,
                     'theta_source': s.theta_source,
                     'greek_unit_warnings': s.greek_unit_warnings,
@@ -1325,6 +1340,7 @@ class OptimalStrikeCalculator:
                     'raw_delta': s.raw_delta,
                     'raw_gamma': s.raw_gamma,
                     'raw_theta': s.raw_theta,
+                    'raw_theta_day_count_basis': s.raw_theta_day_count_basis,
                     'raw_vega': s.raw_vega,
                     'data_missing_fields': s.data_missing_fields,
                     'iv': round(s.iv, 2),
@@ -1931,6 +1947,7 @@ class OptimalStrikeCalculator:
             raw_delta = _coerce_optional_float(delta)
             raw_gamma = _coerce_optional_float(gamma)
             raw_theta = _coerce_optional_float(theta)
+            raw_theta_basis = verified_theta_basis(option)
             raw_vega = _coerce_optional_float(vega)
             raw_greeks_missing_fields = list(option.get('raw_greeks_missing_fields') or [])
             for field_name, raw_value in (
@@ -1997,15 +2014,9 @@ class OptimalStrikeCalculator:
 
                 # Historical IBKR rows carry an old, unverified 252-day
                 # label. Do not treat that label itself as provider evidence.
-                verified_basis = (
-                    option.get('theta_day_count_basis')
-                    if option.get('theta_day_count_basis_verified') is True
-                    else None
-                )
-                if verified_basis in {'252 trading days', '365 calendar days'}:
+                if raw_theta_basis != 'unverified':
                     theta, vega = self._normalize_greeks(
-                        theta, vega, source=greeks_source,
-                        theta_day_count_basis=verified_basis,
+                        theta, vega, theta_day_count_basis=raw_theta_basis,
                     )
                 else:
                     # Preserve raw theta, and explicitly substitute a local
@@ -2015,7 +2026,7 @@ class OptimalStrikeCalculator:
                     theta = GreeksCalculator()._calculate_theta_annual(
                         current_price, strike, risk_free_rate, time_to_expiry,
                         corrected_iv, option_type, dividend_yield,
-                    ) / 365.0
+                    ) / CALENDAR_DAYS_PER_YEAR
                     theta_source = 'local_black_scholes_theta_basis_fallback'
                     greek_unit_warnings.append('來源 Theta 日基準未驗證；評分改用本地歐式模型的日曆日 Theta，原值另存。')
 
@@ -2086,6 +2097,7 @@ class OptimalStrikeCalculator:
             analysis.raw_delta = raw_delta
             analysis.raw_gamma = raw_gamma
             analysis.raw_theta = raw_theta
+            analysis.raw_theta_day_count_basis = raw_theta_basis
             analysis.raw_vega = raw_vega
             analysis.raw_greeks_missing_fields = raw_greeks_missing_fields
             analysis.greeks_source_raw = greeks_source_raw

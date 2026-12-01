@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 from typing import Any, Dict, Optional
+from utils.options_calendar import theta_basis_metadata, theta_per_calendar_day
 from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,16 @@ class PositionTracker:
 
         delta = self._first_number(greeks.get("delta"), contract_quote.get("delta")) or 0.0
         gamma = self._first_number(greeks.get("gamma"), contract_quote.get("gamma")) or 0.0
-        theta = self._first_number(greeks.get("theta"), contract_quote.get("theta")) or 0.0
+        if theta_per_calendar_day(greeks) is not None:
+            theta_quote = greeks
+        elif theta_per_calendar_day(contract_quote) is not None:
+            theta_quote = contract_quote
+        elif self._first_number(greeks.get("theta")) is not None:
+            theta_quote = greeks
+        else:
+            theta_quote = contract_quote
+        raw_theta = self._first_number(theta_quote.get("theta"))
+        theta = theta_per_calendar_day(theta_quote)
         vega = self._first_number(greeks.get("vega"), contract_quote.get("vega"))
         iv_percent = self._first_number(
             contract_quote.get("implied_volatility_percent"),
@@ -136,14 +146,14 @@ class PositionTracker:
 
         theta_per_contract = (
             theta * multiplier
-            if multiplier_status == 'valid' and multiplier is not None
+            if theta is not None and multiplier_status == 'valid' and multiplier is not None
             else None
         )
-        if premium_known and premium > 0 and theta < 0:
+        if premium_known and premium > 0 and theta is not None and theta < 0:
             theta_pct_per_day = abs(theta) / premium * 100.0
             if theta_pct_per_day >= 3.0:
                 action_score += 1
-                reasoning.append(f"Theta drag is high at about {theta_pct_per_day:.1f}% of entry premium per day.")
+                reasoning.append(f"Theta drag is high at about {theta_pct_per_day:.1f}% of entry premium per calendar day.")
         else:
             theta_pct_per_day = None
 
@@ -227,7 +237,9 @@ class PositionTracker:
             "greeks": {
                 "delta": delta,
                 "gamma": gamma,
-                "theta": theta,
+                "theta": raw_theta,
+                **theta_basis_metadata(theta_quote),
+                "theta_per_calendar_day": theta,
                 "theta_per_contract": theta_per_contract,
                 "theta_pct_of_entry_per_day": theta_pct_per_day,
                 "vega": vega,

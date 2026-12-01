@@ -13,6 +13,7 @@ Interactive Brokers (IBKR) API 客戶端
 """
 
 import logging
+from utils.options_calendar import theta_basis_metadata
 from utils.option_contract_terms import resolve_contract_multiplier
 import time
 import os
@@ -1916,6 +1917,8 @@ class IBKRClient:
                 result['greeks_converged'] = convergence_result['converged']
                 result['convergence_time'] = convergence_result['convergence_time']
                 result['greeks_source'] = 'ibkr_model'
+                result.update(theta_basis_metadata({}))
+
                 
                 # 驗證 undPrice
                 if greeks.get('undPrice'):
@@ -2014,6 +2017,7 @@ class IBKRClient:
                                     result['delta'] = local_greeks.delta
                                     result['gamma'] = local_greeks.gamma
                                     result['theta'] = local_greeks.theta
+                                    result.update(theta_basis_metadata(vars(local_greeks)))
                                     result['vega'] = local_greeks.vega
                                     result['rho'] = local_greeks.rho
                                     result['impliedVol'] = volatility * 100  # Convert to percentage
@@ -2314,6 +2318,7 @@ class IBKRClient:
                     result['undPrice'] = ticker_data.modelGreeks.undPrice
                     result['optPrice'] = ticker_data.modelGreeks.optPrice
                     result['greeks_source'] = 'ibkr_model'
+                    result.update(theta_basis_metadata({}))
                     
                     # 檢查 IV 異常
                     if result.get('impliedVolatility') and result['impliedVolatility'] > IV_SPIKE_THRESHOLD * 100.0:

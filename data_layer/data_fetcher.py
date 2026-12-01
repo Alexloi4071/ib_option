@@ -23,6 +23,7 @@ from typing import Dict, Optional, Any, List
 import logging
 import sys
 import os
+from utils.options_calendar import theta_basis_metadata
 from utils.yfinance_patch import get_patched_session
 
 # 添加config模塊到路徑
@@ -2698,9 +2699,7 @@ class DataFetcher:
                             contract['greeks_source_mixed'] = len(filled_fields) < len(required_greeks)
                             if 'theta' in filled_fields:
                                 contract['theta_source'] = 'local_calculator_fallback'
-                                contract['theta_unit'] = 'USD per trading day'
-                                contract['theta_day_count_basis'] = '252 trading days'
-                                contract['theta_day_count_basis_verified'] = True
+                                contract.update(theta_basis_metadata(local_values))
                             if 'vega' in filled_fields:
                                 contract['vega_unit'] = 'USD per volatility point'
                             contract['greeks_source'] = 'local_calculator_fallback'
@@ -6225,6 +6224,7 @@ class DataFetcher:
                         'theta': greeks_result.theta,
                         'vega': greeks_result.vega,
                         'rho': greeks_result.rho,
+                        **theta_basis_metadata(vars(greeks_result)),
                         'source': 'Self-Calculated (BS Model)'
                     }
 

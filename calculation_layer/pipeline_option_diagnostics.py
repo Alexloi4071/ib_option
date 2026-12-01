@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional
 from calculation_layer.unified_contract_evaluator import UnifiedContractEvaluator
+from utils.options_calendar import theta_basis_metadata, theta_per_calendar_day
 from utils.option_contract_terms import resolve_contract_multiplier
 from calculation_layer.entry_exit_timing import evaluate_entry_exit_timing
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
@@ -233,7 +234,7 @@ class OptionPipelineDiagnostics:
                     event_days=timing_context.get('event_days'),
                     expected_move_pct=timing_context.get('expected_move_pct'),
                     breakeven_move_pct=(float(item['breakeven']) - float(current_price)) / float(current_price) * 100 if item.get('breakeven') and current_price else None,
-                    theta_daily=(item.get('greeks') or {}).get('theta'),
+                    theta_daily=theta_per_calendar_day(item.get('greeks') or {}),
                     iv_crush_risk=timing_context.get('iv_crush_risk'),
                     trend_confirmation=timing_context.get('trend_confirmation', {}).get(strategy_direction) if isinstance(timing_context.get('trend_confirmation'), dict) else timing_context.get('trend_confirmation'),
                     direction=strategy_direction,
@@ -429,8 +430,7 @@ class OptionPipelineDiagnostics:
                         row.get('calculation_metadata')
                         if isinstance(row.get('calculation_metadata'), dict) else None
                     ),
-                    'theta_unit': row.get('theta_unit'),
-                    'theta_day_count_basis': row.get('theta_day_count_basis'),
+                    **theta_basis_metadata(row),
                     'vega_unit': row.get('vega_unit'),
                     'vega_basis': row.get('vega_basis'),
                     'data_source': row_source,
@@ -624,9 +624,12 @@ class OptionPipelineDiagnostics:
             'current_option_price': contract.get('mark_price'),
             'bid': contract.get('bid'),
             'ask': contract.get('ask'),
-            'greeks': contract.get('greeks') or {
+            'greeks': {
+                **(contract.get('greeks') or {
                 key: contract.get(key) for key in ('delta', 'gamma', 'theta', 'vega', 'rho')
                 if contract.get(key) is not None
+                }),
+                **theta_basis_metadata(contract),
             },
             'iv': contract.get('impliedVolatility', contract.get('implied_volatility')),
             'liquidity': {
@@ -666,7 +669,7 @@ class OptionPipelineDiagnostics:
             days_to_expiration=days_to_expiration,
             expected_move_pct=expected_move_pct,
             breakeven_move_pct=breakeven_move_pct,
-            theta_daily=(evaluated.get('greeks') or {}).get('theta'),
+            theta_daily=theta_per_calendar_day(evaluated.get('greeks') or {}),
             trend_confirmation=contract.get('trend_confirmation'),
             direction=contract.get('direction', 'bullish' if strategy_key.endswith('call') else 'bearish'),
             current_price=current_price,
