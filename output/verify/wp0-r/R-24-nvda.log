@@ -1,0 +1,8 @@
+R-24 NVDA saved-snapshot revaluation check
+Date: 2026-12-01
+
+Required source: NVDA 2026-11-25 saved snapshot.
+Repository search result: no such source snapshot exists in this branch.
+Available NVDA artifact is a 2026-12-01 Live batch output and is not substituted for the required historical source.
+
+Result: UNVERIFIED. No NVDA 2026-11-25 revaluation was run, and no row counts, K=115 trace, or eligibility numbers are claimed from the missing source.

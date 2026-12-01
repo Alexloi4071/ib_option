@@ -2,7 +2,7 @@
 
 更新於 2026-12-01（澳門時間）
 
-**WP0-R 進度為 23/24（95.8%）。** R-01 至 R-20 已逐項完成離線驗收，R-21 已完成 repository-side 部分但 T-36 仍未完成，R-22 已完成預檢修復，R-23 已刪除 stray notebook，R-24 尚未開始。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 進度為 24/24（100% task execution）。** R-01 至 R-23 已逐項完成，R-24 已完成但驗收結果為 PARTIAL：全套測試保留 1 個已知 Theta 基準失敗，指定 NVDA 2026-11-25 快照缺失；T-36 使用者端撤銷／輪替及 Git 歷史清理仍未完成。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
@@ -296,9 +296,17 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 
 - 已刪除規格基準中只含 Colab badge、沒有程式或數據的 `Untitled0.ipynb`。刪除是獨立提交，沒有改動其他 notebook 或 Web layer。
 
+### R-24 全套離線驗收 — PARTIAL
+
+- 受影響測試基線：`python -m pytest tests/test_report_summary_consistency.py tests/test_option_decision_report.py tests/test_cross_ticker_rank_runner.py -q`，結果 **127 passed、1 warning、5.45 秒**。完整輸出見 [R-24-baseline.log](../output/verify/wp0-r/R-24-baseline.log)。
+- 全套測試：`python -m pytest -q`，PowerShell 設定 `IBKR_ENABLED=False`，結果 **1,137 passed、1 failed、1 skipped、5 warnings、162.22 秒**。唯一失敗是既有 `tests/test_module22_priority_a3.py::test_position_tracker_uses_live_contract_expected_move_for_nasa_like_long_call`，期望未核實 Theta 仍有 `theta_per_contract=-3.259`，現行 R-08 規則正確保留為 `None`；本 R-24 沒有刪改或放寬該測試。完整輸出見 [R-24-full.log](../output/verify/wp0-r/R-24-full.log)。
+- 保存資料 acceptance audit 在今天的 GOOG Live JSON 以離線方式執行，結果 `status=PASS`、`internal_consistency=PASS`、`report_disclosure=PASS`、`unique_ranked_rows=20`。`provider_price_truth_verified=false`、`empirical_probabilities_verified=false`、`quote_condition_and_oi_asof_verified=false`，所以 PASS 只代表保存資料的內部一致性，不代表行情真值、OI 日期或勝率已驗證。證據見 [R-24-acceptance-GOOG.log](../output/verify/wp0-r/R-24-acceptance-GOOG.log) 及 JSON artifact。
+- 規格要求的 NVDA 2026-11-25 原始快照在本分支不存在。沒有用 2026-12-01 Live NVDA 輸出代替，相關數字保持 `UNVERIFIED`，見 [R-24-nvda.log](../output/verify/wp0-r/R-24-nvda.log)。
+- 本項為 PARTIAL，原因是全套測試保留一個已知 Theta 基準不一致測試失敗，且指定 NVDA 歷史快照缺失；沒有隱藏這兩項限制。
+
 ### 規格逐項對照
 
-本輪核對 24 項，完成驗收 23 項（95.8%）。R-24 是最後一項；T-36 的使用者端撤銷／輪替與 Git 歷史清理仍未完成，但不再另列為 WP0-R task。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，24 項均已執行（100% task execution），其中 R-24 驗收結果為 PARTIAL。全套測試仍有 1 個已知 Theta 基準失敗，指定 NVDA 2026-11-25 快照缺失；T-36 的使用者端撤銷／輪替與 Git 歷史清理仍未完成，但不再另列為 WP0-R task。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -325,7 +333,7 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 | R-21 金鑰與 RLS | 部分核實。工作樹沒有 `.env`，硬編碼秘密掃描為 0；[SQL](../supabase_schema.sql#L70) 四張表均啟用了 RLS 且沒有匿名政策。[資料庫用戶端](../data_layer/database_manager.py#L19) 只以環境 key 做 REST insert。供應商撤銷／輪替 proof、部署狀態及 Git 歷史清理不能由 clone 證明。 | **部分完成，安全驗收未完成，見 R-21.log**。 |
 | R-22 Live 批次 | 屬實。[腳本](../scripts/wp0_live_batch_20261201.ps1) 原本沒有預檢，目標時間過後可直接啟動，個別 ticker 失敗也會繼續下一個。 | **完成預檢修復，見 R-22.log**。Live 輸出留待 R-24 審查，沒有納入本任務 commit。 |
 | R-23 Colab 檔案 | 屬實。規格基準含 `Untitled0.ipynb`，只有一格 Markdown badge。 | **完成，已獨立刪除。** |
-| R-24 全套驗收 | 規格基準缺少原始 NVDA 快照及舊測試日誌。現有本機驗收紀錄不等於重跑證據。 | 待 R-01 至 R-23 提交後執行。 |
+| R-24 全套驗收 | 規格基準缺少原始 NVDA 快照及舊測試日誌。現有本機驗收紀錄不等於重跑證據。 | **PARTIAL，已完成執行並提交完整 logs；全套測試 1 個已知失敗，NVDA 舊快照 `UNVERIFIED`。** |
 
 ### 附錄 A 核對
 

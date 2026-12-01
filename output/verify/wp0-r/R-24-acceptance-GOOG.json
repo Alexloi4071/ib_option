@@ -1,0 +1,1450 @@
+{
+  "schema_version": "saved_rth_acceptance_audit_v1",
+  "status": "PASS",
+  "audited_at": "2026-12-01T15:10:52+00:00",
+  "source": "D:\\option_trading_system_wp0_r\\output\\cross_ticker_rankings\\live_20261201_223000_GOOG_20261231.json",
+  "source_sha256": "2d48be809ca32e1ac31d9b76789027226a8b34c75f44a95983150e10134b18a0",
+  "report": "D:\\option_trading_system_wp0_r\\output\\GOOG\\report_GOOG_20261201_223000.txt",
+  "internal_consistency": {
+    "status": "PASS",
+    "errors": [],
+    "lineage": {
+      "schema_version": "saved_option_lineage_audit_v1",
+      "audited_at": "2026-12-01T15:10:19+00:00",
+      "status": "numeric_lineage_pass_with_limitations",
+      "counts": {
+        "chains": 1,
+        "contracts": 94,
+        "iv_pairs_checked": 83,
+        "volume_zero": 64,
+        "open_interest_zero": 8,
+        "two_sided_non_crossed": 94,
+        "per_contract_stock_quote_context": 94,
+        "model_computation_timestamp_unavailable": 83,
+        "provider_quote_timestamp_unavailable": 94,
+        "open_interest_positive": 74,
+        "volume_positive": 30,
+        "open_interest_missing": 12
+      },
+      "error_counts": {},
+      "limitation_counts": {
+        "theta_day_basis_unverified": 83,
+        "oi_asof_unavailable": 94,
+        "quote_condition_unavailable": 94,
+        "share_deliverable_unverified": 94,
+        "explicit_iv_unit_pair_unavailable": 11
+      },
+      "examples": {
+        "theta_day_basis_unverified": [
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 950179087,
+            "strike": 195.0,
+            "right": "C"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944932404,
+            "strike": 200.0,
+            "right": "C"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944932500,
+            "strike": 205.0,
+            "right": "C"
+          }
+        ],
+        "oi_asof_unavailable": [
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 950179087,
+            "strike": 195.0,
+            "right": "C"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944932404,
+            "strike": 200.0,
+            "right": "C"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944932500,
+            "strike": 205.0,
+            "right": "C"
+          }
+        ],
+        "quote_condition_unavailable": [
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 950179087,
+            "strike": 195.0,
+            "right": "C"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944932404,
+            "strike": 200.0,
+            "right": "C"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944932500,
+            "strike": 205.0,
+            "right": "C"
+          }
+        ],
+        "share_deliverable_unverified": [
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 950179087,
+            "strike": 195.0,
+            "right": "C"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944932404,
+            "strike": 200.0,
+            "right": "C"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944932500,
+            "strike": 205.0,
+            "right": "C"
+          }
+        ],
+        "explicit_iv_unit_pair_unavailable": [
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944502490,
+            "strike": 360.0,
+            "right": "P"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944933627,
+            "strike": 365.0,
+            "right": "P"
+          },
+          {
+            "chain": "GOOG:2026-12-31",
+            "con_id": 944933671,
+            "strike": 370.0,
+            "right": "P"
+          }
+        ]
+      },
+      "fetch_counts": {
+        "GOOG:2026-12-31": 1
+      },
+      "chain_observation_ranges": {
+        "GOOG:2026-12-31": {
+          "first": "2026-12-01T14:43:10+00:00",
+          "last": "2026-12-01T14:43:22+00:00"
+        }
+      },
+      "option_model_vs_stock_price_difference_pct": {
+        "min": 0.23228496218458547,
+        "max": 0.2408417315473963,
+        "count": 83,
+        "interpretation": "different_observations_not_verified_provider_price_error"
+      },
+      "stock_option_observation_gap_seconds": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "iv_alias_precision": {
+        "relative_tolerance": 2e-07,
+        "absolute_tolerance_percent_points": 1e-07,
+        "max_observed_abs_difference_percent_points": 3.814697265625e-06,
+        "basis": "independent_float32_alias_storage"
+      },
+      "scope": "internal_contract_identity_explicit_units_and_saved_fetch_counts",
+      "provider_price_truth_verified": false,
+      "execution_quality_accepted": false,
+      "empirical_probability_accepted": false,
+      "external_network_requests": 0
+    },
+    "selected_payoff": {
+      "audited_at": "2026-12-01T15:10:52.495768+00:00",
+      "status": "repair_batch_checks_pass",
+      "counts": {
+        "contracts": 94,
+        "stock_contexts": 94,
+        "ranked_rows_checked": 20,
+        "arithmetic_fields_checked": 120
+      },
+      "errors": [],
+      "stock_monitor_requests": {
+        "GOOG": {
+          "status": "subscribed",
+          "ticker": "GOOG",
+          "requests": 1
+        }
+      },
+      "scope": "saved_ingestion_and_selected_row_payoff_arithmetic",
+      "provider_price_truth_verified": false,
+      "all_formulas_verified": false,
+      "empirical_probability_verified": false,
+      "external_requests": 0
+    },
+    "full_candidate_arithmetic": {
+      "status": "PASS",
+      "source_contracts": 94,
+      "expected_candidate_count": 188,
+      "recomputed_candidate_count": 188,
+      "compared_persisted_rows": 188,
+      "persisted_full_candidate_rows": 188,
+      "full_candidate_rows_available": true,
+      "formula_fields_checked": 1316,
+      "strategy_counts_reconstructed": {
+        "long_call": 47,
+        "long_put": 47,
+        "short_call": 47,
+        "short_put": 47
+      },
+      "limitations": {
+        "persisted_full_candidate_rows": 188
+      },
+      "errors": [],
+      "scope": "full_saved_candidate_rows_compared_field_by_field_and_payoffs_cross_checked_against_independent_formulas"
+    },
+    "ranked_rows": {
+      "status": "PASS",
+      "displayed_copies_checked": 56,
+      "unique_ranked_rows": 20,
+      "copies_by_view": {
+        "ranked": 20,
+        "top_3_by_strategy.long_call": 3,
+        "top_3_by_strategy.long_put": 3,
+        "top_3_by_strategy.short_call": 3,
+        "top_3_by_strategy.short_put": 3,
+        "strategy_rankings.long_call.top_3": 3,
+        "strategy_rankings.long_call.reviewable_top_3": 3,
+        "strategy_rankings.long_put.top_3": 3,
+        "strategy_rankings.long_put.reviewable_top_3": 3,
+        "strategy_rankings.short_call.top_3": 3,
+        "strategy_rankings.short_call.reviewable_top_3": 3,
+        "strategy_rankings.short_put.top_3": 3,
+        "strategy_rankings.short_put.reviewable_top_3": 3
+      },
+      "strategy_counts": {
+        "long_call": 5,
+        "long_put": 5,
+        "short_call": 5,
+        "short_put": 5
+      },
+      "errors": [],
+      "exchange_resolution_by_snapshot": {
+        "resolved": 93,
+        "partial": 1
+      },
+      "exchange_resolution_semantics": "Resolved exchange lists identify the exchange(s) posting the quoted bid/ask/last. They do not identify or guarantee the venue of a future execution.",
+      "scope": "persisted_rankings_only_not_the_full_candidate_universe"
+    },
+    "four_strategies_in_saved_rankings": {
+      "long_call": true,
+      "long_put": true,
+      "short_call": true,
+      "short_put": true
+    }
+  },
+  "execution_quality": {
+    "status": "partial",
+    "scope": "full_candidate_universe_quote_quality_gate",
+    "candidate_count": 188,
+    "review_candidate_count": 44,
+    "diagnostic_only_count": 144,
+    "blocker_counts": {
+      "entry_price_below_intrinsic": 26,
+      "invalid_quote_value": 134,
+      "wide_spread": 58
+    },
+    "provider_evidence_warning_counts": {
+      "open_interest_not_fresh": 24,
+      "quote_condition_unverified": 188
+    },
+    "blocker_counts_by_strategy": {
+      "long_call": {
+        "invalid_quote_value": 35,
+        "wide_spread": 19
+      },
+      "long_put": {
+        "invalid_quote_value": 32,
+        "wide_spread": 10
+      },
+      "short_call": {
+        "entry_price_below_intrinsic": 5,
+        "invalid_quote_value": 35,
+        "wide_spread": 19
+      },
+      "short_put": {
+        "entry_price_below_intrinsic": 21,
+        "invalid_quote_value": 32,
+        "wide_spread": 10
+      }
+    },
+    "blocker_combinations": {
+      "entry_price_below_intrinsic|invalid_quote_value": 26,
+      "invalid_quote_value": 60,
+      "invalid_quote_value|wide_spread": 48,
+      "wide_spread": 10
+    },
+    "provider_evidence_only_blocked_count": 0,
+    "other_blocked_count": 144,
+    "unclassified_blocked_count": 0,
+    "counterfactual_review_candidate_count_after_removing_provider_evidence_gates": 44,
+    "counterfactual_is_diagnostic_only": true,
+    "by_strategy": {
+      "long_call": {
+        "candidate_count": 47,
+        "review_candidate_count": 10,
+        "diagnostic_only_count": 37,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 37,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "invalid_quote_value": 35,
+          "wide_spread": 19
+        },
+        "provider_warning_counts": {
+          "quote_condition_unverified": 47
+        }
+      },
+      "long_put": {
+        "candidate_count": 47,
+        "review_candidate_count": 12,
+        "diagnostic_only_count": 35,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 35,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "invalid_quote_value": 32,
+          "wide_spread": 10
+        },
+        "provider_warning_counts": {
+          "open_interest_not_fresh": 12,
+          "quote_condition_unverified": 47
+        }
+      },
+      "short_call": {
+        "candidate_count": 47,
+        "review_candidate_count": 10,
+        "diagnostic_only_count": 37,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 37,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 5,
+          "invalid_quote_value": 35,
+          "wide_spread": 19
+        },
+        "provider_warning_counts": {
+          "quote_condition_unverified": 47
+        }
+      },
+      "short_put": {
+        "candidate_count": 47,
+        "review_candidate_count": 12,
+        "diagnostic_only_count": 35,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 35,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 21,
+          "invalid_quote_value": 32,
+          "wide_spread": 10
+        },
+        "provider_warning_counts": {
+          "open_interest_not_fresh": 12,
+          "quote_condition_unverified": 47
+        }
+      }
+    },
+    "meaning": "Quote-quality review status only; it does not authorize order submission or establish account suitability.",
+    "counterfactual_meaning": "Sensitivity count only. Provider evidence fields unavailable from IBKR are reported as warnings and do not establish that a candidate is suitable or executable."
+  },
+  "decision": {
+    "GOOG:2026-12-31": {
+      "status": "available",
+      "action": "NO_TRADE",
+      "selected_candidate": null,
+      "selection_scope": "independent_strategies",
+      "forecast_source": "volatility_forecast_ensemble",
+      "forecast_volatility_decimal": 0.338417,
+      "probability_calibrated": false,
+      "ranking_basis": "within_strategy_feature_rank_with_shared_forecast_payoffs_before_costs",
+      "direction_bias": "neutral",
+      "direction_status": "available",
+      "direction_reason": "技術方向中性；現有四種單腿策略均有方向曝險",
+      "direction_context": {
+        "source": "daily_price_technical_only",
+        "technical_status": "available",
+        "trend": "Neutral",
+        "score": 10.0,
+        "daily_data_source": "IBKR",
+        "last_completed_session": "2026-11-30",
+        "news_sentiment_included": false
+      },
+      "strategy_summary": {
+        "long_call": {
+          "candidate_count": 47,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_call",
+            "expiration": "2026-12-31",
+            "strike": 290.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 14.949999809265137,
+            "entry_price_source": "ask",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944499964,
+              "localSymbol": "GOOG  261231C00290000",
+              "tradingClass": "GOOG",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "GOOG",
+              "expiration": "2026-12-31",
+              "strike": 290.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.338417,
+              "horizon_years": 0.08290799423398656,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -214.64496018923285,
+              "ev_forecast_vol": -214.64496018923285,
+              "ev_at_market_iv": -166.83275410619274,
+              "market_iv_decimal": 0.35278648138046265,
+              "expected_return_on_max_loss": -0.14357522603860398,
+              "max_loss_per_contract": 1494.9999809265137,
+              "max_profit_per_contract": null,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 1494.9999809265137,
+              "entry_debit_per_contract": 1494.9999809265137,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 304.94999980926514,
+              "probability_of_profit_at_expiry": 0.3211826845170753,
+              "probability_of_finishing_itm": 0.5205227979430688,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": null,
+              "comparability_reasons": [],
+              "eligible": true,
+              "eligibility_reason_code": null,
+              "comparability": "comparable_within_strategy",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "neutral",
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 66.7106,
+            "delta": 0.5693235993385315
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 290.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 14.949999809265137,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944499964,
+                "localSymbol": "GOOG  261231C00290000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 290.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -214.64496018923285,
+                "ev_forecast_vol": -214.64496018923285,
+                "ev_at_market_iv": -166.83275410619274,
+                "market_iv_decimal": 0.35278648138046265,
+                "expected_return_on_max_loss": -0.14357522603860398,
+                "max_loss_per_contract": 1494.9999809265137,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1494.9999809265137,
+                "entry_debit_per_contract": 1494.9999809265137,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 304.94999980926514,
+                "probability_of_profit_at_expiry": 0.3211826845170753,
+                "probability_of_finishing_itm": 0.5205227979430688,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 66.7106,
+              "delta": 0.5693235993385315
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 295.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 12.050000190734863,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944500027,
+                "localSymbol": "GOOG  261231C00295000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 295.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -167.3753581277481,
+                "ev_forecast_vol": -167.3753581277481,
+                "ev_at_market_iv": -137.777251383622,
+                "market_iv_decimal": 0.34721842408180237,
+                "expected_return_on_max_loss": -0.13890070994060355,
+                "max_loss_per_contract": 1205.0000190734863,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1205.0000190734863,
+                "entry_debit_per_contract": 1205.0000190734863,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 307.05000019073486,
+                "probability_of_profit_at_expiry": 0.29638619706392777,
+                "probability_of_finishing_itm": 0.45067170983657934,
+                "probability_of_touch_strike": 0.9365171369933531,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 66.5333,
+              "delta": 0.5064916014671326
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 280.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 21.850000381469727,
+              "entry_price_source": "ask",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944499841,
+                "localSymbol": "GOOG  261231C00280000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 280.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -313.9892532104142,
+                "ev_forecast_vol": -313.9892532104142,
+                "ev_at_market_iv": -230.71599757068384,
+                "market_iv_decimal": 0.36637163162231445,
+                "expected_return_on_max_loss": -0.1437021728735063,
+                "max_loss_per_contract": 2185.0000381469727,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2185.0000381469727,
+                "entry_debit_per_contract": 2185.0000381469727,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 301.8500003814697,
+                "probability_of_profit_at_expiry": 0.3595968213331352,
+                "probability_of_finishing_itm": 0.6596790898902317,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 64.0704,
+              "delta": 0.6920766234397888
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 47,
+            "共同模型預期損益不為正": 47
+          }
+        },
+        "long_put": {
+          "candidate_count": 47,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_put",
+            "expiration": "2026-12-31",
+            "strike": 305.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 18.700000762939453,
+            "entry_price_source": "ask",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944501835,
+              "localSymbol": "GOOG  261231P00305000",
+              "tradingClass": "GOOG",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "GOOG",
+              "expiration": "2026-12-31",
+              "strike": 305.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.338417,
+              "horizon_years": 0.08290799423398656,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -1.0496786309545314,
+              "ev_forecast_vol": -1.0496786309545314,
+              "ev_at_market_iv": 0.1478593988593957,
+              "market_iv_decimal": 0.33879798650741577,
+              "expected_return_on_max_loss": -0.0005613254481972184,
+              "max_loss_per_contract": 1870.0000762939453,
+              "max_profit_per_contract": 28629.999923706055,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 1870.0000762939453,
+              "entry_debit_per_contract": 1870.0000762939453,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 286.29999923706055,
+              "probability_of_profit_at_expiry": 0.4273038809455099,
+              "probability_of_finishing_itm": 0.6794196903671288,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0,
+              "comparability_reasons": [],
+              "eligible": true,
+              "eligibility_reason_code": null,
+              "comparability": "comparable_within_strategy",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "neutral",
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 68.5193,
+            "delta": -0.6360798478126526
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 305.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 18.700000762939453,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944501835,
+                "localSymbol": "GOOG  261231P00305000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 305.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -1.0496786309545314,
+                "ev_forecast_vol": -1.0496786309545314,
+                "ev_at_market_iv": 0.1478593988593957,
+                "market_iv_decimal": 0.33879798650741577,
+                "expected_return_on_max_loss": -0.0005613254481972184,
+                "max_loss_per_contract": 1870.0000762939453,
+                "max_profit_per_contract": 28629.999923706055,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1870.0000762939453,
+                "entry_debit_per_contract": 1870.0000762939453,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 286.29999923706055,
+                "probability_of_profit_at_expiry": 0.4273038809455099,
+                "probability_of_finishing_itm": 0.6794196903671288,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 68.5193,
+              "delta": -0.6360798478126526
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 300.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 15.800000190734863,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944501770,
+                "localSymbol": "GOOG  261231P00300000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 300.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -35.25590714355076,
+                "ev_forecast_vol": -35.25590714355076,
+                "ev_at_market_iv": -21.649733116285574,
+                "market_iv_decimal": 0.3425411581993103,
+                "expected_return_on_max_loss": -0.022313865011359214,
+                "max_loss_per_contract": 1580.0000190734863,
+                "max_profit_per_contract": 28419.999980926514,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1580.0000190734863,
+                "entry_debit_per_contract": 1580.0000190734863,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 284.19999980926514,
+                "probability_of_profit_at_expiry": 0.39789696474828334,
+                "probability_of_finishing_itm": 0.616555287077244,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 68.5189,
+              "delta": -0.5672636032104492
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 310.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 22.399999618530273,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944501879,
+                "localSymbol": "GOOG  261231P00310000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 310.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -16.78345180573899,
+                "ev_forecast_vol": -16.78345180573899,
+                "ev_at_market_iv": -23.756767619246943,
+                "market_iv_decimal": 0.3360215425491333,
+                "expected_return_on_max_loss": -0.007492612540874767,
+                "max_loss_per_contract": 2239.9999618530273,
+                "max_profit_per_contract": 28760.000038146973,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2239.9999618530273,
+                "entry_debit_per_contract": 2239.9999618530273,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 287.6000003814697,
+                "probability_of_profit_at_expiry": 0.44561442029805853,
+                "probability_of_finishing_itm": 0.7366164956209598,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 66.2028,
+              "delta": -0.7051786184310913
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 47,
+            "共同模型預期損益不為正": 47
+          }
+        },
+        "short_call": {
+          "candidate_count": 47,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_call",
+            "expiration": "2026-12-31",
+            "strike": 320.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 2.9000000953674316,
+            "entry_price_source": "bid",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944500339,
+              "localSymbol": "GOOG  261231C00320000",
+              "tradingClass": "GOOG",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "GOOG",
+              "expiration": "2026-12-31",
+              "strike": 320.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.338417,
+              "horizon_years": 0.08290799423398656,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -3.8895414216739255,
+              "ev_forecast_vol": -3.8895414216739255,
+              "ev_at_market_iv": 7.5784867134665035,
+              "market_iv_decimal": 0.3334463834762573,
+              "expected_return_on_max_loss": null,
+              "max_loss_per_contract": null,
+              "max_profit_per_contract": 290.00000953674316,
+              "max_loss_is_unlimited": true,
+              "capital_required_per_contract": null,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 290.00000953674316,
+              "breakeven": 322.90000009536743,
+              "probability_of_profit_at_expiry": 0.8534514138822957,
+              "probability_of_finishing_itm": 0.16883800223127055,
+              "probability_of_touch_strike": 0.34686005292999156,
+              "probability_of_max_profit_at_expiry": 0.8311619977687295,
+              "comparability_reasons": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+              ],
+              "eligible": false,
+              "eligibility_reason_code": "naked_short_call_unlimited_loss",
+              "comparability": "excluded_from_cross_strategy_comparison",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "neutral",
+              "selection_blockers": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 57.266,
+            "delta": 0.20201119780540466
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 320.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 2.9000000953674316,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944500339,
+                "localSymbol": "GOOG  261231C00320000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 320.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -3.8895414216739255,
+                "ev_forecast_vol": -3.8895414216739255,
+                "ev_at_market_iv": 7.5784867134665035,
+                "market_iv_decimal": 0.3334463834762573,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 290.00000953674316,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 290.00000953674316,
+                "breakeven": 322.90000009536743,
+                "probability_of_profit_at_expiry": 0.8534514138822957,
+                "probability_of_finishing_itm": 0.16883800223127055,
+                "probability_of_touch_strike": 0.34686005292999156,
+                "probability_of_max_profit_at_expiry": 0.8311619977687295,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "eligible": false,
+                "eligibility_reason_code": "naked_short_call_unlimited_loss",
+                "comparability": "excluded_from_cross_strategy_comparison",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 57.266,
+              "delta": 0.20201119780540466
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 315.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 3.9000000953674316,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944500268,
+                "localSymbol": "GOOG  261231C00315000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 315.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 1.0182160242393934,
+                "ev_forecast_vol": 1.0182160242393934,
+                "ev_at_market_iv": 11.995925104328364,
+                "market_iv_decimal": 0.33423393964767456,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 390.00000953674316,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 390.00000953674316,
+                "breakeven": 318.90000009536743,
+                "probability_of_profit_at_expiry": 0.8221082719375532,
+                "probability_of_finishing_itm": 0.21268164982124704,
+                "probability_of_touch_strike": 0.4377119280079703,
+                "probability_of_max_profit_at_expiry": 0.787318350178753,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "eligible": false,
+                "eligibility_reason_code": "naked_short_call_unlimited_loss",
+                "comparability": "excluded_from_cross_strategy_comparison",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 56.4653,
+              "delta": 0.24679753184318542
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 330.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 1.5399999618530273,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944500453,
+                "localSymbol": "GOOG  261231C00330000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 330.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -7.003442300005958,
+                "ev_forecast_vol": -7.003442300005958,
+                "ev_at_market_iv": -1.0742567281070592,
+                "market_iv_decimal": 0.33486494421958923,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 153.99999618530273,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 153.99999618530273,
+                "breakeven": 331.539999961853,
+                "probability_of_profit_at_expiry": 0.9069723054472894,
+                "probability_of_finishing_itm": 0.10123271829313762,
+                "probability_of_touch_strike": 0.20734432866158753,
+                "probability_of_max_profit_at_expiry": 0.8987672817068624,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "eligible": false,
+                "eligibility_reason_code": "naked_short_call_unlimited_loss",
+                "comparability": "excluded_from_cross_strategy_comparison",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 54.1663,
+              "delta": 0.12186318635940552
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "裸賣看漲損失無上限，不能使用有限風險回報率排序": 42,
+            "報價或指派執行條件未通過": 42,
+            "共同模型預期損益不為正": 12,
+            "報價無效或單位衝突": 5
+          }
+        },
+        "short_put": {
+          "candidate_count": 47,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_put",
+            "expiration": "2026-12-31",
+            "strike": 260.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 2.069999933242798,
+            "entry_price_source": "bid",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944501319,
+              "localSymbol": "GOOG  261231P00260000",
+              "tradingClass": "GOOG",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "GOOG",
+              "expiration": "2026-12-31",
+              "strike": 260.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.338417,
+              "horizon_years": 0.08290799423398656,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 62.602915319919816,
+              "ev_forecast_vol": 62.602915319919816,
+              "ev_at_market_iv": -43.761405467068926,
+              "market_iv_decimal": 0.4012961983680725,
+              "expected_return_on_max_loss": 0.002427128108545613,
+              "max_loss_per_contract": 25793.00000667572,
+              "max_profit_per_contract": 206.99999332427979,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 26000.0,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 206.99999332427979,
+              "breakeven": 257.9300000667572,
+              "probability_of_profit_at_expiry": 0.8951055145470698,
+              "probability_of_finishing_itm": 0.12057558048410538,
+              "probability_of_touch_strike": 0.23559742719881216,
+              "probability_of_max_profit_at_expiry": 0.8794244195158947,
+              "comparability_reasons": [],
+              "eligible": true,
+              "eligibility_reason_code": null,
+              "comparability": "comparable_within_strategy",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "neutral",
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": 56.4517,
+            "delta": -0.12870067358016968
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 260.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 2.069999933242798,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944501319,
+                "localSymbol": "GOOG  261231P00260000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 260.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 62.602915319919816,
+                "ev_forecast_vol": 62.602915319919816,
+                "ev_at_market_iv": -43.761405467068926,
+                "market_iv_decimal": 0.4012961983680725,
+                "expected_return_on_max_loss": 0.002427128108545613,
+                "max_loss_per_contract": 25793.00000667572,
+                "max_profit_per_contract": 206.99999332427979,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 26000.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 206.99999332427979,
+                "breakeven": 257.9300000667572,
+                "probability_of_profit_at_expiry": 0.8951055145470698,
+                "probability_of_finishing_itm": 0.12057558048410538,
+                "probability_of_touch_strike": 0.23559742719881216,
+                "probability_of_max_profit_at_expiry": 0.8794244195158947,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": 56.4517,
+              "delta": -0.12870067358016968
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 265.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 2.690000057220459,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944501364,
+                "localSymbol": "GOOG  261231P00265000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 265.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 53.712975811558294,
+                "ev_forecast_vol": 53.712975811558294,
+                "ev_at_market_iv": -54.700182946206155,
+                "market_iv_decimal": 0.39180052280426025,
+                "expected_return_on_max_loss": 0.002047690740851484,
+                "max_loss_per_contract": 26230.999994277954,
+                "max_profit_per_contract": 269.0000057220459,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 26500.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 269.0000057220459,
+                "breakeven": 262.30999994277954,
+                "probability_of_profit_at_expiry": 0.8602269070115215,
+                "probability_of_finishing_itm": 0.164375235762493,
+                "probability_of_touch_strike": 0.3206264326604392,
+                "probability_of_max_profit_at_expiry": 0.835624764237507,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": 55.0211,
+              "delta": -0.1650380939245224
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 255.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 1.600000023841858,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944501260,
+                "localSymbol": "GOOG  261231P00255000",
+                "tradingClass": "GOOG",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "GOOG",
+                "expiration": "2026-12-31",
+                "strike": 255.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.338417,
+                "horizon_years": 0.08290799423398656,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 66.68370344564245,
+                "ev_forecast_vol": 66.68370344564245,
+                "ev_at_market_iv": -33.17588872708299,
+                "market_iv_decimal": 0.4111608862876892,
+                "expected_return_on_max_loss": 0.002631558936539723,
+                "max_loss_per_contract": 25339.999997615814,
+                "max_profit_per_contract": 160.0000023841858,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 25500.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 160.0000023841858,
+                "breakeven": 253.39999997615814,
+                "probability_of_profit_at_expiry": 0.9244967370827817,
+                "probability_of_finishing_itm": 0.08512658189229935,
+                "probability_of_touch_strike": 0.16659370108112642,
+                "probability_of_max_profit_at_expiry": 0.9148734181077006,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "neutral",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": 54.2508,
+              "delta": -0.10118469595909119
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 26,
+            "共同模型預期損益不為正": 9,
+            "報價無效或單位衝突": 21
+          }
+        }
+      },
+      "limitations": [
+        "四策略分別分析及排名；不合併 Long Call 與 Short Put，也不產生跨策略優勝者。",
+        "方向判斷目前只使用日線價格技術資料；公司新聞／消息情緒尚未接入共同決策。",
+        "機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。",
+        "回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。",
+        "備兌看漲按現價計入持股資本與到期股價損益；提前指派仍由獨立風險閘門處理。"
+      ],
+      "reason": null,
+      "diagnostic_candidate": null,
+      "top_candidates": [],
+      "eligible_count": 0,
+      "underlying_price_basis": {
+        "price": 292.845,
+        "source": "ibkr_stock_bid_ask_mid",
+        "observed_at": "2026-12-01T14:43:09+00:00",
+        "selection_rule": "earliest_saved_stock_observation_then_contract_id"
+      }
+    }
+  },
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "report_disclosure": {
+    "status": "PASS",
+    "errors": [],
+    "report_sha256": "b80b325c0a4ad3d0976edd71fec12f1b80a31515998c2d76fbe6d222a8577285",
+    "no_trade_surfaces_block": true,
+    "probability_calibration_labeled": true,
+    "scope": "saved_txt_decision_disclosure_only"
+  },
+  "interpretation": "Full candidate rows were persisted and compared field by field. The audit recomputes the full candidate set from saved quotes, cross-checks deterministic payoffs against independent formulas, checks saved identifiers and inputs, and checks TXT disclosures when requested. It does not authenticate provider prices or validate quote conditions, OI effective dates, or empirical win rates."
+}
