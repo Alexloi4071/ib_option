@@ -23,7 +23,6 @@ from typing import Dict, Optional, Any, List
 import logging
 import sys
 import os
-from utils.options_calendar import theta_basis_metadata
 from utils.yfinance_patch import get_patched_session
 
 # 添加config模塊到路徑
@@ -131,8 +130,7 @@ class SensitiveDataFilter(logging.Filter):
     """
     日誌過濾器 - 自動清理敏感信息（Task 21.2）
 
-    這個過濾器會在所有日誌消息輸出前自動清理敏感信息，
-    包括 API Keys、密碼等。只顯示 API Key 的前4位和後4位。
+    日誌與 API 錯誤記錄共用完整遮蔽，不保留憑證片段。
 
     Requirements: 1.14, 2.14
     """
@@ -142,7 +140,9 @@ class SensitiveDataFilter(logging.Filter):
         # 從環境變量獲取需要清理的 API Keys
         self.api_key_names = [
             'FRED_API_KEY', 'FINNHUB_API_KEY', 'RAPIDAPI_KEY',
-            'ALPHA_VANTAGE_API_KEY', 'MASSIVE_API_KEY'
+            'ALPHA_VANTAGE_API_KEY', 'MASSIVE_API_KEY', 'NVIDIA_API_KEY',
+            'SUPABASE_KEY', 'SUPABASE_DB_PASSWORD',
+            'YAHOO_CLIENT_SECRET', 'YAHOO_OAUTH_CLIENT_SECRET', 'YAHOO_OAUTH_TOKEN',
         ]
 
     def filter(self, record):
@@ -155,16 +155,16 @@ class SensitiveDataFilter(logging.Filter):
         返回:
             True（總是允許日誌通過，但會修改消息內容）
         """
-        # 清理日誌消息
-        if hasattr(record, 'msg') and record.msg:
-            record.msg = self._sanitize_message(str(record.msg))
-
-        # 清理日誌參數
-        if hasattr(record, 'args') and record.args:
-            record.args = tuple(
-                self._sanitize_message(str(arg)) if isinstance(arg, str) else arg
-                for arg in record.args
-            )
+        message = record.getMessage()
+        sanitized = self._sanitize_message(message)
+        if sanitized != message:
+            record.msg, record.args = sanitized, ()
+        if record.exc_info and not record.exc_text:
+            record.exc_text = logging.Formatter().formatException(record.exc_info)
+        if record.exc_text:
+            record.exc_text = self._sanitize_message(record.exc_text)
+        if record.stack_info:
+            record.stack_info = self._sanitize_message(record.stack_info)
 
         return True
 
@@ -181,39 +181,27 @@ class SensitiveDataFilter(logging.Filter):
         if not message:
             return message
 
-        import re
-
         result = message
 
-        # 清理環境變量中的實際 API Keys
-        for key_name in self.api_key_names:
-            key_value = os.environ.get(key_name, '')
-            if key_value and len(key_value) > 8 and key_value in result:
-                # 只顯示前4位和後4位
-                masked = f"{key_value[:4]}...{key_value[-4:]}"
-                result = result.replace(key_value, masked)
+        configured_values = {
+            value
+            for name in self.api_key_names
+            for value in (os.environ.get(name), getattr(settings, name, None))
+            if isinstance(value, str) and value
+        }
+        for value in sorted(configured_values, key=len, reverse=True):
+            result = result.replace(value, '***')
 
-        # Pattern 1: API keys in URLs
-        pattern1 = r'([?&](?:token|apikey|api_key|key)=)([a-zA-Z0-9]{4})[a-zA-Z0-9]+([a-zA-Z0-9]{4})'
-        result = re.sub(pattern1, r'\1\2...\3', result, flags=re.IGNORECASE)
-
-        # Pattern 2: Standalone API keys (12+ characters)
-        pattern2 = r'\b([a-zA-Z0-9]{4})[a-zA-Z0-9]{12,}([a-zA-Z0-9]{4})\b'
-        def replace_if_api_key(match):
-            full_match = match.group(0)
-            if len(full_match) >= 20:
-                return f"{match.group(1)}...{match.group(2)}"
-            return full_match
-        result = re.sub(pattern2, replace_if_api_key, result)
-
-        # Pattern 3: Passwords in URLs
-        pattern3 = r'([?&](?:password|passwd|pwd)=)[^&\s]+'
-        result = re.sub(pattern3, r'\1***', result, flags=re.IGNORECASE)
-
-        # Bearer Token
-        result = re.sub(r'(Bearer\s+)[a-zA-Z0-9._-]+', r'\1***', result, flags=re.IGNORECASE)
-
-        return result
+        # Keep the URL and adjacent diagnostics while masking the entire value.
+        result = re.sub(
+            r"""([?&](?:token|access_token|api[_-]?key|key|password|passwd|pwd)=)[^&\s'"<>\\#)\],]+""",
+            r'\1***', result, flags=re.IGNORECASE,
+        )
+        result = re.sub(
+            r"""(\b(?:X-Finnhub-Token|X-API-Key|X-RapidAPI-Key)['"]?\s*[:=]\s*['"]?)[^\s'"<>,}\]]+""",
+            r'\1***', result, flags=re.IGNORECASE,
+        )
+        return re.sub(r'(Bearer\s+)[a-zA-Z0-9._-]+', r'\1***', result, flags=re.IGNORECASE)
 
 
 # 應用 SensitiveDataFilter 到所有日誌處理器（Task 21.2）
@@ -1017,10 +1005,11 @@ class DataFetcher:
                     # Validate API key
                     self.client_status['finnhub'] = self._validate_finnhub_client()
                 except Exception as e:
-                    logger.warning(f"! Finnhub 初始化失败: {e}")
-                    self._record_api_failure('finnhub', str(e))
+                    error_message = self._sanitize_log_message(str(e))
+                    logger.warning(f"! Finnhub 初始化失败: {error_message}")
+                    self._record_api_failure('finnhub', error_message)
                     self.finnhub_client = None
-                    self.client_status['finnhub'] = {'available': False, 'error': str(e)}
+                    self.client_status['finnhub'] = {'available': False, 'error': error_message}
             else:
                 logger.warning("! FINNHUB_API_KEY未設置，Finnhub功能將不可用")
                 self.client_status['finnhub'] = {'available': False, 'error': 'API key not configured'}
@@ -1127,7 +1116,7 @@ class DataFetcher:
             if 'Invalid API key' in error_msg or '401' in error_msg or '403' in error_msg:
                 return {'available': False, 'error': 'Invalid API Key'}
             else:
-                return {'available': False, 'error': f'Validation failed: {error_msg}'}
+                return {'available': False, 'error': self._sanitize_log_message(f'Validation failed: {error_msg}')}
 
     def _validate_fred_client(self) -> Dict[str, Any]:
         """
@@ -1247,10 +1236,11 @@ class DataFetcher:
             self.api_failures[api_name] = []
 
         # 構建詳細的錯誤記錄
+        sanitized_message = self._sanitize_log_message(error_message)
         error_record = {
             'timestamp': datetime.now().isoformat(),
-            'error_message': error_message,
-            'error': error_message  # 保留向後兼容性
+            'error_message': sanitized_message,
+            'error': sanitized_message  # 保留向後兼容性
         }
 
         # 添加錯誤類型（如果未提供，嘗試從錯誤消息推斷）
@@ -1291,8 +1281,8 @@ class DataFetcher:
             error_record['response_status'] = response_status
             error_record['http_status'] = response_status  # 添加 http_status 別名
         if stack_trace:
-            # 截斷過長的堆棧信息
-            error_record['stack_trace'] = stack_trace[:2000] if len(stack_trace) > 2000 else stack_trace
+            stack_trace = self._sanitize_log_message(stack_trace)
+            error_record['stack_trace'] = stack_trace[:2000]
 
         self.api_failures[api_name].append(error_record)
 
@@ -1305,7 +1295,7 @@ class DataFetcher:
             log_parts.append(f"操作: {operation}")
         if data_type:
             log_parts.append(f"數據類型: {data_type}")
-        log_parts.append(f"錯誤: {error_message}")
+        log_parts.append(f"錯誤: {sanitized_message}")
         if error_type:
             log_parts.append(f"類型: {error_type}")
         if response_status:
@@ -1474,32 +1464,8 @@ class DataFetcher:
             return datetime.min
 
     def _sanitize_url(self, url: str) -> str:
-        """
-        清理 URL 中的敏感信息（API Keys）
-
-        參數:
-            url: 原始 URL
-
-        返回:
-            清理後的 URL
-        """
-        if not url:
-            return url
-
-        # 替換常見的 API Key 參數
-        import re
-        patterns = [
-            (r'(api_?key=)[^&]+', r'\1***'),
-            (r'(apikey=)[^&]+', r'\1***'),
-            (r'(token=)[^&]+', r'\1***'),
-            (r'(key=)[^&]+', r'\1***'),
-        ]
-
-        result = url
-        for pattern, replacement in patterns:
-            result = re.sub(pattern, replacement, result, flags=re.IGNORECASE)
-
-        return result
+        """遮蔽請求網址中的憑證。"""
+        return self._sanitize_log_message(url)
 
     def _sanitize_params(self, params: Dict) -> Dict:
         """
@@ -1520,74 +1486,14 @@ class DataFetcher:
         for key in result:
             if any(sensitive in key.lower() for sensitive in sensitive_keys):
                 result[key] = '***'
+            elif isinstance(result[key], str):
+                result[key] = self._sanitize_log_message(result[key])
 
         return result
 
     def _sanitize_log_message(self, message: str) -> str:
-        """
-        清理日誌消息中的敏感信息（Task 21.1）
-
-        在所有日誌輸出前清理敏感信息，包括 API Keys、密碼等。
-        只顯示 API Key 的前4位和後4位，中間用 ... 替代。
-
-        參數:
-            message: 原始日誌消息
-
-        返回:
-            清理後的日誌消息
-
-        Requirements: 1.14, 2.14
-        """
-        if not message:
-            return message
-
-        import re
-
-        # 從環境變量獲取需要清理的 API Keys
-        api_key_names = [
-            'FRED_API_KEY', 'FINNHUB_API_KEY', 'RAPIDAPI_KEY',
-            'ALPHA_VANTAGE_API_KEY', 'MASSIVE_API_KEY'
-        ]
-
-        result = message
-
-        # 清理環境變量中的實際 API Keys
-        for key_name in api_key_names:
-            key_value = os.environ.get(key_name, '')
-            if key_value and len(key_value) > 8 and key_value in result:
-                # 只顯示前4位和後4位
-                masked = f"{key_value[:4]}...{key_value[-4:]}"
-                result = result.replace(key_value, masked)
-
-        # Pattern 1: API keys in URLs
-        # 匹配 ?token=abc123xyz789def456 或 &apikey=abc123xyz789def456
-        # 替換為 ?token=abc1...f456 或 &apikey=abc1...f456
-        pattern1 = r'([?&](?:token|apikey|api_key|key)=)([a-zA-Z0-9]{4})[a-zA-Z0-9]+([a-zA-Z0-9]{4})'
-        result = re.sub(pattern1, r'\1\2...\3', result, flags=re.IGNORECASE)
-
-        # Pattern 2: Standalone API keys (12+ characters)
-        # 匹配獨立的長字符串 API keys
-        # 替換為 abc1...x789
-        pattern2 = r'\b([a-zA-Z0-9]{4})[a-zA-Z0-9]{12,}([a-zA-Z0-9]{4})\b'
-        # 需要確保不是普通單詞，檢查上下文
-        def replace_if_api_key(match):
-            full_match = match.group(0)
-            # 如果長度 >= 20，很可能是 API key
-            if len(full_match) >= 20:
-                return f"{match.group(1)}...{match.group(2)}"
-            return full_match
-        result = re.sub(pattern2, replace_if_api_key, result)
-
-        # Pattern 3: Passwords in URLs
-        # 匹配 ?password=xxx 或 &pwd=xxx
-        # 替換為 ?password=*** 或 &pwd=***
-        pattern3 = r'([?&](?:password|passwd|pwd)=)[^&\s]+'
-        result = re.sub(pattern3, r'\1***', result, flags=re.IGNORECASE)
-
-        # 額外清理：Bearer Token
-        result = re.sub(r'(Bearer\s+)[a-zA-Z0-9._-]+', r'\1***', result, flags=re.IGNORECASE)
-
-        return result
+        """保存 API 診斷前套用與日誌相同的憑證遮蔽。"""
+        return _sensitive_filter._sanitize_message(message)
 
     def _validate_ticker(self, ticker: str) -> bool:
         """
@@ -1691,8 +1597,8 @@ class DataFetcher:
         """
         # 提取錯誤信息
         error_type = type(error).__name__
-        error_message = str(error)
-        stack_trace = traceback.format_exc()
+        error_message = self._sanitize_log_message(str(error))
+        stack_trace = self._sanitize_log_message(traceback.format_exc())
 
         # 構建完整的錯誤消息
         full_error_message = f"{operation}: [{error_type}] {error_message}"
@@ -2699,7 +2605,9 @@ class DataFetcher:
                             contract['greeks_source_mixed'] = len(filled_fields) < len(required_greeks)
                             if 'theta' in filled_fields:
                                 contract['theta_source'] = 'local_calculator_fallback'
-                                contract.update(theta_basis_metadata(local_values))
+                                contract['theta_unit'] = 'USD per trading day'
+                                contract['theta_day_count_basis'] = '252 trading days'
+                                contract['theta_day_count_basis_verified'] = True
                             if 'vega' in filled_fields:
                                 contract['vega_unit'] = 'USD per volatility point'
                             contract['greeks_source'] = 'local_calculator_fallback'
@@ -3149,7 +3057,7 @@ class DataFetcher:
             except Exception as e:
                 # Exception occurred
                 error_type = type(e).__name__
-                error_message = str(e)
+                error_message = self._sanitize_log_message(str(e))
                 full_error = f"{error_type} - {error_message}"
 
                 logger.warning(f"{source} failed: {full_error}, trying next source...")
@@ -3234,8 +3142,8 @@ class DataFetcher:
         """
         Merge two dictionaries with field-level priority preservation.
 
-        Fills missing fields while retaining source priority. Legacy Yahoo zero
-        sentinels for volume, PE, and EPS are normalized to missing values.
+        Only copies fields from source to target when the target field is None or missing.
+        This ensures that high-priority data sources are not overwritten by lower-priority sources.
 
         Args:
             target: Target dictionary (higher priority data)
@@ -3247,60 +3155,16 @@ class DataFetcher:
         Requirements: 1.1, 2.1, 3.1
         """
         if not target:
-            target = {}
-        result = target.copy()
-        target_name = str(target.get('data_source') or '').lower()
-        target_is_yahoo = 'yahoo' in target_name or 'yfinance' in target_name
-        zero_missing_fields = {'volume', 'pe_ratio', 'eps'}
-
-        def is_zero_numeric(value):
-            numeric = self._to_finite_number(value, default=None)
-            return numeric is not None and numeric == 0
-
-        def is_missing_numeric(value):
-            return self._to_finite_number(value, default=None) is None
-
-        if target_is_yahoo:
-            for key in zero_missing_fields:
-                if key in result and (
-                    is_missing_numeric(result[key]) or is_zero_numeric(result[key])
-                ):
-                    result[key] = None
+            return source.copy() if source else {}
 
         if not source:
-            return result
+            return target.copy()
 
-        source_name = str(source.get('data_source') or '').lower()
-        source_is_yahoo = 'yahoo' in source_name or 'yfinance' in source_name
+        result = target.copy()
 
         for key, value in source.items():
-            if key in zero_missing_fields:
-                if is_missing_numeric(value) or (source_is_yahoo and is_zero_numeric(value)):
-                    value = None
-
-            current_value = result.get(key)
-            if (
-                key in zero_missing_fields
-                and target_is_yahoo
-                and (is_missing_numeric(current_value) or is_zero_numeric(current_value))
-            ):
-                current_value = None
-                result[key] = None
-            target_value_is_missing = (
-                key in zero_missing_fields and is_missing_numeric(current_value)
-            )
-            target_has_zero_sentinel = (
-                key in zero_missing_fields and is_zero_numeric(current_value)
-            )
-            source_has_value = value is not None and not is_zero_numeric(value)
-
-            # Zero is an unavailable-value sentinel for these Yahoo fields.
-            if (
-                key not in result
-                or current_value is None
-                or target_value_is_missing
-                or (target_has_zero_sentinel and source_has_value)
-            ):
+            # Only copy from source if target doesn't have this field or it's None
+            if key not in result or result[key] is None:
                 result[key] = value
 
         return result
@@ -3838,11 +3702,11 @@ class DataFetcher:
                 quote_data = self._stamp_market_payload({
                     'ticker': ticker,
                     'current_price': current_price,
-                    'open': self._first_positive_number(info.get('open'), default=None),
-                    'intraday_high': self._first_positive_number(info.get('dayHigh'), default=None),
-                    'intraday_low': self._first_positive_number(info.get('dayLow'), default=None),
-                    'previous_close': self._first_positive_number(info.get('previousClose'), default=None),
-                    'volume': self._to_finite_number(info.get('volume'), default=None, cast=int),
+                    'open': self._to_finite_number(info.get('open'), default=0.0),
+                    'intraday_high': self._to_finite_number(info.get('dayHigh'), default=0.0),
+                    'intraday_low': self._to_finite_number(info.get('dayLow'), default=0.0),
+                    'previous_close': self._to_finite_number(info.get('previousClose'), default=0.0),
+                    'volume': self._to_finite_number(info.get('volume'), default=0, cast=int),
                     'data_source': DataSource.YFINANCE,
                     'data_timestamp': _dt.now().isoformat(),
                 }, source_timestamp=info.get('regularMarketTime') or info.get('regularMarketTimestamp'))
@@ -3932,27 +3796,15 @@ class DataFetcher:
         # yfinance is the first fallback and is used only for company info.
         try:
             info = self._get_cached_yfinance_payload(ticker, 'info') or {}
-            yfinance_pe = self._to_finite_number(info.get('trailingPE'), default=None)
-            yfinance_forward_pe = self._to_finite_number(info.get('forwardPE'), default=None)
-            yfinance_eps = self._to_finite_number(info.get('trailingEps'), default=None)
-            yfinance_forward_eps = self._to_finite_number(info.get('forwardEps'), default=None)
-            if yfinance_pe == 0:
-                yfinance_pe = None
-            if yfinance_forward_pe == 0:
-                yfinance_forward_pe = None
-            if yfinance_eps == 0:
-                yfinance_eps = None
-            if yfinance_forward_eps == 0:
-                yfinance_forward_eps = None
             yfinance_data: StockFundamentalsSchema = {
                 'ticker': ticker,
-                'market_cap': self._first_positive_number(info.get('marketCap'), default=None),
-                'pe_ratio': yfinance_pe,
-                'forward_pe': yfinance_forward_pe,
+                'market_cap': self._to_finite_number(info.get('marketCap'), default=None),
+                'pe_ratio': self._to_finite_number(info.get('trailingPE'), default=None),
+                'forward_pe': self._to_finite_number(info.get('forwardPE'), default=None),
                 'peg_ratio': self._to_finite_number(info.get('pegRatio'), default=None),
-                'eps': yfinance_eps,
-                'eps_ttm': yfinance_eps,
-                'eps_next_y': yfinance_forward_eps,
+                'eps': self._to_finite_number(info.get('trailingEps'), default=None),
+                'eps_ttm': self._to_finite_number(info.get('trailingEps'), default=None),
+                'eps_next_y': self._to_finite_number(info.get('forwardEps'), default=None),
                 'beta': self._to_finite_number(info.get('beta'), default=None),
                 'sector': info.get('sector'),
                 'industry': info.get('industry'),
@@ -4913,32 +4765,25 @@ class DataFetcher:
             current_price = self._first_positive_number(
                 info.get('currentPrice'),
                 info.get('regularMarketPrice'),
-                default=None,
+                default=0.0,
             )
-
-            pe_ratio = self._to_finite_number(info.get('trailingPE'), default=None)
-            eps = self._to_finite_number(info.get('trailingEps'), default=None)
-            if pe_ratio == 0:
-                pe_ratio = None
-            if eps == 0:
-                eps = None
 
             yahoo_stock_data = {
                 'ticker': ticker,
                 'current_price': current_price,
                 'current_price_source': 'yfinance',
-                'open': self._first_positive_number(info.get('open'), default=None),
-                'high': self._first_positive_number(info.get('dayHigh'), default=None),
-                'low': self._first_positive_number(info.get('dayLow'), default=None),
-                'volume': self._to_finite_number(info.get('volume'), default=None, cast=int),
-                'market_cap': self._first_positive_number(info.get('marketCap'), default=None),
-                'pe_ratio': pe_ratio,
-                'dividend_rate': self._to_finite_number(info.get('dividendRate'), default=None),
+                'open': self._to_finite_number(info.get('open'), default=0.0),
+                'high': self._to_finite_number(info.get('dayHigh'), default=0.0),
+                'low': self._to_finite_number(info.get('dayLow'), default=0.0),
+                'volume': self._to_finite_number(info.get('volume'), default=0, cast=int),
+                'market_cap': self._to_finite_number(info.get('marketCap'), default=0.0),
+                'pe_ratio': self._to_finite_number(info.get('trailingPE'), default=0.0),
+                'dividend_rate': self._to_finite_number(info.get('dividendRate'), default=0.0),
                 'dividend_rate_unit': 'annual_per_share',
-                'eps': eps,
-                'fifty_two_week_high': self._first_positive_number(info.get('fiftyTwoWeekHigh'), default=None),
-                'fifty_two_week_low': self._first_positive_number(info.get('fiftyTwoWeekLow'), default=None),
-                'beta': self._to_finite_number(info.get('beta'), default=None),
+                'eps': self._to_finite_number(info.get('trailingEps'), default=0.0),
+                'fifty_two_week_high': self._to_finite_number(info.get('fiftyTwoWeekHigh'), default=0.0),
+                'fifty_two_week_low': self._to_finite_number(info.get('fiftyTwoWeekLow'), default=0.0),
+                'beta': self._to_finite_number(info.get('beta'), default=0.0),
                 'company_name': info.get('longName', ''),
                 'sector': info.get('sector', ''),
                 'industry': info.get('industry', ''),
@@ -4966,8 +4811,7 @@ class DataFetcher:
             stock_data = self._enforce_stock_quote_freshness(stock_data)
 
             logger.info(f"* 成功獲取 {ticker} 基本信息 (yfinance)")
-            if stock_data.get('current_price') is not None:
-                logger.info(f"  當前股價: ${stock_data['current_price']:.2f}")
+            logger.info(f"  當前股價: ${stock_data['current_price']:.2f}")
             if stock_data['pe_ratio']:
                 logger.info(f"  市盈率: {stock_data['pe_ratio']:.2f}")
             if stock_data['eps']:
@@ -6332,7 +6176,6 @@ class DataFetcher:
                         'theta': greeks_result.theta,
                         'vega': greeks_result.vega,
                         'rho': greeks_result.rho,
-                        **theta_basis_metadata(vars(greeks_result)),
                         'source': 'Self-Calculated (BS Model)'
                     }
 
@@ -6872,11 +6715,9 @@ class DataFetcher:
         try:
             logger.info(f"開始獲取 {ticker} EPS...")
             info = self._get_cached_yfinance_payload(ticker, 'info') or {}
-            eps = self._to_finite_number(info.get('trailingEps'), default=None)
-            if eps == 0:
-                eps = None
+            eps = info.get('trailingEps', None)
 
-            if eps is not None:
+            if eps:
                 logger.info(f"* {ticker} EPS: ${eps:.2f}")
             else:
                 logger.warning(f"! {ticker} 無EPS數據")
@@ -8987,7 +8828,7 @@ class DataFetcher:
             except Exception as e:
                 # Exception occurred
                 error_type = type(e).__name__
-                error_message = str(e)
+                error_message = self._sanitize_log_message(str(e))
                 full_error = f"{error_type} - {error_message}"
 
                 logger.warning(f"{source} failed: {full_error}, trying next source...")
@@ -9047,7 +8888,7 @@ class DataFetcher:
             'timestamp': datetime.now().isoformat()
         }
         if not success and error_reason:
-            attempt_record['error_reason'] = error_reason
+            attempt_record['error_reason'] = self._sanitize_log_message(error_reason)
 
         self._attempt_paths[data_type]['current_attempt'].append(attempt_record)
 

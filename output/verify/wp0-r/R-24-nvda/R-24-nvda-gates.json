@@ -1,0 +1,29 @@
+{
+  "source_sha256": "ad26a84d5cd57fdbcebdf3003d0678e612f53ef3001f5a9ce102ce16e6b7ce16",
+  "evaluation_time": "2026-11-25T14:43:31.453323+00:00",
+  "current_price": 141.705,
+  "direction_bias": "bearish",
+  "calendar_days_to_expiration": 36,
+  "trading_days_to_expiration": 24,
+  "h1": {
+    "component": "OptionCandidateComparator",
+    "strategy": "short_put",
+    "strike": 115.0,
+    "conId": 944555414,
+    "execution_gate": "review_required",
+    "execution_blockers": [],
+    "execution_review_reasons": [
+      "quote-condition evidence is unavailable",
+      "quote exchange provenance is unavailable",
+      "standard_or_adjusted_deliverable_status_unknown",
+      "short_put_assignment_capital_unknown"
+    ],
+    "assignment_gate": "review_required",
+    "assignment_gate_reasons": [
+      "contract deliverable status is not present in the snapshot",
+      "short put assignment capital (approximately $11500.00) is unknown"
+    ],
+    "account_context": "not provided"
+  },
+  "probabilities_calibrated": false
+}

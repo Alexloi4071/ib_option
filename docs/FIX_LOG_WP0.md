@@ -1,14 +1,14 @@
 # WP0 修復及驗收記錄
 
-更新於 2026-12-01（澳門時間）
+更新於 2026-12-03（澳門時間）
 
-**WP0-R 進度為 24/24（100% task execution）。** R-01 至 R-23 已逐項完成，R-24 已完成但驗收結果為 PARTIAL：全套測試保留 1 個已知 Theta 基準失敗，指定 NVDA 2026-11-25 快照缺失；T-36 使用者端撤銷／輪替及 Git 歷史清理仍未完成。請見 [逐項對照及本輪證據](#2026-12-01-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
+**WP0-R 的 24 項均已執行（100% task execution），但驗收並非全數 PASS。** R-24 結果為 PARTIAL：離線全套測試為 1,121 passed、3 failed、1 skipped、5 warnings，NVDA 保存快照重評已提交；T-36 使用者端撤銷／輪替及 Git 歷史清理仍未完成。Live 驗收按使用者要求未執行。請見 [逐項對照及本輪證據](#2026-12-03-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
 ## 範圍
 
 本批依照 2026-11-28 WP0 handover 執行 T-01 至 T-09，並處理同批明列的 T-02c、T-26、T-28、T-29。此記錄只表示 WP0 範圍的狀態，不表示整個規格或期權系統已完成。WP1、WP2、WP0b 其餘項目及網頁工作尚未驗收。
 
-IBKR 驗收必須唯讀。`IBKRClient.connect()` 保持 `readonly=True`，本批沒有呼叫下單、取消訂單或修改持倉的 API。四檔 Live RTH 驗收尚未執行，待 2026-12-01 澳門時間 22:30 之後進行。
+IBKR 驗收必須唯讀。`IBKRClient.connect()` 保持 `readonly=True`，本批沒有呼叫下單、取消訂單或修改持倉的 API。本輪只做離線驗收，沒有連接 Gateway 或執行 Live RTH 批次。
 
 ## 修復狀態
 
@@ -86,10 +86,10 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 
 1. WP1 修正並測試 direction audit 與 `independent_strategies` 實際選擇 gate 的一致性，依規格在此批只記錄，不在 T-05 偷改交易邏輯。
 2. 完成 T-36 外部 key 撤銷／輪替與 Git 歷史清理前，不宣稱憑證安全驗收完成。清理遠端歷史需要另行安排，不能用普通 commit 取代。
-3. 於 RTH 以單一序列、唯讀 Live client 測試 GOOG、NVDA、KO、META；目標到期日 2026-12-31，缺少時只回退至最近較早的 IBKR 上市日期，並保存請求日與實際日。
+3. 待使用者另行確認 Live 驗收後，才於 RTH 以單一序列、唯讀 client 測試 GOOG、NVDA、KO、META；目標到期日 2026-12-31，缺少時只回退至最近較早的 IBKR 上市日期，並保存請求日與實際日。
 4. WP1、WP2、WP0b 其他任務及計算公式全量稽核仍未完成；本批測試不代表全部 option pricing 公式、供應商真值或樣本外勝率已驗證。
 
-## 2026-12-01 WP0-R 驗收
+## 2026-12-03 WP0-R 驗收
 
 本節以規格指定的 `af9bde57` 為基準。規格所列的舊版測試統計與 NVDA 報告在該提交缺少佐證，現列為未驗證。本節的測試結果可在各任務提交的日誌核對。
 
@@ -275,7 +275,7 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 ### R-20 驗收 artifact — PASS
 
 - 已逐項檢查 FIX_LOG 中的歷史數字及測試統計。R-01 至 R-18 的本輪測試數字均可在 `output/verify/wp0-r/R-01.log` 至 `R-18.log`（以及列出的 baseline/blocker log）核對。
-- 規格舊紀錄引用的 NVDA 快照、重評 JSON/TXT、K=115 合約／報價／OI／EV／POP 數字及全套 pytest 統計沒有提交到本分支，已在本記錄相關段落逐行標示 `UNVERIFIED`，沒有用推測數字補回。
+- 規格舊紀錄引用的 NVDA 快照、重評 JSON/TXT、K=115 合約／報價／OI／EV／POP 數字在 R-24 前沒有提交；R-24 現已提交保存快照重評及其 acceptance audit，未以推測數字補回原始缺項。
 - 審查清單及提交範圍記錄在 [R-20.log](../output/verify/wp0-r/R-20.log)。該 log 只記離線 artifact 狀態，不含 credentials、`.env`、Live IBKR 資料或交易指令。
 
 ### R-21 T-36 repository-side security — PARTIAL
@@ -289,7 +289,7 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 
 - `scripts/wp0_live_batch_20261201.ps1` 現在會先檢查 repository 路徑、`IBKR_ENABLED`、Gateway 4001 listener 及美股 RTH。任一項失敗會以非零碼停止，並在預檢階段不建立 ranking artifact；每個 ticker 也會寫入 `preflight_ok=true`。
 - PowerShell parser 檢查為 0 errors。`IBKR_ENABLED=false` 的受控停止為 exit code 2；以 mocked no-listener probe 驗證 Gateway 分支同樣為 exit code 2、`gateway_port_4001_not_listening`，兩次均沒有 ranking artifact。真實 Gateway 沒有被停止。
-- 使用者已在本聊天明確授權唯讀 Live 分析，且本機當時為 RTH、4001 有 listener；因此腳本曾完成 GOOG、NVDA、KO、META 的唯讀批次。輸出只留在工作樹等待 R-24 審查，本任務 commit 不包含 Live JSON/TXT。沒有呼叫下單、取消訂單或修改持倉 API。
+- 本輪按使用者要求沒有連接 Gateway 或執行 Live 批次。R-22 只驗收預檢和停止條件，未把任何 Live JSON/TXT 當作本輪驗收證據。
 - 完整預檢證據見 [R-22.log](../output/verify/wp0-r/R-22.log)。
 
 ### R-23 移除 stray notebook — PASS
@@ -298,15 +298,14 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 
 ### R-24 全套離線驗收 — PARTIAL
 
-- 受影響測試基線：`python -m pytest tests/test_report_summary_consistency.py tests/test_option_decision_report.py tests/test_cross_ticker_rank_runner.py -q`，結果 **127 passed、1 warning、5.45 秒**。完整輸出見 [R-24-baseline.log](../output/verify/wp0-r/R-24-baseline.log)。
-- 全套測試：`python -m pytest -q`，PowerShell 設定 `IBKR_ENABLED=False`，結果 **1,137 passed、1 failed、1 skipped、5 warnings、162.22 秒**。唯一失敗是既有 `tests/test_module22_priority_a3.py::test_position_tracker_uses_live_contract_expected_move_for_nasa_like_long_call`，期望未核實 Theta 仍有 `theta_per_contract=-3.259`，現行 R-08 規則正確保留為 `None`；本 R-24 沒有刪改或放寬該測試。完整輸出見 [R-24-full.log](../output/verify/wp0-r/R-24-full.log)。
-- 保存資料 acceptance audit 在今天的 GOOG Live JSON 以離線方式執行，結果 `status=PASS`、`internal_consistency=PASS`、`report_disclosure=PASS`、`unique_ranked_rows=20`。`provider_price_truth_verified=false`、`empirical_probabilities_verified=false`、`quote_condition_and_oi_asof_verified=false`，所以 PASS 只代表保存資料的內部一致性，不代表行情真值、OI 日期或勝率已驗證。證據見 [R-24-acceptance-GOOG.log](../output/verify/wp0-r/R-24-acceptance-GOOG.log) 及 JSON artifact。
-- 規格要求的 NVDA 2026-11-25 原始快照在本分支不存在。沒有用 2026-12-01 Live NVDA 輸出代替，相關數字保持 `UNVERIFIED`，見 [R-24-nvda.log](../output/verify/wp0-r/R-24-nvda.log)。
-- 本項為 PARTIAL，原因是全套測試保留一個已知 Theta 基準不一致測試失敗，且指定 NVDA 歷史快照缺失；沒有隱藏這兩項限制。
+- 受影響測試基線：`python -m pytest tests/test_report_summary_consistency.py tests/test_option_decision_report.py tests/test_cross_ticker_rank_runner.py -q`，結果 **278 passed、2 failed、1 warning、25.57 秒**。兩個失敗是既有報告斷言，完整輸出見 [R-24-baseline.log](../output/verify/wp0-r/R-24-baseline.log)。
+- 全套離線測試：`python -m pytest -q`，PowerShell 設定 `IBKR_ENABLED=False`，結果 **1,121 passed、3 failed、1 skipped、5 warnings、175.99 秒**。失敗為 1 個 model benchmark 的 4 項 Theta expected-value check，以及上述 2 個既有報告斷言。`calibrated_probability_claim=false`，沒有宣稱機率已校準。完整 UTF-8 輸出見 [R-24-full-suite.log](../output/verify/wp0-r/R-24-full-suite.log)。
+- NVDA 2026-11-25 保存快照只讀重評結果為 256 個候選、35 個可覆核、221 個診斷列，四策略各 64；共同決策為 `NO_TRADE`、合資格 0、沒有選中候選。重播來源 SHA-256 為 `ad26a84d5cd57fdbcebdf3003d0678e612f53ef3001f5a9ce102ce16e6b7ce16`。原始保存資料 acceptance audit 為 `FAIL`，現行重評 audit 為 `PARTIAL`，原因包括 88 列缺 payoff 輸入及資料來源限制。重評與 audit 產物已提交，原始輸入快照未納入 GitHub 發布分支，因此不能只靠該分支重播。這些 audit 的 PASS/PARTIAL 只代表列出的內部一致性和披露檢查，不代表供應商價格真值、OI 日期或樣本外勝率已驗證。證據見 [R-24-nvda.log](../output/verify/wp0-r/R-24-nvda.log)、[原始 audit](../output/verify/wp0-r/R-24-acceptance-NVDA.json) 及 [重評 audit](../output/verify/wp0-r/R-24-acceptance-NVDA-revalued.json)。
+- 本項為 PARTIAL，原因是 3 個既有測試失敗、88 列 payoff 輸入不足及資料來源限制。R-24 全程離線，沒有連接 Gateway、下單、取消訂單或修改持倉。
 
 ### 規格逐項對照
 
-本輪核對 24 項，24 項均已執行（100% task execution），其中 R-24 驗收結果為 PARTIAL。全套測試仍有 1 個已知 Theta 基準失敗，指定 NVDA 2026-11-25 快照缺失；T-36 的使用者端撤銷／輪替與 Git 歷史清理仍未完成，但不再另列為 WP0-R task。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的既有提交與暫存修改有不同基準及測試證據。先前主工作區的 R-03 提交 `b7c0c7f` 曾記為通過，但漏掉指定的三個測試，且變更了停用測試。該提交及其後的主工作區修改不列入本輪驗收。
+本輪核對 24 項，24 項均已執行（100% task execution），其中 R-24 驗收結果為 PARTIAL。全套離線測試為 1,121 passed、3 failed、1 skipped、5 warnings；NVDA 保存快照重評已提交，但仍有 88 列 payoff 輸入不足及資料來源限制。T-36 的使用者端撤銷／輪替與 Git 歷史清理仍未完成，Live 驗收按使用者要求未執行。比例按 WP0-R 項目數計算。使用獨立工作樹 `D:/option_trading_system_wp0_r` 的 `codex/wp0-remediation-20261201` 分支，基準為規格列明的 `af9bde57`。主工作區的未提交修改不列入本輪發布。
 
 | 項目 | 對照規格基準的結論 | 本輪完成度 |
 | --- | --- | --- |
@@ -328,12 +327,12 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 | R-16 驗收階段狀態 | 屬實。audit 輸出原有四個沒有證據來源的固定 phase gate 狀態。 | **完成，6 項離線測試通過**。已刪除 `phase_gates` 欄位，見 R-16 證據。 |
 | R-17 保存報告的即時刷新 | 屬實。default path 原先在沒有 refresh 呼叫時仍宣稱 failed。 | **完成，本項 11 項離線測試通過**。未嘗試時只記錄 `live_refresh_attempted=False`，見 R-17 證據。 |
 | R-18 Final Gates 與 H1／H2 | 屬實。原有 Final Gates 位於另一個報告層，正常 `ReportGenerator` 綁定沒有輸出；現已把正規化比較結果接入正式摘要並加入 H1/H2 離線測試。 | **完成，見 R-18 證據**。 |
-| R-19 修復紀錄 | 屬實。英文停用提示、volume／OI sentinel、T-28 phase gate／Live refresh、R-03 restoration、R-22 批次及 T-29 舊→新斷言均已補記；未存在的 NVDA TXT 已標作待 R-20 處理。 | **完成，見 R-19 證據**。 |
-| R-20 驗收證據 | 屬實。規格基準的 Git tree 不含 NVDA `output/` artifact；本分支已提交 R-01 至 R-18 logs。 | **完成，未有 artifact 的歷史數字逐行標示 `UNVERIFIED`，見 R-20.log**。 |
+| R-19 修復紀錄 | 屬實。英文停用提示、volume／OI sentinel、T-28 phase gate／Live refresh、R-03 restoration、R-22 批次及 T-29 舊→新斷言均已補記；R-24 再補充保存快照重評限制。 | **完成，見 R-19 證據**。 |
+| R-20 驗收證據 | 屬實。規格基準的 Git tree 不含原始 NVDA artifact；R-24 另提交離線重評產物及 acceptance audit，未把它們當作供應商真值。 | **完成，歷史缺證數字仍逐行標示 `UNVERIFIED`，見 R-20.log**。 |
 | R-21 金鑰與 RLS | 部分核實。工作樹沒有 `.env`，硬編碼秘密掃描為 0；[SQL](../supabase_schema.sql#L70) 四張表均啟用了 RLS 且沒有匿名政策。[資料庫用戶端](../data_layer/database_manager.py#L19) 只以環境 key 做 REST insert。供應商撤銷／輪替 proof、部署狀態及 Git 歷史清理不能由 clone 證明。 | **部分完成，安全驗收未完成，見 R-21.log**。 |
-| R-22 Live 批次 | 屬實。[腳本](../scripts/wp0_live_batch_20261201.ps1) 原本沒有預檢，目標時間過後可直接啟動，個別 ticker 失敗也會繼續下一個。 | **完成預檢修復，見 R-22.log**。Live 輸出留待 R-24 審查，沒有納入本任務 commit。 |
+| R-22 Live 批次 | 屬實。[腳本](../scripts/wp0_live_batch_20261201.ps1) 原本沒有預檢，目標時間過後可直接啟動，個別 ticker 失敗也會繼續下一個。 | **完成預檢修復，見 R-22.log**。本輪只做離線預檢驗收，未執行 Live。 |
 | R-23 Colab 檔案 | 屬實。規格基準含 `Untitled0.ipynb`，只有一格 Markdown badge。 | **完成，已獨立刪除。** |
-| R-24 全套驗收 | 規格基準缺少原始 NVDA 快照及舊測試日誌。現有本機驗收紀錄不等於重跑證據。 | **PARTIAL，已完成執行並提交完整 logs；全套測試 1 個已知失敗，NVDA 舊快照 `UNVERIFIED`。** |
+| R-24 全套驗收 | 規格基準缺少原始 NVDA 快照及舊測試日誌。現有本機驗收紀錄不等於重跑證據。 | **PARTIAL，已完成離線重跑並提交完整 logs、NVDA 重評及 audit；全套測試 3 個失敗，仍有 88 列 payoff 輸入不足。** |
 
 ### 附錄 A 核對
 

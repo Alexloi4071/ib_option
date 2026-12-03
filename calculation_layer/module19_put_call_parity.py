@@ -68,7 +68,7 @@ class ParityResult:
     actual_difference: float
     deviation: float
     deviation_percentage: float
-    arbitrage_opportunity: bool  # Theoretical signal from the parity screen.
+    arbitrage_opportunity: bool
     parity_deviation_detected: bool
     theoretical_profit: float
     estimated_edge_after_assumed_costs: float
@@ -293,7 +293,7 @@ class PutCallParityValidator:
             parity_deviation_detected = abs_deviation > cost_threshold
             estimated_edge_after_assumed_costs = max(abs_deviation - cost_threshold, 0.0)
             arbitrage_opportunity = parity_deviation_detected
-            theoretical_profit = abs_deviation if arbitrage_opportunity else 0.0
+            theoretical_profit = abs_deviation if parity_deviation_detected else 0.0
             if parity_deviation_detected:
                 strategy = "Parity deviation screen only; executable arbitrage is not verified"
                 logger.info(

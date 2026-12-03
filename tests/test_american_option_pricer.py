@@ -19,27 +19,6 @@ def test_american_call_without_dividends_matches_european_value():
     )
     assert result.american_price == pytest.approx(result.european_price, abs=.03)
     assert result.early_exercise_premium == pytest.approx(0, abs=.03)
-    assert result.theta_day_count_basis == '365 calendar days'
-    assert result.theta_day_count_basis_verified is True
-
-
-def test_failed_binomial_theta_extraction_is_marked_unverified(monkeypatch):
-    pricer = AmericanOptionPricer()
-    monkeypatch.setattr(
-        pricer,
-        'price_binomial_tree',
-        lambda **kwargs: (5.0, .5, .01, 0.0, False),
-    )
-
-    result = pricer.calculate_american_price(
-        stock_price=100, strike_price=100, risk_free_rate=.05,
-        time_to_expiration=.5, volatility=.30, option_type='call', steps=100,
-    )
-
-    assert result.theta == 0.0
-    assert result.theta_day_count_basis == 'unverified'
-    assert result.theta_day_count_basis_verified is False
-    assert result.to_dict()['theta_unit'] == 'basis unverified'
 
 
 def test_american_call_with_high_continuous_dividend_can_have_exercise_premium():

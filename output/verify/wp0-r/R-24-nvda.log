@@ -1,8 +1,10 @@
-R-24 NVDA saved-snapshot revaluation check
-Date: 2026-12-01
-
-Required source: NVDA 2026-11-25 saved snapshot.
-Repository search result: no such source snapshot exists in this branch.
-Available NVDA artifact is a 2026-12-01 Live batch output and is not substituted for the required historical source.
-
-Result: UNVERIFIED. No NVDA 2026-11-25 revaluation was run, and no row counts, K=115 trace, or eligibility numbers are claimed from the missing source.
+R-24 NVDA saved-snapshot replay. Date: 2026-12-03 Macau time.
+Offline-only: IBKR_ENABLED=False. The replay script uses SavedSnapshotFetcher and must not connect to IBKR.
+Source is not rewritten.
+Command: python scripts/revalue_saved_option_snapshot.py output\cross_ticker_rankings\paper_20261125_224305_NVDA_20261231_rth.json --output-dir output\verify\wp0-r\R-24-nvda --user-report-dir output\verify\wp0-r\R-24-nvda
+2026-12-03 16:02:57,566 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+2026-12-03 16:02:57,852 - calculation_layer.module24_technical_direction - INFO - * Module 24 技術方向分析器已初始化
+2026-12-03 16:03:18,048 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+2026-12-03 16:03:18,574 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+{"json_file": "output\\verify\\wp0-r\\R-24-nvda\\paper_20261125_224305_NVDA_20261231_rth_historical_revaluation.json", "markdown_file": "output\\verify\\wp0-r\\R-24-nvda\\paper_20261125_224305_NVDA_20261231_rth_historical_revaluation.md", "analysis_file": "output\\verify\\wp0-r\\R-24-nvda\\paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json", "report_files": ["output\\verify\\wp0-r\\R-24-nvda\\NVDA\\report_NVDA_20261125_224305_integrated.txt"]}
+exit_code=0

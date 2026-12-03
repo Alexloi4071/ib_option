@@ -1,0 +1,113 @@
+R-24 full offline suite rerun to replace a Windows PowerShell encoding-damaged log.
+Date: 2026-12-03 Macau time.
+IBKR_ENABLED=False. No IBKR/Gateway connection attempted.
+Command: python -m pytest -q
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 19%]
+.........................s.............................................. [ 25%]
+........................................................................ [ 32%]
+........................................................................ [ 38%]
+.........................F.............................................. [ 44%]
+........................................................................ [ 51%]
+............................................F..............F............ [ 57%]
+........................................................................ [ 64%]
+........................................................................ [ 70%]
+........................................................................ [ 76%]
+........................................................................ [ 83%]
+........................................................................ [ 89%]
+........................................................................ [ 96%]
+.............................................                            [100%]
+================================== FAILURES ===================================
+_________ test_model_benchmark_suite_passes_without_probability_claim _________
+
+    def test_model_benchmark_suite_passes_without_probability_claim():
+        result = run_model_benchmarks()
+
+>       assert result["status"] == "pass"
+E       AssertionError: assert 'fail' == 'pass'
+E
+E         - pass
+E         + fail
+
+tests\test_model_benchmarks.py:22: AssertionError
+___________ test_report_does_not_claim_missing_gate_evidence_passed ___________
+
+    def test_report_does_not_claim_missing_gate_evidence_passed():
+        result = saved_result()
+        decision = result["joint_decision_by_ticker_expiry"]["NVDA:2026-12-31"]
+        candidate = deepcopy(decision["diagnostic_candidate"])
+        decision["strategy_summary"]["short_put"] = {
+            "candidate_count": 1,
+            "eligible_count": 0,
+            "diagnostic_candidate": candidate,
+        }
+        result["candidate_audit_rows"] = [{
+            "ticker": "NVDA",
+            "expiration": "2026-12-31",
+            "strategy": "short_put",
+            "conId": 123,
+            "gates": [],
+        }]
+
+        text = render_option_decision_report(result, ticker="NVDA")
+
+        assert "技術方向：未提供 gate 證據" in text
+>       assert "報價執行品質：未提供 gate 證據" in text
+E       AssertionError: assert '報價執行品質：未提供 gate 證據' in '================================================================\n期權交易分析報告｜NVDA\n====================================...本次未提供可靠止盈／止損價。\n保存稽核若顯示通過，僅代表該次稽核明確列出的身份、數值及公式核對通過；此舊格式產物未保存全量候選；稽核可由保存行情重算，但不能比對未保存的歷史列。任何通過結果都不代表供應商價格真值或樣本外機率已驗證。\n'
+
+tests\test_option_decision_report.py:348: AssertionError
+_ test_valid_model_preference_is_preserved_without_claiming_validated_win_rate _
+
+    def test_valid_model_preference_is_preserved_without_claiming_validated_win_rate():
+        result = saved_result()
+        decision = result["joint_decision_by_ticker_expiry"]["NVDA:2026-12-31"]
+        candidate = decision["diagnostic_candidate"]
+        candidate["execution_gate"] = "pass"
+        candidate["joint_metrics"]["selection_blockers"] = []
+        decision.update(action="MODEL_PREFERENCE", eligible_count=1, selected_candidate=candidate)
+        text = render_option_decision_report(result, ticker="NVDA")
+>       assert "優先覆核合約：賣出認沽" in text
+E       AssertionError: assert '優先覆核合約：賣出認沽' in '================================================================\n期權交易分析報告｜NVDA\n====================================...本次未提供可靠止盈／止損價。\n保存稽核若顯示通過，僅代表該次稽核明確列出的身份、數值及公式核對通過；此舊格式產物未保存全量候選；稽核可由保存行情重算，但不能比對未保存的歷史列。任何通過結果都不代表供應商價格真值或樣本外機率已驗證。\n'
+
+tests\test_option_decision_report.py:548: AssertionError
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+web_ui\web_app.py:40
+  D:\option_trading_system\web_ui\web_app.py:40: DeprecationWarning:
+          on_event is deprecated, use lifespan event handlers instead.
+
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+
+    @app.on_event("startup")
+
+..\anaconda3\Lib\site-packages\fastapi\applications.py:4495
+..\anaconda3\Lib\site-packages\fastapi\applications.py:4495
+  D:\anaconda3\Lib\site-packages\fastapi\applications.py:4495: DeprecationWarning:
+          on_event is deprecated, use lifespan event handlers instead.
+
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+
+    return self.router.on_event(event_type)
+
+web_ui\web_app.py:45
+  D:\option_trading_system\web_ui\web_app.py:45: DeprecationWarning:
+          on_event is deprecated, use lifespan event handlers instead.
+
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_model_benchmarks.py::test_model_benchmark_suite_passes_without_probability_claim
+FAILED tests/test_option_decision_report.py::test_report_does_not_claim_missing_gate_evidence_passed
+FAILED tests/test_option_decision_report.py::test_valid_model_preference_is_preserved_without_claiming_validated_win_rate
+3 failed, 1121 passed, 1 skipped, 5 warnings in 175.99s (0:02:55)
+full_suite_exit_code=1

@@ -54,8 +54,6 @@ from dataclasses import dataclass
 from typing import Dict
 from datetime import datetime
 
-from utils.options_calendar import CALENDAR_DAYS_PER_YEAR, CALENDAR_THETA_BASIS
-
 # 導入 Module 15 的 Black-Scholes 計算器 和 AmericanOptionPricer
 try:
     from calculation_layer.module15_black_scholes import BlackScholesCalculator
@@ -86,8 +84,7 @@ class GreeksResult:
     model: str = "Black-Scholes Greeks"
     theta_unit: str = "USD per calendar day"
     vega_unit: str = "USD per volatility point"
-    theta_day_count_basis: str = CALENDAR_THETA_BASIS
-    theta_day_count_basis_verified: bool = True
+    theta_day_count_basis: str = "365 calendar days"
     vega_basis: str = "1 volatility point"
     
     def to_dict(self) -> Dict:
@@ -110,7 +107,6 @@ class GreeksResult:
             'theta_unit': self.theta_unit,
             'vega_unit': self.vega_unit,
             'theta_day_count_basis': self.theta_day_count_basis,
-            'theta_day_count_basis_verified': self.theta_day_count_basis_verified,
             'vega_basis': self.vega_basis,
         }
 
@@ -389,7 +385,7 @@ class GreeksCalculator:
             option_type: 期權類型 ('call' 或 'put')
         
         返回:
-            float: 每日曆日 Theta 值（美元／日曆日）
+            float: 每日 Theta 值（$/天）
         
         公式:
             Call: Θ = -[S×N'(d1)×σ / (2×√T)] - r×K×e^(-r×T)×N(d2)
@@ -415,8 +411,8 @@ class GreeksCalculator:
                     dividend_yield=dividend_yield, discrete_dividends=discrete_dividends,
                     steps=500
                 )
-                theta_daily = am_result.theta
-                theta_annual = theta_daily * CALENDAR_DAYS_PER_YEAR
+                theta_annual = am_result.theta * 252.0
+                theta_daily = theta_annual / 365.0
             else:
                 # 計算年化 Theta
                 theta_annual = self._calculate_theta_annual(
@@ -424,10 +420,10 @@ class GreeksCalculator:
                     time_to_expiration, volatility, option_type, dividend_yield
                 )
                 
-                theta_daily = theta_annual / CALENDAR_DAYS_PER_YEAR
+                theta_daily = theta_annual / 365.0
             
             # 記錄年化值和每日值以便驗證
-            logger.debug(f"  Theta ({option_type}): 年化={theta_annual:.6f}, 每日={theta_daily:.6f} ($/天)")
+            logger.debug(f"  Theta ({option_type}): 年化={theta_annual:.6f}, 每曆日={theta_daily:.6f} ($/day)")
             
             return theta_daily
             
@@ -734,8 +730,8 @@ class GreeksCalculator:
                 )
                 delta = am_result.delta
                 gamma = am_result.gamma
-                theta = am_result.theta
-                theta_basis_verified = am_result.theta_day_count_basis_verified
+                # AmericanOptionPricer exposes tree theta per 252-day year.
+                theta = am_result.theta * 252.0 / 365.0
                 
                 # 計算 Vega (Bump 1%)
                 vega_bump_res = self.am_pricer.calculate_american_price(
@@ -766,7 +762,6 @@ class GreeksCalculator:
                 rho = rho_bump_res.american_price - am_result.american_price
                 
             else:
-                theta_basis_verified = True
                 # 歐式期權離散股息處理 (John Hull Ch. 15)
                 # S_adj = S - PV(D); q_adj = 0  
                 calc_stock_price = stock_price
@@ -814,8 +809,7 @@ class GreeksCalculator:
                     else:  # put
                         term2 = risk_free_rate * strike_price * discount_factor * self.bs_calculator.normal_cdf(-d2)
                     theta_annual = term1 + term2 + (calc_dividend_yield * calc_stock_price * math.exp(-calc_dividend_yield * time_to_expiration) * self.bs_calculator.normal_cdf(d1) if option_type_lower == 'call' else -calc_dividend_yield * calc_stock_price * math.exp(-calc_dividend_yield * time_to_expiration) * self.bs_calculator.normal_cdf(-d1))
-                    # 轉換為每日 Theta
-                    theta = theta_annual / CALENDAR_DAYS_PER_YEAR
+                    theta = theta_annual / 365.0
                 
                 # Vega
                 vega = calc_stock_price * math.exp(-calc_dividend_yield * time_to_expiration) * self.bs_calculator.normal_pdf(d1) * sqrt_t / 100
@@ -829,7 +823,7 @@ class GreeksCalculator:
             logger.info(f"  計算結果:")
             logger.info(f"    Delta = {delta:.6f}")
             logger.info(f"    Gamma = {gamma:.6f}")
-            logger.info(f"    Theta = {theta:.6f} (美元／日曆日)")
+            logger.info(f"    Theta = {theta:.6f} ($/曆日)")
             logger.info(f"    Vega = {vega:.6f}")
             logger.info(f"    Rho = {rho:.6f}")
             
@@ -866,9 +860,6 @@ class GreeksCalculator:
                 delta=delta,
                 gamma=gamma,
                 theta=theta,
-                theta_unit=('USD per calendar day' if theta_basis_verified else 'basis unverified'),
-                theta_day_count_basis=(CALENDAR_THETA_BASIS if theta_basis_verified else 'unverified'),
-                theta_day_count_basis_verified=theta_basis_verified,
                 vega=vega,
                 rho=rho,
                 calculation_date=calculation_date,
@@ -1078,10 +1069,10 @@ class GreeksCalculator:
             - 252 = 一年交易日數
         
         單位說明:
-            返回每交易日 Charm
+            🔧 BUG-16-04 Fix: 返回每日 Charm（與 Theta 的 daily 慣例一致）
             - 原公式計算的是年化 Charm
             - 除以 252 轉換為每日 Charm
-            - Charm 使用 252 個交易日的日數基準
+            - 與 calculate_theta() 返回每日 Theta 的慣例一致
         
         解釋:
             - Charm 衡量時間流逝對 Delta 的影響
@@ -1116,7 +1107,7 @@ class GreeksCalculator:
             
             charm_annual = -self.bs_calculator.normal_pdf(d1) * numerator / denominator
             
-            # 轉換為每交易日 Charm
+            # 🔧 BUG-16-04 Fix: 轉換為每日 Charm（與 Theta 慣例一致）
             charm_daily = charm_annual / 252.0
             
             # Call 和 Put 的 Charm 公式相同（在 Black-Scholes 框架下）
@@ -1224,7 +1215,7 @@ if __name__ == "__main__":
     print(f"\nGreeks:")
     print(f"  Delta:  {result1.delta:>10.6f}  (股價變化 $1 → 期權價格變化 ${result1.delta:.2f})")
     print(f"  Gamma:  {result1.gamma:>10.6f}  (股價變化 $1 → Delta 變化 {result1.gamma:.6f})")
-    print(f"  Theta:  {result1.theta:>10.6f}  (每日曆日時間衰減)")
+    print(f"  Theta:  {result1.theta:>10.6f}  (每日時間衰減 $/天)")
     print(f"  Vega:   {result1.vega:>10.6f}  (IV 變化 1 個百分點 → 期權價格變化 ${result1.vega:.4f})")
     print(f"  Rho:    {result1.rho:>10.6f}  (利率變化 1 個百分點 → 期權價格變化 ${result1.rho:.4f})")
     

@@ -36,8 +36,7 @@ class EventVolCrushResult:
             "event_iv_richness": self.event_iv_richness,
             "expected_crush_percent_points": (
                 round(self.expected_crush_percent_points, 2)
-                if self.expected_crush_percent_points is not None
-                else None
+                if self.expected_crush_percent_points is not None else None
             ),
             "structure_suitability": self.structure_suitability,
             "expected_move_context": self.expected_move_context,

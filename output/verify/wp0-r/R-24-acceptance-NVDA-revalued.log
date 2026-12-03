@@ -1,0 +1,14 @@
+R-24 NVDA revaluation-output acceptance audit. Date: 2026-12-03 Macau time.
+Offline-only: audit_saved_rth_acceptance.py never connects to IBKR. Revaluation output and report are read-only.
+Command: python scripts/audit_saved_rth_acceptance.py output\verify\wp0-r\R-24-nvda\paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json --report output\verify\wp0-r\R-24-nvda\NVDA\report_NVDA_20261125_224305_integrated.txt --output output\verify\wp0-r\R-24-acceptance-NVDA-revalued.json
+{
+  "status": "PARTIAL",
+  "internal_consistency": "PARTIAL",
+  "report_disclosure": "PASS",
+  "unique_ranked_rows": 256,
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "output": "output\\verify\\wp0-r\\R-24-acceptance-NVDA-revalued.json"
+}
+exit_code=2

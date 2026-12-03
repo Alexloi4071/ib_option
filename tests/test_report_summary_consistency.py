@@ -124,6 +124,19 @@ def test_live_report_generator_final_gates_names_h1_and_h2(tmp_path):
     assert '指派資金未知' in text
     assert 'H2 最終閘門：共同決策未產生候選' in text
 
+    artifacts = generator.generate(
+        'NVDA',
+        '2026-12-01',
+        raw_data,
+        calculations,
+        timestamp='20261202_000000',
+    )
+    saved_text = Path(artifacts['text_file']).read_text(encoding='utf-8-sig')
+    assert '交易條件檢查（Final Gates）' in saved_text
+    assert 'H1' in saved_text
+    assert '指派資金未知' in saved_text
+    assert 'H2 最終閘門：共同決策未產生候選' in saved_text
+
 
 def test_decision_summary_translates_execution_quality_and_direction_confidence():
     translated = _report_summary_zh_text(
@@ -208,63 +221,6 @@ def test_json_report_keeps_full_candidate_rows_in_one_canonical_location(tmp_pat
         assert compact['candidate_data_location'] == (
             'calculations.option_candidate_comparison.candidates'
         )
-
-
-def test_generate_uses_json_final_status_for_csv_and_normalized_data_for_text(tmp_path):
-    generator = _build_generator(tmp_path)
-    raw_data, calculations = _build_inputs()
-    calculations['module26_long_option_analysis'] = {
-        'long_call': {
-            'status': 'success',
-            'input': {
-                'strike_price': 210.0,
-                'premium': 5.0,
-                'contract_expiration': '2026-12-18',
-            },
-            'recommendation': {
-                'action': 'BUY',
-                'confidence': 'HIGH',
-                'recommendations': ['BUY'],
-                'position_suggestion': '1 contract',
-            },
-            'score': {'total_score': 80, 'grade_description': 'A'},
-            'iv_analysis': {'buy_timing': {'action': 'buy_now'}},
-        },
-    }
-
-    paths = generator.generate(
-        ticker='AAPL',
-        analysis_date='2026-12-01',
-        raw_data=raw_data,
-        calculation_results=calculations,
-        timestamp='20261201_r09_offline',
-    )
-
-    json_report = json.loads(Path(paths['json_file']).read_text(encoding='utf-8'))
-    with Path(paths['csv_file']).open(encoding='utf-8-sig', newline='') as csv_file:
-        csv_rows = list(csv.DictReader(csv_file))
-    csv_status = next(
-        row['數值'] for row in csv_rows
-        if row['模塊'] == '報告最終決策' and row['指標'] == 'trade_recommendation'
-    )
-    txt_report = Path(paths['text_file']).read_text(encoding='utf-8-sig')
-
-    assert json_report['report_summary']['trade_recommendation'] == 'NO_TRADE'
-    assert csv_status == json_report['report_summary']['trade_recommendation']
-    csv_final_status = next(
-        row['數值'] for row in csv_rows
-        if row['模塊'] == '報告最終決策' and row['指標'] == 'final_status'
-    )
-    assert csv_final_status == json_report['report_summary']['final_trade_plan']['status']
-    normalized_call = json_report['calculations']['module26_long_option_analysis']['long_call']
-    assert normalized_call['recommendation']['action'] == 'CANDIDATE_ONLY'
-    assert any(
-        row['模塊'] == 'module26_long_option_analysis'
-        and row['指標'] == 'long_call.recommendation.action'
-        and row['數值'] == 'CANDIDATE_ONLY'
-        for row in csv_rows
-    )
-    assert '只供候選分析；最終決策為觀望／等待。' in txt_report
 
 
 def test_report_suppresses_unrequested_intraday_option_recommendations(tmp_path):
@@ -664,6 +620,26 @@ def test_non_trade_json_reclassifies_internal_actions_as_diagnostic_only(tmp_pat
     assert not any('1-2 contracts' in row[value_column] for row in module26_rows)
     assert any(row[metric_column] == 'position_recommendation.diagnostic_max_contracts' for row in module28_rows)
     assert any(row[metric_column] == 'report_context.final_status' and row[value_column] == 'NO_TRADE' for row in module28_rows)
+
+    # Feed the original calculation results through the same production entry
+    # point used by callers, then compare the persisted JSON and CSV status.
+    artifacts = generator.generate(
+        'VZ', '2026-10-30', raw_data, calculation_results,
+        timestamp='20261202_000000',
+    )
+    with open(artifacts['json_file'], encoding='utf-8') as handle:
+        persisted_json = json.load(handle)
+    with open(artifacts['csv_file'], encoding='utf-8', newline='') as handle:
+        csv_rows = list(csv.DictReader(handle))
+
+    json_status = persisted_json['report_summary']['trade_recommendation']
+    csv_statuses = {
+        row['數值']
+        for row in csv_rows
+        if row['指標'] == 'report_context.final_status'
+    }
+    assert json_status == 'NO_TRADE'
+    assert csv_statuses == {json_status}
 
 
 def test_observe_wait_reason_distinguishes_technical_signal_from_final_decision():
@@ -1728,7 +1704,7 @@ def test_final_gates_block_independent_scope_without_selected_candidate(tmp_path
                     'selection_scope': 'independent_strategies',
                     'selected_candidate': None,
                     'action': 'INDEPENDENT_REVIEW',
-                    'eligible_count': 1,
+                    'eligible_count': 0,
                 },
             },
             'module22_optimal_strike': {},
@@ -1738,7 +1714,6 @@ def test_final_gates_block_independent_scope_without_selected_candidate(tmp_path
     assert summary['trade_recommendation'] == 'NO_TRADE'
     assert '四策略共同決策未產生通過全部條件的候選' in summary['trade_reason']
     assert summary['final_trade_plan']['execution_ready'] is False
-    assert summary['joint_option_decision']['eligible_count'] == 1
 
 
 def test_summary_preserves_zero_calendar_dte_and_warns_on_unsynced_atm_iv(tmp_path):

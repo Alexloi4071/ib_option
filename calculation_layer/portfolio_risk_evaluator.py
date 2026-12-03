@@ -1,6 +1,5 @@
 """Portfolio exposure aggregation for read-only trade review."""
 from typing import Any, Dict, Iterable
-from utils.options_calendar import theta_basis_metadata, theta_per_calendar_day
 from utils.option_contract_terms import resolve_contract_multiplier
 
 
@@ -209,7 +208,6 @@ def normalize_ibkr_positions(positions: Iterable[Any], portfolio_items: Iterable
             "greeks_timestamp": snapshot.get('greeks_timestamp'),
             "market_data_type": snapshot.get('market_data_type'),
             "greeks": greeks,
-            **theta_basis_metadata(snapshot if snapshot.get('greeks') else {}),
         })
     return result
 
@@ -226,20 +224,6 @@ def _safe_float(value: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return number if number == number and number not in (float("inf"), float("-inf")) else None
-
-
-def _theta_per_calendar_day(row: Dict[str, Any]) -> float | None:
-    greeks = row.get("greeks") if isinstance(row.get("greeks"), dict) else {}
-    theta = greeks.get("theta") if greeks.get("theta") is not None else row.get("theta")
-    return theta_per_calendar_day({
-        "theta": theta,
-        "theta_day_count_basis": row.get(
-            "theta_day_count_basis", greeks.get("theta_day_count_basis")
-        ),
-        "theta_day_count_basis_verified": row.get(
-            "theta_day_count_basis_verified", greeks.get("theta_day_count_basis_verified")
-        ),
-    })
 
 
 def _normalize_fx_conversion(
@@ -362,14 +346,7 @@ def evaluate_portfolio_risk(
     ]
     greek_coverage = {
         name: {
-            "available_count": sum(
-                1 for row in option_rows
-                if (
-                    _theta_per_calendar_day(row) is not None
-                    if name == "theta"
-                    else (row.get("greeks") or {}).get(name) is not None
-                )
-            ),
+            "available_count": sum(1 for row in option_rows if (row.get("greeks") or {}).get(name) is not None),
             "total_option_positions": len(option_rows),
         }
         for name in greek_names
@@ -397,13 +374,10 @@ def evaluate_portfolio_risk(
             multiplier = 1
         multiplier = float(multiplier)
         quantity = float(row.get("quantity") or (1 if candidate_row else 0))
-        scaled = {
+        return {
             name: float((row.get("greeks") or {}).get(name) or 0) * quantity * multiplier
-            for name in greek_names if name != "theta"
+            for name in greek_names
         }
-        theta = _theta_per_calendar_day(row)
-        scaled["theta"] = (theta or 0.0) * quantity * multiplier
-        return scaled
 
     before_by_currency: Dict[str, Dict[str, float]] = {}
     after_by_currency: Dict[str, Dict[str, float]] = {}
@@ -417,18 +391,6 @@ def evaluate_portfolio_risk(
         exposure = after_by_currency.setdefault(candidate_currency, {name: 0.0 for name in greek_names})
         for name, value in scaled_greeks(candidate, candidate_row=True).items():
             exposure[name] += value
-
-    theta_unknown_currencies = {
-        normalized_currency(row) for row in option_rows
-        if _theta_per_calendar_day(row) is None
-    }
-    if candidate and _theta_per_calendar_day(candidate) is None:
-        theta_unknown_currencies.add(candidate_currency)
-    for currency in theta_unknown_currencies:
-        if currency in before_by_currency:
-            before_by_currency[currency]["theta"] = None
-        if currency in after_by_currency:
-            after_by_currency[currency]["theta"] = None
     fx_context = {
         'status': 'not_required',
         'base_currency': scope_currency,
@@ -535,8 +497,6 @@ def evaluate_portfolio_risk(
         risk_warnings.append('out_of_scope_positions_informational_only')
     if fx_conversion:
         risk_warnings.append('fx_conversion_ignored_us_options_scope')
-    if theta_unknown_currencies:
-        risk_warnings.append("option_theta_day_count_unverified")
     if option_rows:
         missing_fields = [name for name, item in greek_coverage.items() if item["available_count"] < len(option_rows)]
         if missing_fields:
@@ -566,9 +526,6 @@ def evaluate_portfolio_risk(
         greek_status = "delayed_or_frozen"
         greek_coverage_status = "degraded"
     elif missing_option_greeks:
-        greek_status = "partial"
-        greek_coverage_status = "partial"
-    elif scope_currency in theta_unknown_currencies:
         greek_status = "partial"
         greek_coverage_status = "partial"
     elif unresolved_position_multipliers:

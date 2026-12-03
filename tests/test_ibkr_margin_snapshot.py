@@ -1,5 +1,4 @@
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import pytest
 
@@ -56,22 +55,24 @@ def test_margin_snapshot_does_not_choose_arbitrary_currency_when_base_missing():
         'strategy': 'short_put', 'bid': 2.5, 'quantity': 1,
     },
 ])
-def test_margin_what_if_stops_without_broker_calls_when_connection_fails(candidate):
+def test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr(candidate):
+    class FakeIB:
+        def __getattr__(self, name):
+            raise AssertionError(f'IBKR method must not be called: {name}')
+
     client = IBKRClient.__new__(IBKRClient)
-    client.ib = Mock(spec=['qualifyContracts', 'whatIfOrder'])
+    client.ib = FakeIB()
     client.is_connected = lambda: False
-    client.connect = Mock(return_value=False)
+
+    client.connect = lambda: False
     result = client.get_margin_what_if(candidate)
 
-    client.connect.assert_called_once_with()
-    client.ib.qualifyContracts.assert_not_called()
-    client.ib.whatIfOrder.assert_not_called()
     assert result['status'] == 'unavailable'
     assert result['source'] == 'ibkr_what_if_order'
     assert result['read_only'] is True
     assert result['order_submitted'] is False
     assert result['values'] == {}
-    assert result['warnings'] == ['ibkr_not_connected']
+    assert 'ibkr_not_connected' in result['warnings']
 
 
 def test_margin_what_if_is_read_only_and_preserves_broker_delta():

@@ -15,8 +15,6 @@ from typing import Dict, Any, Optional, List
 from datetime import datetime
 import math
 
-from utils.options_calendar import CALENDAR_THETA_BASIS, theta_per_calendar_day
-
 logger = logging.getLogger(__name__)
 
 
@@ -45,9 +43,7 @@ class LongOptionAnalyzer:
         delta: Optional[float] = None,
         theta: Optional[float] = None,
         iv: Optional[float] = None,
-        contract_size: Optional[int] = 100,
-        theta_day_count_basis: Optional[str] = None,
-        theta_day_count_basis_verified: bool = False,
+        contract_size: Optional[int] = 100
     ) -> Dict[str, Any]:
         """
         分析 Long Call 的成本效益
@@ -58,7 +54,7 @@ class LongOptionAnalyzer:
             premium: 權利金（每股）
             days_to_expiration: 到期天數
             delta: Delta 值
-            theta: 每日曆日 Theta。來源基準未核實時請傳入 None。
+            theta: Theta 值（每日衰減，負數）
             iv: 隱含波動率 (%)
             contract_size: 合約乘數（默認100）
         
@@ -66,11 +62,6 @@ class LongOptionAnalyzer:
             Dict: 完整的 Long Call 分析結果
         """
         try:
-            theta = theta_per_calendar_day({
-                'theta': theta,
-                'theta_day_count_basis': theta_day_count_basis,
-                'theta_day_count_basis_verified': theta_day_count_basis_verified,
-            })
             if not self._valid_contract_size(contract_size):
                 return {
                     'strategy': 'Long Call', 'status': 'unavailable',
@@ -88,8 +79,6 @@ class LongOptionAnalyzer:
                     'days_to_expiration': days_to_expiration,
                     'delta': delta,
                     'theta': theta,
-                    'theta_day_count_basis': CALENDAR_THETA_BASIS if theta is not None else 'unverified',
-                    'theta_day_count_basis_verified': theta is not None,
                     'iv': iv,
                     'contract_size': contract_size
                 }
@@ -159,19 +148,12 @@ class LongOptionAnalyzer:
         delta: Optional[float] = None,
         theta: Optional[float] = None,
         iv: Optional[float] = None,
-        contract_size: Optional[int] = 100,
-        theta_day_count_basis: Optional[str] = None,
-        theta_day_count_basis_verified: bool = False,
+        contract_size: Optional[int] = 100
     ) -> Dict[str, Any]:
         """
         分析 Long Put 的成本效益
         """
         try:
-            theta = theta_per_calendar_day({
-                'theta': theta,
-                'theta_day_count_basis': theta_day_count_basis,
-                'theta_day_count_basis_verified': theta_day_count_basis_verified,
-            })
             if not self._valid_contract_size(contract_size):
                 return {
                     'strategy': 'Long Put', 'status': 'unavailable',
@@ -189,8 +171,6 @@ class LongOptionAnalyzer:
                     'days_to_expiration': days_to_expiration,
                     'delta': delta,
                     'theta': theta,
-                    'theta_day_count_basis': CALENDAR_THETA_BASIS if theta is not None else 'unverified',
-                    'theta_day_count_basis_verified': theta is not None,
                     'iv': iv,
                     'contract_size': contract_size
                 }
@@ -389,8 +369,6 @@ class LongOptionAnalyzer:
         if theta is None:
             return {
                 'theta_per_share': None,
-                'theta_day_count_basis': 'unverified',
-                'theta_day_count_basis_verified': False,
                 'daily_decay_dollar': None,
                 'weekly_decay_dollar': None,
                 'daily_decay_pct': None,
@@ -402,7 +380,7 @@ class LongOptionAnalyzer:
             }
         
         daily_decay = abs(theta) * contract_size
-        weekly_decay = daily_decay * 7  # 日曆日
+        weekly_decay = daily_decay * 5  # 交易日
         total_cost = premium * contract_size
         
         # 每日衰減佔權利金比例
@@ -427,8 +405,6 @@ class LongOptionAnalyzer:
         
         return {
             'theta_per_share': theta,
-            'theta_day_count_basis': CALENDAR_THETA_BASIS,
-            'theta_day_count_basis_verified': True,
             'daily_decay_dollar': round(daily_decay, 2),
             'weekly_decay_dollar': round(weekly_decay, 2),
             'daily_decay_pct': round(daily_decay_pct, 2),
@@ -803,10 +779,6 @@ class LongOptionAnalyzer:
         put_contract_size: Optional[int] = 100,
         call_iv: Optional[float] = None,
         put_iv: Optional[float] = None,
-        call_theta_day_count_basis: Optional[str] = None,
-        put_theta_day_count_basis: Optional[str] = None,
-        call_theta_day_count_basis_verified: bool = False,
-        put_theta_day_count_basis_verified: bool = False,
     ) -> Dict[str, Any]:
         """Analyze long call and long put independently.
 
@@ -882,8 +854,6 @@ class LongOptionAnalyzer:
                 theta=call_theta,
                 iv=call_iv if call_iv is not None else iv,
                 contract_size=call_contract_size,
-                theta_day_count_basis=call_theta_day_count_basis,
-                theta_day_count_basis_verified=call_theta_day_count_basis_verified,
             )
             if call_available
             else _unavailable_leg('call', call_strike, call_premium, call_missing)
@@ -898,8 +868,6 @@ class LongOptionAnalyzer:
                 theta=put_theta,
                 iv=put_iv if put_iv is not None else iv,
                 contract_size=put_contract_size,
-                theta_day_count_basis=put_theta_day_count_basis,
-                theta_day_count_basis_verified=put_theta_day_count_basis_verified,
             )
             if put_available
             else _unavailable_leg('put', put_strike, put_premium, put_missing)
@@ -1032,8 +1000,6 @@ if __name__ == "__main__":
         days_to_expiration=14,
         delta=0.45,
         theta=-0.65,
-        theta_day_count_basis='365 calendar days',
-        theta_day_count_basis_verified=True,
         iv=55.0
     )
     

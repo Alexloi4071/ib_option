@@ -3,7 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from output_layer.option_decision_report import _find_quote, _money, _percent, render_option_decision_report
+from output_layer.option_decision_report import (
+    _find_quote,
+    _format_open_interest_as_of,
+    _money,
+    _percent,
+    render_option_decision_report,
+)
 
 
 def saved_result():
@@ -476,6 +482,18 @@ def test_report_renders_oi_as_of_source_for_inferred_date():
     text = render_option_decision_report(result, ticker="NVDA")
 
     assert "OI=854（2026-11-24T16:00:00-05:00（推算：上一交易日收市））" in text
+
+
+def test_oi_date_does_not_claim_ibkr_as_of_provenance():
+    text = _format_open_interest_as_of("2026-11-24T16:00:00-05:00", "ibkr_api")
+
+    assert text == "2026-11-24T16:00:00-05:00（來源：ibkr_api）"
+
+
+def test_oi_date_without_source_is_not_rendered_bare():
+    text = _format_open_interest_as_of("2026-11-24T16:00:00-05:00")
+
+    assert text == "2026-11-24T16:00:00-05:00（來源未提供）"
 
 
 def test_rank_detail_displays_missing_oi_and_volume_as_unprovided_not_zero():

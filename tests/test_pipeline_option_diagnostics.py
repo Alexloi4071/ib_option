@@ -93,12 +93,20 @@ def test_chain_coverage_keeps_open_interest_stale_bands_distinct():
                 'volume': 10,
                 'open_interest_freshness': 'stale_over_5_days',
             },
+            {
+                'strike': 110.0,
+                'bid': 1.0,
+                'ask': 1.1,
+                'open_interest': 100,
+                'volume': 10,
+                'open_interest_freshness': 'stale',
+            },
         ],
         current_price=100.0,
         nearby_count=2,
     )
 
-    assert coverage['open_interest_stale_count'] == 2
+    assert coverage['open_interest_stale_count'] == 3
     assert coverage['open_interest_stale_2_5_days_count'] == 1
     assert coverage['open_interest_stale_over_5_days_count'] == 1
 
@@ -510,19 +518,21 @@ def test_quote_based_payoff_blocks_missing_provider_evidence_for_review():
     option = {
         **_option_row(100.0, bid=3.8, ask=4.2, mark=4.0),
         'market_data_type': 1,
+        'quote_quality_status': 'degraded',
+        'quote_quality_warnings': [
+            'exchange_provenance_missing',
+            'open_interest_not_fresh',
+            'quote_condition_unverified',
+        ],
         'open_interest_as_of': '2020-01-01T16:00:00-05:00',
         'open_interest_as_of_source': 'saved_local_oi_history',
     }
-
-    def payoff_for(quote):
-        result = diagnostics.build_quote_based_payoffs(
-            {'calls': [quote], 'puts': []},
-            current_price=100.0,
-            module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
-        )
-        return result['strategies']['long_call']
-
-    payoff = payoff_for(option)
+    result = diagnostics.build_quote_based_payoffs(
+        {'calls': [option], 'puts': []},
+        current_price=100.0,
+        module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
+    )
+    payoff = result['strategies']['long_call']
     assert payoff['execution_blocked'] is True
     assert set(payoff['execution_block_reasons']) == {
         'exchange_provenance_missing',
@@ -538,13 +548,18 @@ def test_quote_based_payoff_blocks_missing_provider_evidence_for_review():
     })
     option.pop('open_interest_as_of')
     option.pop('open_interest_as_of_source')
-    resolved = payoff_for(option)
+    resolved_result = diagnostics.build_quote_based_payoffs(
+        {'calls': [option], 'puts': []},
+        current_price=100.0,
+        module22_results={'long_call': {'top_recommendations': [{'strike': 100.0}]}},
+    )
+    resolved = resolved_result['strategies']['long_call']
     assert resolved['execution_blocked'] is False
-    assert resolved['execution_block_reasons'] == []
-
-    condition_unverified = payoff_for({**option, 'quote_condition_available': False})
-    assert condition_unverified['execution_blocked'] is True
-    assert condition_unverified['execution_block_reasons'] == ['quote_condition_unverified']
+    assert not {
+        'exchange_provenance_missing',
+        'open_interest_not_fresh',
+        'quote_condition_unverified',
+    } & set(resolved['execution_block_reasons'])
 
 
 def test_ranking_stability_flags_liquidity_dominance_and_tight_rankings():

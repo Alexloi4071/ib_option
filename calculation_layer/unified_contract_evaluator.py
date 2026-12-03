@@ -6,7 +6,6 @@ deterministic contract math.
 """
 
 from dataclasses import dataclass, field
-from utils.options_calendar import theta_basis_metadata
 from datetime import datetime, timezone
 from math import isfinite
 from typing import Any, Dict, Mapping, Optional
@@ -68,7 +67,6 @@ class UnifiedContractEvaluator:
             spread_pct = quote_spread / mid if mid > 0 else None
 
         greeks = self._signed_greeks(item.greeks, sign)
-        greeks.update(theta_basis_metadata(item.greeks))
         iv_sensitivity = None
         if greeks.get("vega") is not None:
             # Published/local and normalized IBKR vega are per one percentage

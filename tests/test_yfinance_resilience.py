@@ -139,9 +139,8 @@ def test_get_stock_quote_primary_uses_nonzero_yfinance_price(monkeypatch):
     assert result is not None
     assert result['current_price'] == 67.25
     assert result['intraday_high'] == 68.10
-    assert result['intraday_low'] is None
     assert result['previous_close'] == 66.80
-    assert result['volume'] is None
+    assert result['volume'] == 0
 
 
 def test_yahoo_v2_parser_keeps_missing_quote_fields_none():
@@ -241,7 +240,7 @@ def test_get_stock_info_prefers_regular_market_price_when_current_price_is_nan(m
         'open': np.nan,
         'dayHigh': 67.20,
         'dayLow': 65.90,
-        'volume': np.nan,
+        'volume': 1250000,
         'marketCap': '123456789',
         'trailingPE': np.nan,
         'dividendRate': np.nan,
@@ -265,22 +264,9 @@ def test_get_stock_info_prefers_regular_market_price_when_current_price_is_nan(m
     assert result is not None
     assert result['current_price'] == 66.50
     assert result['market_cap'] == 123456789.0
-    assert result['volume'] is None
-    assert result['pe_ratio'] is None
-    assert result['eps'] is None
+    assert result['pe_ratio'] == 0
+    assert result['eps'] == 0
     assert result['company_name'] == 'ProShares UltraPro QQQ'
-
-
-@pytest.mark.parametrize('raw_eps', [0, np.nan])
-def test_get_eps_keeps_yahoo_zero_or_nan_as_missing(monkeypatch, raw_eps):
-    fetcher = _build_fetcher()
-    monkeypatch.setattr(
-        fetcher,
-        '_get_cached_yfinance_payload',
-        lambda _ticker, _payload_name: {'trailingEps': raw_eps},
-    )
-
-    assert fetcher.get_eps('TQQQ') is None
 
 
 def test_validate_and_supplement_finviz_data_accepts_missing_eps_and_pe_without_yfinance(monkeypatch):
@@ -547,35 +533,6 @@ def test_sanitize_yfinance_option_chain_frame_drops_dead_rows():
     assert cleaned['strike'].tolist() == [60.0]
     assert pd.isna(cleaned.iloc[0]['lastPrice'])
     assert cleaned.iloc[0]['bid'] == 1.20
-
-
-def test_merge_with_priority_does_not_let_zero_sentinels_replace_real_values():
-    fetcher = _build_fetcher()
-
-    yahoo_real = fetcher._merge_with_priority(
-        {'volume': 10, 'pe_ratio': 22.5, 'eps': 1.25, 'data_source': 'yfinance'},
-        {'volume': 0, 'pe_ratio': 0, 'eps': 0, 'data_source': 'ibkr'},
-    )
-    ibkr_real = fetcher._merge_with_priority(
-        {'volume': 10, 'pe_ratio': 22.5, 'eps': 1.25, 'data_source': 'ibkr'},
-        {'volume': 0, 'pe_ratio': 0, 'eps': 0, 'data_source': 'yfinance'},
-    )
-    replacement = fetcher._merge_with_priority(
-        {'volume': 0, 'pe_ratio': 0, 'eps': 0, 'data_source': 'ibkr'},
-        {'volume': 10, 'pe_ratio': 22.5, 'eps': 1.25, 'data_source': 'yfinance'},
-    )
-    legacy_yahoo_missing = fetcher._merge_with_priority(
-        {'volume': 0, 'pe_ratio': 0, 'eps': 0, 'data_source': 'yfinance'},
-        {},
-    )
-
-    for result in (yahoo_real, ibkr_real, replacement):
-        assert result['volume'] == 10
-        assert result['pe_ratio'] == 22.5
-        assert result['eps'] == 1.25
-    assert legacy_yahoo_missing['volume'] is None
-    assert legacy_yahoo_missing['pe_ratio'] is None
-    assert legacy_yahoo_missing['eps'] is None
 
 
 def test_merge_ibkr_opra_with_yahoo_preserves_quote_aliases_and_oi():

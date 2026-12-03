@@ -27,7 +27,7 @@ def revalidate_saved_report(
     ticker: str | None = None,
     timestamp: str | None = None,
     live_refresh_target: str = "IBKR 127.0.0.1:4002",
-    live_refresh_error: str = "live refresh failed",
+    live_refresh_error: str | None = None,
     fallback_status: str = "fallback providers unavailable",
     snapshot_only: bool = False,
 ) -> dict:
@@ -66,7 +66,7 @@ def main() -> int:
     parser.add_argument("--ticker")
     parser.add_argument("--timestamp", required=True)
     parser.add_argument("--live-refresh-target", default="IBKR 127.0.0.1:4002")
-    parser.add_argument("--live-refresh-error", default="live refresh failed")
+    parser.add_argument("--live-refresh-error")
     parser.add_argument("--fallback-status", default="fallback providers unavailable")
     parser.add_argument(
         "--snapshot-only",

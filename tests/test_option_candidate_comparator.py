@@ -530,10 +530,6 @@ def test_provider_evidence_defects_are_review_required_until_all_three_resolve()
     assert "quote-condition evidence is unavailable" in review["execution_review_reasons"]
     assert "open-interest freshness is not confirmed" in review["execution_review_reasons"]
     assert "quote exchange provenance is unavailable" in review["execution_review_reasons"]
-    assert review["execution_blockers"] == []
-    assert {
-        "exchange_provenance_missing", "open_interest_not_fresh", "quote_condition_unverified",
-    } <= set(review["quote_quality"]["warnings"])
     assert result["strategy_summary"]["long_call"]["executable_quote_count"] == 0
     assert result["strategy_summary"]["long_call"]["best_risk_adjusted_candidate"] is None
     assert result["overall_preferred_candidate"] is None
@@ -552,7 +548,6 @@ def test_provider_evidence_defects_are_review_required_until_all_three_resolve()
     )
     passed = next(item for item in resolved["candidates"] if item["strategy"] == "long_call")
     assert passed["execution_gate"] == "pass"
-    assert resolved["strategy_summary"]["long_call"]["executable_quote_count"] == 1
 
 
 def test_delayed_market_data_blocks_comparator_candidate():

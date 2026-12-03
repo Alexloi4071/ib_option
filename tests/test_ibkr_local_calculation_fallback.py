@@ -111,7 +111,7 @@ def test_ibkr_snapshot_fallback_recovers_american_iv_and_greeks(monkeypatch):
     assert contract["calculation_metadata"]["price_basis"] == "two_sided_midpoint"
     assert contract["calculation_metadata"]["input_provenance"]["greeks_source_raw"] == "ibkr_snapshot"
     assert contract['theta_day_count_basis_verified'] is True
-    assert contract['theta_day_count_basis'] == '365 calendar days'
+    assert contract['theta_day_count_basis'] == '252 trading days'
 
 
 def test_local_iv_inversion_uses_contract_stock_observation_not_initial_scan_price(monkeypatch):

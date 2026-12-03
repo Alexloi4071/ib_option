@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Iterable, List
 
 from calculation_layer.entry_exit_timing import evaluate_entry_exit_timing
-from utils.options_calendar import theta_basis_metadata, theta_per_calendar_day
 from utils.option_contract_terms import resolve_contract_multiplier
 from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
@@ -1208,7 +1207,7 @@ def _candidate_timing(contract: Dict[str, Any], strategy: str, expiry: str,
         event_days=contract.get("event_days"),
         expected_move_pct=expected_move_pct,
         breakeven_move_pct=breakeven_move_pct,
-        theta_daily=theta_per_calendar_day(contract),
+        theta_daily=contract.get("theta_daily", contract.get("theta")),
         iv_crush_risk=contract.get("iv_crush_risk"),
         trend_confirmation=contract.get("trend_confirmation"),
         direction=direction,
@@ -1360,7 +1359,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                           "rho": _safe_float(contract.get("rho")),
                           "theta_unit": _safe_text(contract.get("theta_unit")),
                           "vega_unit": _safe_text(contract.get("vega_unit")),
-                          **theta_basis_metadata(contract),
+                          "theta_day_count_basis": _safe_text(contract.get("theta_day_count_basis")),
                           "vega_basis": _safe_text(contract.get("vega_basis")),
                           "greeks_source_effective": _safe_text(contract.get("greeks_source_effective")),
                           "iv_source_effective": _safe_text(contract.get("iv_source_effective")),
@@ -1515,7 +1514,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                     'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
                     'non_executable_quote_condition',
                     'invalid_quote_value', 'delayed_or_frozen_market_data', 'outside_rth',
-                    'outside_rth_unverified', 'wide_spread',
+                    'outside_rth_unverified', 'wide_spread', 'stale_open_interest',
                     'quote_freshness_unknown', 'invalid_quote_timestamp',
                     'underlying_quote_not_fresh',
                     'stock_and_option_model_underlying_are_different_snapshots',
@@ -1640,20 +1639,9 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
                 account_context=(account_context_by_ticker or {}).get(row.get('ticker')),
             ) if valid_inputs else {}
             same_stock = spot is not None and contract_spot is not None and abs(contract_spot-spot) <= max(.01, spot*.0025)
-            execution_reasons = set(row.get('execution_block_reasons') or [])
-            quote_warnings = row.get('quote_quality_warnings') or []
-            if isinstance(quote_warnings, str):
-                quote_warnings = [quote_warnings]
-            provider_warnings = (execution_reasons | set(quote_warnings)) & _PROVIDER_EVIDENCE_WARNINGS
-            hard_block = row.get('execution_blocked') and (
-                not execution_reasons or bool(execution_reasons - _PROVIDER_EVIDENCE_WARNINGS)
-            )
-            if hard_block or not same_stock:
-                gate = 'blocked'
-            elif provider_warnings or assignment.get('assignment_gate') not in {'pass', 'not_applicable'}:
-                gate = 'review_required'
-            else:
-                gate = 'pass'
+            gate = 'blocked' if row.get('execution_blocked') or not same_stock else 'review_required' if (
+                assignment.get('assignment_gate') not in {'pass', 'not_applicable'}
+            ) else 'pass'
             converted.append({
                 'strategy': row['strategy'], 'expiration': row.get('expiration'), 'strike': row.get('strike'),
                 'time_to_expiration_years': horizon, 'entry_premium_per_share': premium,
@@ -2417,7 +2405,7 @@ def _enrich_ranking_features(item: Dict[str, Any]) -> Dict[str, Any]:
 
 _COST_QUOTE_BLOCKERS = {
     "stale_quote", "crossed_market", "one_sided_or_missing_quote",
-    *_PROVIDER_EVIDENCE_WARNINGS,
+    "exchange_provenance_missing", "open_interest_not_fresh", "quote_condition_unverified",
     "non_executable_quote_condition",
     "invalid_quote_value", "delayed_or_frozen_market_data", "outside_rth",
     "outside_rth_unverified", "wide_spread", "quote_freshness_unknown",

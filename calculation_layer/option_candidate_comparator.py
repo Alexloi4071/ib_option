@@ -14,7 +14,6 @@ from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
 from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
 from calculation_layer.unified_contract_evaluator import UnifiedContractEvaluator
-from utils.options_calendar import theta_basis_metadata
 from utils.option_contract_terms import resolve_contract_multiplier
 
 
@@ -696,10 +695,8 @@ class OptionCandidateComparator:
             )
         if quote_quality.get("quote_condition_status") != "available":
             execution_review_reasons.append("quote-condition evidence is unavailable")
-            quote_quality["warnings"].append("quote_condition_unverified")
         if quote_quality.get("open_interest_freshness") != "fresh":
             execution_review_reasons.append("open-interest freshness is not confirmed")
-            quote_quality["warnings"].append("open_interest_not_fresh")
         if quote_quality.get("exchange_provenance_status") != "present":
             execution_review_reasons.append("quote exchange provenance is unavailable")
 
@@ -939,7 +936,6 @@ class OptionCandidateComparator:
             "delta": greeks.get("delta"),
             "gamma": greeks.get("gamma"),
             "theta": greeks.get("theta"),
-            **theta_basis_metadata(contract),
             "vega": greeks.get("vega"),
             "volume": volume,
             "open_interest": open_interest,
@@ -1216,7 +1212,6 @@ class OptionCandidateComparator:
             "assignment_gate", "assignment_gate_reasons", "assignment_data_confidence",
             "deliverable_status", "deliverable", "covered_status", "assignment_capital_status",
             "iv", "volatility_source", "delta", "gamma", "theta", "vega", "spread_pct",
-            "theta_day_count_basis", "theta_day_count_basis_verified", "theta_unit",
             "volume", "open_interest", "execution_gate", "contract_identity",
             "execution_blockers", "execution_review_reasons", "quote_quality", "risk_gate",
             "model_assumptions",

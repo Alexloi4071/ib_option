@@ -10,7 +10,6 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
-from utils.options_calendar import theta_basis_label
 from zoneinfo import ZoneInfo
 
 
@@ -67,8 +66,6 @@ def _format_open_interest_as_of(value: Any, source: Any = None) -> str:
     source_labels = {
         "inferred_previous_trading_day_close": "推算：上一交易日收市",
         "saved_local_oi_history": "本機保存歷史",
-        "ibkr_api": "IBKR 提供",
-        "ibkr": "IBKR 提供",
     }
     source_label = source_labels.get(source_key)
     if source_label is None:
@@ -250,30 +247,40 @@ def build_ibkr_session_metadata(result: dict) -> dict:
     prior = metadata.get("ibkr_session") or result.get("ibkr_session") or {}
     prior = prior if isinstance(prior, dict) else {}
     mode = str(prior.get("ibkr_mode") or api_status.get("ibkr_mode") or result.get("mode") or "").lower()
-    records = (context, result, api_status, prior)
-    configured = next(
-        (record["ibkr_enabled"] for record in records if isinstance(record.get("ibkr_enabled"), bool)),
-        None,
-    )
-    connection = next(
-        (record["connection"] for record in records if record.get("connection") in ("failed", "connected", "success")),
-        None,
-    )
-    recorded_connected = next(
-        (record["ibkr_connected"] for record in records if isinstance(record.get("ibkr_connected"), bool)),
-        None,
-    )
     if result.get("dry_run"):
-        enabled, connected, connection = False, False, None
-    elif connection == "failed":
-        # Renderers use explicit False as the configuration-disabled state.
-        enabled, connected = None, False
-    elif configured is False:
-        enabled, connected = False, False
-    elif configured is True and (connection in ("connected", "success") or recorded_connected is True):
-        enabled, connected, connection = True, True, "connected"
-    else:
-        enabled, connected = None, False if recorded_connected is False else None
+        mode = "off"
+
+    explicit_enabled = next(
+        (value for value in (
+            prior.get("ibkr_enabled"),
+            api_status.get("ibkr_enabled"),
+            result.get("ibkr_enabled"),
+        ) if value is not None),
+        None,
+    )
+    explicit_connected = next(
+        (value for value in (
+            prior.get("ibkr_connected"),
+            api_status.get("ibkr_connected"),
+            context.get("ibkr_connected"),
+        ) if value is not None),
+        None,
+    )
+    connection_record = str(
+        context.get("connection")
+        or prior.get("connection")
+        or api_status.get("connection")
+        or ""
+    ).strip().lower()
+    failed_connection = connection_record in {
+        "failed", "connection_failed", "error", "disconnected",
+    }
+    successful_connection = (
+        explicit_connected is True
+        or connection_record in {"connected", "success", "ok", "verified"}
+    )
+    enabled = bool(explicit_enabled is True and successful_connection and not failed_connection)
+    connected = bool(enabled)
 
     market = context.get("market_data") or context.get("market_data_type") or {}
     if not market:
@@ -323,7 +330,6 @@ def build_ibkr_session_metadata(result: dict) -> dict:
     return {
         "ibkr_enabled": enabled,
         "ibkr_connected": connected,
-        "connection": connection,
         "ibkr_mode": mode if mode in {"paper", "live"} and enabled is not False else "off" if enabled is False or result.get("dry_run") else "unknown",
         "ibkr_host": context.get("host", prior.get("ibkr_host", api_status.get("ibkr_host"))),
         "ibkr_port": context.get("port", prior.get("ibkr_port", api_status.get("ibkr_port"))),
@@ -331,9 +337,9 @@ def build_ibkr_session_metadata(result: dict) -> dict:
         "market_data_type": market_type,
         "market_data_type_label": market_label,
         "market_data_type_source": (
-            (context.get("market_data_type_source") or prior.get("market_data_type_source")
-             or api_status.get("market_data_type_source") or "live_session")
-            if connected is True and market_type is not None else "unavailable"
+            context.get("market_data_type_source") or prior.get("market_data_type_source")
+            or api_status.get("market_data_type_source")
+            or ("live_session" if connected is True and market_type is not None else "unavailable")
         ),
         "opra_subscribed": configured_opra,
         "observed_at_et": observed_at.astimezone(ZoneInfo("America/New_York")).isoformat() if observed_at else None,
@@ -358,12 +364,7 @@ def _ibkr_session_lines(session: dict) -> list[str]:
         f"市場資料類型：{market_type if market_type is not None else '未提供'}（{market_label}）；來源={session.get('market_data_type_source') or '未提供'}；OPRA={opra}。",
         f"本機觀察時間：美東={session.get('observed_at_et') or '未提供'}；澳門={session.get('observed_at_local') or '未提供'}；供應商時間戳={session.get('provider_timestamp') or '未提供'}。",
     ]
-    if session.get("connection") == "failed":
-        lines.extend([
-            "IBKR 連線失敗，本次無法取得期權鏈。",
-            "決策狀態：NO_TRADE；原因：ibkr_connection_failed。",
-        ])
-    elif session.get("ibkr_enabled") is False:
+    if session.get("ibkr_enabled") is False:
         lines.extend([
             "IBKR 已停用，因此本次無法取得期權鏈；這是系統設定狀態，並非市場數據訂閱問題。",
             "決策狀態：NO_TRADE；原因：ibkr_disabled。",
@@ -701,7 +702,8 @@ def _candidate_rank_row(result: dict, ticker: str, expiry: str, candidate: dict)
 
 _GATE_LABELS = {
     "provider_evidence": "提供者證據",
-    "quote_execution": "報價執行品質",
+    "quote": "入場報價",
+    "execution": "執行品質",
     "liquidity": "流動性",
     "model_ev": "模型預期值",
     "direction": "技術方向",
@@ -715,6 +717,10 @@ _GATE_REASON_LABELS = {
     "diagnostic_expected_value_available": "診斷模型預期值可計算",
     "direction_unavailable_or_not_aligned": "方向資料未取得或策略方向未對齊",
     "assignment_capital_unverified": "指派資金或備兌條件未核實",
+    "valid_two_sided_entry_quote": "入場買賣價有效且雙邊齊備",
+    "invalid_or_missing_entry_quote": "入場買賣價缺失、交叉或低於內含價值",
+    "direction_assessment_only_not_a_selection_gate": "方向只作獨立策略評估，不作選擇閘門",
+    "direction_unavailable_or_neutral": "方向資料未取得或屬中性",
 }
 
 _GATE_THRESHOLD_LABELS = {
@@ -805,7 +811,8 @@ def _final_gate_lines(result: dict, ticker: str, expiry: str, decision: dict) ->
             )
 
         append_gate("direction")
-        append_gate("quote_execution")
+        append_gate("quote")
+        append_gate("execution")
         lines.append(f"    財報跨期檢查：{_event_gate_text(context, expiry)}。")
         if strategy == "short_put":
             module22 = row.get("module22_short_put_filter") or row.get("module22_filter")
@@ -837,13 +844,14 @@ def _final_gate_lines(result: dict, ticker: str, expiry: str, decision: dict) ->
         failed = [
             gate for gate in gates
             if isinstance(gate, dict) and gate.get("passed") is not True
+            and str(gate.get("severity") or "").upper() == "BLOCKER"
             and gate.get("gate") != "provider_evidence"
         ]
         if failed:
             remaining = "、".join(_GATE_LABELS.get(str(gate.get("gate")), str(gate.get("gate"))) for gate in failed)
-            lines.append(f"    排除提供者證據警告後的剩餘阻擋／覆核：{remaining}。")
+            lines.append(f"    排除提供者證據警告後的剩餘硬性阻擋：{remaining}。")
         else:
-            lines.append("    排除提供者證據警告後：沒有保存的失敗 gate。")
+            lines.append("    排除提供者證據警告後：沒有保存的硬性阻擋 gate。")
     return lines
 
 
@@ -1124,9 +1132,7 @@ def _model_detail_lines(result: dict, ticker: str, expiry: str, decision: dict) 
             f"（{_status_label(merged_quote.get('vega_unit'))}）。",
             f"    希臘值來源={_status_label(merged_quote.get('greeks_source_effective') or merged_quote.get('greeks_source'))}；"
             f"可靠度={_status_label(merged_quote.get('greeks_reliability'))}。",
-            f"    Theta 基準={theta_basis_label(merged_quote)}；原值僅供診斷，不用於日損耗投射。"
-            if not merged_quote.get('theta_day_count_basis_verified')
-            else f"    Theta 基準={theta_basis_label(merged_quote)}。",
+            f"    Theta 基準={_status_label(merged_quote.get('theta_day_count_basis'))}。",
             f"    報價品質={_status_label(merged_quote.get('quote_quality_status') or merged_quote.get('quote_quality'))}；"
             f"報價條件={_status_label(merged_quote.get('quote_condition_status') or merged_quote.get('quote_condition'))}。",
             f"    買賣價差={_percentage_points(merged_quote.get('spread_pct'))}。",
@@ -1218,7 +1224,7 @@ def _legacy_model_detail_lines(result: dict, ticker: str, expiry: str) -> list[s
         for greek in ('delta', 'gamma', 'theta', 'vega'):
             values = greeks.get(greek) or {}
             unit = {'delta': '股', 'gamma': '股／正股變動1美元',
-                    'theta': '美元／Theta時間單位', 'vega': '美元／IV變動1百分點'}.get(greek)
+                    'theta': '美元／供應商Theta時間單位', 'vega': '美元／IV變動1百分點'}.get(greek)
             lines.append(f"    {greek.title()}：合約原值 {_fixed(values.get('option_quote_value'), 6)}；"
                          f"一張買／賣部位 {_fixed(values.get('position_per_contract'), 6)} {unit}。")
         if not quote.get('theta_day_count_basis_verified'):
@@ -1325,8 +1331,7 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
         independent = decision.get('selection_scope') == 'independent_strategies'
         selected = decision.get("selected_candidate")
         eligible = _number(decision.get("eligible_count")) or 0
-        ibkr_unavailable = session.get("ibkr_enabled") is False or session.get("connection") == "failed"
-        if ibkr_unavailable:
+        if session.get("ibkr_enabled") is False:
             eligible = 0
         preferred = selected if (
             isinstance(selected, dict) and decision.get("status") == "available"
@@ -1334,7 +1339,7 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
             and selected.get("execution_gate") == "pass"
             and _metrics(selected).get("status") == "available"
             and not _metrics(selected).get("selection_blockers")
-            and not ibkr_unavailable
+            and session.get("ibkr_enabled") is not False
         ) else None
         reference = None if independent else preferred or decision.get("diagnostic_candidate")
         lines.extend([f"到期日：{expiry}", "", "決策摘要", ""])

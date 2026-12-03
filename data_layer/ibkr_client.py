@@ -13,7 +13,6 @@ Interactive Brokers (IBKR) API 客戶端
 """
 
 import logging
-from utils.options_calendar import theta_basis_metadata
 from utils.option_contract_terms import resolve_contract_multiplier
 import time
 import os
@@ -1917,8 +1916,6 @@ class IBKRClient:
                 result['greeks_converged'] = convergence_result['converged']
                 result['convergence_time'] = convergence_result['convergence_time']
                 result['greeks_source'] = 'ibkr_model'
-                result.update(theta_basis_metadata({}))
-
                 
                 # 驗證 undPrice
                 if greeks.get('undPrice'):
@@ -2017,7 +2014,6 @@ class IBKRClient:
                                     result['delta'] = local_greeks.delta
                                     result['gamma'] = local_greeks.gamma
                                     result['theta'] = local_greeks.theta
-                                    result.update(theta_basis_metadata(vars(local_greeks)))
                                     result['vega'] = local_greeks.vega
                                     result['rho'] = local_greeks.rho
                                     result['impliedVol'] = volatility * 100  # Convert to percentage
@@ -2324,7 +2320,6 @@ class IBKRClient:
                     result['undPrice'] = ticker_data.modelGreeks.undPrice
                     result['optPrice'] = ticker_data.modelGreeks.optPrice
                     result['greeks_source'] = 'ibkr_model'
-                    result.update(theta_basis_metadata({}))
                     
                     # 檢查 IV 異常
                     if result.get('impliedVolatility') and result['impliedVolatility'] > IV_SPIKE_THRESHOLD * 100.0:
@@ -3366,7 +3361,7 @@ class IBKRClient:
         """Request broker margin changes without submitting an order.
 
         IBKR's ``whatIfOrder`` endpoint returns an ``OrderState`` and does not
-        create an order.  Missing contract or executable-price fields are
+        create an order. Missing contract or executable-price fields are
         reported explicitly so callers never turn a partial candidate into a
         fabricated margin delta.
         """
@@ -3438,8 +3433,6 @@ class IBKRClient:
                 result['error'] = request_error_message
                 result['warnings'].append(f'ibkr_error_{request_error_code}')
                 if request_error_code == 201 and 'permission' in request_error_message.lower():
-                    # IBKR Error 201 is a broker rejection; preserve the
-                    # actionable account-level options permission reason.
                     result['broker_rejection_reason'] = 'options_strategy_permission_denied'
                     result['warnings'].append('options_strategy_permission_denied')
             fields = {

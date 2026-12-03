@@ -36,8 +36,6 @@ try:
 except ImportError:
     from module15_black_scholes import BlackScholesCalculator
 
-from utils.options_calendar import CALENDAR_DAYS_PER_YEAR, CALENDAR_THETA_BASIS
-
 logger = logging.getLogger(__name__)
 
 @dataclass
@@ -58,9 +56,6 @@ class AmericanPricingResult:
     delta: float = 0.0
     gamma: float = 0.0
     theta: float = 0.0
-    theta_day_count_basis: str = CALENDAR_THETA_BASIS
-    theta_day_count_basis_verified: bool = True
-    theta_unit: str = 'USD per calendar day'
 
     def to_dict(self) -> Dict:
         return {
@@ -78,10 +73,7 @@ class AmericanPricingResult:
             'calculation_date': self.calculation_date,
             'delta': round(self.delta, 6),
             'gamma': round(self.gamma, 6),
-            'theta': round(self.theta, 6),
-            'theta_day_count_basis': self.theta_day_count_basis,
-            'theta_day_count_basis_verified': self.theta_day_count_basis_verified,
-            'theta_unit': self.theta_unit,
+            'theta': round(self.theta, 6)
         }
 
 class AmericanOptionPricer:
@@ -98,8 +90,7 @@ class AmericanOptionPricer:
                             S: float, K: float, T: float, r: float, 
                             sigma: float, option_type: str = 'call', 
                             q: float = 0.0, discrete_dividends: Optional[list] = None, 
-                            steps: int = 500, *,
-                            _include_theta_basis: bool = False):
+                            steps: int = 500) -> Tuple[float, float, float, float]:
         """
         使用 Numpy 向量化的 Cox-Ross-Rubinstein (CRR) 二叉樹模型計算美式期權定價與 Greeks
         
@@ -128,8 +119,7 @@ class AmericanOptionPricer:
         is_call = option_type == 'call'
         if T <= 0:
             intrinsic = max(0.0, S - K) if is_call else max(0.0, K - S)
-            values = (intrinsic, 0.0, 0.0, 0.0)
-            return (*values, True) if _include_theta_basis else values
+            return intrinsic, 0.0, 0.0, 0.0
             
         if steps < 3:
             steps = 3  # 需要至少 3 步來提取 Gamma
@@ -220,7 +210,6 @@ class AmericanOptionPricer:
         delta = 0.0
         gamma = 0.0
         theta_daily = 0.0
-        theta_basis_verified = False
         
         try:
             # Greeks calculation helper for actual S
@@ -255,14 +244,12 @@ class AmericanOptionPricer:
             # 3. Theta: 取 t=2 推至 t=0
             # Theta per year = (f2_1 - f0) / (2 * dt)
             theta_annual = (f2_1 - f0) / (2 * dt) if dt != 0 else 0
-            theta_daily = theta_annual / CALENDAR_DAYS_PER_YEAR  # USD per calendar day
-            theta_basis_verified = math.isfinite(theta_daily)
+            theta_daily = theta_annual / 252.0  # 轉換為每日衰減 ($/天)
             
         except Exception as e:
             logger.warning(f"⚠ Extracting Greeks from Binomial Tree failed. Using 0s. Error: {e}")
 
-        values = (f0, delta, gamma, theta_daily)
-        return (*values, theta_basis_verified) if _include_theta_basis else values
+        return f0, delta, gamma, theta_daily
 
     def calculate_american_price(
         self,
@@ -322,11 +309,10 @@ class AmericanOptionPricer:
         euro_price = bs_result.option_price
 
         # 3. 美式價格與 Greeks
-        am_price, delta, gamma, theta, theta_basis_verified = self.price_binomial_tree(
+        am_price, delta, gamma, theta = self.price_binomial_tree(
             S=stock_price, K=strike_price, T=time_to_expiration,
             r=risk_free_rate, sigma=volatility, option_type=option_type,
-            q=dividend_yield, discrete_dividends=discrete_dividends, steps=steps,
-            _include_theta_basis=True,
+            q=dividend_yield, discrete_dividends=discrete_dividends, steps=steps
         )
             
         # 價格合理性保護 (美式 >= 歐式)
@@ -348,8 +334,5 @@ class AmericanOptionPricer:
             calculation_date=calc_date,
             delta=delta,
             gamma=gamma,
-            theta=theta,
-            theta_day_count_basis=(CALENDAR_THETA_BASIS if theta_basis_verified else 'unverified'),
-            theta_day_count_basis_verified=theta_basis_verified,
-            theta_unit=('USD per calendar day' if theta_basis_verified else 'basis unverified'),
+            theta=theta
         )

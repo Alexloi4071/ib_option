@@ -2,61 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import date, datetime, time, timedelta, timezone
-from math import isfinite
 from typing import Any
 from zoneinfo import ZoneInfo
 
 
 EASTERN = ZoneInfo("America/New_York")
-CALENDAR_DAYS_PER_YEAR = 365.0
-CALENDAR_THETA_BASIS = "365 calendar days"
-LEGACY_THETA_BASIS = "252 trading days"
-
-
-def verified_theta_basis(record: Mapping[str, Any]) -> str:
-    basis = record.get("theta_day_count_basis")
-    if record.get("theta_day_count_basis_verified") is True:
-        if basis in (CALENDAR_THETA_BASIS, LEGACY_THETA_BASIS):
-            return basis
-    return "unverified"
-
-
-def theta_per_calendar_day(record: Mapping[str, Any]) -> float | None:
-    """Read verified daily Theta, converting explicitly labelled legacy data."""
-    basis = verified_theta_basis(record)
-    if basis == "unverified":
-        return None
-    try:
-        value = float(record.get("theta"))
-    except (TypeError, ValueError, OverflowError):
-        return None
-    if not isfinite(value):
-        return None
-    if basis == LEGACY_THETA_BASIS:
-        return value * 252.0 / CALENDAR_DAYS_PER_YEAR
-    return value
-
-
-def theta_basis_metadata(record: Mapping[str, Any]) -> dict:
-    """Label the original value without assuming a basis for provider data."""
-    basis = verified_theta_basis(record)
-    units = {
-        CALENDAR_THETA_BASIS: "USD per calendar day",
-        LEGACY_THETA_BASIS: "USD per trading day",
-    }
-    return {
-        "theta_day_count_basis": basis,
-        "theta_day_count_basis_verified": basis in units,
-        "theta_unit": units.get(basis, "basis unverified"),
-    }
-
-
-def theta_basis_label(record: Mapping[str, Any]) -> str:
-    basis = verified_theta_basis(record)
-    return "basis unverified" if basis == "unverified" else basis
-
 
 
 def _get_nyse_calendar(market_calendar: Any = None) -> Any:
@@ -184,7 +135,7 @@ def time_to_option_expiration_years(
     remaining_seconds = max(0.0, (
         expiry_close.astimezone(timezone.utc) - valuation_time.astimezone(timezone.utc)
     ).total_seconds())
-    return remaining_seconds / (CALENDAR_DAYS_PER_YEAR * 24.0 * 60.0 * 60.0)
+    return remaining_seconds / (365.0 * 24.0 * 60.0 * 60.0)
 
 
 def remaining_trading_sessions(

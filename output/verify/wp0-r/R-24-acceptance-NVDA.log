@@ -1,0 +1,14 @@
+R-24 NVDA saved-data acceptance audit. Date: 2026-12-03 Macau time.
+Offline-only: audit_saved_rth_acceptance.py never connects to IBKR. Source and report are read-only.
+Command: python scripts/audit_saved_rth_acceptance.py output\cross_ticker_rankings\paper_20261125_224305_NVDA_20261231_rth.json --report output\verify\wp0-r\R-24-nvda\NVDA\report_NVDA_20261125_224305_integrated.txt --output output\verify\wp0-r\R-24-acceptance-NVDA.json
+{
+  "status": "FAIL",
+  "internal_consistency": "FAIL",
+  "report_disclosure": "PASS",
+  "unique_ranked_rows": 20,
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "output": "output\\verify\\wp0-r\\R-24-acceptance-NVDA.json"
+}
+exit_code=1

@@ -24,9 +24,10 @@ def test_provenance_coverage_counts_both_open_interest_stale_bands():
     coverage = _provenance_coverage([
         {'quote': {'open_interest_freshness': 'stale_2_5_days'}},
         {'quote': {'open_interest_freshness': 'stale_over_5_days'}},
+        {'quote': {'open_interest_freshness': 'stale'}},
     ])
 
-    assert coverage['open_interest_stale'] == 2
+    assert coverage['open_interest_stale'] == 3
     assert coverage['open_interest_stale_2_5_days'] == 1
     assert coverage['open_interest_stale_over_5_days'] == 1
 

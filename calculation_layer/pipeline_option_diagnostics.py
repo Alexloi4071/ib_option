@@ -3,7 +3,6 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional
 from calculation_layer.unified_contract_evaluator import UnifiedContractEvaluator
-from utils.options_calendar import theta_basis_metadata, theta_per_calendar_day
 from utils.option_contract_terms import resolve_contract_multiplier
 from calculation_layer.entry_exit_timing import evaluate_entry_exit_timing
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
@@ -234,7 +233,7 @@ class OptionPipelineDiagnostics:
                     event_days=timing_context.get('event_days'),
                     expected_move_pct=timing_context.get('expected_move_pct'),
                     breakeven_move_pct=(float(item['breakeven']) - float(current_price)) / float(current_price) * 100 if item.get('breakeven') and current_price else None,
-                    theta_daily=theta_per_calendar_day(item.get('greeks') or {}),
+                    theta_daily=(item.get('greeks') or {}).get('theta'),
                     iv_crush_risk=timing_context.get('iv_crush_risk'),
                     trend_confirmation=timing_context.get('trend_confirmation', {}).get(strategy_direction) if isinstance(timing_context.get('trend_confirmation'), dict) else timing_context.get('trend_confirmation'),
                     direction=strategy_direction,
@@ -430,7 +429,8 @@ class OptionPipelineDiagnostics:
                         row.get('calculation_metadata')
                         if isinstance(row.get('calculation_metadata'), dict) else None
                     ),
-                    **theta_basis_metadata(row),
+                    'theta_unit': row.get('theta_unit'),
+                    'theta_day_count_basis': row.get('theta_day_count_basis'),
                     'vega_unit': row.get('vega_unit'),
                     'vega_basis': row.get('vega_basis'),
                     'data_source': row_source,
@@ -514,7 +514,9 @@ class OptionPipelineDiagnostics:
             1 for row in rows
             if row.get('open_interest_freshness') == 'stale_over_5_days'
         )
-        oi_stale = oi_stale_2_5 + oi_stale_over_5
+        oi_stale = oi_stale_2_5 + oi_stale_over_5 + sum(
+            1 for row in rows if row.get('open_interest_freshness') == 'stale'
+        )
         oi_unknown = sum(1 for row in rows if row.get('open_interest_freshness') == 'unknown')
         # Inferred dates support liquidity screening, with provider dates
         # counted separately so the report does not misstate provenance.
@@ -634,12 +636,9 @@ class OptionPipelineDiagnostics:
             'current_option_price': contract.get('mark_price'),
             'bid': contract.get('bid'),
             'ask': contract.get('ask'),
-            'greeks': {
-                **(contract.get('greeks') or {
+            'greeks': contract.get('greeks') or {
                 key: contract.get(key) for key in ('delta', 'gamma', 'theta', 'vega', 'rho')
                 if contract.get(key) is not None
-                }),
-                **theta_basis_metadata(contract),
             },
             'iv': contract.get('impliedVolatility', contract.get('implied_volatility')),
             'liquidity': {
@@ -679,7 +678,7 @@ class OptionPipelineDiagnostics:
             days_to_expiration=days_to_expiration,
             expected_move_pct=expected_move_pct,
             breakeven_move_pct=breakeven_move_pct,
-            theta_daily=theta_per_calendar_day(evaluated.get('greeks') or {}),
+            theta_daily=(evaluated.get('greeks') or {}).get('theta'),
             trend_confirmation=contract.get('trend_confirmation'),
             direction=contract.get('direction', 'bullish' if strategy_key.endswith('call') else 'bearish'),
             current_price=current_price,
@@ -690,25 +689,23 @@ class OptionPipelineDiagnostics:
         )
         quality_status = (contract.get('quote_quality_status') or '').lower()
         quality_warnings = list(contract.get('quote_quality_warnings') or [])
-        provider_review_reasons = [
-            warning
-            for field, expected, warning in (
-                ('exchange_provenance_status', 'present', 'exchange_provenance_missing'),
-                ('quote_condition_status', 'available', 'quote_condition_unverified'),
-                ('open_interest_freshness', 'fresh', 'open_interest_not_fresh'),
-            )
-            if contract.get(field) != expected
-        ]
-        quality_warnings.extend(reason for reason in provider_review_reasons if reason not in quality_warnings)
+        provider_warning_fields = (
+            ('exchange_provenance_status', 'present', 'exchange_provenance_missing'),
+            ('quote_condition_status', 'available', 'quote_condition_unverified'),
+            ('open_interest_freshness', 'fresh', 'open_interest_not_fresh'),
+        )
+        for field_name, expected_value, warning in provider_warning_fields:
+            if contract.get(field_name) != expected_value and warning not in quality_warnings:
+                quality_warnings.append(warning)
         execution_gate_warnings = (
             'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
+            'exchange_provenance_missing', 'quote_condition_unverified',
+            'open_interest_not_fresh',
             'non_executable_quote_condition',
             'estimated_bid_ask', 'quote_freshness_unknown',
             'invalid_quote_timestamp',
         )
-        execution_reasons = list(provider_review_reasons)
-        if quality_status == 'degraded':
-            execution_reasons.extend(item for item in quality_warnings if item in execution_gate_warnings)
+        execution_blocked = quality_status == 'degraded' and any(item in quality_warnings for item in execution_gate_warnings)
         return {
             **evaluated,
             'strategy_name': self.STRATEGY_LABELS[strategy_key],
@@ -729,9 +726,9 @@ class OptionPipelineDiagnostics:
             'max_loss': max_loss if isinstance(max_loss, str) else (round(max_loss, 2) if max_loss is not None else None),
             'breakeven': round(evaluated['breakeven'], 4),
             'entry_exit_timing': timing,
-            'execution_blocked': bool(execution_reasons),
-            'execution_block_reasons': execution_reasons,
-            'quote_quality_warnings': quality_warnings,
+            'execution_blocked': execution_blocked,
+            'execution_block_reasons': [item for item in quality_warnings if item in execution_gate_warnings],
+            'quote_quality_warnings': list(quality_warnings),
         }
 
     def _build_vertical_spread_payoff(
