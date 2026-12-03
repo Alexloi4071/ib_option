@@ -30,7 +30,11 @@ if str(REPO_ROOT) not in sys.path:
 
 from config.settings import settings
 from data_layer.data_fetcher import DataFetcher
-from data_layer.ibkr_client import IBKRClient, normalize_ibkr_expiration
+from data_layer.ibkr_client import (
+    IBKRClient,
+    normalize_ibkr_expiration,
+    resolve_ibkr_connection_target,
+)
 from output_layer.output_manager import OutputPathManager
 from output_layer.option_decision_report import (
     build_ibkr_session_metadata,
@@ -81,7 +85,11 @@ def parse_args() -> argparse.Namespace:
         help="Collect read-only account/margin/FX evidence through the existing IBKR session.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Write the plan without connecting to IBKR.")
-    parser.add_argument("--live", action="store_true", help="Use live Gateway instead of Paper Gateway.")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--live", action="store_const", const="live", dest="ibkr_mode")
+    mode_group.add_argument("--paper", action="store_const", const="paper", dest="ibkr_mode")
+    parser.add_argument("--ibkr-host", default=None)
+    parser.add_argument("--ibkr-port", type=int, default=None)
     return parser.parse_args()
 
 
@@ -267,7 +275,9 @@ def render_markdown(result: Dict[str, Any]) -> str:
         if (note := render_expiry_fallback_note(result, ticker))
     ]
     session = build_ibkr_session_metadata(result)
-    if session.get("ibkr_enabled") is False:
+    if session.get("uses_saved_snapshot"):
+        session_lines = ["本次使用已保存的 IBKR 期權鏈進行離線重評。"]
+    elif session.get("ibkr_enabled") is False:
         session_lines = [
             "IBKR 已停用，因此本次無法取得期權鏈；這是系統設定狀態，並非市場數據訂閱問題。",
             "決策狀態：NO_TRADE；原因：ibkr_disabled。",
@@ -288,6 +298,13 @@ def render_markdown(result: Dict[str, Any]) -> str:
             f"澳門={session.get('observed_at_local') or '未提供'}；"
             f"供應商時間戳={session.get('provider_timestamp') or '未提供'}。",
         ]
+    session_lines.append(
+        f"用戶聲明工作階段：{session.get('ibkr_session_stated_by_user') or '未提供'}；"
+        f"來源={session['ibkr_session_source']}；工作階段不符={session['session_mismatch']}。"
+    )
+    if session.get("session_mismatch"):
+        session_lines.append("此工作階段的結果標記為 UNVERIFIED（未核實）。")
+    market_data_label = "原快照的市場資料" if session.get("uses_saved_snapshot") else "市場資料"
     lines = [
         "# 跨標的期權排名（唯讀）",
         "",
@@ -333,7 +350,7 @@ def render_markdown(result: Dict[str, Any]) -> str:
         "",
         "## IBKR 資料環境",
         "",
-        f"- 市場資料：{('即時' if ((result.get('ibkr_context') or {}).get('market_data') or {}).get('code') == 1 else display(((result.get('ibkr_context') or {}).get('market_data') or {}).get('data_type', '不可用')))}；正常交易時段={'是' if ((result.get('ibkr_context') or {}).get('market_data') or {}).get('is_rth') is True else '否'}",
+        f"- {market_data_label}：{('即時' if ((result.get('ibkr_context') or {}).get('market_data') or {}).get('code') == 1 else display(((result.get('ibkr_context') or {}).get('market_data') or {}).get('data_type', '不可用')))}；正常交易時段={'是' if ((result.get('ibkr_context') or {}).get('market_data') or {}).get('is_rth') is True else '否'}",
         "- 正股掃描前快照（向 IBKR 請求期權鏈前）：",
     ]
     ibkr_context = result.get("ibkr_context") or {}
@@ -721,8 +738,9 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "tickers": tickers,
         "expirations": expirations,
-        "mode": "live" if args.live else "paper",
-        "dry_run": bool(args.dry_run),
+        "mode": getattr(args, "ibkr_mode", None) or "unknown",
+        "ibkr_session_stated_by_user": getattr(args, "ibkr_mode", None),
+        "dry_run": bool(args.dry_run or not getattr(args, "ibkr_mode", None)),
         "read_only": True,
         "execution_blocked": True,
         "execution_blocked_reason": "order_submission_disabled_read_only",
@@ -752,15 +770,23 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
             }],
             "governance_warnings": ["expiry_fallback_scope_is_single_ticker_single_expiry"],
         }
-    if args.dry_run:
+    if plan["dry_run"]:
         plan["screening"] = {"tickers": tickers, "source": "cli", "read_only": True}
         plan["governance_warnings"] = ["dry_run_no_ibkr_connection"]
+        if not getattr(args, "ibkr_mode", None):
+            plan["governance_warnings"].append("no_ibkr_mode_stated")
         return plan
 
+    target = resolve_ibkr_connection_target(
+        mode=args.ibkr_mode,
+        host=getattr(args, "ibkr_host", None),
+        port=getattr(args, "ibkr_port", None),
+    )
     client = IBKRClient(
         client_id=random.randint(1300, 1899),
-        mode="live" if args.live else "paper",
-        port=settings.IBKR_PORT_LIVE if args.live else settings.IBKR_PORT_PAPER,
+        mode=target["mode"],
+        host=target["host"],
+        port=target["port"],
     )
     try:
         connection_error = None
@@ -776,6 +802,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
                 "status": "blocked",
                 "screening": {"tickers": tickers, "source": "cli", "read_only": True},
                 "ibkr_context": {
+                    "mode": target["mode"],
                     "host": client.host,
                     "port": client.port,
                     "client_id": client.client_id,
@@ -792,6 +819,16 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
                     "ranking_artifact_is_blocked_and_contains_no_candidates",
                 ],
             }
+
+        plan["ibkr_enabled"] = True
+        connected_context = {
+            "mode": target["mode"],
+            "host": client.host,
+            "port": client.port,
+            "client_id": client.client_id,
+            "read_only": True,
+            "connection": "connected",
+        }
 
         # An omitted expiry is a real workflow mode, not an instruction to
         # use the nearest/previous expiry.  Resolve the complete listed
@@ -908,11 +945,8 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
                     "status": "blocked",
                     "screening": {"tickers": tickers, "source": "cli", "read_only": True},
                     "ibkr_context": {
-                        "host": client.host,
-                        "port": client.port,
-                        "client_id": client.client_id,
+                        **connected_context,
                         "market_data": client.get_market_data_type(),
-                        "read_only": True,
                     },
                     "requested_count": 0,
                     "snapshot_count": 0,
@@ -1022,15 +1056,12 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
                 "status": "blocked",
                 "screening": {"tickers": tickers, "source": "cli", "read_only": True},
                 "ibkr_context": {
-                    "host": client.host,
-                    "port": client.port,
-                    "client_id": client.client_id,
+                    **connected_context,
                     "market_data": client.get_market_data_type(),
                     "underlying_prices": current_prices,
                     "underlying_price_sources": current_price_sources,
                     "underlying_price_freshness": current_price_freshness,
                     "underlying_price_context": underlying_price_context,
-                    "read_only": True,
                 },
                 "requested_count": requested_count,
                 "snapshot_count": 0,
@@ -1073,7 +1104,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
             'expirations': list(expirations),
             'selected_expirations': list(expirations),
             'ibkr_context': {
-                'client_id': client.client_id,
+                **connected_context,
                 'stock_monitor_requests': stock_monitor_requests,
                 'underlying_prices': current_prices,
                 'underlying_price_sources': current_price_sources,
@@ -1160,6 +1191,8 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         result.setdefault("evaluation_time", datetime.now(timezone.utc).isoformat(timespec="seconds"))
         result["tickers"] = tickers
         result["mode"] = plan["mode"]
+        result["ibkr_session_stated_by_user"] = plan["ibkr_session_stated_by_user"]
+        result["ibkr_enabled"] = plan["ibkr_enabled"]
         result["expirations"] = list(expirations)
         result["expiry_selection"] = plan["expiry_selection"]
         result["requested_expirations"] = list(explicit_expirations)
@@ -1176,9 +1209,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         if callable(fetch_ledger):
             result["fetch_ledger"] = fetch_ledger()
         result["ibkr_context"] = {
-            "host": client.host,
-            "port": client.port,
-            "client_id": client.client_id,
+            **connected_context,
             "market_data": market_context,
             "underlying_prices": current_prices,
             "underlying_price_sources": current_price_sources,
@@ -1186,7 +1217,6 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
             "underlying_price_observed_at": current_price_observed_at,
             "underlying_price_context": underlying_price_context,
             "stock_monitor_requests": stock_monitor_requests,
-            "read_only": True,
         }
         if getattr(args, "with_rth_quality", False):
             from scripts.probe_rth_option_quality import collect_connected_quality
@@ -1299,7 +1329,9 @@ def main() -> int:
     output = Path(args.output)
     result.setdefault("generated_at", datetime.now(timezone.utc).isoformat())
     result.setdefault("tickers", list(dict.fromkeys(str(item).strip().upper() for item in args.tickers)))
-    result.setdefault("dry_run", bool(args.dry_run))
+    result.setdefault(
+        "dry_run", bool(args.dry_run or not getattr(args, "ibkr_mode", None))
+    )
     session_metadata = build_ibkr_session_metadata(result)
     if not isinstance(result.get("metadata"), dict):
         result["metadata"] = {}

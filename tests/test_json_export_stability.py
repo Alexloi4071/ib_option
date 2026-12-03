@@ -39,12 +39,15 @@ def test_json_exporter_sanitizes_non_json_types_and_nan(tmp_path):
     assert row["text"].startswith("broken")
 
 
-def test_api_status_report_normalizes_provider_names_case_insensitively():
+def test_api_status_report_records_stated_ibkr_session_in_saved_report(tmp_path):
     fetcher = DataFetcher.__new__(DataFetcher)
     fetcher.fallback_used = {}
     fetcher.api_failures = {}
     fetcher.use_ibkr = True
-    fetcher.ibkr_client = type("IBKRStub", (), {"is_connected": lambda self: True})()
+    fetcher.ibkr_client = type("IBKRStub", (), {
+        "is_connected": lambda self: True, "mode": "paper",
+    })()
+    fetcher.ibkr_session_stated_by_user = "paper"
     fetcher.finnhub_client = object()
     fetcher.bs_calculator = None
     fetcher.greeks_calculator = None
@@ -66,6 +69,18 @@ def test_api_status_report_normalizes_provider_names_case_insensitively():
     assert "IBKR" in success_rates
     assert "ibkr" not in success_rates
     assert success_rates["IBKR"]["total_attempts"] == 2
+    assert api_status["ibkr_session_stated_by_user"] == "paper"
+    assert api_status["ibkr_session_source"] == "user_stated"
+    assert api_status["session_mismatch"] is False
+
+    artifacts = ReportGenerator(output_dir=tmp_path).generate(
+        "AAPL", "2026-12-03", {}, {}, data_fetcher=fetcher,
+        timestamp="20261203_120000",
+    )
+    payload = json.loads(Path(artifacts["json_file"]).read_text(encoding="utf-8"))
+    assert payload["metadata"]["ibkr_session"]["ibkr_session_stated_by_user"] == "paper"
+    text = Path(artifacts["text_file"]).read_text(encoding="utf-8-sig")
+    assert "用戶聲明 IBKR 工作階段：paper" in text
 
 
 def test_report_and_logs_fully_redact_finnhub_credentials(tmp_path, monkeypatch, caplog):

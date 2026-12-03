@@ -1,4 +1,19 @@
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('live', 'paper')]
+    [string]$Mode,
+    [int]$Port
+)
+
 $ErrorActionPreference = 'Continue'
+
+if ($Port -le 0) {
+    if ($Mode -eq 'live') {
+        $Port = if ($env:IBKR_PORT_LIVE) { [int]$env:IBKR_PORT_LIVE } else { 4001 }
+    } else {
+        $Port = if ($env:IBKR_PORT_PAPER) { [int]$env:IBKR_PORT_PAPER } else { 4002 }
+    }
+}
 
 $repository = 'D:\option_trading_system'
 $tickers = @('GOOG', 'NVDA', 'KO', 'META')
@@ -20,7 +35,7 @@ function Stop-Batch([string]$Reason, [string[]]$AffectedTickers) {
     exit 2
 }
 
-Add-Content -LiteralPath $logPath -Value "started_at_local=$([DateTimeOffset]::Now.ToString('o')) read_only=true order_submission=disabled" -Encoding utf8 -ErrorAction Stop
+Add-Content -LiteralPath $logPath -Value "started_at_local=$([DateTimeOffset]::Now.ToString('o')) ibkr_mode=$Mode gateway_port=$Port read_only=true order_submission=disabled" -Encoding utf8 -ErrorAction Stop
 if (-not $repositoryExists) {
     Stop-Batch -Reason 'repository_missing' -AffectedTickers $tickers
 }
@@ -45,9 +60,9 @@ raise SystemExit(0 if classify_rth(now) == 'open' else 3)
 Push-Location -LiteralPath $repository -ErrorAction Stop
 try {
     foreach ($ticker in $tickers) {
-        $listener = Get-NetTCPConnection -LocalAddress '127.0.0.1', '0.0.0.0' -LocalPort 4001 -State Listen -ErrorAction SilentlyContinue
+        $listener = Get-NetTCPConnection -LocalAddress '127.0.0.1', '0.0.0.0' -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
         if (-not $listener) {
-            Stop-Batch -Reason 'gateway_port_4001_not_listening' -AffectedTickers $ticker
+            Stop-Batch -Reason "gateway_port_${Port}_not_listening" -AffectedTickers $ticker
         }
 
         $checkedAt = [DateTimeOffset]::Now.ToString('o')
@@ -60,14 +75,15 @@ try {
             Stop-Batch -Reason 'nyse_calendar_unavailable' -AffectedTickers $ticker
         }
 
-        Add-Content -LiteralPath $logPath -Value "preflight_ok=true ticker=$ticker gateway_port=4001 calendar=NYSE checked_at_local=$checkedAt" -Encoding utf8 -ErrorAction Stop
+        Add-Content -LiteralPath $logPath -Value "preflight_ok=true ticker=$ticker ibkr_mode=$Mode gateway_port=$Port calendar=NYSE checked_at_local=$checkedAt" -Encoding utf8 -ErrorAction Stop
         $rankingPath = 'output/cross_ticker_rankings/live_20261201_223000_{0}_20261231.json' -f $ticker
         $arguments = @(
             'scripts/run_cross_ticker_rank_scan.py',
             '--tickers', $ticker,
             '--expiration', '2026-12-31',
             '--fallback-to-previous-expiry',
-            '--live',
+            "--$Mode",
+            '--ibkr-port', [string]$Port,
             '--output', $rankingPath,
             '--user-report-dir', 'output'
         )

@@ -343,6 +343,8 @@ class ReportGenerator:
                     key: api_status.get(key)
                     for key in (
                         'ibkr_enabled', 'ibkr_connected', 'ibkr_mode', 'ibkr_host',
+                        'ibkr_session_stated_by_user', 'ibkr_session_source',
+                        'session_mismatch',
                         'ibkr_port', 'ibkr_client_id', 'opra_subscribed',
                         'market_data_type', 'market_data_type_name',
                         'market_data_type_source', 'market_data_is_rth',
@@ -882,6 +884,9 @@ class ReportGenerator:
                     f.write("IBKR is OFF — option chain is unavailable. This is a configuration choice, not a market-data subscription problem.\n")
                 for label, key in (
                     ('IBKR 模式', 'ibkr_mode'), ('IBKR 主機', 'ibkr_host'),
+                    ('用戶聲明 IBKR 工作階段', 'ibkr_session_stated_by_user'),
+                    ('IBKR 工作階段來源', 'ibkr_session_source'),
+                    ('IBKR 工作階段不符', 'session_mismatch'),
                     ('IBKR 連接埠', 'ibkr_port'), ('IBKR Client ID', 'ibkr_client_id'),
                     ('OPRA 訂閱狀態', 'opra_subscribed'),
                     ('市場資料類型', 'market_data_type_name'),

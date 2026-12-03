@@ -134,17 +134,26 @@ def probe_finnhub() -> dict:
             "freshness_accepted": False}
 
 
-def probe_paper() -> dict:
-    from config.settings import settings
-    from data_layer.ibkr_client import IB
+def probe_session(mode: str | None = None, host: str | None = None, port: int | None = None) -> dict:
+    from data_layer.ibkr_client import IB, resolve_ibkr_connection_target
+
+    if mode not in {'live', 'paper'}:
+        return {
+            "status": "connection_not_attempted",
+            "reason": "no_ibkr_mode_stated",
+            "read_only": True,
+            "order_submitted": False,
+        }
+    target = resolve_ibkr_connection_target(mode=mode, host=host, port=port)
 
     ib = IB()
     ib.RequestTimeout = 6
-    result = {"mode": "paper", "port": settings.IBKR_PORT_PAPER,
+    result = {"mode": target['mode'], "ibkr_session_stated_by_user": mode,
+              "host": target['host'], "port": target['port'],
               "client_id": 2716, "connection_attempts": 1,
               "scope": "api_handshake_and_server_time_only", "market_data_accepted": False}
     try:
-        ib.connect(settings.IBKR_HOST, settings.IBKR_PORT_PAPER, clientId=2716,
+        ib.connect(target['host'], target['port'], clientId=2716,
                    timeout=6, readonly=True)
         result.update(status="connected", server_version=ib.client.serverVersion(),
                       server_time=ib.reqCurrentTime().isoformat())
@@ -161,18 +170,29 @@ def probe_paper() -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--ibkr-mode", choices=("live", "paper"), default=None)
+    parser.add_argument("--ibkr-host", default=None)
+    parser.add_argument("--ibkr-port", type=int, default=None)
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)
     started = time.monotonic()
     result = {"schema_version": "provider_connectivity_smoke_v1", "captured_at": utc_now(),
               "read_only": True, "order_submitted": False, "calculation_accepted": False}
-    for name, probe in (("finviz", probe_finviz), ("finnhub", probe_finnhub), ("ibkr_paper", probe_paper)):
+    for name, probe in (("finviz", probe_finviz), ("finnhub", probe_finnhub)):
         probe_start = time.monotonic()
         try:
             result[name] = probe()
         except Exception as exc:
             result[name] = {"status": "probe_failed", "error_type": type(exc).__name__}
         result[name]["elapsed_seconds"] = round(time.monotonic() - probe_start, 3)
+    probe_start = time.monotonic()
+    try:
+        result["ibkr"] = probe_session(
+            mode=args.ibkr_mode, host=args.ibkr_host, port=args.ibkr_port,
+        )
+    except Exception as exc:
+        result["ibkr"] = {"status": "probe_failed", "error_type": type(exc).__name__}
+    result["ibkr"]["elapsed_seconds"] = round(time.monotonic() - probe_start, 3)
     result["elapsed_seconds"] = round(time.monotonic() - started, 3)
     result["completed_at"] = utc_now()
     args.output.parent.mkdir(parents=True, exist_ok=True)

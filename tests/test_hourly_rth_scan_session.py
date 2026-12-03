@@ -21,12 +21,12 @@ def test_classify_rth_open_and_closed_windows():
     assert classify_rth(datetime(2026, 7, 4, 10, 0, tzinfo=EASTERN)) == "closed"
 
 
-def test_scan_command_defaults_to_paper_ibkr_fixed_session_inputs():
+def test_scan_command_passes_explicit_paper_session_inputs():
     command = build_scan_command(
         ["MSFT", "META", "QQQ"],
         "2026-07-31",
         "output/long_call_scans",
-        paper=True,
+        ibkr_mode="paper",
         use_ibkr=True,
     )
 
@@ -71,7 +71,10 @@ def test_hourly_session_uses_future_expiration_when_not_specified(monkeypatch, t
     assert hourly_runner.main() == 0
     assert commands[0][commands[0].index("--expiration") + 1] == expected_expiration
     session_path = next(tmp_path.glob("hourly_rth_session_*.json"))
-    assert json.loads(session_path.read_text(encoding="utf-8"))["expiration"] == expected_expiration
+    session = json.loads(session_path.read_text(encoding="utf-8"))
+    assert session["expiration"] == expected_expiration
+    assert session["ibkr_session_stated_by_user"] is None
+    assert "IBKR session stated by user: unknown" in session_path.with_suffix(".md").read_text(encoding="utf-8")
 
 
 def test_label_commands_are_dry_run_by_default():

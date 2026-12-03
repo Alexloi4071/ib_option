@@ -62,7 +62,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--wait-for-open", action="store_true", help="Wait until today's RTH open instead of exiting.")
     parser.add_argument("--run-outside-rth", action="store_true", help="Allow scans outside RTH; useful for tests.")
     parser.add_argument("--dry-run", action="store_true", help="Print commands and write a session summary without executing.")
-    parser.add_argument("--live", action="store_true", help="Use live mode instead of the default IBKR paper mode.")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--live", action="store_const", const="live", dest="ibkr_mode")
+    mode_group.add_argument("--paper", action="store_const", const="paper", dest="ibkr_mode")
     parser.add_argument("--no-ibkr", action="store_true", help="Do not request IBKR data from the scan command.")
     parser.add_argument(
         "--auto-underlying-labels",
@@ -79,6 +81,9 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    if args.ibkr_mode is None and not args.dry_run:
+        print("no IBKR mode stated — use --live or --paper")
+        return 2
     if not args.expiration:
         args.expiration = next_standard_monthly_expiration(
             reference_date=datetime.now(EASTERN).date(),
@@ -94,6 +99,7 @@ def main() -> int:
         "started_at": datetime.now().isoformat(),
         "tickers": tickers,
         "expiration": args.expiration,
+        "ibkr_session_stated_by_user": args.ibkr_mode,
         "interval_minutes": args.interval_minutes,
         "dry_run": bool(args.dry_run),
         "events": [],
@@ -121,7 +127,8 @@ def main() -> int:
             first_scan_at = run_started_at
 
         scan_result = run_command(
-            build_scan_command(tickers, args.expiration, args.scan_output_dir, paper=not args.live, use_ibkr=not args.no_ibkr),
+            build_scan_command(tickers, args.expiration, args.scan_output_dir,
+                               ibkr_mode=args.ibkr_mode, use_ibkr=not args.no_ibkr),
             dry_run=args.dry_run,
         )
         record_event(
@@ -276,8 +283,8 @@ def build_scan_command(
     expiration: str,
     scan_output_dir: str,
     *,
-    paper: bool,
-    use_ibkr: bool,
+    ibkr_mode: str | None = None,
+    use_ibkr: bool = True,
 ) -> List[str]:
     command = [
         sys.executable,
@@ -289,8 +296,8 @@ def build_scan_command(
         "--output-dir",
         scan_output_dir,
     ]
-    if paper:
-        command.append("--paper")
+    if ibkr_mode in {"live", "paper"}:
+        command.append(f"--{ibkr_mode}")
     if use_ibkr:
         command.append("--use-ibkr")
     return command
@@ -393,6 +400,7 @@ def render_markdown(session: Dict[str, Any]) -> str:
         "",
         f"- Started: {session.get('started_at')}",
         f"- Finished: {session.get('finished_at', 'running')}",
+        f"- IBKR session stated by user: {session.get('ibkr_session_stated_by_user') or 'unknown'}",
         f"- Tickers: {', '.join(session.get('tickers') or [])}",
         f"- Expiration: `{session.get('expiration')}`",
         f"- Dry run: {session.get('dry_run')}",

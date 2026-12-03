@@ -84,7 +84,11 @@ except ImportError:
 
 # 尝试导入 IBKR 客户端
 try:
-    from data_layer.ibkr_client import IBKRClient, normalize_ibkr_expiration
+    from data_layer.ibkr_client import (
+        IBKRClient,
+        normalize_ibkr_expiration,
+        resolve_ibkr_connection_target,
+    )
     IBKR_AVAILABLE = True
 except ImportError:
     IBKR_AVAILABLE = False
@@ -529,6 +533,9 @@ class DataFetcher:
             use_ibkr = settings.IBKR_ENABLED
 
         self.use_ibkr = use_ibkr and IBKR_AVAILABLE
+        self.ibkr_session_stated_by_user = getattr(
+            settings, 'IBKR_SESSION_STATED_BY_USER', None
+        )
         self.initialize_optional_clients = bool(initialize_optional_clients)
 
         # 初始化自主計算模塊（用於降級策略）
@@ -846,22 +853,31 @@ class DataFetcher:
                          actual_client_id = getattr(shared_ibkr_client, 'client_id', 'unknown')
                          self.client_status['ibkr'] = {'available': is_conn, 'error': None if is_conn else 'Not connected', 'client_id': actual_client_id}
                      logger.info("=" * 50)
+                elif self.ibkr_session_stated_by_user not in {'live', 'paper'}:
+                    self.client_status['ibkr'] = {
+                        'available': False,
+                        'error': 'no_ibkr_mode_stated',
+                    }
+                    logger.warning('IBKR 未連線：本次沒有明確指定 live 或 paper session')
+                    logger.info("=" * 50)
                 else:
                     try:
-                        port = settings.IBKR_PORT_PAPER if settings.IBKR_USE_PAPER else settings.IBKR_PORT_LIVE
-                        mode = 'paper' if settings.IBKR_USE_PAPER else 'live'
+                        target = resolve_ibkr_connection_target(
+                            mode=self.ibkr_session_stated_by_user,
+                            host=settings.IBKR_HOST,
+                        )
 
                         logger.info(f"  連接參數:")
-                        logger.info(f"    主機: {settings.IBKR_HOST}")
-                        logger.info(f"    端口: {port} ({'Paper Trading' if settings.IBKR_USE_PAPER else 'Live Trading'})")
+                        logger.info(f"    主機: {target['host']}")
+                        logger.info(f"    端口: {target['port']} ({target['mode_label']})")
                         logger.info(f"    Client ID: {settings.IBKR_CLIENT_ID}")
-                        logger.info(f"    模式: {mode}")
+                        logger.info(f"    模式: {target['mode']}")
 
                         self.ibkr_client = IBKRClient(
-                            host=settings.IBKR_HOST,
-                            port=port,
+                            host=target['host'],
+                            port=target['port'],
                             client_id=settings.IBKR_CLIENT_ID,
-                            mode=mode,
+                            mode=target['mode'],
                             tick_tag_categories=[
                                 item.strip() for item in str(
                                     settings.IBKR_TICK_TAG_CATEGORIES
@@ -1149,7 +1165,8 @@ class DataFetcher:
 
         Format:
         API Client Initialization Summary:
-        ✓ IBKR Gateway (port 4002)
+        ✓ IBKR Gateway (port resolved by mode: paper 4002 / live 4001 by default,
+          overridable by IBKR_PORT_PAPER / IBKR_PORT_LIVE)
         ✗ Finnhub (Invalid API Key)
         ✓ Yahoo Finance
         """
@@ -3258,7 +3275,19 @@ class DataFetcher:
             'fallback_used': self.fallback_used,
             'ibkr_enabled': self.use_ibkr,
             'ibkr_connected': connected,
-            'ibkr_mode': getattr(client, 'mode', 'off') if client is not None else 'off',
+            'ibkr_mode': (
+                getattr(client, 'mode', None)
+                if client is not None
+                else 'unknown' if self.use_ibkr else 'off'
+            ),
+            'ibkr_session_stated_by_user': getattr(self, 'ibkr_session_stated_by_user', None),
+            'ibkr_session_source': 'user_stated' if getattr(self, 'ibkr_session_stated_by_user', None) else 'unknown',
+            'session_mismatch': bool(
+                getattr(self, 'ibkr_session_stated_by_user', None) in {'live', 'paper'}
+                and client is not None
+                and getattr(client, 'mode', None) in {'live', 'paper'}
+                and getattr(client, 'mode', None) != getattr(self, 'ibkr_session_stated_by_user', None)
+            ),
             'ibkr_host': getattr(client, 'host', None) if client is not None else None,
             'ibkr_port': getattr(client, 'port', None) if client is not None else None,
             'ibkr_client_id': getattr(client, 'client_id', None) if client is not None else None,

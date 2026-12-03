@@ -23,9 +23,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from config.settings import settings
 from data_layer.data_policy import option_chain_rows
-from data_layer.ibkr_client import IBKRClient, normalize_ibkr_expiration
+from data_layer.ibkr_client import IBKRClient, normalize_ibkr_expiration, resolve_ibkr_connection_target
 from calculation_layer.module41_volatility_surface import VolatilitySurface
 from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
 
@@ -37,7 +36,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tickers", nargs="+", default=[])
     parser.add_argument("--top-contracts", type=int, default=12)
     parser.add_argument("--condition-timeout", type=float, default=1.0)
-    parser.add_argument("--live", action="store_true", help="Use the live Gateway instead of Paper")
+    parser.add_argument("--ibkr-mode", choices=("live", "paper"), default=None)
+    parser.add_argument("--ibkr-host", default=None)
+    parser.add_argument("--ibkr-port", type=int, default=None)
     return parser.parse_args()
 
 
@@ -327,15 +328,25 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
             "reason": f"ranking_artifact_unreadable:{type(exc).__name__}:{exc}",
             "ranking": str(ranking_path), "read_only": True, "order_submitted": False,
         }
-    mode = "live" if args.live else "paper"
+    mode = args.ibkr_mode
+    if mode not in {"live", "paper"}:
+        return {
+            "schema_version": "rth_option_quality_probe_v1", "status": "connection_not_attempted",
+            "reason": "no_ibkr_mode_stated", "ranking": str(ranking_path),
+            "read_only": True, "order_submitted": False,
+        }
+    target = resolve_ibkr_connection_target(
+        mode=mode, host=args.ibkr_host, port=args.ibkr_port,
+    )
     client = IBKRClient(
-        client_id=random.randint(3100, 3899), mode=mode,
-        port=settings.IBKR_PORT_LIVE if args.live else settings.IBKR_PORT_PAPER,
+        client_id=random.randint(3100, 3899), mode=target["mode"],
+        host=target["host"], port=target["port"],
     )
     result: Dict[str, Any] = {
         "schema_version": "rth_option_quality_probe_v1",
         "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "status": "blocked", "mode": mode, "ranking": str(ranking_path),
+        "status": "blocked", "mode": mode, "ibkr_session_stated_by_user": mode,
+        "ranking": str(ranking_path),
         "read_only": True, "order_submitted": False,
         "governance": {
             "order_submission": "disabled", "what_if_requested": False,

@@ -42,7 +42,9 @@ def parse_args() -> argparse.Namespace:
                         help="Optional root for the single-ticker TXT report; normally output/.")
     parser.add_argument("--child-timeout", type=float, default=1800.0)
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--live", action="store_true", help="Use the live Gateway instead of Paper")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--live", action="store_const", const="live", dest="ibkr_mode")
+    mode_group.add_argument("--paper", action="store_const", const="paper", dest="ibkr_mode")
     return parser.parse_args()
 
 
@@ -294,11 +296,14 @@ def render_session_markdown(session: Dict[str, Any]) -> str:
         "refresh_read_only_collection_rollups": "唯讀資料彙總更新",
         "document_reconciliation": "本次工作階段文件對帳",
     }
-    mode = "模擬帳戶" if session.get("mode") == "paper" else "真實帳戶"
+    mode = {
+        "paper": "模擬帳戶", "live": "真實帳戶", "unknown": "未指定工作階段",
+    }.get(session.get("mode"), "未指定工作階段")
     lines = [
         f"# 正常交易時段（RTH）期權驗收紀錄 {session.get('session_id')}", "",
         f"- 狀態：{status_labels.get(session.get('status'), session.get('status'))}",
         f"- 環境：{mode}",
+        f"- 用戶聲明工作階段：{session.get('ibkr_session_stated_by_user') or '未提供'}",
         f"- 股票代號：{', '.join(session.get('tickers') or [])}",
         f"- 到期日：{', '.join(session.get('expirations') or []) or '依 30–90 日規則選取'}",
         "- 唯讀：是", "- 下單提交：已停用", "- 下單前保證金試算：未執行",
@@ -343,6 +348,14 @@ def render_session_markdown(session: Dict[str, Any]) -> str:
 
 
 def run(args: argparse.Namespace) -> Dict[str, Any]:
+    if getattr(args, "ibkr_mode", None) not in {"live", "paper"} and not args.dry_run:
+        return {
+            "schema_version": "rth_option_evidence_session_v1",
+            "status": "connection_not_attempted",
+            "reason": "no_ibkr_mode_stated",
+            "read_only": True,
+            "order_submission": "disabled",
+        }
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_dir = Path(args.output_dir)
     ranking_dir = Path(args.ranking_output_dir)
@@ -365,8 +378,8 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         ranking_command.extend(["--user-report-dir", str(args.user_report_dir)])
     if args.expiration:
         ranking_command.extend(["--expiration", *args.expiration])
-    if args.live:
-        ranking_command.append("--live")
+    if getattr(args, "ibkr_mode", None) in {"live", "paper"}:
+        ranking_command.append(f"--{args.ibkr_mode}")
     # The merged and empirical artifacts are an all-session replay archive.
     # Let the reconciliation audit discover the same complete source inventory
     # instead of passing only the newest batch.  Passing only ``collection_path``
@@ -378,7 +391,9 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
     session: Dict[str, Any] = {
         "schema_version": "rth_option_evidence_session_v1",
         "session_id": stamp, "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "mode": "live" if args.live else "paper", "tickers": [str(item).upper() for item in args.tickers],
+        "mode": getattr(args, "ibkr_mode", None) or "unknown",
+        "ibkr_session_stated_by_user": getattr(args, "ibkr_mode", None),
+        "tickers": [str(item).upper() for item in args.tickers],
         "expirations": list(args.expiration or []), "dry_run": bool(args.dry_run), "read_only": True,
         "order_submission": "disabled", "what_if_requested": False, "automatic_label_apply": False,
         "artifacts": {"ranking": str(ranking_path), "collection": str(collection_path),

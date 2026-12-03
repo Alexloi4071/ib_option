@@ -255,13 +255,14 @@ def test_session_runs_follow_up_stages_when_ranking_artifact_completed_with_bloc
         "output_dir": str(tmp_path / "session"),
         "ranking_output_dir": str(tmp_path / "rank"),
         "collection_output_dir": str(tmp_path / "collection"),
-        "child_timeout": 2.0, "dry_run": False, "live": False,
+        "child_timeout": 2.0, "dry_run": False, "live": False, "ibkr_mode": "paper",
     })()
 
     result = run(args)
     events = {event["label"]: event for event in result["events"]}
 
     assert result["status"] == "partial_or_blocked"
+    assert result["ibkr_session_stated_by_user"] == "paper"
     assert events["cross_ticker_ranking"]["status"] == "completed_with_evidence_block"
     assert events["cross_ticker_ranking"]["ranking_completed"] is True
     assert events["rth_option_quality"]["status"] == "embedded_in_cross_ticker_ranking_single_client"

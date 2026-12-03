@@ -4,6 +4,7 @@ run_cli_scanner.py - Single Pass Quick Scanner
 - 使用隨機 Client ID 避免與其他連線衝突
 """
 import asyncio
+import argparse
 import logging
 import sys
 import time
@@ -14,7 +15,6 @@ import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from config.settings import settings
-settings.IBKR_USE_PAPER = False  # Port 4001 (Live Gateway)
 
 import scanner_service as _svc_module
 _svc_module.CLIENT_ID = random.randint(150, 199)  # 隨機 ID 避免衝突
@@ -30,12 +30,21 @@ logging.basicConfig(
 logger = logging.getLogger("CLI_Scanner")
 
 
-async def run_single_pass():
+def parse_args():
+    parser = argparse.ArgumentParser(description="Run a read-only single-pass IBKR scanner.")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--live", action="store_const", const="live", dest="mode")
+    mode_group.add_argument("--paper", action="store_const", const="paper", dest="mode")
+    return parser.parse_args()
+
+
+async def run_single_pass(mode):
+    settings.IBKR_SESSION_STATED_BY_USER = mode
     logger.info("=" * 55)
     logger.info("  📡 Single-Pass Scanner (策略 + UOA 異動偵測)")
     logger.info("=" * 55)
 
-    scanner = ScannerService()
+    scanner = ScannerService(ibkr_mode=mode)
 
     logger.info(f"Connecting to IBKR (ClientId={_svc_module.CLIENT_ID})...")
     connected = await scanner.connect()
@@ -60,4 +69,8 @@ async def run_single_pass():
 
 
 if __name__ == "__main__":
-    asyncio.run(run_single_pass())
+    args = parse_args()
+    if args.mode is None:
+        logger.error("no IBKR mode stated — use --live or --paper")
+        raise SystemExit(2)
+    asyncio.run(run_single_pass(args.mode))

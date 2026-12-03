@@ -26,7 +26,9 @@ def test_runner_dry_run_is_read_only_and_does_not_connect(tmp_path):
     assert result["read_only"] is True
     assert result["execution_blocked"] is True
     assert result["order_submission"] == "disabled"
-    assert result["governance_warnings"] == ["dry_run_no_ibkr_connection"]
+    assert result["governance_warnings"] == [
+        "dry_run_no_ibkr_connection", "no_ibkr_mode_stated",
+    ]
     assert datetime.fromisoformat(result['generated_at']).utcoffset().total_seconds() == 0
 
 
@@ -115,7 +117,7 @@ def test_runner_without_expiry_selects_all_ibkr_listed_expiries_in_default_windo
     monkeypatch.setattr(runner, "ScannerService", Service)
     args = argparse.Namespace(
         tickers=["AAPL"], screening_json=None, limit=5, output="ignored.json",
-        dry_run=False, live=False,
+        dry_run=False, live=False, ibkr_mode="paper",
     )
 
     result = runner.run(args)
@@ -184,7 +186,7 @@ def test_runner_embeds_quality_and_account_probes_on_the_same_ibkr_client(monkey
     monkeypatch.setattr(account_probe, "collect_connected_account_evidence", account)
     args = argparse.Namespace(
         tickers=["AAPL"], expiration=["2026-12-18"], screening_json=None,
-        limit=5, output="ignored.json", dry_run=False, live=False,
+        limit=5, output="ignored.json", dry_run=False, live=False, ibkr_mode="paper",
         with_rth_quality=True, with_account_evidence=True,
     )
 
@@ -436,8 +438,8 @@ def test_runner_persists_blocked_artifact_when_ibkr_is_unavailable(tmp_path, mon
     import scripts.run_cross_ticker_rank_scan as runner
 
     class UnavailableClient:
-        def __init__(self, *, client_id, mode, port):
-            self.host = "127.0.0.1"
+        def __init__(self, *, client_id, mode, port, host="127.0.0.1"):
+            self.host = host
             self.port = port
             self.client_id = client_id
             self.mode = mode
@@ -453,7 +455,7 @@ def test_runner_persists_blocked_artifact_when_ibkr_is_unavailable(tmp_path, mon
     batch_path = tmp_path / "blocked_collection.json"
     monkeypatch.setattr(sys, "argv", [
         "run_cross_ticker_rank_scan.py", "--tickers", "AAPL", "MSFT",
-        "--expiration", "2026-11-20", "--output", str(output),
+        "--expiration", "2026-11-20", "--paper", "--output", str(output),
         "--collection-batch-output", str(batch_path),
     ])
 
@@ -490,7 +492,7 @@ def test_runner_converts_connection_exception_to_blocked_result(monkeypatch):
     monkeypatch.setattr(runner, "IBKRClient", ExplodingClient)
     args = argparse.Namespace(
         tickers=["AAPL"], expiration=["2026-11-20"], screening_json=None,
-        limit=5, output="ignored.json", dry_run=False, live=False,
+        limit=5, output="ignored.json", dry_run=False, live=False, ibkr_mode="paper",
     )
     result = run(args)
     assert result["status"] == "blocked"
@@ -540,7 +542,7 @@ def test_runner_persists_underlying_snapshot_failure_reason(monkeypatch):
     monkeypatch.setattr(runner, "ScannerService", Service)
     args = argparse.Namespace(
         tickers=["AAPL"], expiration=["2026-11-20"], screening_json=None,
-        limit=5, output="ignored.json", dry_run=False, live=False,
+        limit=5, output="ignored.json", dry_run=False, live=False, ibkr_mode="paper",
     )
 
     result = run(args)
@@ -598,7 +600,7 @@ def test_runner_blocks_before_option_chain_when_all_underlying_quotes_are_unavai
     monkeypatch.setattr(runner, "ScannerService", Service)
     args = argparse.Namespace(
         tickers=["AAPL"], expiration=["2026-12-18"], screening_json=None,
-        limit=5, output="ignored.json", dry_run=False, live=False,
+        limit=5, output="ignored.json", dry_run=False, live=False, ibkr_mode="paper",
     )
 
     result = runner.run(args)
@@ -652,7 +654,7 @@ def test_runner_does_not_use_previous_close_as_current_underlying_price(monkeypa
     monkeypatch.setattr(runner, "ScannerService", Service)
     args = argparse.Namespace(
         tickers=["AAPL"], expiration=["2026-11-20"], screening_json=None,
-        limit=5, output="ignored.json", dry_run=False, live=False,
+        limit=5, output="ignored.json", dry_run=False, live=False, ibkr_mode="paper",
     )
 
     result = run(args)
@@ -708,7 +710,7 @@ def test_runner_requires_explicit_execution_eligible_snapshot(monkeypatch):
     monkeypatch.setattr(runner, "ScannerService", Service)
     args = argparse.Namespace(
         tickers=["AAPL"], expiration=["2026-11-20"], screening_json=None,
-        limit=5, output="ignored.json", dry_run=False, live=False,
+        limit=5, output="ignored.json", dry_run=False, live=False, ibkr_mode="paper",
     )
 
     first_result = run(args)
@@ -769,7 +771,7 @@ def test_runner_falls_back_to_nearest_earlier_listed_expiry_when_requested_date_
     monkeypatch.setattr(runner, "ScannerService", Service)
     args = argparse.Namespace(
         tickers=["NVDA"], expiration=["2026/12/31"], screening_json=None,
-        limit=5, output="ignored.json", dry_run=False, live=False,
+        limit=5, output="ignored.json", dry_run=False, live=False, ibkr_mode="paper",
         fallback_to_previous_expiry=True,
     )
 
@@ -849,7 +851,7 @@ def test_runner_retries_nearest_earlier_expiry_when_requested_chain_is_empty(mon
     monkeypatch.setattr(runner, "ScannerService", Service)
     args = argparse.Namespace(
         tickers=["PLTR"], expiration=["2026-12-31"], screening_json=None,
-        limit=5, output="ignored.json", dry_run=False, live=False,
+        limit=5, output="ignored.json", dry_run=False, live=False, ibkr_mode="paper",
         fallback_to_previous_expiry=True,
     )
 
@@ -906,7 +908,7 @@ def test_runner_serializes_dataframe_snapshots_as_json_records(tmp_path, monkeyp
     })
     monkeypatch.setattr(sys, "argv", [
         "run_cross_ticker_rank_scan.py", "--tickers", "AAPL",
-        "--expiration", "2026-11-20", "--output", str(output),
+        "--expiration", "2026-11-20", "--paper", "--output", str(output),
     ])
 
     assert main() == 0
@@ -942,7 +944,7 @@ def test_single_ticker_user_report_preserves_no_trade_and_joint_values(tmp_path,
     })
     monkeypatch.setattr(sys, "argv", [
         "run_cross_ticker_rank_scan.py", "--tickers", "NVDA",
-        "--expiration", "2026-12-31", "--output", str(output),
+        "--expiration", "2026-12-31", "--paper", "--output", str(output),
     ])
 
     assert runner.main() == 0

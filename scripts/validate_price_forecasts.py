@@ -23,16 +23,29 @@ from calculation_layer.forecast_outcome_validation import (
 from calculation_layer.paper_rth_scheduler import _json_safe
 
 
-def collect_daily_history(tickers: list[str], *, client_id: int = 1506) -> dict:
-    from data_layer.ibkr_client import IBKRClient
+def collect_daily_history(
+    tickers: list[str], *, client_id: int = 1506, ibkr_mode: str | None = None,
+    ibkr_host: str | None = None, ibkr_port: int | None = None,
+) -> dict:
+    from data_layer.ibkr_client import IBKRClient, resolve_ibkr_connection_target
     from calculation_layer.trading_context import prepare_daily_candles, candle_evidence
     import logging
     wrapper_logger = logging.getLogger('ib_insync.wrapper')
     previous_wrapper_level = wrapper_logger.level
     wrapper_logger.setLevel(logging.WARNING)
-    result = {'source': 'IBKR', 'mode': 'paper', 'read_only': True, 'order_submitted': False,
+    result = {'source': 'IBKR', 'mode': ibkr_mode, 'ibkr_session_stated_by_user': ibkr_mode,
+              'read_only': True, 'order_submitted': False,
               'tickers': {}, 'fetch_counts': {}, 'errors': [], 'client_count': 1}
-    client = IBKRClient(host='127.0.0.1', port=4002, mode='paper', client_id=client_id)
+    if ibkr_mode not in {'live', 'paper'}:
+        result['status'] = 'connection_not_attempted'
+        result['errors'].append({'reason': 'no_ibkr_mode_stated'})
+        return result
+    target = resolve_ibkr_connection_target(
+        mode=ibkr_mode, host=ibkr_host, port=ibkr_port,
+    )
+    client = IBKRClient(
+        host=target['host'], port=target['port'], mode=target['mode'], client_id=client_id,
+    )
     client.max_connection_attempts = 1
     client.ib.RequestTimeout = 20
     try:
@@ -68,8 +81,11 @@ def collect_daily_history(tickers: list[str], *, client_id: int = 1506) -> dict:
 def render_validation(report: dict) -> str:
     summary = report['summary']
     counts = summary['status_counts']
+    history = report.get('history') or {}
     lines = ['價格預測與後續結果驗證', '=' * 64,
              f"驗證時點（UTC）：{report['as_of']}",
+             f"IBKR 用戶聲明工作階段：{history.get('ibkr_session_stated_by_user') or '未提供'}",
+             f"IBKR 連線工作階段：{history.get('mode') or 'unknown'}；連線狀態：{history.get('status') or '未提供'}",
              f"去重後價格預測：{summary['unique_prediction_count']}；"
              f"已核對到期結果：{counts.get('evaluated', 0)}；等待到期：{counts.get('pending', 0)}；"
              f"缺結果資料：{counts.get('unavailable', 0)}。",
@@ -146,6 +162,9 @@ def main() -> int:
     parser.add_argument('--sources', nargs='+', type=Path, required=True)
     parser.add_argument('--history-json', type=Path)
     parser.add_argument('--collect-ibkr-history', action='store_true')
+    parser.add_argument('--ibkr-mode', choices=('live', 'paper'), default=None)
+    parser.add_argument('--ibkr-host', default=None)
+    parser.add_argument('--ibkr-port', type=int, default=None)
     parser.add_argument('--client-id', type=int, default=1506)
     parser.add_argument('--as-of', default=None)
     parser.add_argument('--total-cost-per-contract', type=float, default=None)
@@ -168,7 +187,10 @@ def main() -> int:
             payload = json.loads(source.read_text(encoding='utf-8-sig'))
             tickers.update(str(key).partition(':')[0] for key in (payload.get('snapshots') or {}))
             tickers.update(record['ticker'] for record in (payload.get('forecast_validation') or {}).get('records') or [])
-        history = collect_daily_history(sorted(tickers), client_id=args.client_id)
+        history = collect_daily_history(
+            sorted(tickers), client_id=args.client_id, ibkr_mode=args.ibkr_mode,
+            ibkr_host=args.ibkr_host, ibkr_port=args.ibkr_port,
+        )
         history_path.write_text(json.dumps(_json_safe(history), ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
     else:
         history = json.loads(args.history_json.read_text(encoding='utf-8-sig'))

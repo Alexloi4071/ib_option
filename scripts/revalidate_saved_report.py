@@ -26,7 +26,7 @@ def revalidate_saved_report(
     output_dir: str | Path = "output",
     ticker: str | None = None,
     timestamp: str | None = None,
-    live_refresh_target: str = "IBKR 127.0.0.1:4002",
+    ibkr_mode: str | None = None,
     live_refresh_error: str | None = None,
     fallback_status: str = "fallback providers unavailable",
     snapshot_only: bool = False,
@@ -42,6 +42,8 @@ def revalidate_saved_report(
     raw_data["revalidation_context"] = {
         "status": "historical_snapshot",
         "live_refresh_attempted": False,
+        "ibkr_session_stated_by_user": ibkr_mode if ibkr_mode in {"live", "paper"} else None,
+        "ibkr_session_source": "user_stated" if ibkr_mode in {"live", "paper"} else "unknown",
         "snapshot_generated_at": snapshot_timestamp or metadata.get("generated_at"),
         "snapshot_analysis_timestamp": raw_data.get("current_price_observed_at") or snapshot_timestamp,
         "current_intraday": False,
@@ -65,7 +67,7 @@ def main() -> int:
     parser.add_argument("--output-dir", default="output")
     parser.add_argument("--ticker")
     parser.add_argument("--timestamp", required=True)
-    parser.add_argument("--live-refresh-target", default="IBKR 127.0.0.1:4002")
+    parser.add_argument("--ibkr-mode", choices=("live", "paper"), default=None)
     parser.add_argument("--live-refresh-error")
     parser.add_argument("--fallback-status", default="fallback providers unavailable")
     parser.add_argument(
@@ -79,7 +81,7 @@ def main() -> int:
         output_dir=args.output_dir,
         ticker=args.ticker,
         timestamp=args.timestamp,
-        live_refresh_target=args.live_refresh_target,
+        ibkr_mode=args.ibkr_mode,
         live_refresh_error=args.live_refresh_error,
         fallback_status=args.fallback_status,
         snapshot_only=args.snapshot_only,

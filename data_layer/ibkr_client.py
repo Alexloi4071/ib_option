@@ -254,11 +254,11 @@ def build_generic_tick_list(categories: List[str] = None, contract_type: str = '
     return ','.join(sorted(set(tags), key=int))
 
 
-def resolve_ibkr_connection_target(mode: str = 'paper', host: str = None, port: int = None) -> Dict[str, Any]:
+def resolve_ibkr_connection_target(mode: str, host: str = None, port: int = None) -> Dict[str, Any]:
     """Resolve the effective IBKR connection target."""
-    normalized_mode = str(mode or 'paper').strip().lower()
+    normalized_mode = str(mode or '').strip().lower()
     if normalized_mode not in {'paper', 'live'}:
-        normalized_mode = 'paper'
+        raise ValueError("IBKR mode must be explicitly stated as 'live' or 'paper'")
 
     resolved_host = host or os.getenv('IBKR_HOST', '127.0.0.1')
     if port is None:
@@ -344,7 +344,7 @@ def probe_ibkr_api_ports(
     The helper is intentionally limited to the caller-supplied ports so it can
     also be used with non-default Gateway/TWS configurations.
     """
-    candidate_ports = ports or [4001, 4002, 7496, 7497]
+    candidate_ports = list(ports or [])
     status: Dict[int, bool] = {}
     for candidate in candidate_ports:
         try:
@@ -551,7 +551,7 @@ class IBKRClient:
     SMART_COMPONENT_BATCH_TIMEOUT_SECONDS = 2.0
 
     def __init__(self, host: str = "127.0.0.1", port: int = None, 
-                 client_id: int = 100, mode: str = 'paper',
+                 client_id: int = 100, mode: str = None,
                  market_data_type: int = None,
                  tick_tag_categories: List[str] = None,
                  ib_instance=None): # New param
@@ -594,7 +594,7 @@ class IBKRClient:
             logger.warning("  建議使用 1-9999 範圍內的 Client ID")
         
         self.client_id = client_id
-        self.mode = mode
+        self.mode = connection_target['mode']
         self.ib = ib_instance if ib_instance else IB() # Use existing or create new
         self.connected = ib_instance.isConnected() if ib_instance else False
         self.last_error = None
@@ -789,7 +789,7 @@ class IBKRClient:
                     ))
                 )
                 if connection_level_failure:
-                    listener_status = probe_ibkr_api_ports(host=self.host)
+                    listener_status = probe_ibkr_api_ports(host=self.host, ports=[self.port])
                     open_ports = [port for port, is_open in listener_status.items() if is_open]
                     if open_ports:
                         error_msg = (
@@ -5198,11 +5198,17 @@ class IBKRClient:
 
 # 使用示例
 if __name__ == "__main__":
+    import argparse
     import logging
     logging.basicConfig(level=logging.INFO)
-    
-    # 測試連接
-    client = IBKRClient(mode='paper')
+
+    parser = argparse.ArgumentParser(description="Run a read-only IBKR client smoke check.")
+    mode_group = parser.add_mutually_exclusive_group(required=True)
+    mode_group.add_argument("--live", action="store_const", const="live", dest="mode")
+    mode_group.add_argument("--paper", action="store_const", const="paper", dest="mode")
+    args = parser.parse_args()
+
+    client = IBKRClient(mode=args.mode)
     
     if client.connect():
         print("* IBKR 連接成功")

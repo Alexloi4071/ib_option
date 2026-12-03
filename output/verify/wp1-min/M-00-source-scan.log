@@ -1,0 +1,126 @@
+.\config\settings.py:28:    IBKR_PORT_PAPER = int(os.getenv("IBKR_PORT_PAPER", "4002"))
+.\config\settings.py:29:    IBKR_PORT_LIVE = int(os.getenv("IBKR_PORT_LIVE", "4001"))
+.\config\settings.py:33:    IBKR_USE_PAPER = os.getenv("IBKR_USE_PAPER", "True").lower() == "true"  # 使用 Paper Trading
+.\config\settings.py:190:            common_ports = [4001, 4002, 7496, 7497]
+.\config\settings.py:191:            if cls.IBKR_PORT_PAPER not in common_ports:
+.\config\settings.py:192:                warnings.append(f"IBKR_PORT_PAPER ({cls.IBKR_PORT_PAPER}) 不在常見範圍內 {common_ports}")
+.\config\settings.py:193:            if cls.IBKR_PORT_LIVE not in common_ports:
+.\config\settings.py:194:                warnings.append(f"IBKR_PORT_LIVE ({cls.IBKR_PORT_LIVE}) 不在常見範圍內 {common_ports}")
+.\run_cli_scanner.py:50:    connected = await scanner.connect()
+.\data_layer\sqlite_manager.py:22:            with sqlite3.connect(self.db_path) as conn:
+.\data_layer\sqlite_manager.py:55:            with sqlite3.connect(self.db_path) as conn:
+.\data_layer\sqlite_manager.py:93:            with sqlite3.connect(self.db_path) as conn:
+.\data_layer\sqlite_manager.py:132:            with sqlite3.connect(self.db_path) as conn:
+.\data_layer\ibkr_client.py:265:        env_key = 'IBKR_PORT_LIVE' if normalized_mode == 'live' else 'IBKR_PORT_PAPER'
+.\data_layer\ibkr_client.py:266:        default_port = 4001 if normalized_mode == 'live' else 4002
+.\data_layer\ibkr_client.py:573:        common_ports = [4001, 4002, 7496, 7497]
+.\data_layer\ibkr_client.py:577:            logger.warning("    4002 - IB Gateway Paper Trading")
+.\data_layer\ibkr_client.py:578:            logger.warning("    4001 - IB Gateway Live Trading")
+.\data_layer\ibkr_client.py:598:        self.ib = ib_instance if ib_instance else IB() # Use existing or create new
+.\data_layer\ibkr_client.py:748:                self.ib.connect(
+.\data_layer\ibkr_client.py:803:                            f"{self.host}:4001/4002/7496/7497"
+.\data_layer\ibkr_client.py:1214:            if not self.connect():
+.\data_layer\ibkr_client.py:1269:            if not self.connect():
+.\data_layer\ibkr_client.py:1447:            if not self.connect():
+.\data_layer\ibkr_client.py:1792:            if not self.connect():
+.\data_layer\ibkr_client.py:2190:            if not self.connect():
+.\data_layer\ibkr_client.py:2398:            if not self.connect():
+.\data_layer\ibkr_client.py:2626:        if not self.is_connected() and not self.connect():
+.\data_layer\ibkr_client.py:3101:        if not self.is_connected() and not self.connect():
+.\data_layer\ibkr_client.py:3191:        if not self.is_connected() and not self.connect():
+.\data_layer\ibkr_client.py:3308:        if not self.is_connected() and not self.connect():
+.\data_layer\ibkr_client.py:3375:        if not self.is_connected() and not self.connect():
+.\data_layer\ibkr_client.py:3673:        if not self.is_connected() and not self.connect():
+.\data_layer\ibkr_client.py:4408:            if not self.connect():
+.\data_layer\ibkr_client.py:4728:            if not self.connect():
+.\data_layer\ibkr_client.py:4946:        self.connect()
+.\data_layer\ibkr_client.py:5109:            >>> client = IBKRClient()
+.\data_layer\ibkr_client.py:5110:            >>> client.connect()
+.\data_layer\ibkr_client.py:5211:    client = IBKRClient(mode=args.mode)
+.\data_layer\ibkr_client.py:5213:    if client.connect():
+.\scanner_service.py:101:        self.ib = IB()
+.\scanner_service.py:160:                client = IBKRClient(
+.\scanner_service.py:166:                if client.connect(timeout=5):
+.\scanner_service.py:237:            await self.ib.connectAsync(target['host'], target['port'], clientId=CLIENT_ID)
+.\scanner_service.py:606:                        client = IBKRClient(
+.\scanner_service.py:612:                        if client.connect(timeout=5):
+.\scanner_service.py:991:                    await self.connect()
+.\scanner_service.py:1174:                         await self.connect()
+.\scanner_service.py:1200:                    await self.connect()
+.\scanner_service.py:1353:                    if not self.ib.isConnected(): await self.connect()
+.\run_cli_scanner_tech.py:50:    connected = await scanner.connect()
+.\data_layer\data_fetcher.py:876:                        self.ibkr_client = IBKRClient(
+.\data_layer\data_fetcher.py:889:                        if self.ibkr_client.connect():
+.\data_layer\data_fetcher.py:1168:        ✓ IBKR Gateway (port resolved by mode: paper 4002 / live 4001 by default,
+.\data_layer\data_fetcher.py:1169:          overridable by IBKR_PORT_PAPER / IBKR_PORT_LIVE)
+.\scripts\wp0_live_batch_20261201.ps1:12:        $Port = if ($env:IBKR_PORT_LIVE) { [int]$env:IBKR_PORT_LIVE } else { 4001 }
+.\scripts\wp0_live_batch_20261201.ps1:14:        $Port = if ($env:IBKR_PORT_PAPER) { [int]$env:IBKR_PORT_PAPER } else { 4002 }
+.\scripts\probe_rth_option_quality.py:341:    client = IBKRClient(
+.\scripts\probe_rth_option_quality.py:358:            connected = bool(client.connect(timeout=10))
+.\scripts\probe_provider_connectivity.py:149:    ib = IB()
+.\scripts\probe_provider_connectivity.py:156:        ib.connect(target['host'], target['port'], clientId=2716,
+.\scripts\validate_price_forecasts.py:46:    client = IBKRClient(
+.\scripts\validate_price_forecasts.py:52:        if not client.connect(timeout=10, market_data_type=1):
+.\scripts\probe_ibkr_fx_conversion.py:133:    client = IBKRClient(
+.\scripts\probe_ibkr_fx_conversion.py:149:        connected = bool(client.connect(timeout=10))
+.\scripts\run_cross_ticker_rank_scan.py:776:    client = IBKRClient(
+.\scripts\run_cross_ticker_rank_scan.py:785:            connected = client.connect(timeout=10)
+.\utils\disconnect_ibkr.py:36:                ib = IB()
+.\utils\disconnect_ibkr.py:37:                ib.connect(target['host'], port, clientId=client_id, timeout=2)
+.\output\rth_evidence_sessions\launch_nvda_20261118_224700.ps1:20:    $gatewaySockets = @(Get-NetTCPConnection -LocalPort 4002 -ErrorAction SilentlyContinue)
+.\output\verify\p2b_targeted_monitor_local_probe_20261116.py:20:client=IBKRClient(mode=target['mode'],client_id=1541,host=target['host'],port=target['port'])
+.\output\verify\p2b_targeted_monitor_local_probe_20261116.py:24:    if not client.connect(timeout=10):
+.\output\verify\source_review_20261117\probe_paper_capabilities.py:28:ib = IB()
+.\output\verify\source_review_20261117\probe_paper_capabilities.py:47:    await ib.connectAsync(target['host'], target['port'],
+.\output\verify\source_review_20261117\probe_paper_capabilities.py:68:    client = IBKRClient(mode=target['mode'], host=target['host'], port=target['port'],
+.\tests\test_cli_help_output.py:26:    assert '127.0.0.1:4001' in text
+.\tests\test_cli_help_output.py:27:    assert '127.0.0.1:4002' in text
+.\tests\test_cross_ticker_rank_runner.py:76:        port = 4002
+.\tests\test_cross_ticker_rank_runner.py:144:        port = 4002
+.\tests\test_cross_ticker_rank_runner.py:479:        port = 4002
+.\tests\test_cross_ticker_rank_runner.py:507:        port = 4002
+.\tests\test_cross_ticker_rank_runner.py:562:        port = 4002
+.\tests\test_cross_ticker_rank_runner.py:623:        port = 4002
+.\tests\test_cross_ticker_rank_runner.py:681:        port = 4002
+.\tests\test_cross_ticker_rank_runner.py:735:        port = 4002
+.\tests\test_cross_ticker_rank_runner.py:808:        port = 4002
+.\tests\test_ibkr_connection_target.py:6:    monkeypatch.delenv('IBKR_PORT_PAPER', raising=False)
+.\tests\test_ibkr_connection_target.py:7:    monkeypatch.delenv('IBKR_PORT_LIVE', raising=False)
+.\tests\test_ibkr_connection_target.py:12:    assert paper['port'] == 4002
+.\tests\test_ibkr_connection_target.py:16:    assert live['port'] == 4001
+.\tests\test_ibkr_connection_target.py:32:    monkeypatch.setenv('IBKR_PORT_LIVE', '4005')
+.\tests\test_ibkr_connection_target.py:33:    monkeypatch.setenv('IBKR_PORT_PAPER', '4006')
+.\tests\test_ibkr_connection_target.py:43:    monkeypatch.setenv('IBKR_PORT_LIVE', '4005')
+.\tests\test_ibkr_connection_target.py:44:    monkeypatch.setenv('IBKR_PORT_PAPER', '4006')
+.\tests\test_ibkr_helpers.py:72:        if address[1] == 4002:
+.\tests\test_ibkr_helpers.py:78:    assert probe_ibkr_api_ports('127.0.0.1', ports=[4001, 4002], timeout=0.2) == {
+.\tests\test_ibkr_helpers.py:79:        4001: False,
+.\tests\test_ibkr_helpers.py:80:        4002: True,
+.\tests\test_ibkr_helpers.py:82:    assert calls == [(('127.0.0.1', 4001), 0.2), (('127.0.0.1', 4002), 0.2)]
+.\tests\test_ibkr_helpers.py:107:    client = IBKRClient(mode='paper', ib_instance=fake)
+.\tests\test_ibkr_helpers.py:109:    assert client.connect(timeout=3) is True
+.\tests\test_ibkr_helpers.py:143:    client = IBKRClient(mode='paper', ib_instance=fake)
+.\tests\test_ibkr_helpers.py:169:        lambda **kwargs: {4001: False, 4002: True, 7496: False, 7497: False},
+.\tests\test_ibkr_helpers.py:173:    client = IBKRClient(host='127.0.0.1', port=4001, mode='live', ib_instance=FakeIB())
+.\tests\test_ibkr_helpers.py:176:    assert client.connect(timeout=1) is False
+.\tests\test_ibkr_helpers.py:177:    assert 'listener(s) detected on [4002]' in client.last_error
+.\tests\test_ibkr_helpers.py:178:    assert 'selected 127.0.0.1:4001 is unavailable' in client.last_error
+.\tests\test_ibkr_helpers.py:213:    client = IBKRClient(mode='paper', ib_instance=fake)
+.\tests\test_ibkr_helpers.py:240:    snapshot = IBKRClient(mode='paper', ib_instance=FakeIB()).get_stock_price_snapshot('AAPL')
+.\tests\test_ibkr_helpers.py:269:    assert IBKRClient(mode='paper', ib_instance=FakeIB()).get_stock_price('AAPL') == pytest.approx(201.25)
+.\tests\test_ibkr_helpers.py:294:    assert IBKRClient(mode='paper', ib_instance=FakeIB()).get_stock_price('AAPL') == pytest.approx(200.0)
+.\tests\test_ibkr_helpers.py:318:    client = IBKRClient(mode='paper', ib_instance=FakeIB(), market_data_type=1)
+.\tests\test_ibkr_helpers.py:349:    client = IBKRClient(mode='paper', ib_instance=FakeIB(), market_data_type=2)
+.\tests\test_ibkr_helpers.py:379:    client = IBKRClient(mode='paper', ib_instance=FakeIB(), market_data_type=3)
+.\tests\test_ibkr_helpers.py:414:    client = IBKRClient(mode='paper', ib_instance=FakeIB(), market_data_type=1)
+.\tests\test_ibkr_option_model_mapping.py:42:    return IBKRClient(mode='paper', ib_instance=_FakeIB(ticker_data))
+.\tests\test_ibkr_report_metadata.py:24:            "port": 4001,
+.\tests\test_ibkr_report_metadata.py:45:    assert session["ibkr_port"] == 4001
+.\tests\test_ibkr_report_metadata.py:54:    assert "IBKR 工作階段：啟用=是；連線=是；模式=Live；連接埠=4001；Client ID=1400" in text
+.\tests\test_ibkr_report_metadata.py:65:            "port": 4001,
+.\tests\test_ibkr_report_metadata.py:83:            "port": 4001,
+.\tests\test_ibkr_report_metadata.py:101:            "port": 4001,
+.\tests\test_ibkr_stock_full_data_mapping.py:38:    return IBKRClient(mode='paper', ib_instance=_FakeIB(ticker_data))
+.\tests\test_report_data_freshness.py:48:        "live_refresh_target": "127.0.0.1:4002",
+.\tests\test_report_data_freshness.py:68:    assert "127.0.0.1:4002" in text
+.\tests\test_report_review_reference.py:23:        port=4001,

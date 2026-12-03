@@ -33,7 +33,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--expiration", default=None,
                         help="Option expiry; defaults to the next standard monthly expiry.")
     parser.add_argument("--output-dir", default="output/long_call_scans")
-    parser.add_argument("--paper", action="store_true", default=True)
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--live", action="store_const", const="live", dest="ibkr_mode")
+    mode_group.add_argument("--paper", action="store_const", const="paper", dest="ibkr_mode")
     parser.add_argument("--use-ibkr", action="store_true", default=True)
     parser.add_argument("--dry-run", action="store_true", help="Only print the planned run.")
     return parser.parse_args()
@@ -51,7 +53,10 @@ def main() -> int:
         print(f"tickers={tickers} expiration={args.expiration} output_dir={output_dir}")
         return 0
 
-    settings.IBKR_USE_PAPER = bool(args.paper)
+    if args.ibkr_mode is None:
+        print("no IBKR mode stated — use --live or --paper")
+        return 2
+    settings.IBKR_SESSION_STATED_BY_USER = args.ibkr_mode
     results = []
 
     for ticker in tickers:
@@ -77,6 +82,7 @@ def main() -> int:
 
     payload = {
         "generated_at": datetime.now().isoformat(),
+        "ibkr_session_stated_by_user": args.ibkr_mode,
         "expiration": args.expiration,
         "tickers": tickers,
         "results": results,
@@ -316,6 +322,8 @@ def normalize_call_row(item: Dict[str, Any]) -> Dict[str, Any]:
 def render_markdown(payload: Dict[str, Any]) -> str:
     lines = [
         f"# Long Call Scan - {payload.get('generated_at')}",
+        "",
+        f"IBKR session stated by user: {payload.get('ibkr_session_stated_by_user') or 'unknown'}",
         "",
         f"Expiration: `{payload.get('expiration')}`",
         "",

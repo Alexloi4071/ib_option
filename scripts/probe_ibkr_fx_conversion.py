@@ -19,8 +19,7 @@ from calculation_layer.portfolio_risk_evaluator import (
     evaluate_portfolio_risk,
     normalize_ibkr_positions,
 )
-from config.settings import settings
-from data_layer.ibkr_client import IBKRClient
+from data_layer.ibkr_client import IBKRClient, resolve_ibkr_connection_target
 
 
 def parse_args() -> argparse.Namespace:
@@ -29,7 +28,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--currencies", nargs="*", default=None)
     parser.add_argument("--output", default="output/paper_rth/ibkr_fx_conversion_probe.json")
     parser.add_argument("--timeout", type=float, default=4.0)
-    parser.add_argument("--live", action="store_true", help="Use the live Gateway instead of Paper.")
+    parser.add_argument("--ibkr-mode", choices=("live", "paper"), default=None)
+    parser.add_argument("--ibkr-host", default=None)
+    parser.add_argument("--ibkr-port", type=int, default=None)
     return parser.parse_args()
 
 
@@ -118,17 +119,28 @@ def collect_connected_account_evidence(
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
+    if args.ibkr_mode not in {"live", "paper"}:
+        return {
+            "schema_version": "ibkr_fx_conversion_probe_v1",
+            "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "read_only": True, "order_submitted": False,
+            "status": "connection_not_attempted",
+            "reason": "no_ibkr_mode_stated",
+        }
+    target = resolve_ibkr_connection_target(
+        mode=args.ibkr_mode, host=args.ibkr_host, port=args.ibkr_port,
+    )
     client = IBKRClient(
         client_id=random.randint(2200, 2899),
-        mode="live" if args.live else "paper",
-        port=settings.IBKR_PORT_LIVE if args.live else settings.IBKR_PORT_PAPER,
+        mode=target["mode"], host=target["host"], port=target["port"],
     )
     result: dict[str, Any] = {
         "schema_version": "ibkr_fx_conversion_probe_v1",
         "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "read_only": True,
         "order_submitted": False,
-        "mode": "live" if args.live else "paper",
+        "mode": target["mode"],
+        "ibkr_session_stated_by_user": args.ibkr_mode,
         "host": client.host,
         "port": client.port,
         "client_id": client.client_id,

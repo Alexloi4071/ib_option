@@ -7748,7 +7748,7 @@ def main():
     
     if args.live:
         # 使用 Live 賬戶
-        settings.IBKR_USE_PAPER = False
+        settings.IBKR_SESSION_STATED_BY_USER = 'live'
         if args.use_ibkr is None:
             args.use_ibkr = True  # 自動啟用 IBKR
         live_target = resolve_ibkr_connection_target(mode='live', host=settings.IBKR_HOST)
@@ -7758,7 +7758,7 @@ def main():
         )
     elif args.paper:
         # 使用 Paper 賬戶
-        settings.IBKR_USE_PAPER = True
+        settings.IBKR_SESSION_STATED_BY_USER = 'paper'
         if args.use_ibkr is None:
             args.use_ibkr = True  # 自動啟用 IBKR
         paper_target = resolve_ibkr_connection_target(mode='paper', host=settings.IBKR_HOST)
@@ -7766,6 +7766,11 @@ def main():
             f"IBKR 模式: {paper_target['mode_label']} via {paper_target['platform']} "
             f"({paper_target['host']}:{paper_target['port']})"
         )
+    else:
+        settings.IBKR_SESSION_STATED_BY_USER = None
+        if args.use_ibkr or settings.IBKR_ENABLED:
+            logger.warning("no IBKR mode stated — IBKR connection disabled for this run")
+        args.use_ibkr = False
     
     # 構建用戶覆蓋數據（適用於所有模式）
     user_overrides = {

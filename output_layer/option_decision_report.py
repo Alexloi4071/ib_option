@@ -246,9 +246,19 @@ def build_ibkr_session_metadata(result: dict) -> dict:
     metadata = metadata if isinstance(metadata, dict) else {}
     prior = metadata.get("ibkr_session") or result.get("ibkr_session") or {}
     prior = prior if isinstance(prior, dict) else {}
-    mode = str(prior.get("ibkr_mode") or api_status.get("ibkr_mode") or result.get("mode") or "").lower()
-    if result.get("dry_run"):
-        mode = "off"
+    revaluation = result.get("revaluation_context")
+    uses_saved_snapshot = (
+        isinstance(revaluation, dict) and revaluation.get("ibkr_connection_attempted") is False
+    )
+    stated_mode = str(
+        prior.get("ibkr_session_stated_by_user")
+        or context.get("ibkr_session_stated_by_user")
+        or api_status.get("ibkr_session_stated_by_user")
+        or result.get("ibkr_session_stated_by_user")
+        or ""
+    ).strip().lower()
+    if uses_saved_snapshot or stated_mode not in {"live", "paper"}:
+        stated_mode = None
 
     explicit_enabled = next(
         (value for value in (
@@ -279,7 +289,9 @@ def build_ibkr_session_metadata(result: dict) -> dict:
         explicit_connected is True
         or connection_record in {"connected", "success", "ok", "verified"}
     )
-    enabled = bool(explicit_enabled is True and successful_connection and not failed_connection)
+    enabled = bool(
+        explicit_enabled is True and successful_connection and not failed_connection and not uses_saved_snapshot
+    )
     connected = bool(enabled)
 
     market = context.get("market_data") or context.get("market_data_type") or {}
@@ -301,6 +313,42 @@ def build_ibkr_session_metadata(result: dict) -> dict:
     if connected is not True:
         market_type = None
         market_label = None
+
+    connected_port = context.get("port", prior.get("ibkr_port", api_status.get("ibkr_port")))
+    if uses_saved_snapshot:
+        connected_port = None
+    connected_mode = str(
+        context.get("mode") or api_status.get("ibkr_mode") or ""
+    ).strip().lower()
+    if connected_mode not in {"live", "paper"}:
+        connected_mode = None
+    port_mode = None
+    try:
+        from data_layer.ibkr_client import resolve_ibkr_connection_target
+
+        host = context.get("host", prior.get("ibkr_host", api_status.get("ibkr_host")))
+        if connected_port is not None:
+            matches = [
+                candidate
+                for candidate in ("live", "paper")
+                if resolve_ibkr_connection_target(mode=candidate, host=host)["port"] == int(connected_port)
+            ]
+            if len(matches) == 1:
+                port_mode = matches[0]
+                connected_mode = port_mode
+    except (TypeError, ValueError):
+        connected_mode = None
+    session_mismatch = bool(
+        stated_mode in {"live", "paper"}
+        and connected_mode in {"live", "paper"}
+        and stated_mode != connected_mode
+    )
+    session_source = (
+        "user_stated" if stated_mode else
+        "inferred_from_port" if port_mode else
+        "unknown"
+    )
+    reported_mode = stated_mode if stated_mode else "unknown"
 
     timestamps = []
     underlying_observations = context.get("underlying_price_observed_at") or {}
@@ -330,10 +378,15 @@ def build_ibkr_session_metadata(result: dict) -> dict:
     return {
         "ibkr_enabled": enabled,
         "ibkr_connected": connected,
-        "ibkr_mode": mode if mode in {"paper", "live"} and enabled is not False else "off" if enabled is False or result.get("dry_run") else "unknown",
-        "ibkr_host": context.get("host", prior.get("ibkr_host", api_status.get("ibkr_host"))),
-        "ibkr_port": context.get("port", prior.get("ibkr_port", api_status.get("ibkr_port"))),
-        "client_id": context.get("client_id", prior.get("client_id", api_status.get("ibkr_client_id"))),
+        "ibkr_mode": reported_mode,
+        "ibkr_session_stated_by_user": stated_mode,
+        "ibkr_session_source": session_source,
+        "session_mismatch": session_mismatch,
+        "session_verification_status": "UNVERIFIED" if session_mismatch else None,
+        "uses_saved_snapshot": uses_saved_snapshot,
+        "ibkr_host": None if uses_saved_snapshot else context.get("host", prior.get("ibkr_host", api_status.get("ibkr_host"))),
+        "ibkr_port": connected_port,
+        "client_id": None if uses_saved_snapshot else context.get("client_id", prior.get("client_id", api_status.get("ibkr_client_id"))),
         "market_data_type": market_type,
         "market_data_type_label": market_label,
         "market_data_type_source": (
@@ -361,10 +414,13 @@ def _ibkr_session_lines(session: dict) -> list[str]:
         opra = "未知，請於 Client Portal 核實"
     lines = [
         f"IBKR 工作階段：啟用={enabled}；連線={connected}；模式={mode}；連接埠={session.get('ibkr_port') or '未提供'}；Client ID={session.get('client_id') or '未提供'}。",
+        f"用戶聲明工作階段：{session.get('ibkr_session_stated_by_user') or '未提供'}；來源={session.get('ibkr_session_source') or 'unknown'}；工作階段不符={session.get('session_mismatch') is True}。",
         f"市場資料類型：{market_type if market_type is not None else '未提供'}（{market_label}）；來源={session.get('market_data_type_source') or '未提供'}；OPRA={opra}。",
         f"本機觀察時間：美東={session.get('observed_at_et') or '未提供'}；澳門={session.get('observed_at_local') or '未提供'}；供應商時間戳={session.get('provider_timestamp') or '未提供'}。",
     ]
-    if session.get("ibkr_enabled") is False:
+    if session.get("session_mismatch"):
+        lines.append("此工作階段的結果標記為 UNVERIFIED（未核實）。")
+    if session.get("ibkr_enabled") is False and not session.get("uses_saved_snapshot"):
         lines.extend([
             "IBKR 已停用，因此本次無法取得期權鏈；這是系統設定狀態，並非市場數據訂閱問題。",
             "決策狀態：NO_TRADE；原因：ibkr_disabled。",

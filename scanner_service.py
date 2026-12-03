@@ -26,7 +26,7 @@ from calculation_layer.module30_unusual_activity import UnusualActivityAnalyzer
 from calculation_layer.module24_technical_direction import TechnicalDirectionAnalyzer
 from calculation_layer.module34_volume_profile import VolumeProfileAnalyzer
 from calculation_layer.cross_ticker_ranker import screen_and_rank
-from data_layer.ibkr_client import IBKRClient # Import Client Wrapper
+from data_layer.ibkr_client import IBKRClient, resolve_ibkr_connection_target # Import Client Wrapper
 from data_layer.sqlite_manager import SQLiteManager
 from main import OptionsAnalysisSystem # Import System
 
@@ -97,8 +97,10 @@ OUTPUT_FILE = "hot_options.json"
 MOCK_MODE = False # 設置為 False 以啟用真實連接
 
 class ScannerService:
-    def __init__(self):
+    def __init__(self, ibkr_mode: str = None):
         self.ib = IB()
+        selected_mode = ibkr_mode or getattr(SETTINGS, 'IBKR_SESSION_STATED_BY_USER', None)
+        self.ibkr_mode = selected_mode if selected_mode in {'live', 'paper'} else None
         self.ib.errorEvent += self.on_error
         self.finviz = FinvizScraper() if getattr(SETTINGS, 'ENABLE_FINVIZ', False) else None
         self.analyzer = LongOptionAnalyzer()
@@ -151,10 +153,15 @@ class ScannerService:
             fetcher = None
             dp_results = {}
             try:
+                target = resolve_ibkr_connection_target(
+                    mode=self.ibkr_mode,
+                    host=SETTINGS.IBKR_HOST,
+                )
                 client = IBKRClient(
-                    client_id=random.randint(1100, 1999), 
-                    mode='paper' if SETTINGS.IBKR_USE_PAPER else 'live', 
-                    port=SETTINGS.IBKR_PORT_PAPER if SETTINGS.IBKR_USE_PAPER else SETTINGS.IBKR_PORT_LIVE
+                    host=target['host'],
+                    client_id=random.randint(1100, 1999),
+                    mode=target['mode'],
+                    port=target['port']
                 )
                 if client.connect(timeout=5):
                     fetcher = DataFetcher(
@@ -215,11 +222,19 @@ class ScannerService:
     async def connect(self):
         if self.is_connected and self.ib.isConnected():
             return True
-        # Determine port based on configuration
-        port = SETTINGS.IBKR_PORT_PAPER if SETTINGS.IBKR_USE_PAPER else SETTINGS.IBKR_PORT_LIVE
-        logger.info(f"Connecting to IBKR (Host: {SETTINGS.IBKR_HOST}, Port: {port}, ClientId: {CLIENT_ID})...")
+        if self.ibkr_mode is None:
+            logger.error("IBKR session not stated; use --live or --paper before connecting.")
+            return False
+        target = resolve_ibkr_connection_target(
+            mode=self.ibkr_mode,
+            host=SETTINGS.IBKR_HOST,
+        )
+        logger.info(
+            f"Connecting to IBKR ({target['mode_label']}, Host: {target['host']}, "
+            f"Port: {target['port']}, ClientId: {CLIENT_ID})..."
+        )
         try:
-            await self.ib.connectAsync(SETTINGS.IBKR_HOST, port, clientId=CLIENT_ID)
+            await self.ib.connectAsync(target['host'], target['port'], clientId=CLIENT_ID)
             self.is_connected = True
             logger.info("IBKR Connected!")
             return True
@@ -584,10 +599,15 @@ class ScannerService:
                 for _ in range(3):
                     try:
                         temp_id = random.randint(200, 999)
+                        target = resolve_ibkr_connection_target(
+                            mode=self.ibkr_mode,
+                            host=SETTINGS.IBKR_HOST,
+                        )
                         client = IBKRClient(
+                            host=target['host'],
                             client_id=temp_id,
-                            mode=('paper' if SETTINGS.IBKR_USE_PAPER else 'live'),
-                            port=(SETTINGS.IBKR_PORT_PAPER if SETTINGS.IBKR_USE_PAPER else SETTINGS.IBKR_PORT_LIVE)
+                            mode=target['mode'],
+                            port=target['port']
                         )
                         if client.connect(timeout=5):
                             break
@@ -1346,5 +1366,13 @@ class ScannerService:
         asyncio.run(self.run_loop())
 
 if __name__ == "__main__":
-    service = ScannerService()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run the IBKR scanner service.")
+    mode_group = parser.add_mutually_exclusive_group(required=True)
+    mode_group.add_argument("--live", action="store_const", const="live", dest="mode")
+    mode_group.add_argument("--paper", action="store_const", const="paper", dest="mode")
+    args = parser.parse_args()
+    SETTINGS.IBKR_SESSION_STATED_BY_USER = args.mode
+    service = ScannerService(ibkr_mode=args.mode)
     service.run()

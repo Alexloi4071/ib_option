@@ -1,0 +1,26 @@
+........................................................................ [ 44%]
+........................................................................ [ 89%]
+.................                                                        [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+161 passed, 1 warning in 17.95s
+
+M-00 Paper session report correction, 2026-12-08
+Existing offline baseline on af995eb: 40 passed, 1 warning in 4.00s.
+New regression checks before correction on e2581c0: 4 failed, 5 passed, 1 warning in 6.37s.
+Failures: missing session verification status, lost stated mode after a successful scan, false disabled status after an underlying quote failure, and original session misattribution during offline revaluation.
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+python -m pytest tests/test_ibkr_connection_target.py tests/test_ibkr_report_metadata.py tests/test_cross_ticker_rank_runner.py tests/test_scanner_phase7_workflow.py tests/test_rth_option_evidence_session.py tests/test_hourly_rth_scan_session.py tests/test_revalidate_saved_report.py tests/test_json_export_stability.py -q
+........................................................................ [ 93%]
+.....                                                                    [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+77 passed, 1 warning in 11.03s
