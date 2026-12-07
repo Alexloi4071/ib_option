@@ -4,7 +4,7 @@ import math
 from typing import Any, Dict, List, Optional
 from calculation_layer.unified_contract_evaluator import UnifiedContractEvaluator
 from utils.option_contract_terms import resolve_contract_multiplier
-from calculation_layer.entry_exit_timing import evaluate_entry_exit_timing
+from calculation_layer.entry_exit_timing import STRATEGY_DIRECTIONS, evaluate_entry_exit_timing
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
 
 import pandas as pd
@@ -220,9 +220,7 @@ class OptionPipelineDiagnostics:
             for strategy_key, item in results.items():
                 if not isinstance(item, dict) or not isinstance(item.get('entry_exit_timing'), dict):
                     continue
-                strategy_direction = 'bullish' if strategy_key.endswith('call') else 'bearish'
-                if strategy_key.startswith('short'):
-                    strategy_direction = 'bullish' if strategy_key == 'short_put' else 'bearish'
+                strategy_direction = STRATEGY_DIRECTIONS.get(strategy_key)
                 timing = evaluate_entry_exit_timing(
                     iv_rank=timing_context.get('iv_rank'),
                     iv_percentile=timing_context.get('iv_percentile'),
@@ -680,7 +678,7 @@ class OptionPipelineDiagnostics:
             breakeven_move_pct=breakeven_move_pct,
             theta_daily=(evaluated.get('greeks') or {}).get('theta'),
             trend_confirmation=contract.get('trend_confirmation'),
-            direction=contract.get('direction', 'bullish' if strategy_key.endswith('call') else 'bearish'),
+            direction=contract.get('direction') or STRATEGY_DIRECTIONS.get(strategy_key),
             current_price=current_price,
             entry_trigger=contract.get('entry_trigger'),
             stop_loss=contract.get('stop_loss'),

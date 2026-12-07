@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Iterable, List
 
-from calculation_layer.entry_exit_timing import evaluate_entry_exit_timing
+from calculation_layer.entry_exit_timing import STRATEGY_DIRECTIONS, evaluate_entry_exit_timing
 from utils.option_contract_terms import resolve_contract_multiplier
 from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
@@ -1196,7 +1196,7 @@ def _candidate_timing(contract: Dict[str, Any], strategy: str, expiry: str,
         if expected_move is not None and current and current > 0:
             expected_move_pct = expected_move / current * 100.0
     normalized_strategy = str(strategy or "").lower()
-    direction = "bullish" if normalized_strategy.endswith("call") else "bearish" if normalized_strategy.endswith("put") else None
+    direction = STRATEGY_DIRECTIONS.get(normalized_strategy)
     return evaluate_entry_exit_timing(
         iv_rank=contract.get("iv_rank"),
         iv_percentile=contract.get("iv_percentile"),

@@ -830,6 +830,8 @@ class OptionCandidateComparator:
         )
         assignment_penalty = self._optional_float(assignment.get("assignment_penalty")) or 0.0
         assignment_factor = max(0.0, 1.0 - assignment_penalty / 100.0)
+        if contractual_expected_value is not None and contractual_expected_value < 0:
+            assignment_factor = 1.0 + assignment_penalty / 100.0
         assignment_adjusted_expected_value = (
             float(contractual_expected_value) * assignment_factor
             if contractual_expected_value is not None and strategy.startswith("short")

@@ -5,6 +5,15 @@ does not fetch market data and every output is a review aid, not an order.
 """
 from typing import Any, Dict, Optional
 
+
+STRATEGY_DIRECTIONS = {
+    'long_call': 'bullish',
+    'short_put': 'bullish',
+    'long_put': 'bearish',
+    'short_call': 'bearish',
+}
+
+
 def evaluate_entry_exit_timing(
     *, iv_rank: Optional[float] = None, iv_percentile: Optional[float] = None,
     implied_vol_pct: Optional[float] = None, realized_vol_pct: Optional[float] = None,
@@ -38,7 +47,10 @@ def evaluate_entry_exit_timing(
     if days_to_expiration is not None and days_to_expiration < 7:
         wait = True
         reasons.append("short_time_to_expiry")
-    if expected_move_pct is not None and breakeven_move_pct is not None and abs(breakeven_move_pct) > abs(expected_move_pct):
+    if (
+        not is_short_premium and expected_move_pct is not None and breakeven_move_pct is not None
+        and abs(breakeven_move_pct) > abs(expected_move_pct)
+    ):
         wait = True
         reasons.append("breakeven_beyond_expected_move")
     trend_ok = None
@@ -50,7 +62,8 @@ def evaluate_entry_exit_timing(
 
     trigger = {"status": "not_available", "value": entry_trigger}
     if entry_trigger is not None and current_price is not None:
-        bullish = str(direction or "").lower() in {"bullish", "call", "long_call"}
+        direction_key = str(direction or '').strip().lower()
+        bullish = STRATEGY_DIRECTIONS.get(direction_key, direction_key) in {'bullish', 'call'}
         triggered = float(current_price) >= float(entry_trigger) if bullish else float(current_price) <= float(entry_trigger)
         trigger = {"status": "triggered" if triggered else "waiting", "value": float(entry_trigger), "current_price": float(current_price), "direction": "above" if bullish else "below"}
         if not triggered:

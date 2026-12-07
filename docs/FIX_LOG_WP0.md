@@ -416,3 +416,12 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - 程式及測試差異共 3 個檔案，新增 315 行、刪除 119 行。另附本紀錄及驗收日誌。
 - 以 `IBKR_ENABLED=False` 執行離線 pytest，144 個通過、1 個 eventkit 棄用警告，13.58 秒。原有測試斷言保留。新增測試覆蓋指定三個短倉情境、報告、未選定策略、多倉位虧損及 Long 倉位計算。[測試](../tests/test_report_summary_consistency.py#L987) · [指令與日誌](../output/verify/wp1-min/M-03.log)
 
+### M-04 策略方向與指派 EV — PASS
+
+- 提交訊息為 `WP1-min: M-04 align single-leg timing and assignment EV`。基線為 `09fac3d`。
+- 入場時機原先對四種策略一律用損益兩平距離觸發等待。修正後，例子中損益兩平距離 8%、預期波幅 5% 時，Long 回傳 `wait`，Short 可進入人工評估。Short 案例仍會因闊價差回傳 `wait`。[入場時機](../calculation_layer/entry_exit_timing.py#L50)
+- 入場時機、跨標的掃描及單腿損益診斷使用同一方向映射。Long Call／Short Put 向上，Long Put／Short Call 向下。測試以股價 105 同觸發價 100 驗證三條路徑四種策略。[方向映射](../calculation_layer/entry_exit_timing.py#L9) · [掃描](../calculation_layer/cross_ticker_ranker.py#L1199) · [損益診斷](../calculation_layer/pipeline_option_diagnostics.py#L681)
+- 指派懲罰 20% 下，短倉合約 EV −$500 原先顯示 −$400，修正後為 −$600。正 EV +$500 嘅同一案例為 +$400。[指派 EV](../calculation_layer/option_candidate_comparator.py#L831)
+- 生產差異共 4 個檔案，新增 22 行、刪除 9 行。另附本紀錄及離線測試日誌。
+- 在乾淨工作樹執行專項與既有測試，232 個通過、1 個 eventkit 棄用警告，70.38 秒。專項採用暫存測試檔，原有斷言保留。[可重現指令與日誌](../output/verify/wp1-min/M-04.log)
+
