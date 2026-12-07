@@ -252,9 +252,15 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
             score = _number(row.get('ranking_score'))
             return (-(strategy_rank if strategy_rank is not None else math.inf),
                     score if score is not None else -math.inf,
+                    m.get('direction_score', 0.5),
                     m.get('expected_return_on_max_loss') if m.get('expected_return_on_max_loss') is not None else -math.inf,
                     m['expected_value_per_contract'])
-        return (m['expected_return_on_max_loss'], m['probability_of_profit_at_expiry'], m['expected_value_per_contract'])
+        return (
+            m.get('direction_score', 0.5),
+            m.get('expected_return_on_max_loss') if m.get('expected_return_on_max_loss') is not None else -math.inf,
+            m['probability_of_profit_at_expiry'],
+            m['expected_value_per_contract'],
+        )
 
     for strategy in STRATEGIES:
         rows = [row for row in candidates if row.get('strategy') == strategy]
@@ -278,13 +284,22 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                 'unavailable' if direction_unavailable else 'neutral' if normalized_bias == 'neutral'
                 else 'aligned' if direction_ok else 'against'
             )
-            if direction_ok and m['expected_value_per_contract'] > 0 and m['expected_return_on_max_loss'] is not None:
+            m['direction_score'] = {
+                'aligned': 1.0,
+                'neutral': 0.5,
+                'unavailable': 0.5,
+                'against': 0.0,
+            }[m['direction_assessment']]
+            m['direction_warning'] = (
+                None
+                if m['direction_assessment'] == 'aligned'
+                else 'strategy_direction_against_technical_assessment'
+                if m['direction_assessment'] == 'against'
+                else 'technical_direction_unavailable_or_neutral'
+            )
+            if m['expected_value_per_contract'] > 0 and m['expected_return_on_max_loss'] is not None:
                 all_diagnostics.append(row)
             blockers = list(m.get('comparability_reasons') or [])
-            if not independent and (direction_unavailable or normalized_bias == 'neutral'):
-                blockers.append(direction_reason)
-            elif not independent and not direction_ok:
-                blockers.append('策略方向與技術方向不符')
             if row.get('execution_gate') != 'pass':
                 blockers.append('報價或指派執行條件未通過')
             if m['expected_value_per_contract'] <= 0:

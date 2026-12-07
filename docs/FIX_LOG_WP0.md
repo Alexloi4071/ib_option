@@ -427,7 +427,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-05 提早平倉估值與 EV 評分 — PASS
 
-- Commit: 待本任務提交 — `WP1-min: M-05 early-hold EV and risk denominator`
+- Commit: `cb3f191` — `WP1-min: M-05 early-hold EV and risk denominator`
 - Files changed: `calculation_layer/expected_value_engine.py`; `tests/test_expected_value_engine_regime.py`; this FIX_LOG; `output/verify/wp1-min/M-05.log`.
 - Old behaviour → New behaviour: 提早平倉把持有日當到期日並只用內含價值 → 以持有日的標的分布及剩餘 DTE 用 Black–Scholes 評估期權市價。到期案例保留純內含價值。事件 IV 回落只在事件已發生且尚有時間價值時重估市價，並以同一標的分布對 Long／Short 等額反向反映。IV/HV >= 1.25 不再把模擬波動率加 0.08。Short Put 回報分母由權利金改為 `K - premium` 的每股最大虧損，無限風險 Short Call 不報回報比率。EV overlay 只透過 EV 一次加入，分數不再重複加 overlay。
 - Old assertion → New assertion: 舊事件測試要求到期仍有 Long premium 扣減 → 驗證到期事件時間價值調整為 `$0`，7 日提早平倉仍有剩餘時間價值，事件後 Long／Short 的市價調整等額反向，並驗證 Short Put 的 `$20 / $9,900 ≈ 0.00202` 回報比率。
@@ -436,4 +436,15 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - IBKR session: stated=none, mode=offline, port=none, host=none, market_data_type=unknown, session_mismatch=false. No Gateway or order path was exercised.
 - Artifact: [M-05.log](../output/verify/wp1-min/M-05.log).
 - Known limitation: 提早平倉使用無股息、零利率 Black–Scholes 作為目前 EV 引擎的剩餘期限標記估值。M-05 檔案範圍未列利率或股息資料入口，因此未自行新增資料來源。
+
+### M-06 方向只作評估 — PASS
+
+- Commit: this task's commit — `WP1-min: M-06 direction assessment only`
+- Files changed: `calculation_layer/joint_option_decision.py`; `calculation_layer/cross_ticker_ranker.py`; `output_layer/report_generator.py`; `tests/test_joint_option_decision.py`; `tests/test_option_decision_report.py`; this FIX_LOG; `output/verify/wp1-min/M-06.log`.
+- User decision: “direction should only be assessed, and counter-trend (逆勢) options must still be shown and labelled.” This is implemented in the joint candidate metrics, candidate gate audit, and report output.
+- Old behaviour → New behaviour: 方向不吻合／中性／缺失可使 joint comparison 失去候選；ranker 將方向標成 BLOCKER；獨立策略沒有 `selected_candidate` 時報告立即回傳觀望 → 方向以 `aligned=1.0`、`neutral/unavailable=0.5`、`against=0.0` 評分並列出警告。此分數只影響候選排序，不是資格閘門。方向不再加入 selection blockers。ranker gate 對不吻合標 WARNING，明確記錄 `selection_gate=false`。獨立 scope 報告會先讀策略結果；沒有可列結果時，明確顯示 `NO_TRADE (no joint candidate)`。備兌短 Call 的方向沿用共同決策之持股加 Call 部位基礎。
+- Old assertion → New assertion: 原測試要求逆勢、中性或方向缺失的候選不可合資格 → 改為驗證候選仍合資格並保留 `against`／`neutral`／`unavailable` 標籤及方向警告；報告測試由硬性阻擋改為警告。新增 ranker gate、備兌 Call 方向、獨立 scope 策略結果不被短路，以及無共同候選時報告明確 NO_TRADE 的回歸。
+- Evidence: 離線執行 joint decision、ranker、決策報告、候選比較、最終交易計畫、摘要一致性、snapshot model details 及 saved snapshot revaluation 測試，`271 passed, 1 warning, 59.41s`。警告為既有 eventkit asyncio deprecation。完整指令及輸出見 [M-06.log](../output/verify/wp1-min/M-06.log)。
+- IBKR session: stated=none, mode=offline, port=none, host=none, market_data_type=unknown, session_mismatch=false. No Gateway or order path was exercised.
+- Known limitation: direction score weights are explicit ranking policy values, not statistically calibrated probabilities. The system still exposes confidence as uncalibrated where applicable.
 

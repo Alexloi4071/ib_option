@@ -310,19 +310,22 @@ def test_report_includes_saved_layered_final_gates():
         "execution_gate": "review_required",
         "gates": [{
             "gate": "direction",
-            "severity": "BLOCKER",
+            "severity": "WARNING",
             "passed": False,
-            "reason": "direction_unavailable_or_not_aligned",
-            "value": {"observed_direction": "bearish", "strategy_direction": "bullish"},
-            "threshold": "directional strategy must agree with available technical bias; neutral/unavailable is not an alignment",
+            "reason": "direction_assessment_only_not_a_selection_gate",
+            "value": {
+                "observed_direction": "bearish", "strategy_direction": "bullish",
+                "direction_assessment": "against", "selection_gate": False,
+            },
+            "threshold": "direction assessment only; mismatch is reported and never blocks selection",
         }],
     }]
 
     text = render_option_decision_report(result, ticker="NVDA")
 
     assert "交易條件檢查（Final Gates）" in text
-    assert "技術方向：未通過（硬性阻擋）" in text
-    assert "方向資料未取得或策略方向未對齊" in text
+    assert "技術方向：未通過（警告）" in text
+    assert "方向只作獨立策略評估，不作選擇閘門" in text
 
 
 def test_report_does_not_claim_missing_gate_evidence_passed():

@@ -87,21 +87,26 @@ def test_quality_failure_suppresses_winner_without_deleting_diagnostics():
     assert result['strategy_summary']['long_call']['eligible_count'] == 0
 
 
-def test_direction_filters_positions_and_does_not_turn_confidence_into_probability():
+def test_direction_scores_positions_without_blocking_or_changing_probability():
     call = candidate('long_call', premium=1)
     put = candidate('long_put', premium=1)
     result = decide([call, put], direction_bias='bullish')
     assert result['selected_candidate']['strategy'] == 'long_call'
-    assert not result['strategy_summary']['long_put']['eligible_count']
+    assert result['strategy_summary']['long_put']['eligible_count'] == 1
+    contra = put['joint_metrics']
+    assert contra['direction_assessment'] == 'against'
+    assert contra['direction_warning'] == 'strategy_direction_against_technical_assessment'
+    assert contra['direction_score'] == 0.0
+    assert contra['selection_blockers'] == []
     neutral_call = candidate('long_call', premium=1)
     decide([neutral_call], direction_bias='neutral')
     assert neutral_call['joint_metrics']['probability_of_profit_at_expiry'] == call['joint_metrics']['probability_of_profit_at_expiry']
 
 
-def test_missing_or_neutral_direction_blocks_directional_recommendations():
-    for kwargs, expected_reason in (
-        ({}, '缺少可用技術方向'),
-        ({'direction_bias': 'neutral'}, '技術方向中性'),
+def test_missing_or_neutral_direction_warns_without_blocking_strategy_results():
+    for kwargs, expected_assessment in (
+        ({}, 'unavailable'),
+        ({'direction_bias': 'neutral'}, 'neutral'),
     ):
         row = candidate('long_put', premium=1)
         result = build_joint_decision(
@@ -109,23 +114,26 @@ def test_missing_or_neutral_direction_blocks_directional_recommendations():
             forecast_source='historical_volatility_30d', **kwargs,
             selection_scope='joint_comparison',
         )
-        assert result['action'] == 'NO_TRADE'
-        assert result['selected_candidate'] is None
-        assert result['diagnostic_candidate'] is None
-        assert any(expected_reason in reason for reason in row['joint_metrics']['selection_blockers'])
+        assert result['action'] == 'MODEL_PREFERENCE'
+        assert result['selected_candidate']['strategy'] == 'long_put'
+        assert result['diagnostic_candidate']['strategy'] == 'long_put'
+        assert row['joint_metrics']['direction_assessment'] == expected_assessment
+        assert row['joint_metrics']['direction_warning'] == 'technical_direction_unavailable_or_neutral'
+        assert row['joint_metrics']['selection_blockers'] == []
 
 
-def test_bearish_direction_keeps_long_put_and_blocks_bullish_strategies():
+def test_bearish_direction_keeps_counter_trend_candidates_visible_and_eligible():
     put = candidate('long_put', premium=1)
     call = candidate('long_call', premium=1)
     result = decide([put, call], direction_bias='bearish')
 
     assert result['selected_candidate']['strategy'] == 'long_put'
-    assert result['strategy_summary']['long_call']['eligible_count'] == 0
-    assert result['strategy_summary']['long_call']['selection_blocker_counts']['策略方向與技術方向不符'] == 1
+    assert result['strategy_summary']['long_call']['eligible_count'] == 1
+    assert result['strategy_summary']['long_call']['best_candidate']['joint_metrics']['direction_assessment'] == 'against'
+    assert result['strategy_summary']['long_call']['best_candidate']['joint_metrics']['selection_blockers'] == []
 
 
-def test_overall_diagnostic_candidate_must_match_direction_and_have_positive_ev():
+def test_overall_diagnostic_candidate_uses_direction_score_without_hiding_counter_trend_rows():
     call = candidate('long_call', premium=.05)
     put = candidate('long_put', premium=1)
     result = decide([call, put], direction_bias='bearish')
@@ -133,9 +141,10 @@ def test_overall_diagnostic_candidate_must_match_direction_and_have_positive_ev(
     assert call['joint_metrics']['expected_return_on_max_loss'] > put['joint_metrics']['expected_return_on_max_loss']
     assert result['diagnostic_candidate']['strategy'] == 'long_put'
     assert result['strategy_summary']['long_call']['diagnostic_candidate']['strategy'] == 'long_call'
+    assert result['strategy_summary']['long_call']['diagnostic_candidate']['joint_metrics']['direction_assessment'] == 'against'
 
     unavailable = decide([put], direction_bias='unavailable')
-    assert unavailable['diagnostic_candidate'] is None
+    assert unavailable['diagnostic_candidate']['strategy'] == 'long_put'
     assert unavailable['strategy_summary']['long_put']['diagnostic_candidate']['strategy'] == 'long_put'
 
 
@@ -197,6 +206,48 @@ def test_missing_direction_preserves_independent_analysis_without_fabricating_a_
     assert result['strategy_summary']['long_call']['diagnostic_candidate'] is not None
     assert row['joint_metrics']['direction_assessment'] == 'unavailable'
     assert result['selected_candidate'] is None
+
+
+def test_ranker_direction_gate_reports_counter_trend_as_warning_not_blocker():
+    from calculation_layer.cross_ticker_ranker import _candidate_gate_audit
+
+    gates = _candidate_gate_audit(
+        {
+            'strategy': 'long_call',
+            'bid': 1.0,
+            'ask': 1.1,
+            'price_validation_status': 'valid',
+        },
+        {'technical': {'status': 'available', 'trend': 'bearish'}},
+    )
+    direction = next(gate for gate in gates if gate['gate'] == 'direction')
+
+    assert direction['severity'] == 'WARNING'
+    assert direction['passed'] is False
+    assert direction['reason'] == 'direction_assessment_only_not_a_selection_gate'
+    assert direction['value']['direction_assessment'] == 'against'
+    assert direction['value']['selection_gate'] is False
+    assert 'never blocks selection' in direction['threshold']
+
+
+def test_ranker_direction_assessment_matches_covered_call_position_basis():
+    from calculation_layer.cross_ticker_ranker import _candidate_gate_audit
+
+    gates = _candidate_gate_audit(
+        {
+            'strategy': 'short_call',
+            'bid': 1.0,
+            'ask': 1.1,
+            'price_validation_status': 'valid',
+            'joint_metrics': {'position_basis': 'covered_stock_plus_call'},
+        },
+        {'technical': {'status': 'available', 'trend': 'bullish'}},
+    )
+    direction = next(gate for gate in gates if gate['gate'] == 'direction')
+
+    assert direction['value']['strategy_direction'] == 'bullish'
+    assert direction['value']['direction_assessment'] == 'aligned'
+    assert direction['severity'] == 'INFO'
 
 
 def test_touch_finish_itm_and_profit_are_distinct_and_ordered_for_otm_long():
@@ -280,16 +331,61 @@ def test_joint_report_and_summary_keep_the_same_contract_and_covered_risk():
     assert '$10,000.00/張' in text
 
 
-def test_joint_no_winner_prevents_legacy_report_direction_override():
+def test_independent_no_joint_candidate_uses_report_strategy_results_without_short_circuit():
     from output_layer.report_generator import ReportGenerator
     reporter = ReportGenerator.__new__(ReportGenerator)
     calculations = {
-        'option_candidate_comparison': {'joint_decision': decide([candidate('long_call', execution_gate='blocked')])},
+        'option_candidate_comparison': {'joint_decision': {
+            'selection_scope': 'independent_strategies',
+            'action': 'INDEPENDENT_REVIEW',
+            'selected_candidate': None,
+            'reason': 'independent strategies retain separate results',
+        }},
         'strategy_recommendations': [{'strategy_name': 'Long Call', 'confidence': 'High'}],
     }
     strategy, reason = reporter._get_recommended_strategy('Bullish', 'High', 'LOW', calculations)
-    assert strategy == 'Observe / Wait'
-    assert reporter._get_recommended_strike(strategy, calculations) is None
+    assert strategy == 'Long Call'
+    assert reporter._summary_strategy_context['source'] == 'strategy_recommendations'
+    assert reporter._summary_strategy_context['joint_no_candidate'] is True
+
+
+def test_independent_no_joint_candidate_without_strategy_results_is_explicit_no_trade():
+    from output_layer.report_generator import ReportGenerator
+    reporter = ReportGenerator.__new__(ReportGenerator)
+    calculations = {
+        'option_candidate_comparison': {'joint_decision': {
+            'selection_scope': 'independent_strategies',
+            'action': 'INDEPENDENT_REVIEW',
+            'selected_candidate': None,
+            'reason': 'no cross-strategy selection by design',
+        }},
+    }
+    strategy, reason = reporter._get_recommended_strategy('Bullish', 'High', 'LOW', calculations)
+    assert strategy == 'NO_TRADE (no joint candidate)'
+    assert 'NO_TRADE (no joint candidate)' in reason
+    assert reporter._summary_strategy_context['source'] == 'joint_option_decision'
+    assert reporter._summary_strategy_context['joint_no_candidate'] is True
+
+
+def test_report_summary_keeps_independent_no_candidate_as_no_trade(tmp_path):
+    from output_layer.report_generator import ReportGenerator
+
+    reporter = ReportGenerator(output_dir=str(tmp_path))
+    summary = reporter._build_report_summary(
+        {'current_price': 100.0, 'expiration_date': '2026-12-18'},
+        {'option_candidate_comparison': {'joint_decision': {
+            'selection_scope': 'independent_strategies',
+            'action': 'INDEPENDENT_REVIEW',
+            'selected_candidate': None,
+            'reason': 'independent strategies retain separate results',
+        }}},
+    )
+
+    assert summary['recommended_strategy'] == 'NO_TRADE (no joint candidate)'
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert 'no executable strike' in summary['trade_reason'].lower()
+    assert summary['strategy_source'] == 'joint_option_decision'
+    assert '四策略仍按策略分開分析；摘要明確標示沒有共同入選候選' in summary['consistency_checks']['passed_checks']
 
 
 def test_short_put_margin_authorization_does_not_imply_cash_for_assignment():

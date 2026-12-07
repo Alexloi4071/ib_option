@@ -2029,9 +2029,28 @@ class ReportGenerator:
                 summary.get('recommended_strategy') == names.get(selected.get('strategy'))
                 and strike.get('strike') == selected.get('strike')
                 and strike.get('expiration') == selected.get('expiration')
-            ) if selected else any(word in str(summary.get('recommended_strategy')).upper() for word in ('OBSERVE', 'WAIT'))
-            if aligned:
+            ) if selected else (
+                any(word in str(summary.get('recommended_strategy')).upper() for word in ('OBSERVE', 'WAIT'))
+                or (
+                    joint.get('selection_scope') == 'independent_strategies'
+                    and 'NO_TRADE (NO JOINT CANDIDATE)' in str(summary.get('recommended_strategy') or '').upper()
+                )
+            )
+            if selected and aligned:
                 passed.append('摘要策略、行使價與到期日符合四策略共同決策')
+            elif (
+                not selected
+                and joint.get('selection_scope') == 'independent_strategies'
+                and 'NO_TRADE (NO JOINT CANDIDATE)' in str(summary.get('recommended_strategy') or '').upper()
+            ):
+                passed.append('四策略仍按策略分開分析；摘要明確標示沒有共同入選候選')
+            elif not selected and any(
+                word in str(summary.get('recommended_strategy') or '').upper()
+                for word in ('OBSERVE', 'WAIT')
+            ):
+                passed.append('共同決策沒有入選候選；摘要維持觀望')
+            elif aligned:
+                passed.append('摘要明確保留觀望狀態')
             else:
                 warnings.append('摘要策略或合約與四策略共同決策不一致')
         elif top_strategy:
@@ -2375,13 +2394,23 @@ class ReportGenerator:
         """Resolve the summary strategy with a directional arbitration override."""
         self._summary_strategy_context = {}
         joint = (calculation_results.get('option_candidate_comparison') or {}).get('joint_decision')
+        joint_without_selected_candidate = False
         if isinstance(joint, dict):
             selected = joint.get('selected_candidate')
-            self._summary_strategy_context = {'source': 'joint_option_decision', 'joint_action': joint.get('action')}
+            selection_scope = str(joint.get('selection_scope') or '').strip().lower()
+            self._summary_strategy_context = {
+                'source': 'joint_option_decision',
+                'joint_action': joint.get('action'),
+            }
             if not selected:
-                return 'Observe / Wait', joint.get('reason') or '四策略共同決策沒有通過品質、方向及正預期損益條件的候選'
+                if selection_scope == 'independent_strategies':
+                    joint_without_selected_candidate = True
+                    self._summary_strategy_context['joint_no_candidate'] = True
+                else:
+                    return 'Observe / Wait', joint.get('reason') or '四策略共同決策沒有通過品質及正預期損益條件的候選'
             names = {'long_call': 'Long Call', 'long_put': 'Long Put', 'short_put': 'Short Put', 'short_call': 'Covered Call'}
-            return names[selected['strategy']], '四策略共用同一標的分布，按預期損益除以有限最大損失排序；屬未校準模型偏好'
+            if selected:
+                return names[selected['strategy']], '四策略共用同一標的分布，按預期損益除以有限最大損失排序；屬未校準模型偏好'
         final_recommendations = calculation_results.get('strategy_recommendations') or []
         if isinstance(final_recommendations, list) and final_recommendations:
             top_rec = final_recommendations[0] or {}
@@ -2393,6 +2422,8 @@ class ReportGenerator:
                 reason = f"{reason}; confidence is low, so size down"
             strategy_source = 'strategy_recommendations'
         else:
+            if joint_without_selected_candidate:
+                return 'NO_TRADE (no joint candidate)', 'NO_TRADE (no joint candidate): 四策略獨立分析沒有共同可執行候選；各策略結果仍保留作方向評估'
             strategy_matrix = {
                 ('Bullish', 'HIGH'): ('Bull Put Spread', 'Bullish plus high IV favors defined-risk premium selling'),
                 ('Bullish', 'LOW'): ('Long Call', 'Bullish plus low IV favors buying calls'),
@@ -2442,6 +2473,7 @@ class ReportGenerator:
             'source': strategy_source,
             'base_strategy': strategy_name,
             'directional_candidate': directional_candidate,
+            'joint_no_candidate': joint_without_selected_candidate,
         }
         return strategy_name, reason
 

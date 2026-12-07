@@ -1720,13 +1720,21 @@ def _candidate_gate_audit(row: Dict[str, Any], trading_context: Dict[str, Any]) 
     technical = (trading_context or {}).get('technical') or {}
     trend = str(technical.get('trend') or '').strip().lower()
     strategy = str(row.get('strategy') or '').lower()
+    joint_metrics = row.get('joint_metrics') if isinstance(row.get('joint_metrics'), dict) else {}
+    covered_call = strategy == 'short_call' and joint_metrics.get('position_basis') == 'covered_stock_plus_call'
     expected_direction = (
-        'bullish' if strategy in {'long_call', 'short_put'}
+        'bullish' if strategy in {'long_call', 'short_put'} or covered_call
         else 'bearish' if strategy in {'long_put', 'short_call'}
         else None
     )
     observed_direction = trend if trend in {'bullish', 'bearish', 'neutral'} else None
-    direction_passed = observed_direction == expected_direction
+    direction_assessment = (
+        'aligned' if observed_direction == expected_direction
+        else 'neutral' if observed_direction == 'neutral'
+        else 'unavailable' if observed_direction is None
+        else 'against'
+    )
+    direction_passed = direction_assessment == 'aligned'
     ev = _safe_float(row.get('diagnostic_expected_value_per_contract'))
     if ev is None:
         ev = _safe_float(row.get('expected_value_per_contract'))
@@ -1799,15 +1807,17 @@ def _candidate_gate_audit(row: Dict[str, Any], trading_context: Dict[str, Any]) 
         },
         {
             'gate': 'direction',
-            'severity': 'BLOCKER' if observed_direction and observed_direction != 'neutral' else 'WARNING',
+            'severity': 'INFO' if direction_passed else 'WARNING',
             'passed': direction_passed,
-            'reason': 'direction_aligned' if direction_passed else 'direction_unavailable_or_not_aligned',
+            'reason': 'direction_aligned' if direction_passed else 'direction_assessment_only_not_a_selection_gate',
             'value': {
                 'technical_status': technical.get('status'),
                 'observed_direction': observed_direction,
                 'strategy_direction': expected_direction,
+                'direction_assessment': direction_assessment,
+                'selection_gate': False,
             },
-            'threshold': 'directional strategy must agree with available technical bias; neutral/unavailable is not an alignment',
+            'threshold': 'direction assessment only; mismatch is reported and never blocks selection',
         },
         {
             'gate': 'risk_and_capital',
