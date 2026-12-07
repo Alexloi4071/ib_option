@@ -1102,6 +1102,111 @@ def test_common_stock_price_basis_does_not_depend_on_strategy_rank_order():
     assert forward['strategy_summary']['long_call']['diagnostic_candidate']['joint_metrics'] == reverse['strategy_summary']['long_call']['diagnostic_candidate']['joint_metrics']
 
 
+def test_joint_ranker_provider_evidence_only_gap_is_review_required():
+    from calculation_layer.cross_ticker_ranker import joint_decisions_from_rank_rows
+
+    row = {
+        'ticker': 'AAPL', 'expiration': '2099-11-20', 'strategy': 'long_call',
+        'strike': 100, 'multiplier': 100, 'current_price': 100,
+        'entry_premium': 2, 'entry_basis': 'ask',
+        'price_validation_status': 'valid', 'execution_blocked': False,
+        'execution_block_reasons': [],
+        'quote_quality_warnings': [
+            'exchange_provenance_missing',
+            'open_interest_not_fresh',
+            'quote_condition_unverified',
+        ],
+    }
+    decision = joint_decisions_from_rank_rows(
+        [row],
+        forecast_contexts={'AAPL:2099-11-20': {
+            'status': 'available', 'forecast_volatility': .30,
+            'source': 'test_forecast',
+        }},
+        evaluation_time='2026-12-08T15:00:00Z',
+    )['AAPL:2099-11-20']
+
+    candidate = decision['strategy_summary']['long_call']['diagnostic_candidate']
+    assert candidate['execution_gate'] == 'review_required'
+
+
+def test_joint_ranker_clean_row_remains_pass():
+    from calculation_layer.cross_ticker_ranker import joint_decisions_from_rank_rows
+
+    row = {
+        'ticker': 'AAPL', 'expiration': '2099-11-20', 'strategy': 'long_call',
+        'strike': 100, 'multiplier': 100, 'current_price': 100,
+        'entry_premium': 2, 'entry_basis': 'ask',
+        'price_validation_status': 'valid', 'execution_blocked': False,
+        'execution_block_reasons': [], 'quote_quality_warnings': [],
+    }
+    decision = joint_decisions_from_rank_rows(
+        [row],
+        forecast_contexts={'AAPL:2099-11-20': {
+            'status': 'available', 'forecast_volatility': .30,
+            'source': 'test_forecast',
+        }},
+        evaluation_time='2026-12-08T15:00:00Z',
+    )['AAPL:2099-11-20']
+
+    candidate = decision['strategy_summary']['long_call']['best_candidate']
+    assert candidate['execution_gate'] == 'pass'
+
+
+@pytest.mark.parametrize(
+    ('as_of', 'age', 'ask', 'severity', 'expected_gate'),
+    [
+        ('2026-11-24', 1, 2.0, 'INFO', 'pass'),
+        ('2026-11-23', 2, 2.0, 'WARNING', 'review_required'),
+        ('2026-11-18', 5, 2.0, 'WARNING', 'review_required'),
+        ('2026-11-13', 8, 2.0, 'WARNING', 'review_required'),
+        ('2026-11-13', 8, 3.0, 'BLOCKER', 'blocked'),
+    ],
+)
+def test_oi_age_warns_without_blocking_valid_quotes(as_of, age, ask, severity, expected_gate):
+    from calculation_layer.cross_ticker_ranker import (
+        _candidate_gate_audit,
+        joint_decisions_from_rank_rows,
+    )
+
+    key = 'TEST:2026-12-31'
+    evaluation_time = '2026-11-25T14:43:31Z'
+    contract = {
+        'strike': 100.0, 'bid': 1.9, 'ask': ask, 'multiplier': 100,
+        'data_source': 'ibkr_snapshot', 'market_data_type': 1,
+        'observed_at': '2026-11-25T14:43:25Z', 'outside_rth': False,
+        'bid_exchange': 'CBOE', 'ask_exchange': 'CBOE',
+        'quote_condition_available': True,
+        'open_interest': 120.0,
+        'open_interest_observed_at': '2026-11-25T14:43:25Z',
+        'open_interest_as_of': f'{as_of}T16:00:00-05:00',
+        'open_interest_as_of_source': 'inferred_previous_trading_day_close',
+    }
+    forecasts = {key: {'status': 'available', 'forecast_volatility': 0.30}}
+    rows = candidates_from_snapshots(
+        {'snapshots': {key: {'calls': [contract], 'puts': []}}},
+        current_prices={'TEST': 100.0},
+        forecast_context_by_key=forecasts,
+        evaluation_time=evaluation_time,
+    )
+    row = next(row for row in rows if row['strategy'] == 'long_call')
+    assert row['open_interest_age_trading_days'] == age
+    assert row['open_interest_as_of_source'] == 'inferred_previous_trading_day_close'
+    if age > 5:
+        assert 'stale_open_interest' in row['quote_quality_warnings']
+    assert row['execution_block_reasons'] == (['wide_spread'] if ask == 3.0 else [])
+    trace = {item['gate']: item for item in _candidate_gate_audit(row, {})}
+    assert trace['provider_evidence']['severity'] == ('WARNING' if age > 1 else 'INFO')
+    assert trace['quote_execution']['severity'] == severity
+    assert row['ranking_eligibility'] == ('diagnostic_only' if severity == 'BLOCKER' else 'review_candidate')
+
+    decision = joint_decisions_from_rank_rows(
+        [row], forecast_contexts=forecasts, evaluation_time=evaluation_time,
+    )[key]['strategy_summary']['long_call']
+    candidate = decision['best_candidate'] or decision['diagnostic_candidate']
+    assert candidate['execution_gate'] == expected_gate
+
+
 def test_candidates_require_quote_condition_and_fresh_open_interest_for_review():
     rows = candidates_from_snapshots({
         'snapshots': {'AAPL:2099-11-20': {

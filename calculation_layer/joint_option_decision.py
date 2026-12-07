@@ -12,6 +12,13 @@ from calculation_layer.volatility_units import decimal_vol, percent_field_to_dec
 
 STRATEGIES = ('long_call', 'long_put', 'short_call', 'short_put')
 
+_PROVIDER_EVIDENCE_WARNINGS = {
+    'exchange_provenance_missing',
+    'open_interest_not_fresh',
+    'quote_condition_unverified',
+    'stale_open_interest',
+}
+
 
 def normalize_direction_bias(value: Any) -> str:
     """Normalize legacy Call/Put labels to the common market-direction vocabulary.
@@ -300,6 +307,23 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
             if m['expected_value_per_contract'] > 0 and m['expected_return_on_max_loss'] is not None:
                 all_diagnostics.append(row)
             blockers = list(m.get('comparability_reasons') or [])
+            warning_values = row.get('quote_quality_warnings') or []
+            if isinstance(warning_values, str):
+                warning_values = [warning_values]
+            elif not isinstance(warning_values, (list, tuple, set)):
+                warning_values = []
+            execution_values = row.get('execution_block_reasons') or []
+            if isinstance(execution_values, str):
+                execution_values = [execution_values]
+            elif not isinstance(execution_values, (list, tuple, set)):
+                execution_values = []
+            provider_evidence_gap = bool({
+                str(value).strip()
+                for value in (*warning_values, *execution_values)
+                if str(value).strip()
+            } & _PROVIDER_EVIDENCE_WARNINGS)
+            if provider_evidence_gap and row.get('execution_gate') == 'pass':
+                row['execution_gate'] = 'review_required'
             if row.get('execution_gate') != 'pass':
                 blockers.append('報價或指派執行條件未通過')
             if m['expected_value_per_contract'] <= 0:

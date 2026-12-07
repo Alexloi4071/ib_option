@@ -25,6 +25,7 @@ _PROVIDER_EVIDENCE_WARNINGS = {
     "exchange_provenance_missing",
     "open_interest_not_fresh",
     "quote_condition_unverified",
+    "stale_open_interest",
 }
 
 # These are project heuristics shared with Module 22, not universal numeric
@@ -1514,7 +1515,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                     'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
                     'non_executable_quote_condition',
                     'invalid_quote_value', 'delayed_or_frozen_market_data', 'outside_rth',
-                    'outside_rth_unverified', 'wide_spread', 'stale_open_interest',
+                    'outside_rth_unverified', 'wide_spread',
                     'quote_freshness_unknown', 'invalid_quote_timestamp',
                     'underlying_quote_not_fresh',
                     'stock_and_option_model_underlying_are_different_snapshots',
@@ -1639,9 +1640,40 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
                 account_context=(account_context_by_ticker or {}).get(row.get('ticker')),
             ) if valid_inputs else {}
             same_stock = spot is not None and contract_spot is not None and abs(contract_spot-spot) <= max(.01, spot*.0025)
-            gate = 'blocked' if row.get('execution_blocked') or not same_stock else 'review_required' if (
-                assignment.get('assignment_gate') not in {'pass', 'not_applicable'}
-            ) else 'pass'
+            warning_values = row.get('quote_quality_warnings') or []
+            if isinstance(warning_values, str):
+                warning_values = [warning_values]
+            elif not isinstance(warning_values, (list, tuple, set)):
+                warning_values = []
+            execution_values = row.get('execution_block_reasons') or []
+            if isinstance(execution_values, str):
+                execution_values = [execution_values]
+            elif not isinstance(execution_values, (list, tuple, set)):
+                execution_values = []
+            provider_warnings = {
+                str(value).strip()
+                for value in (*warning_values, *execution_values)
+                if str(value).strip()
+            } & _PROVIDER_EVIDENCE_WARNINGS
+            hard_execution_reasons = {
+                str(value).strip()
+                for value in execution_values
+                if str(value).strip()
+            } - _PROVIDER_EVIDENCE_WARNINGS
+            provider_only_quality_gap = (
+                bool(provider_warnings)
+                and not hard_execution_reasons
+                and (not row.get('execution_blocked') or bool(execution_values))
+            )
+            gate = (
+                'blocked'
+                if not same_stock or hard_execution_reasons or (
+                    row.get('execution_blocked') and not provider_only_quality_gap
+                )
+                else 'review_required'
+                if provider_only_quality_gap or assignment.get('assignment_gate') not in {'pass', 'not_applicable'}
+                else 'pass'
+            )
             converted.append({
                 'strategy': row['strategy'], 'expiration': row.get('expiration'), 'strike': row.get('strike'),
                 'time_to_expiration_years': horizon, 'entry_premium_per_share': premium,

@@ -450,7 +450,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-07 Module 32 主到期日鏈配對 — PASS
 
-- Commit: 待本任務提交 — `WP1-min: M-07 restore primary expiry chain`
+- Commit: `e5c9089` — `WP1-min: M-07 restore primary expiry chain`
 - Files changed: `main.py`; this FIX_LOG; `output/verify/wp1-min/M-07.log`. The Module 27 expiry loop is unchanged.
 - Old behaviour → New behaviour: Module 27 的最後迴圈會把 `calls_df`／`puts_df` 留在最後處理的到期日，第二輪 Module 30、31、32 卻配上主到期日 DTE → 在第二輪模組之前，按 `analysis_data['expiration_date']` 從已保存的 `option_chain_by_expiry` 取回主到期日 Call／Put 鏈。若主鏈不存在，清空兩側資料，讓相關模組略過，避免把其他到期日鏈與主到期日 DTE 混算。
 - Old assertion → New assertion: 原有測試沒有覆蓋兩個到期日的第二輪鏈傳遞。兩到期日端到端 fixture 使用主鏈 K=100、最後到期鏈 K=200，確認最後到期日確實有被抓取，並斷言第二輪 Module 32 的垂直價差、Iron Condor、Straddle／Strangle 六次呼叫全部收到 K=100 主鏈。完整 fixture 與呼叫記錄見 [M-07.log](../output/verify/wp1-min/M-07.log)。
@@ -458,4 +458,17 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - Test command: `$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'; python -m pytest tests/test_module32_contract_terms.py tests/test_module27_expiry_choice_integration.py tests/test_br01_progress_preservation.py tests/test_book_logic_strategy_upgrade.py tests/test_report_summary_consistency.py tests/test_module22_priority_a3.py -q` → `139 passed, 1 warning, 15.60s`. Warning is the existing eventkit asyncio deprecation. Exact output is in [M-07.log](../output/verify/wp1-min/M-07.log).
 - IBKR session: stated=none, mode=offline, port=none, host=none, market_data_type=unknown, session_mismatch=false. No Gateway or order path was exercised.
 - Known limitation: if the primary expiry snapshot was not saved, Module 30/31/32 now skip rather than emit results from a different expiry.
+
+### M-08 Ranker-to-joint provider evidence gate — PASS
+
+- Commit: this task's commit — `WP1-min: M-08 require provider evidence review`
+- Files changed: `calculation_layer/cross_ticker_ranker.py`; `calculation_layer/joint_option_decision.py`; `tests/test_cross_ticker_ranker.py`; this FIX_LOG; `output/verify/wp1-min/M-08.log`.
+- Old behaviour → New behaviour: the ranker-to-joint conversion could turn provider-evidence-only warnings into `pass` when `execution_blocked` was false, or `blocked` when an older row explicitly listed only those warnings → exchange provenance, OI freshness, and quote-condition gaps now produce `review_required`. Unclassified blocks, non-provider execution reasons, and mismatched underlying prices remain `blocked`; a clean row remains `pass`.
+- Old assertion → New assertion: no test covered provider evidence through ranker-to-joint conversion → added a provider-gap-only row test requiring `review_required` and a clean-row test requiring `pass`. The existing comparator provider-evidence test remains unchanged.
+- Test command: `$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'; python -m pytest tests/test_cross_ticker_ranker.py tests/test_option_candidate_comparator.py -q`.
+- Test result: `92 passed, 1 warning in 42.99s`. The warning is the existing eventkit asyncio deprecation. Exact output is in [M-08.log](../output/verify/wp1-min/M-08.log).
+- IBKR session: stated=none, mode=offline, port=none, host=none, market_data_type=unknown, session_mismatch=false. No Gateway or order path was exercised.
+- 2026-12-08 補驗 WP1-minimal §1 的 OI 規則。`calculation_layer/cross_ticker_ranker.py:28,1518` 和 `calculation_layer/joint_option_decision.py:19` 將 `stale_open_interest` 納入供應商證據警告。原先 8 個交易日的 OI 單獨觸發 `BLOCKER`／`blocked`，現為 `WARNING`／`review_required`，保留人工覆核。相同案例加入過闊價差時，阻擋原因只剩 `wide_spread`。 [測試案例](../tests/test_cross_ticker_ranker.py#L1156)
+- 年齡 1、2、5、8 個交易日逐一驗證。原有測試斷言維持，新增 5 個案例，涵蓋 OI 分級和價差阻擋。修正前 2 項失敗、3 項通過，修正後相關 16 個測試檔共 381 項通過、1 項警告，87.34 秒。Module 30／31 對推定 OI 日期回傳 `no_oi_history` 的測試亦在本次執行。 [補驗命令及日誌](../output/verify/wp1-min/M-08.log)
+- 推定 OI 日期用於流動性覆核。報價條件、來源、實際可成交性及資金條件仍各自取證。
 
