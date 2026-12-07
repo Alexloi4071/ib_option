@@ -11,6 +11,12 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from calculation_layer.event_volatility_context import build_event_volatility_context
+from calculation_layer.volatility_units import (
+    MAX_DECIMAL_VOL,
+    decimal_field_to_percent,
+    decimal_vol,
+    percent_field_to_decimal,
+)
 from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
@@ -283,16 +289,16 @@ class MultiExpiryAnalyzer:
             row = dict(item)
             base_score = float(row.get("score", 0) or 0)
             row_iv = self._coerce_optional_float(row.get("iv"))
+            iv_decimal = percent_field_to_decimal(row_iv)
 
             iv_hv_ratio = None
             variance_gap = None
             variance_label = "unavailable"
             variance_adjustment = 0
             variance_note = "Historical volatility context is unavailable for this expiry."
-            if historical_volatility is not None and historical_volatility > 0 and row_iv is not None:
-                iv_decimal = row_iv / 100.0
+            if historical_volatility is not None and historical_volatility > 0 and iv_decimal is not None:
                 iv_hv_ratio = iv_decimal / historical_volatility
-                variance_gap = row_iv - (historical_volatility * 100.0)
+                variance_gap = row_iv - decimal_field_to_percent(historical_volatility)
                 (
                     variance_label,
                     variance_adjustment,
@@ -315,7 +321,7 @@ class MultiExpiryAnalyzer:
                 earnings_date=earnings_date,
                 valuation_date=valuation_date,
                 days_to_expiration=row.get("calendar_days", row.get("days")),
-                current_iv=row_iv,
+                current_iv=iv_decimal,
                 atm_iv_percent=row_iv,
                 underlying_type=underlying_type,
             )
@@ -645,13 +651,14 @@ class MultiExpiryAnalyzer:
             if strike is None:
                 strike = current_price
 
-            iv = self._coerce_optional_float(option_data.get("impliedVolatility"))
-            if iv is None:
-                iv = self._coerce_optional_float(option_data.get("implied_volatility"))
-            if iv is not None and iv < 1:
-                iv = iv * 100.0
-            if iv is not None and iv <= 0:
-                iv = None
+            iv_decimal = self._coerce_optional_float(option_data.get("implied_volatility_decimal"))
+            if iv_decimal is None or not 0 < iv_decimal <= MAX_DECIMAL_VOL:
+                iv_decimal = percent_field_to_decimal(option_data.get("implied_volatility_percent"))
+            if iv_decimal is None:
+                iv_decimal = decimal_vol(option_data.get("impliedVolatility"))
+            if iv_decimal is None:
+                iv_decimal = decimal_vol(option_data.get("implied_volatility"))
+            iv_pct = decimal_field_to_percent(iv_decimal)
 
             theta = self._coerce_optional_float(option_data.get("theta"))
             theta_available = theta is not None
@@ -705,7 +712,7 @@ class MultiExpiryAnalyzer:
             score, grade = self._calculate_expiry_score(
                 days,
                 premium,
-                iv,
+                iv_decimal,
                 theta_pct,
                 annualized_return,
                 strategy_type,
@@ -720,8 +727,8 @@ class MultiExpiryAnalyzer:
                 "strike": strike,
                 "premium": round(premium, 2),
                 "premium_basis": premium_basis,
-                "iv": round(iv, 2) if iv is not None else None,
-                "iv_available": self._has_valid_number(iv, allow_zero=False),
+                "iv": round(iv_pct, 2) if iv_pct is not None else None,
+                "iv_available": iv_decimal is not None,
                 "delta": round(abs(delta), 4) if delta_available else None,
                 "delta_available": delta_available,
                 "theta": round(theta, 4) if theta_available else None,
@@ -764,12 +771,13 @@ class MultiExpiryAnalyzer:
         self,
         days: int,
         premium: float,
-        iv: Optional[float],
+        iv_decimal: Optional[float],
         theta_pct: Optional[float],
         annualized_return: Optional[float],
         strategy_type: str,
     ) -> Tuple[int, str]:
         score = 50.0
+        iv_pct = decimal_field_to_percent(iv_decimal)
 
         if strategy_type.startswith("long"):
             if 30 <= days <= 60:
@@ -794,12 +802,12 @@ class MultiExpiryAnalyzer:
             elif theta_pct > 5:
                 score -= 10
 
-            if iv is not None:
-                if iv < 25:
+            if iv_pct is not None:
+                if iv_pct < 25:
                     score += 10
-                elif iv < 35:
+                elif iv_pct < 35:
                     score += 5
-                elif iv > 50:
+                elif iv_pct > 50:
                     score -= 10
         else:
             if 30 <= days <= 45:
@@ -822,12 +830,12 @@ class MultiExpiryAnalyzer:
             elif annualized_return > 20:
                 score += 5
 
-            if iv is not None:
-                if iv > 50:
+            if iv_pct is not None:
+                if iv_pct > 50:
                     score += 10
-                elif iv > 35:
+                elif iv_pct > 35:
                     score += 5
-                elif iv < 20:
+                elif iv_pct < 20:
                     score -= 10
 
         final_score = self._clamp_score(score)

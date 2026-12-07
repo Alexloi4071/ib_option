@@ -1,0 +1,357 @@
+M-02 IV unit verification
+Baseline ab6e3ec. Synthetic options and a mocked data fetcher. The targeted tests reject all socket connections.
+Run these commands from the repository root.
+
+Targeted PowerShell command
+$env:IBKR_ENABLED='False'
+$env:RUN_IBKR_INTEGRATION_TESTS='0'
+$env:PYTHONIOENCODING='utf-8'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$env:WP1_M02_TEST_SOURCE = @'
+from collections import defaultdict
+from unittest.mock import Mock
+import socket
+
+import pytest
+
+import main
+import calculation_layer.module27_multi_expiry_comparison as module27
+from calculation_layer.module26_long_option_analysis import LongOptionAnalyzer
+from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
+
+
+@pytest.fixture(autouse=True)
+def block_external_connections(monkeypatch):
+    def fail_connection(*args, **kwargs):
+        pytest.fail("Unexpected network connection in offline M-02 test")
+    monkeypatch.setattr(socket.socket, "connect", fail_connection)
+    monkeypatch.setattr(socket.socket, "connect_ex", fail_connection)
+
+
+def test_main_passes_120_percent_to_greeks_and_contracts(monkeypatch):
+    expiry = "2027-01-15"
+    quote = {"strike": 100.0, "bid": 5.0, "ask": 5.2, "lastPrice": 5.1,
+             "implied_volatility_decimal": 1.2}
+    system = main.OptionsAnalysisSystem.__new__(main.OptionsAnalysisSystem)
+    system.fetcher = Mock(use_ibkr=False, ibkr_client=None, trading_days_calc=None)
+    system.fetcher.get_dividend_yield.return_value = 0.0
+    system.fetcher.get_discrete_dividends.return_value = []
+    system.fetcher.get_option_dividend_inputs.return_value = {"schedule": []}
+    system.fetcher.get_option_theoretical_price.return_value = None
+    system.fetcher.get_option_greeks.return_value = None
+    system.validator = Mock()
+    system.validator.validate_stock_data.return_value = True
+    system._prepare_analysis_data = Mock(return_value={
+        "analysis_date": "2026-12-07", "expiration_date": expiry,
+        "current_price": 100.0, "implied_volatility": 25.0,
+        "days_to_expiration": 39, "risk_free_rate": 4.5,
+        "option_pricing_rate": {"rate_decimal": .045, "pricing_eligible": True},
+        "stock_info": {},
+        "atm_option": {"strike": 100.0, "call": dict(quote), "put": dict(quote)},
+        "option_chain": {"calls": [dict(quote)], "puts": [dict(quote)]},
+    })
+    system._build_expiration_context = Mock(return_value={
+        "calendar_days_to_expiration": 39, "trading_days_to_expiration": 27,
+        "days_to_expiration": 39, "time_to_expiration_years": 39 / 365,
+    })
+
+    class ReachedMerge(BaseException):
+        pass
+
+    repricing_inputs = defaultdict(list)
+    merged_ivs = []
+    calculate = main.GreeksCalculator.calculate_all_greeks
+    merge = system._merge_option_contract_metrics
+
+    def capture_greeks(calculator, *args, **kwargs):
+        repricing_inputs[kwargs["option_type"]].append(kwargs["volatility"])
+        return calculate(calculator, *args, **kwargs)
+
+    def capture_merge(*args, **kwargs):
+        merged = merge(*args, **kwargs)
+        merged_ivs.append(merged["implied_volatility_decimal"])
+        if len(merged_ivs) == 2:
+            raise ReachedMerge
+        return merged
+
+    monkeypatch.setattr(main.GreeksCalculator, "calculate_all_greeks", capture_greeks)
+    monkeypatch.setattr(system, "_merge_option_contract_metrics", capture_merge)
+
+    with pytest.raises(ReachedMerge):
+        system.run_complete_analysis("TEST", expiration=expiry)
+
+    iv_results = system.analysis_results["module17_implied_volatility"]
+    observed_ivs = [iv_results[side]["implied_volatility"] for side in ("call", "put")]
+    print(f"Main IV={observed_ivs}, repricing IV={dict(repricing_inputs)}, merged IV={merged_ivs}")
+    assert observed_ivs == pytest.approx([1.2, 1.2])
+    assert merged_ivs == pytest.approx([1.2, 1.2])
+    for side in ("call", "put"):
+        assert repricing_inputs[side][-1] == pytest.approx(1.2)
+
+
+@pytest.mark.parametrize("option_type", ["call", "put"])
+def test_long_option_scores_120_percent_as_high_iv(option_type):
+    analyzer = LongOptionAnalyzer()
+    analyze = getattr(analyzer, "analyze_long_" + option_type)
+    result = analyze(100.0, 100.0, 5.0, 40, delta=.5, theta=-.04, iv=1.2)
+    assert result["status"] == "success"
+    observed_iv = result["iv_analysis"]["current_iv"]
+    print(f"Module 26 {option_type} IV percent={observed_iv}")
+    assert observed_iv == pytest.approx(120.0)
+    assert any(label.startswith("IV") and adjustment == "-10"
+               for label, adjustment, _ in result["score"]["factors"])
+
+
+@pytest.mark.parametrize("iv_fields", [
+    {"implied_volatility_decimal": 1.2, "impliedVolatility": 1.2},
+    {"implied_volatility_percent": 120.0},
+    {"impliedVolatility": 1.2},
+])
+def test_expiry_comparison_uses_decimal_iv_for_model_context(monkeypatch, iv_fields):
+    analyzer = module27.MultiExpiryAnalyzer()
+    context_inputs = []
+    build_context = module27.build_event_volatility_context
+
+    def capture_context(**kwargs):
+        context_inputs.append(kwargs["current_iv"])
+        return build_context(**kwargs)
+
+    monkeypatch.setattr(module27, "build_event_volatility_context", capture_context)
+    result = analyzer.analyze_expirations(
+        ticker="TEST", current_price=100.0, strategy_type="long_call",
+        expiration_data=[{
+            "expiration": "2027-01-15", "days": 40,
+            "atm_call": {"strike": 100.0, "lastPrice": 5.0, "theta": -.04,
+                         "delta": .5, **iv_fields},
+        }],
+        volatility_context={"historical_volatility": .4},
+    )
+    row = result["comparison_table"][0]
+    print(f"Module 27 IV percent={row['iv']}, IV/HV={row['iv_hv_ratio']}, model IV={context_inputs}")
+    assert row["iv"] == pytest.approx(120.0)
+    assert row["iv_hv_ratio"] == pytest.approx(3.0)
+    assert context_inputs == pytest.approx([1.2])
+    assert row["base_score"] == 80
+
+
+@pytest.mark.parametrize("iv, expected_adjustment", [
+    (1.2, "+10"), (.55, "+10"), (.15, "-5"), (55.0, "+10"),
+])
+def test_short_option_uses_iv_percent_thresholds(iv, expected_adjustment):
+    result = ShortOptionAnalyzer().analyze_short_put(
+        100.0, 95.0, 2.0, 45, -.25, -.04, iv, contract_multiplier=100,
+    )
+    factors = [(label, adjustment) for label, adjustment, _ in result["score"]["factors"]
+               if label == "IV"]
+    print(f"Module 29 IV input={iv}, factors={factors}")
+    assert factors == [("IV", expected_adjustment)]
+'@
+@'
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import pytest
+
+with TemporaryDirectory(prefix="wp1-m02-") as test_dir:
+    test_path = Path(test_dir, "test_m02_iv_units.py")
+    source = os.environ["WP1_M02_TEST_SOURCE"]
+    test_path.write_text(source, encoding="utf-8")
+    raise SystemExit(pytest.main(["-q", "-rP", "--tb=short", "-p", "no:cacheprovider",
+                                  "--rootdir", test_dir, str(test_path)]))
+'@ | python -
+exit $LASTEXITCODE
+
+Targeted output before the fix (pytest exit 1)
+D:\anaconda3\Lib\site-packages\pytest_asyncio\plugin.py:247: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FFFFFFFF..                                                               [100%]
+================================== FAILURES ===================================
+____________ test_main_passes_120_percent_to_greeks_and_contracts _____________
+C:\Users\jy032\AppData\Local\Temp\wp1-m02-vx6b067d\test_m02_iv_units.py:76: in test_main_passes_120_percent_to_greeks_and_contracts
+    assert observed_ivs == pytest.approx([1.2, 1.2])
+E   assert [0.012, 0.012] == approx([1.2 ±....2 ± 1.2e-06])
+E
+E     comparison failed. Mismatched elements: 2 / 2:
+E     Max absolute difference: 1.188
+E     Max relative difference: 99.0
+E     Index | Obtained | Expected
+E     0     | 0.012    | 1.2 ± 1.2e-06
+E     1     | 0.012    | 1.2 ± 1.2e-06
+---------------------------- Captured stdout call -----------------------------
+Main IV=[0.012, 0.012], repricing IV={'call': [0.25, 0.012], 'put': [0.25, 0.012]}, merged IV=[0.012, 0.012]
+------------------------------ Captured log call ------------------------------
+WARNING  main:main.py:2424 ! 未獲取到真實 PE，使用默認值 15.0
+ERROR    calculation_layer.module6_hedge_quantity:module6_hedge_quantity.py:134 x 對沖量計算失敗: 每張合約交割股數不可用: missing
+WARNING  main:main.py:2640 ! 模塊6執行失敗: 每張合約交割股數不可用: missing
+WARNING  main:main.py:3053 ! 未獲取到 VIX，使用默認值 20.0
+WARNING  calculation_layer.module14_monitoring_posts:module14_monitoring_posts.py:195 ! 崗位4警報: Delta不在目標範圍 (0.5000)
+WARNING  calculation_layer.module14_monitoring_posts:module14_monitoring_posts.py:224 ! 崗位5嚴重警報: 未平倉合約極低 (0 < 100) - 不建議交易（三不買原則）
+WARNING  calculation_layer.module14_monitoring_posts:module14_monitoring_posts.py:250 ! 崗位6嚴重警報: 成交量極低 (0 < 10) - 不建議交易（三不買原則）
+WARNING  main:main.py:3519   ⚠️ IV 差異警告: ATM IV (1.20%) 與 Market IV (25.00%) 差異 95.2%，超過 20% 閾值
+WARNING  main:main.py:3520     可能原因: 數據源問題、市場異常波動或波動率微笑/偏斜
+ERROR    utils.validation:validation.py:106 ✗ Greeks 驗證失敗: gamma = 2.435534 超出合理範圍 [0.0, 1.0]
+WARNING  calculation_layer.module16_greeks:module16_greeks.py:843 ⚠ Greeks 驗證警告: ['gamma']
+WARNING  calculation_layer.module16_greeks:module16_greeks.py:846     gamma: gamma = 2.435534 超出合理範圍 [0.0, 1.0]
+____________ test_long_option_scores_120_percent_as_high_iv[call] _____________
+C:\Users\jy032\AppData\Local\Temp\wp1-m02-vx6b067d\test_m02_iv_units.py:90: in test_long_option_scores_120_percent_as_high_iv
+    assert observed_iv == pytest.approx(120.0)
+E   assert 1.2 == 120.0 ± 1.2e-04
+E
+E     comparison failed
+E     Obtained: 1.2
+E     Expected: 120.0 ± 1.2e-04
+---------------------------- Captured stdout call -----------------------------
+Module 26 call IV percent=1.2
+_____________ test_long_option_scores_120_percent_as_high_iv[put] _____________
+C:\Users\jy032\AppData\Local\Temp\wp1-m02-vx6b067d\test_m02_iv_units.py:90: in test_long_option_scores_120_percent_as_high_iv
+    assert observed_iv == pytest.approx(120.0)
+E   assert 1.2 == 120.0 ± 1.2e-04
+E
+E     comparison failed
+E     Obtained: 1.2
+E     Expected: 120.0 ± 1.2e-04
+---------------------------- Captured stdout call -----------------------------
+Module 26 put IV percent=1.2
+____ test_expiry_comparison_uses_decimal_iv_for_model_context[iv_fields0] _____
+C:\Users\jy032\AppData\Local\Temp\wp1-m02-vx6b067d\test_m02_iv_units.py:121: in test_expiry_comparison_uses_decimal_iv_for_model_context
+    assert row["iv"] == pytest.approx(120.0)
+E   assert 1.2 == 120.0 ± 1.2e-04
+E
+E     comparison failed
+E     Obtained: 1.2
+E     Expected: 120.0 ± 1.2e-04
+---------------------------- Captured stdout call -----------------------------
+Module 27 IV percent=1.2, IV/HV=0.03, model IV=[1.2]
+____ test_expiry_comparison_uses_decimal_iv_for_model_context[iv_fields1] _____
+C:\Users\jy032\AppData\Local\Temp\wp1-m02-vx6b067d\test_m02_iv_units.py:121: in test_expiry_comparison_uses_decimal_iv_for_model_context
+    assert row["iv"] == pytest.approx(120.0)
+E   assert None == 120.0 ± 1.2e-04
+E
+E     comparison failed
+E     Obtained: None
+E     Expected: 120.0 ± 1.2e-04
+---------------------------- Captured stdout call -----------------------------
+Module 27 IV percent=None, IV/HV=None, model IV=[None]
+------------------------------ Captured log call ------------------------------
+WARNING  calculation_layer.module27_multi_expiry_comparison:module27_multi_expiry_comparison.py:854 1/1 expiration candidates are missing IV data.
+____ test_expiry_comparison_uses_decimal_iv_for_model_context[iv_fields2] _____
+C:\Users\jy032\AppData\Local\Temp\wp1-m02-vx6b067d\test_m02_iv_units.py:121: in test_expiry_comparison_uses_decimal_iv_for_model_context
+    assert row["iv"] == pytest.approx(120.0)
+E   assert 1.2 == 120.0 ± 1.2e-04
+E
+E     comparison failed
+E     Obtained: 1.2
+E     Expected: 120.0 ± 1.2e-04
+---------------------------- Captured stdout call -----------------------------
+Module 27 IV percent=1.2, IV/HV=0.03, model IV=[1.2]
+____________ test_short_option_uses_iv_percent_thresholds[1.2-+10] ____________
+C:\Users\jy032\AppData\Local\Temp\wp1-m02-vx6b067d\test_m02_iv_units.py:137: in test_short_option_uses_iv_percent_thresholds
+    assert factors == [("IV", expected_adjustment)]
+E   AssertionError: assert [('IV', '-5')] == [('IV', '+10')]
+E
+E     At index 0 diff: ('IV', '-5') != ('IV', '+10')
+E     Use -v to get more diff
+---------------------------- Captured stdout call -----------------------------
+Module 29 IV input=1.2, factors=[('IV', '-5')]
+___________ test_short_option_uses_iv_percent_thresholds[0.55-+10] ____________
+C:\Users\jy032\AppData\Local\Temp\wp1-m02-vx6b067d\test_m02_iv_units.py:137: in test_short_option_uses_iv_percent_thresholds
+    assert factors == [("IV", expected_adjustment)]
+E   AssertionError: assert [('IV', '-5')] == [('IV', '+10')]
+E
+E     At index 0 diff: ('IV', '-5') != ('IV', '+10')
+E     Use -v to get more diff
+---------------------------- Captured stdout call -----------------------------
+Module 29 IV input=0.55, factors=[('IV', '-5')]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=================================== PASSES ====================================
+____________ test_short_option_uses_iv_percent_thresholds[0.15--5] ____________
+---------------------------- Captured stdout call -----------------------------
+Module 29 IV input=0.15, factors=[('IV', '-5')]
+___________ test_short_option_uses_iv_percent_thresholds[55.0-+10] ____________
+---------------------------- Captured stdout call -----------------------------
+Module 29 IV input=55.0, factors=[('IV', '+10')]
+8 failed, 2 passed, 1 warning in 3.47s
+
+Targeted output after the fix (pytest exit 0)
+D:\anaconda3\Lib\site-packages\pytest_asyncio\plugin.py:247: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+..........                                                               [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=================================== PASSES ====================================
+____________ test_main_passes_120_percent_to_greeks_and_contracts _____________
+---------------------------- Captured stdout call -----------------------------
+Main IV=[1.2, 1.2], repricing IV={'call': [0.25, 1.2], 'put': [0.25, 1.2]}, merged IV=[1.2, 1.2]
+------------------------------ Captured log call ------------------------------
+WARNING  main:main.py:2422 ! 未獲取到真實 PE，使用默認值 15.0
+ERROR    calculation_layer.module6_hedge_quantity:module6_hedge_quantity.py:134 x 對沖量計算失敗: 每張合約交割股數不可用: missing
+WARNING  main:main.py:2638 ! 模塊6執行失敗: 每張合約交割股數不可用: missing
+WARNING  main:main.py:3051 ! 未獲取到 VIX，使用默認值 20.0
+WARNING  calculation_layer.module14_monitoring_posts:module14_monitoring_posts.py:195 ! 崗位4警報: Delta不在目標範圍 (0.5000)
+WARNING  calculation_layer.module14_monitoring_posts:module14_monitoring_posts.py:224 ! 崗位5嚴重警報: 未平倉合約極低 (0 < 100) - 不建議交易（三不買原則）
+WARNING  calculation_layer.module14_monitoring_posts:module14_monitoring_posts.py:250 ! 崗位6嚴重警報: 成交量極低 (0 < 10) - 不建議交易（三不買原則）
+WARNING  main:main.py:3507   ⚠️ IV 差異警告: ATM IV (120.00%) 與 Market IV (25.00%) 差異 380.0%，超過 20% 閾值
+WARNING  main:main.py:3508     可能原因: 數據源問題、市場異常波動或波動率微笑/偏斜
+____________ test_long_option_scores_120_percent_as_high_iv[call] _____________
+---------------------------- Captured stdout call -----------------------------
+Module 26 call IV percent=120.0
+_____________ test_long_option_scores_120_percent_as_high_iv[put] _____________
+---------------------------- Captured stdout call -----------------------------
+Module 26 put IV percent=120.0
+____ test_expiry_comparison_uses_decimal_iv_for_model_context[iv_fields0] _____
+---------------------------- Captured stdout call -----------------------------
+Module 27 IV percent=120.0, IV/HV=3.0, model IV=[1.2]
+____ test_expiry_comparison_uses_decimal_iv_for_model_context[iv_fields1] _____
+---------------------------- Captured stdout call -----------------------------
+Module 27 IV percent=120.0, IV/HV=3.0, model IV=[1.2]
+____ test_expiry_comparison_uses_decimal_iv_for_model_context[iv_fields2] _____
+---------------------------- Captured stdout call -----------------------------
+Module 27 IV percent=120.0, IV/HV=3.0, model IV=[1.2]
+____________ test_short_option_uses_iv_percent_thresholds[1.2-+10] ____________
+---------------------------- Captured stdout call -----------------------------
+Module 29 IV input=1.2, factors=[('IV', '+10')]
+___________ test_short_option_uses_iv_percent_thresholds[0.55-+10] ____________
+---------------------------- Captured stdout call -----------------------------
+Module 29 IV input=0.55, factors=[('IV', '+10')]
+____________ test_short_option_uses_iv_percent_thresholds[0.15--5] ____________
+---------------------------- Captured stdout call -----------------------------
+Module 29 IV input=0.15, factors=[('IV', '-5')]
+___________ test_short_option_uses_iv_percent_thresholds[55.0-+10] ____________
+---------------------------- Captured stdout call -----------------------------
+Module 29 IV input=55.0, factors=[('IV', '+10')]
+10 passed, 1 warning in 3.31s
+
+Existing regression command
+$env:IBKR_ENABLED='False'
+$env:RUN_IBKR_INTEGRATION_TESTS='0'
+$env:PYTHONIOENCODING='utf-8'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+python -m pytest -q tests/test_volatility_units.py tests/test_option_entry_price_policy.py tests/test_pipeline_audit_fixes.py tests/test_module26_long_option_analysis.py tests/test_module27_expiry_choice_integration.py tests/test_br02_module27_preservation.py tests/test_module29_probability_terms.py tests/test_module22_priority_a3.py tests/test_module42_surface_integration.py tests/test_module47_event_vol_crush.py tests/test_expected_value_engine_regime.py tests/test_book_logic_strategy_upgrade.py tests/test_provider_degradation_governance.py tests/test_report_summary_consistency.py
+exit $LASTEXITCODE
+
+Existing regression output after the fix (pytest exit 0)
+warning: in the working copy of 'calculation_layer/module27_multi_expiry_comparison.py', LF will be replaced by CRLF the next time Git touches it
+........................................................................ [ 32%]
+........................................................................ [ 65%]
+........................................................................ [ 98%]
+....                                                                     [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+220 passed, 1 warning in 8.85s

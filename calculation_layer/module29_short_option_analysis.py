@@ -14,6 +14,8 @@ import logging
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 import math
+
+from calculation_layer.volatility_units import percent_vol
 from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
@@ -233,12 +235,14 @@ class ShortOptionAnalyzer:
             factors.append(('Safety', '-10', '緩衝區太小'))
 
         # 4. IV (賣方喜歡高 IV)
-        if iv > 50:
-            score += 10
-            factors.append(('IV', '+10', 'IV 高，權利金肥'))
-        elif iv < 20:
-            score -= 5
-            factors.append(('IV', '-5', 'IV 低，肉少'))
+        iv_pct = percent_vol(iv)
+        if iv_pct is not None:
+            if iv_pct > 50:
+                score += 10
+                factors.append(('IV', '+10', 'IV 高，權利金肥'))
+            elif iv_pct < 20:
+                score -= 5
+                factors.append(('IV', '-5', 'IV 低，肉少'))
 
         score = max(0, min(100, score))
         

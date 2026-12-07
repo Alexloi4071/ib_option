@@ -15,6 +15,8 @@ from typing import Dict, Any, Optional, List
 from datetime import datetime
 import math
 
+from calculation_layer.volatility_units import percent_vol
+
 logger = logging.getLogger(__name__)
 
 
@@ -428,9 +430,9 @@ class LongOptionAnalyzer:
     
     def _analyze_iv_for_long(self, iv: Optional[float], option_type: str) -> Dict[str, Any]:
         """分析 IV 對 Long 期權的影響"""
-        
-        # 添加 None 檢查
-        if iv is None:
+
+        iv_pct = percent_vol(iv)
+        if iv_pct is None:
             return {
                 'current_iv': None,
                 'iv_level': '⚪ 數據不足',
@@ -438,9 +440,6 @@ class LongOptionAnalyzer:
                 'buy_timing': '⚪ 無法判斷',
                 'vega_risk': '無法評估 Vega 風險'
             }
-        
-        # 標準化 IV 格式（統一為百分比）
-        iv_pct = iv * 100 if iv <= 1.0 else iv
         
         # IV 水平評估（對於買方）
         if iv_pct < 20:

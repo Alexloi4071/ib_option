@@ -397,3 +397,12 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - The user then approved the report-test wording and fixture alignment offline. `tests/test_option_decision_report.py:348` now uses the canonical `執行品質` label for the `execution` gate. `:548` now supplies explicit paper-session evidence in its fixture, allowing the existing report safety condition to display a model preference without connecting to Gateway. No report production logic or live connection was changed for this alignment.
 - Exact label change: `'252 trading days'`, `verified=True` -> `'365 calendar days'`, `theta_unit='USD per calendar day'`, `verified=True` for the confirmed Module 16 path. Unverified paths now use `'basis unverified'` and `False`.
 
+### M-02 IV 單位 — PASS
+
+- 提交訊息為 `WP1-min: M-02 preserve decimal IV`。基線為 `ab6e3ec`。
+- 主流程讀取期權鏈 IV 及寫回 Module 17 計算結果時，均透過 `volatility_units` 處理單位。原先把明確的小數 IV `1.20` 換算成 `0.012`。修正後，Call 及 Put 的 Module 17、Greeks 重算與合約欄位均取得 `1.20`，百分比欄位為 `120.0`。寫回使用 Module 17 未經百分比欄位四捨五入的小數值。[IV 讀取](../main.py#L3387) · [合約寫回](../main.py#L660)
+- Module 26 原先以 1.2% 評估 `1.20`。修正後，以 120% 套用原有高 IV 扣 10 分規則。Module 27 識別明確的小數與百分比欄位，模型輸入為 `1.20`，顯示欄位為 120%。在歷史波動率為 40% 的驗收案例，IV/HV 由 `0.03` 修正為 `3.0`。[Module 26](../calculation_layer/module26_long_option_analysis.py#L434) · [Module 27](../calculation_layer/module27_multi_expiry_comparison.py#L654)
+- Module 29 原先把 `0.55` 及 `1.20` 當成低於 20%，扣 5 分。修正後，55% 及 120% 按原有高於 50% 的門檻加 10 分。15% 的測試案例仍符合扣 5 分的條件，缺失或無效 IV 跳過 IV 評分。[Module 29](../calculation_layer/module29_short_option_analysis.py#L238)
+- 生產差異共 4 個檔案，新增 88 行、刪除 89 行。驗收證據同時提交本紀錄及 `output/verify/wp1-min/M-02.log`。
+- 專項 pytest 使用暫存測試檔及模擬報價，基線為 8 失敗、2 通過、1 個警告。修正後 10 通過、1 個警告。既有相關測試 220 通過、1 個警告。現有測試斷言原樣重跑，專項命令及案例可由日誌重現。IBKR 驗收模式為離線。[測試命令及輸出](../output/verify/wp1-min/M-02.log)
+

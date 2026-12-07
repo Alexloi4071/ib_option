@@ -107,6 +107,12 @@ from calculation_layer.module31_advanced_metrics import AdvancedMetricsAnalyzer
 from calculation_layer.module32_complex_strategies import ComplexStrategyAnalyzer
 from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
 from calculation_layer.module47_event_vol_crush import EventVolCrushAnalyzer
+from calculation_layer.volatility_units import (
+    MAX_DECIMAL_VOL,
+    decimal_field_to_percent,
+    decimal_vol,
+    percent_field_to_decimal,
+)
 from calculation_layer.book_rule_metadata import analysis_rule_context as book_rule_analysis_context
 from calculation_layer.module66_probability_calibration import ProbabilityCalibrator
 from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
@@ -311,44 +317,43 @@ class OptionsAnalysisSystem:
         return float(value) if value is not None and value > 0 else None
 
     @classmethod
-    def _option_iv_decimal(cls, contract):
+    def _option_iv_decimal(cls, contract, *, allow_unitless_legacy=False):
         """Resolve an option IV only when the contract provides its unit.
 
         Prefer explicit decimal/percent fields. A unitless legacy field is
-        accepted only when source metadata defines its convention; ambiguous
-        small values are left unavailable instead of guessing percent vs.
-        decimal.
+        accepted when source metadata defines its convention. Module 17 can
+        opt into the shared convention for older option-chain rows.
         """
         if not isinstance(contract, dict):
             return None
 
         decimal_value = cls._safe_float(contract.get('implied_volatility_decimal'))
-        if decimal_value is not None and 0 < decimal_value <= 5:
-            return decimal_value
+        if decimal_value is not None and 0 < decimal_value <= MAX_DECIMAL_VOL:
+            return decimal_vol(decimal_value)
 
         percent_value = cls._safe_float(
             contract.get('implied_volatility_percent')
         )
-        if percent_value is not None and 0 < percent_value <= 500:
-            return percent_value / 100.0
+        if percent_value is not None and 0 < percent_value <= MAX_DECIMAL_VOL * 100:
+            return percent_field_to_decimal(percent_value)
 
         raw = cls._safe_float(
             contract.get('impliedVolatility', contract.get('implied_volatility'))
         )
-        if raw is None or raw <= 0 or raw > 500:
+        if raw is None or raw <= 0 or raw > MAX_DECIMAL_VOL * 100:
             return None
 
         source = ' '.join(str(contract.get(key) or '') for key in (
             'iv_source', 'iv_source_effective', 'greeks_source', 'data_source'
         )).lower()
         if 'ibkr' in source or 'interactive brokers' in source:
-            return raw / 100.0 if raw <= 500 else None
-        if 'yahoo' in source or 'yfinance' in source:
-            return raw if raw <= 5 else raw / 100.0
+            return percent_field_to_decimal(raw)
+        if 'yahoo' in source or 'yfinance' in source or allow_unitless_legacy:
+            return decimal_vol(raw)
         # Values above 5 cannot reasonably be a decimal volatility in this
         # pipeline, but values at or below 5 are ambiguous without provenance.
-        if raw > 5:
-            return raw / 100.0
+        if raw > MAX_DECIMAL_VOL:
+            return percent_field_to_decimal(raw)
         return None
 
     def _run_technical_direction_module(self, ticker, analysis_data, current_price):
@@ -650,27 +655,20 @@ class OptionsAnalysisSystem:
                 iv_payload = None
 
         if isinstance(iv_payload, dict):
-            raw_iv = iv_payload.get('implied_volatility_decimal')
-            if raw_iv is None:
-                raw_iv = iv_payload.get('implied_volatility')
-            if raw_iv is None:
-                raw_iv = iv_payload.get('impliedVolatility')
-            if raw_iv is None:
-                raw_iv = iv_payload.get('impliedVol')
-
-            if raw_iv is not None:
-                try:
-                    iv_value = float(raw_iv)
-                except (TypeError, ValueError):
-                    iv_value = None
-
-                if iv_value is not None:
-                    iv_percentage = iv_value * 100 if iv_value < 1 else iv_value
-                    iv_decimal = iv_percentage / 100.0
-                    option_payload['impliedVolatility'] = iv_percentage
-                    option_payload['implied_volatility'] = iv_percentage
-                    option_payload['implied_volatility_percent'] = iv_percentage
-                    option_payload['implied_volatility_decimal'] = iv_decimal
+            # Module 17's unsuffixed result is also decimal. Prefer it to
+            # the solver's rounded percentage field when both are present.
+            iv_fields = dict(iv_payload)
+            if iv_fields.get('implied_volatility_decimal') is None:
+                iv_fields['implied_volatility_decimal'] = iv_payload.get('implied_volatility')
+            iv_decimal = cls._option_iv_decimal(iv_fields, allow_unitless_legacy=True)
+            if iv_decimal is None:
+                iv_decimal = decimal_vol(iv_payload.get('impliedVol'))
+            if iv_decimal is not None:
+                iv_percentage = decimal_field_to_percent(iv_decimal)
+                option_payload['impliedVolatility'] = iv_percentage
+                option_payload['implied_volatility'] = iv_percentage
+                option_payload['implied_volatility_percent'] = iv_percentage
+                option_payload['implied_volatility_decimal'] = iv_decimal
 
             iv_source = iv_payload.get('source') or iv_payload.get('iv_source')
             if iv_source:
@@ -3382,30 +3380,20 @@ class OptionsAnalysisSystem:
                         logger.info(f"* Greeks Override Applied: {list(set(overridden_keys))}")
             
             # 模塊17: 隱含波動率計算
-            # 修復：優先使用 Yahoo Finance 提供的 IV，而非自己計算
+            # 優先使用期權鏈提供的 IV
             # 原因：Newton-Raphson 在市場價格與理論價差距大時會失敗
             try:
                 if strike_price and strike_price > 0:
-                    # 優先從 ATM 期權數據獲取 IV（IBKR 返回百分比格式，需轉為小數）
-                    raw_call_iv = atm_call.get('impliedVolatility')  # IBKR: 百分比 (e.g., 27.87)
-                    raw_call_iv = atm_call.get('implied_volatility_decimal')
-                    if raw_call_iv is None:
-                        raw_call_iv = atm_call.get('impliedVolatility')
-                    raw_put_iv = atm_put.get('implied_volatility_decimal')
-                    if raw_put_iv is None:
-                        raw_put_iv = atm_put.get('impliedVolatility')
-                    
-                    # 判斷並轉換：如果值 > 1，視為百分比格式，需除以 100
-                    yahoo_call_iv = raw_call_iv / 100.0 if raw_call_iv and raw_call_iv > 1 else raw_call_iv
-                    yahoo_put_iv = raw_put_iv / 100.0 if raw_put_iv and raw_put_iv > 1 else raw_put_iv
+                    call_chain_iv = self._option_iv_decimal(atm_call, allow_unitless_legacy=True)
+                    put_chain_iv = self._option_iv_decimal(atm_put, allow_unitless_legacy=True)
                     
                     iv_results = {}
                     use_chain_iv = False
                     
                     # 如果期權鏈有提供 IV，直接使用
-                    if yahoo_call_iv and yahoo_call_iv > 0:
+                    if call_chain_iv is not None:
                         iv_results['call'] = {
-                            'implied_volatility': yahoo_call_iv,
+                            'implied_volatility': call_chain_iv,
                             'converged': True,
                             'iterations': 0,
                             'market_price': call_last_price,
@@ -3413,11 +3401,11 @@ class OptionsAnalysisSystem:
                             'note': '使用 IBKR 提供的 IV，基於市場買賣價計算'
                         }
                         use_chain_iv = True
-                        logger.info(f"  Call IV: {yahoo_call_iv*100:.2f}% (IBKR 直接提供)")
+                        logger.info(f"  Call IV: {decimal_field_to_percent(call_chain_iv):.2f}% (IBKR 直接提供)")
                     
-                    if yahoo_put_iv and yahoo_put_iv > 0:
+                    if put_chain_iv is not None:
                         iv_results['put'] = {
-                            'implied_volatility': yahoo_put_iv,
+                            'implied_volatility': put_chain_iv,
                             'converged': True,
                             'iterations': 0,
                             'market_price': put_last_price,
@@ -3425,7 +3413,7 @@ class OptionsAnalysisSystem:
                             'note': '使用 IBKR 提供的 IV，基於市場買賣價計算'
                         }
                         use_chain_iv = True
-                        logger.info(f"  Put IV: {yahoo_put_iv*100:.2f}% (IBKR 直接提供)")
+                        logger.info(f"  Put IV: {decimal_field_to_percent(put_chain_iv):.2f}% (IBKR 直接提供)")
                     
                     # 如果期權鏈沒有提供 IV，使用 Market IV（從 Finnhub 獲取）
                     if not use_chain_iv:
