@@ -448,3 +448,14 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - IBKR session: stated=none, mode=offline, port=none, host=none, market_data_type=unknown, session_mismatch=false. No Gateway or order path was exercised.
 - Known limitation: direction score weights are explicit ranking policy values, not statistically calibrated probabilities. The system still exposes confidence as uncalibrated where applicable.
 
+### M-07 Module 32 主到期日鏈配對 — PASS
+
+- Commit: 待本任務提交 — `WP1-min: M-07 restore primary expiry chain`
+- Files changed: `main.py`; this FIX_LOG; `output/verify/wp1-min/M-07.log`. The Module 27 expiry loop is unchanged.
+- Old behaviour → New behaviour: Module 27 的最後迴圈會把 `calls_df`／`puts_df` 留在最後處理的到期日，第二輪 Module 30、31、32 卻配上主到期日 DTE → 在第二輪模組之前，按 `analysis_data['expiration_date']` 從已保存的 `option_chain_by_expiry` 取回主到期日 Call／Put 鏈。若主鏈不存在，清空兩側資料，讓相關模組略過，避免把其他到期日鏈與主到期日 DTE 混算。
+- Old assertion → New assertion: 原有測試沒有覆蓋兩個到期日的第二輪鏈傳遞。兩到期日端到端 fixture 使用主鏈 K=100、最後到期鏈 K=200，確認最後到期日確實有被抓取，並斷言第二輪 Module 32 的垂直價差、Iron Condor、Straddle／Strangle 六次呼叫全部收到 K=100 主鏈。完整 fixture 與呼叫記錄見 [M-07.log](../output/verify/wp1-min/M-07.log)。
+- Baseline before edit: `python -m pytest tests/test_module32_contract_terms.py tests/test_module27_expiry_choice_integration.py tests/test_br01_progress_preservation.py -q` → `15 passed, 1 warning, 16.45s`。
+- Test command: `$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'; python -m pytest tests/test_module32_contract_terms.py tests/test_module27_expiry_choice_integration.py tests/test_br01_progress_preservation.py tests/test_book_logic_strategy_upgrade.py tests/test_report_summary_consistency.py tests/test_module22_priority_a3.py -q` → `139 passed, 1 warning, 15.60s`. Warning is the existing eventkit asyncio deprecation. Exact output is in [M-07.log](../output/verify/wp1-min/M-07.log).
+- IBKR session: stated=none, mode=offline, port=none, host=none, market_data_type=unknown, session_mismatch=false. No Gateway or order path was exercised.
+- Known limitation: if the primary expiry snapshot was not saved, Module 30/31/32 now skip rather than emit results from a different expiry.
+

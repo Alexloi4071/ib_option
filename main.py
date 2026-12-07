@@ -546,6 +546,15 @@ class OptionsAnalysisSystem:
             return text
 
     @staticmethod
+    def _get_option_chain_for_expiry(option_chain_by_expiry: dict, expiration: str):
+        """Return the saved call/put chain for one canonical expiry."""
+        expiration_key = OptionsAnalysisSystem._normalize_expiration_text(expiration)
+        chain = (option_chain_by_expiry or {}).get(expiration_key)
+        if not isinstance(chain, dict):
+            return None, None
+        return copy.deepcopy(chain.get('calls') or []), copy.deepcopy(chain.get('puts') or [])
+
+    @staticmethod
     def _build_expiration_context(
         expiration: str,
         *,
@@ -5892,6 +5901,19 @@ class OptionsAnalysisSystem:
                     'status': 'error',
                     'reason': str(exc)
                 }
+
+            # Module 27 leaves the loop variables on its last expiry. Restore
+            # the primary analysis expiry before the second-round modules use
+            # them with the primary expiry's DTE and pricing context.
+            calls_df, puts_df = self._get_option_chain_for_expiry(
+                locals().get('option_chain_by_expiry'),
+                analysis_data.get('expiration_date'),
+            )
+            if calls_df is None or puts_df is None:
+                logger.warning(
+                    "Primary expiry %s has no saved option chain; second-round modules will skip",
+                    analysis_data.get('expiration_date'),
+                )
             
             # ========== Module 30: 異動期權分析 ==========
             logger.info("\n→ 運行 Module 30: 異動期權分析...")

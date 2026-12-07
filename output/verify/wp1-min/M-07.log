@@ -1,0 +1,147 @@
+﻿M-07 primary-expiry chain rebind offline verification
+IBKR_ENABLED=False; RUN_IBKR_INTEGRATION_TESTS=0
+
+Temporary in-memory two-expiry integration fixture
+Command: python -
+Fixture source:
+import logging
+from unittest.mock import Mock, patch
+
+import pandas as pd
+from main import OptionsAnalysisSystem
+
+logging.disable(logging.CRITICAL)
+
+PRIMARY_EXPIRY = "2027-02-05"
+LAST_EXPIRY = "2027-02-19"
+
+
+def make_chain(strike):
+    call = {
+        "strike": strike, "lastPrice": 5.0, "bid": 4.9, "ask": 5.1,
+        "impliedVolatility": 0.30, "delta": 0.5, "gamma": 0.02,
+        "theta": -0.05, "vega": 0.1, "rho": 0.01,
+        "volume": 100, "openInterest": 500,
+    }
+    put = {**call, "delta": -0.5, "rho": -0.01}
+    return {"calls": [call], "puts": [put], "strike_scope": "all_available"}
+
+
+main_chain = make_chain(100.0)
+last_chain = make_chain(200.0)
+
+
+class Module32Spy:
+    calls = []
+
+    def analyze_vertical_spreads(self, calls, puts, *args, **kwargs):
+        self.calls.append(("vertical", list(calls["strike"]), list(puts["strike"])))
+        return {"bull_put": [], "bear_call": []}
+
+    def analyze_iron_condor(self, calls, puts, *args, **kwargs):
+        self.calls.append(("condor", list(calls["strike"]), list(puts["strike"])))
+        return []
+
+    def analyze_straddle_strangle(self, calls, puts, *args, **kwargs):
+        self.calls.append(("straddle", list(calls["strike"]), list(puts["strike"])))
+        return {"straddle": [], "strangle": []}
+
+
+analysis_data = {
+    "stock_price": 100.0,
+    "current_price": 100.0,
+    "eps": 5.0,
+    "pe_ratio": 20.0,
+    "forward_pe": 18.0,
+    "calls": main_chain["calls"],
+    "puts": main_chain["puts"],
+    "risk_free_rate": 0.05,
+    "dividend_yield": 0.02,
+    "implied_volatility": 30.0,
+    "option_chain": main_chain,
+    "atm_option": {
+        "strike": 100.0,
+        "call": main_chain["calls"][0],
+        "put": main_chain["puts"][0],
+    },
+    "days_to_expiration": 58,
+    "expiration_date": PRIMARY_EXPIRY,
+    "analysis_date": "2026-12-08",
+    "option_pricing_rate": {
+        "status": "available",
+        "rate_decimal": 0.05,
+        "pricing_eligible": True,
+    },
+}
+
+with patch("main.DataFetcher"):
+    system = OptionsAnalysisSystem(use_ibkr=False)
+
+fetcher = Mock()
+fetcher.trading_days_calc = None
+fetcher.get_complete_analysis_data.return_value = analysis_data
+fetcher.get_option_expirations.return_value = [PRIMARY_EXPIRY, LAST_EXPIRY]
+fetched_expiries = []
+
+
+def fetch_chain(ticker, expiry, **kwargs):
+    fetched_expiries.append(str(expiry))
+    return last_chain if str(expiry) == LAST_EXPIRY else main_chain
+
+
+fetcher.get_option_chain.side_effect = fetch_chain
+fetcher.get_option_pricing_rate.return_value = analysis_data["option_pricing_rate"]
+fetcher.get_option_dividend_inputs.return_value = {
+    "schedule": [],
+    "schedule_status": "available",
+    "complete_schedule_confirmed": True,
+    "projection_used": False,
+}
+fetcher.get_daily_data.return_value = pd.DataFrame({
+    "Close": [98, 99, 100, 101, 100],
+    "High": [99, 100, 101, 102, 101],
+    "Low": [97, 98, 99, 100, 99],
+    "Open": [98, 99, 100, 101, 100],
+    "Volume": [1000] * 5,
+})
+fetcher.option_chain_fallback_sources = []
+system.fetcher = fetcher
+system.validator = Mock()
+system.validator.validate_stock_data.return_value = True
+system.option_snapshot_store.save_snapshot = Mock(return_value="in_memory_snapshot")
+system.report_generator.generate = Mock(return_value={})
+
+with patch("main.ComplexStrategyAnalyzer", Module32Spy):
+    system.run_complete_analysis(
+        "TEST",
+        expiration=PRIMARY_EXPIRY,
+        selected_expirations=[PRIMARY_EXPIRY, LAST_EXPIRY],
+    )
+
+assert LAST_EXPIRY in fetched_expiries, fetched_expiries
+assert len(Module32Spy.calls) == 6, Module32Spy.calls
+first_round = Module32Spy.calls[:3]
+second_round = Module32Spy.calls[3:]
+assert all(call[1] == [100.0] and call[2] == [100.0] for call in first_round)
+assert all(call[1] == [100.0] and call[2] == [100.0] for call in second_round)
+print("PASS: two expiries fetched, and all second-round Module 32 calls received primary expiry strikes.")
+print("Recorded Module 32 calls:", Module32Spy.calls)
+
+Fixture output:
+PASS: two expiries fetched, and all second-round Module 32 calls received primary expiry strikes.
+Recorded Module 32 calls: [('vertical', [100.0], [100.0]), ('condor', [100.0], [100.0]), ('straddle', [100.0], [100.0]), ('vertical', [100.0], [100.0]), ('condor', [100.0], [100.0]), ('straddle', [100.0], [100.0])]
+
+Fixture exit code: 0
+
+Regression command: python -m pytest tests/test_module32_contract_terms.py tests/test_module27_expiry_choice_integration.py tests/test_br01_progress_preservation.py tests/test_book_logic_strategy_upgrade.py tests/test_report_summary_consistency.py tests/test_module22_priority_a3.py -q
+........................................................................ [ 51%]
+...................................................................      [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+139 passed, 1 warning in 15.60s
+
+Regression exit code: 0
