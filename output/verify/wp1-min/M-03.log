@@ -1,0 +1,46 @@
+M-03 Module 28 offline verification
+Pricing and selection tests used synthetic inputs.
+
+Baseline calculation command
+@'
+from subprocess import check_output
+
+source = check_output(["git", "show", "67abc1c:calculation_layer/module28_position_calculator.py"]).decode("utf-8")
+namespace = {"__name__": "wp1_m03_baseline"}
+exec(compile(source, "67abc1c:calculation_layer/module28_position_calculator.py", "exec"), namespace)
+calculator = namespace["PositionCalculator"](16640, "USD")
+short = calculator.calculate_position(0.50, strategy_type="short")
+stop = calculator.calculate_position(2.0, strategy_type="short")
+multi = calculator.calculate_multiple_positions([{"ticker": "TEST", "premium": 0.50, "strategy": "short_put"}])
+print("baseline single short contracts:", short["position_recommendation"]["recommended_contracts"])
+print("baseline single short reported max loss:", short["risk_analysis"]["max_loss_usd"])
+print("baseline 2.00 short stop:", stop["stop_loss"]["stop_loss_price"])
+print("baseline multiple short put contracts:", multi["positions"][0]["contracts"])
+print("baseline multiple short put reported max loss:", multi["positions"][0]["max_loss_usd"])
+'@ | python -
+exit $LASTEXITCODE
+
+Baseline output
+baseline single short contracts: 16
+baseline single short reported max loss: 4000.0
+baseline 2.00 short stop: 1.0
+baseline multiple short put contracts: 33
+baseline multiple short put reported max loss: 4950.0
+
+Regression command
+$env:IBKR_ENABLED='False'
+$env:RUN_IBKR_INTEGRATION_TESTS='0'
+$env:PYTHONIOENCODING='utf-8'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+python -m pytest -q tests/test_report_summary_consistency.py tests/test_final_trade_plan.py tests/test_joint_option_decision.py tests/test_option_contract_terms.py tests/test_option_snapshot_store.py tests/test_underlying_outcome_labeler.py tests/test_label_recommendation_outcomes_cli.py tests/test_validation_report.py
+
+Regression output
+........................................................................ [ 50%]
+........................................................................ [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+144 passed, 1 warning in 13.58s

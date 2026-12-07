@@ -10,6 +10,7 @@ import pytest
 from output_layer.delta_analyzer import DeltaAnalyzer
 from output_layer.report_generator import ReportGenerator
 from output_layer.report_generator import _report_summary_zh_text
+from calculation_layer.module28_position_calculator import PositionCalculator
 from calculation_layer.option_candidate_comparator import OptionCandidateComparator
 
 
@@ -980,6 +981,106 @@ def test_module14_formatter_uses_clean_text_layout(tmp_path):
     assert '┌' not in text
     assert '🔍' not in text
     assert '🚨' not in text
+
+
+@pytest.mark.parametrize('margin', [None, 10_000])
+def test_module28_short_put_requires_risk_capital_and_allows_zero_contracts(margin):
+    result = PositionCalculator(16_640, 'USD').calculate_position(
+        0.50, strategy_type='short_put', strike_price=100, margin_per_contract=margin,
+    )
+
+    assert result['capital_info']['total_capital_usd'] == 16_640
+    assert result['risk_params']['recommended_trade_pct'] == 5
+    assert result['position_recommendation']['recommended_contracts'] == 0
+    assert result['position_recommendation']['max_contracts'] == 0
+    assert result['risk_analysis']['max_loss_per_contract'] == 9_950
+    if margin is None:
+        assert result['reason'] == 'short_sizing_requires_margin_or_max_loss'
+    else:
+        assert result['option_info']['cost_per_contract'] == 10_000
+
+
+def test_module28_short_stop_and_report_use_the_selected_contract(tmp_path):
+    from main import OptionsAnalysisSystem
+
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    system.total_capital = 250_000
+    system.currency = 'USD'
+    selected = {
+        'strategy': 'short_put',
+        'strike': 100,
+        'expiration': '2026-12-31',
+        'contract_multiplier': 100,
+        'entry_premium_per_share': 2,
+        'entry_price_source': 'bid',
+        'execution_gate': 'pass',
+        'joint_metrics': {
+            'status': 'available',
+            'max_loss_per_contract': 9_800,
+            'capital_required_per_contract': 10_000,
+            'position_basis': 'single_option',
+        },
+    }
+    system.analysis_results = {
+        'canonical_option_context': {'long_call': {'premium_per_share': 5}},
+        'option_candidate_comparison': {
+            'joint_decision': {'action': 'MODEL_PREFERENCE', 'selected_candidate': selected},
+        },
+    }
+
+    result = system._calculate_selected_position()
+    assert result['contract_context']['strategy_key'] == 'short_put'
+    assert result['option_info']['premium_per_share'] == 2
+    assert result['position_recommendation']['recommended_contracts'] == 1
+    assert result['risk_analysis']['max_loss_usd'] == 9_800
+    assert result['stop_loss']['stop_loss_price'] == 3.0
+    assert result['stop_loss']['stop_loss_amount_usd'] == 100
+
+    text = ReportGenerator(output_dir=str(tmp_path))._format_module28_position_calculator(result)
+    assert '止損價格: $3.00' in text
+
+
+def test_module28_skips_position_sizing_without_a_selected_candidate(monkeypatch):
+    from main import OptionsAnalysisSystem
+
+    def unexpected_calculation(*args, **kwargs):
+        pytest.fail('Module 28 was called without an explicitly selected candidate')
+
+    monkeypatch.setattr(PositionCalculator, 'calculate_position', unexpected_calculation)
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    system.analysis_results = {
+        'canonical_option_context': {'long_call': {'premium_per_share': 5}},
+        'option_candidate_comparison': {
+            'joint_decision': {'action': 'INDEPENDENT_REVIEW', 'selected_candidate': None},
+        },
+    }
+
+    assert system._calculate_selected_position()['status'] == 'skipped'
+
+
+def test_module28_multi_position_short_risk_uses_contract_terms():
+    result = PositionCalculator(200_000, 'USD').calculate_multiple_positions([
+        {'ticker': 'TEST', 'strategy': 'short_put', 'premium': 0.50, 'strike': 100,
+         'margin_per_contract': 10_000},
+        {'ticker': 'TEST', 'strategy': 'short_call', 'premium': 2, 'strike': 105},
+    ])
+
+    short_put, short_call = result['positions']
+    assert short_put['contracts'] == 2
+    assert short_put['investment_usd'] == 20_000
+    assert short_put['max_loss_usd'] == 19_900
+    assert short_call['contracts'] == 0
+    assert short_call['max_loss_usd'] is None
+    assert short_call['max_loss_status'] == 'unlimited'
+    assert result['summary']['total_max_loss_usd'] == 19_900
+
+
+def test_module28_long_keeps_premium_sizing_and_stop_direction():
+    result = PositionCalculator(500, 'USD').calculate_position(2)
+
+    assert result['position_recommendation']['recommended_contracts'] == 1
+    assert result['risk_analysis']['max_loss_usd'] == 200
+    assert result['stop_loss']['stop_loss_price'] == 1.0
 
 
 def test_module28_formatter_uses_clean_text_layout(tmp_path):

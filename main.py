@@ -1457,6 +1457,52 @@ class OptionsAnalysisSystem:
         )
         return canonical_option_context
 
+    def _calculate_selected_position(self) -> dict:
+        """Size the contract selected by the existing option comparison."""
+        comparison = self.analysis_results.get('option_candidate_comparison') or {}
+        decision = comparison.get('joint_decision') or {}
+        selected = decision.get('selected_candidate')
+        if decision.get('action') != 'MODEL_PREFERENCE' or not isinstance(selected, dict):
+            return {'status': 'skipped', 'reason': '未選定期權策略'}
+
+        strategy = selected.get('strategy')
+        if strategy not in {'long_call', 'long_put', 'short_call', 'short_put'}:
+            return {'status': 'skipped', 'reason': '未選定單腿期權策略'}
+        metrics = selected.get('joint_metrics') or {}
+        if (
+            selected.get('execution_gate') != 'pass'
+            or metrics.get('status') != 'available'
+            or metrics.get('selection_blockers')
+        ):
+            return {'status': 'skipped', 'reason': '選定合約未通過倉位計算條件'}
+
+        premium = self._safe_float(selected.get('entry_premium_per_share'))
+        if premium is None or premium <= 0:
+            return {'status': 'skipped', 'reason': '選定合約未提供有效入場權利金'}
+
+        calculator = PositionCalculator(
+            total_capital=getattr(self, 'total_capital', 130000),
+            currency=getattr(self, 'currency', 'HKD'),
+        )
+        result = calculator.calculate_position(
+            option_premium=premium,
+            strategy_type=strategy,
+            strike_price=selected.get('strike'),
+            margin_per_contract=metrics.get('capital_required_per_contract'),
+            max_loss_per_contract=metrics.get('max_loss_per_contract'),
+            contract_multiplier=selected.get('contract_multiplier'),
+            position_basis=metrics.get('position_basis'),
+        )
+        result['capital_summary'] = calculator.get_position_summary()
+        result['contract_context'] = {
+            'strategy_key': strategy,
+            'strike': selected.get('strike'),
+            'expiration': selected.get('expiration'),
+            'premium_basis': selected.get('entry_price_source'),
+            'selection_source': 'joint_option_decision',
+        }
+        return result
+
     @staticmethod
     def _attach_day_count_context(result_payload: dict, analysis_data: dict) -> dict:
         """Attach trading/calendar day-count metadata to result payloads."""
@@ -5833,64 +5879,13 @@ class OptionsAnalysisSystem:
             report_progress(28, "計算資金倉位...", "Module 28: 資金倉位")
             logger.info("\n→ 運行 Module 28: 資金倉位計算器...")
             try:
-                # 默認資金設定（可通過參數覆蓋）
-                total_capital = getattr(self, 'total_capital', 130000)  # 默認 13萬 HKD
-                currency = getattr(self, 'currency', 'HKD')
-                
-                position_calc = PositionCalculator(total_capital=total_capital, currency=currency)
-                
-                position_context = (
-                    self.analysis_results.get('canonical_option_context', {}) or {}
-                ).get('long_call') or {}
-                position_premium = self._safe_float(position_context.get('premium_per_share'))
-                if position_premium is None or position_premium <= 0:
-                    position_premium, premium_basis = self._resolve_entry_quote_from_contract(
-                        atm_call,
-                        entry_side='buy',
-                    )
-                    position_context = {
-                        'strategy_key': 'long_call',
-                        'strike': self._safe_float((atm_call or {}).get('strike')),
-                        'premium_basis': premium_basis,
-                        'selection_source': 'atm_fallback',
-                    }
-
-                if position_premium and position_premium > 0:
-                    # 計算倉位
-                    position_result = position_calc.calculate_position(
-                        option_premium=position_premium,
-                        risk_level='moderate',
-                        strategy_type='long'
-                    )
-                    
-                    # 添加資金概況
-                    position_result['capital_summary'] = position_calc.get_position_summary()
-                    position_result['contract_context'] = {
-                        'strategy_key': position_context.get('strategy_key', 'long_call'),
-                        'strike': position_context.get('strike'),
-                        'premium_basis': position_context.get('premium_basis'),
-                        'selection_source': position_context.get('selection_source'),
-                        'open_interest': position_context.get('open_interest'),
-                        'volume': position_context.get('volume'),
-                    }
-                    
-                    self.analysis_results['module28_position_calculator'] = position_result
-                    
-                    if position_result.get('status') == 'success':
-                        pos = position_result['position_recommendation']
-                        risk = position_result['risk_analysis']
-                        logger.info(f"  總資金: {currency} {total_capital:,}")
-                        logger.info(f"  建議張數: {pos['recommended_contracts']} 張")
-                        logger.info(f"  投入金額: ${pos['actual_investment_usd']}")
-                        logger.info(f"  最大虧損: ${risk['max_loss_usd']} ({risk['max_loss_pct']}%)")
-                        logger.info(f"  風險評級: {risk['risk_rating']}")
-                        logger.info("* 模塊28完成: 資金倉位計算")
+                position_result = self._calculate_selected_position()
+                self.analysis_results['module28_position_calculator'] = position_result
+                if position_result.get('status') == 'success':
+                    contracts = position_result['position_recommendation']['recommended_contracts']
+                    logger.info("  模塊28完成: %s，建議 %s 張", position_result['contract_context']['strategy_key'], contracts)
                 else:
-                    logger.warning("! 模塊28跳過: 無法獲取期權權利金")
-                    self.analysis_results['module28_position_calculator'] = {
-                        'status': 'skipped',
-                        'reason': '無法獲取期權權利金'
-                    }
+                    logger.info("  模塊28 %s: %s", position_result.get('status'), position_result.get('reason'))
             except Exception as exc:
                 logger.warning(f"! 模塊28執行失敗: {exc}")
                 self.analysis_results['module28_position_calculator'] = {
