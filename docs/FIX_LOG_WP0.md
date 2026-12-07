@@ -384,3 +384,16 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - IBKR session: stated=none for all tests, mode=unknown/offline, port=none, host=none, market_data_type=unknown, session_mismatch=false. No Gateway was connected and no order path was exercised.
 - Known limitation: `run_batch_resume.ps1` is ignored and therefore remains a local working-tree change. The archived 2026-11-18 launcher remains historical evidence only. Web is deferred by the user's decision.
 
+### M-01 Theta basis - PASS
+
+- User approved the M-01 test-scope expansion on 2026-12-07. The stale assertion in `tests/test_ibkr_local_calculation_fallback.py:114` was therefore included in this task and updated from the old producer label.
+- Confirmed old behavior: `data_layer/data_fetcher.py:2625-2627` assigned locally calculated Module 16 Theta `USD per trading day`, basis `252 trading days`, and `verified=True`. Module 22 then treated that label as verified and applied the `252/365` conversion again.
+- New behavior: DataFetcher now accepts the local value as verified only when Module 16 returns the American Greeks model identity, `theta_unit='USD per calendar day'`, and `theta_day_count_basis='365 calendar days'`. Otherwise it records both fields as `basis unverified` and sets `theta_day_count_basis_verified=False`, so Module 22 does not project the unverified provider value as daily loss. The benchmark reference Theta is now `/365.0` and its detail states `theta is USD/calendar day`.
+- Files changed: `data_layer/data_fetcher.py`, `calculation_layer/model_benchmarks.py`, `tests/test_option_calculation_units.py`, `tests/test_ibkr_local_calculation_fallback.py`, and this FIX_LOG. No Module 16, Module 22, Theta threshold, or live Gateway code was changed.
+- End-to-end test: `test_data_fetcher_module16_theta_reaches_module22_without_rescaling` builds a contract through DataFetcher local fallback, checks the `365 calendar days` label and unit, compares Theta with the Module 16 result, and verifies Module 22 normalization leaves it unchanged rather than multiplying by `252/365`.
+- Both final commands were run with `$env:IBKR_ENABLED='False'`; exact commands and complete output are in [M-01.log](../output/verify/wp1-min/M-01.log).
+- Focused result: `35 passed, 1 warning, 11.74s`.
+- R-08 regression result: `256 passed, 1 warning, 13.44s`.
+- The user then approved the report-test wording and fixture alignment offline. `tests/test_option_decision_report.py:348` now uses the canonical `執行品質` label for the `execution` gate. `:548` now supplies explicit paper-session evidence in its fixture, allowing the existing report safety condition to display a model preference without connecting to Gateway. No report production logic or live connection was changed for this alignment.
+- Exact label change: `'252 trading days'`, `verified=True` -> `'365 calendar days'`, `theta_unit='USD per calendar day'`, `verified=True` for the confirmed Module 16 path. Unverified paths now use `'basis unverified'` and `False`.
+

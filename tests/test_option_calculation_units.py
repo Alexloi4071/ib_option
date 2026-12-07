@@ -1,13 +1,18 @@
 import math
+from datetime import date, timedelta
+from types import SimpleNamespace
 
 import pytest
 
 from calculation_layer.module16_greeks import GreeksCalculator
+from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
 from calculation_layer.module11_synthetic_stock import SyntheticStockCalculator
 from calculation_layer.module19_put_call_parity import PutCallParityValidator
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator, StrikeAnalysis
 from calculation_layer.model_benchmarks import reference_black_scholes
+from data_layer.data_fetcher import DataFetcher
 from output_layer.report_generator import ReportGenerator
+from utils.options_calendar import next_standard_monthly_expiration
 
 
 def test_self_calculated_greeks_publish_explicit_units():
@@ -100,6 +105,113 @@ def test_module16_european_theta_is_annual_theta_per_calendar_day():
     )
 
     assert result.theta == pytest.approx(annual_theta / 365)
+
+
+def test_data_fetcher_module16_theta_reaches_module22_without_rescaling(monkeypatch):
+    fetcher = DataFetcher.__new__(DataFetcher)
+    fetcher.iv_calculator = ImpliedVolatilityCalculator()
+    fetcher.greeks_calculator = GreeksCalculator()
+    monkeypatch.setattr(fetcher, 'get_option_pricing_rate', lambda *args, **kwargs: {
+        'rate_decimal': 0.05,
+        'pricing_eligible': True,
+        'source': 'test_term_rate',
+        'as_of': '2026-12-01',
+        'status': 'term_matched_treasury_proxy',
+    })
+    monkeypatch.setattr(fetcher, 'get_discrete_dividends', lambda ticker: [])
+
+    expiration = next_standard_monthly_expiration(
+        reference_date=date.today() + timedelta(days=30)
+    )
+    quote = {
+        'strike': 100.0,
+        'bid': 4.0,
+        'ask': 4.2,
+        'implied_volatility_decimal': 0.25,
+    }
+    chain = {'calls': [quote], 'puts': [], 'data_source': 'ibkr_snapshot'}
+
+    counts = fetcher._enrich_ibkr_snapshot_calculations(
+        chain,
+        ticker='AAPL',
+        expiration=expiration,
+        current_price=100.0,
+    )
+
+    contract = chain['calls'][0]
+    assert counts['local_greeks_fallback_count'] == 1
+    assert contract['theta_unit'] == 'USD per calendar day'
+    assert contract['theta_day_count_basis'] == '365 calendar days'
+    assert contract['theta_day_count_basis_verified'] is True
+
+    expected_greeks = fetcher.greeks_calculator.calculate_all_greeks(
+        stock_price=100.0,
+        strike_price=100.0,
+        risk_free_rate=0.05,
+        time_to_expiration=contract['calculation_metadata']['time_to_expiration_years'],
+        volatility=0.25,
+        option_type='call',
+        dividend_yield=0.0,
+        discrete_dividends=[],
+        is_american=True,
+    ).to_dict()
+    assert contract['theta'] == pytest.approx(expected_greeks['theta'])
+
+    normalized_theta, _ = OptimalStrikeCalculator()._normalize_greeks(
+        contract['theta'],
+        contract['vega'],
+        source='IBKR',
+        theta_day_count_basis=contract['theta_day_count_basis'],
+    )
+    assert normalized_theta == pytest.approx(contract['theta'])
+    assert normalized_theta != pytest.approx(contract['theta'] * 252 / 365)
+
+
+def test_data_fetcher_unverified_theta_is_replaced_before_module22_scoring(monkeypatch):
+    fetcher = DataFetcher.__new__(DataFetcher)
+    fetcher.iv_calculator = object()
+    fetcher.greeks_calculator = SimpleNamespace(calculate_all_greeks=lambda **kwargs: SimpleNamespace(
+        delta=0.5, gamma=0.01, theta=-999.0, vega=0.2,
+    ))
+    monkeypatch.setattr(fetcher, 'get_option_pricing_rate', lambda *args, **kwargs: {
+        'rate_decimal': 0.05,
+        'pricing_eligible': True,
+        'source': 'test_term_rate',
+        'as_of': '2026-12-01',
+        'status': 'term_matched_treasury_proxy',
+    })
+    monkeypatch.setattr(fetcher, 'get_discrete_dividends', lambda ticker: [])
+    expiration = next_standard_monthly_expiration(
+        reference_date=date.today() + timedelta(days=30)
+    )
+    quote = {
+        'strike': 100.0,
+        'bid': 4.0,
+        'ask': 4.2,
+        'implied_volatility_decimal': 0.25,
+    }
+
+    fetcher._enrich_ibkr_snapshot_calculations(
+        {'calls': [quote], 'puts': []},
+        ticker='AAPL',
+        expiration=expiration,
+        current_price=100.0,
+    )
+
+    assert quote['theta'] == -999.0
+    assert quote['theta_unit'] == 'basis unverified'
+    assert quote['theta_day_count_basis'] == 'basis unverified'
+    assert quote['theta_day_count_basis_verified'] is False
+
+    row = OptimalStrikeCalculator()._analyze_single_strike(
+        'AAPL', quote, 'call', 100.0, 'long_call', 60, None, None,
+        risk_free_rate=0.05,
+        dividend_yield=0.0,
+        time_to_expiration_years=60 / 365,
+    )
+    assert row is not None
+    assert row.theta_source == 'local_calculator_365_calendar_days'
+    assert row.theta != -999.0
 
 
 def test_calculate_theta_european_uses_calendar_days():

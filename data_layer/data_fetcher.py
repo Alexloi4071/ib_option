@@ -2622,9 +2622,20 @@ class DataFetcher:
                             contract['greeks_source_mixed'] = len(filled_fields) < len(required_greeks)
                             if 'theta' in filled_fields:
                                 contract['theta_source'] = 'local_calculator_fallback'
-                                contract['theta_unit'] = 'USD per trading day'
-                                contract['theta_day_count_basis'] = '252 trading days'
-                                contract['theta_day_count_basis_verified'] = True
+                                theta_basis = local_values.get('theta_day_count_basis')
+                                theta_unit = local_values.get('theta_unit')
+                                theta_basis_verified = (
+                                    local_values.get('model') == 'American Greeks (binomial approximation)'
+                                    and theta_basis == '365 calendar days'
+                                    and theta_unit == 'USD per calendar day'
+                                )
+                                contract['theta_unit'] = (
+                                    theta_unit if theta_basis_verified else 'basis unverified'
+                                )
+                                contract['theta_day_count_basis'] = (
+                                    theta_basis if theta_basis_verified else 'basis unverified'
+                                )
+                                contract['theta_day_count_basis_verified'] = theta_basis_verified
                             if 'vega' in filled_fields:
                                 contract['vega_unit'] = 'USD per volatility point'
                             contract['greeks_source'] = 'local_calculator_fallback'

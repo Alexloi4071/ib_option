@@ -345,7 +345,7 @@ def test_report_does_not_claim_missing_gate_evidence_passed():
     text = render_option_decision_report(result, ticker="NVDA")
 
     assert "技術方向：未提供 gate 證據" in text
-    assert "報價執行品質：未提供 gate 證據" in text
+    assert "執行品質：未提供 gate 證據" in text
 
 
 @pytest.mark.parametrize("change", ["conId", "right", "expiration", "localSymbol"])
@@ -544,6 +544,17 @@ def test_valid_model_preference_is_preserved_without_claiming_validated_win_rate
     candidate["execution_gate"] = "pass"
     candidate["joint_metrics"]["selection_blockers"] = []
     decision.update(action="MODEL_PREFERENCE", eligible_count=1, selected_candidate=candidate)
+    result.update(
+        ibkr_session_stated_by_user="paper",
+        ibkr_enabled=True,
+        ibkr_context={
+            "host": "127.0.0.1",
+            "port": 4002,
+            "client_id": 1403,
+            "read_only": True,
+            "connection": "connected",
+        },
+    )
     text = render_option_decision_report(result, ticker="NVDA")
     assert "優先覆核合約：賣出認沽" in text
     assert "仍須確認帳戶與成交條件" in text
