@@ -3,7 +3,7 @@ from statistics import NormalDist
 
 import pytest
 
-from calculation_layer.expected_value_engine import ExpectedValueEngine
+from calculation_layer.expected_value_engine import ExpectedValueEngine, ScenarioPoint
 
 
 def test_regime_conditioned_ev_rewards_cheap_surface_for_long_premium():
@@ -174,43 +174,140 @@ def test_regime_conditioned_ev_rewards_rich_surface_for_short_premium():
     assert rich_surface["regime_context"]["surface_regime"] == "rich_to_surface"
 
 
-def test_event_volatility_penalizes_long_premium_ev():
+def test_event_crush_reprices_remaining_time_value_symmetrically():
     engine = ExpectedValueEngine()
-
-    no_event = engine.evaluate_option_trade(
+    trade = dict(
         current_price=100.0,
         strike=100.0,
         premium=4.0,
         option_type="put",
-        strategy_type="long_put",
         days_to_expiration=20,
         annualized_volatility=0.42,
         direction_bias="bearish",
         direction_strength=0.45,
         contract_multiplier=100,
+        holding_horizons_days=[2, 3, 7, 20],
     )
-    event = engine.evaluate_option_trade(
-        current_price=100.0,
-        strike=100.0,
-        premium=4.0,
-        option_type="put",
-        strategy_type="long_put",
-        days_to_expiration=20,
-        annualized_volatility=0.42,
-        direction_bias="bearish",
-        direction_strength=0.45,
-        contract_multiplier=100,
-        event_volatility_context={
-            "passes_through_event": True,
-            "vol_crush_risk": "high",
-            "expected_crush_bias": -0.08,
-        },
+    event_context = {
+        "passes_through_event": True,
+        "days_to_event": 3,
+        "vol_crush_risk": "high",
+        "expected_crush_bias": -0.08,
+    }
+    long = engine.evaluate_option_trade(
+        strategy_type="long_put", event_volatility_context=event_context, **trade
+    )
+    short = engine.evaluate_option_trade(
+        strategy_type="short_put", event_volatility_context=event_context, **trade
     )
 
-    assert event["event_volatility_adjustment_per_contract"] < 0
-    assert event["expected_value_per_contract"] < no_event["expected_value_per_contract"]
-    assert event["regime_context"]["event_regime"] == "high"
-    assert event["regime_adjusted_volatility"] > event["annualized_volatility"]
+    assert long["regime_context"]["event_regime"] == short["regime_context"]["event_regime"] == "high"
+    assert long["regime_adjusted_volatility"] == short["regime_adjusted_volatility"]
+    assert long["regime_adjusted_volatility"] > long["annualized_volatility"]
+    for long_point, short_point in zip(long["scenario_distribution"], short["scenario_distribution"], strict=True):
+        assert long_point["terminal_price"] == short_point["terminal_price"]
+        assert long_point["probability"] == short_point["probability"]
+        assert long_point["payoff_per_share"] == -short_point["payoff_per_share"]
+    assert long["event_volatility_adjustment_per_contract"] == short["event_volatility_adjustment_per_contract"] == 0.0
+    assert long["expected_value_per_contract"] == -short["expected_value_per_contract"]
+
+    long_holds = {item["days"]: item for item in long["holding_horizon_scenarios"]}
+    short_holds = {item["days"]: item for item in short["holding_horizon_scenarios"]}
+    for day in (2, 3, 20):
+        assert long_holds[day]["event_volatility_adjustment_per_contract"] == 0.0
+        assert short_holds[day]["event_volatility_adjustment_per_contract"] == 0.0
+    assert long_holds[20]["expected_time_value_per_share"] == 0.0
+    assert long_holds[7]["expected_time_value_per_share"] > 0
+    assert long_holds[7]["event_volatility_adjustment_per_contract"] < 0
+    assert long_holds[7]["event_volatility_adjustment_per_contract"] == -short_holds[7]["event_volatility_adjustment_per_contract"]
+    assert long_holds[7]["expected_value_per_contract"] == -short_holds[7]["expected_value_per_contract"]
+
+
+def test_seven_day_hold_keeps_thirty_eight_days_of_time_value():
+    result = ExpectedValueEngine().evaluate_option_trade(
+        current_price=100.0,
+        strike=100.0,
+        premium=2.0,
+        option_type="call",
+        strategy_type="long_call",
+        days_to_expiration=45,
+        annualized_volatility=0.30,
+        contract_multiplier=100,
+        holding_horizons_days=[7, 45],
+    )
+
+    early, expiry = result["holding_horizon_scenarios"]
+    assert early["remaining_years"] == pytest.approx(38 / 365, abs=1e-8)
+    assert early["valuation_method"] == "black_scholes_zero_carry"
+    assert early["expected_time_value_per_share"] > 0
+    median_stock_price = 100.0 * math.exp(-0.5 * 0.30**2 * 7 / 365)
+    sigma_root_time = 0.30 * math.sqrt(38 / 365)
+    d1 = math.log(median_stock_price / 100.0) / sigma_root_time + sigma_root_time / 2
+    d2 = d1 - sigma_root_time
+    normal = NormalDist()
+    expected_mark = median_stock_price * normal.cdf(d1) - 100.0 * normal.cdf(d2)
+    assert early["payoff_p50_per_contract"] == pytest.approx((expected_mark - 2.0) * 100, abs=0.005)
+    assert expiry["expected_time_value_per_share"] == 0.0
+    assert expiry["expected_value_per_contract"] == result["expected_value_per_contract"]
+
+
+def test_short_put_expected_return_uses_max_loss(monkeypatch):
+    engine = ExpectedValueEngine()
+    monkeypatch.setattr(engine, "_scenario_grid", lambda **kwargs: [ScenarioPoint(0.0, 1.0, 99.2, 0.0, 0.0)])
+    result = engine.evaluate_option_trade(
+        current_price=100.0,
+        strike=100.0,
+        premium=1.0,
+        option_type="put",
+        strategy_type="short_put",
+        days_to_expiration=45,
+        annualized_volatility=0.30,
+        contract_multiplier=100,
+    )
+    assert result["expected_value_per_contract"] == 20.0
+    assert result["expected_return_basis"] == "short_put_max_loss"
+    assert result["expected_return_ratio"] == pytest.approx(20 / 9900, abs=0.00005)
+
+
+def test_unlimited_short_call_does_not_report_return_on_the_entry_premium():
+    result = ExpectedValueEngine().evaluate_option_trade(
+        current_price=100.0,
+        strike=100.0,
+        premium=1.0,
+        option_type="call",
+        strategy_type="short_call",
+        days_to_expiration=45,
+        annualized_volatility=0.30,
+        contract_multiplier=100,
+    )
+    assert result["expected_return_basis"] == "unlimited_short_call_loss"
+    assert result["expected_return_ratio"] is None
+    assert result["expected_value_per_contract"] is not None
+
+
+def test_expected_value_overlay_only_affects_score_through_the_return_ratio(monkeypatch):
+    engine = ExpectedValueEngine()
+    monkeypatch.setattr(engine, "_scenario_grid", lambda **kwargs: [ScenarioPoint(0.0, 1.0, 103.0, 0.0, 0.0)])
+    result = engine.evaluate_option_trade(
+        current_price=100.0,
+        strike=100.0,
+        premium=3.0,
+        option_type="call",
+        strategy_type="long_call",
+        days_to_expiration=45,
+        annualized_volatility=0.30,
+        iv_hv_ratio=1.25,
+        surface_dislocation_percent_points=-3.0,
+        contract_multiplier=100,
+    )
+    assert result["regime_context"]["volatility_regime"] == "rich_iv"
+    assert result["regime_context"]["volatility_multiplier"] == 1.0
+    assert result["expected_value_before_overlays_per_contract"] == 0.0
+    assert result["expected_value_overlay_per_contract"] == 75.0
+    assert result["expected_value_per_contract"] == 75.0
+    assert result["score_components"]["expected_return_ratio"] == 0.25
+    assert result["score_components"]["overlay_adjustment_per_contract"] == 75.0
+    assert result["score"] == 50.0 + 0.25 * 32.0 - 0.5 * 32.0
 
 
 def test_ev_reports_calendar_day_basis_and_allows_explicit_trading_basis():

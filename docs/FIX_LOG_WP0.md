@@ -425,3 +425,15 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - 生產差異共 4 個檔案，新增 22 行、刪除 9 行。另附本紀錄及離線測試日誌。
 - 在乾淨工作樹執行專項與既有測試，232 個通過、1 個 eventkit 棄用警告，70.38 秒。專項採用暫存測試檔，原有斷言保留。[可重現指令與日誌](../output/verify/wp1-min/M-04.log)
 
+### M-05 提早平倉估值與 EV 評分 — PASS
+
+- Commit: 待本任務提交 — `WP1-min: M-05 early-hold EV and risk denominator`
+- Files changed: `calculation_layer/expected_value_engine.py`; `tests/test_expected_value_engine_regime.py`; this FIX_LOG; `output/verify/wp1-min/M-05.log`.
+- Old behaviour → New behaviour: 提早平倉把持有日當到期日並只用內含價值 → 以持有日的標的分布及剩餘 DTE 用 Black–Scholes 評估期權市價。到期案例保留純內含價值。事件 IV 回落只在事件已發生且尚有時間價值時重估市價，並以同一標的分布對 Long／Short 等額反向反映。IV/HV >= 1.25 不再把模擬波動率加 0.08。Short Put 回報分母由權利金改為 `K - premium` 的每股最大虧損，無限風險 Short Call 不報回報比率。EV overlay 只透過 EV 一次加入，分數不再重複加 overlay。
+- Old assertion → New assertion: 舊事件測試要求到期仍有 Long premium 扣減 → 驗證到期事件時間價值調整為 `$0`，7 日提早平倉仍有剩餘時間價值，事件後 Long／Short 的市價調整等額反向，並驗證 Short Put 的 `$20 / $9,900 ≈ 0.00202` 回報比率。
+- IV/HV choice: rich IV 保留同一 underlying distribution，移除原先 Long 的 `+0.08` volatility multiplier。高 IV 的風險溢價仍按原有 overlay 計算，避免把昂貴 IV 轉成更寬的 Long 損益分布。
+- Test command: `$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'; python -m pytest tests/test_expected_value_engine_regime.py -q` → `18 passed in 1.71s`; regression command → `242 passed, 1 warning in 50.14s`. 完整輸出見 [M-05.log](../output/verify/wp1-min/M-05.log)。
+- IBKR session: stated=none, mode=offline, port=none, host=none, market_data_type=unknown, session_mismatch=false. No Gateway or order path was exercised.
+- Artifact: [M-05.log](../output/verify/wp1-min/M-05.log).
+- Known limitation: 提早平倉使用無股息、零利率 Black–Scholes 作為目前 EV 引擎的剩餘期限標記估值。M-05 檔案範圍未列利率或股息資料入口，因此未自行新增資料來源。
+
