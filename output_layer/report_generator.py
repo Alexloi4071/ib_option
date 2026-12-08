@@ -7295,15 +7295,19 @@ class ReportGenerator:
                     premium = exp.get('premium', 0) or 0.0
                     premium_basis = exp.get('premium_basis') or '-'
                     iv = exp.get('iv')
-                    theta_pct = exp.get('theta_pct', 0) or 0.0
+                    theta_pct = exp.get('theta_pct')
+                    theta_display = '未提供' if theta_pct is None else f'{theta_pct:5.2f}'
                     score = exp.get('score', 0) or 0
                     grade = exp.get('grade', '-') or '-'
                     iv_display = '  N/A' if iv is None else f"{iv:5.1f}"
 
-                    report += f"  {expiry:12} | {days_display:>4} | ${premium:5.2f} | {iv_display} | {theta_pct:5.2f} | {score:3}({grade})"
+                    report += f"  {expiry:12} | {days_display:>4} | ${premium:5.2f} | {iv_display} | {theta_display} | {score:3}({grade})"
                     if premium_basis != '-':
                         report += f" [{premium_basis}]"
                     report += "\n"
+            theta_curve = strategy_data.get('theta_analysis') or {}
+            if theta_curve.get('warning'):
+                report += f"  Theta 曲線｜{theta_curve['warning']}\n"
             if rec and rec.get('best_expiration'):
                 best_trading_days = rec.get('best_trading_days', rec.get('best_days'))
                 best_calendar_days = rec.get('best_calendar_days', rec.get('best_days'))

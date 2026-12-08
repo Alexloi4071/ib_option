@@ -275,3 +275,36 @@ def test_module27_pipeline_quote_requirement_blocks_reference_price_fallback():
         'lastPrice': 1.05,
     }
     assert MultiExpiryAnalyzer._resolve_premium_details(missing_bid) == (None, None)
+
+
+def test_theta_acceleration_uses_calendar_spacing_and_all_available_observations():
+    analyzer = MultiExpiryAnalyzer()
+    curve = [
+        {'expiration': f'expiry-{days}', 'calendar_days': days, 'days': days,
+         'theta_pct': theta, 'strike': 100}
+        for days, theta in ((4, 9.0), (12, 4.0), (21, 1.7), (33, 1.1), (48, 0.8))
+    ]
+    result = analyzer._analyze_theta_curve(list(reversed(curve)))
+    assert result['acceleration_calendar_dte'] == 12
+    assert result['acceleration_status'] == 'observed'
+    assert result['missing_theta_count'] == 0
+    assert result['avg_theta_pct'] == 3.32
+
+    insufficient = analyzer._analyze_theta_curve([
+        curve[0], dict(curve[1], theta_pct=None), curve[2], dict(curve[3], strike=105), curve[4],
+    ])
+    assert insufficient['acceleration_point'] is None
+    assert insufficient['acceleration_status'] == 'insufficient_comparable_expiries'
+    assert insufficient['missing_theta_count'] == 1
+
+
+def test_comparison_excludes_unverified_theta_from_expiry_decay():
+    analyzer = MultiExpiryAnalyzer()
+    contract = {'strike': 100, 'lastPrice': 2, 'theta': -0.1, 'delta': 0.5}
+    expiry = {'expiration': '2026-12-31', 'days': 30, 'atm_call': contract}
+    unverified = analyzer._analyze_single_expiration(expiry, 100, 'long_call')
+    assert unverified['theta'] == -0.1
+    assert unverified['theta_pct'] is None
+    contract.update(theta_day_count_basis='365 calendar days', theta_day_count_basis_verified=True)
+    verified = analyzer._analyze_single_expiration(expiry, 100, 'long_call')
+    assert verified['theta_pct'] == 5.0

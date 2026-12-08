@@ -11,6 +11,7 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from calculation_layer.event_volatility_context import build_event_volatility_context
+from calculation_layer.module16_greeks import calendar_day_theta
 from calculation_layer.volatility_units import (
     MAX_DECIMAL_VOL,
     decimal_field_to_percent,
@@ -524,6 +525,7 @@ class MultiExpiryAnalyzer:
                             "trading_days": exp_analysis.get("trading_days"),
                             "calendar_days": exp_analysis.get("calendar_days"),
                             "time_to_expiration_years": exp_analysis.get("time_to_expiration_years"),
+                            "strike": exp_analysis.get("strike"),
                             "premium": exp_analysis.get("premium"),
                             "premium_basis": exp_analysis.get("premium_basis"),
                             "iv": exp_analysis.get("iv"),
@@ -660,8 +662,12 @@ class MultiExpiryAnalyzer:
                 iv_decimal = decimal_vol(option_data.get("implied_volatility"))
             iv_pct = decimal_field_to_percent(iv_decimal)
 
-            theta = self._coerce_optional_float(option_data.get("theta"))
-            theta_available = theta is not None
+            raw_theta = self._coerce_optional_float(option_data.get("theta"))
+            theta_daily = calendar_day_theta(
+                raw_theta, option_data.get("theta_day_count_basis"),
+                verified=option_data.get("theta_day_count_basis_verified") is True,
+            )
+            theta_available = theta_daily is not None
 
             delta = self._coerce_optional_float(option_data.get("delta"))
             delta_available = delta is not None
@@ -684,14 +690,14 @@ class MultiExpiryAnalyzer:
                 )
             if not theta_available:
                 data_quality_warnings.append(
-                    "Theta is unavailable; expiry score excludes theta-decay benefit."
+                    "Theta is unavailable or its daily basis is unverified; expiry score excludes theta decay."
                 )
             if not delta_available:
                 data_quality_warnings.append(
                     "Delta is unavailable; long-option delta leverage proxy is not computed."
                 )
 
-            theta_daily = abs(theta) if theta_available else None
+            theta_daily = max(-theta_daily, 0.0) if theta_available else None
             theta_pct = (theta_daily / premium) * 100 if theta_daily is not None and premium > 0 else None
             if strategy_type.startswith("short"):
                 annualized_return = (
@@ -731,7 +737,7 @@ class MultiExpiryAnalyzer:
                 "iv_available": iv_decimal is not None,
                 "delta": round(abs(delta), 4) if delta_available else None,
                 "delta_available": delta_available,
-                "theta": round(theta, 4) if theta_available else None,
+                "theta": round(raw_theta, 4) if raw_theta is not None else None,
                 "theta_available": theta_available,
                 "theta_daily": round(theta_daily, 4) if theta_daily is not None else None,
                 "theta_pct": round(theta_pct, 2) if theta_pct is not None else None,
@@ -1007,60 +1013,69 @@ class MultiExpiryAnalyzer:
         return result
 
     def _analyze_theta_curve(self, comparison_table: List[Dict[str, Any]]) -> Dict[str, Any]:
-        if not comparison_table:
-            return {"status": "no_data"}
+        theta_curve = []
+        for expiry in comparison_table:
+            years = self._coerce_optional_float(expiry.get("time_to_expiration_years"))
+            calendar_dte = years * 365.0 if years is not None else self._coerce_optional_float(expiry.get("calendar_days"))
+            theta_curve.append({
+                "expiration": expiry.get("expiration"),
+                "days": expiry.get("days"),
+                "calendar_dte": calendar_dte,
+                "strike": expiry.get("strike"),
+                "theta_pct": self._coerce_optional_float(expiry.get("theta_pct")),
+                "premium": expiry.get("premium"),
+            })
+        theta_curve.sort(key=lambda row: row["calendar_dte"] if row["calendar_dte"] is not None else math.inf)
+        known_theta = [row["theta_pct"] for row in theta_curve if row["theta_pct"] is not None]
+        missing_count = len(theta_curve) - len(known_theta)
 
-        sorted_by_days = sorted(comparison_table, key=lambda item: item.get("days", 0))
-        theta_curve = [
-            {
-                "days": exp.get("days"),
-                "theta_pct": exp.get("theta_pct"),
-                "premium": exp.get("premium"),
-            }
-            for exp in sorted_by_days
-        ]
-
-        acceleration_point = None
-        known_theta_values = []
-        for exp in sorted_by_days:
-            theta_pct = self._coerce_optional_float(exp.get("theta_pct"))
-            if theta_pct is None:
+        acceleration = None
+        highest_curvature = 0.0
+        evaluated_triplets = 0
+        for near, center, far in zip(theta_curve, theta_curve[1:], theta_curve[2:]):
+            if any(row["calendar_dte"] is None or row["theta_pct"] is None for row in (near, center, far)):
                 continue
-            known_theta_values.append(theta_pct)
-            if theta_pct > 3:
-                acceleration_point = exp.get("days")
-                break
-
-        avg_theta = (sum(known_theta_values) / len(known_theta_values)) if known_theta_values else None
-        missing_theta_count = len(sorted_by_days) - len(known_theta_values)
+            # Hold strike constant. Different contracts can otherwise look
+            # like a steepening expiry curve solely due to moneyness.
+            if center["strike"] is None or near["strike"] != center["strike"] or center["strike"] != far["strike"]:
+                continue
+            near_gap = center["calendar_dte"] - near["calendar_dte"]
+            far_gap = far["calendar_dte"] - center["calendar_dte"]
+            if near_gap <= 0 or far_gap <= 0:
+                continue
+            evaluated_triplets += 1
+            near_slope = (center["theta_pct"] - near["theta_pct"]) / near_gap
+            far_slope = (far["theta_pct"] - center["theta_pct"]) / far_gap
+            if near_slope >= 0 or math.isclose(near_slope, far_slope, abs_tol=1e-12):
+                continue
+            curvature = 2.0 * (far_slope - near_slope) / (near_gap + far_gap)
+            if curvature > highest_curvature:
+                acceleration = center
+                highest_curvature = curvature
 
         return {
             "theta_curve": theta_curve,
-            "acceleration_point": acceleration_point,
-            "avg_theta_pct": round(avg_theta, 2) if avg_theta is not None else None,
-            "missing_theta_count": missing_theta_count,
-            "warning": (
-                f"Theta decay starts accelerating inside {acceleration_point} trading days."
-                if acceleration_point is not None
-                else (
-                    f"Theta is unavailable for {missing_theta_count} expiration candidates."
-                    if missing_theta_count else None
-                )
+            "acceleration_point": acceleration["days"] if acceleration is not None else None,
+            "acceleration_calendar_dte": acceleration["calendar_dte"] if acceleration is not None else None,
+            "acceleration_expiration": acceleration["expiration"] if acceleration is not None else None,
+            "acceleration_status": (
+                "observed" if acceleration is not None
+                else "no_acceleration_observed" if evaluated_triplets else "insufficient_comparable_expiries"
             ),
-            "suggestion": self._theta_suggestion(acceleration_point),
+            "acceleration_method": "largest_positive_local_curvature_of_daily_decay_pct",
+            "avg_theta_pct": round(sum(known_theta) / len(known_theta), 2) if known_theta else None,
+            "missing_theta_count": missing_count,
+            "suggestion": (
+                "可比較加速點前後嘅到期日及每日權利金衰減。"
+                if acceleration is not None else None
+            ),
+            "warning": (
+                f"同一行使價的衰減曲線在約 {acceleration['calendar_dte']:.1f} 個日曆日最明顯變陡。"
+                if acceleration is not None
+                else "需至少三個相鄰到期日的同一行使價及已確認日基準 Theta，才能評估加速。"
+                if not evaluated_triplets else None
+            ),
         }
-
-    def _theta_suggestion(self, acceleration_point: Optional[int]) -> str:
-        if acceleration_point is None:
-            return "Theta decay stays manageable across the analyzed expiries."
-        if acceleration_point <= 7:
-            return "Avoid very short-dated contracts unless the setup is explicitly tactical."
-        if acceleration_point <= 14:
-            return "Prefer expiries beyond 30 trading days to keep theta decay under control."
-        return (
-            f"Use expiries beyond roughly {acceleration_point + 7} trading days"
-            " if you want more time before theta accelerates."
-        )
 
     def compare_for_long_strategy(
         self,

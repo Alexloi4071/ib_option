@@ -1,0 +1,16 @@
+Check representative same-strike curve curvature on irregularly spaced calendar DTE, full coverage accounting, and unknown Theta-basis handling.
+Version before staged change: aa3552e3f4e56a6ca0dbde79b0f6a92172b12e02
+Started UTC: 2026-12-08T17:14:22.333205+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module27_expiry_choice_integration.py tests/test_br02_module27_preservation.py tests/test_module32_contract_terms.py tests/test_report_summary_consistency.py tests/test_module22_priority_a3.py -q
+........................................................................ [ 57%]
+......................................................                   [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+126 passed, 1 warning in 9.84s
+
+Exit code: 0
