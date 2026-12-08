@@ -613,3 +613,18 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - 效能數字使用固定離線輸入。實際行情供應商及連線速度另外取決於交易時段及回傳狀態。 [基線](../output/verify/wp1-min/A-2-baseline.log) · [修正後](../output/verify/wp1-min/A-2-benchmark.log) · [兩到期日測試](../output/verify/wp1-min/A-2-two-expiry.log)
 - 最後重新讀取原版 2026-11-25 NVDA 保存快照。256 列候選核對 1,176 個公式欄位，計算差異 0，報告披露通過。35 列可覆核，221 列只供診斷，最終合資格 0。88 列缺入場價，資料稽核為 `PARTIAL`，來源雜湊前後一致。 [重新運算](../output/verify/wp1-min/final-saved-nvda.log) · [公式及報告核對](../output/verify/wp1-min/final-saved-nvda-audit.log)
 - WP1-minimal 的 M-00 至 M-08 和附錄 A-1.1 至 A-1.16 均有獨立測試及提交。M-09 為使用者批准延後。M-10 唯讀 Paper 連線及流程已驗收，資料稽核保留 `PARTIAL`，T-36 由使用者處理。
+
+### 發布前整體覆核
+
+| 規格 | 最終結果 |
+| --- | --- |
+| M-00–M-08 | 9 項程式修正及驗證已提交。 |
+| M-09 | 依使用者決定 `web not used — deferred`。 |
+| M-10 | Paper 唯讀流程及報告通過。供應商證據不足，資料驗收維持 `PARTIAL`。 |
+| A-1.1–A-1.16 | 16 項已分別修正、測試及提交。 |
+| A-2 | 重算、資料擷取、報告輸出、掃描器及清理已按上述表格核對。 |
+| T-36 | 供應商金鑰撤銷及 Git 歷史清理由使用者處理。 |
+
+- 由 GitHub `ib_option/main` 的 `5d63e06` 順序套入 WP1 差異。對照修訂分支確認 142 個提交範圍的檔案均已納入，包含三項代碼刪除。兩份先前遠端缺少的驗證腳本隨 M-00 納入。FIX_LOG 合併舊紀錄及本次修訂。出版提交亦移除 Module 29 兩個行末空格，AST 與測試版本相同。
+- 發布候選 `f20df1d` 的離線全套測試為 1,205 通過、0 失敗、1 跳過、5 警告，165.41 秒。跳過的是需要 Gateway 的整合測試。 [發布候選測試](../output/verify/wp1-min/publish-full.log)
+- 用修訂版離線重評 12 月 8 日 Paper 唯讀保存快照。NVDA 與 GOOG 共 338 張合約、676 列候選、核對 4,424 個公式欄位，差異 0。兩個標的各為 `NO_TRADE`、合資格 0。44 列缺入場價，稽核為 `PARTIAL`。快照 SHA-256 前後一致。 [保存快照回歸](../output/verify/wp1-min/final-saved-paper.log)

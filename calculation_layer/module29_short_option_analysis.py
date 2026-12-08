@@ -43,7 +43,7 @@ class ShortOptionAnalyzer:
     ) -> Dict[str, Any]:
         """分析 Short Call (看跌/盤整)"""
         return self._analyze_short(
-            stock_price, strike_price, premium, days_to_expiration, 
+            stock_price, strike_price, premium, days_to_expiration,
             delta, theta, iv, 'call', margin_requirement, contract_multiplier,
             iv_rank, realized_volatility_pct,
         )
@@ -65,7 +65,7 @@ class ShortOptionAnalyzer:
     ) -> Dict[str, Any]:
         """分析 Short Put (看漲/盤整)"""
         return self._analyze_short(
-            stock_price, strike_price, premium, days_to_expiration, 
+            stock_price, strike_price, premium, days_to_expiration,
             delta, theta, iv, 'put', margin_requirement, contract_multiplier,
             iv_rank, realized_volatility_pct,
         )

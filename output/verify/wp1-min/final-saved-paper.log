@@ -1,0 +1,47 @@
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Offline Paper snapshot SHA-256: b9d4ffe6a06f77159f8e02e40a2c2d7266af57f31d21ccac4d6177c71452b47b
+Command: D:\anaconda3\python.exe scripts/revalue_saved_option_snapshot.py output\verify\wp1-min\M-10-rerun-paper\paper_20261208_235427_NVDA_GOOG_20270115_rth.json --output-dir output\verify\wp1-min\final-saved-paper --user-report-dir output\verify\wp1-min\final-saved-paper
+2026-12-09 02:08:34,220 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+2026-12-09 02:08:34,555 - calculation_layer.module24_technical_direction - INFO - * Module 24 技術方向分析器已初始化
+2026-12-09 02:08:34,568 - calculation_layer.module24_technical_direction - INFO - * Module 24 技術方向分析器已初始化
+2026-12-09 02:10:41,205 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+2026-12-09 02:10:41,239 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+2026-12-09 02:10:42,142 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+2026-12-09 02:10:42,176 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+{"json_file": "output\\verify\\wp1-min\\final-saved-paper\\paper_20261208_235427_NVDA_GOOG_20270115_rth_historical_revaluation.json", "markdown_file": "output\\verify\\wp1-min\\final-saved-paper\\paper_20261208_235427_NVDA_GOOG_20270115_rth_historical_revaluation.md", "analysis_file": "output\\verify\\wp1-min\\final-saved-paper\\paper_20261208_235427_NVDA_GOOG_20270115_rth_historical_revaluation_analysis.json", "report_files": ["output\\verify\\wp1-min\\final-saved-paper\\GOOG\\report_GOOG_20261208_235427_integrated.txt", "output\\verify\\wp1-min\\final-saved-paper\\NVDA\\report_NVDA_20261208_235427_integrated.txt"]}
+
+Replay exit code: 0
+Command: D:\anaconda3\python.exe scripts/audit_saved_rth_acceptance.py output\verify\wp1-min\final-saved-paper\paper_20261208_235427_NVDA_GOOG_20270115_rth_historical_revaluation_analysis.json --output output\verify\wp1-min\final-saved-paper\acceptance.json
+{
+  "status": "PARTIAL",
+  "internal_consistency": "PARTIAL",
+  "report_disclosure": "not_requested",
+  "unique_ranked_rows": 676,
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "output": "output\\verify\\wp1-min\\final-saved-paper\\acceptance.json"
+}
+
+Audit exit code: 2
+{
+  "source_contracts": 338,
+  "candidate_rows": 676,
+  "formula_fields_checked": 4424,
+  "mismatches": 0,
+  "limitations": {
+    "missing_numeric_payoff_input": 44,
+    "persisted_full_candidate_rows": 676
+  },
+  "joint": {
+    "NVDA:2027-01-15": {
+      "action": "NO_TRADE",
+      "eligible": 0
+    },
+    "GOOG:2027-01-15": {
+      "action": "NO_TRADE",
+      "eligible": 0
+    }
+  }
+}
+Source SHA-256 after: b9d4ffe6a06f77159f8e02e40a2c2d7266af57f31d21ccac4d6177c71452b47b
