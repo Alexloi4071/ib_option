@@ -49,7 +49,7 @@ from datetime import datetime
 
 # 導入依賴模塊
 from calculation_layer.module15_black_scholes import BlackScholesCalculator
-from calculation_layer.american_option_pricer import AmericanOptionPricer
+from calculation_layer.american_option_pricer import AmericanOptionPricer, dividends_before_expiration
 
 logger = logging.getLogger(__name__)
 
@@ -472,7 +472,8 @@ class ImpliedVolatilityCalculator:
         # an otherwise valid quote look non-convergent.  Derive the minimum
         # feasible volatility from the lattice spacing and retain the model's
         # configured lower bound as the floor.
-        effective_dividend_yield = 0.0 if discrete_dividends else float(dividend_yield or 0.0)
+        valid_dividends = dividends_before_expiration(discrete_dividends, time_to_expiration)
+        effective_dividend_yield = 0.0 if valid_dividends else float(dividend_yield or 0.0)
         dt = float(time_to_expiration) / tree_steps
         crr_floor = abs(float(risk_free_rate) - effective_dividend_yield) * math.sqrt(dt)
         low = max(float(self.min_volatility), crr_floor * (1.0 + 1e-6))
@@ -491,7 +492,7 @@ class ImpliedVolatilityCalculator:
                 volatility=volatility,
                 option_type=option_type,
                 dividend_yield=dividend_yield,
-                discrete_dividends=discrete_dividends,
+                discrete_dividends=valid_dividends,
                 steps=tree_steps,
             ).american_price
 

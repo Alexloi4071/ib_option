@@ -1,0 +1,16 @@
+Verify dividend filtering uses the same valuation/expiry interval in the American tree, European floor and public IV inversion.
+Version before staged change: c4c4b77803df190428edded83c1d5d735bfa0e01
+Started UTC: 2026-12-08T17:38:05.782220+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_american_option_pricer.py tests/test_american_vs_european.py tests/test_dividend_aware_iv.py tests/test_option_calculation_units.py tests/test_ibkr_option_model_mapping.py -q
+........................................................................ [ 83%]
+..............                                                           [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+86 passed, 1 warning in 8.64s
+
+Exit code: 0

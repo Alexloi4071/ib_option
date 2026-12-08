@@ -1,0 +1,32 @@
+Verify dividend filtering uses the same valuation/expiry interval in the American tree, European floor and IV inversion.
+Version before staged change: c4c4b77803df190428edded83c1d5d735bfa0e01
+Started UTC: 2026-12-08T17:36:54.678524+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_american_option_pricer.py tests/test_american_vs_european.py tests/test_dividend_aware_iv.py tests/test_option_calculation_units.py tests/test_ibkr_option_model_mapping.py -q
+......F................................................................. [ 83%]
+..............                                                           [100%]
+================================== FAILURES ===================================
+_ test_american_iv_uses_yield_in_tree_floor_when_dividends_are_outside_expiry _
+
+    def test_american_iv_uses_yield_in_tree_floor_when_dividends_are_outside_expiry():
+        from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
+    
+        inputs = dict(stock_price=100, strike_price=100, time_to_expiration=.5,
+                      risk_free_rate=.01, dividend_yield=.12, option_type='put',
+                      discrete_dividends=[(.6, 2)])
+        price = AmericanOptionPricer().calculate_american_price(**inputs, volatility=.22).american_price
+>       result = ImpliedVolatilityCalculator().calculate_iv(**inputs, market_price=price, is_american=True)
+E       AttributeError: 'ImpliedVolatilityCalculator' object has no attribute 'calculate_iv'
+
+tests\test_american_option_pricer.py:66: AttributeError
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_american_option_pricer.py::test_american_iv_uses_yield_in_tree_floor_when_dividends_are_outside_expiry
+1 failed, 85 passed, 1 warning in 8.71s
+
+Exit code: 1

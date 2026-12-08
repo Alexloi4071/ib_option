@@ -588,3 +588,8 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - Module 47 缺資料或到期前無適用事件時不再輸出預期 IV 收縮 0.0。有估算時標明為基於時間及可用 IV 的啟發式結果。JSON 空值、CSV 空白及 TXT 未提供互相一致，舊報告的零值轉成空值只發生於重新輸出。
 - Module 31 保留 `saved_local_oi_history` 閘門，另拒絕無效日期及負數／無限 OI。既有推定 OI 無法生成 Max Pain／GEX 的測試通過。
 - 初次回歸發現 CSV 字串化 `None`，已改空白欄位。重跑 224 項通過、1 項警告，20.40 秒。 [初次檢查](../output/verify/wp1-min/A-1.15-initial.log) · [測試及命令](../output/verify/wp1-min/A-1.15.log)
+
+### A-1.16 美式股息期限 — PASS
+
+- 美式樹、歐式價格下限及美式 IV 的可行波動率下限使用同一離散股息期間，只接納估值後、到期前的付款。所有付款都在期限外時，三者保留原有連續股息率。測試包含界線日、到期後及同時有有效與無效付款的 Call／Put。
+- 反推 IV 測試改用實際公開入口 `calculate_implied_volatility` 後通過，驗證含連續股息率的到期外股息案例由定價反推 22% IV。86 項離線回歸通過、1 項警告，8.64 秒。 [初次測試](../output/verify/wp1-min/A-1.16-initial.log) · [測試及命令](../output/verify/wp1-min/A-1.16.log)

@@ -38,6 +38,12 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+
+def dividends_before_expiration(dividends, horizon: float) -> list[tuple[float, float]]:
+    """Select cash flows strictly between valuation and expiration."""
+    return [(event_time, amount) for event_time, amount in (dividends or ()) if 0 < event_time < horizon]
+
+
 @dataclass
 class AmericanPricingResult:
     """美式期權定價與 Greeks 結果"""
@@ -124,13 +130,8 @@ class AmericanOptionPricer:
         if steps < 3:
             steps = 3  # 需要至少 3 步來提取 Gamma
 
-        # 離散股息處理 (John Hull Ch. 21.3)
-        if discrete_dividends is None:
-            discrete_dividends = []
-            
-        # 過濾出到期日之前的股息
-        valid_divs = [(t_div, amt) for t_div, amt in discrete_dividends if 0 < t_div <= T]
-        
+        valid_divs = dividends_before_expiration(discrete_dividends, T)
+
         S_star = S
         if valid_divs:
             # 扣除所有期間股息的現值得到無股息資產價格 S*
@@ -272,47 +273,25 @@ class AmericanOptionPricer:
         import datetime
         calc_date = datetime.datetime.now().strftime("%Y-%m-%d")
 
-        # 1. 基準歐式價格
-        # 2. 準備歐式黑休斯模型需要的股息調整
-        bs_dividend_yield = dividend_yield
-        if discrete_dividends and time_to_expiration > 0:
-            # 轉換離散股息為近似的連續股息率（或調整 S），此處簡單將 S 調整
-            valid_divs = [(t_div, amt) for t_div, amt in discrete_dividends if 0 < t_div <= time_to_expiration]
-            pv_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
-            
-            # 調用 BS 時使用調整後的 S，且不使用連續股息率
-            bs_result = self.bs_calculator.calculate_option_price(
-                stock_price=max(0.01, stock_price - pv_divs),
-                strike_price=strike_price,
-                risk_free_rate=risk_free_rate,
-                time_to_expiration=time_to_expiration,
-                volatility=volatility,
-                option_type=option_type,
-                dividend_yield=0.0,
-                # The European value is an internal CRR benchmark. Its input
-                # validation must not make solver-bound trial volatilities
-                # look like observed market IV in the runtime log.
-                log_validation_warnings=False,
-            )
-        else:
-            bs_result = self.bs_calculator.calculate_option_price(
-                stock_price=stock_price,
-                strike_price=strike_price,
-                risk_free_rate=risk_free_rate,
-                time_to_expiration=time_to_expiration,
-                volatility=volatility,
-                option_type=option_type,
-                dividend_yield=dividend_yield,
-                log_validation_warnings=False,
-            )
-            
+        valid_divs = dividends_before_expiration(discrete_dividends, time_to_expiration)
+        pv_divs = sum(amount * math.exp(-risk_free_rate * event_time) for event_time, amount in valid_divs)
+        bs_result = self.bs_calculator.calculate_option_price(
+            stock_price=stock_price - pv_divs,
+            strike_price=strike_price,
+            risk_free_rate=risk_free_rate,
+            time_to_expiration=time_to_expiration,
+            volatility=volatility,
+            option_type=option_type,
+            dividend_yield=0.0 if valid_divs else dividend_yield,
+            log_validation_warnings=False,
+        )
         euro_price = bs_result.option_price
 
         # 3. 美式價格與 Greeks
         am_price, delta, gamma, theta = self.price_binomial_tree(
             S=stock_price, K=strike_price, T=time_to_expiration,
             r=risk_free_rate, sigma=volatility, option_type=option_type,
-            q=dividend_yield, discrete_dividends=discrete_dividends, steps=steps
+            q=dividend_yield, discrete_dividends=valid_divs, steps=steps
         )
             
         # 價格合理性保護 (美式 >= 歐式)
