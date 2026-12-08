@@ -6157,9 +6157,26 @@ class DataFetcher:
                 greeks = self.ibkr_client.get_option_greeks(ticker, strike, expiration, option_type)
 
                 if greeks:
-                    logger.info(f"* 成功獲取 Greeks (IBKR)")
                     greeks['source'] = 'IBKR'
                     self._record_fallback('option_greeks', 'IBKR')
+                    if greeks.get('greeks_source') == 'unavailable':
+                        bid = self._safe_option_float(greeks, 'bid')
+                        ask = self._safe_option_float(greeks, 'ask')
+                        if bid is not None and ask is not None and 0 < bid <= ask:
+                            if stock_price is None:
+                                stock_context = self.ibkr_client.get_stock_price_snapshot(ticker)
+                                greeks['stock_quote_context'] = stock_context
+                                stock_price = stock_context.get('price') if stock_context else None
+                            side = 'calls' if option_type.upper() in {'CALL', 'C'} else 'puts'
+                            self._enrich_ibkr_snapshot_calculations(
+                                {side: [greeks], 'data_source': 'ibkr_snapshot'},
+                                ticker=ticker, expiration=expiration, current_price=stock_price,
+                            )
+                            if greeks.get('greeks_source') == 'local_calculator_fallback':
+                                greeks['source'] = 'Self-Calculated (CRR Model)'
+                                greeks['impliedVol'] = greeks.get('implied_volatility_percent')
+                                greeks['greeks_converged'] = not greeks.get('greeks_missing_fields')
+                                self._record_fallback('option_greeks', 'self_calculated')
                     return greeks
                 else:
                     logger.warning("! IBKR 返回空 Greeks 數據，降級到自主計算")

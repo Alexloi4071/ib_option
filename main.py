@@ -3357,7 +3357,10 @@ class OptionsAnalysisSystem:
                         # 檢查 API 數據是否有效（至少要有 Delta）
                         if api_call_greeks and api_call_greeks.get('delta') is not None and \
                            api_put_greeks and api_put_greeks.get('delta') is not None:
-                            logger.info(f"  使用 API 提供的 Greeks")
+                            if any(quote.get('greeks_source') == 'local_calculator_fallback'
+                                   for quote in (api_call_greeks, api_put_greeks)):
+                                data_source = 'IBKR quotes with local CRR Greeks'
+                            logger.info("  Greeks 來源 %s", data_source)
                         else:
                             api_call_greeks = None
                             api_put_greeks = None

@@ -20,6 +20,46 @@ def _fetcher_with_real_calculators(monkeypatch):
     return fetcher
 
 
+@pytest.mark.parametrize('converged', [True, False])
+def test_single_contract_uses_term_matched_fallback_and_rejects_unconverged_iv(monkeypatch, converged):
+    fetcher = _fetcher_with_real_calculators(monkeypatch)
+    fetcher.fallback_used = {}
+    fetcher.ibkr_client = SimpleNamespace(
+        is_connected=lambda: True,
+        get_option_greeks=lambda *_args: {
+            'strike': 100.0, 'bid': 2.0, 'ask': 2.2,
+            'greeks_source': 'unavailable', 'greeks_converged': False,
+        },
+    )
+    expiry = next_standard_monthly_expiration(reference_date=date.today() + timedelta(days=30))
+    valuation_time = datetime.now(EASTERN)
+    expiry_context = DataFetcher._get_option_expiration_context(expiry, now=valuation_time)
+    monkeypatch.setattr(fetcher, '_get_option_expiration_context', lambda _expiry: expiry_context)
+    monkeypatch.setattr(fetcher, 'get_option_pricing_rate', lambda *_args, **_kwargs: {
+        'rate_decimal': 0.037, 'pricing_eligible': True, 'source': 'test_term_rate',
+    })
+    calls = []
+
+    def solve(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(converged=converged, implied_volatility=0.25 if converged else 5.0)
+
+    monkeypatch.setattr(fetcher.iv_calculator, 'calculate_implied_volatility', solve)
+    result = fetcher.get_option_greeks('TEST', 100, expiry, stock_price=100)
+
+    assert len(calls) == 1
+    assert calls[0]['time_to_expiration'] == expiry_context['time_to_expiration_years']
+    assert calls[0]['risk_free_rate'] == 0.037
+    assert calls[0]['market_price'] == 2.1
+    assert result['greeks_converged'] is converged
+    if converged:
+        assert result['impliedVol'] == 25
+        assert result['calculation_metadata']['risk_free_rate_source'] == 'test_term_rate'
+    else:
+        assert result.get('delta') is None
+        assert result.get('impliedVol') is None
+
+
 @pytest.mark.parametrize('use_persisted_cache', [False, True])
 def test_real_rate_path_preserves_source_and_percent_conversion_in_local_metadata(
     monkeypatch, tmp_path, use_persisted_cache,

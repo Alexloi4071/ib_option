@@ -1,0 +1,17 @@
+Single-quote Greeks now use the same DataFetcher pricing inputs and expiry calendar as option chains. IBKR adapter tests use a fake IB object.
+Version before staged change: a124de33d9be090d19b3d97160866e4d2dba189a
+Started UTC: 2026-12-08T16:35:06.449598+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_ibkr_local_calculation_fallback.py tests/test_ibkr_option_model_mapping.py tests/test_ibkr_stock_quote_monitor.py tests/test_option_pricing_inputs.py tests/test_options_calendar.py tests/test_pipeline_audit_fixes.py tests/test_report_summary_consistency.py -q
+........................................................................ [ 36%]
+........................................................................ [ 72%]
+......................................................                   [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+198 passed, 1 warning in 14.55s
+
+Exit code: 0

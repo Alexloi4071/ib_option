@@ -281,6 +281,24 @@ def test_get_option_greeks_uses_side_specific_open_interest():
     assert result['open_interest'] == 222
 
 
+def test_missing_broker_greeks_preserve_quote_without_unverified_model(monkeypatch):
+    from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
+
+    client = _build_client(SimpleNamespace(bid=2.0, ask=2.2, last=2.1, volume=0))
+    client._wait_for_greeks_convergence = lambda *_args: {'greeks': None, 'converged': False}
+    solver_calls = []
+    monkeypatch.setattr(ImpliedVolatilityCalculator, 'calculate_implied_volatility',
+                        lambda *args, **kwargs: solver_calls.append(kwargs))
+
+    result = client.get_option_greeks('TEST', 100, '2027-01-15', known_stock_price=100)
+
+    assert solver_calls == []
+    assert result['bid'] == 2.0 and result['ask'] == 2.2
+    assert result['greeks_source'] == 'unavailable'
+    assert not result['greeks_converged']
+    assert 'impliedVol' not in result
+
+
 def test_option_snapshot_includes_ibkr_market_data_quality_metadata():
     ticker_data = SimpleNamespace(
         bid=31.65,

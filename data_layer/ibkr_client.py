@@ -1795,8 +1795,6 @@ class IBKRClient:
         
         option = None
         market_data_requested = False
-        fallback_stock_contract = None
-        fallback_stock_requested = False
         try:
             logger.info(f"開始獲取 {ticker} {strike} {option_type} Greeks (IBKR 優化版)...")
             logger.info(f"  使用 Generic Tick Tags: {self._generic_tick_list}")
@@ -1862,22 +1860,6 @@ class IBKRClient:
             convergence_result = self._wait_for_greeks_convergence(option, GREEKS_INITIAL_TIMEOUT)
 
 
-            # Quote fields can arrive before modelGreeks fully converges. Capture them
-            # here so the local fallback still has a usable market price.
-            ticker_data = self.ib.ticker(option)
-            if ticker_data:
-                if ticker_data.bid is not None and self._is_valid_price(ticker_data.bid):
-                    result['bid'] = float(ticker_data.bid)
-                if ticker_data.ask is not None and self._is_valid_price(ticker_data.ask):
-                    result['ask'] = float(ticker_data.ask)
-                if ticker_data.last is not None and self._is_valid_price(ticker_data.last):
-                    result['last'] = float(ticker_data.last)
-                mark_price = getattr(ticker_data, 'markPrice', None)
-                if mark_price is not None and self._is_valid_price(mark_price):
-                    result['mid'] = float(mark_price)
-                elif 'bid' in result and 'ask' in result:
-                    result['mid'] = (result['bid'] + result['ask']) / 2
-            
             if convergence_result['greeks']:
                 greeks = convergence_result['greeks']
                 
@@ -1934,107 +1916,10 @@ class IBKRClient:
                     )
                     result['iv_spike_warning'] = True
             else:
-                # Task 18.3: Fallback to local Black-Scholes calculator when IBKR Greeks timeout
                 result['greeks_source'] = 'unavailable'
                 result['greeks_converged'] = False
-                
-                # Try to use local Black-Scholes calculator as fallback
-                logger.info("  IBKR Greeks unavailable, attempting local Black-Scholes calculator fallback...")
-                
-                try:
-                    # Import Black-Scholes calculator
-                    from calculation_layer.module15_black_scholes import BlackScholesCalculator
-                    from calculation_layer.module16_greeks import GreeksCalculator
-                    
-                    # Get stock price (from known_stock_price or fetch it)
-                    stock_price = known_stock_price
-                    if stock_price is None:
-                        # Try to get stock price from IBKR
-                        fallback_stock_contract = Stock(ticker, 'SMART', 'USD')
-                        self.ib.qualifyContracts(fallback_stock_contract)
-                        stock_ticker = self.ib.reqMktData(fallback_stock_contract, '', False, False)
-                        fallback_stock_requested = True
-                        self.ib.sleep(2)  # Wait for data
-                        if stock_ticker and self._is_valid_price(stock_ticker.last):
-                            stock_price = float(stock_ticker.last)
-                    
-                    if stock_price is None:
-                        logger.warning("  Cannot get stock price for local Greeks calculation")
-                        result['warnings'].append('IBKR Greeks timeout, local calculator unavailable (no stock price)')
-                    else:
-                        # Model expiration at market close instead of local midnight.
-                        exp_date = datetime.strptime(expiration, '%Y-%m-%d').date()
-                        expiration_close = datetime.combine(exp_date, dt_time(16, 0))
-                        remaining_seconds = max((expiration_close - datetime.now()).total_seconds(), 0.0)
-                        time_to_exp = remaining_seconds / (365.0 * 24.0 * 60.0 * 60.0)
-                        
-                        if time_to_exp <= 0:
-                            logger.warning("  Option expired, cannot calculate Greeks")
-                            result['warnings'].append('IBKR Greeks timeout, option expired')
-                        else:
-                            # Get risk-free rate (use default 5% if not available)
-                            risk_free_rate = 0.05
-                            
-                            # Get IV from option price if available
-                            option_price = result.get('mid') or result.get('last') or result.get('optPrice')
-                            
-                            if option_price and option_price > 0:
-                                # Calculate Greeks using local calculator
-                                greeks_calc = GreeksCalculator()
-                                
-                                # First, calculate IV from option price
-                                from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
-                                iv_calc = ImpliedVolatilityCalculator()
-                                
-                                calculated_iv = iv_calc.calculate_implied_volatility(
-                                    market_price=option_price,
-                                    stock_price=stock_price,
-                                    strike_price=strike,
-                                    time_to_expiration=time_to_exp,
-                                    risk_free_rate=risk_free_rate,
-                                    option_type='call' if option_type == 'C' else 'put',
-                                    option_style='american'
-                                )
-                                
-                                if calculated_iv and calculated_iv.implied_volatility:
-                                    volatility = calculated_iv.implied_volatility
-                                    
-                                    # Calculate Greeks
-                                    local_greeks = greeks_calc.calculate_all_greeks(
-                                        stock_price=stock_price,
-                                        strike_price=strike,
-                                        time_to_expiration=time_to_exp,
-                                        risk_free_rate=risk_free_rate,
-                                        volatility=volatility,
-                                        option_type='call' if option_type == 'C' else 'put',
-                                        is_american=True,
-                                    )
-                                    
-                                    # Fill in Greeks from local calculator
-                                    result['delta'] = local_greeks.delta
-                                    result['gamma'] = local_greeks.gamma
-                                    result['theta'] = local_greeks.theta
-                                    result['vega'] = local_greeks.vega
-                                    result['rho'] = local_greeks.rho
-                                    result['impliedVol'] = volatility * 100  # Convert to percentage
-                                    result['undPrice'] = stock_price
-                                    result['optPrice'] = option_price
-                                    result['greeks_source'] = 'local_calculator_fallback'
-                                    result['greeks_converged'] = True
-                                    
-                                    logger.info("  [OK] Local Black-Scholes calculator fallback successful")
-                                    result['warnings'].append('Using local Black-Scholes calculator (IBKR timeout)')
-                                else:
-                                    logger.warning("  Cannot calculate IV for local Greeks")
-                                    result['warnings'].append('IBKR Greeks timeout, local calculator failed (IV calculation)')
-                            else:
-                                logger.warning("  No option price available for local Greeks calculation")
-                                result['warnings'].append('IBKR Greeks timeout, local calculator unavailable (no option price)')
-                
-                except Exception as e:
-                    logger.error(f"  Local Black-Scholes calculator fallback failed: {e}")
-                    result['warnings'].append(f'IBKR Greeks timeout, local calculator error: {str(e)}')
-            
+                result['warnings'].append('ibkr_model_greeks_unavailable')
+
             # 添加收斂警告
             if convergence_result.get('warnings'):
                 result['warnings'].extend(convergence_result['warnings'])
@@ -2075,6 +1960,8 @@ class IBKRClient:
                 # 計算中間價
                 if 'bid' in result and 'ask' in result:
                     result['mid'] = (result['bid'] + result['ask']) / 2
+                elif self._is_valid_price(getattr(ticker_data, 'markPrice', None)):
+                    result['mid'] = float(ticker_data.markPrice)
             
             # 評估數據質量
             result['data_quality'] = self._assess_data_quality(result)
@@ -2102,12 +1989,7 @@ class IBKRClient:
                     self.ib.cancelMktData(option)
                 except Exception:
                     logger.debug("Unable to cancel option Greeks market data", exc_info=True)
-            if fallback_stock_requested and fallback_stock_contract is not None:
-                try:
-                    self.ib.cancelMktData(fallback_stock_contract)
-                except Exception:
-                    logger.debug("Unable to cancel fallback stock market data", exc_info=True)
-    
+
     def _is_valid_price(self, price) -> bool:
         """檢查價格是否有效（非 NaN、非負、非 -1）"""
         if price is None:
