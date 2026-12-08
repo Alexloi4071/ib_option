@@ -139,18 +139,11 @@ class HistoricalVolatilityCalculator:
         if not self._validate_inputs(price_series, window):
             raise ValueError("Invalid inputs for historical-volatility calculation")
 
-        normalized = self._normalize_price_input(price_series)
-        if len(normalized) > window:
-            normalized = normalized.iloc[-window:]
-
-        close_series = normalized["Close"].dropna()
-        if len(close_series) < 2:
-            raise ValueError("At least 2 valid close prices are required")
-
-        log_returns = np.log(close_series / close_series.shift(1))
-        log_returns = log_returns.replace([np.inf, -np.inf], np.nan).dropna()
-        if len(log_returns) < 2:
-            raise ValueError("At least 2 valid log returns are required")
+        normalized = self._normalize_price_input(price_series).tail(window + 1)
+        close_series = normalized['Close']
+        if len(close_series) < window + 1 or not np.isfinite(close_series).all():
+            raise ValueError(f"HV window {window} requires {window + 1} consecutive valid closes")
+        log_returns = np.log(close_series).diff().iloc[1:]
 
         mean_return = float(log_returns.mean())
         std_return = float(log_returns.std(ddof=1))
@@ -159,14 +152,15 @@ class HistoricalVolatilityCalculator:
         estimators = {"close_to_close": primary_hv}
         estimator_notes: Dict[str, str] = {}
 
-        ohlc_frame = self._prepare_ohlc_frame(normalized)
+        ohlc_frame = self._prepare_ohlc_frame(normalized.iloc[1:])
         if ohlc_frame is not None and len(ohlc_frame) >= 2:
-            estimator_values, estimator_notes = self._calculate_ohlc_estimators(ohlc_frame)
+            previous_close = close_series.shift(1).reindex(ohlc_frame.index)
+            estimator_values, estimator_notes = self._calculate_ohlc_estimators(ohlc_frame, previous_close)
             estimators.update(estimator_values)
         else:
             estimator_notes["ohlc_estimators"] = "Open/High/Low/Close data unavailable; kept close-to-close only."
 
-        start_date = self._format_index_value(normalized.index[0])
+        start_date = self._format_index_value(log_returns.index[0])
         end_date = self._format_index_value(normalized.index[-1])
 
         return HVResult(
@@ -229,11 +223,10 @@ class HistoricalVolatilityCalculator:
 
         results: Dict[int, HVResult] = {}
         for window in windows:
-            minimum_points = window + 1 if isinstance(price_series, pd.Series) else window
-            if len(price_series) >= minimum_points:
+            try:
                 results[window] = self.calculate_hv(price_series, window)
-            else:
-                logger.warning("Skipping HV window %s because only %s rows are available", window, len(price_series))
+            except ValueError as exc:
+                logger.warning("Skipping HV window %s: %s", window, exc)
         return results
 
     def calculate_iv_rank(
@@ -410,14 +403,16 @@ class HistoricalVolatilityCalculator:
         if ohlc.empty:
             return None
 
-        valid = (ohlc > 0).all(axis=1) & (ohlc["High"] >= ohlc["Low"])
+        valid = np.isfinite(ohlc).all(axis=1) & (ohlc > 0).all(axis=1) & (ohlc["High"] >= ohlc["Low"])
         ohlc = ohlc.loc[valid]
         if ohlc.empty:
             return None
 
         return ohlc.astype(float)
 
-    def _calculate_ohlc_estimators(self, ohlc_frame: pd.DataFrame) -> tuple[Dict[str, float], Dict[str, str]]:
+    def _calculate_ohlc_estimators(
+        self, ohlc_frame: pd.DataFrame, previous_close: pd.Series,
+    ) -> tuple[Dict[str, float], Dict[str, str]]:
         estimators: Dict[str, float] = {}
         notes: Dict[str, str] = {}
 
@@ -445,16 +440,16 @@ class HistoricalVolatilityCalculator:
                 math.sqrt(max(rs_daily_variance, 0.0) * self.trading_days_per_year)
             )
 
-        yz_open = np.log(ohlc_frame["Open"] / ohlc_frame["Close"].shift(1)).dropna()
-        yz_close = log_co.dropna()
-        rs_component = (log_ho * log_hc + log_lo * log_lc).dropna()
+        yz_open = np.log(ohlc_frame['Open'] / previous_close)
+        yz_close = log_co
+        rs_component = log_ho * log_hc + log_lo * log_lc
 
-        if len(yz_open) >= 2 and len(yz_close) >= 2 and len(rs_component) >= 1:
+        n = len(ohlc_frame)
+        if n >= 2:
             open_variance = float(yz_open.var(ddof=1))
             close_variance = float(yz_close.var(ddof=1))
             rs_variance = float(rs_component.mean())
-            n = len(ohlc_frame)
-            k = 0.34 / (1.34 + (n + 1) / max(n - 1, 1))
+            k = 0.34 / (1.34 + (n + 1) / (n - 1))
             yz_daily_variance = open_variance + k * close_variance + (1.0 - k) * rs_variance
             estimators["yang_zhang"] = float(
                 math.sqrt(max(yz_daily_variance, 0.0) * self.trading_days_per_year)

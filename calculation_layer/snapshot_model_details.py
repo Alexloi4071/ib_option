@@ -196,7 +196,7 @@ def build_snapshot_model_details(result: dict) -> dict[str, dict]:
                 frame = frame.set_index(pd.to_datetime(frame.pop('timestamp')))
                 calculator = HistoricalVolatilityCalculator()
                 for window in (10, 20, 30, 60, 90):
-                    if len(frame) >= window:
+                    if len(frame) > window:
                         try:
                             historical['windows'][str(window)] = calculator.calculate_hv(
                                 frame, window=window, calculation_date=str(result.get('evaluation_time'))[:10],

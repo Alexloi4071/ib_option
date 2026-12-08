@@ -1,4 +1,8 @@
+import math
+
+import numpy as np
 import pandas as pd
+import pytest
 
 from calculation_layer.module18_historical_volatility import HistoricalVolatilityCalculator
 from output_layer.report_generator import ReportGenerator
@@ -114,3 +118,25 @@ def test_report_generator_appends_realized_volatility_estimator_section(tmp_path
 
     assert "Realized volatility estimators (30d):" in text
     assert "Yang-Zhang" in text
+
+
+def test_hv_and_yang_zhang_use_the_same_number_of_return_days():
+    frame = _build_sample_ohlc_frame().tail(11).copy()
+    frame['Open'] = frame['Open'] * np.linspace(.99, 1.01, len(frame))
+    frame['High'] = frame[['Open', 'Close', 'High']].max(axis=1)
+    frame['Low'] = frame[['Open', 'Close', 'Low']].min(axis=1)
+    calculator = HistoricalVolatilityCalculator()
+    result = calculator.calculate_hv(frame, window=10)
+
+    annualization = math.sqrt(252)
+    assert result.data_points == 10
+    assert result.historical_volatility == pytest.approx(np.log(frame['Close']).diff().iloc[1:].std() * annualization)
+    sample = frame.iloc[1:]
+    overnight = np.log(sample['Open'] / frame['Close'].shift(1).iloc[1:])
+    open_close = np.log(sample['Close'] / sample['Open'])
+    high, low = np.log(sample['High'] / sample['Open']), np.log(sample['Low'] / sample['Open'])
+    rs = (high * (high - open_close) + low * (low - open_close)).mean()
+    weight = .34 / (1.34 + 11 / 9)
+    expected = math.sqrt(252 * (overnight.var() + weight * open_close.var() + (1 - weight) * rs))
+    assert result.realized_volatility_estimators['yang_zhang'] == pytest.approx(expected)
+    assert 10 not in calculator.calculate_multiple_windows(frame.tail(10), [10])

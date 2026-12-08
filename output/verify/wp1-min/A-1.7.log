@@ -1,0 +1,17 @@
+Check 10 returns from 11 closes and aligned intraday and overnight samples for Yang-Zhang.
+Version before staged change: 66d2d946bd650150c5b33105c5224d6a8f834d29
+Started UTC: 2026-12-08T16:49:02.284280+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module18_realized_volatility.py tests/test_snapshot_model_details.py tests/test_cross_ticker_ranker.py tests/test_module42_surface_integration.py tests/test_forecast_outcome_validation.py tests/test_report_summary_consistency.py -q
+........................................................................ [ 42%]
+........................................................................ [ 84%]
+...........................                                              [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+171 passed, 1 warning in 34.87s
+
+Exit code: 0

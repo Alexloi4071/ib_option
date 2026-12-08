@@ -221,7 +221,7 @@ def build_forecast_contexts(
             if daily is None or getattr(daily, "empty", False) or len(daily) < 3:
                 daily_errors[ticker] = "daily_candles_insufficient"
                 raise ValueError(daily_errors[ticker])
-            hv_window = min(30, len(daily))
+            hv_window = min(30, len(daily) - 1)
             module18 = hv_calculator.calculate_hv(daily, window=hv_window).to_dict()
             current_iv, iv_provenance = _extract_chain_iv(
                 payload, (current_prices or {}).get(ticker)
