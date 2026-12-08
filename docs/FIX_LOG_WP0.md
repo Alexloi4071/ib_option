@@ -497,3 +497,14 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 | M-09 Web | 使用者決定 `web not used — deferred`。 [M-00 紀錄](#m-00-gateway-session-explicit-livepaper--pass) |
 | M-10 驗收 | 離線回歸、歷史重評、Paper 盤中唯讀掃描與保存稽核已執行。兩次資料稽核均為 `PARTIAL`，缺失輸入保留，T-36 仍待使用者處理。 [Paper 稽核](../output/verify/wp1-min/M-10-rerun-paper-checks.log) · [歷史稽核](../output/verify/wp1-min/M-10-rerun-nvda/acceptance.json) |
 
+## WP1-minimal 附錄 A
+
+使用者在 Paper 唯讀驗收後確認接續附錄工作。由驗收版本 `3322018` 依文件次序處理，在 `codex/wp1-min-revision` 記錄每項修正與證據。
+
+### A-1.1 支持／阻力區間 — PASS
+
+- `calculation_layer/module1_support_resistance.py` 與保存快照重評共用對數常態公式，假設預期股價回報為零。以 $100、IV 200%、一年及 Z=1 為例，舊線性區間下界為 −$100，修正後為 $1.83，上界 $100.00。線性幅度欄位保留供參考。
+- `main.py` 的八個 Module 1 呼叫都傳入顯式到期期限。ATM IV 的兩個重算呼叫現沿用原有期限，單一及多重區間的預設日曆日年基準均為 365。明確輸入交易日的介面採 252。未有技術方向時保留中性，避免從不對稱的區間中點推導方向。
+- 報告的「68% 機率」等舊斷言更新為模型區間及未經樣本外校準的提示。新增四個案例驗證日曆日、交易日、當日尚有期限及高 IV 下的區間。
+- 基線 82 項通過。修正後離線回歸 142 項通過、1 項警告，7.26 秒。提交範圍包含 Module 1、保存快照公式、主流程、報告、兩份測試、此紀錄及日誌。 [測試記錄](../output/verify/wp1-min/A-1.1.log)
+

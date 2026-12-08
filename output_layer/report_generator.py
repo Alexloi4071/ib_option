@@ -97,6 +97,8 @@ class ReportGenerator:
             'stock_price': data.get('stock_price'),
             'implied_volatility': data.get('implied_volatility'),
             'days_to_expiration': data.get('days_to_expiration'),
+            'time_to_expiration_years': data.get('time_to_expiration_years'),
+            'interval_model': data.get('interval_model'),
             'confidence_levels': [
                 {
                     'level': level,
@@ -2910,8 +2912,10 @@ class ReportGenerator:
         calendar_days = results.get('calendar_days_to_expiration', results.get('days_to_expiration', 'N/A'))
         basis = results.get('day_count_basis', 'unknown')
         report += f"到期日: T={trading_days} | C={calendar_days} | basis={basis}\n\n"
-        report += "區間預估:\n"
-        report += "  信心度 | Z 值 | 波動幅度 | 支持位 | 阻力位 | 波動%\n"
+        if results.get('interval_model') == 'lognormal':
+            report += "對數常態到期價格區間，假設預期股價回報為零。\n"
+        report += "以下為模型名義涵蓋率，尚未經樣本外校準。\n"
+        report += "  涵蓋率 | Z 值 | 線性參考波幅 | 支持位 | 阻力位 | 參考波幅%\n"
         report += "  -------|------|----------|--------|--------|------\n"
 
         for conf_level in ['68%', '80%', '90%', '95%', '99%']:
@@ -2928,13 +2932,13 @@ class ReportGenerator:
         report += "\n重點解讀:\n"
         if '68%' in results['results']:
             r68 = results['results']['68%']
-            report += f"  - 68% 機率股價在 ${r68['support']:.2f} 至 ${r68['resistance']:.2f} 之間。\n"
+            report += f"  - 68% 模型區間為 ${r68['support']:.2f} 至 ${r68['resistance']:.2f}。\n"
         if '90%' in results['results']:
             r90 = results['results']['90%']
-            report += f"  - 90% 機率股價在 ${r90['support']:.2f} 至 ${r90['resistance']:.2f} 之間。\n"
+            report += f"  - 90% 模型區間為 ${r90['support']:.2f} 至 ${r90['resistance']:.2f}。\n"
         if '99%' in results['results']:
             r99 = results['results']['99%']
-            report += f"  - 99% 機率股價在 ${r99['support']:.2f} 至 ${r99['resistance']:.2f} 之間。\n"
+            report += f"  - 99% 模型區間為 ${r99['support']:.2f} 至 ${r99['resistance']:.2f}。\n"
 
         report += "\n"
         return report

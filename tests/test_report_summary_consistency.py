@@ -1530,6 +1530,7 @@ def test_module1_formatter_uses_clean_text_layout(tmp_path):
             'trading_days_to_expiration': 11,
             'calendar_days_to_expiration': 14,
             'day_count_basis': 'trading',
+            'interval_model': 'lognormal',
             'results': {
                 '68%': {
                     'z_score': 1.0,
@@ -1543,7 +1544,9 @@ def test_module1_formatter_uses_clean_text_layout(tmp_path):
     )
 
     assert '到期日: T=11 | C=14 | basis=trading' in text
-    assert '68% 機率股價在 $495.00 至 $505.00 之間。' in text
+    assert '對數常態到期價格區間' in text
+    assert '尚未經樣本外校準' in text
+    assert '68% 模型區間為 $495.00 至 $505.00。' in text
     assert '┌' not in text
     assert '│' not in text
     assert '💡' not in text

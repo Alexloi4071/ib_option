@@ -13,6 +13,17 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 
 
+def lognormal_price_bounds(spot: float, horizon_volatility: float, z_score: float) -> tuple[float, float]:
+    """Equal-tail price bounds for a lognormal model with E[S_T] = S_0."""
+    log_mean_adjustment = -0.5 * horizon_volatility ** 2
+    log_distance = z_score * horizon_volatility
+    lower = spot * math.exp(log_mean_adjustment - log_distance)
+    upper = spot * math.exp(log_mean_adjustment + log_distance)
+    if not 0 < lower <= upper < math.inf:
+        raise ValueError("Lognormal price bounds are outside the numeric range")
+    return lower, upper
+
+
 @dataclass
 class SupportResistanceResult:
     """支持/阻力位計算結果"""
@@ -26,6 +37,7 @@ class SupportResistanceResult:
     resistance_level: float
     volatility_percentage: float
     calculation_date: str
+    time_to_expiration_years: Optional[float] = None
     
     def to_dict(self) -> Dict:
         """轉換為字典"""
@@ -36,9 +48,11 @@ class SupportResistanceResult:
             'z_score': round(self.z_score, 4),
             'confidence_level': self.confidence_level,
             'price_move': round(self.price_move, 2),
-            'support_level': round(self.support_level, 2),
-            'resistance_level': round(self.resistance_level, 2),
+            'support_level': round(self.support_level, 2) or self.support_level,
+            'resistance_level': round(self.resistance_level, 2) or self.resistance_level,
             'volatility_percentage': round(self.volatility_percentage, 2),
+            'time_to_expiration_years': self.time_to_expiration_years,
+            'interval_model': 'lognormal',
             'calculation_date': self.calculation_date
         }
 
@@ -49,11 +63,9 @@ class SupportResistanceCalculator:
     
     核心公式:
     ─────────────────────────────────────
-    Price Move = 股價 × (IV/100) × sqrt(Days/252) × Z值
-    支持位 = 股價 - Price Move
-    阻力位 = 股價 + Price Move
-    
-    注: 使用252交易日標準（美股市場標準）
+    到期股價上下界為 S × exp(-σ²T/2 ± Zσ√T)，假設預期股價回報為零。
+    price_move 為線性參考幅度 S × Zσ√T。
+    時間優先採用顯式年分數，日曆日用 365，明確指定交易日才用 252。
     
     Z值 (信心度):
     - 68% 信心度: Z ≈ 1.0
@@ -84,6 +96,20 @@ class SupportResistanceCalculator:
     def __init__(self):
         """初始化計算器"""
         logger.info("* 支持/阻力位計算器已初始化")
+
+    def _expiry_years(
+        self, days: int, time_to_expiration_years: Optional[float], *, is_calendar_days: bool,
+    ) -> float:
+        if not math.isfinite(days) or days < 0:
+            raise ValueError("days_to_expiration must be finite and non-negative")
+        if time_to_expiration_years is None:
+            denominator = 365.0 if is_calendar_days else self.TRADING_DAYS_PER_YEAR
+            years = days / denominator
+        else:
+            years = float(time_to_expiration_years)
+        if not math.isfinite(years) or years <= 0:
+            raise ValueError("time_to_expiration_years must be finite and positive")
+        return years
     
     def calculate(self, 
                   stock_price: float, 
@@ -103,15 +129,11 @@ class SupportResistanceCalculator:
             z_score: 信心度 Z 值 (1.0, 1.28, 1.645等)
             calculation_date: 計算日期 (格式 YYYY-MM-DD)
             is_calendar_days: 是否為日曆日 (默認 True)
-                - True: 輸入為日曆日，內部自動轉換為交易日 (× 252/365)
-                - False: 輸入已經是交易日，直接使用
+            time_to_expiration_years: 顯式年分數，優先於到期天數換算
         
         返回:
             SupportResistanceResult: 包含完整結果的對象
         
-        注意:
-            時間因子計算使用交易日標準 (252天/年)
-            如果輸入日曆日，會自動轉換: trading_days = calendar_days × (252/365)
         """
         try:
             logger.info(f"開始計算支持/阻力位...")
@@ -135,32 +157,21 @@ class SupportResistanceCalculator:
             # 第3步: 轉換IV為小數形式
             iv_decimal = implied_volatility / 100
             
-            # 第4步: 計算時間因子 (Time Factor) - 使用交易日標準
-            # 如果輸入是日曆日，先轉換為交易日
-            if time_to_expiration_years is not None:
-                if not math.isfinite(float(time_to_expiration_years)) or time_to_expiration_years <= 0:
-                    raise ValueError("time_to_expiration_years must be finite and positive")
-                # The explicit horizon is already expressed in annualized
-                # years (actual/365 from the option-expiration helper).
-                time_factor = math.sqrt(float(time_to_expiration_years))
-            elif is_calendar_days:
-                trading_days = days_to_expiration * (self.TRADING_DAYS_PER_YEAR / 365.0)
-                logger.info(f"    日曆日轉交易日: {days_to_expiration} → {trading_days:.1f}")
-                time_factor = math.sqrt(trading_days / self.TRADING_DAYS_PER_YEAR)
-            else:
-                trading_days = days_to_expiration
-                time_factor = math.sqrt(trading_days / self.TRADING_DAYS_PER_YEAR)
+            years = self._expiry_years(
+                days_to_expiration, time_to_expiration_years, is_calendar_days=is_calendar_days,
+            )
+            time_factor = math.sqrt(years)
+            horizon_volatility = iv_decimal * time_factor
             
             # 第5步: 計算價格波動幅度
-            price_move = stock_price * iv_decimal * time_factor * z_score
+            price_move = stock_price * horizon_volatility * z_score
             
             logger.info("  計算結果:")
             logger.info("    時間因子: %.4f", time_factor)
             logger.info("    波動幅度: $%.2f", price_move)
             
             # 第6步: 計算支持位和阻力位
-            support_level = stock_price - price_move
-            resistance_level = stock_price + price_move
+            support_level, resistance_level = lognormal_price_bounds(stock_price, horizon_volatility, z_score)
             
             # 第7步: 計算波幅百分比
             volatility_percentage = (price_move / stock_price) * 100
@@ -192,7 +203,8 @@ class SupportResistanceCalculator:
                 support_level=support_level,
                 resistance_level=resistance_level,
                 volatility_percentage=volatility_percentage,
-                calculation_date=calculation_date
+                calculation_date=calculation_date,
+                time_to_expiration_years=years,
             )
             
             logger.info("  支持/阻力位計算完成")
@@ -211,6 +223,8 @@ class SupportResistanceCalculator:
         confidence_levels: Optional[List[str]] = None,
         calculation_date: Optional[str] = None,
         time_to_expiration_years: Optional[float] = None,
+        *,
+        is_calendar_days: bool = True,
     ) -> Dict:
         """
         計算多個信心度的IV區間
@@ -218,16 +232,18 @@ class SupportResistanceCalculator:
         參數:
             stock_price: 當前股價
             implied_volatility: 隱含波動率 (百分比, 0-100)
-            days_to_expiration: 到期天數 (交易日)
+            days_to_expiration: 到期天數，默認為日曆日
             confidence_levels: 信心度列表 (默認: ['68%', '80%', '90%', '95%', '99%'])
             calculation_date: 計算日期
+            time_to_expiration_years: 顯式年分數，優先於到期天數換算
+            is_calendar_days: 預設為日曆日，明確輸入交易日時設定為 False
         
         返回:
             dict: {
                 'stock_price': 180.50,
                 'implied_volatility': 22.0,
                 'days_to_expiration': 37,
-                'time_factor': 0.3848,
+                'interval_model': 'lognormal',
                 'results': {
                     '68%': {
                         'z_score': 1.00,
@@ -253,7 +269,6 @@ class SupportResistanceCalculator:
             ...     confidence_levels=['68%', '80%', '90%', '95%', '99%']
             ... )
             >>> print(results['results']['90%'])
-            {'z_score': 1.645, 'price_move': 13.99, 'support': 166.51, ...}
         """
         try:
             # 默認使用用戶Excel的5個信心度
@@ -261,28 +276,19 @@ class SupportResistanceCalculator:
                 confidence_levels = ['68%', '80%', '90%', '95%', '99%']
             
             # 驗證輸入
-            if stock_price <= 0:
+            if not math.isfinite(stock_price) or stock_price <= 0:
                 raise ValueError(f"股價必須大於0: {stock_price}")
-            if implied_volatility <= 0 or implied_volatility > 200:
+            if not math.isfinite(implied_volatility) or not 0 < implied_volatility <= 200:
                 raise ValueError(f"IV必須在0-200之間: {implied_volatility}")
-            if days_to_expiration < 0 or (days_to_expiration == 0 and time_to_expiration_years is None):
-                raise ValueError(f"到期天數必須大於0: {days_to_expiration}")
-            if time_to_expiration_years is not None and (
-                not math.isfinite(float(time_to_expiration_years)) or time_to_expiration_years <= 0
-            ):
-                raise ValueError("time_to_expiration_years must be finite and positive")
             
             # 轉換IV為小數
             iv_decimal = implied_volatility / 100.0
             
-            # 計算時間因子 (使用交易日標準)
-            time_factor = (
-                # The explicit horizon is already expressed in annualized
-                # years (actual/365 from the option-expiration helper).
-                math.sqrt(float(time_to_expiration_years))
-                if time_to_expiration_years is not None
-                else math.sqrt(days_to_expiration / self.TRADING_DAYS_PER_YEAR)
+            years = self._expiry_years(
+                days_to_expiration, time_to_expiration_years, is_calendar_days=is_calendar_days,
             )
+            time_factor = math.sqrt(years)
+            horizon_volatility = iv_decimal * time_factor
             
             logger.info(f"開始多信心度計算: 股價=${stock_price}, IV={implied_volatility}%, "
                         f"天數={days_to_expiration}, 時間因子={time_factor:.4f}")
@@ -297,13 +303,8 @@ class SupportResistanceCalculator:
                 
                 z_score = self.CONFIDENCE_LEVELS[conf_level]
                 
-                # 計算價格波動
-                # Formula: price_move = S × σ × √(T) × Z
-                price_move = stock_price * iv_decimal * time_factor * z_score
-                
-                # 計算支持/阻力位
-                support = stock_price - price_move
-                resistance = stock_price + price_move
+                price_move = stock_price * horizon_volatility * z_score
+                support, resistance = lognormal_price_bounds(stock_price, horizon_volatility, z_score)
                 
                 # 計算百分比波動
                 move_percentage = (price_move / stock_price) * 100
@@ -312,8 +313,8 @@ class SupportResistanceCalculator:
                 results[conf_level] = {
                     'z_score': round(z_score, 4),
                     'price_move': round(price_move, 2),
-                    'support': round(support, 2),
-                    'resistance': round(resistance, 2),
+                    'support': round(support, 2) or support,
+                    'resistance': round(resistance, 2) or resistance,
                     'move_percentage': round(move_percentage, 2)
                 }
                 
@@ -330,6 +331,8 @@ class SupportResistanceCalculator:
                 'implied_volatility': implied_volatility,
                 'days_to_expiration': days_to_expiration,
                 'time_factor': round(time_factor, 4),
+                'time_to_expiration_years': years,
+                'interval_model': 'lognormal',
                 'results': results,
                 'calculation_date': calc_date
             }
@@ -354,7 +357,7 @@ class SupportResistanceCalculator:
             logger.error("✗ 到期天數必須是正整數")
             return False
         
-        if stock_price <= 0 or implied_volatility <= 0 or z_score <= 0:
+        if not all(math.isfinite(x) and x > 0 for x in (stock_price, implied_volatility, z_score)):
             logger.error("✗ 股價、IV、Z值必須大於0")
             return False
         

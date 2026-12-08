@@ -12,6 +12,7 @@ from typing import Any
 import pandas as pd
 
 from calculation_layer.module18_historical_volatility import HistoricalVolatilityCalculator
+from calculation_layer.module1_support_resistance import lognormal_price_bounds
 from data_layer.data_policy import option_chain_rows
 
 
@@ -41,7 +42,6 @@ def price_coverage_intervals(spot: float, volatility: float, horizon: float, *,
         return []
     spot, volatility, horizon = values
     scale = volatility * math.sqrt(horizon)
-    drift = -.5 * scale * scale
     rows = []
     levels = [_number(value) for value in coverage_levels]
     if not levels or any(value is None or not 0 < value < 1 for value in levels):
@@ -50,8 +50,8 @@ def price_coverage_intervals(spot: float, volatility: float, horizon: float, *,
         z = NormalDist().inv_cdf((1 + coverage) / 2)
         move = spot * scale * z
         try:
-            lower, upper = spot * math.exp(drift - z * scale), spot * math.exp(drift + z * scale)
-        except OverflowError:
+            lower, upper = lognormal_price_bounds(spot, scale, z)
+        except (OverflowError, ValueError):
             return []
         if not all(math.isfinite(value) for value in (lower, upper, move)):
             return []

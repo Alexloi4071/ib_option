@@ -1,0 +1,19 @@
+Baseline before edits on 3322018. python -m pytest tests/test_module1_support_resistance.py tests/test_snapshot_model_details.py tests/test_report_summary_consistency.py -q
+82 passed, 1 warning in 4.37s.
+Version before staged change: 33220189e9bd5a201b399daf00703c55979300c2
+Started UTC: 2026-12-08T16:20:40.075250+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module1_support_resistance.py tests/test_snapshot_model_details.py tests/test_report_summary_consistency.py tests/test_pipeline_audit_fixes.py tests/test_module27_expiry_choice_integration.py tests/test_option_calculation_units.py -q
+........................................................................ [ 50%]
+......................................................................   [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+142 passed, 1 warning in 7.26s
+
+Exit code: 0
+Checked main.py syntax tree. All 8 Module 1 calls pass time_to_expiration_years.
+S=100, IV=200%, T=1, z=1. Old bounds -100.00 and 300.00. New bounds 1.83 and 100.00.

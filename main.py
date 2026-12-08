@@ -3726,7 +3726,8 @@ class OptionsAnalysisSystem:
                                     stock_price=analysis_data['current_price'],
                                     implied_volatility=atm_iv_pct,  # 使用 ATM IV
                                     days_to_expiration=int(days_to_expiration),
-                                    confidence_levels=['68%', '80%', '90%', '95%', '99%']
+                                    confidence_levels=['68%', '80%', '90%', '95%', '99%'],
+                                    time_to_expiration_years=time_to_expiration_years,
                                 )
                                 
                                 # 使用 ATM IV 重新計算單一信心度 (90%)
@@ -3734,7 +3735,8 @@ class OptionsAnalysisSystem:
                                     stock_price=analysis_data['current_price'],
                                     implied_volatility=atm_iv_pct,  # 使用 ATM IV
                                     days_to_expiration=int(days_to_expiration),
-                                    z_score=1.645  # 90%信心度
+                                    z_score=1.645,
+                                    time_to_expiration_years=time_to_expiration_years,
                                 )
                                 
                                 # 更新 Module 1 結果
@@ -6157,14 +6159,6 @@ class OptionsAnalysisSystem:
                     elif technical_direction.daily_trend.trend == 'Bearish':
                         trend = 'Down'
                     logger.info(f"  趨勢來源: Module 24 技術分析 ({trend})")
-                elif sr_data and support > 0 and resistance > 0:
-                    # 降級: 使用支持/阻力位判斷
-                    mid_point = (support + resistance) / 2
-                    if current_price > mid_point * 1.05:
-                        trend = 'Up'
-                    elif current_price < mid_point * 0.95:
-                        trend = 'Down'
-                    logger.info(f"  趨勢來源: 支持/阻力位分析 ({trend})")
                 
                 # 2. 估值判斷
                 pe_data = self.analysis_results.get('module4_pe_valuation')
