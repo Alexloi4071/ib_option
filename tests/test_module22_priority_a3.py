@@ -150,11 +150,11 @@ def test_delta_proxy_and_short_call_unbounded_risk_are_strategy_specific():
     score = calc._calculate_risk_reward_score_v2(
         call, current_price=100.0, strategy_type='short_call', target_price=90.0,
     )
-    assert score == 20.0
+    assert score is None
     assert math.isinf(call.max_loss)
     assert call.expected_return is None
     assert call.theta_adjusted_return is None
-    assert call.expected_return_method == 'unavailable_unbounded_max_loss'
+    assert call.expected_return_method == 'awaiting_expiry_scenarios'
     serialized = call.to_dict()
     assert serialized['max_loss'] is None
     assert serialized['max_loss_is_unlimited'] is True
@@ -1066,3 +1066,39 @@ def test_module22_exposes_side_relative_greeks_and_gamma_theta_move():
     fallback = calculator._analyze_single_strike('XYZ', unverified, 'call', 100, 'long_call', 30, None, None)
     assert fallback.premium_greeks['theta_source'] == 'local_black_scholes_theta_basis_fallback'
     assert fallback.premium_greeks['gamma_theta_breakeven_move'] is None
+
+
+@pytest.mark.parametrize('option_type,strike', [('call', 110.0), ('put', 90.0)])
+def test_short_risk_reward_uses_weighted_contractual_loss(option_type, strike):
+    calc = OptimalStrikeCalculator()
+    strategy = f'short_{option_type}'
+    row = StrikeAnalysis(strike=strike, option_type=option_type, iv=25.0, bid=1.8, delta=0.2)
+    calc._calculate_risk_reward_score_v2(row, 100.0, strategy, None)
+    calc._apply_expected_value_overlay(
+        row, current_price=100.0, strategy_type=strategy, days_to_expiration=45,
+        time_to_expiration_years=45 / 365, target_price=None, contract_multiplier=100,
+    )
+
+    scenarios = row.expected_value_payload['scenario_distribution']
+    loss = sum(item['probability'] * max(-item['payoff_per_share'], 0.0) for item in scenarios)
+    gain = sum(item['probability'] * max(item['payoff_per_share'], 0.0) for item in scenarios)
+    assert row.expected_loss_per_share == pytest.approx(loss, abs=0.00015)
+    assert row.expected_gain_per_share == pytest.approx(gain, abs=0.00015)
+    assert row.expected_return == pytest.approx(gain - loss, abs=0.0003)
+    assert row.risk_reward_score == pytest.approx(100.0 * gain / (gain + loss), abs=0.02)
+    assert row.expected_return_method == 'scenario_expiry_payoff'
+    assert row.theta_adjustment_applied is False
+    assert row.to_dict()['max_loss_is_unlimited'] is (option_type == 'call')
+
+
+def test_short_expected_loss_requires_an_entry_bid():
+    calc = OptimalStrikeCalculator()
+    row = StrikeAnalysis(strike=110, option_type='call', iv=25.0, mark_price=1.8)
+    calc._calculate_risk_reward_score_v2(row, 100.0, 'short_call', None)
+    calc._apply_expected_value_overlay(
+        row, current_price=100.0, strategy_type='short_call', days_to_expiration=45,
+        time_to_expiration_years=45 / 365, target_price=None, contract_multiplier=100,
+    )
+    assert row.risk_reward_score is None
+    assert row.expected_loss_per_share is None
+    assert row.probability_entry_basis == 'mark_or_last_reference'

@@ -1,0 +1,18 @@
+Check short Call and Put model loss against the same saved payout grid. Preserve unlimited Call loss, the long-only target proxy, and unverified Bid handling.
+Version before staged change: 43d4cdced84d87fd1d756f4cb5bf0b8bee685fc5
+Started UTC: 2026-12-08T17:05:54.410348+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module22_priority_a3.py tests/test_expected_value_engine_regime.py tests/test_option_calculation_units.py tests/test_dividend_aware_iv.py tests/test_pipeline_option_diagnostics.py tests/test_report_summary_consistency.py tests/test_cross_ticker_ranker.py -q
+........................................................................ [ 27%]
+........................................................................ [ 55%]
+........................................................................ [ 83%]
+...........................................                              [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+259 passed, 1 warning in 48.64s
+
+Exit code: 0

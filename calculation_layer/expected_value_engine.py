@@ -457,6 +457,8 @@ class ExpectedValueEngine:
         overlay_adjustment = float(regime_context.get("total_overlay_adjustment_per_share") or 0.0)
         total_expected_terminal_value = 0.0
         total_expected_payoff = 0.0
+        expected_positive_payoff = 0.0
+        expected_loss = 0.0
         total_profit_probability = 0.0
         total_itm_probability = 0.0
         total_max_profit_probability = 0.0
@@ -483,6 +485,8 @@ class ExpectedValueEngine:
             point.payoff_per_share = payoff
             total_expected_terminal_value += point.probability * intrinsic
             total_expected_payoff += point.probability * payoff
+            expected_positive_payoff += point.probability * max(payoff, 0.0)
+            expected_loss += point.probability * max(-payoff, 0.0)
             total_expected_terminal_price += point.probability * point.terminal_price
             total_profit_probability += point.probability if payoff > 0 else 0.0
             total_itm_probability += point.probability if itm else 0.0
@@ -603,6 +607,8 @@ class ExpectedValueEngine:
             "expected_terminal_value_per_contract": round(expected_terminal_value_per_contract, 2) if has_contract_multiplier else None,
             "expected_terminal_price": round(expected_terminal_price, 4),
             "expected_value_per_share": round(expected_value_per_share, 6),
+            "expected_positive_payoff_per_share": expected_positive_payoff,
+            "expected_loss_per_share": expected_loss,
             "expected_value_per_contract": round(expected_value_per_contract, 2) if has_contract_multiplier else None,
             "expected_value_before_overlays_per_contract": round(
                 expected_value_before_overlays * calculation_multiplier, 2

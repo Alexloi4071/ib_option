@@ -3005,7 +3005,9 @@ class ReportGenerator:
                 f"liquidity={float(best.get('liquidity_score', 0)):.1f}, "
                 f"greeks={float(best.get('greeks_score', 0)):.1f}, "
                 f"iv={float(best.get('iv_score', 0)):.1f}, "
-                f"risk/reward={float(best.get('risk_reward_score', 0)):.1f}"
+                "risk/reward=" + (
+                    f"{float(best['risk_reward_score']):.1f}" if best.get('risk_reward_score') is not None else '未提供'
+                )
             )
             lines.append(
                 "  Greeks: "
@@ -3687,7 +3689,9 @@ class ReportGenerator:
                 f"liquidity={float(best.get('liquidity_score', 0)):.1f}, "
                 f"greeks={float(best.get('greeks_score', 0)):.1f}, "
                 f"iv={float(best.get('iv_score', 0)):.1f}, "
-                f"risk/reward={float(best.get('risk_reward_score', 0)):.1f}"
+                "risk/reward=" + (
+                    f"{float(best['risk_reward_score']):.1f}" if best.get('risk_reward_score') is not None else '未提供'
+                )
             )
             lines.append(
                 "  Greeks: "
@@ -5891,11 +5895,18 @@ class ReportGenerator:
                             liq = rec.get('liquidity_score', 0)
                             grk = rec.get('greeks_score', 0)
                             ivs = rec.get('iv_score', 0)
-                            rrs = rec.get('risk_reward_score', 0)
+                            rrs = rec.get('risk_reward_score')
+                            risk_text = f'{rrs:.0f}' if rrs is not None else '未提供'
                             lines.append(
-                                f"    評分拆解: 流動性={liq:.0f} Greeks={grk:.0f} IV={ivs:.0f} 風險回報={rrs:.0f}"
+                                f"    評分拆解: 流動性={liq:.0f} Greeks={grk:.0f} IV={ivs:.0f} 風險回報={risk_text}"
                             )
-                            lines.append(f"    主要影響因素: {self._get_main_scoring_factor(liq, grk, ivs, rrs)}")
+                            if rrs is not None:
+                                lines.append(f"    主要影響因素: {self._get_main_scoring_factor(liq, grk, ivs, rrs)}")
+                            gain, loss = rec.get('expected_gain_per_share'), rec.get('expected_loss_per_share')
+                            if gain is not None and loss is not None:
+                                lines.append(
+                                    f"    到期情境加權金額（每股）｜盈利 ${gain:.4f}、虧損 ${loss:.4f}"
+                                )
 
                 if total_recs > 10:
                     remaining = top_recommendations[10:]
@@ -9813,7 +9824,9 @@ def _report_generator_override_format_module22_optimal_strike(self, results: dic
             f"liquidity={float(best.get('liquidity_score', 0)):.1f}, "
             f"greeks={float(best.get('greeks_score', 0)):.1f}, "
             f"iv={float(best.get('iv_score', 0)):.1f}, "
-            f"risk/reward={float(best.get('risk_reward_score', 0)):.1f}"
+            "risk/reward=" + (
+                f"{float(best['risk_reward_score']):.1f}" if best.get('risk_reward_score') is not None else '未提供'
+            )
         )
         lines.append(
             "  Greeks: "
@@ -10525,7 +10538,9 @@ def _report_generator_override_format_module22_optimal_strike_v2(self, results: 
             f"liquidity={float(best.get('liquidity_score', 0)):.1f}, "
             f"greeks={float(best.get('greeks_score', 0)):.1f}, "
             f"iv={float(best.get('iv_score', 0)):.1f}, "
-            f"risk/reward={float(best.get('risk_reward_score', 0)):.1f}"
+            "risk/reward=" + (
+                f"{float(best['risk_reward_score']):.1f}" if best.get('risk_reward_score') is not None else '未提供'
+            )
         )
         lines.append(
             "  Greeks: "

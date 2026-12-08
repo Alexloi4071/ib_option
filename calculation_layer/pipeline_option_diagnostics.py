@@ -269,8 +269,9 @@ class OptionPipelineDiagnostics:
                 'liquidity': float(top.get('liquidity_score') or 0.0),
                 'greeks': float(top.get('greeks_score') or 0.0),
                 'iv': float(top.get('iv_score') or 0.0),
-                'risk_reward': float(top.get('risk_reward_score') or 0.0),
             }
+            if top.get('risk_reward_score') is not None:
+                components['risk_reward'] = float(top['risk_reward_score'])
             ranked_components = sorted(components.items(), key=lambda item: item[1], reverse=True)
             dominant_factor, dominant_value = ranked_components[0]
             second_factor, second_value = ranked_components[1]

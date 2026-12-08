@@ -202,7 +202,9 @@ class StrikeAnalysis:
     liquidity_score: float = 0.0
     greeks_score: float = 0.0
     iv_score: float = 0.0
-    risk_reward_score: float = 0.0
+    risk_reward_score: Optional[float] = None
+    expected_gain_per_share: Optional[float] = None
+    expected_loss_per_share: Optional[float] = None
     composite_score: float = 0.0
     delta_band_fit_score: float = 50.0
     expected_move_fit_score: float = 50.0
@@ -231,7 +233,7 @@ class StrikeAnalysis:
     probability_of_touch_strike: Optional[float] = None
     probability_calibrated: Optional[bool] = None
     probability_entry_basis: Optional[str] = None
-    expected_return: Optional[float] = 0.0  # Single-target diagnostic; unavailable for unbounded risk.
+    expected_return: Optional[float] = None  # Expected payoff per underlying unit when modeled.
     theta_adjusted_return: Optional[float] = 0.0  # Compatibility alias; terminal payoff already includes premium.
     theta_adjustment_applied: bool = False
     theta_adjustment_note: str = '到期損益已包含權利金，不再重複扣除 Theta。'
@@ -332,7 +334,9 @@ class StrikeAnalysis:
             'liquidity_score': round(self.liquidity_score, 2),
             'greeks_score': round(self.greeks_score, 2),
             'iv_score': round(self.iv_score, 2),
-            'risk_reward_score': round(self.risk_reward_score, 2),
+            'risk_reward_score': round(self.risk_reward_score, 2) if self.risk_reward_score is not None else None,
+            'expected_gain_per_share': self.expected_gain_per_share,
+            'expected_loss_per_share': self.expected_loss_per_share,
             'composite_score': round(self.composite_score, 2),
             'delta_band_fit_score': round(self.delta_band_fit_score, 2),
             'expected_move_fit_score': round(self.expected_move_fit_score, 2),
@@ -510,6 +514,17 @@ class OptimalStrikeCalculator:
         )
         if ev_result.get('status') != 'available':
             return
+
+        if not is_long and entry_quote > 0:
+            gain = _coerce_optional_float(ev_result.get('expected_positive_payoff_per_share'))
+            loss = _coerce_optional_float(ev_result.get('expected_loss_per_share'))
+            if gain is not None and loss is not None and gain + loss > 0:
+                analysis.expected_gain_per_share = gain
+                analysis.expected_loss_per_share = loss
+                analysis.expected_return = gain - loss
+                analysis.theta_adjusted_return = analysis.expected_return
+                analysis.expected_return_method = 'scenario_expiry_payoff'
+                analysis.risk_reward_score = 100.0 * gain / (gain + loss)
 
         analysis.expected_value_payload = ev_result
         analysis.expected_value_score = float(ev_result.get('score') or 0.0)
@@ -1264,7 +1279,9 @@ class OptimalStrikeCalculator:
                     'liquidity_score': round(s.liquidity_score, 2),
                     'greeks_score': round(s.greeks_score, 2),
                     'iv_score': round(s.iv_score, 2),
-                    'risk_reward_score': round(s.risk_reward_score, 2),
+                    'risk_reward_score': round(s.risk_reward_score, 2) if s.risk_reward_score is not None else None,
+                    'expected_gain_per_share': s.expected_gain_per_share,
+                    'expected_loss_per_share': s.expected_loss_per_share,
                     'moneyness_bucket': s.moneyness_bucket,
                     'delta_band_fit': s.delta_band_fit,
                     'delta_band_fit_score': round(s.delta_band_fit_score, 2),
@@ -1466,7 +1483,9 @@ class OptimalStrikeCalculator:
                     'pipeline. POP may still differ because forecast volatility, contract IV, entry premium, '
                     'and model implementation can differ. Neither value is a calibrated historical win rate.'
                 ),
-                'expected_return_model': 'single_target_proxy',
+                'expected_return_model': (
+                    'scenario_expiry_payoff' if strategy_type.startswith('short') else 'single_target_proxy'
+                ),
                 'ranking_notes': [
                     'Module 22 ranks strikes heuristically; it is not a canonical pricing proof.',
                     'Win probability is the uncalibrated contractual model POP; delta_probability_proxy is an internal ranking screen, not a win rate.',
@@ -2138,8 +2157,7 @@ class OptimalStrikeCalculator:
             analysis.premium_greeks['theta_source'] = theta_source
             analysis.greeks_score = self._calculate_greeks_score(analysis, strategy_type, current_price)
             analysis.iv_score = self._calculate_iv_score(analysis, strategy_type)
-            # Single-target ranking proxy; no additional theta charge at expiry.
-            # Requirements: 3.1
+            # Establish terminal payoff and the long-only single-target ranking proxy.
             analysis.risk_reward_score = self._calculate_risk_reward_score_v2(
                 analysis, current_price, strategy_type, target_price,
                 holding_days=days_to_expiration
@@ -2396,7 +2414,7 @@ class OptimalStrikeCalculator:
         strategy_type: str,
         target_price: Optional[float],
         holding_days: int = 30
-    ) -> float:
+    ) -> Optional[float]:
         """
         增強的風險回報評分 (0-100)
 
@@ -2451,24 +2469,23 @@ class OptimalStrikeCalculator:
             strategy_type, delta, analysis.delta_probability_proxy,
         )
 
-        # 計算預期收益
-        # Requirements 3.3: expected_return = potential_profit × win_probability - max_loss × (1 - win_probability)
-        max_loss_for_calc = analysis.max_loss
-
-        if math.isinf(max_loss_for_calc):
+        if not is_long:
             analysis.expected_return = None
             analysis.theta_adjusted_return = None
-            analysis.expected_return_method = 'unavailable_unbounded_max_loss'
-            note = (
-                'Expected return is withheld because short-call maximum loss is unbounded; '
-                'the Delta screen is not a calibrated profit probability.'
+            analysis.expected_return_method = 'awaiting_expiry_scenarios'
+            analysis.heuristic_notes = [
+                note for note in analysis.heuristic_notes
+                if not note.startswith('Expected return assumes')
+            ]
+            analysis.heuristic_notes.append(
+                'Short risk/reward uses probability-weighted positive payoff and loss '
+                'at expiration, before overlays. Maximum loss and assignment exposure are separate.'
             )
-            if note not in analysis.heuristic_notes:
-                analysis.heuristic_notes.append(note)
-            analysis.risk_reward_score = 20.0
             analysis.theta_adjustment_applied = False
-            return analysis.risk_reward_score
+            # The expected-value pass supplies the scenario loss with the same Bid and horizon.
+            return None
 
+        max_loss_for_calc = analysis.max_loss
         ranking_probability = analysis.delta_probability_proxy
         analysis.expected_return = (
             analysis.potential_profit * ranking_probability -
@@ -2522,7 +2539,7 @@ class OptimalStrikeCalculator:
             analysis.liquidity_score * self.WEIGHT_LIQUIDITY +
             analysis.greeks_score * self.WEIGHT_GREEKS +
             analysis.iv_score * self.WEIGHT_IV +
-            analysis.risk_reward_score * self.WEIGHT_RISK_REWARD
+            (analysis.risk_reward_score or 0.0) * self.WEIGHT_RISK_REWARD
         )
 
         # 添加 Bonus Score (如 UOA 加分)
@@ -2616,7 +2633,7 @@ class OptimalStrikeCalculator:
             reasons.append("Theta 收益高")
 
         # 風險回報
-        if analysis.risk_reward_score >= 70:
+        if analysis.risk_reward_score is not None and analysis.risk_reward_score >= 70:
             reasons.append("風險回報比佳")
 
         if not reasons:
@@ -2656,7 +2673,7 @@ class OptimalStrikeCalculator:
             'touch_probability_definition': (
                 'probability_of_touch_strike is an uncalibrated path estimate; it is not the probability of profit'
             ),
-            'expected_return_model': 'single_target_proxy',
+            'expected_return_model': 'unavailable',
             'ranking_notes': [
                 'Module 22 ranks strikes heuristically; it is not a canonical pricing proof.',
                 'Win probability is unavailable until a contract profit model can be evaluated; delta is only an internal screen.',
