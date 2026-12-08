@@ -1,0 +1,17 @@
+Before production edits: python -m pytest tests/test_option_calculation_units.py -k 'vanna or charm or cross_greeks' -q --tb=short
+5 failed, 23 deselected, 6 warnings in 3.15s. Dividend discount, daily Delta decay, and near-expiry finite outputs failed.
+Version before staged change: 07b0a3e0c6d653d32ec972a059449753c0a0bd60
+Started UTC: 2026-12-08T16:24:26.846264+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_option_calculation_units.py tests/test_model_benchmarks.py tests/test_ibkr_local_calculation_fallback.py tests/test_ibkr_option_model_mapping.py tests/test_pipeline_option_diagnostics.py tests/test_provider_degradation_governance.py tests/test_module22_priority_a3.py -q
+........................................................................ [ 52%]
+.................................................................        [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+137 passed, 1 warning in 30.86s
+
+Exit code: 0

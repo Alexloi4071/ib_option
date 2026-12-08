@@ -884,75 +884,18 @@ class GreeksCalculator:
         risk_free_rate: float,
         time_to_expiration: float,
         volatility: float,
-        dividend_yield: float = 0.0
+        dividend_yield: float = 0.0,
     ) -> float:
-        """
-        計算 Vanna (∂Delta/∂σ 或 ∂Vega/∂S)
-        
-        Vanna 衡量 Delta 對波動率變化的敏感度，或 Vega 對股價變化的敏感度。
-        Vanna 對 Call 和 Put 期權都是相同的。
-        
-        參數:
-            stock_price: 當前股價
-            strike_price: 行使價
-            risk_free_rate: 無風險利率（年化，小數形式）
-            time_to_expiration: 到期時間（年）
-            volatility: 波動率（年化，小數形式）
-            dividend_yield: 股息率（年化，小數形式），默認 0
-        
-        返回:
-            float: Vanna 值（單位與 Vega 一致：$/百分點/美元）
-        
-        公式:
-            Vanna = -N'(d1) × d2 / σ / 100
-            
-            其中:
-            - N'(d1) = 標準正態概率密度函數
-            - d2 = d1 - σ√T
-            - σ = 波動率
-            - 除以 100 是為了與 Vega 的單位一致（$/百分點）
-        
-        單位說明:
-            🔧 BUG-16-03 Fix: Vanna 單位必須與 Vega 一致
-            - Vega 單位: $/百分點（已除以 100）
-            - Vanna = ∂Vega/∂S，所以單位應該是: ($/百分點)/美元
-            - 因此 Vanna 也需要除以 100
-        
-        解釋:
-            - Vanna 衡量波動率變化時 Delta 的變化
-            - ATM 期權的 Vanna 接近 0
-            - Vanna 用於動態對沖策略調整
-        
-        示例:
-            >>> calc = GreeksCalculator()
-            >>> vanna = calc.calculate_vanna(
-            ...     stock_price=100,
-            ...     strike_price=100,
-            ...     risk_free_rate=0.05,
-            ...     time_to_expiration=1.0,
-            ...     volatility=0.20
-            ... )
-            >>> print(f"Vanna: {vanna:.6f}")
-        """
-        try:
-            # 計算 d1, d2
-            d1, d2 = self.bs_calculator.calculate_d1_d2(
-                stock_price, strike_price, risk_free_rate,
-                time_to_expiration, volatility, dividend_yield
-            )
-            
-            # 🔧 BUG-16-03 Fix: Vanna 需要除以 100 以與 Vega 單位一致
-            # Vanna = -N'(d1) × d2 / σ / 100
-            vanna = -self.bs_calculator.normal_pdf(d1) * d2 / volatility / 100
-            
-            logger.debug(f"  Vanna: {vanna:.6f}")
-            
-            return vanna
-            
-        except Exception as e:
-            logger.error(f"✗ 計算 Vanna 失敗: {e}")
-            raise
-    
+        """Return the change in per-point Vega per dollar of underlying price."""
+        if time_to_expiration < 1e-10:
+            return 0.0
+        d1, d2 = self.bs_calculator.calculate_d1_d2(
+            stock_price, strike_price, risk_free_rate,
+            time_to_expiration, volatility, dividend_yield,
+        )
+        discount = math.exp(-dividend_yield * time_to_expiration)
+        return -discount * self.bs_calculator.normal_pdf(d1) * d2 / (volatility * 100)
+
     def calculate_volga(
         self,
         stock_price: float,
@@ -960,76 +903,25 @@ class GreeksCalculator:
         risk_free_rate: float,
         time_to_expiration: float,
         volatility: float,
-        dividend_yield: float = 0.0
+        dividend_yield: float = 0.0,
     ) -> float:
+        """Differentiate per-point Vega with respect to decimal volatility.
+
+        The sign follows d1 times d2. Near a forward-ATM strike, d1 and d2
+        can have opposite signs and Volga is then negative.
         """
-        計算 Volga (∂Vega/∂σ 或 ∂²C/∂σ²)
-        
-        Volga 衡量 Vega 對波動率變化的敏感度（Vega 的凸性）。
-        Volga 對 Call 和 Put 期權都是相同的，且總是正值。
-        
-        參數:
-            stock_price: 當前股價
-            strike_price: 行使價
-            risk_free_rate: 無風險利率（年化，小數形式）
-            time_to_expiration: 到期時間（年）
-            volatility: 波動率（年化，小數形式）
-            dividend_yield: 股息率（年化，小數形式），默認 0
-        
-        返回:
-            float: Volga 值（總是正數）
-        
-        公式:
-            Volga = Vega_raw × d1 × d2 / σ = S × N'(d1) × √T × d1 × d2 / σ
-            
-            其中:
-            - S = 股價
-            - N'(d1) = 標準正態概率密度函數
-            - √T = 到期時間的平方根
-            - d1, d2 = Black-Scholes 參數
-            - σ = 波動率
-        
-        解釋:
-            - Volga 總是正值（Vega 的凸性）
-            - ATM 期權的 Volga 最大
-            - Volga 用於分析 Vega 的非線性特性
-            - 高 Volga 意味著 Vega 對波動率變化敏感
-        
-        示例:
-            >>> calc = GreeksCalculator()
-            >>> volga = calc.calculate_volga(
-            ...     stock_price=100,
-            ...     strike_price=100,
-            ...     risk_free_rate=0.05,
-            ...     time_to_expiration=1.0,
-            ...     volatility=0.20
-            ... )
-            >>> print(f"Volga: {volga:.6f}")
-        """
-        try:
-            # 計算 d1, d2
-            d1, d2 = self.bs_calculator.calculate_d1_d2(
-                stock_price, strike_price, risk_free_rate,
-                time_to_expiration, volatility, dividend_yield
-            )
-            
-            # 🔧 BUG-16-01 Fix: Volga 公式需要包含 √T 因子
-            # Volga = S × N'(d1) × √T × d1 × d2 / σ
-            sqrt_t = math.sqrt(time_to_expiration)
-            volga = stock_price * self.bs_calculator.normal_pdf(d1) * sqrt_t * d1 * d2 / volatility
-            
-            logger.debug(f"  Volga: {volga:.6f}")
-            
-            # 驗證 Volga 為正數
-            if volga < 0:
-                logger.warning(f"⚠ Volga 應該為正數，但得到: {volga}")
-            
-            return volga
-            
-        except Exception as e:
-            logger.error(f"✗ 計算 Volga 失敗: {e}")
-            raise
-    
+        if time_to_expiration < 1e-10:
+            return 0.0
+        d1, d2 = self.bs_calculator.calculate_d1_d2(
+            stock_price, strike_price, risk_free_rate,
+            time_to_expiration, volatility, dividend_yield,
+        )
+        vega = (
+            stock_price * math.exp(-dividend_yield * time_to_expiration)
+            * self.bs_calculator.normal_pdf(d1) * math.sqrt(time_to_expiration) / 100
+        )
+        return vega * d1 * d2 / volatility
+
     def calculate_charm(
         self,
         stock_price: float,
@@ -1038,89 +930,30 @@ class GreeksCalculator:
         time_to_expiration: float,
         volatility: float,
         option_type: str = 'call',
-        dividend_yield: float = 0.0
+        dividend_yield: float = 0.0,
     ) -> float:
-        """
-        計算 Charm (∂Delta/∂T 或 Delta Decay)
-        
-        Charm 衡量 Delta 對時間流逝的變化（Delta 的時間衰減）。
-        
-        參數:
-            stock_price: 當前股價
-            strike_price: 行使價
-            risk_free_rate: 無風險利率（年化，小數形式）
-            time_to_expiration: 到期時間（年）
-            volatility: 波動率（年化，小數形式）
-            option_type: 期權類型 ('call' 或 'put')
-            dividend_yield: 股息率（年化，小數形式），默認 0
-        
-        返回:
-            float: Charm 值（每日 Delta 變化）
-        
-        公式:
-            Charm_annual = -N'(d1) × [2rT - d2×σ×√T] / (2T×σ×√T)
-            Charm_daily = Charm_annual / 252
-            
-            其中:
-            - N'(d1) = 標準正態概率密度函數
-            - r = 無風險利率
-            - T = 到期時間
-            - σ = 波動率
-            - 252 = 一年交易日數
-        
-        單位說明:
-            🔧 BUG-16-04 Fix: 返回每日 Charm（與 Theta 的 daily 慣例一致）
-            - 原公式計算的是年化 Charm
-            - 除以 252 轉換為每日 Charm
-            - 與 calculate_theta() 返回每日 Theta 的慣例一致
-        
-        解釋:
-            - Charm 衡量時間流逝對 Delta 的影響
-            - ATM Call 的 Charm 通常為負值
-            - ATM Put 的 Charm 通常為正值
-            - Charm 用於預測對沖組合的 Delta 變化
-        
-        示例:
-            >>> calc = GreeksCalculator()
-            >>> charm = calc.calculate_charm(
-            ...     stock_price=100,
-            ...     strike_price=100,
-            ...     risk_free_rate=0.05,
-            ...     time_to_expiration=1.0,
-            ...     volatility=0.20,
-            ...     option_type='call'
-            ... )
-            >>> print(f"Charm (daily): {charm:.6f}")
-        """
-        try:
-            # 計算 d1, d2
-            d1, d2 = self.bs_calculator.calculate_d1_d2(
-                stock_price, strike_price, risk_free_rate,
-                time_to_expiration, volatility, dividend_yield
-            )
-            
-            sqrt_t = math.sqrt(time_to_expiration)
-            
-            # Charm_annual = -N'(d1) × [2rT - d2×σ×√T] / (2T×σ×√T)
-            numerator = 2 * risk_free_rate * time_to_expiration - d2 * volatility * sqrt_t
-            denominator = 2 * time_to_expiration * volatility * sqrt_t
-            
-            charm_annual = -self.bs_calculator.normal_pdf(d1) * numerator / denominator
-            
-            # 🔧 BUG-16-04 Fix: 轉換為每日 Charm（與 Theta 慣例一致）
-            charm_daily = charm_annual / 252.0
-            
-            # Call 和 Put 的 Charm 公式相同（在 Black-Scholes 框架下）
-            # 但符號可能不同
-            
-            logger.debug(f"  Charm ({option_type}, daily): {charm_daily:.6f}")
-            
-            return charm_daily
-            
-        except Exception as e:
-            logger.error(f"✗ 計算 Charm 失敗: {e}")
-            raise
-    
+        """Return Delta's change per elapsed calendar day, holding spot fixed."""
+        kind = option_type.lower()
+        if kind not in {'call', 'put'}:
+            raise ValueError("option_type must be 'call' or 'put'")
+        if time_to_expiration < 1e-10:
+            return 0.0
+
+        d1, d2 = self.bs_calculator.calculate_d1_d2(
+            stock_price, strike_price, risk_free_rate,
+            time_to_expiration, volatility, dividend_yield,
+        )
+        d1_time_derivative = (
+            (risk_free_rate - dividend_yield) / (volatility * math.sqrt(time_to_expiration))
+            - d2 / (2 * time_to_expiration)
+        )
+        delta_cdf = self.bs_calculator.normal_cdf(d1) - (kind == 'put')
+        discount = math.exp(-dividend_yield * time_to_expiration)
+        elapsed_time_delta = discount * (
+            dividend_yield * delta_cdf - self.bs_calculator.normal_pdf(d1) * d1_time_derivative
+        )
+        return elapsed_time_delta / 365.0
+
     def calculate_all_cross_greeks(
         self,
         stock_price: float,
@@ -1129,58 +962,22 @@ class GreeksCalculator:
         time_to_expiration: float,
         volatility: float,
         option_type: str = 'call',
-        dividend_yield: float = 0.0
+        dividend_yield: float = 0.0,
     ) -> Dict[str, float]:
-        """
-        計算所有交叉 Greeks
-        
-        一次性計算 Vanna, Volga, Charm 三個交叉 Greeks。
-        
-        參數:
-            stock_price: 當前股價
-            strike_price: 行使價
-            risk_free_rate: 無風險利率（年化，小數形式）
-            time_to_expiration: 到期時間（年）
-            volatility: 波動率（年化，小數形式）
-            option_type: 期權類型 ('call' 或 'put')
-            dividend_yield: 股息率（年化，小數形式），默認 0
-        
-        返回:
-            Dict[str, float]: {
-                'vanna': float,  # ∂Delta/∂σ
-                'volga': float,  # ∂Vega/∂σ
-                'charm': float   # ∂Delta/∂T
-            }
-        
-        示例:
-            >>> calc = GreeksCalculator()
-            >>> cross_greeks = calc.calculate_all_cross_greeks(
-            ...     stock_price=100,
-            ...     strike_price=100,
-            ...     risk_free_rate=0.05,
-            ...     time_to_expiration=1.0,
-            ...     volatility=0.20,
-            ...     option_type='call'
-            ... )
-            >>> print(f"Vanna: {cross_greeks['vanna']:.6f}")
-            >>> print(f"Volga: {cross_greeks['volga']:.6f}")
-            >>> print(f"Charm: {cross_greeks['charm']:.6f}")
-        """
-        logger.info(f"開始計算交叉 Greeks...")
-        
+        """Return Vanna, Volga and Charm in their respective calculation units."""
         return {
             'vanna': self.calculate_vanna(
                 stock_price, strike_price, risk_free_rate,
-                time_to_expiration, volatility, dividend_yield
+                time_to_expiration, volatility, dividend_yield,
             ),
             'volga': self.calculate_volga(
                 stock_price, strike_price, risk_free_rate,
-                time_to_expiration, volatility, dividend_yield
+                time_to_expiration, volatility, dividend_yield,
             ),
             'charm': self.calculate_charm(
                 stock_price, strike_price, risk_free_rate,
-                time_to_expiration, volatility, option_type, dividend_yield
-            )
+                time_to_expiration, volatility, option_type, dividend_yield,
+            ),
         }
 
 

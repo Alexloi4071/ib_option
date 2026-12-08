@@ -9,10 +9,44 @@ from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalcu
 from calculation_layer.module11_synthetic_stock import SyntheticStockCalculator
 from calculation_layer.module19_put_call_parity import PutCallParityValidator
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator, StrikeAnalysis
-from calculation_layer.model_benchmarks import reference_black_scholes
+from calculation_layer.model_benchmarks import reference_black_scholes, reference_greeks
 from data_layer.data_fetcher import DataFetcher
 from output_layer.report_generator import ReportGenerator
 from utils.options_calendar import next_standard_monthly_expiration
+
+
+def test_vanna_and_volga_match_vega_derivatives_with_dividends():
+    calculator = GreeksCalculator()
+    spot, strike, rate, years, sigma, yield_rate = 100.0, 100.0, 0.04, 0.75, 0.25, 0.04
+    spot_step, vol_step = 0.001, 0.00001
+
+    def vega(s, vol):
+        return reference_greeks(s, strike, rate, years, vol, 'call', yield_rate)['vega']
+
+    vanna = calculator.calculate_vanna(spot, strike, rate, years, sigma, yield_rate)
+    volga = calculator.calculate_volga(spot, strike, rate, years, sigma, yield_rate)
+    assert vanna == pytest.approx((vega(spot + spot_step, sigma) - vega(spot - spot_step, sigma)) / (2 * spot_step))
+    assert volga == pytest.approx((vega(spot, sigma + vol_step) - vega(spot, sigma - vol_step)) / (2 * vol_step))
+    assert volga < 0
+
+
+@pytest.mark.parametrize('option_type', ['call', 'put'])
+def test_charm_matches_daily_delta_decay_with_dividends(option_type):
+    calculator = GreeksCalculator()
+    spot, strike, rate, years, sigma, yield_rate = 103.0, 100.0, 0.04, 0.75, 0.25, 0.03
+    time_step = 0.00001
+
+    def delta(t):
+        return reference_greeks(spot, strike, rate, t, sigma, option_type, yield_rate)['delta']
+
+    charm = calculator.calculate_charm(spot, strike, rate, years, sigma, option_type, yield_rate)
+    assert charm == pytest.approx((delta(years - time_step) - delta(years + time_step)) / (2 * time_step * 365))
+
+
+@pytest.mark.parametrize('years', [0, 1e-12])
+def test_cross_greeks_follow_expiry_guard(years):
+    result = GreeksCalculator().calculate_all_cross_greeks(100.0, 100.0, 0.04, years, 0.25)
+    assert result == {'vanna': 0.0, 'volga': 0.0, 'charm': 0.0}
 
 
 def test_self_calculated_greeks_publish_explicit_units():
