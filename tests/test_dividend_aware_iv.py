@@ -1,7 +1,49 @@
+import pytest
+
 from calculation_layer.module15_black_scholes import BlackScholesCalculator
 from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
 from calculation_layer.american_option_pricer import AmericanOptionPricer
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator
+
+
+@pytest.mark.parametrize('style,kind,spot,strike,quote', [
+    ('european', 'call', 150.0, 100.0, 48.0),
+    ('american', 'put', 80.0, 100.0, 19.99999),
+])
+def test_iv_rejects_quote_below_style_specific_floor(style, kind, spot, strike, quote):
+    result = ImpliedVolatilityCalculator().calculate_implied_volatility(
+        quote, spot, strike, 0.04, 0.5, kind, option_style=style,
+    )
+
+    assert result.converged is False
+    assert result.iterations == 0
+
+
+def test_european_put_can_trade_below_undiscounted_intrinsic():
+    args = dict(stock_price=70.0, strike_price=100.0, risk_free_rate=0.05,
+                time_to_expiration=1.0, option_type='put')
+    market = BlackScholesCalculator().calculate_option_price(**args, volatility=0.23).option_price
+    assert market < 30.0
+
+    result = ImpliedVolatilityCalculator().calculate_implied_volatility(market_price=market, **args)
+
+    assert result.converged
+    assert result.implied_volatility == pytest.approx(0.23, abs=1e-5)
+
+
+def test_european_iv_uses_same_discrete_dividend_inputs_for_price_and_slope():
+    args = dict(stock_price=100.0, strike_price=90.0, risk_free_rate=0.03,
+                time_to_expiration=0.75, option_type='call', dividend_yield=0.04,
+                discrete_dividends=[(0.25, 16.0), (1.25, 5.0)])
+    market = BlackScholesCalculator().calculate_option_price(**args, volatility=0.31).option_price
+
+    result = ImpliedVolatilityCalculator(max_iterations=4).calculate_implied_volatility(
+        market_price=market, initial_guess=0.10, **args,
+    )
+
+    assert result.converged
+    assert abs(result.price_difference) <= 0.0001
+    assert result.implied_volatility == pytest.approx(0.31, abs=1e-5)
 
 
 def test_module17_recovers_dividend_adjusted_implied_volatility():

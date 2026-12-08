@@ -49,7 +49,6 @@ from datetime import datetime
 
 # 導入依賴模塊
 from calculation_layer.module15_black_scholes import BlackScholesCalculator
-from calculation_layer.module16_greeks import GreeksCalculator
 from calculation_layer.american_option_pricer import AmericanOptionPricer
 
 logger = logging.getLogger(__name__)
@@ -149,7 +148,6 @@ class ImpliedVolatilityCalculator:
             max_volatility: 最大波動率（默認 500%）
         """
         self.bs_calculator = BlackScholesCalculator()
-        self.greeks_calculator = GreeksCalculator()
         self.american_pricer = AmericanOptionPricer()
         self.max_iterations = max_iterations
         self.tolerance = tolerance
@@ -315,17 +313,8 @@ class ImpliedVolatilityCalculator:
             
             logger.info(f"  初始猜測: {initial_guess*100:.2f}%")
             
-            # 第4步: Newton-Raphson 迭代
-            volatility = initial_guess
-            converged = False
-            # 🔧 BUG-17-03 Fix: 二分法搜索範圍（用於 vega 極小情況）
-            bisection_low = self.min_volatility
-            bisection_high = self.max_volatility
-            using_bisection = False  # 標記是否正在使用二分法
-            
-            for iteration in range(self.max_iterations):
-                # 計算當前波動率下的 BS 價格
-                bs_result = self.bs_calculator.calculate_option_price(
+            def price_at(volatility):
+                return self.bs_calculator.calculate_option_price(
                     stock_price=stock_price,
                     strike_price=strike_price,
                     risk_free_rate=risk_free_rate,
@@ -334,158 +323,74 @@ class ImpliedVolatilityCalculator:
                     option_type=option_type,
                     dividend_yield=dividend_yield,
                     discrete_dividends=discrete_dividends,
-                    # Root-finding trials are diagnostics, not observed IV.
-                    # Suppress per-trial validation warnings; the final result
-                    # below reports convergence and abnormal final IV once.
-                    log_validation_warnings=False
+                    log_validation_warnings=False,
                 )
-                
-                bs_price = bs_result.option_price
-                price_diff = bs_price - market_price
-                
-                option_type_lower = option_type.lower()
-                intrinsic_value = (max(0.0, stock_price - strike_price * math.exp(-risk_free_rate * time_to_expiration))
-                                   if option_type_lower == 'call'
-                                   else max(0.0, strike_price * math.exp(-risk_free_rate * time_to_expiration) - stock_price))
-                time_value = max(0.0, market_price - intrinsic_value)
-                adaptive_tolerance = max(self.tolerance, time_value * self.relative_tolerance)
-                
-                # 檢查收斂
-                if abs(price_diff) < adaptive_tolerance:
-                    converged = True
-                    logger.info(f"  * 收斂於第 {iteration + 1} 次迭代")
-                    logger.info(f"    隱含波動率: {volatility*100:.2f}%")
-                    logger.info(f"    價格差異: ${abs(price_diff):.6f} (容忍度: ${adaptive_tolerance:.6f})")
-                    break
-                
-                # 計算 Vega
-                # 注意: Module 16 的 calculate_vega 返回的是 "每1%波動率變化對應的價格變化" ($/%)
-                # 但 Newton-Raphson 公式需要的是 "每1單位波動率變化對應的價格變化" ($/1.0)
-                # 因此需要將 Vega * 100
-                vega_per_percent = self.greeks_calculator.calculate_vega(
-                    stock_price=stock_price,
-                    strike_price=strike_price,
-                    risk_free_rate=risk_free_rate,
-                    time_to_expiration=time_to_expiration,
-                    volatility=volatility,
-                    option_type=option_type,
-                    dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends,
-                    is_american=False
-                )
-                vega = vega_per_percent * 100.0
-                
-                # 🔧 BUG-17-03 Fix: 更優雅地處理 vega=0 情況
-                # 對於低價深度 OTM 期權，vega 可能非常小但仍應嘗試收斂
-                if abs(vega) < 1e-10:
-                    if not using_bisection:
-                        logger.warning(f"! Vega 太小 ({vega:.10f})，切換到二分法")
-                        using_bisection = True
-                        # 初始化二分法範圍：使用全局範圍
-                        bisection_low = self.min_volatility
-                        bisection_high = self.max_volatility
-                        logger.info(f"  二分法初始範圍: [{bisection_low*100:.2f}%, {bisection_high*100:.2f}%]")
-                    
-                    # 檢查是否已經足夠接近
-                    if abs(price_diff) <= adaptive_tolerance:
-                        # 已經足夠接近，可以停止
-                        converged = True
-                        logger.info(f"  * 在 vega 極小情況下收斂於第 {iteration + 1} 次迭代")
-                        break
-                    
-                    # Vega 太小且未收斂，使用二分法嘗試繼續
-                    # 根據 price_diff 的符號調整搜索範圍
-                    if price_diff > 0:
-                        # BS 價格太高，需要降低波動率
-                        bisection_high = volatility
-                    else:
-                        # BS 價格太低，需要提高波動率
-                        bisection_low = volatility
-                    
-                    # 使用二分法的中點
-                    volatility = (bisection_low + bisection_high) / 2.0
-                    logger.debug(f"  使用二分法: 範圍 [{bisection_low*100:.2f}%, {bisection_high*100:.2f}%], 新值 {volatility*100:.2f}%")
-                    
-                    # 檢查二分法範圍是否已經足夠小
-                    if (bisection_high - bisection_low) < 0.0001:  # 範圍小於 0.01%
-                        logger.warning(f"! 二分法範圍已極小，停止迭代")
-                        # 對於極端情況，如果價格差異相對於市場價格足夠小，接受結果
-                        relative_error = abs(price_diff) / market_price if market_price > 0 else float('inf')
-                        if relative_error < 0.1:  # 相對誤差 < 10%
-                            converged = True
-                            logger.info(f"  * 相對誤差可接受 ({relative_error*100:.2f}%)，標記為收斂")
-                            break
-                        else:
-                            logger.warning(f"  相對誤差過大 ({relative_error*100:.2f}%)，無法收斂")
-                            break
-                    continue
-                
-                # 如果正在使用二分法且 vega 足夠大，繼續使用二分法（更穩定）
-                if using_bisection:
-                    logger.debug(f"  繼續使用二分法 (vega={vega:.6f})")
-                    # 根據 price_diff 的符號調整搜索範圍
-                    if price_diff > 0:
-                        bisection_high = volatility
-                    else:
-                        bisection_low = volatility
-                    
-                    volatility = (bisection_low + bisection_high) / 2.0
-                    logger.debug(f"  使用二分法: 範圍 [{bisection_low*100:.2f}%, {bisection_high*100:.2f}%], 新值 {volatility*100:.2f}%")
-                    
-                    # 檢查二分法範圍是否已經足夠小
-                    if (bisection_high - bisection_low) < 0.0001:
-                        logger.warning(f"! 二分法範圍已極小，停止迭代")
-                        relative_error = abs(price_diff) / market_price if market_price > 0 else float('inf')
-                        if relative_error < 0.1:
-                            converged = True
-                            logger.info(f"  * 相對誤差可接受 ({relative_error*100:.2f}%)，標記為收斂")
-                            break
-                        else:
-                            logger.warning(f"  相對誤差過大 ({relative_error*100:.2f}%)，無法收斂")
-                            break
-                    continue
-                
-                # Newton-Raphson 更新
-                # Vega = S × N'(d1) × √T 是 dC/dσ（對絕對波動率的導數）
-                # Newton-Raphson: σ_new = σ_old - f(σ) / f'(σ)
-                # 其中 f(σ) = BS_price(σ) - market_price
-                # f'(σ) = dBS/dσ = Vega
-                volatility_change = price_diff / vega
-                volatility = volatility - volatility_change
-                
-                # 確保波動率在合理範圍內
-                volatility = max(self.min_volatility, min(volatility, self.max_volatility))
-                
-                logger.debug(f"  迭代 {iteration + 1}: σ={volatility*100:.4f}%, "
-                           f"BS價格=${bs_price:.4f}, 差異=${price_diff:.6f}")
-            
-            # 第5步: 最終計算
-            final_bs_result = self.bs_calculator.calculate_option_price(
-                stock_price=stock_price,
-                strike_price=strike_price,
-                risk_free_rate=risk_free_rate,
-                time_to_expiration=time_to_expiration,
-                volatility=volatility,
-                option_type=option_type,
-                dividend_yield=dividend_yield,
-                discrete_dividends=discrete_dividends,
-                log_validation_warnings=False
+
+            low, high = self.min_volatility, self.max_volatility
+            low_result = price_at(low)
+            discounted_spot = low_result.stock_price * math.exp(
+                -low_result.dividend_yield * time_to_expiration
             )
-            
+            discounted_strike = strike_price * math.exp(-risk_free_rate * time_to_expiration)
+            intrinsic = max(0.0, discounted_spot - discounted_strike) if option_type.lower() in (
+                'call', 'c',
+            ) else max(0.0, discounted_strike - discounted_spot)
+            time_value = max(0.0, market_price - intrinsic)
+            tolerance = max(self.tolerance, min(time_value * self.relative_tolerance, 0.0001))
+
+            iterations = 0
+            converged = False
+            if market_price < max(intrinsic, low_result.option_price):
+                volatility, final_bs_result = low, low_result
+            else:
+                high_result = price_at(high)
+                if market_price > high_result.option_price:
+                    volatility, final_bs_result = high, high_result
+                else:
+                    volatility = initial_guess
+                    for iterations in range(1, self.max_iterations + 1):
+                        bs_result = price_at(volatility)
+                        residual = bs_result.option_price - market_price
+                        if abs(residual) <= tolerance:
+                            break
+                        if residual > 0:
+                            high = volatility
+                        else:
+                            low = volatility
+
+                        # Use the spot, dividends and d1 of the actual European
+                        # trial price. Vega here is per unit of decimal IV.
+                        vega = discounted_spot * self.bs_calculator.normal_pdf(bs_result.d1) * math.sqrt(
+                            time_to_expiration
+                        )
+                        next_volatility = volatility - residual / vega if vega > 1e-10 else None
+                        volatility = (
+                            next_volatility if next_volatility is not None and low < next_volatility < high
+                            else (low + high) / 2.0
+                        )
+
+                    final_bs_result = price_at(volatility)
+                    converged = bool(abs(final_bs_result.option_price - market_price) <= tolerance)
+
             final_price_diff = final_bs_result.option_price - market_price
-            
+            if converged:
+                logger.info(f"  隱含波動率: {volatility*100:.2f}% ({iterations} iterations)")
+
             # 第6步: 異常值檢測
             # A non-converged IV is a solver bound/trial value, not an
             # observed market IV. Label it explicitly so values such as
             # 0.1% or 500% cannot be mistaken for quote data in a live log.
-            if volatility > 2.0:  # 200%
+            if volatility > 2.0 and not converged:
                 logger.warning(
                     "IV solver reached the high-volatility bound; this is a "
                     f"non-converged diagnostic trial value, not market IV: {volatility*100:.2f}%"
                 )
 
             if not converged:
-                logger.warning(f"! IV solver did not converge within {self.max_iterations} iterations")
+                if iterations:
+                    logger.warning(f"! IV solver did not converge within {self.max_iterations} iterations")
+                else:
+                    logger.warning("! Option quote is outside the European model price bounds")
                 logger.warning(
                     "  Final value is bounded diagnostic IV (do not use as market IV): "
                     f"{volatility*100:.2f}%"
@@ -496,7 +401,7 @@ class ImpliedVolatilityCalculator:
             result = IVResult(
                 market_price=market_price,
                 implied_volatility=volatility,
-                iterations=iteration + 1 if converged else self.max_iterations,
+                iterations=iterations,
                 converged=converged,
                 bs_price=final_bs_result.option_price,
                 price_difference=final_price_diff,
@@ -542,6 +447,24 @@ class ImpliedVolatilityCalculator:
             raise ValueError("invalid inputs for American implied volatility")
         if calculation_date is None:
             calculation_date = datetime.now().strftime('%Y-%m-%d')
+        kind = option_type.lower()
+        if kind not in ('call', 'c', 'put', 'p'):
+            raise ValueError("option_type must be 'call' or 'put'")
+        exercise_value = stock_price - strike_price if kind in ('call', 'c') else strike_price - stock_price
+        intrinsic = max(0.0, exercise_value)
+        if market_price < intrinsic:
+            return IVResult(
+                market_price=float(market_price),
+                implied_volatility=float(self.min_volatility),
+                iterations=0,
+                converged=False,
+                bs_price=float(intrinsic),
+                price_difference=float(intrinsic - market_price),
+                initial_guess=float(initial_guess if initial_guess is not None else self.min_volatility),
+                calculation_date=calculation_date,
+                pricing_model='american_crr',
+                option_style='american',
+            )
         tree_steps = max(100, int(steps or 500))
 
         # CRR requires d <= exp((r-q)dt) <= u.  A generic 0.1% lower
@@ -586,7 +509,7 @@ class ImpliedVolatilityCalculator:
 
         # Prices outside the model bracket cannot produce a valid IV. Keep the
         # closest bounded result and expose converged=False to downstream gates.
-        if market_price < low_price - tolerance or market_price > high_price + tolerance:
+        if market_price < low_price or market_price > high_price:
             if market_price <= low_price:
                 volatility, model_value = low, low_price
             else:
@@ -798,7 +721,7 @@ class ImpliedVolatilityCalculator:
         logger.info("驗證輸入參數...")
         
         # 驗證數值類型
-        if not all(isinstance(x, (int, float)) for x in [
+        if not all(isinstance(x, (int, float)) and math.isfinite(x) for x in [
             market_price, stock_price, strike_price,
             risk_free_rate, time_to_expiration
         ]):

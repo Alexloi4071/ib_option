@@ -513,3 +513,8 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - `calculation_layer/module16_greeks.py` 的 Vanna 與 Volga 使用股息折現。Volga 現對每波動率百分點的 Vega 求小數波動率導數，平值附近的負值照實返回。Charm 使用 Call／Put 各自的 Delta 股息項，按每個日曆日計。
 - 接近到期的輸出由非有限值改為 0，沿用基本 Greeks 的到期處理。新增有限差分測試，對照含股息的獨立 Vega 和 Delta，並驗證零及極短期限。修正前五個新案例失敗。修正後 137 項相關測試通過、1 項警告，30.86 秒。 [測試及命令](../output/verify/wp1-min/A-1.2.log)
 
+### A-1.3 IV 反推的價格下限與收斂 — PASS
+
+- `calculation_layer/module17_implied_volatility.py` 的歐式下限採折現股價與行使價，美式下限採即時行權內含價值。低於下限的報價保留診斷結果及 `converged=False`。移除二分法價差不足 10% 即接受的分支，歐式收斂以最終重估價格殘差判定。
+- 歐式 Newton 步長的 Vega 使用該次定價已調整股息的股價及 d1。新增案例驗證離散股息、歐式 Put 低於未折現內含值的合法價格，以及低於下限的美式和歐式報價。修正前 3 項失敗，1 項通過。修正後 90 項相關測試通過、1 項警告，18.01 秒。 [測試及命令](../output/verify/wp1-min/A-1.3.log)
+

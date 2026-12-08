@@ -1,0 +1,74 @@
+Before production edits: 3 failed, 1 passed in 2.35s. Existing solver accepted below-floor European and American inputs and missed the dividend-adjusted target within the short iteration allowance.
+Version before staged change: 543499e6028cb658b85b36c7167182441c85181d
+Started UTC: 2026-12-08T16:28:44.038062+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_dividend_aware_iv.py tests/test_implied_volatility_logging.py tests/test_model_benchmarks.py tests/test_ibkr_local_calculation_fallback.py tests/test_option_calculation_units.py tests/test_module22_priority_a3.py tests/test_br03_preservation.py -q
+..........F............................................................. [ 80%]
+..................                                                       [100%]
+================================== FAILURES ===================================
+__________ test_iv_root_trials_do_not_emit_trial_volatility_as_info ___________
+
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000002348C218EC0>
+
+    def test_iv_root_trials_do_not_emit_trial_volatility_as_info(caplog):
+        with caplog.at_level(logging.INFO):
+            result = ImpliedVolatilityCalculator().calculate_implied_volatility(
+                market_price=10.0,
+                stock_price=100.0,
+                strike_price=100.0,
+                risk_free_rate=0.05,
+                time_to_expiration=0.5,
+                option_type="call",
+            )
+    
+>       assert result.converged is True
+E       AssertionError: assert np.True_ is True
+E        +  where np.True_ = IVResult(market_price=10.0, implied_volatility=np.float64(0.3132713157675296), iterations=3, converged=np.True_, bs_pr...ess=0.3544907701811032, calculation_date='2026-12-09', pricing_model='black_scholes_european', option_style='european').converged
+
+tests\test_implied_volatility_logging.py:17: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     calculation_layer.module15_black_scholes:module15_black_scholes.py:118 ✓ Black-Scholes 計算器已初始化
+INFO     calculation_layer.module15_black_scholes:module15_black_scholes.py:118 ✓ Black-Scholes 計算器已初始化
+INFO     calculation_layer.american_option_pricer:american_option_pricer.py:87 ✓ 美式期權定價器已初始化 (Vectorized CRR Binomial Tree)
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:158 * 隱含波動率計算器已初始化
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:159   最大迭代次數: 100
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:160   收斂容差: 0.0001
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:161   相對誤差容忍度: 0.10%
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:162   波動率範圍: 0.1% - 500.0%
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:290 開始計算隱含波動率...
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:291   市場價格: $10.0000
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:292   股價: $100.00, 行使價: $100.00
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:293   利率: 5.00%, 時間: 0.5000年
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:294   期權類型: call
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:718 驗證輸入參數...
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:752 * 輸入參數驗證通過
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:314   初始猜測: 35.45%
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:377   隱含波動率: 31.33% (3 iterations)
+INFO     calculation_layer.module17_implied_volatility:module17_implied_volatility.py:412 * 隱含波動率計算完成
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_implied_volatility_logging.py::test_iv_root_trials_do_not_emit_trial_volatility_as_info
+1 failed, 89 passed, 1 warning in 19.07s
+
+Exit code: 1
+Rerun after preserving the public Python bool convergence result.
+Version before staged change: 543499e6028cb658b85b36c7167182441c85181d
+Started UTC: 2026-12-08T16:30:29.468640+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_dividend_aware_iv.py tests/test_implied_volatility_logging.py tests/test_model_benchmarks.py tests/test_ibkr_local_calculation_fallback.py tests/test_option_calculation_units.py tests/test_module22_priority_a3.py tests/test_br03_preservation.py -q
+........................................................................ [ 80%]
+..................                                                       [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+90 passed, 1 warning in 18.01s
+
+Exit code: 0
