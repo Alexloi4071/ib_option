@@ -1,0 +1,4 @@
+Run the M-07 two-expiry offline fixture after the Appendix A changes.
+PASS: two expiries fetched, and all second-round Module 32 calls received primary expiry strikes.
+Recorded Module 32 calls: [('vertical', [100.0], [100.0]), ('condor', [100.0], [100.0]), ('straddle', [100.0], [100.0]), ('vertical', [100.0], [100.0]), ('condor', [100.0], [100.0]), ('straddle', [100.0], [100.0])]
+Additional option-chain requests: ['2027-02-19']

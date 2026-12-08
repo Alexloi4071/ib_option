@@ -8,6 +8,8 @@ import sys
 from typing import Any, Callable, List, Dict, Optional
 from datetime import datetime
 
+import nest_asyncio
+
 # Windows encoding fix to prevent UnicodeEncodeError on emojis
 if hasattr(sys.stdout, 'reconfigure'):
     try:
@@ -115,7 +117,11 @@ class ScannerService:
         self._loop_task = None
         self.last_scan_time = None
         self.status_message = "Ready"
-        self.analysis_system = None # Lazy init to avoid circular import/config issues
+        self.analysis_system = None
+        self._shared_ibkr_client = None
+        self._analysis_lock = asyncio.Lock()
+        self._connection_lock = asyncio.Lock()
+        self._option_chain_definitions = {}
         # Phase 7 read-only cross-ticker workflow output.  This is kept
         # separate from legacy opportunity rows so diagnostic rankings cannot
         # be mistaken for executable orders.
@@ -125,7 +131,7 @@ class ScannerService:
     async def _fetch_dark_pool_top_candidates(self, opportunities: List[Dict]) -> List[Dict]:
         """
         [Phase 5] Auto-trigger Dark Pool scanning for the top 3 candidates.
-        Executes in an isolated thread to avoid blocking the main scanner loop limit.
+        Reuse the read-only scanner session for the sequential collections.
         """
         if not opportunities:
             return opportunities
@@ -139,55 +145,25 @@ class ScannerService:
             
         logger.info(f"========== 啟動 Phase 5 暗池深度掃描 (Top {len(target_tickers)} 候選: {target_tickers}) ==========")
         
-        def fetch_in_thread(tickers):
-            import asyncio
-            import random
-            from data_layer.data_fetcher import DataFetcher
-            from data_layer.ibkr_client import IBKRClient
-            from config.settings import settings as SETTINGS
-            
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            
-            client = None
-            fetcher = None
-            dp_results = {}
-            try:
-                target = resolve_ibkr_connection_target(
-                    mode=self.ibkr_mode,
-                    host=SETTINGS.IBKR_HOST,
-                )
-                client = IBKRClient(
-                    host=target['host'],
-                    client_id=random.randint(1100, 1999),
-                    mode=target['mode'],
-                    port=target['port']
-                )
-                if client.connect(timeout=5):
-                    fetcher = DataFetcher(
-                        use_ibkr=True,
-                        ibkr_client=client,
-                        initialize_optional_clients=False,
-                    )
-                    for t in tickers:
-                        logger.info(f"  [Dark Pool] 正在獲取 {t} 機構暗池大單 (需時 ~30 秒)...")
-                        dp_data = fetcher.get_dark_pool_data(ticker=t, duration_seconds=30)
-                        if dp_data:
-                            dp_results[t] = dp_data
-            except Exception as e:
-                logger.error(f"Background Dark Pool Error: {e}")
-            finally:
-                if client:
-                    client.disconnect()
-                loop.close()
-                
-            return dp_results
-            
         try:
-            # 2. Run strictly in background thread to unblock the main async loop
-            dp_results = await asyncio.to_thread(fetch_in_thread, target_tickers)
-            
-            # 3. Attach results back to the opportunities
+            async with self._analysis_lock:
+                if not self.running or not await self.connect():
+                    return opportunities
+                nest_asyncio.apply(asyncio.get_running_loop())
+                from data_layer.data_fetcher import DataFetcher
+
+                fetcher = DataFetcher(
+                    use_ibkr=True,
+                    ibkr_client=self._shared_ibkr_client,
+                    initialize_optional_clients=False,
+                )
+                dp_results = {}
+                for ticker in target_tickers:
+                    if not self.running or not self.ib.isConnected():
+                        break
+                    data = fetcher.get_dark_pool_data(ticker=ticker, duration_seconds=30)
+                    if data:
+                        dp_results[ticker] = data
             if dp_results:
                 for opp in opportunities:
                     ticker = opp.get('ticker')
@@ -220,6 +196,10 @@ class ScannerService:
             logger.error(f"IBKR Error {errorCode}: {errorString}")
 
     async def connect(self):
+        async with self._connection_lock:
+            return await self._connect_if_needed()
+
+    async def _connect_if_needed(self):
         if self.is_connected and self.ib.isConnected():
             return True
         if self.ibkr_mode is None:
@@ -234,12 +214,21 @@ class ScannerService:
             f"Port: {target['port']}, ClientId: {CLIENT_ID})..."
         )
         try:
-            await self.ib.connectAsync(target['host'], target['port'], clientId=CLIENT_ID)
+            await self.ib.connectAsync(target['host'], target['port'], clientId=CLIENT_ID, readonly=True)
+            if self._shared_ibkr_client is None:
+                self._shared_ibkr_client = IBKRClient(
+                    host=target['host'], port=target['port'], mode=target['mode'],
+                    client_id=CLIENT_ID, ib_instance=self.ib,
+                )
+            self._shared_ibkr_client.set_market_data_type(1)
+            self._option_chain_definitions.clear()
             self.is_connected = True
             logger.info("IBKR Connected!")
             return True
         except Exception as e:
             logger.error(f"Connection failed: {e}")
+            if self.ib.isConnected():
+                self.ib.disconnect()
             self.is_connected = False
             return False
 
@@ -256,9 +245,6 @@ class ScannerService:
 
     async def stop(self):
         """Stop the scanner loop"""
-        if not self.running:
-            return
-            
         self.running = False
         logger.info("Scanner Service Stopping...")
         
@@ -270,9 +256,11 @@ class ScannerService:
                 pass
             self._loop_task = None
             
-        if self.ib.isConnected():
-             self.ib.disconnect()
-             self.is_connected = False
+        async with self._analysis_lock:
+            if self.ib.isConnected():
+                self.ib.disconnect()
+            self.is_connected = False
+            self._option_chain_definitions.clear()
         logger.info("Scanner Service Stopped properly.")
 
     async def get_candidates_for_profile(self, profile_name: str, profile: StrategyProfile) -> List[str]:
@@ -559,138 +547,86 @@ class ScannerService:
         return found_opportunities
 
     async def run_deep_analysis(self, ticker: str, setup_info: Dict = None):
-        """
-        Run the full 32-module analysis for a specific ticker.
-        Executes in a separate thread with its own Event Loop and IB connection to avoid blocking the main scanner.
-        """
-        logger.info(f"Triggering Deep Analysis for {ticker}...")
-        self.status_message = f"Initializing Deep Analysis for {ticker}..."
-        
-        # Parse setup_info
-        strike = setup_info.get('strike') if setup_info else None
-        expiry = setup_info.get('expiry') if setup_info else None
-        
-        strat = setup_info.get('strategy', '') if setup_info else ''
-        option_type = None
-        if 'CALL' in strat: option_type = 'C'
-        elif 'PUT' in strat: option_type = 'P'
-        
-        # Define Progress Callback (Thread-safe)
+        """Run the detailed analysis on the scanner's existing read-only session."""
+        setup = setup_info or {}
+        strategy = str(setup.get('strategy') or '')
+        option_type = 'C' if 'CALL' in strategy else 'P' if 'PUT' in strategy else None
+
         def progress_callback(step, total, message, module_name=None):
             self.status_message = f"analyzing {ticker}: [{step}/{total}] {message}"
             logger.info(self.status_message)
 
-        # Thread Function
-        def run_analysis_in_thread():
-            import asyncio
-            import random
-            from main import OptionsAnalysisSystem
-            from data_layer.ibkr_client import IBKRClient
-            
-            # 1. Create a NEW Event Loop for this thread
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            
-            client = None
+        async with self._analysis_lock:
+            if not await self.connect():
+                raise RuntimeError("No stated and connected IBKR session for the detailed analysis.")
+            # ib_insync's synchronous facade must use the loop which owns IB.
+            # The same loop keeps processing ticks while a request is pending.
+            nest_asyncio.apply(asyncio.get_running_loop())
             try:
-                # 2. Create ISOALTED IB Client
-                # Random ID to avoid conflict with Scanner(104) and Others
-                # Retry a few times if ID taken
-                for _ in range(3):
-                    try:
-                        temp_id = random.randint(200, 999)
-                        target = resolve_ibkr_connection_target(
-                            mode=self.ibkr_mode,
-                            host=SETTINGS.IBKR_HOST,
-                        )
-                        client = IBKRClient(
-                            host=target['host'],
-                            client_id=temp_id,
-                            mode=target['mode'],
-                            port=target['port']
-                        )
-                        if client.connect(timeout=5):
-                            break
-                    except Exception:
-                        continue
-                
-                if not client or not client.is_connected():
-                    raise Exception("Failed to establish isolated IBKR connection for analysis.")
-
-                # 3. Init System with this client
-                system = OptionsAnalysisSystem(use_ibkr=True, ibkr_client=client)
-                
-                # 4. Run Analysis (Synchronous, but uses 'loop' we just created)
-                result = system.run_complete_analysis(
+                if self.analysis_system is None:
+                    self.analysis_system = OptionsAnalysisSystem(use_ibkr=True, ibkr_client=self._shared_ibkr_client)
+                self.analysis_system.fetcher.ibkr_session_stated_by_user = self.ibkr_mode
+                result = self.analysis_system.run_complete_analysis(
                     ticker=ticker,
-                    strike=strike,
-                    expiration=expiry,
+                    strike=setup.get('strike'),
+                    expiration=setup.get('expiry'),
                     option_type=option_type,
-                    progress_callback=progress_callback
+                    progress_callback=progress_callback,
                 )
-                
-                # 5. Report Generation is handled internally by main.py
-                msg = f"Completed Deep Analysis for {ticker}."
-                progress_callback(32, 32, "Analysis & Report Finished")
-                
+                self.status_message = f"Deep Analysis for {ticker} Completed."
                 return result
-                
-            except Exception as e:
-                logger.error(f"Thread Analysis Error: {e}")
-                raise e
-            finally:
-                if client: client.disconnect()
-                loop.close()
+            except Exception as exc:
+                self.status_message = f"Analysis Failed: {exc}"
+                raise
 
+    async def _get_option_chain_definition(self, ticker: str):
+        """Use one set of contract definitions for both rights during a scan."""
+        symbol = ticker.strip().upper()
+        if symbol in self._option_chain_definitions:
+            return self._option_chain_definitions[symbol]
+        contract = Stock(symbol, 'SMART', 'USD')
+        if not await self.ib.qualifyContractsAsync(contract):
+            return None
+        chains = await self.ib.reqSecDefOptParamsAsync(contract.symbol, '', contract.secType, contract.conId)
+        if not chains:
+            return None
+        chain = next((item for item in chains if item.exchange == 'SMART'), chains[0])
+        self._option_chain_definitions[symbol] = chain
+        return chain
+
+    async def _get_scanner_option_quote(self, contract):
+        if not await self.ib.qualifyContractsAsync(contract):
+            return None
+        self.ib.reqMarketDataType(1)
+        quote = self.ib.reqMktData(contract, '100,101,106', False, False)
         try:
-            # Execute in thread
-            result = await asyncio.to_thread(run_analysis_in_thread)
-            self.status_message = f"Deep Analysis for {ticker} Completed."
-            return result
-        except Exception as e:
-            logger.error(f"Deep Analysis Failed: {e}")
-            self.status_message = f"Analysis Failed: {str(e)}"
-            raise e
+            for _ in range(10):
+                if not self.running:
+                    return None
+                await asyncio.sleep(0.1)
+                bid, ask = quote.bid, quote.ask
+                if (
+                    bid is not None and ask is not None and math.isfinite(bid) and math.isfinite(ask)
+                    and 0 < bid <= ask
+                ):
+                    return quote if getattr(quote, 'marketDataType', None) == 1 else None
+            return None
+        finally:
+            if self.ib.isConnected():
+                self.ib.cancelMktData(contract)
 
     async def analyze_options(self, ticker: str, stock_price: float, right: str, profile: StrategyProfile, target_strike_price: float = None) -> Optional[Dict]:
         """
         Fetch option chain and score the best contract.
         """
-        # Get Option Chain (Next Weekly or Monthly)
-        contract = Stock(ticker, 'SMART', 'USD')
-        await self.ib.qualifyContractsAsync(contract)
-        
-        chains = await self.ib.reqSecDefOptParamsAsync(contract.symbol, '', contract.secType, contract.conId)
-        if not chains:
+        chain = await self._get_option_chain_definition(ticker)
+        if chain is None:
             return None
-            
-        # Select SMART exchange chain
-        chain = next((c for c in chains if c.exchange == 'SMART'), chains[0])
-        
-        # 中短線策略: 目標找 30-90 天到期的合約
-        # 30天以上: Theta 衰減壓力小，有足夠時間讓方向顯現
-        # 90天以內: 槓桿效果仍然顯著，不用付 LEAPS 溢價
-        from zoneinfo import ZoneInfo
-        today = datetime.now(ZoneInfo('America/New_York'))
-        today_str = today.strftime('%Y%m%d')
-        expirations = sorted([exp for exp in chain.expirations if exp > today_str])
-        if not expirations:
+        selected_expiry = _select_scanner_expiration(chain.expirations)
+        if selected_expiry is None:
             return None
-        
-        # 篩選出 30-90 天範圍內的到期日
-        target_expirations = []
-        for exp in expirations:
-            exp_date = datetime.strptime(exp, '%Y%m%d').date()
-            dte = (exp_date - today.date()).days
-            if 30 <= dte <= 90:
-                target_expirations.append(exp)
-        
-        # 如果 30-90 天範圍內沒有合約，退而求其次選最近的 >21 天到期
-        if not target_expirations:
-            return None
-        
-        expiry = target_expirations[0]  # 選最接近 30 天的到期日
-        
+        expiry, actual_dte = selected_expiry
+
         # Find Strikes
         strikes = [k for k in chain.strikes if k % 1 == 0 or k % 2.5 == 0] # Filter weird strikes
         
@@ -709,27 +645,8 @@ class ScannerService:
         
         # Get Option Market Data
         opt_contract = Option(ticker, expiry, target_strike, right, 'SMART')
-        await self.ib.qualifyContractsAsync(opt_contract)
-        
-        # Request live quotes; a delayed/frozen subscription cannot support a
-        # live scanner recommendation.
-        self.ib.reqMarketDataType(1)
-        
-        # Request snapshot
-        # Request snapshot with Generic Ticks for IV and Greeks (100: Option Vol, 101: OI, 106: IV)
-        opt_data = self.ib.reqMktData(opt_contract, '100,101,106', False, False)
-        # Only wait briefly but check if stopped
-        for _ in range(10): 
-            if not self.running: return None
-            await asyncio.sleep(0.1)
-            has_bid = opt_data.bid is not None and not math.isnan(opt_data.bid) and opt_data.bid > 0
-            has_ask = opt_data.ask is not None and not math.isnan(opt_data.ask) and opt_data.ask > 0
-            if has_bid and has_ask:
-                break
-        
-        has_bid = opt_data.bid is not None and not math.isnan(opt_data.bid) and opt_data.bid > 0
-        has_ask = opt_data.ask is not None and not math.isnan(opt_data.ask) and opt_data.ask > 0
-        if not (has_bid and has_ask):
+        opt_data = await self._get_scanner_option_quote(opt_contract)
+        if opt_data is None:
             return None
 
         # Run Analysis Module 26
@@ -741,9 +658,6 @@ class ScannerService:
             return None
         
         premium = opt_data.ask
-        
-        # 動態計算真實 DTE (比寫死 7 天更準確)
-        actual_dte = (datetime.strptime(expiry, '%Y%m%d').date() - today.date()).days
         
         analysis_result = {}
         if right == 'C':
@@ -780,13 +694,10 @@ class ScannerService:
         """
         Analyze Short Call/Put opportunities.
         """
-        # Get Option Chain
-        contract = Stock(ticker, 'SMART', 'USD')
-        await self.ib.qualifyContractsAsync(contract)
-        chains = await self.ib.reqSecDefOptParamsAsync(contract.symbol, '', contract.secType, contract.conId)
-        if not chains: return None
-        chain = next((c for c in chains if c.exchange == 'SMART'), chains[0])
-        
+        chain = await self._get_option_chain_definition(ticker)
+        if chain is None:
+            return None
+
         selected_expiry = _select_scanner_expiration(chain.expirations)
         if selected_expiry is None:
             return None
@@ -809,21 +720,8 @@ class ScannerService:
         
         # Get Data
         opt_contract = Option(ticker, expiry, target_strike, right, 'SMART')
-        await self.ib.qualifyContractsAsync(opt_contract)
-        self.ib.reqMarketDataType(1)
-        opt_data = self.ib.reqMktData(opt_contract, '100,101,106', False, False)
-        
-        for _ in range(10): 
-            if not self.running: return None
-            await asyncio.sleep(0.1)
-            has_bid = opt_data.bid is not None and not math.isnan(opt_data.bid) and opt_data.bid > 0
-            has_ask = opt_data.ask is not None and not math.isnan(opt_data.ask) and opt_data.ask > 0
-            if has_bid and has_ask:
-                break
-            
-        has_bid = opt_data.bid is not None and not math.isnan(opt_data.bid) and opt_data.bid > 0
-        has_ask = opt_data.ask is not None and not math.isnan(opt_data.ask) and opt_data.ask > 0
-        if not (has_bid and has_ask):
+        opt_data = await self._get_scanner_option_quote(opt_contract)
+        if opt_data is None:
             return None
 
         iv = opt_data.impliedVolatility if opt_data.impliedVolatility is not None and not math.isnan(opt_data.impliedVolatility) else None
@@ -876,14 +774,10 @@ class ScannerService:
             import pandas as pd
             from datetime import datetime
             
-            contract = Stock(ticker, 'SMART', 'USD')
-            await self.ib.qualifyContractsAsync(contract)
-            chains = await self.ib.reqSecDefOptParamsAsync(contract.symbol, '', contract.secType, contract.conId)
-            if not chains:
+            chain = await self._get_option_chain_definition(ticker)
+            if chain is None:
                 return []
-            
-            chain = next((c for c in chains if c.exchange == 'SMART'), chains[0])
-            
+
             # 選 30-90 天到期日
             from zoneinfo import ZoneInfo
             today = datetime.now(ZoneInfo('America/New_York'))
@@ -987,6 +881,7 @@ class ScannerService:
         
         try:
             while self.running:
+                self._option_chain_definitions.clear()
                 if not self.is_connected:
                     await self.connect()
                     
@@ -1131,14 +1026,7 @@ class ScannerService:
                         if clean_opps:
                             top_opp = sorted(clean_opps, key=lambda x: x.get('score', 0), reverse=True)[0]
                             logger.info(f"🏆 自動觸發 Top 1 候選標的深度分析 (40 模組): {top_opp['ticker']}")
-                            asyncio.create_task(self.run_deep_analysis(
-                                ticker=top_opp['ticker'],
-                                setup_info={
-                                    'strike': top_opp.get('strike'),
-                                    'expiry': top_opp.get('expiry'),
-                                    'strategy': top_opp.get('strategy')
-                                }
-                            ))
+                            await self.run_deep_analysis(top_opp['ticker'], setup_info=top_opp)
                     except Exception as e:
                         logger.error(f"Failed to auto-trigger deep analysis: {e}")
 
@@ -1181,7 +1069,9 @@ class ScannerService:
             logger.error(f"Scanner Loop Error: {e}")
         finally:
             self.running = False
-            self.ib.disconnect()
+            async with self._analysis_lock:
+                self.ib.disconnect()
+                self.is_connected = False
 
     async def run_loop_technical(self, selected_strategies: List[str] = None, single_pass: bool = False):
         """Technical-First Pipeline (RSI, MACD, MA, Vol Profile) - 適用於盤前或無期權即時異動環境"""
@@ -1196,6 +1086,7 @@ class ScannerService:
             
         try:
             while self.running:
+                self._option_chain_definitions.clear()
                 if not self.is_connected:
                     await self.connect()
                 if not self.ib.isConnected():
@@ -1317,14 +1208,7 @@ class ScannerService:
                         if clean_opps:
                             top_opp = sorted(clean_opps, key=lambda x: x.get('score', 0), reverse=True)[0]
                             logger.info(f"🏆 自動觸發 Top 1 候選標的技術面深度分析 (40 模組): {top_opp['ticker']}")
-                            asyncio.create_task(self.run_deep_analysis(
-                                ticker=top_opp['ticker'],
-                                setup_info={
-                                    'strike': top_opp.get('strike'),
-                                    'expiry': top_opp.get('expiry'),
-                                    'strategy': top_opp.get('strategy')
-                                }
-                            ))
+                            await self.run_deep_analysis(top_opp['ticker'], setup_info=top_opp)
                     except Exception as e:
                         logger.error(f"Failed to auto-trigger deep analysis in tech loop: {e}")
 
@@ -1359,7 +1243,9 @@ class ScannerService:
             logger.error(f"Technical Loop Error: {e}")
         finally:
             self.running = False
-            self.ib.disconnect()
+            async with self._analysis_lock:
+                self.ib.disconnect()
+                self.is_connected = False
 
     def run(self):
         self.running = True

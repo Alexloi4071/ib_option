@@ -1,0 +1,15 @@
+Verify the shared scanner connection carries the same stated mode into detail reports.
+Version before staged change: 990ae7055883a25ae7c69c97355ddef5c92f4f98
+Started UTC: 2026-12-08T18:03:02.314949+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_scanner_phase7_workflow.py tests/test_ibkr_connection_target.py tests/test_ibkr_report_metadata.py -q
+...........................                                              [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+27 passed, 1 warning in 6.38s
+
+Exit code: 0

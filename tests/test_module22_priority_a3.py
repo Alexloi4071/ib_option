@@ -1130,3 +1130,36 @@ def test_position_tracker_short_uses_ask_and_supports_take_profit_and_roll(optio
     delayed = tracker.evaluate_position(**position, contract_quote=dict(quote, market_data_type=3), take_profit_pct=45)
     assert delayed['pnl']['unrealized_pnl_per_share'] is None
     assert delayed['management']['take_profit_triggered'] is None
+
+
+def test_shared_strike_work_is_refreshed_after_in_place_quote_change(monkeypatch):
+    from unittest.mock import Mock
+
+    calculator = OptimalStrikeCalculator()
+    analyze = Mock(wraps=calculator._analyze_single_strike)
+    monkeypatch.setattr(calculator, '_analyze_single_strike', analyze)
+    option = {
+        'strike': 100.0, 'bid': 3.0, 'ask': 3.15, 'implied_volatility_decimal': 0.34,
+        'delta': 0.5, 'gamma': 0.05, 'theta': -0.07, 'vega': 0.14,
+        'volume': 320, 'openInterest': 1050, 'multiplier': 100,
+        'theta_day_count_basis': '365 calendar days', 'theta_day_count_basis_verified': True,
+        'vega_unit': 'USD per volatility point',
+    }
+    chain = {'calls': [option], 'puts': [dict(option, delta=-0.5)]}
+
+    def analyze_chain(forecast):
+        return calculator.analyze_strikes(
+            'XYZ', 100, chain, 'long_call', days_to_expiration=45,
+            volatility_forecast={'forecast_volatility': forecast},
+        )
+
+    initial = analyze_chain(0.30)
+    refreshed = analyze_chain(0.40)
+    assert analyze.call_count == 1
+    assert initial['analyzed_strikes'][0]['ask'] == refreshed['analyzed_strikes'][0]['ask']
+    assert initial['analyzed_strikes'][0]['expected_value_payload'] != refreshed['analyzed_strikes'][0]['expected_value_payload']
+
+    option['ask'] = 3.30
+    latest = analyze_chain(0.40)
+    assert analyze.call_count == 2
+    assert latest['analyzed_strikes'][0]['ask'] == 3.30

@@ -106,9 +106,8 @@ def get_profile_by_ticker(ticker: str, market_cap_b: float) -> StrategyProfile:
     """
     if market_cap_b >= 200:
         return TITANS_PROFILE
-    elif market_cap_b >= 10:
+    if market_cap_b >= MOMENTUM_PROFILE.criteria.min_market_cap:
         return MOMENTUM_PROFILE
-    else:
-        # Default to Catalysts logic (treating small caps as speculative)
-        # or fall back to Momentum if it fits sector.
-        return MOMENTUM_PROFILE
+    if market_cap_b >= SMALL_CAP_PROFILE.criteria.min_market_cap:
+        return SMALL_CAP_PROFILE
+    return MOMENTUM_PROFILE

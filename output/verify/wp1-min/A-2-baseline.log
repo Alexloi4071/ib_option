@@ -1,0 +1,8 @@
+Git HEAD 990ae7055883a25ae7c69c97355ddef5c92f4f98
+Offline fixtures with a fixed option-chain snapshot and two different forecast volatilities.
+Calls {"_analyze_single_strike": 40, "_analyze_volatility_smile": 8, "_build_surface_from_option_chain": 8, "_evaluate_report_consistency": 18, "_get_corrected_iv": 40, "_validate_parity_for_atm": 8, "analyze_chain": 8, "analyze_strikes": 8, "calculate_metrics": 8}
+Ranking seconds 0.926
+Ranking value SHA256 14766084f9bfd93131617d75cc4bc044fcb7066add02bd0d76bd0a135b6ccc62
+TXT SHA256 af0459373e1bcf2f1479fd43c3777ff902939bb960e88e66c824fd67a176aa66
+American IV tree calls 21 seconds 0.3904
+American IV 0.340001553 price error 2.24451e-05

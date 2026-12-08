@@ -16,6 +16,8 @@ Module 22: 最佳行使價分析
 版本: 1.0.0
 """
 
+import copy
+import json
 import logging
 import math
 import pandas as pd
@@ -425,6 +427,7 @@ class OptimalStrikeCalculator:
         self._uoa_analyzer = None       # 添加異動偵測器
         self._short_option_analyzer = None
         self._expected_value_engine = ExpectedValueEngine()
+        self._chain_work = (None, {})
         self._cache_hits = 0  # 緩存命中計數
         self._cache_misses = 0  # 緩存未命中計數
 
@@ -1011,6 +1014,24 @@ class OptimalStrikeCalculator:
                 missing_reason = 'iv_inversion_failed'
                 logger.debug("  Module 17 IV inversion failed: %s", e)
         return None, missing_reason
+    def _work_for_chain(self, option_chain, current_price, calendar_dte) -> dict:
+        # Cache one chain by content, including any in-place quote updates.
+        signature = (
+            current_price, calendar_dte,
+            json.dumps({key: option_chain.get(key, []) for key in ('calls', 'puts')}, sort_keys=True, default=str),
+        )
+        if self._chain_work[0] != signature:
+            self._chain_work = (signature, {})
+        return self._chain_work[1]
+
+    def cached_chain_diagnostics(self, option_chain, current_price, time_to_expiration_years) -> dict:
+        """Return computed chain diagnostics when the caller has that snapshot."""
+        work = self._work_for_chain(option_chain, current_price, float(time_to_expiration_years) * 365.0)
+        return {
+            key: copy.deepcopy(work[key]) for key in ('unusual_activity_result', 'advanced_metrics')
+            if key in work
+        }
+
     def analyze_strikes(
         self,
         ticker: str,
@@ -1077,149 +1098,156 @@ class OptimalStrikeCalculator:
                 option_type = 'put'
                 options_data = option_chain.get('puts', [])
 
-            surface_model = self._build_surface_from_option_chain(
-                option_chain,
-                current_price,
-                pricing_days_to_expiration,
-            )
-            surface_summary = (
-                surface_model.describe(current_stock_price=current_price, dte=pricing_days_to_expiration)
-                if surface_model is not None else {
-                    'status': 'unavailable',
-                    'fit_mode': 'unavailable',
-                    'data_points': 0,
-                    'unique_dtes': 0,
-                    'unique_moneyness_points': 0,
-                }
-            )
-
             if not options_data:
-                logger.warning("! 期權鏈數據為空")
                 return self._create_empty_result("期權鏈數據為空")
 
-            # --- 異動偵測 (Module 30) ---
-            # 在過濾行使價之前進行全鏈分析，以免漏掉遠價外的大單
-            uoa_signals = {}
-            try:
-                uoa_analyzer = self._get_uoa_analyzer()
-                if uoa_analyzer:
-                    # 構建 DataFrame 用於分析
-                    calls_df = pd.DataFrame(option_chain.get('calls', []))
-                    puts_df = pd.DataFrame(option_chain.get('puts', []))
+            chain_work = self._work_for_chain(option_chain, current_price, pricing_days_to_expiration)
 
-                    uoa_results = uoa_analyzer.analyze_chain(calls_df, puts_df)
+            if 'surface' not in chain_work:
+                surface = self._build_surface_from_option_chain(
+                    option_chain, current_price, pricing_days_to_expiration,
+                )
+                summary = (
+                    surface.describe(current_stock_price=current_price, dte=pricing_days_to_expiration)
+                    if surface is not None else {
+                        'status': 'unavailable', 'fit_mode': 'unavailable', 'data_points': 0,
+                        'unique_dtes': 0, 'unique_moneyness_points': 0,
+                    }
+                )
+                chain_work['surface'] = surface, summary
+            surface_model, surface_summary = chain_work['surface']
 
-                    # 建立索引：(strike, option_type) -> [signals]
-                    for signal in uoa_results.get('calls', []):
-                        key = (signal.strike, 'call')
-                        if key not in uoa_signals: uoa_signals[key] = []
-                        uoa_signals[key].append(signal)
+            if 'unusual_activity' not in chain_work:
+                signals = {}
+                try:
+                    analyzer = self._get_uoa_analyzer()
+                    if analyzer:
+                        calls = pd.DataFrame(option_chain.get('calls', []))
+                        puts = pd.DataFrame(option_chain.get('puts', []))
+                        activity = analyzer.analyze_chain(calls, puts)
+                        chain_work['unusual_activity_result'] = activity
+                        for right, side in (('call', 'calls'), ('put', 'puts')):
+                            for signal in activity.get(side, []):
+                                signals.setdefault((signal.strike, right), []).append(signal)
+                    chain_work['unusual_activity'] = signals
+                except Exception as exc:
+                    logger.warning("Unusual activity analysis failed: %s", exc)
+            uoa_signals = chain_work.get('unusual_activity') or {}
 
-                    for signal in uoa_results.get('puts', []):
-                        key = (signal.strike, 'put')
-                        if key not in uoa_signals: uoa_signals[key] = []
-                        uoa_signals[key].append(signal)
-            except Exception as e:
-                logger.warning(f"! 異動偵測失敗: {e}")
-
-            # 新邏輯：從 ATM 行使價向上和向下各取最多 20 個行使價
-            # 1. 先按行使價排序所有期權
-            sorted_options = sorted(options_data, key=lambda x: x.get('strike', 0))
-
-            # 2. 找到最接近 ATM 的行使價索引
-            atm_index = 0
-            min_distance = float('inf')
-            for i, opt in enumerate(sorted_options):
-                strike = opt.get('strike', 0)
-                distance = abs(strike - current_price)
-                if distance < min_distance:
-                    min_distance = distance
-                    atm_index = i
-
-            # 3. 從 ATM 向下取最多 20 個（價內 for call，價外 for put）
-            lower_options = sorted_options[max(0, atm_index - self.MAX_STRIKES_EACH_SIDE):atm_index]
-
-            # 4. 從 ATM 向上取最多 20 個（價外 for call，價內 for put）
-            upper_options = sorted_options[atm_index:min(len(sorted_options), atm_index + self.MAX_STRIKES_EACH_SIDE + 1)]
-
-            # 5. 合併選中的行使價
-            selected_options = lower_options + upper_options
-
-            # 計算實際選取的範圍
-            if selected_options:
-                min_strike = min(opt.get('strike', 0) for opt in selected_options)
-                max_strike = max(opt.get('strike', 0) for opt in selected_options)
+            pricing_signature = (
+                risk_free_rate, dividend_yield, tuple(tuple(cash_flow) for cash_flow in (discrete_dividends or ())), option_style,
+            )
+            strike_input_key = (
+                ticker, strategy_type, days_to_expiration, iv_rank, target_price,
+                pricing_signature, underlying_type, ex_dividend_date, valuation_date or datetime.now().date(),
+            )
+            strike_work = chain_work.setdefault('strike_analyses', {})
+            if strike_input_key in strike_work:
+                analyzed_strikes, unavailable_iv, atm_iv, atm_strike, strike_range = copy.deepcopy(strike_work[strike_input_key])
             else:
-                min_strike = current_price * 0.8
-                max_strike = current_price * 1.2
+                iv_by_contract = chain_work.setdefault('implied_volatilities', {}).setdefault(pricing_signature, {})
+                # 新邏輯：從 ATM 行使價向上和向下各取最多 20 個行使價
+                # 1. 先按行使價排序所有期權
+                sorted_options = sorted(options_data, key=lambda x: x.get('strike', 0))
 
-            logger.info(f"  行使價選取: ATM 上下各最多 {self.MAX_STRIKES_EACH_SIDE} 個")
-            logger.info(f"  實際選取範圍: ${min_strike:.2f} - ${max_strike:.2f}")
-            logger.info(f"  選取數量: {len(selected_options)} 個")
+                # 2. 找到最接近 ATM 的行使價索引
+                atm_index = 0
+                min_distance = float('inf')
+                for i, opt in enumerate(sorted_options):
+                    strike = opt.get('strike', 0)
+                    distance = abs(strike - current_price)
+                    if distance < min_distance:
+                        min_distance = distance
+                        atm_index = i
 
-            # 第一輪：收集所有符合條件的行使價並計算 ATM IV
-            quote_only_snapshot_mode = self._chain_is_quote_only_snapshot(selected_options)
-            analyzed_strikes = []
-            unavailable_iv = []
-            atm_iv = None
-            atm_strike = None
-            min_atm_distance = float('inf')
+                # 3. 從 ATM 向下取最多 20 個（價內 for call，價外 for put）
+                lower_options = sorted_options[max(0, atm_index - self.MAX_STRIKES_EACH_SIDE):atm_index]
 
-            # 批處理配置（用於內存優化）
-            batch_size = 20  # 每批處理 20 個行使價
-            total_options = len(selected_options)
+                # 4. 從 ATM 向上取最多 20 個（價外 for call，價內 for put）
+                upper_options = sorted_options[atm_index:min(len(sorted_options), atm_index + self.MAX_STRIKES_EACH_SIDE + 1)]
 
-            logger.info(f"  開始批處理分析: 總共 {total_options} 個行使價，每批 {batch_size} 個")
+                # 5. 合併選中的行使價
+                selected_options = lower_options + upper_options
 
-            for batch_start in range(0, total_options, batch_size):
-                batch_end = min(batch_start + batch_size, total_options)
-                batch_options = selected_options[batch_start:batch_end]
+                # 計算實際選取的範圍
+                if selected_options:
+                    min_strike = min(opt.get('strike', 0) for opt in selected_options)
+                    max_strike = max(opt.get('strike', 0) for opt in selected_options)
+                else:
+                    min_strike = current_price * 0.8
+                    max_strike = current_price * 1.2
 
-                logger.info(f"  處理批次 {batch_start//batch_size + 1}/{(total_options + batch_size - 1)//batch_size}: 行使價 {batch_start+1}-{batch_end}")
+                logger.info(f"  行使價選取: ATM 上下各最多 {self.MAX_STRIKES_EACH_SIDE} 個")
+                logger.info(f"  實際選取範圍: ${min_strike:.2f} - ${max_strike:.2f}")
+                logger.info(f"  選取數量: {len(selected_options)} 個")
 
-                for option in batch_options:
-                    strike = option.get('strike', 0)
+                # 第一輪：收集所有符合條件的行使價並計算 ATM IV
+                quote_only_snapshot_mode = self._chain_is_quote_only_snapshot(selected_options)
+                analyzed_strikes = []
+                unavailable_iv = []
+                atm_iv = None
+                atm_strike = None
+                min_atm_distance = float('inf')
 
-                    passes_hard_gate, hard_gate_reason = self._passes_liquidity_hard_gate(
-                        option,
-                        allow_quote_only_low_liquidity=quote_only_snapshot_mode,
-                    )
-                    if not passes_hard_gate:
-                        logger.debug(
-                            "  Skip strike %.2f due to liquidity hard gate: %s",
-                            float(strike or 0),
-                            hard_gate_reason,
+                # 批處理配置（用於內存優化）
+                batch_size = 20  # 每批處理 20 個行使價
+                total_options = len(selected_options)
+
+                logger.info(f"  開始批處理分析: 總共 {total_options} 個行使價，每批 {batch_size} 個")
+
+                for batch_start in range(0, total_options, batch_size):
+                    batch_end = min(batch_start + batch_size, total_options)
+                    batch_options = selected_options[batch_start:batch_end]
+
+                    logger.info(f"  處理批次 {batch_start//batch_size + 1}/{(total_options + batch_size - 1)//batch_size}: 行使價 {batch_start+1}-{batch_end}")
+
+                    for option in batch_options:
+                        strike = option.get('strike', 0)
+
+                        passes_hard_gate, hard_gate_reason = self._passes_liquidity_hard_gate(
+                            option,
+                            allow_quote_only_low_liquidity=quote_only_snapshot_mode,
                         )
-                        continue
+                        if not passes_hard_gate:
+                            logger.debug(
+                                "  Skip strike %.2f due to liquidity hard gate: %s",
+                                float(strike or 0),
+                                hard_gate_reason,
+                            )
+                            continue
 
-                    # 創建分析對象
-                    analysis = self._analyze_single_strike(
-                        ticker, option, option_type, current_price, strategy_type,
-                        days_to_expiration, iv_rank, target_price,
-                        risk_free_rate, dividend_yield, discrete_dividends,
-                        uoa_signals.get((strike, option_type), []),  # 傳入對應的異動信號
-                        option_style=option_style,
-                        underlying_type=underlying_type,
-                        ex_dividend_date=ex_dividend_date,
-                        valuation_date=valuation_date,
-                        time_to_expiration_years=time_to_expiration_years,
-                        unavailable_iv=unavailable_iv,
-                    )
+                        # 創建分析對象
+                        analysis = self._analyze_single_strike(
+                            ticker, option, option_type, current_price, strategy_type,
+                            days_to_expiration, iv_rank, target_price,
+                            risk_free_rate, dividend_yield, discrete_dividends,
+                            uoa_signals.get((strike, option_type), []),  # 傳入對應的異動信號
+                            option_style=option_style,
+                            underlying_type=underlying_type,
+                            ex_dividend_date=ex_dividend_date,
+                            valuation_date=valuation_date,
+                            time_to_expiration_years=time_to_expiration_years,
+                            unavailable_iv=unavailable_iv, iv_by_contract=iv_by_contract,
+                        )
 
-                    if analysis:
-                        analyzed_strikes.append(analysis)
+                        if analysis:
+                            analyzed_strikes.append(analysis)
 
-                        # 找到最接近 ATM 的行使價
-                        distance = abs(strike - current_price)
-                        if distance < min_atm_distance:
-                            min_atm_distance = distance
-                            atm_iv = analysis.iv
-                            atm_strike = strike
+                            # 找到最接近 ATM 的行使價
+                            distance = abs(strike - current_price)
+                            if distance < min_atm_distance:
+                                min_atm_distance = distance
+                                atm_iv = analysis.iv
+                                atm_strike = strike
 
-                # 批處理後清理內存
-                del batch_options
-                import gc
-                gc.collect()
+                strike_range = {
+                    'min': round(min_strike, 2), 'max': round(max_strike, 2),
+                    'max_strikes_each_side': self.MAX_STRIKES_EACH_SIDE,
+                    'total_selected': len(selected_options),
+                }
+                strike_work[strike_input_key] = copy.deepcopy(
+                    (analyzed_strikes, unavailable_iv, atm_iv, atm_strike, strike_range)
+                )
 
             if not analyzed_strikes:
                 logger.warning("! 沒有符合條件的行使價")
@@ -1401,46 +1429,35 @@ class OptimalStrikeCalculator:
             })
             selected_expiration = expiration_values[0] if len(expiration_values) == 1 else None
 
-            # 執行 Put-Call Parity 驗證
-            # Requirements 4.1, 4.2, 4.3, 4.4
-            time_to_expiry = float(time_to_expiration_years)
-            parity_validation = self._validate_parity_for_atm(
-                option_chain=option_chain,
-                current_price=current_price,
-                time_to_expiration=time_to_expiry,
-                risk_free_rate=0.045
-            )
-
-            # 如果 Parity 驗證成功，將結果添加到每個分析的行使價
-            # Requirements 4.4: 在報告中顯示 Parity 驗證狀態和偏離百分比
+            if 'parity' not in chain_work:
+                chain_work['parity'] = self._validate_parity_for_atm(
+                    option_chain=option_chain, current_price=current_price,
+                    time_to_expiration=float(time_to_expiration_years), risk_free_rate=0.045,
+                )
+            parity_validation = chain_work['parity']
             if parity_validation is not None:
                 for analysis in analyzed_strikes:
                     analysis.parity_valid = parity_validation['valid']
                     analysis.parity_deviation_pct = parity_validation['deviation_pct']
 
-            # 執行波動率微笑分析
-            # Requirements 5.6: 在分析流程中整合波動率微笑分析
-            volatility_smile_result = self._analyze_volatility_smile(
-                option_chain=option_chain,
-                current_price=current_price,
-                time_to_expiration=time_to_expiry,
-                risk_free_rate=0.045
-            )
+            if 'smile' not in chain_work:
+                chain_work['smile'] = self._analyze_volatility_smile(
+                    option_chain=option_chain, current_price=current_price,
+                    time_to_expiration=float(time_to_expiration_years), risk_free_rate=0.045,
+                )
 
-            # --- 高級指標分析 (Module 31) ---
-            # Requirements: 6.1 (Advanced Metrics)
-            advanced_metrics = None
-            try:
-                am_analyzer = self._get_advanced_metrics_analyzer()
-                if am_analyzer:
-                    # 使用完整數據計算鏈級指標
-                    calls_df = pd.DataFrame(option_chain.get('calls', []))
-                    puts_df = pd.DataFrame(option_chain.get('puts', []))
-
-                    if not calls_df.empty and not puts_df.empty:
-                        advanced_metrics = am_analyzer.calculate_metrics(calls_df, puts_df, current_price)
-            except Exception as e:
-                logger.warning(f"! 高級指標計算失敗: {e}")
+            if 'advanced_metrics' not in chain_work:
+                advanced_metrics = None
+                try:
+                    analyzer = self._get_advanced_metrics_analyzer()
+                    if analyzer:
+                        calls = pd.DataFrame(option_chain.get('calls', []))
+                        puts = pd.DataFrame(option_chain.get('puts', []))
+                        if not calls.empty and not puts.empty:
+                            advanced_metrics = analyzer.calculate_metrics(calls, puts, current_price)
+                    chain_work['advanced_metrics'] = advanced_metrics.to_dict() if advanced_metrics else None
+                except Exception as exc:
+                    logger.warning("Advanced metrics calculation failed: %s", exc)
 
             result = {
                 'analyzed_strikes': [
@@ -1497,26 +1514,21 @@ class OptimalStrikeCalculator:
                 ],
                 'expected_value_model': 'ensemble_expected_value',
                 'volatility_forecast': volatility_forecast,
-                'volatility_surface': surface_summary,
+                'volatility_surface': copy.deepcopy(surface_summary),
                 'strategy_type': strategy_type,
                 'expiration': selected_expiration,
                 'expiration_values': expiration_values,
                 'current_price': current_price,
-                'strike_range': {
-                    'min': round(min_strike, 2),
-                    'max': round(max_strike, 2),
-                    'max_strikes_each_side': self.MAX_STRIKES_EACH_SIDE,
-                    'total_selected': len(selected_options)
-                },
+                'strike_range': strike_range,
                 'atm_info': {
                     'strike': atm_strike,
                     'iv': atm_iv
                 },
                 'analysis_summary': self._generate_summary(analyzed_strikes[0], strategy_type) if analyzed_strikes else "無推薦",
                 'calculation_date': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                'parity_validation': parity_validation,
-                'volatility_smile': volatility_smile_result,
-                'advanced_metrics': advanced_metrics.to_dict() if advanced_metrics else None  # 新增字段
+                'parity_validation': copy.deepcopy(parity_validation),
+                'volatility_smile': copy.deepcopy(chain_work['smile']),
+                'advanced_metrics': copy.deepcopy(chain_work.get('advanced_metrics'))  # 新增字段
             }
 
             logger.info(f"* 最佳行使價分析完成")
@@ -1526,16 +1538,6 @@ class OptimalStrikeCalculator:
             # 輸出緩存統計
             cache_stats = self.get_cache_stats()
             logger.info(f"  緩存統計: 命中 {cache_stats['hits']}, 未命中 {cache_stats['misses']}, 命中率 {cache_stats['hit_rate']:.1f}%")
-
-            # 清理大型中間數據結構以釋放內存
-            del selected_options
-            del analyzed_strikes
-            if 'calls_df' in locals():
-                del calls_df
-            if 'puts_df' in locals():
-                del puts_df
-            import gc
-            gc.collect()
 
             return result
 
@@ -1847,6 +1849,7 @@ class OptimalStrikeCalculator:
         valuation_date: Optional[str] = None,
         time_to_expiration_years: Optional[float] = None,
         unavailable_iv: Optional[List[Dict[str, Any]]] = None,
+        iv_by_contract: Optional[dict] = None,
     ) -> Optional[StrikeAnalysis]:
         """Analyze one strike."""
         try:
@@ -1902,17 +1905,25 @@ class OptimalStrikeCalculator:
 
             # 獲取無風險利率（默認 4.5%）
             # 使用新的 IV 處理邏輯獲取校正後的 IV
-            corrected_iv, iv_source = self._get_corrected_iv(
-                option=option,
-                current_price=current_price,
-                strike=strike,
-                option_type=option_type,
-                time_to_expiration=time_to_expiry,
-                risk_free_rate=risk_free_rate,
-                dividend_yield=dividend_yield,
-                discrete_dividends=discrete_dividends,
-                option_style=option_style,
-            )
+            iv_key = None
+            if iv_by_contract is not None:
+                iv_key = (option_type, json.dumps(option, sort_keys=True, default=str))
+            iv_result = iv_by_contract.get(iv_key) if iv_key is not None else None
+            if iv_result is None:
+                iv_result = self._get_corrected_iv(
+                    option=option,
+                    current_price=current_price,
+                    strike=strike,
+                    option_type=option_type,
+                    time_to_expiration=time_to_expiry,
+                    risk_free_rate=risk_free_rate,
+                    dividend_yield=dividend_yield,
+                    discrete_dividends=discrete_dividends,
+                    option_style=option_style,
+                )
+                if iv_key is not None:
+                    iv_by_contract[iv_key] = iv_result
+            corrected_iv, iv_source = iv_result
 
             if corrected_iv is None:
                 if unavailable_iv is not None:

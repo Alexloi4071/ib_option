@@ -45,7 +45,7 @@ async def startup_event():
 @app.on_event("shutdown")
 async def shutdown_event():
     logger.info("Web UI Shutting Down...")
-    scanner_service.stop()
+    await scanner_service.stop()
 
 @app.get("/", response_class=HTMLResponse)
 async def read_root(request: Request):

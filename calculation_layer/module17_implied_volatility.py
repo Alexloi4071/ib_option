@@ -43,6 +43,7 @@ Newton-Raphson 迭代法:
 
 import logging
 import math
+from scipy.optimize import brentq
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 from datetime import datetime
@@ -497,38 +498,36 @@ class ImpliedVolatilityCalculator:
             ).american_price
 
         high = float(self.max_volatility)
-        low_price = model_price(low)
-        high_price = model_price(high)
-        # CRR inversion is used for model accuracy, so do not let the broad
-        # quote-level relative tolerance stop the solve several volatility
-        # points early on low-premium contracts.
+        prices = {low: model_price(low)}
+        if high != low:
+            prices[high] = model_price(high)
+        low_price, high_price = prices[low], prices[high]
         tolerance = max(self.tolerance, min(abs(float(market_price)) * self.relative_tolerance, 0.0001))
         converged = False
-        volatility = guess
-        model_value = model_price(volatility)
         iterations = 0
 
-        # Prices outside the model bracket cannot produce a valid IV. Keep the
-        # closest bounded result and expose converged=False to downstream gates.
         if market_price < low_price or market_price > high_price:
-            if market_price <= low_price:
-                volatility, model_value = low, low_price
-            else:
-                volatility, model_value = high, high_price
+            # Preserve the nearest bound for diagnosis and do not use its IV.
+            volatility = low if market_price < low_price else high
+            model_value = prices[volatility]
         else:
-            for iterations in range(1, self.max_iterations + 1):
-                volatility = (low + high) / 2.0
-                model_value = model_price(volatility)
-                price_diff = model_value - market_price
-                if abs(price_diff) <= tolerance:
-                    converged = True
-                    break
-                if price_diff > 0:
-                    high = volatility
-                else:
-                    low = volatility
-                if high - low <= 1e-6:
-                    break
+            def residual(sigma: float) -> float:
+                if sigma not in prices:
+                    prices[sigma] = model_price(sigma)
+                return prices[sigma] - market_price
+
+            if abs(residual(low)) <= tolerance:
+                volatility = low
+            elif abs(residual(high)) <= tolerance:
+                volatility = high
+            else:
+                volatility, root = brentq(
+                    residual, low, high, xtol=1e-9,
+                    maxiter=self.max_iterations, full_output=True, disp=False,
+                )
+                iterations = root.iterations
+            model_value = market_price + residual(volatility)
+            converged = abs(model_value - market_price) <= tolerance
 
         final_diff = model_value - market_price
         return IVResult(

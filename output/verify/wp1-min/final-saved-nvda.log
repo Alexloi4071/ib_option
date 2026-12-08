@@ -1,0 +1,11 @@
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe scripts/revalue_saved_option_snapshot.py output\cross_ticker_rankings\paper_20261125_224305_NVDA_20261231_rth.json --output-dir output\verify\wp1-min\final-saved-nvda --user-report-dir output\verify\wp1-min\final-saved-nvda
+Source SHA-256 before: ad26a84d5cd57fdbcebdf3003d0678e612f53ef3001f5a9ce102ce16e6b7ce16
+2026-12-09 01:59:35,644 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+2026-12-09 01:59:35,926 - calculation_layer.module24_technical_direction - INFO - * Module 24 技術方向分析器已初始化
+2026-12-09 01:59:55,605 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+2026-12-09 01:59:56,151 - calculation_layer.module18_historical_volatility - INFO - HistoricalVolatilityCalculator initialized with 252 trading days
+{"json_file": "output\\verify\\wp1-min\\final-saved-nvda\\paper_20261125_224305_NVDA_20261231_rth_historical_revaluation.json", "markdown_file": "output\\verify\\wp1-min\\final-saved-nvda\\paper_20261125_224305_NVDA_20261231_rth_historical_revaluation.md", "analysis_file": "output\\verify\\wp1-min\\final-saved-nvda\\paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json", "report_files": ["output\\verify\\wp1-min\\final-saved-nvda\\NVDA\\report_NVDA_20261125_224305_integrated.txt"]}
+
+Source SHA-256 after: ad26a84d5cd57fdbcebdf3003d0678e612f53ef3001f5a9ce102ce16e6b7ce16
+Exit code: 0

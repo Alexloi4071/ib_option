@@ -1437,6 +1437,15 @@ class OptionsAnalysisSystem:
                 'mark_price': long_call_context.get('mark_price'),
                 'last_price': long_call_context.get('last_price'),
             }
+            prior = self.analysis_results.get('module14_monitoring_posts') or {}
+            prior_iv_rank = (prior.get('post_details') or {}).get('post13')
+            if prior_iv_rank:
+                result_dict['post_details']['post13'] = prior_iv_rank
+                result_dict['post13_iv_rank_status'] = prior_iv_rank.get('status')
+                if prior_iv_rank.get('value') is not None and not 30 <= prior_iv_rank['value'] <= 70:
+                    alerts = result_dict['total_alerts'] + 1
+                    result_dict['total_alerts'] = alerts
+                    result_dict['risk_level'] = '高風險' if alerts >= 4 else '中風險' if alerts >= 2 else '低風險'
             self.analysis_results['module14_monitoring_posts'] = result_dict
         except Exception as exc:
             logger.warning("  Module 14 canonical refresh failed: %s", exc)
@@ -1450,6 +1459,8 @@ class OptionsAnalysisSystem:
         default_num_contracts: int,
     ) -> dict:
         canonical_option_context = self._build_canonical_contract_context(option_chain)
+        if canonical_option_context == self.analysis_results.get('canonical_option_context'):
+            return canonical_option_context
         self.analysis_results['canonical_option_context'] = canonical_option_context
         self._refresh_single_leg_directional_modules(
             current_price=current_price,
@@ -1570,6 +1581,7 @@ class OptionsAnalysisSystem:
                                include_dark_pool: bool = False) -> dict:
         """Prepare analysis payload and preserve prefetch-compatible behavior."""
         if prefetched_analysis_data is not None:
+            self.fetcher.reset_runtime_caches()
             analysis_data = copy.deepcopy(prefetched_analysis_data)
         else:
             try:
@@ -1900,8 +1912,6 @@ class OptionsAnalysisSystem:
             explicit_user_expiration = self._normalize_expiration_text(expiration) if expiration else None
             # 清空上一輪結果
             self.analysis_results = {}
-            if hasattr(self, 'fetcher') and self.fetcher:
-                self.fetcher.reset_runtime_caches()
             
             # 保存用戶選擇的多個到期日（用於 Module 27）
             normalized_selected_expirations = []
@@ -3094,61 +3104,10 @@ class OptionsAnalysisSystem:
             except Exception as exc:
                 logger.warning("⚠ 模塊13執行失敗: %s", exc)
             
-            # 模塊14: 12監察崗位（增強版 - 使用 Finviz ATR/RSI）
+            # Refresh monitoring once the selected option's Greeks and IV are available.
             report_progress(14, "計算監察崗位...", "Module 14: 監察崗位")
-            try:
-                delta_value = call_delta
-                
-                # ✅ 確保 VIX 有值 (默認 20.0)
-                vix_value = analysis_data.get('vix')
-                if vix_value is None:
-                    vix_value = 20.0
-                    logger.warning("! 未獲取到 VIX，使用默認值 20.0")
-                
-                # ✅ 優先使用 Finviz 的標準 ATR
-                atr_value = analysis_data.get('atr')
-                if not atr_value or atr_value <= 0:
-                    # 降級：使用 High-Low 估算
-                    stock_high = analysis_data.get('stock_high')
-                    stock_low = analysis_data.get('stock_low')
-                    if stock_high is not None and stock_low is not None:
-                        atr_value = max(0.0, float(stock_high) - float(stock_low))
-                        logger.info(f"  使用 High-Low 估算 ATR: {atr_value:.2f}")
-                    else:
-                        atr_value = current_price * 0.02 # 默認 2%
-                        logger.info(f"  使用默認 ATR (2%): {atr_value:.2f}")
-                else:
-                    logger.info(f"  使用 Finviz ATR: {atr_value:.2f}")
-                
-                # 寬鬆的執行條件
-                if call_volume >= 0 and call_open_interest >= 0:
-                    monitoring_calc = MonitoringPostsCalculator()
-                    monitoring_result = monitoring_calc.calculate(
-                        stock_price=current_price,
-                        option_premium=call_last_price,
-                        iv=analysis_data['implied_volatility'],
-                        delta=delta_value,
-                        position_side='long',
-                        open_interest=call_open_interest,
-                        volume=call_volume,
-                        bid_ask_spread=bid_ask_spread,
-                        atr=atr_value,  # ✅ 使用 Finviz ATR
-                        vix=vix_value,
-                        dividend_date=analysis_data.get('ex_dividend_date', ''),
-                        earnings_date=analysis_data.get('next_earnings_date', ''),
-                        expiration_date=analysis_data.get('expiration_date', ''),
-                        calculation_date=analysis_date_str
-                    )
-                    
-                    result_dict = monitoring_result.to_dict()
-                    
-                    self.analysis_results['module14_monitoring_posts'] = result_dict
-                    logger.info("* 模塊14完成: 12監察崗位")
-                else:
-                    logger.warning("! 模塊14跳過: 缺少成交量或持倉量數據")
-            except Exception as exc:
-                logger.warning("! 模塊14執行失敗: %s", exc)
-            
+            monitoring_calc = MonitoringPostsCalculator()
+
             # ========== 新增模塊 (Module 15-19) ==========
             report_progress(15, "計算期權定價與 Greeks...", "Module 15-19: 期權定價")
             logger.info("\n→ 運行新增模塊 (Module 15-19)...")
@@ -3811,7 +3770,7 @@ class OptionsAnalysisSystem:
             if volatility_estimate:
                 analysis_data['implied_volatility'] = volatility_estimate * 100
 
-            if isinstance(self.analysis_results.get('module14_monitoring_posts'), dict):
+            if call_volume >= 0 and call_open_interest >= 0:
                 try:
                     refreshed_vix = analysis_data.get('vix')
                     if refreshed_vix is None:
@@ -3830,7 +3789,7 @@ class OptionsAnalysisSystem:
                     if refreshed_delta is None:
                         refreshed_delta = call_delta
 
-                    monitoring_result = MonitoringPostsCalculator().calculate(
+                    monitoring_result = monitoring_calc.calculate(
                         stock_price=current_price,
                         option_premium=call_last_price,
                         iv=analysis_data.get('implied_volatility'),
@@ -4629,7 +4588,11 @@ class OptionsAnalysisSystem:
 
             report_progress(23, "分析最佳行使價...", "Module 22: 最佳行使價")
             logger.info("\n→ 運行 Module 22: 最佳行使價分析...")
-            option_chain_converted = {'calls': [], 'puts': []}
+            pipeline_diagnostics = OptionPipelineDiagnostics()
+            option_chain_raw = analysis_data.get('option_chain', {})
+            option_chain_converted = pipeline_diagnostics.normalize_option_chain(option_chain_raw)
+            optimal_strike_calc = OptimalStrikeCalculator()
+            ranked_forecast = None
 
             # ── 非交易時段自動降級 ─────────────────────────────────────────────
             # Module 22 依賴成交量 (Volume) 和未平倉量 (OI) 進行流動性評分
@@ -4652,45 +4615,11 @@ class OptionsAnalysisSystem:
                 }
             else:
                 try:
-                    # 獲取期權鏈數據
-                    option_chain_raw = analysis_data.get('option_chain', {})
                     volatility_context = self._get_strategy_volatility_context()
                     iv_rank_value = volatility_context.get('iv_rank')
                     volatility_forecast = self.analysis_results.get('module42_volatility_forecast', {}) or {}
-                    
-                    # 轉換 DataFrame 為 list of dicts（Module 22 期望的格式）
-                    option_chain_converted = {'calls': [], 'puts': []}
-                    calls_data = option_chain_raw.get('calls')
-                    puts_data = option_chain_raw.get('puts')
-                    
-                    # 檢查並轉換 calls
-                    if calls_data is not None:
-                        import pandas as pd
-                        if isinstance(calls_data, pd.DataFrame) and not calls_data.empty:
-                            option_chain_converted['calls'] = calls_data.to_dict('records')
-                            logger.info(f"  轉換 calls DataFrame: {len(option_chain_converted['calls'])} 個行使價")
-                        elif isinstance(calls_data, list):
-                            option_chain_converted['calls'] = calls_data
-                        else:
-                            option_chain_converted['calls'] = []
-                    else:
-                        option_chain_converted['calls'] = []
-                    
-                    # 檢查並轉換 puts
-                    if puts_data is not None:
-                        import pandas as pd
-                        if isinstance(puts_data, pd.DataFrame) and not puts_data.empty:
-                            option_chain_converted['puts'] = puts_data.to_dict('records')
-                            logger.info(f"  轉換 puts DataFrame: {len(option_chain_converted['puts'])} 個行使價")
-                        elif isinstance(puts_data, list):
-                            option_chain_converted['puts'] = puts_data
-                        else:
-                            option_chain_converted['puts'] = []
-                    else:
-                        option_chain_converted['puts'] = []
-                    
+
                     if option_chain_converted['calls'] or option_chain_converted['puts']:
-                        optimal_strike_calc = OptimalStrikeCalculator()
                         
                         # 分析四種策略的最佳行使價
                         strategies = ['long_call', 'long_put', 'short_call', 'short_put']
@@ -4764,13 +4693,7 @@ class OptionsAnalysisSystem:
                                     logger.info(f"  {strategy}: 最佳行使價 ${result['best_strike']:.2f}, 評分 {composite_score:.1f}, 安全概率 {safe_prob*100:.0f}%, 年化 {annualized:.0f}%")
                         
                         self.analysis_results['module22_optimal_strike'] = optimal_results
-                        self._sync_canonical_context_dependents(
-                            option_chain=option_chain_converted,
-                            analysis_data=analysis_data,
-                            current_price=current_price,
-                            analysis_date_str=analysis_date_str,
-                            default_num_contracts=default_num_contracts,
-                        )
+                        ranked_forecast = volatility_forecast
                         logger.info("* 模塊22完成: 最佳行使價分析")
                         logger.info(f"  IV環境整合: {iv_environment}")
                     else:
@@ -4801,14 +4724,12 @@ class OptionsAnalysisSystem:
                 puts_df_complex = None
 
                 try:
-                    pipeline_diagnostics = OptionPipelineDiagnostics()
-                    option_chain_raw = analysis_data.get('option_chain', {})
-                    option_chain_converted = pipeline_diagnostics.normalize_option_chain(option_chain_raw)
                     coverage_audit = pipeline_diagnostics.assess_chain_completeness(
                         option_chain=option_chain_raw,
                         current_price=current_price,
                         session_type=_current_session,
                         nearby_count=6,
+                        normalized_chain=option_chain_converted,
                     )
 
                     module22_overlay = self.analysis_results.get('module22_optimal_strike', {}) or {}
@@ -4858,7 +4779,6 @@ class OptionsAnalysisSystem:
                     elif needs_rerun:
                         volatility_context = self._get_strategy_volatility_context()
                         iv_rank_value = volatility_context.get('iv_rank')
-                        optimal_strike_calc = OptimalStrikeCalculator()
                         strategies = ['long_call', 'long_put', 'short_call', 'short_put']
                         optimal_results = {}
                         is_index_underlying = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
@@ -5343,7 +5263,6 @@ class OptionsAnalysisSystem:
                 # 未指定到期日：只掃描 30–90 個日曆日；明確指定到期日：
                 # 只要該日期仍在 IBKR 列表且尚未收市，保留明確請求，不默默改用近月/ATM。
                 # from datetime import timedelta  # Redundant, already imported globally
-                import time as time_module
                 try:
                     from utils.options_calendar import (
                         EASTERN,
@@ -5473,7 +5392,6 @@ class OptionsAnalysisSystem:
                             # expiry with the provider's explicit all-strikes flag.
                             if current_exp in {exp for exp, _ in valid_expirations} and current_scope != 'all_available':
                                 try:
-                                    time_module.sleep(1.5)
                                     refreshed_chain, refreshed_scope = self._get_option_chain_for_candidate_scan(
                                         ticker, str(current_exp), current_price
                                     )
@@ -5529,9 +5447,6 @@ class OptionsAnalysisSystem:
                             break
                         
                         try:
-                            # 添加延遲避免 API 限制
-                            time_module.sleep(1.5)
-                            
                             # 獲取該到期日的完整上市行使價集合；若舊式測試
                             # fetcher 不接受 include_all_strikes，helper 會明確
                             # 標記為 legacy_bounded，報告不會誤稱完整覆蓋。
@@ -5808,15 +5723,16 @@ class OptionsAnalysisSystem:
                             logger.warning("! 模塊42更新失敗: %s", exc)
 
                         try:
-                            if _current_session not in ('overnight', 'premarket') and (
-                                option_chain_converted.get('calls') or option_chain_converted.get('puts')
+                            volatility_forecast = self.analysis_results.get('module42_volatility_forecast', {}) or {}
+                            if (
+                                _current_session not in ('overnight', 'premarket')
+                                and (option_chain_converted.get('calls') or option_chain_converted.get('puts'))
+                                and volatility_forecast != ranked_forecast
                             ):
-                                optimal_strike_calc = OptimalStrikeCalculator()
                                 strategies = ['long_call', 'long_put', 'short_call', 'short_put']
                                 refreshed_results = {}
                                 volatility_context = self._get_strategy_volatility_context()
                                 iv_rank_value = volatility_context.get('iv_rank')
-                                volatility_forecast = self.analysis_results.get('module42_volatility_forecast', {}) or {}
                                 is_index_underlying = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
                                 option_underlying_type = 'index' if is_index_underlying else 'equity'
                                 option_style = 'european' if is_index_underlying else 'american'
@@ -5927,6 +5843,12 @@ class OptionsAnalysisSystem:
                     analysis_data.get('expiration_date'),
                 )
             
+            shared_chain_diagnostics = {}
+            if calls_df is not None and puts_df is not None:
+                shared_chain_diagnostics = optimal_strike_calc.cached_chain_diagnostics(
+                    {'calls': calls_df, 'puts': puts_df}, current_price, time_to_expiration_years,
+                )
+
             # ========== Module 30: 異動期權分析 ==========
             logger.info("\n→ 運行 Module 30: 異動期權分析...")
 
@@ -5956,8 +5878,9 @@ class OptionsAnalysisSystem:
                         puts_df_pd = pd.DataFrame(puts_df) if not isinstance(puts_df, pd.DataFrame) else puts_df
 
                         if not calls_df_pd.empty and not puts_df_pd.empty:
-                            uoa_analyzer = UnusualActivityAnalyzer()
-                            uoa_result = uoa_analyzer.analyze_chain(calls_df_pd, puts_df_pd)
+                            uoa_result = shared_chain_diagnostics.get('unusual_activity_result')
+                            if uoa_result is None:
+                                uoa_result = UnusualActivityAnalyzer().analyze_chain(calls_df_pd, puts_df_pd)
 
                             self.analysis_results['module30_unusual_activity'] = {
                                 'status': 'success',
@@ -5989,15 +5912,11 @@ class OptionsAnalysisSystem:
                     puts_df_pd = pd.DataFrame(puts_df) if not isinstance(puts_df, pd.DataFrame) else puts_df
                     
                     if not calls_df_pd.empty and not puts_df_pd.empty:
-                        adv_analyzer = AdvancedMetricsAnalyzer()
-                        adv_result = adv_analyzer.calculate_metrics(calls_df_pd, puts_df_pd, current_price)
-                        
-                        # 將 MarketMetrics 對象轉換為字典
-                        if hasattr(adv_result, 'to_dict'):
-                            result_dict = adv_result.to_dict()
-                        else:
-                            result_dict = adv_result
-                        
+                        result_dict = shared_chain_diagnostics.get('advanced_metrics')
+                        if result_dict is None:
+                            adv_result = AdvancedMetricsAnalyzer().calculate_metrics(calls_df_pd, puts_df_pd, current_price)
+                            result_dict = adv_result.to_dict() if hasattr(adv_result, 'to_dict') else adv_result
+
                         self.analysis_results['module31_advanced_metrics'] = {
                             'status': result_dict.get('status', 'success'),
                             'warnings': result_dict.get('warnings', []),

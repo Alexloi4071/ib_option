@@ -158,11 +158,12 @@ class AmericanOptionPricer:
         discount = math.exp(-r * dt)
         
         # 初始化樹的最後一層 (到期日), 共 steps + 1 個節點
-        j_nodes = np.arange(steps, -1, -1)
-        i_nodes = np.arange(0, steps + 1)
+        node_indices = np.arange(steps + 1)
+        up_powers = u ** node_indices
+        down_powers = d ** node_indices
         
         # 到期日時，S* = S_T (因為到達到期的剩餘股息現值為 0)
-        ST = S_star * (u ** j_nodes) * (d ** i_nodes)
+        ST = S_star * up_powers[::-1] * down_powers
         
         if is_call:
             prices = np.maximum(0.0, ST - K)
@@ -180,9 +181,7 @@ class AmericanOptionPricer:
             hold_val = discount * (p * prices[:-1] + (1 - p) * prices[1:])
             
             # 當前節點底層資產 S* 價格向量
-            j_curr = np.arange(step, -1, -1)
-            i_curr = np.arange(0, step + 1)
-            st_price_star = S_star * (u ** j_curr) * (d ** i_curr)
+            st_price_star = S_star * up_powers[step::-1] * down_powers[:step + 1]
             
             # 計算當前節點真實股票價格 = S* + 此刻後續剩餘股息之現值
             pv_rem_divs = 0.0

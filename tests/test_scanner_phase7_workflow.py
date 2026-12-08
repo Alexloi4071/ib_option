@@ -171,3 +171,90 @@ def test_phase7_collects_raw_finviz_rows_when_screening_is_omitted():
 
     assert result["screening_collection"]["provider"] == "finviz"
     assert result["screening"]["rows"][0]["screening_row"]["rsi"] == 55
+
+
+def test_scanner_reuses_the_qualified_option_chain_and_readonly_session(monkeypatch):
+    import scanner_service as scanner_module
+
+    class FakeIB:
+        def __init__(self):
+            self.connected = False
+            self.connect_calls = []
+            self.definition_calls = []
+
+        async def connectAsync(self, host, port, **kwargs):
+            self.connect_calls.append((host, port, kwargs))
+            self.connected = True
+
+        def isConnected(self):
+            return self.connected
+
+        def disconnect(self):
+            self.connected = False
+
+        async def qualifyContractsAsync(self, contract):
+            return [contract]
+
+        async def reqSecDefOptParamsAsync(self, symbol, *args):
+            self.definition_calls.append(symbol)
+            return [SimpleNamespace(exchange='SMART', expirations=['20270115'], strikes=[100])]
+
+    service = _service()
+    service.ib = FakeIB()
+    service.ibkr_mode = 'paper'
+    service.is_connected = False
+    service.running = True
+    service._loop_task = None
+    service._analysis_lock = asyncio.Lock()
+    service._connection_lock = asyncio.Lock()
+    service._shared_ibkr_client = None
+    service._option_chain_definitions = {}
+    service.analysis_system = None
+
+    wrappers = []
+
+    def make_wrapper(**kwargs):
+        assert kwargs['mode'] == 'paper'
+        assert kwargs['ib_instance'] is service.ib
+        wrapper = SimpleNamespace(set_market_data_type=lambda _: None)
+        wrappers.append(wrapper)
+        return wrapper
+
+    monkeypatch.setattr(scanner_module, 'IBKRClient', make_wrapper)
+    monkeypatch.setattr(scanner_module.nest_asyncio, 'apply', lambda loop: None)
+    calls = []
+
+    def make_analysis(**kwargs):
+        assert kwargs['ibkr_client'] is wrappers[0]
+
+        def analyze(**request):
+            calls.append(request)
+            return {'status': 'success'}
+
+        return SimpleNamespace(run_complete_analysis=analyze, fetcher=SimpleNamespace())
+
+    monkeypatch.setattr(scanner_module, 'OptionsAnalysisSystem', make_analysis)
+
+    async def run():
+        assert await service.connect()
+        first = await service._get_option_chain_definition('xyz')
+        assert await service._get_option_chain_definition('XYZ') is first
+        await service.run_deep_analysis('XYZ', {'strategy': 'SHORT_PUT'})
+        await service.run_deep_analysis('XYZ', {'strategy': 'LONG_CALL'})
+        await service.stop()
+
+    asyncio.run(run())
+    assert len(service.ib.connect_calls) == 1
+    assert service.ib.connect_calls[0][2]['readonly'] is True
+    assert service.ib.definition_calls == ['XYZ']
+    assert [call['option_type'] for call in calls] == ['P', 'C']
+    assert service.analysis_system.fetcher.ibkr_session_stated_by_user == 'paper'
+    assert service.is_connected is False
+
+
+def test_market_cap_classifier_uses_the_existing_small_cap_profile():
+    from config.strategy_profiles import MOMENTUM_PROFILE, SMALL_CAP_PROFILE, TITANS_PROFILE, get_profile_by_ticker
+
+    assert get_profile_by_ticker('XYZ', 2.0) is SMALL_CAP_PROFILE
+    assert get_profile_by_ticker('XYZ', 10.0) is MOMENTUM_PROFILE
+    assert get_profile_by_ticker('XYZ', 200.0) is TITANS_PROFILE

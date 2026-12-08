@@ -52,9 +52,11 @@ class OptionPipelineDiagnostics:
         current_price: float,
         session_type: str = 'primary',
         nearby_count: int = 5,
+        *,
+        normalized_chain: Dict[str, Any] | None = None,
     ) -> Dict[str, Any]:
         option_chain = option_chain or {}
-        normalized = self.normalize_option_chain(option_chain)
+        normalized = normalized_chain if normalized_chain is not None else self.normalize_option_chain(option_chain)
         calls = normalized['calls']
         puts = normalized['puts']
 

@@ -3223,3 +3223,28 @@ def test_module27_formatter_displays_variance_premium_and_curve_context(tmp_path
 
 
     assert '曲線說明： 近月到期合約約高出 12.0 個波動率百分點，較遠月合約昂貴。' in text
+
+
+def test_report_generation_audits_once_and_writes_text_once(tmp_path, monkeypatch):
+    import json
+    from pathlib import Path
+    from unittest.mock import Mock
+
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    audit = Mock(wraps=generator._evaluate_report_consistency)
+    monkeypatch.setattr(generator, '_evaluate_report_consistency', audit)
+    write_text = Path.write_text
+    text_writes = []
+
+    def count_text_writes(path, *args, **kwargs):
+        if path.suffix == '.txt':
+            text_writes.append(path)
+        return write_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, 'write_text', count_text_writes)
+    output = generator.generate('XYZ', '2026-12-08', {'current_price': 100.0}, {})
+    assert audit.call_count == 1
+    assert text_writes == [Path(output['text_file'])]
+    assert text_writes[0].read_bytes().startswith(b'\xef\xbb\xbf')
+    report = json.loads(Path(output['json_file']).read_text(encoding='utf-8'))
+    assert report['report_summary']['final_trade_plan']['execution_ready'] is False

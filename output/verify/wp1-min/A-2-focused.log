@@ -1,0 +1,306 @@
+Offline regression for shared chain and pricer work, report output and consistency, scanner session boundaries, and fetch-ledger preservation.
+Version before staged change: 990ae7055883a25ae7c69c97355ddef5c92f4f98
+Started UTC: 2026-12-08T17:52:15.092916+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module22_priority_a3.py tests/test_american_option_pricer.py tests/test_dividend_aware_iv.py tests/test_report_summary_consistency.py tests/test_final_trade_plan.py tests/test_report_model_audit.py tests/test_scanner_phase7_workflow.py tests/test_ibkr_connection_target.py tests/test_br01_progress_preservation.py tests/test_pipeline_audit_fixes.py tests/test_option_candidate_scan.py tests/test_data_fetch_ledger.py tests/test_pipeline_option_diagnostics.py -q
+..........FF............................................................ [ 30%]
+........................................................................ [ 60%]
+....................F..FF............................................... [ 90%]
+........................                                                 [100%]
+================================== FAILURES ===================================
+______ test_module22_priority_a3_event_penalty_reduces_short_call_score _______
+
+    def test_module22_priority_a3_event_penalty_reduces_short_call_score():
+        calc = OptimalStrikeCalculator()
+        option_chain = _build_priority_a3_option_chain()
+    
+        base_result = calc.analyze_strikes(
+            ticker='AAPL',
+            current_price=100.0,
+            option_chain=option_chain,
+            strategy_type='short_call',
+            days_to_expiration=5,
+            iv_rank=58.0,
+            risk_free_rate=0.04,
+            dividend_yield=0.0,
+            option_style='american',
+            underlying_type='equity',
+            valuation_date='2026-04-18',
+        )
+        event_result = calc.analyze_strikes(
+            ticker='AAPL',
+            current_price=100.0,
+            option_chain=option_chain,
+            strategy_type='short_call',
+            days_to_expiration=5,
+            iv_rank=58.0,
+            risk_free_rate=0.04,
+            dividend_yield=0.0,
+            option_style='american',
+            underlying_type='equity',
+            valuation_date='2026-04-18',
+            earnings_date='2026-04-20',
+        )
+    
+        base_by_strike = {item['strike']: item for item in base_result['analyzed_strikes']}
+        event_by_strike = {item['strike']: item for item in event_result['analyzed_strikes']}
+    
+>       assert event_by_strike[110.0]['event_risk_penalty'] > 0
+E       KeyError: 110.0
+
+tests\test_module22_priority_a3.py:403: KeyError
+------------------------------ Captured log call ------------------------------
+WARNING  calculation_layer.module22_optimal_strike:module22_optimal_strike.py:2840 ! Put-Call Parity 偏離超過 2%: 3.38%
+WARNING  calculation_layer.module25_volatility_smile:module25_volatility_smile.py:327     發現 2 個定價異常
+ERROR    calculation_layer.module22_optimal_strike:module22_optimal_strike.py:1549 x 最佳行使價分析失敗: cannot access local variable 'min_strike' where it is not associated with a value
+___ test_module22_event_vol_crush_penalizes_pre_earnings_long_call_iv_score ___
+
+    def test_module22_event_vol_crush_penalizes_pre_earnings_long_call_iv_score():
+        calc = OptimalStrikeCalculator()
+        option_chain = _build_priority_a3_option_chain()
+    
+        base_result = calc.analyze_strikes(
+            ticker='AAPL',
+            current_price=100.0,
+            option_chain=option_chain,
+            strategy_type='long_call',
+            days_to_expiration=5,
+            iv_rank=52.0,
+            risk_free_rate=0.04,
+            dividend_yield=0.0,
+            option_style='american',
+            underlying_type='equity',
+            valuation_date='2026-05-09',
+        )
+        event_result = calc.analyze_strikes(
+            ticker='AAPL',
+            current_price=100.0,
+            option_chain=option_chain,
+            strategy_type='long_call',
+            days_to_expiration=5,
+            iv_rank=52.0,
+            risk_free_rate=0.04,
+            dividend_yield=0.0,
+            option_style='american',
+            underlying_type='equity',
+            valuation_date='2026-05-09',
+            earnings_date='2026-05-12',
+        )
+    
+        base_by_strike = {item['strike']: item for item in base_result['analyzed_strikes']}
+        event_by_strike = {item['strike']: item for item in event_result['analyzed_strikes']}
+    
+>       assert event_by_strike[100.0]['event_volatility_context']['passes_through_event'] is True
+E       KeyError: 100.0
+
+tests\test_module22_priority_a3.py:442: KeyError
+------------------------------ Captured log call ------------------------------
+WARNING  calculation_layer.module22_optimal_strike:module22_optimal_strike.py:2840 ! Put-Call Parity 偏離超過 2%: 3.38%
+WARNING  calculation_layer.module25_volatility_smile:module25_volatility_smile.py:327     發現 2 個定價異常
+ERROR    calculation_layer.module22_optimal_strike:module22_optimal_strike.py:1549 x 最佳行使價分析失敗: cannot access local variable 'min_strike' where it is not associated with a value
+____________________ test_progress_descriptions_preserved _____________________
+
+    @pytest.mark.property_based_test
+    def test_progress_descriptions_preserved():
+        """
+        **Property 2: Preservation** - Progress Description Preservation
+    
+        **Validates: Requirements 4.1**
+    
+        Tests that progress descriptions remain unchanged after fixing BR-01.
+        This test captures the CURRENT descriptions on unfixed code and should
+        PASS both before and after the fix.
+    
+        Expected behavior: Each module reports progress with its characteristic description.
+        """
+        calls = run_analysis_and_capture_progress()
+    
+        # Extract progress calls (excluding initialization)
+        progress_calls = [c for c in calls if c['step'] > 0]
+    
+        # Verify we have progress calls
+        assert len(progress_calls) > 0, "No progress calls captured"
+    
+        # Define expected module names/descriptions that should be present
+        # These are observed from the current unfixed code
+        expected_modules = [
+            'Module 1: 支持/阻力位',
+            'Module 4: PE估值',
+            'Module 11: 合成正股',
+            'Module 14: 監察崗位',
+            'Module 15-19: 期權定價',
+            'Module 20: 基本面健康',
+            'Module 21: 動量過濾器',
+            'Module 22: 最佳行使價',
+            'Module 23: 動態IV閾值',
+            'Module 24: 技術方向',
+            'Module 25: 波動率微笑',
+            'Module 26: Long期權分析',
+            'Module 27: 多到期日比較',
+            'Module 28: 資金倉位',
+            'Module 32: 組合策略'
+        ]
+    
+        # Extract actual module names from calls
+        actual_modules = [c['module_name'] for c in progress_calls if c['module_name']]
+    
+        # Verify all expected modules are present
+        for expected in expected_modules:
+>           assert expected in actual_modules, (
+                f"Expected module '{expected}' not found in progress calls. "
+                f"This indicates a module was skipped or renamed."
+            )
+E           AssertionError: Expected module 'Module 15-19: 期權定價' not found in progress calls. This indicates a module was skipped or renamed.
+E           assert 'Module 15-19: 期權定價' in ['數據獲取', '數據驗證', 'Module 1: 支持/阻力位', 'Module 4: PE估值', 'Module 11: 合成正股', 'Module 14: 監察崗位']
+
+tests\test_br01_progress_preservation.py:155: AssertionError
+------------------------------ Captured log call ------------------------------
+ERROR    calculation_layer.module6_hedge_quantity:module6_hedge_quantity.py:134 x 對沖量計算失敗: 每張合約交割股數不可用: missing
+__________________________ test_all_modules_executed __________________________
+
+    @pytest.mark.property_based_test
+    def test_all_modules_executed():
+        """
+        **Property 2: Preservation** - Complete Module Execution
+    
+        **Validates: Requirements 4.6**
+    
+        Tests that all modules are executed (no modules skipped) after fixing BR-01.
+        This test captures the CURRENT module coverage on unfixed code.
+    
+        Expected behavior: The complete analysis workflow executes all expected modules.
+        """
+        calls = run_analysis_and_capture_progress()
+    
+        # Extract unique modules executed
+        modules_executed = set(c['module_name'] for c in calls if c['module_name'] and c['step'] > 0)
+    
+        # Define minimum expected module count (observed from unfixed code)
+        # We expect at least 15 distinct modules to be executed
+        min_expected_modules = 15
+    
+>       assert len(modules_executed) >= min_expected_modules, (
+            f"Expected at least {min_expected_modules} modules to be executed, "
+            f"but only found {len(modules_executed)}: {sorted(modules_executed)}"
+        )
+E       AssertionError: Expected at least 15 modules to be executed, but only found 6: ['Module 11: 合成正股', 'Module 14: 監察崗位', 'Module 1: 支持/阻力位', 'Module 4: PE估值', '數據獲取', '數據驗證']
+E       assert 6 >= 15
+E        +  where 6 = len({'Module 11: 合成正股', 'Module 14: 監察崗位', 'Module 1: 支持/阻力位', 'Module 4: PE估值', '數據獲取', '數據驗證'})
+
+tests\test_br01_progress_preservation.py:298: AssertionError
+------------------------------ Captured log call ------------------------------
+ERROR    calculation_layer.module6_hedge_quantity:module6_hedge_quantity.py:134 x 對沖量計算失敗: 每張合約交割股數不可用: missing
+__________________ test_preservation_property_across_inputs ___________________
+
+    @pytest.mark.property_based_test
+>   @given(
+        ticker=st.sampled_from(['AAPL', 'MSFT', 'TEST']),
+        expiration=st.sampled_from(['2024-12-31', '2025-01-31'])
+    )
+
+tests\test_br01_progress_preservation.py:323: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+ticker = 'AAPL', expiration = '2024-12-31'
+
+    @pytest.mark.property_based_test
+    @given(
+        ticker=st.sampled_from(['AAPL', 'MSFT', 'TEST']),
+        expiration=st.sampled_from(['2024-12-31', '2025-01-31'])
+    )
+    @settings(
+        max_examples=1,  # The mocked workflow shape is invariant across these inputs.
+        phases=[Phase.generate, Phase.target],
+        deadline=None
+    )
+    def test_preservation_property_across_inputs(ticker, expiration):
+        """
+        **Property 2: Preservation** - Behavior Consistency Across Inputs
+    
+        **Validates: Requirements 4.1, 4.6**
+    
+        Property-based test that verifies preservation properties hold
+        across different ticker/expiration combinations.
+    
+        Expected behavior: Progress reporting behavior should be consistent
+        regardless of input parameters.
+        """
+        # This property exercises the workflow with mocked inputs; skip provider startup.
+        with patch('main.DataFetcher'):
+            analyzer = OptionsAnalysisSystem(use_ibkr=False)
+        tracker = ProgressTracker()
+    
+        with patch('main.datetime', _SyntheticDateTime), \
+             patch('utils.options_calendar.datetime', _SyntheticDateTime), \
+             patch.object(analyzer, 'fetcher') as mock_fetcher, \
+             patch.object(analyzer, 'validator') as mock_validator, \
+             patch('main.logger'):
+            mock_fetcher.trading_days_calc = None
+    
+            mock_fetcher.get_complete_analysis_data.return_value = {
+                'stock_price': 100.0,
+                'current_price': 100.0,
+                'eps': 5.0,
+                'pe_ratio': 20.0,
+                'forward_pe': 18.0,
+                'calls': [],
+                'puts': [],
+                'risk_free_rate': 0.05,
+                'dividend_yield': 0.02,
+                'implied_volatility': 25.0,
+                'option_chain': {'calls': [], 'puts': []},
+                'days_to_expiration': 30,
+                'expiration_date': expiration,
+                'analysis_date': '2024-01-01'
+            }
+            mock_validator.validate_stock_data.return_value = True
+    
+            try:
+                analyzer.run_complete_analysis(
+                    ticker=ticker,
+                    expiration=expiration,
+                    progress_callback=tracker.callback,
+                    selected_expirations=[expiration]
+                )
+            except Exception:
+                pass
+    
+        # Verify basic preservation properties
+        progress_calls = [c for c in tracker.calls if c['step'] > 0]
+    
+        # Should have progress calls
+        assert len(progress_calls) > 0, f"No progress calls for {ticker}/{expiration}"
+    
+        # Should have multiple modules
+        modules = set(c['module_name'] for c in progress_calls if c['module_name'])
+>       assert len(modules) >= 10, (
+            f"Expected at least 10 modules for {ticker}/{expiration}, "
+            f"but only found {len(modules)}"
+        )
+E       AssertionError: Expected at least 10 modules for AAPL/2024-12-31, but only found 6
+E       assert 6 >= 10
+E        +  where 6 = len({'Module 11: 合成正股', 'Module 14: 監察崗位', 'Module 1: 支持/阻力位', 'Module 4: PE估值', '數據獲取', '數據驗證'})
+E       Falsifying example: test_preservation_property_across_inputs(
+E           ticker='AAPL',
+E           expiration='2024-12-31',
+E       )
+
+tests\test_br01_progress_preservation.py:392: AssertionError
+------------------------------ Captured log call ------------------------------
+ERROR    calculation_layer.module6_hedge_quantity:module6_hedge_quantity.py:134 x 對沖量計算失敗: 每張合約交割股數不可用: missing
+ERROR    calculation_layer.module6_hedge_quantity:module6_hedge_quantity.py:134 x 對沖量計算失敗: 每張合約交割股數不可用: missing
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_module22_priority_a3.py::test_module22_priority_a3_event_penalty_reduces_short_call_score
+FAILED tests/test_module22_priority_a3.py::test_module22_event_vol_crush_penalizes_pre_earnings_long_call_iv_score
+FAILED tests/test_br01_progress_preservation.py::test_progress_descriptions_preserved
+FAILED tests/test_br01_progress_preservation.py::test_all_modules_executed - ...
+FAILED tests/test_br01_progress_preservation.py::test_preservation_property_across_inputs
+5 failed, 235 passed, 1 warning in 35.40s
+
+Exit code: 1
