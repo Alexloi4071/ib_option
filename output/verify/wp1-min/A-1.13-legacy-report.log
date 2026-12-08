@@ -1,0 +1,83 @@
+Check long Bid and short Ask exit economics, signed daily Theta over closing quote, explicit take-profit and roll rules, and withheld P/L on delayed quotes. Recheck the legacy contract label.
+Version before staged change: 3d981bcb0d7787f74f1d50da78502f7f5fa92139
+Started UTC: 2026-12-08T17:23:51.718067+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module22_priority_a3.py tests/test_report_summary_consistency.py tests/test_option_snapshot_store.py tests/test_underlying_outcome_labeler.py tests/test_label_recommendation_outcomes_cli.py tests/test_validation_report.py tests/test_br01_progress_preservation.py -q
+......................F................................................. [ 52%]
+.................................................................        [100%]
+================================== FAILURES ===================================
+___________ test_report_generator_formats_module39_position_tracker ___________
+
+tmp_path = WindowsPath('C:/Users/jy032/AppData/Local/Temp/pytest-of-jy032/pytest-413/test_report_generator_formats_1')
+
+    def test_report_generator_formats_module39_position_tracker(tmp_path):
+        generator = ReportGenerator(output_dir=str(tmp_path))
+    
+        text = generator._format_module39_position_tracker(
+            {
+                'ticker': 'VZ',
+                'strike': 40.0,
+                'option_type': 'P',
+                'days_to_expiry': 18,
+                'current_price': 41.25,
+                'premium': 1.35,
+                'breakeven': 38.65,
+                'distance_to_strike_pct': 3.03,
+                'greeks': {
+                    'delta': -0.42,
+                    'gamma': 0.06,
+                    'theta': -0.04,
+                    'theta_pct_of_entry_per_day': 2.96,
+                },
+                'contract_quote': {
+                    'bid': 1.20,
+                    'ask': 1.30,
+                    'mid': 1.25,
+                    'mark': 1.24,
+                    'exit_value': 1.20,
+                    'spread_pct': 8.0,
+                    'volume': 120,
+                    'open_interest': 1800,
+                    'iv_percent': 55.5,
+                    'market_data_type': 1,
+                    'greeks_source_effective': 'ibkr_snapshot',
+                },
+                'pnl': {
+                    'unrealized_pnl_per_share': -0.15,
+                    'unrealized_pnl_pct': -11.11,
+                    'unrealized_pnl_per_contract': -15.0,
+                },
+                'expected_move_context': {
+                    'primary_range': '68%',
+                    'ranges': {
+                        '68%': {'lower': 38.0, 'upper': 44.5, 'move': 3.25},
+                        '80%': {'lower': 37.09, 'upper': 45.41},
+                        '90%': {'lower': 35.9, 'upper': 46.6},
+                    },
+                    'strike_move_ratio': 0.38,
+                    'breakeven_move_ratio': 0.80,
+                    'inside_68_range': True,
+                },
+                'dark_pool_ratio': 47.5,
+                'recommendation': 'Hold',
+                'reasoning': ['trend remains intact', 'theta decay is manageable'],
+            }
+        )
+    
+        assert '持倉建議：持有' in text
+        assert '合約：P $40.00' in text
+>       assert '損益平衡價：$38.65' in text
+E       AssertionError: assert '損益平衡價：$38.65' in '\n=== 模組 39：持倉追蹤 ===\n\n持倉建議：持有\n合約：P $40.00\n現價：$41.25\n入場權利金：$1.35\n到期損益平衡股價：$38.65\n持倉報價：\n  買方 $1.20、賣方 $1.30、中間價...68% 區間：$38.00 - $44.50\n行使價位於 68% 區間內：是\n暗池比例：47.50%\n分析理由：\n  - trend remains intact\n  - theta decay is manageable\n'
+
+tests\test_module22_priority_a3.py:935: AssertionError
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_module22_priority_a3.py::test_report_generator_formats_module39_position_tracker
+1 failed, 136 passed, 1 warning in 23.12s
+
+Exit code: 1

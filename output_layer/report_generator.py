@@ -13170,24 +13170,46 @@ def _final_module39_report(self, results: dict) -> str:
     results = results if isinstance(results, dict) else {}
     lines = [self._format_module_header(39, '持倉追蹤')]
     if results.get('recommendation'):
-        recommendation = {'Hold': '持有', 'Buy': '買入', 'Sell': '賣出'}.get(results['recommendation'], results['recommendation'])
+        action = results['recommendation']
+        recommendation = {
+            'Hold': '持有', 'Close': '評估平倉', 'Hold only with trigger': '設定條件後續持有',
+            'Review take profit': '評估止盈', 'Review roll': '評估轉倉',
+            'Review close or roll': '評估平倉或轉倉', 'Review expiry settlement': '覆核到期交割',
+            'Review reducing short exposure': '評估減少短倉曝險', 'Trim / Close into strength': '評估減倉或平倉',
+        }.get(action, action)
         lines.append(f"持倉建議：{recommendation}")
     if results.get('option_type') is not None and results.get('strike') is not None:
-        lines.append(f"合約：{results['option_type']} ${float(results['strike']):.2f}")
-    for key, label in (('current_price','現價'), ('premium','權利金'), ('breakeven','損益平衡價')):
+        side = {'long': '買入 ', 'short': '賣出 '}.get(results.get('position_side'), '')
+        lines.append(f"合約：{side}{results['option_type']} ${float(results['strike']):.2f}")
+    for key, label in (('current_price','現價'), ('premium','入場權利金'), ('breakeven','到期損益平衡股價')):
         if results.get(key) is not None:
             lines.append(f"{label}：${float(results[key]):.2f}")
     quote = results.get('contract_quote') or {}
     if quote:
         lines.append('持倉報價：')
-        lines.append(f"  買方：${float(quote.get('bid', 0)):.2f}、賣方：${float(quote.get('ask', 0)):.2f}、中間價：${float(quote.get('mid', 0)):.2f}、標記價：${float(quote.get('mark', 0)):.2f}")
+        lines.append("  " + "、".join(
+            f"{label} {self._safe_format(quote.get(key), prefix='$')}"
+            for key, label in (('bid', '買方'), ('ask', '賣方'), ('mid', '中間價'), ('mark', '標記價'))
+        ))
+        if quote.get('exit_quote_side'):
+            quote_side = {'bid': '買方 Bid', 'ask': '賣方 Ask'}[quote['exit_quote_side']]
+            lines.append(f"  平倉參考用{quote_side} {self._safe_format(quote.get('exit_value'), prefix='$')}／股")
     pnl = results.get('pnl') or {}
     if pnl:
         lines.append('持倉損益：')
         if pnl.get('unrealized_pnl_per_share') is not None:
             lines.append(f"  每股：${float(pnl['unrealized_pnl_per_share']):.2f}")
         if pnl.get('unrealized_pnl_pct') is not None:
-            lines.append(f"  百分比：{float(pnl['unrealized_pnl_pct']):.2f}%")
+            lines.append(f"  相對入場權利金 {float(pnl['unrealized_pnl_pct']):.2f}%")
+    greeks = results.get('greeks') or {}
+    theta_pct = greeks.get('theta_pct_of_current_close_quote_per_day')
+    if theta_pct is not None:
+        lines.append(f"每日 Theta 佔目前平倉報價 {theta_pct:+.2f}%（ACT/365）")
+    management = results.get('management') or {}
+    if management.get('take_profit_pct_of_entry_premium') is not None:
+        lines.append(f"止盈條件為入場權利金的 {management['take_profit_pct_of_entry_premium']:g}%")
+    if management.get('roll_calendar_dte') is not None:
+        lines.append(f"剩餘 {management['roll_calendar_dte']} 個日曆日內評估轉倉")
     move = results.get('expected_move_context') or {}
     if move:
         lines.append('預期波幅：')

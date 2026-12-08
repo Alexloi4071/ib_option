@@ -569,3 +569,9 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - 賣方崗位用 `abs(Delta)` 的 0.10 至 0.15 區間，接受負 Put Delta。買方沿用 0.20 作低方向敏感度提示。每個崗位最多一次警報。主流程的 Long Call 才用買方規則，缺 Delta 時保持空值。
 - 崗位 1／2 缺同期比較基準，移除兩個假正常明細，保留「未評估」狀態欄位供舊報告讀取。測試覆蓋 −0.15、−0.12、+0.10、買方低 Delta 和缺數據。
 - 121 項離線回歸通過、1 項警告，18.71 秒。 [測試及命令](../output/verify/wp1-min/A-1.12.log)
+
+### A-1.13 買方及賣方持倉管理 — PASS
+
+- Module 39 將平倉參考分成 Long 用 Bid、Short 用 Ask。Short 每股損益為入場收取減回補成本。缺實際入場權利金及缺可用平倉報價時，保留相關空值。每日 Theta 使用確認的 ACT/365 基準，分母為目前平倉報價。
+- 主程式 `--position-side` 可選 `long`／`short`。沿用舊持倉輸入預設 Long，`--premium` 是實際入場權利金。`--position-take-profit-pct` 和 `--position-roll-dte` 接收使用者的止盈及轉倉覆核規則。兩者同時達標時優先覆核止盈。轉倉提示以剩餘日曆日觸發，需另查替換合約及淨權利金，並無交易指令。
+- 保留舊持倉報告讀取。損益平衡標籤改為「到期損益平衡股價」。以 $2 入場、$1 回補、乘數 100 得 $100 短倉損益的 Call／Put 案例驗證，另測延遲行情及現值 Theta。第三次回歸 137 項通過、1 項警告，21.37 秒。 [初次格式檢查](../output/verify/wp1-min/A-1.13-initial.log) · [標籤驗證](../output/verify/wp1-min/A-1.13-legacy-report.log) · [測試及命令](../output/verify/wp1-min/A-1.13.log)

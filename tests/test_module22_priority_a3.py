@@ -932,7 +932,7 @@ def test_report_generator_formats_module39_position_tracker(tmp_path):
 
     assert '持倉建議：持有' in text
     assert '合約：P $40.00' in text
-    assert '損益平衡價：$38.65' in text
+    assert '到期損益平衡股價：$38.65' in text
     assert '持倉報價：' in text
     assert '持倉損益：' in text
     assert '預期波幅：' in text
@@ -956,6 +956,8 @@ def test_position_tracker_uses_live_contract_expected_move_for_nasa_like_long_ca
             'delta': 0.1917,
             'gamma': 0.03955,
             'theta': -0.03259,
+            'theta_day_count_basis': '365 calendar days',
+            'theta_day_count_basis_verified': True,
             'vega': 0.02821,
         },
         contract_quote={
@@ -997,6 +999,7 @@ def test_position_tracker_uses_live_contract_expected_move_for_nasa_like_long_ca
     assert result['pnl']['unrealized_pnl_pct'] == pytest.approx(-60.0)
     assert result['pnl']['unrealized_pnl_per_contract'] == pytest.approx(-90.0)
     assert result['greeks']['theta_per_contract'] == pytest.approx(-3.259)
+    assert result['greeks']['theta_pct_of_current_close_quote_per_day'] == pytest.approx(-0.03259 / 0.60 * 100)
     assert result['contract_terms']['multiplier_status'] == 'valid'
     assert result['expected_move_context']['primary_range'] == '68%'
     assert result['expected_move_context']['inside_68_range'] is False
@@ -1102,3 +1105,28 @@ def test_short_expected_loss_requires_an_entry_bid():
     assert row.risk_reward_score is None
     assert row.expected_loss_per_share is None
     assert row.probability_entry_basis == 'mark_or_last_reference'
+
+
+@pytest.mark.parametrize('option_type,strike,breakeven', [('C', 110, 112), ('P', 90, 88)])
+def test_position_tracker_short_uses_ask_and_supports_take_profit_and_roll(option_type, strike, breakeven):
+    tracker = PositionTracker()
+    position = dict(ticker='XYZ', current_price=100, strike=strike, option_type=option_type,
+                    days_to_expiry=18, premium=2.0, position_side='short', greeks={})
+    quote = {
+        'bid': .90, 'ask': 1.00, 'market_data_type': 1, 'multiplier': 100,
+        'theta': -.05, 'theta_day_count_basis': '365 calendar days', 'theta_day_count_basis_verified': True,
+    }
+    profit = tracker.evaluate_position(**position, contract_quote=quote, take_profit_pct=45, roll_dte=21)
+    assert profit['breakeven'] == breakeven
+    assert profit['contract_quote']['exit_quote_side'] == 'ask'
+    assert profit['pnl']['unrealized_pnl_per_contract'] == 100.0
+    assert profit['greeks']['theta_pct_of_current_close_quote_per_day'] == 5.0
+    assert profit['management']['take_profit_triggered'] is True
+    assert profit['management']['roll_review_due'] is True
+    assert profit['recommendation'] == 'Review take profit'
+
+    roll = tracker.evaluate_position(**position, contract_quote=quote, take_profit_pct=55, roll_dte=21)
+    assert roll['recommendation'] == 'Review roll'
+    delayed = tracker.evaluate_position(**position, contract_quote=dict(quote, market_data_type=3), take_profit_pct=45)
+    assert delayed['pnl']['unrealized_pnl_per_share'] is None
+    assert delayed['management']['take_profit_triggered'] is None

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 from typing import Any, Dict, Optional
+from calculation_layer.module16_greeks import calendar_day_theta
 from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
@@ -28,9 +29,23 @@ class PositionTracker:
         expected_move_context: Dict[str, Any] | None = None,
         technical_context: Dict[str, Any] | None = None,
         volume_context: Dict[str, Any] | None = None,
+        *,
+        position_side: str = "long",
+        take_profit_pct: float | None = None,
+        roll_dte: int | None = None,
     ) -> Dict[str, Any]:
-        """Return Hold/Trim/Close/Roll guidance for an existing long option."""
-        option_type = str(option_type or "C").upper()
+        """Review an existing long or short position using its closing quote."""
+        option_type = {"CALL": "C", "PUT": "P"}.get(str(option_type).upper(), str(option_type).upper())
+        position_side = str(position_side).lower()
+        if position_side not in {"long", "short"} or option_type not in {"C", "P"}:
+            raise ValueError("Specify long or short and C or P for the position.")
+        is_short = position_side == "short"
+        position_sign = -1 if is_short else 1
+        take_profit_pct = self._safe_float(take_profit_pct)
+        if take_profit_pct is not None and take_profit_pct <= 0:
+            raise ValueError("take_profit_pct must be positive")
+        if roll_dte is not None and roll_dte <= 0:
+            raise ValueError("roll_dte must be positive")
         current_price = self._safe_float(current_price) or 0.0
         strike = self._safe_float(strike) or 0.0
         premium = self._safe_float(premium)
@@ -67,18 +82,34 @@ class PositionTracker:
             contract_quote.get("lastPrice"),
             contract_quote.get("last_price"),
         )
-        mid = (bid + ask) / 2.0 if bid is not None and ask is not None else mark
-        exit_value = bid if bid is not None and bid >= 0 else mid
+        valid_pair = bid is not None and ask is not None and 0 <= bid <= ask and ask > 0
+        mid = (bid + ask) / 2.0 if valid_pair else None
+        exit_quote_side = "ask" if is_short else "bid"
+        closing_quote = ask if is_short else bid
+        quote_type = self._safe_int(contract_quote.get("market_data_type"))
+        quote_freshness = str(contract_quote.get("freshness") or "").lower()
+        crosses = bid is not None and ask is not None and ask < bid
+        degraded = (
+            quote_type in {2, 3, 4}
+            or quote_freshness in {"stale", "expired"}
+            or contract_quote.get("bid_ask_estimated") is True
+        )
+        exit_value = closing_quote if closing_quote is not None and closing_quote > 0 and not crosses and not degraded else None
 
         unrealized_pnl = None
         unrealized_pnl_pct = None
         if exit_value is not None and premium_known:
-            unrealized_pnl = exit_value - premium
+            unrealized_pnl = position_sign * (exit_value - premium)
             unrealized_pnl_pct = unrealized_pnl / premium * 100.0
 
-        delta = self._first_number(greeks.get("delta"), contract_quote.get("delta")) or 0.0
-        gamma = self._first_number(greeks.get("gamma"), contract_quote.get("gamma")) or 0.0
-        theta = self._first_number(greeks.get("theta"), contract_quote.get("theta")) or 0.0
+        delta = self._first_number(greeks.get("delta"), contract_quote.get("delta"))
+        gamma = self._first_number(greeks.get("gamma"), contract_quote.get("gamma"))
+        theta_inputs = greeks if greeks.get("theta") is not None else contract_quote
+        raw_theta = self._safe_float(theta_inputs.get("theta"))
+        theta = calendar_day_theta(
+            raw_theta, theta_inputs.get("theta_day_count_basis"),
+            verified=theta_inputs.get("theta_day_count_basis_verified") is True,
+        )
         vega = self._first_number(greeks.get("vega"), contract_quote.get("vega"))
         iv_percent = self._first_number(
             contract_quote.get("implied_volatility_percent"),
@@ -104,7 +135,6 @@ class PositionTracker:
         if dark_pool_data:
             dp_ratio = self._safe_float(dark_pool_data.get("dp_ratio")) or 0.0
 
-        recommendation = "Hold"
         action_score = 0
         reasoning = []
 
@@ -115,45 +145,46 @@ class PositionTracker:
             action_score += 1
             reasoning.append(f"{days_to_expiry} days remain; time decay is now material.")
 
-        if is_otm and strike_move_ratio is not None and strike_move_ratio > 1.0:
+        if not is_short:
+            if is_otm and strike_move_ratio is not None and strike_move_ratio > 1.0:
+                action_score += 2
+                reasoning.append(f"Strike is {strike_move_ratio:.2f}x the modeled 68% move from spot.")
+            if is_otm and breakeven_move_ratio is not None and breakeven_move_ratio > 1.15:
+                action_score += 2
+                reasoning.append(f"Breakeven is {breakeven_move_ratio:.2f}x the modeled 68% move from spot.")
+        elif not is_otm:
             action_score += 2
-            reasoning.append(
-                f"Strike is {strike_move_ratio:.2f}x the 68% expected move from spot."
-            )
-        if is_otm and breakeven_move_ratio is not None and breakeven_move_ratio > 1.15:
-            action_score += 2
-            reasoning.append(
-                f"Breakeven is {breakeven_move_ratio:.2f}x the 68% expected move from spot."
-            )
+            reasoning.append("The short option is at or in the money. Review possible exercise and assignment.")
 
-        abs_delta = abs(delta)
-        if is_otm and abs_delta < 0.25:
-            action_score += 1
-            reasoning.append(f"Delta is low ({delta:.3f}); position is now a low-probability convexity ticket.")
-        elif abs_delta >= 0.45:
-            action_score -= 1
-            reasoning.append(f"Delta is still meaningful ({delta:.3f}); directional exposure remains alive.")
+        if delta is not None:
+            abs_delta = abs(delta)
+            if not is_short and is_otm and abs_delta < 0.25:
+                action_score += 1
+                reasoning.append(f"The long option has low directional sensitivity (Delta {delta:.3f}).")
+            elif abs_delta >= 0.45:
+                action_score += 1 if is_short else -1
+                reasoning.append(f"Delta {delta:.3f} represents material directional exposure.")
 
+        position_theta = position_sign * theta if theta is not None else None
         theta_per_contract = (
-            theta * multiplier
-            if multiplier_status == 'valid' and multiplier is not None
+            position_theta * multiplier if position_theta is not None and multiplier is not None
             else None
         )
-        if premium_known and premium > 0 and theta < 0:
-            theta_pct_per_day = abs(theta) / premium * 100.0
-            if theta_pct_per_day >= 3.0:
-                action_score += 1
-                reasoning.append(f"Theta drag is high at about {theta_pct_per_day:.1f}% of entry premium per day.")
-        else:
-            theta_pct_per_day = None
+        theta_pct_per_day = (
+            position_theta / exit_value * 100.0
+            if exit_value is not None and position_theta is not None else None
+        )
+        if theta_pct_per_day is not None and theta_pct_per_day <= -3.0:
+            action_score += 1
+            reasoning.append(f"Theta drag is {abs(theta_pct_per_day):.1f}% of the current closing quote per day.")
 
         if unrealized_pnl_pct is not None:
             if unrealized_pnl_pct <= -55.0:
                 action_score += 2
-                reasoning.append(f"Position is down {abs(unrealized_pnl_pct):.1f}% using executable exit value.")
+                reasoning.append(f"Position is down {abs(unrealized_pnl_pct):.1f}% of entry premium using the closing quote.")
             elif unrealized_pnl_pct <= -30.0:
                 action_score += 1
-                reasoning.append(f"Position is down {abs(unrealized_pnl_pct):.1f}%; define a recovery trigger.")
+                reasoning.append(f"Position is down {abs(unrealized_pnl_pct):.1f}% of entry premium.")
 
         if spread_pct is not None and spread_pct >= 12.0:
             action_score += 1
@@ -163,25 +194,42 @@ class PositionTracker:
 
         technical_direction = str(technical_context.get("combined_direction") or "").lower()
         technical_confidence = str(technical_context.get("confidence") or "").lower()
-        if option_type == "C" and technical_direction == "put" and technical_confidence == "high":
+        favors_upside = (option_type == "C") != is_short
+        adverse_direction = {"put", "bearish"} if favors_upside else {"call", "bullish"}
+        if technical_direction in adverse_direction and technical_confidence == "high":
             action_score += 2
-            reasoning.append("Technical model is high-confidence bearish, which conflicts with a long call.")
-        elif option_type == "P" and technical_direction == "call" and technical_confidence == "high":
-            action_score += 2
-            reasoning.append("Technical model is high-confidence bullish, which conflicts with a long put.")
+            reasoning.append(f"The technical direction conflicts with this {position_side} position.")
 
         volume_trend = self._safe_float(volume_context.get("volume_trend"))
         if volume_trend is not None and volume_trend > 50:
             reasoning.append(f"Underlying volume trend is elevated ({volume_trend:.1f}%), so reversal risk is path-dependent.")
 
-        if action_score >= 6:
+        take_profit_hit = (
+            unrealized_pnl_pct >= take_profit_pct
+            if unrealized_pnl_pct is not None and take_profit_pct is not None else None
+        )
+        roll_due = 0 < days_to_expiry <= roll_dte if roll_dte is not None else None
+        if days_to_expiry < 0:
+            recommendation = "Review expiry settlement"
+        elif take_profit_hit:
+            recommendation = "Review take profit"
+            reasoning.append(f"The estimated P/L meets the {take_profit_pct:g}% take-profit target.")
+        elif roll_due:
+            recommendation = "Review close or roll" if action_score >= 4 else "Review roll"
+            reasoning.append("The roll window is open. Assess the replacement contract and net premium before deciding.")
+        elif action_score >= 6:
             recommendation = "Close"
         elif action_score >= 4:
-            recommendation = "Trim / Close into strength"
+            recommendation = "Trim / Close into strength" if not is_short else "Review reducing short exposure"
         elif action_score <= 0:
             recommendation = "Hold"
         else:
             recommendation = "Hold only with trigger"
+
+        if exit_value is None:
+            reasoning.append(f"A usable closing {exit_quote_side.upper()} is unavailable; quote-based P/L is withheld.")
+        if raw_theta is not None and theta is None:
+            reasoning.append("The daily Theta basis is unverified.")
 
         if not reasoning:
             reasoning.append("No major position-management trigger was detected.")
@@ -192,6 +240,7 @@ class PositionTracker:
             "ticker": ticker,
             "strike": strike,
             "option_type": option_type,
+            "position_side": position_side,
             "days_to_expiry": days_to_expiry,
             "current_price": current_price,
             "premium": premium if premium_known else None,
@@ -205,6 +254,7 @@ class PositionTracker:
                 "mid": mid,
                 "mark": mark,
                 "exit_value": exit_value,
+                "exit_quote_side": exit_quote_side,
                 "spread_pct": spread_pct,
                 "volume": volume,
                 "open_interest": open_interest,
@@ -227,9 +277,11 @@ class PositionTracker:
             "greeks": {
                 "delta": delta,
                 "gamma": gamma,
-                "theta": theta,
+                "theta": position_theta,
+                "raw_option_theta": raw_theta,
+                "theta_day_count_basis": "365 calendar days" if theta is not None else None,
                 "theta_per_contract": theta_per_contract,
-                "theta_pct_of_entry_per_day": theta_pct_per_day,
+                "theta_pct_of_current_close_quote_per_day": theta_pct_per_day,
                 "vega": vega,
             },
             "contract_terms": {
@@ -249,6 +301,12 @@ class PositionTracker:
             "technical_context": technical_context,
             "volume_context": volume_context,
             "dark_pool_ratio": dp_ratio,
+            "management": {
+                "take_profit_pct_of_entry_premium": take_profit_pct,
+                "take_profit_triggered": take_profit_hit,
+                "roll_calendar_dte": roll_dte,
+                "roll_review_due": roll_due,
+            },
             "action_score": action_score,
             "recommendation": recommendation,
             "reasoning": reasoning,

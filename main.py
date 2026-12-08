@@ -1852,7 +1852,9 @@ class OptionsAnalysisSystem:
                              risk_free_rate: float = None,
                              progress_callback=None, monthly_only: bool = False,
                              include_dark_pool: bool = False, is_existing_position: bool = False,
-                             shares_owned: int = 0, share_cost_basis: float = None):
+                             shares_owned: int = 0, share_cost_basis: float = None,
+                             position_side: str = 'long', position_take_profit_pct: float = None,
+                             position_roll_dte: int = None):
         """
         運行完整分析
         
@@ -6427,7 +6429,7 @@ class OptionsAnalysisSystem:
             except Exception as e:
                 logger.warning(f"歷史對比失敗: {e}")
 
-            # Phase 5: Position Tracker (VZ Long Put 追蹤)
+            # Phase 5: Position Tracker
             if is_existing_position:
                 logger.info("\n→ 執行 Phase 5: Position Tracker 分析 (已持有部位評估)...")
                 try:
@@ -6452,16 +6454,9 @@ class OptionsAnalysisSystem:
                             position_contract,
                             live_position_contract,
                         )
-                    greeks_info = {
-                        key: position_contract.get(key)
-                        for key in ('delta', 'gamma', 'theta', 'vega', 'rho')
-                        if position_contract.get(key) is not None
-                    }
-                    if not greeks_info:
-                        greeks_info = self.analysis_results.get('module16_greeks', {})
                     expected_move_context = self._build_expected_move_context(
                         current_price=analysis_data.get('current_price', 0),
-                        days_to_expiry=analysis_data.get('days_to_expiration', 0),
+                        days_to_expiry=calendar_days_to_expiration,
                         contract_quote=position_contract,
                         option_chain=analysis_data.get('option_chain'),
                     )
@@ -6485,9 +6480,12 @@ class OptionsAnalysisSystem:
                         current_price=analysis_data.get('current_price', 0),
                         strike=strike,
                         option_type=opt_type,
-                        days_to_expiry=analysis_data.get('days_to_expiration', 0),
-                        premium=premium if premium else (analysis_data.get('atm_option', {}).get('call' if opt_type == 'C' else 'put', {}).get('lastPrice', 0)),
-                        greeks=greeks_info,
+                        days_to_expiry=calendar_days_to_expiration,
+                        premium=premium,
+                        greeks=position_contract,
+                        position_side=position_side,
+                        take_profit_pct=position_take_profit_pct,
+                        roll_dte=position_roll_dte,
                         dark_pool_data=dp_info,
                         contract_quote=position_contract,
                         expected_move_context=expected_move_context,
@@ -7681,7 +7679,13 @@ def main():
     parser.add_argument('--dark-pool', action='store_true', default=False,
                        help='[Phase 5] 自動攔截 IBKR Dark Pool Ticks (約需60秒) 以獲取機構建倉數據')
     parser.add_argument('--position', type=str, default=None,
-                       help='[Phase 5] 輸入特定持倉 (例: "VZ 2026-06-18 49.5 P") 以獲取 Hold/Roll/Close 建議')
+                       help='持倉分析，例如 "VZ 2026-06-18 49.5 P"。--premium 為實際入場權利金')
+    parser.add_argument('--position-side', choices=('long', 'short'), default='long',
+                        help='持倉方向（既有 --position 輸入預設為 long）')
+    parser.add_argument('--position-take-profit-pct', type=float,
+                        help='止盈門檻，相對入場權利金的百分比')
+    parser.add_argument('--position-roll-dte', type=int,
+                        help='剩餘日曆天數達門檻時，提示評估轉倉')
     parser.add_argument('--shares-owned', type=int, default=0,
                        help='現有正股股數；>=100 時會啟用 covered-call / 持股管理比較')
     parser.add_argument('--share-cost-basis', type=float, default=None,
@@ -7891,6 +7895,9 @@ def main():
             monthly_only=args.monthly_only,
             include_dark_pool=args.dark_pool,
             is_existing_position=is_existing_position,
+            position_side=args.position_side,
+            position_take_profit_pct=args.position_take_profit_pct,
+            position_roll_dte=args.position_roll_dte,
             shares_owned=args.shares_owned,
             share_cost_basis=args.share_cost_basis,
         )
