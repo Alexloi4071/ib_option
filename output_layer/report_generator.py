@@ -22,6 +22,7 @@ from output_layer.module_consistency_checker import ModuleConsistencyChecker
 from utils.serialization import CustomJSONEncoder
 from output_layer.report_audits import build_report_audits, serialize_report_raw_data
 from data_layer.freshness import assess_freshness
+from calculation_layer.event_volatility_context import parse_optional_date
 
 logger = logging.getLogger(__name__)
 
@@ -1527,7 +1528,30 @@ class ReportGenerator:
                 plan[key] = value
 
         if plan.get('level_basis') == 'underlying_price':
-            plan['level_note'] = 'Targets and stop are underlying-price levels, not option premium exits.'
+            plan['level_note'] = '目標價及止蝕觸發以標的股價（美元／股）計。'
+            plan['level_basis_by_field'] = {
+                key: 'underlying_price' for key in (
+                    'take_profit', 'take_profit_secondary', 'stop_loss', 'swing_take_profit', 'swing_stop_loss',
+                ) if key in plan
+            }
+        expiry_day = parse_optional_date(expiration_date)
+        analysis_day = parse_optional_date(raw_data.get('analysis_date'))
+        calendar_dte = None
+        if expiry_day is not None and analysis_day is not None:
+            calendar_dte = (expiry_day.date() - analysis_day.date()).days
+        elif expiration_date and expiration_date == raw_data.get('expiration_date'):
+            calendar_dte = self._round_price_level(raw_data.get('calendar_days_to_expiration'), digits=2)
+        review_dte = 21
+        plan['time_stop'] = {
+            'rule': 'review_exit_or_roll',
+            'review_at_calendar_dte': review_dte,
+            'remaining_calendar_days': calendar_dte,
+            'status': (
+                'unavailable' if calendar_dte is None
+                else 'expiry_passed' if calendar_dte < 0
+                else 'review_due' if calendar_dte <= review_dte else 'scheduled'
+            ),
+        }
 
         if trade_recommendation != 'TRADE' and summary.get('trade_reason'):
             plan['execution_blocker'] = summary.get('trade_reason')
@@ -10422,12 +10446,22 @@ def _report_generator_override_format_decision_summary(self, ticker: str, raw_da
                 report += f"  Entry basis: {final_trade_plan.get('entry_basis')}\n"
             if final_trade_plan.get('entry_cost'):
                 report += f"  Entry cost: {final_trade_plan.get('entry_cost')}\n"
-            if final_trade_plan.get('take_profit') is not None:
-                report += f"  Take Profit: ${float(final_trade_plan.get('take_profit')):.2f}\n"
-            if final_trade_plan.get('take_profit_secondary') is not None:
-                report += f"  Take Profit 2: ${float(final_trade_plan.get('take_profit_secondary')):.2f}\n"
-            if final_trade_plan.get('stop_loss') is not None:
-                report += f"  Stop Loss: ${float(final_trade_plan.get('stop_loss')):.2f}\n"
+            level_types = final_trade_plan.get('level_basis_by_field') or {}
+            for field, label in (
+                ('take_profit', '止盈價'), ('take_profit_secondary', '第二止盈價'), ('stop_loss', '止蝕價'),
+            ):
+                level = self._round_price_level(final_trade_plan.get(field))
+                if level is not None:
+                    basis = level_types.get(field, final_trade_plan.get('level_basis'))
+                    unit = '標的股價／股' if basis == 'underlying_price' else '價格基準未確認'
+                    report += f"  {label}：${level:.2f}（{unit}）\n"
+            time_stop = final_trade_plan.get('time_stop') or {}
+            if time_stop:
+                status = {
+                    'scheduled': '按期覆核', 'review_due': '現已到覆核時間', 'expiry_passed': '到期日已過',
+                    'unavailable': '缺日曆期限資料',
+                }[time_stop['status']]
+                report += f"  時間覆核：剩餘 {time_stop['review_at_calendar_dte']} 個日曆日內評估平倉或轉倉（{status}）。\n"
             if final_trade_plan.get('wait_for_long_call_above') is not None:
                 report += f"  Wait for Long Call above: ${float(final_trade_plan.get('wait_for_long_call_above')):.2f}\n"
             if final_trade_plan.get('wait_for_long_put_below') is not None:
@@ -12817,6 +12851,8 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
             value = approved_terms.get(source)
             if value is not None:
                 plan[target] = value
+                if target in {'take_profit', 'stop_loss'}:
+                    plan.setdefault('level_basis_by_field', {})[target] = 'unverified_review_input'
                 applied.append(source)
         if applied:
             plan['review_applied'] = applied

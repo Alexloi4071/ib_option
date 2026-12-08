@@ -153,6 +153,11 @@ def _apply_review_terms_to_plan(plan: Dict[str, Any], record: Dict[str, Any]) ->
                 result[key] = terms[key]
                 applied.append(key)
         result["review_applied"] = list(dict.fromkeys(applied))
+        for field in ("take_profit", "take_profit_secondary", "stop_loss"):
+            if field in applied:
+                result.setdefault("level_basis_by_field", {})[field] = "unverified_review_input"
+        if "expiration_date" in applied and result.get("time_stop") and result["expiration_date"] != plan.get("expiration_date"):
+            result["time_stop"].update(remaining_calendar_days=None, status="unavailable")
     elif status == "rejected":
         result["execution_ready"] = False
         result["action"] = "WAIT"

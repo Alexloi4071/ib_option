@@ -71,8 +71,10 @@ def test_summary_builds_unified_trade_plan_for_directional_long_put(tmp_path):
     assert '最終交易計畫：' in text
     assert '動作：看跌買入' in text
     assert '模組 22 排序模式：候選排序可用' in text
-    assert '止盈價：$198.00' in text
-    assert '止蝕價：$214.00' in text
+    assert '止盈價：$198.00（標的股價／股）' in text
+    assert '止蝕價：$214.00（標的股價／股）' in text
+    assert plan['time_stop']['remaining_calendar_days'] == 62
+    assert plan['time_stop']['status'] == 'scheduled'
 
 
 def test_summary_builds_wait_trade_plan_from_orb_triggers(tmp_path):
@@ -512,3 +514,27 @@ def test_final_trade_plan_preserves_ibkr_margin_snapshot(tmp_path):
     }
     plan = generator._build_report_summary(raw_data, calculation_results)['final_trade_plan']
     assert plan['ibkr_margin_snapshot']['values']['AvailableFunds']['value'] == 12000.0
+
+
+def test_time_stop_uses_selected_expiration_over_other_expiry_dte(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    data = {
+        'analysis_date': '2026-12-10', 'expiration_date': '2027-01-29',
+        'calendar_days_to_expiration': 50, 'current_price': 100,
+    }
+    calculation = {'option_candidate_comparison': {'joint_decision': {
+        'selected_candidate': {'expiration': '2026-12-31'}
+    }}}
+    plan = generator._build_final_trade_plan(data, calculation, {
+        'recommended_strategy': 'Long Call', 'trade_recommendation': 'TRADE',
+    })
+    assert plan['expiration_date'] == '2026-12-31'
+    assert plan['time_stop']['remaining_calendar_days'] == 21
+    assert plan['time_stop']['status'] == 'review_due'
+
+    data.pop('analysis_date')
+    missing = generator._build_final_trade_plan(data, calculation, {
+        'recommended_strategy': 'Long Call', 'trade_recommendation': 'TRADE',
+    })
+    assert missing['time_stop']['remaining_calendar_days'] is None
+    assert missing['time_stop']['status'] == 'unavailable'

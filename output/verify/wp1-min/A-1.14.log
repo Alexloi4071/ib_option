@@ -1,0 +1,17 @@
+Verify underlying-price labels in actual TXT rendering, reviewed level provenance and a 21-calendar-day management review for the chosen expiry.
+Version before staged change: af2d5ac5d8ae5bb33dd6416c02ed50448288cf46
+Started UTC: 2026-12-08T17:29:23.804521+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_final_trade_plan.py tests/test_report_summary_consistency.py tests/test_option_decision_report.py tests/test_manual_review_audit.py tests/test_book_logic_strategy_upgrade.py -q
+........................................................................ [ 48%]
+........................................................................ [ 96%]
+......                                                                   [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+150 passed, 1 warning in 6.05s
+
+Exit code: 0
