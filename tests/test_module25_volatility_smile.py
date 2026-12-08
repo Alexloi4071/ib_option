@@ -1,3 +1,7 @@
+from types import SimpleNamespace
+
+import pytest
+
 from calculation_layer.module25_volatility_smile import VolatilitySmileAnalyzer
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator
 
@@ -68,3 +72,50 @@ def test_module22_preserves_insufficient_volatility_smile_result():
     assert result['data_quality'] == 'insufficient'
     assert result['atm_iv'] is None
     assert result['valid_data_points'] == 1
+
+
+def test_smile_interpolates_iv_at_signed_25_delta_without_moneyness_proxy():
+    chain = {
+        'calls': [
+            {'strike': 100, 'delta': .5, 'implied_volatility_decimal': .3},
+            {'strike': 102, 'delta': .3, 'implied_volatility_decimal': .24},
+            {'strike': 105, 'delta': .2, 'implied_volatility_decimal': .28},
+            {'strike': 112, 'delta': .05, 'implied_volatility_decimal': .4},
+        ],
+        'puts': [
+            {'strike': 98, 'delta': -.3, 'implied_volatility_decimal': .32},
+            {'strike': 95, 'delta': -.2, 'implied_volatility_decimal': .34},
+            {'strike': 88, 'delta': -.05, 'implied_volatility_decimal': .47},
+        ],
+    }
+    analyzer = VolatilitySmileAnalyzer()
+    result = analyzer.analyze_smile(chain, 100, 30 / 365).to_dict()
+    assert result['skew_25delta'] == pytest.approx(7)
+    assert result['skew_25delta_status'] == 'available'
+
+    chain['puts'].pop(0)
+    result = analyzer.analyze_smile(chain, 100, 30 / 365).to_dict()
+    assert result['skew_25delta'] is None
+    assert result['skew_25delta_status'] == 'missing_delta_bracket'
+
+
+def test_smile_with_empty_chain_has_no_atm_iv_or_skew():
+    result = VolatilitySmileAnalyzer().analyze_smile({}, 100, 30 / 365).to_dict()
+    assert result['atm_iv'] is None
+    assert result['skew'] is None
+    assert result['data_quality'] == 'insufficient'
+    assert result['data_quality_reason']
+
+
+def test_unconverged_iv_does_not_create_a_ranked_contract(monkeypatch):
+    calc = OptimalStrikeCalculator()
+    solver = SimpleNamespace(calculate_implied_volatility=lambda **kwargs: SimpleNamespace(
+        converged=False, implied_volatility=5.0,
+    ))
+    monkeypatch.setattr(calc, '_get_iv_calculator', lambda: solver)
+    quote = {'strike': 100, 'bid': 2.0, 'ask': 2.1, 'openInterest': 150, 'volume': 50,
+             'iv_source': 'default', 'implied_volatility_decimal': .30}
+    result = calc.analyze_strikes('TEST', 100, {'calls': [quote], 'puts': []}, 'long_call', 30)
+
+    assert result['best_strike'] == 0
+    assert result['unavailable_iv'] == [{'strike': 100, 'iv': None, 'reason': 'iv_inversion_not_converged'}]

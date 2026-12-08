@@ -5049,13 +5049,6 @@ class OptionsAnalysisSystem:
                     calls_list = option_chain['calls'].to_dict('records') if hasattr(option_chain['calls'], 'to_dict') else option_chain['calls']
                     puts_list = option_chain['puts'].to_dict('records') if hasattr(option_chain['puts'], 'to_dict') else option_chain['puts']
                     
-                    import math
-                    # Fix: Inject actual IV if missing, preventing 1.2% fallback bugs
-                    for opt in calls_list + puts_list:
-                        iv_val = opt.get('impliedVolatility')
-                        if iv_val is None or iv_val == "" or iv_val == 0 or (isinstance(iv_val, float) and math.isnan(iv_val)):
-                            opt['impliedVolatility'] = volatility_estimate
-                    
                     smile_analyzer = VolatilitySmileAnalyzer()
                     smile_result = smile_analyzer.analyze_smile(
                         option_chain={'calls': calls_list, 'puts': puts_list},
@@ -5101,7 +5094,8 @@ class OptionsAnalysisSystem:
                     
                     atm_iv_text = f"{smile_result.atm_iv * 100:.2f}%" if smile_result.atm_iv is not None else "N/A"
                     logger.info(f"  ATM IV: {atm_iv_text}")
-                    logger.info(f"  Skew: {smile_result.skew*100:.2f}% ({smile_result.skew_type})")
+                    if smile_result.skew is not None:
+                        logger.info("  Skew: %.2f%% (%s)", smile_result.skew * 100, smile_result.skew_type)
                     logger.info(f"  微笑形狀: {smile_result.smile_shape}")
                     logger.info(f"  IV 環境: {smile_result.iv_environment}")
                     if smile_result.anomaly_count > 0:

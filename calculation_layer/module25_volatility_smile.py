@@ -87,9 +87,10 @@ class VolatilitySmileResult:
     current_price: float
     
     # IV Skew 指標
-    skew: float = 0.0
+    skew: Optional[float] = None
     skew_type: str = "neutral"  # "put_skew", "call_skew", "neutral"
-    skew_25delta: float = 0.0  # 25 Delta Skew（更精確的衡量）
+    skew_25delta: Optional[float] = None
+    skew_25delta_status: str = 'missing_delta_bracket'
     
     # IV Smile 指標
     smile_curve: float = 0.0
@@ -134,9 +135,11 @@ class VolatilitySmileResult:
             'atm_strike': round(self.atm_strike, 2),
             'atm_iv': round(self.atm_iv * 100, 2) if self.atm_iv is not None else None,
             'current_price': round(self.current_price, 2),
-            'skew': round(self.skew * 100, 2),
+            'skew': round(self.skew * 100, 2) if self.skew is not None else None,
             'skew_type': self.skew_type,
-            'skew_25delta': round(self.skew_25delta * 100, 2),
+            'skew_25delta': round(self.skew_25delta * 100, 2) if self.skew_25delta is not None else None,
+            'skew_25delta_status': self.skew_25delta_status,
+            'skew_basis': '10_percent_otm_price_distance',
             'smile_curve': round(self.smile_curve * 100, 2),
             'smile_shape': self.smile_shape,
             'smile_steepness': round(self.smile_steepness, 3),
@@ -233,20 +236,22 @@ class VolatilitySmileAnalyzer:
             # 檢查有效數據點數量
             total_valid_points = len(call_ivs) + len(put_ivs)
             
-            if total_valid_points < 3:
+            if total_valid_points < 3 or not call_ivs or not put_ivs:
                 logger.warning(f"! 有效 IV 點不足 ({total_valid_points} < 3)，無法生成完整分析")
                 return self._create_insufficient_data_result(
                     current_price=current_price,
                     atm_strike=atm_strike,
                     valid_points=total_valid_points,
-                    reason="數據點不足，無法生成完整波動率微笑曲線"
+                    reason="雙側有效 IV 數據不足，無法生成完整波動率微笑曲線"
                 )
             
-            atm_iv = self._get_atm_iv(call_ivs, atm_strike)
+            atm_iv = call_ivs.get(atm_strike, put_ivs.get(atm_strike))
             
             if atm_iv is None:
                 logger.warning("! 無法獲取 ATM IV")
-                return self._create_empty_result(current_price)
+                return self._create_insufficient_data_result(
+                    current_price, atm_strike, total_valid_points, '平值合約缺少有效 IV',
+                )
             
             logger.info(f"  ATM 行使價: ${atm_strike:.2f}")
             logger.info(f"  ATM IV: {atm_iv*100:.2f}%")
@@ -264,14 +269,18 @@ class VolatilitySmileAnalyzer:
             logger.info("  計算 IV Skew...")
             result.skew = self._calculate_skew(call_ivs, put_ivs, atm_strike, current_price)
             result.skew_type = self._classify_skew(result.skew)
-            result.skew_25delta = self._calculate_25delta_skew(call_ivs, put_ivs, current_price)
+            call_25_iv = self._interpolate_25_delta_iv(calls_data, sign=1)
+            put_25_iv = self._interpolate_25_delta_iv(puts_data, sign=-1)
+            if call_25_iv is not None and put_25_iv is not None:
+                result.skew_25delta = put_25_iv - call_25_iv
+                result.skew_25delta_status = 'available'
             
             logger.info(f"    Skew: {result.skew*100:.2f}% ({result.skew_type})")
-            logger.info(f"    25 Delta Skew: {result.skew_25delta*100:.2f}%")
+            logger.info("    25 Delta Skew: %s", result.skew_25delta_status)
             
             # 6. 計算 IV Smile
             logger.info("  計算 IV Smile...")
-            result.smile_curve = self._calculate_smile(call_ivs, put_ivs, atm_strike, current_price)
+            result.smile_curve = self._calculate_smile(call_ivs, put_ivs, atm_iv, current_price)
             result.smile_shape = self._classify_smile_shape(result.skew, result.smile_curve)
             result.smile_steepness = self._calculate_smile_steepness(call_ivs, put_ivs, atm_iv)
             
@@ -370,26 +379,6 @@ class VolatilitySmileAnalyzer:
         
         return iv_data
     
-    def _get_atm_iv(self, call_ivs: Dict[float, float], atm_strike: float) -> Optional[float]:
-        """
-        獲取 ATM IV（如果精確 ATM 不存在，則使用接近的行使價）
-        """
-        # 首先嘗試找到精確的 ATM IV
-        if atm_strike in call_ivs:
-            return call_ivs[atm_strike]
-        
-        # 否則找最接近的
-        min_distance = float('inf')
-        closest_iv = None
-        
-        for strike, iv in call_ivs.items():
-            distance = abs(strike - atm_strike)
-            if distance < min_distance:
-                min_distance = distance
-                closest_iv = iv
-        
-        return closest_iv
-    
     def _calculate_skew(
         self,
         call_ivs: Dict[float, float],
@@ -422,38 +411,33 @@ class VolatilitySmileAnalyzer:
             logger.debug(f"計算 Skew 失敗: {e}")
             return 0.0
     
-    def _calculate_25delta_skew(
-        self,
-        call_ivs: Dict[float, float],
-        put_ivs: Dict[float, float],
-        current_price: float
-    ) -> float:
-        """
-        計算 25 Delta Skew（更精確的衡量）
-        
-        使用 25% OTM Put 和 75% OTM Call 的 IV 差異
-        """
-        try:
-            # 找 25% OTM 的行使價（Delta 約 0.25）
-            otm25_put_strike = current_price * 0.88  # 約 12% OTM
-            otm25_call_strike = current_price * 1.12  # 約 12% OTM
-            
-            put_iv = self._find_closest_iv(put_ivs, otm25_put_strike)
-            call_iv = self._find_closest_iv(call_ivs, otm25_call_strike)
-            
-            if put_iv is not None and call_iv is not None:
-                return put_iv - call_iv
-            
-            return 0.0
-        except Exception as e:
-            logger.debug(f"計算 25 Delta Skew 失敗: {e}")
-            return 0.0
+    def _interpolate_25_delta_iv(self, options: List[Dict], *, sign: int) -> Optional[float]:
+        """Interpolate IV between observed deltas on the same side."""
+        target = 0.25
+        points = []
+        for row in options:
+            iv = self._option_iv_decimal(row)
+            try:
+                delta = sign * float(row.get('delta'))
+            except (TypeError, ValueError):
+                continue
+            if iv is not None and 0.01 <= iv <= 5.0 and 0 < delta < 1:
+                points.append((delta, iv))
+
+        lower = max((point for point in points if point[0] <= target), default=None)
+        upper = min((point for point in points if point[0] >= target), default=None)
+        if lower is None or upper is None:
+            return None
+        if lower[0] == upper[0]:
+            return (lower[1] + upper[1]) / 2
+        weight = (target - lower[0]) / (upper[0] - lower[0])
+        return lower[1] + weight * (upper[1] - lower[1])
     
     def _calculate_smile(
         self,
         call_ivs: Dict[float, float],
         put_ivs: Dict[float, float],
-        atm_strike: float,
+        atm_iv: float,
         current_price: float
     ) -> float:
         """
@@ -464,10 +448,6 @@ class VolatilitySmileAnalyzer:
         負值: 兩邊 IV < ATM IV（反向微笑，罕見）
         """
         try:
-            atm_iv = self._get_atm_iv(call_ivs, atm_strike)
-            if atm_iv is None:
-                return 0.0
-            
             # 找 10% OTM 的 IV
             otm_put_iv = self._find_closest_iv(put_ivs, current_price * 0.90)
             otm_call_iv = self._find_closest_iv(call_ivs, current_price * 1.10)
@@ -644,9 +624,16 @@ class VolatilitySmileAnalyzer:
 
     def _option_iv_decimal(self, option: Dict[str, Any]) -> Optional[float]:
         """Return explicit option IV in decimal units, or None if no IV field exists."""
+        source = option.get('iv_source_effective') or option.get('iv_source')
+        if str(source).lower() == 'default' or option.get('iv_converged') is False:
+            return None
         iv_decimal = option.get('implied_volatility_decimal')
         if iv_decimal is not None:
-            return decimal_vol(iv_decimal)
+            try:
+                value = float(iv_decimal)
+            except (TypeError, ValueError):
+                return None
+            return value if 0 < value <= 5.0 else None
 
         iv_percent = option.get('implied_volatility_percent')
         if iv_percent is not None:
@@ -787,11 +774,8 @@ class VolatilitySmileAnalyzer:
         """
         創建空結果
         """
-        return VolatilitySmileResult(
-            atm_strike=current_price,
-            atm_iv=0.30,
-            current_price=current_price,
-            calculation_date=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        return self._create_insufficient_data_result(
+            current_price, None, 0, '缺少可用期權鏈或有效 IV',
         )
     
     def _create_insufficient_data_result(

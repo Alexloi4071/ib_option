@@ -6501,6 +6501,8 @@ class ReportGenerator:
         lines.append(f"  Skew (OTM Put - OTM Call): {self._safe_format(skew, suffix='%')}")
         if skew_25delta is not None:
             lines.append(f"  25-Delta Skew: {self._safe_format(skew_25delta, suffix='%')}")
+        elif smile_data.get('skew_25delta_status') == 'missing_delta_bracket':
+            lines.append("  25 Delta 偏斜未提供，缺少涵蓋目標 Delta 的雙側 IV。")
         if skew_type or smile_shape:
             lines.append(f"  傾斜類型: {self._display_skew_type_label(skew_type or smile_shape)}")
 

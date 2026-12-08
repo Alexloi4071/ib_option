@@ -407,7 +407,6 @@ class OptimalStrikeCalculator:
     RECOMMENDED_BID_ASK_SPREAD_PCT = 5.0
 
     # IV 默認值
-    DEFAULT_IV = 0.30
 
     # 行使價數量限制（ATM 上下各取最多 20 個）
     MAX_STRIKES_EACH_SIDE = 20
@@ -849,19 +848,9 @@ class OptimalStrikeCalculator:
             'lru_maxsize': cache_info.maxsize
         }
 
-    def _normalize_iv(self, raw_iv: float) -> float:
-        """Normalize IV into decimal annualized volatility."""
-        normalized = decimal_vol(raw_iv)
-        if normalized is None:
-            logger.debug("  IV unavailable (%s); using default %s", raw_iv, self.DEFAULT_IV)
-            return self.DEFAULT_IV
-        return normalized
-
     def _normalize_iv_decimal(self, raw_iv: Any) -> Optional[float]:
         iv_value = _coerce_optional_float(raw_iv)
-        if iv_value is None or iv_value <= 0:
-            return None
-        return max(0.01, min(5.0, iv_value))
+        return iv_value if iv_value is not None and 0 < iv_value <= 5.0 else None
 
     def _normalize_iv_percent(self, raw_iv: Any) -> Optional[float]:
         iv_value = _coerce_optional_float(raw_iv)
@@ -908,10 +897,9 @@ class OptimalStrikeCalculator:
         獲取校正後的 IV
 
         策略優先級:
-        0. IBKR IV（如果可用且有效）
-        1. Module 17 從市場價格反推（最準確）
-        2. Yahoo Finance IV（需驗證）
-        3. 默認值 0.30
+        1. 已標明來源及單位的合約 IV
+        2. Module 17 從市場價格反推並驗證收斂
+        3. 缺數據或反推未收斂時回傳 None 及原因
 
         參數:
             option: 期權數據字典
@@ -922,9 +910,9 @@ class OptimalStrikeCalculator:
             risk_free_rate: 無風險利率
 
         返回:
-            tuple: (iv: float, source: str)
+            tuple: (iv: Optional[float], source_or_reason: str)
                 - iv: 小數形式的 IV（如 0.35 表示 35%）
-                - source: IV 來源 ('ibkr', 'module17', 'yahoo', 'default')
+                - source_or_reason: IV 來源或缺失原因
 
         Requirements: 1.1, 1.2, 1.3, 1.6
         """
@@ -958,23 +946,14 @@ class OptimalStrikeCalculator:
             return 'unknown'
 
         direct_iv_source = _explicit_iv_source()
-        iv_decimal = self._normalize_iv_decimal(option.get('implied_volatility_decimal'))
-        if iv_decimal is not None:
-            logger.debug(f"  Using explicit decimal IV: {iv_decimal:.4f}")
-            return (iv_decimal, direct_iv_source)
-
-        iv_percent = self._normalize_iv_percent(option.get('implied_volatility_percent'))
-        if iv_percent is not None:
-            logger.debug(f"  Using explicit percent IV: {iv_percent:.4f}")
-            return (iv_percent, direct_iv_source)
-
-        ibkr_iv = option.get('implied_volatility') or option.get('impliedVolatility')
-        if ibkr_iv is not None and ibkr_iv > 0:
-            # IBKR IV is already in percentage format (e.g., 35.0 = 35%)
-            # Convert to decimal format (0.35 = 35%)
-            corrected_iv = self._normalize_iv(ibkr_iv)
-            logger.debug(f"  使用 IBKR IV: {ibkr_iv} -> {corrected_iv:.4f} (跳過 module17 計算)")
-            return (corrected_iv, direct_iv_source)
+        if direct_iv_source != 'default' and option.get('iv_converged') is not False:
+            iv_decimal = self._normalize_iv_decimal(option.get('implied_volatility_decimal'))
+            if iv_decimal is None:
+                iv_decimal = self._normalize_iv_percent(option.get('implied_volatility_percent'))
+            if iv_decimal is None:
+                iv_decimal = decimal_vol(option.get('implied_volatility') or option.get('impliedVolatility'))
+            if iv_decimal is not None:
+                return iv_decimal, direct_iv_source
 
         # 獲取市場價格 (Fix 11: 優先使用 IBKR markPrice)
         market_price = option.get('lastPrice', 0) or 0
@@ -989,7 +968,9 @@ class OptimalStrikeCalculator:
                 market_price = (bid + ask) / 2 if (bid + ask) > 0 else 0
 
         # 策略 1: 使用 Module 17 從市場價格反推 IV
+        missing_reason = 'missing_option_iv'
         if market_price > 0 and time_to_expiration > 0:
+            missing_reason = 'iv_inversion_not_converged'
             try:
                 iv_calculator = self._get_iv_calculator()
                 iv_result = iv_calculator.calculate_implied_volatility(
@@ -1004,26 +985,14 @@ class OptimalStrikeCalculator:
                     option_style=option_style,
                 )
 
-                if iv_result.converged:
-                    # Module 17 返回的 IV 已經是小數形式
-                    corrected_iv = self._normalize_iv(iv_result.implied_volatility)
+                corrected_iv = self._normalize_iv_decimal(iv_result.implied_volatility) if iv_result.converged else None
+                if corrected_iv is not None:
                     logger.debug(f"  使用 Module 17 計算 IV: {corrected_iv:.4f} (收斂)")
                     return (corrected_iv, 'module17')
-                else:
-                    logger.debug(f"  Module 17 IV 計算未收斂，嘗試 Yahoo Finance IV")
             except Exception as e:
-                logger.debug(f"  Module 17 IV 計算失敗: {e}，嘗試 Yahoo Finance IV")
-
-        # 策略 2: 使用 Yahoo Finance IV（需驗證和標準化）
-        raw_yahoo_iv = option.get('impliedVolatility', 0) or 0
-        if raw_yahoo_iv > 0:
-            corrected_iv = self._normalize_iv(raw_yahoo_iv)
-            logger.debug(f"  使用 Yahoo Finance IV: {raw_yahoo_iv} -> {corrected_iv:.4f}")
-            return (corrected_iv, 'yahoo')
-
-        # 策略 3: 使用默認值
-        logger.warning(f"  IV 數據無效或缺失，使用默認值 {self.DEFAULT_IV}")
-        return (self.DEFAULT_IV, 'default')
+                missing_reason = 'iv_inversion_failed'
+                logger.debug("  Module 17 IV inversion failed: %s", e)
+        return None, missing_reason
     def analyze_strikes(
         self,
         ticker: str,
@@ -1173,6 +1142,7 @@ class OptimalStrikeCalculator:
             # 第一輪：收集所有符合條件的行使價並計算 ATM IV
             quote_only_snapshot_mode = self._chain_is_quote_only_snapshot(selected_options)
             analyzed_strikes = []
+            unavailable_iv = []
             atm_iv = None
             atm_strike = None
             min_atm_distance = float('inf')
@@ -1215,6 +1185,7 @@ class OptimalStrikeCalculator:
                         ex_dividend_date=ex_dividend_date,
                         valuation_date=valuation_date,
                         time_to_expiration_years=time_to_expiration_years,
+                        unavailable_iv=unavailable_iv,
                     )
 
                     if analysis:
@@ -1234,7 +1205,9 @@ class OptimalStrikeCalculator:
 
             if not analyzed_strikes:
                 logger.warning("! 沒有符合條件的行使價")
-                return self._create_empty_result("沒有行使價通過流動性硬門檻")
+                result = self._create_empty_result("沒有行使價符合報價、IV 及風險條件")
+                result['unavailable_iv'] = unavailable_iv
+                return result
 
             # 第二輪：計算 IV Skew（在評分之前）
             if atm_iv:
@@ -1462,6 +1435,7 @@ class OptimalStrikeCalculator:
                     for s in analyzed_strikes
                 ],
                 'top_recommendations': top_recommendations,
+                'unavailable_iv': unavailable_iv,
                 'best_strike': best_strike,
                 'total_analyzed': len(analyzed_strikes),
                 'analysis_mode': 'heuristic_ranking',
@@ -1849,6 +1823,7 @@ class OptimalStrikeCalculator:
         ex_dividend_date: Optional[str] = None,
         valuation_date: Optional[str] = None,
         time_to_expiration_years: Optional[float] = None,
+        unavailable_iv: Optional[List[Dict[str, Any]]] = None,
     ) -> Optional[StrikeAnalysis]:
         """Analyze one strike."""
         try:
@@ -1915,6 +1890,11 @@ class OptimalStrikeCalculator:
                 discrete_dividends=discrete_dividends,
                 option_style=option_style,
             )
+
+            if corrected_iv is None:
+                if unavailable_iv is not None:
+                    unavailable_iv.append({'strike': strike, 'iv': None, 'reason': iv_source})
+                return None
 
             # IV 已經是小數形式，轉換為百分比用於顯示
             iv_display = corrected_iv * 100
