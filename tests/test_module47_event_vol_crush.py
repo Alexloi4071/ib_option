@@ -24,6 +24,7 @@ def test_module47_pre_earnings_high_iv_penalizes_long_premium():
     assert result["event_context"]["vol_crush_risk"] == "high"
     assert result["event_iv_richness"] == "very_rich"
     assert result["expected_crush_percent_points"] < 0
+    assert result["expected_crush_basis"] == "event_timing_and_iv_heuristic"
     assert result["expected_move_context"]["move_richness"] == "rich"
     assert result["structure_suitability"]["long_premium"] == "unfavorable"
     assert result["structure_suitability"]["preferred_bias"] == "defined_risk_premium_or_wait"
@@ -112,3 +113,32 @@ def test_module47_report_formatter_renders_event_sections(tmp_path):
     assert "事件 IV 溢價：偏高" in text
     assert "買入權利金策略：不利" in text
     assert "事件 IV 偏高且預期收縮，會不利於裸買期權。" in text
+
+
+def test_module47_preserves_missing_estimate_in_json_csv_and_txt(tmp_path):
+    result = EventVolCrushAnalyzer().analyze(
+        ticker="XYZ", earnings_date="2026-12-20", valuation_date="2026-12-10",
+        days_to_expiration=5, current_iv=0.30,
+    )
+    assert result["expected_crush_percent_points"] is None
+    assert result["expected_crush_basis"] == "not_applicable"
+    assert result["event_context"]["expected_crush_bias"] is None
+
+    generator = ReportGenerator(output_dir=str(tmp_path))
+    payload = {"module47_event_vol_crush": result}
+    report = generator._generate_json_report('XYZ', '2026-12-10', {}, payload)
+    assert report['calculations']['module47_event_vol_crush']['expected_crush_percent_points'] is None
+    csv_rows = generator._prepare_csv_rows(report['calculations'])
+    assert any(row['指標'] == 'expected_crush_percent_points' and row['數值'] is None for row in csv_rows)
+    text = generator._format_module47_event_vol_crush(result)
+    assert '預期收縮幅度：未提供（到期前無適用事件）' in text
+
+    legacy_payload = {"module47_event_vol_crush": {
+        "status": "available", "expected_crush_percent_points": 0.0,
+        "event_context": {"expected_crush_bias": 0.0},
+    }}
+    legacy = generator._generate_json_report('XYZ', '2026-12-10', {}, legacy_payload)
+    normalized = legacy['calculations']['module47_event_vol_crush']
+    assert normalized['expected_crush_percent_points'] is None
+    assert normalized['expected_crush_basis'] == 'unverified_legacy'
+    assert legacy_payload['module47_event_vol_crush']['expected_crush_percent_points'] == 0.0

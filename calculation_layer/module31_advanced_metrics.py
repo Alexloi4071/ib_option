@@ -10,6 +10,7 @@ Features:
 """
 
 import logging
+import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
@@ -176,7 +177,7 @@ class AdvancedMetricsAnalyzer:
             if not rows['open_interest_as_of_source'].eq('saved_local_oi_history').all():
                 return False, None
             row_dates = rows['open_interest_as_of'].dropna().astype(str).str[:10]
-            if len(row_dates) != len(rows):
+            if len(row_dates) != len(rows) or pd.to_datetime(row_dates, format="%Y-%m-%d", errors="coerce").isna().any():
                 return False, None
             dates.update(row_dates.tolist())
 
@@ -212,7 +213,7 @@ class AdvancedMetricsAnalyzer:
             oi_series = alias_series if oi_series is None else oi_series.fillna(alias_series)
         if oi_series is None:
             oi_series = pd.Series(float('nan'), index=normalized.index, dtype=float)
-        normalized['openInterest'] = oi_series
+        normalized['openInterest'] = oi_series.where(oi_series.between(0, math.inf, inclusive='left'))
 
         return normalized
 

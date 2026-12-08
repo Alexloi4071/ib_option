@@ -1,0 +1,18 @@
+Verify missing ranking inputs and event estimates remain distinguishable from observed zeros. Blank CSV numeric cells preserve null; the adjacent source field explains why.
+Version before staged change: 0955b5b2ca264b7ee7349e4cfcf560d5b6d65143
+Started UTC: 2026-12-08T17:34:45.903527+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_cross_ticker_ranker.py tests/test_module47_event_vol_crush.py tests/test_module31_advanced_metrics.py tests/test_module30_unusual_activity.py tests/test_module42_surface_integration.py tests/test_expected_value_engine_regime.py tests/test_report_summary_consistency.py tests/test_option_decision_report.py -q
+........................................................................ [ 32%]
+........................................................................ [ 64%]
+........................................................................ [ 96%]
+........                                                                 [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+224 passed, 1 warning in 20.40s
+
+Exit code: 0

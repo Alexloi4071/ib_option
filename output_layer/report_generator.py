@@ -541,7 +541,7 @@ class ReportGenerator:
                         csv_rows.append({
                             '模塊': module_name,
                             '指標': key,
-                            '數值': str(value)
+                            '數值': None if value is None else str(value)
                         })
             elif isinstance(module_data, list):
                 for i, item in enumerate(module_data, 1):
@@ -1845,6 +1845,14 @@ class ReportGenerator:
         """Copy report inputs, reconcile Module 26 to canonical contracts, and retain other expiry choices."""
         normalized = cls._normalize_intraday_option_scope(raw_data or {}, calculation_results or {})
         cls._backfill_ranked_contract_expirations(raw_data or {}, normalized)
+        event = normalized.get('module47_event_vol_crush')
+        if isinstance(event, dict) and not event.get('expected_crush_basis'):
+            event['expected_crush_percent_points'] = None
+            event['expected_crush_basis'] = 'unverified_legacy'
+            context = event.get('event_context')
+            if isinstance(context, dict):
+                context['expected_crush_bias'] = None
+                context['expected_crush_basis'] = 'unverified_legacy'
         calibration = normalized.get('module66_probability_calibration')
         calibration = dict(calibration) if isinstance(calibration, dict) else {}
         try:
@@ -13285,8 +13293,13 @@ def _final_module47_report(self, results: dict) -> str:
         lines.append(f"買入權利金策略：{'不利' if suitability['long_premium'] == 'unfavorable' else '有利' if suitability['long_premium'] == 'favorable' else suitability['long_premium']}")
     if suitability.get('short_premium'):
         lines.append(f"賣出權利金策略：{suitability['short_premium']}")
-    if results.get('expected_crush_percent_points') is not None:
-        lines.append(f"預期收縮幅度：{float(results['expected_crush_percent_points']):.2f} 個波動率百分點")
+    crush = results.get('expected_crush_percent_points')
+    basis = results.get('expected_crush_basis')
+    if crush is not None and basis in {'event_timing_heuristic', 'event_timing_and_iv_heuristic'}:
+        lines.append(f"模型估算收縮幅度：{float(crush):.2f} 個波動率百分點")
+    else:
+        reason = '到期前無適用事件' if basis == 'not_applicable' else '估算基準未確認'
+        lines.append(f"預期收縮幅度：未提供（{reason}）")
     if suitability.get('long_premium') == 'unfavorable':
         lines.append('事件 IV 偏高且預期收縮，會不利於裸買期權。')
     return '\n'.join(lines) + '\n'

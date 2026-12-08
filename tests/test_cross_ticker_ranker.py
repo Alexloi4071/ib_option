@@ -639,7 +639,8 @@ def test_rank_candidates_penalizes_missing_spread_as_unavailable_not_zero_cost()
     ranked = rank_candidates([{
         'ticker': 'AAPL', 'status': 'available', 'data_quality': 'low_liquidity',
     }])
-    assert ranked[0]['ranking_components']['spread_penalty'] == 100.0
+    assert ranked[0]['ranking_components']['spread_penalty'] is None
+    assert ranked[0]['ranking_component_fallbacks']['spread_penalty'] == 100.0
     assert ranked[0]['ranking_score'] < 0
 
 
@@ -1299,3 +1300,18 @@ def test_greeks_rank_uses_entry_side_and_verified_calendar_theta():
     assert unverified['premium_greeks']['theta_pct_of_entry_premium_per_day'] is None
     assert unverified['premium_greeks']['gamma_theta_breakeven_move'] is None
     assert unverified['ranking_components']['gamma_theta_fit'] is None
+
+
+def test_ranker_discloses_defaults_separately_from_computed_scores():
+    row = rank_candidates([{
+        'status': 'priced', 'strategy': 'short_call',
+        'implied_volatility_percent': 30, 'volume': 0, 'spread_pct': 30,
+    }])[0]
+
+    assert row['ranking_score_input_status'] == 'uses_missing_input_fallbacks'
+    for feature in ('delta_band_fit', 'iv_hv_fit', 'surface_fit', 'model_score', 'liquidity'):
+        assert row['ranking_components'][feature] is None
+    for feature in ('delta_band_fit', 'iv_hv_fit', 'surface_fit', 'model_pop', 'open_interest'):
+        assert row['ranking_component_fallbacks'][feature] == 50.0
+    assert row['liquidity_selection']['volume_score'] == 0.0
+    assert 'volume' not in row['ranking_component_fallbacks']

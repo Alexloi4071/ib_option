@@ -235,3 +235,15 @@ def test_module31_does_not_assume_100_share_deliverable_for_gex():
     assert result['total_gex'] is None
     assert result['gex_status'] == 'unavailable'
     assert 'deliverable shares per contract' in result['gex_reason'].lower()
+
+
+def test_module31_requires_a_valid_date_for_saved_oi_metrics():
+    rows = pd.DataFrame([{
+        'strike': 100, 'gamma': .03, 'openInterest': 100, 'volume': 10,
+        'open_interest_as_of': 'invalid date',
+        'open_interest_as_of_source': 'saved_local_oi_history',
+    }])
+    result = AdvancedMetricsAnalyzer().calculate_metrics(rows, rows, 100).to_dict()
+    assert result['oi_history_status'] == 'no_oi_history'
+    assert result['max_pain'] is None
+    assert result['total_gex'] is None

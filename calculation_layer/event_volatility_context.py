@@ -59,7 +59,8 @@ def build_event_volatility_context(
         "event_window_severity": "none",
         "vol_crush_risk": "none",
         "event_iv_richness": None,
-        "expected_crush_bias": 0.0,
+        "expected_crush_bias": None,
+        "expected_crush_basis": "unavailable",
     }
 
     if underlying_type != "equity" or not earnings_date:
@@ -104,7 +105,7 @@ def build_event_volatility_context(
         iv_anchor = percent_vol(current_iv)
 
     event_iv_richness = None
-    expected_crush_bias = 0.0
+    expected_crush_bias = None
     if passes_through_event:
         if crush_risk == "extreme":
             expected_crush_bias = -0.08
@@ -142,7 +143,12 @@ def build_event_volatility_context(
             "event_window_severity": severity,
             "vol_crush_risk": crush_risk,
             "event_iv_richness": event_iv_richness,
-            "expected_crush_bias": round(expected_crush_bias, 6),
+            "expected_crush_bias": round(expected_crush_bias, 6) if expected_crush_bias is not None else None,
+            "expected_crush_basis": (
+                "event_timing_and_iv_heuristic" if expected_crush_bias is not None and iv_anchor is not None
+                else "event_timing_heuristic" if expected_crush_bias is not None
+                else "not_applicable" if days_to_expiration is not None else "unavailable"
+            ),
         }
     )
     return context

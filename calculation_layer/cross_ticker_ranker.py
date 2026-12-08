@@ -1375,7 +1375,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                          "realized_volatility_pct": _safe_float(contract.get("realized_volatility_pct", contract.get("historical_volatility"))),
                          "expected_move_pct": _safe_float(contract.get("expected_move_pct")),
                          "spread_pct": ((ask-bid)/mid*100) if mid and ask is not None and bid is not None and ask >= bid else None,
-                         "data_quality": _safe_text(contract.get("data_quality")) or _safe_text(contract.get("quote_quality_status")) or "partial",
+                         "data_quality": _safe_text(contract.get("data_quality")) or _safe_text(contract.get("quote_quality_status")),
                          "snapshot_source": _safe_text(payload.get("data_source")) or _safe_text(payload.get("source")) or "unknown",
                          "market_data_type": contract.get("market_data_type", payload.get("market_data_type")),
                          "source_timestamp": _safe_text(contract.get("source_timestamp") or contract.get("quote_source_timestamp")),
@@ -2193,7 +2193,7 @@ def _delta_fit(strategy: str, delta: Any, user_reference_delta: Any = None) -> D
     absolute_delta = _safe_float(delta)
     if absolute_delta is None:
         return {
-            "score": 50.0,
+            "score": None,
             "band": "unavailable",
             "absolute_delta": None,
             "ideal_band": [profile["ideal_min"], profile["ideal_max"]],
@@ -2245,7 +2245,7 @@ def _iv_hv_fit(strategy: str, row: Dict[str, Any]) -> Dict[str, Any]:
 def _surface_fit(strategy: str, row: Dict[str, Any]) -> Dict[str, Any]:
     dislocation = _safe_float(row.get("surface_dislocation_percent_points"))
     if dislocation is None:
-        return {"score": 50.0, "dislocation_percent_points": None, "context": "unavailable",
+        return {"score": None, "dislocation_percent_points": None, "context": "unavailable",
                 "source": "volatility_surface"}
     normalized = str(strategy or "").lower()
     # Positive dislocation means rich versus the local surface anchor.
@@ -2280,8 +2280,15 @@ def _liquidity_fit(row: Dict[str, Any]) -> Dict[str, Any]:
     score = 0.35 * oi_score + 0.25 * volume_score + 0.40 * spread_score
     return {
         "score": round(score, 4), "open_interest": oi, "volume": volume,
-        "open_interest_score": round(oi_score, 4), "volume_score": round(volume_score, 4),
-        "spread_score": round(spread_score, 4),
+        "open_interest_score": round(oi_score, 4) if oi is not None else None,
+        "volume_score": round(volume_score, 4) if volume is not None else None,
+        "spread_score": round(spread_score, 4) if spread is not None else None,
+        "fallbacks": {
+            key: value for key, value, observed in (
+                ("open_interest", oi_score, oi), ("volume", volume_score, volume),
+                ("spread_quality", spread_score, spread),
+            ) if observed is None
+        },
         "open_interest_freshness": row.get("open_interest_freshness") or "unknown",
         "source": "ibkr_quote_open_interest_volume_spread",
     }
@@ -2405,6 +2412,11 @@ def _model_fit(row: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "score": round(score, 4), "expected_value_per_contract": ev,
         "expected_return_ratio": ratio, "probability_of_profit": pop,
+        "fallbacks": {
+            key: 50.0 for key, missing in (
+                ("model_return", ratio is None and ev is None), ("model_pop", pop is None),
+            ) if missing
+        },
         "source": row.get("expected_value_model") or "unavailable",
         "scope": row.get("expected_value_scope") or "unavailable",
     }
@@ -2518,7 +2530,8 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         if raw_ev is None:
             raw_ev = row.get("expected_value")
         ev = _safe_float(raw_ev)
-        quality = str(row.get("data_quality") or "partial").lower()
+        quality_input = row.get("data_quality")
+        quality = str(quality_input or "partial").lower()
         quality_score = {
             "complete": 1.0, "good": .8, "partial": .5,
             "poor": .2, "low_liquidity": .2, "invalid": .0,
@@ -2548,6 +2561,25 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         capital_score = _clamp_score(50.0 + capital_efficiency * 500.0) if capital_efficiency is not None else 45.0
         model_score_value = _safe_float(model.get("score"))
         model_score = 50.0 if model_score_value is None else model_score_value
+        liquidity_fallbacks = (row.get("liquidity_selection") or {}).get("fallbacks") or {}
+        model_fallbacks = model.get("fallbacks") or {}
+        fallback_values = {
+            key: value for key, value, observed in (
+                ("delta_band_fit", delta_score, delta_score_value),
+                ("iv_hv_fit", iv_score, iv_score_value),
+                ("surface_fit", surface_score, surface_score_value),
+                ("liquidity", liquidity_score, liquidity_score_value),
+                ("spread_quality", spread_score, spread_score_value),
+                ("capital_efficiency", capital_score, capital_efficiency),
+            ) if feature_ready and observed is None
+        }
+        if feature_ready:
+            fallback_values.update(liquidity_fallbacks)
+            fallback_values.update(model_fallbacks)
+        if not feature_ready and spread is None:
+            fallback_values["spread_penalty"] = spread_value
+        if not quality_input:
+            fallback_values["data_quality"] = quality_score
         risk_penalty = 0.0
         strategy = str(row.get("strategy") or row.get("strategy_name") or "unknown").strip().lower()
         if strategy == "short_put" and row.get("assignment_capital_status", "").startswith("unknown"):
@@ -2586,19 +2618,21 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
             eligibility = "diagnostic_only" if execution_blocked else "review_candidate"
         row.update({
             "ranking_score": round(score, 4),
+            "ranking_score_input_status": "uses_missing_input_fallbacks" if fallback_values else "provided_inputs",
+            "ranking_component_fallbacks": fallback_values,
             "ranking_components": {
                 "expected_value": ev,
-                "data_quality": quality_score,
-                "spread_penalty": spread_value,
-                "model_score": round(model_score, 4),
-                "delta_band_fit": round(delta_score, 4),
+                "data_quality": quality_score if quality_input else None,
+                "spread_penalty": spread_value if spread is not None else None,
+                "model_score": round(model_score, 4) if not model_fallbacks else None,
+                "delta_band_fit": round(delta_score, 4) if delta_score_value is not None else None,
                 "premium_greek_fit": round(greek_score, 4) if greek_score is not None else None,
                 "gamma_theta_fit": row["premium_greeks"]["scores"]["gamma_theta"],
-                "iv_hv_fit": round(iv_score, 4),
-                "surface_fit": round(surface_score, 4),
-                "liquidity": round(liquidity_score, 4),
-                "spread_quality": round(spread_score, 4),
-                "capital_efficiency": round(capital_score, 4),
+                "iv_hv_fit": round(iv_score, 4) if iv_score_value is not None else None,
+                "surface_fit": round(surface_score, 4) if surface_score_value is not None else None,
+                "liquidity": round(liquidity_score, 4) if not liquidity_fallbacks else None,
+                "spread_quality": round(spread_score, 4) if spread_score_value is not None else None,
+                "capital_efficiency": round(capital_score, 4) if capital_efficiency is not None else None,
                 "risk_penalty": round(risk_penalty, 4),
             },
             "ranking_method": (

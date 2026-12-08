@@ -1,0 +1,44 @@
+Verify missing ranking inputs and event estimates remain distinguishable from observed zeros, including report formats. Validate saved OI provenance.
+Version before staged change: 0955b5b2ca264b7ee7349e4cfcf560d5b6d65143
+Started UTC: 2026-12-08T17:33:33.997626+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_cross_ticker_ranker.py tests/test_module47_event_vol_crush.py tests/test_module31_advanced_metrics.py tests/test_module30_unusual_activity.py tests/test_module42_surface_integration.py tests/test_expected_value_engine_regime.py tests/test_report_summary_consistency.py tests/test_option_decision_report.py -q
+.......................................................................F [ 32%]
+........................................................................ [ 64%]
+........................................................................ [ 96%]
+........                                                                 [100%]
+================================== FAILURES ===================================
+________ test_module47_preserves_missing_estimate_in_json_csv_and_txt _________
+
+tmp_path = WindowsPath('C:/Users/jy032/AppData/Local/Temp/pytest-of-jy032/pytest-416/test_module47_preserves_missin0')
+
+    def test_module47_preserves_missing_estimate_in_json_csv_and_txt(tmp_path):
+        result = EventVolCrushAnalyzer().analyze(
+            ticker="XYZ", earnings_date="2026-12-20", valuation_date="2026-12-10",
+            days_to_expiration=5, current_iv=0.30,
+        )
+        assert result["expected_crush_percent_points"] is None
+        assert result["expected_crush_basis"] == "not_applicable"
+        assert result["event_context"]["expected_crush_bias"] is None
+    
+        generator = ReportGenerator(output_dir=str(tmp_path))
+        payload = {"module47_event_vol_crush": result}
+        report = generator._generate_json_report('XYZ', '2026-12-10', {}, payload)
+        assert report['calculations']['module47_event_vol_crush']['expected_crush_percent_points'] is None
+        csv_rows = generator._prepare_csv_rows(report['calculations'])
+>       assert any(row['指標'] == 'expected_crush_percent_points' and row['數值'] is None for row in csv_rows)
+E       assert False
+E        +  where False = any(<generator object test_module47_preserves_missing_estimate_in_json_csv_and_txt.<locals>.<genexpr> at 0x000002BE1B51FD30>)
+
+tests\test_module47_event_vol_crush.py:132: AssertionError
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_module47_event_vol_crush.py::test_module47_preserves_missing_estimate_in_json_csv_and_txt
+1 failed, 223 passed, 1 warning in 20.93s
+
+Exit code: 1

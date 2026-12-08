@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Any, Dict, Optional
 
 from calculation_layer.event_volatility_context import build_event_volatility_context
@@ -12,9 +13,10 @@ def _coerce_float(value: Any) -> Optional[float]:
     if value in (None, ""):
         return None
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 @dataclass
@@ -38,6 +40,7 @@ class EventVolCrushResult:
                 round(self.expected_crush_percent_points, 2)
                 if self.expected_crush_percent_points is not None else None
             ),
+            "expected_crush_basis": self.event_context.get("expected_crush_basis", "unavailable"),
             "structure_suitability": self.structure_suitability,
             "expected_move_context": self.expected_move_context,
             "notes": self.notes,
@@ -84,15 +87,11 @@ class EventVolCrushAnalyzer:
                 notes=["No usable equity event date is available for event-volatility analysis."],
             ).to_dict()
 
-        iv_anchor = _coerce_float(atm_iv_percent)
-        if iv_anchor is None:
-            iv_anchor = _coerce_float(current_iv)
-            if iv_anchor is not None and iv_anchor <= 1.0:
-                iv_anchor *= 100.0
-
         event_iv_richness = str(event_context.get("event_iv_richness") or "unknown")
-        expected_crush_bias = _coerce_float(event_context.get("expected_crush_bias")) or 0.0
-        expected_crush_percent_points = expected_crush_bias * 100.0
+        expected_crush_bias = _coerce_float(event_context.get("expected_crush_bias"))
+        expected_crush_percent_points = (
+            expected_crush_bias * 100.0 if expected_crush_bias is not None else None
+        )
 
         option_move = _coerce_float(option_implied_move_percent)
         historical_move = _coerce_float(historical_event_move_percent)
@@ -131,7 +130,7 @@ class EventVolCrushAnalyzer:
         notes = []
         if passes_event:
             notes.append("Selected expiry passes through the event window.")
-        if expected_crush_percent_points < 0:
+        if expected_crush_percent_points is not None and expected_crush_percent_points < 0:
             notes.append("Expected post-event IV compression is a headwind for long premium.")
         if event_iv_richness in {"rich", "very_rich"}:
             notes.append("Event IV appears elevated versus the built-in heuristic thresholds.")
