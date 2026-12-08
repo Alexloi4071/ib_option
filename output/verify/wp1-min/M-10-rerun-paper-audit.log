@@ -1,0 +1,16 @@
+Command: D:\anaconda3\python.exe scripts/audit_saved_rth_acceptance.py output\verify\wp1-min\M-10-rerun-paper\paper_20261208_235427_NVDA_GOOG_20270115_rth.json --output output\verify\wp1-min\M-10-rerun-paper\paper_20261208_235427_NVDA_GOOG_20270115_rth.acceptance.json
+Started UTC: 2026-12-08T15:58:20.489385+00:00
+Paper source SHA-256: b9d4ffe6a06f77159f8e02e40a2c2d7266af57f31d21ccac4d6177c71452b47b
+{
+  "status": "PARTIAL",
+  "internal_consistency": "PARTIAL",
+  "report_disclosure": "not_requested",
+  "unique_ranked_rows": 22,
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "output": "output\\verify\\wp1-min\\M-10-rerun-paper\\paper_20261208_235427_NVDA_GOOG_20270115_rth.acceptance.json"
+}
+Source SHA-256 unchanged: True
+Finished UTC: 2026-12-08T16:00:47.442738+00:00
+Audit exit code: 2

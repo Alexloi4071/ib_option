@@ -1,0 +1,24 @@
+Tested commit: 032fd1810a178607a683ab538e439a9aa3cebccc
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_ibkr_connection_target.py tests/test_ibkr_report_metadata.py tests/test_ibkr_helpers.py tests/test_ibkr_option_model_mapping.py tests/test_ibkr_stock_full_data_mapping.py tests/test_ibkr_option_chain_coverage.py tests/test_data_fetcher_optional_clients.py tests/test_cross_ticker_rank_runner.py tests/test_scanner_phase7_workflow.py tests/test_rth_option_evidence_session.py tests/test_hourly_rth_scan_session.py tests/test_revalidate_saved_report.py tests/test_json_export_stability.py tests/test_option_calculation_units.py tests/test_ibkr_local_calculation_fallback.py tests/test_volatility_units.py tests/test_option_entry_price_policy.py tests/test_pipeline_audit_fixes.py tests/test_module26_long_option_analysis.py tests/test_module27_expiry_choice_integration.py tests/test_br02_module27_preservation.py tests/test_module29_probability_terms.py tests/test_module22_priority_a3.py tests/test_module42_surface_integration.py tests/test_module47_event_vol_crush.py tests/test_expected_value_engine_regime.py tests/test_book_logic_strategy_upgrade.py tests/test_provider_degradation_governance.py tests/test_report_summary_consistency.py tests/test_final_trade_plan.py tests/test_joint_option_decision.py tests/test_option_contract_terms.py tests/test_option_snapshot_store.py tests/test_underlying_outcome_labeler.py tests/test_label_recommendation_outcomes_cli.py tests/test_validation_report.py tests/test_entry_exit_timing.py tests/test_pipeline_option_diagnostics.py tests/test_option_candidate_comparator.py tests/test_assignment_risk_priority_a1.py tests/test_option_decision_report.py tests/test_snapshot_model_details.py tests/test_revalue_saved_option_snapshot.py tests/test_module32_contract_terms.py tests/test_br01_progress_preservation.py tests/test_cross_ticker_ranker.py -q
+Started: 2026-12-08T15:20:44.532103+00:00
+........................................................................ [ 10%]
+........................................................................ [ 21%]
+........................................................................ [ 32%]
+........................................................................ [ 43%]
+........................................................................ [ 54%]
+........................................................................ [ 65%]
+........................................................................ [ 76%]
+........................................................................ [ 87%]
+........................................................................ [ 98%]
+.............                                                            [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+661 passed, 1 warning in 121.67s (0:02:01)
+
+Finished: 2026-12-08T15:22:48.573658+00:00
+Exit code: 0

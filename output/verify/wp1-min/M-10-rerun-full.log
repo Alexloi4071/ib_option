@@ -1,0 +1,59 @@
+Tested commit: 032fd1810a178607a683ab538e439a9aa3cebccc
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest -q
+Started: 2026-12-08T15:22:48.574945+00:00
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+.....................................s.................................. [ 24%]
+........................................................................ [ 31%]
+........................................................................ [ 37%]
+........................................................................ [ 43%]
+........................................................................ [ 49%]
+........................................................................ [ 55%]
+........................................................................ [ 62%]
+........................................................................ [ 68%]
+........................................................................ [ 74%]
+........................................................................ [ 80%]
+........................................................................ [ 86%]
+........................................................................ [ 93%]
+........................................................................ [ 99%]
+........                                                                 [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+web_ui\web_app.py:40
+  D:\option_trading_system_wp1_revision\web_ui\web_app.py:40: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+..\anaconda3\Lib\site-packages\fastapi\applications.py:4495
+..\anaconda3\Lib\site-packages\fastapi\applications.py:4495
+  D:\anaconda3\Lib\site-packages\fastapi\applications.py:4495: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)
+
+web_ui\web_app.py:45
+  D:\option_trading_system_wp1_revision\web_ui\web_app.py:45: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1159 passed, 1 skipped, 5 warnings in 209.15s (0:03:29)
+
+Finished: 2026-12-08T15:26:20.213287+00:00
+Exit code: 0

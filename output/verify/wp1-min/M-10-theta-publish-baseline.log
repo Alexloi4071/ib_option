@@ -1,0 +1,35 @@
+Published baseline: 5d63e068b17c459e99a185b02f6fd0a36d2c0c81
+M-01 production patch: git diff 376a6fb 23d257d -- calculation_layer/model_benchmarks.py data_layer/data_fetcher.py
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Test: D:\anaconda3\python.exe -m pytest tests/test_option_calculation_units.py::test_data_fetcher_module16_theta_reaches_module22_without_rescaling -q --tb=short
+Published baseline with current regression fixture:
+F                                                                        [100%]
+================================== FAILURES ===================================
+_____ test_data_fetcher_module16_theta_reaches_module22_without_rescaling _____
+tests\test_option_calculation_units.py:143: in test_data_fetcher_module16_theta_reaches_module22_without_rescaling
+    assert contract['theta_unit'] == 'USD per calendar day'
+E   AssertionError: assert 'USD per trading day' == 'USD per calendar day'
+E     
+E     - USD per calendar day
+E     + USD per trading day
+============================== warnings summary ===============================
+D:\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_option_calculation_units.py::test_data_fetcher_module16_theta_reaches_module22_without_rescaling
+1 failed, 1 warning in 5.90s
+Baseline exit code: 1
+
+Published baseline with M-01 patch applied:
+.                                                                        [100%]
+============================== warnings summary ===============================
+D:\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 3.44s
+Corrected exit code: 0

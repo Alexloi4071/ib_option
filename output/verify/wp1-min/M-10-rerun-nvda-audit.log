@@ -1,0 +1,14 @@
+Command: D:\anaconda3\python.exe scripts/audit_saved_rth_acceptance.py output\verify\wp1-min\M-10-rerun-nvda\paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json --report output\verify\wp1-min\M-10-rerun-nvda\NVDA\report_NVDA_20261125_224305_integrated.txt --output output\verify\wp1-min\M-10-rerun-nvda\acceptance.json
+Started UTC: 2026-12-08T15:28:38.887319+00:00
+{
+  "status": "PARTIAL",
+  "internal_consistency": "PARTIAL",
+  "report_disclosure": "PASS",
+  "unique_ranked_rows": 256,
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "output": "output\\verify\\wp1-min\\M-10-rerun-nvda\\acceptance.json"
+}
+Finished UTC: 2026-12-08T15:29:01.384852+00:00
+Audit exit code: 2

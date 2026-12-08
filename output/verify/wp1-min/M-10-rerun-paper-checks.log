@@ -1,0 +1,122 @@
+{
+  "tested_commit": "032fd1810a178607a683ab538e439a9aa3cebccc",
+  "scan_command": "D:\\anaconda3\\python.exe -u scripts/run_cross_ticker_rank_scan.py --paper --ibkr-host 127.0.0.1 --ibkr-port 4002 --tickers NVDA GOOG --expiration 2027-01-15 --limit 20 --output D:\\option_trading_system_wp1_revision\\output\\verify\\wp1-min\\M-10-rerun-paper\\paper_20261208_235427_NVDA_GOOG_20270115_rth.json",
+  "start_et": "2026-12-08T10:54:28.386775-05:00",
+  "end_et": "2026-12-08T10:57:44.247177-05:00",
+  "duration_seconds": 195.86,
+  "connection_attempts": 1,
+  "connected_clients": [
+    "1646"
+  ],
+  "session": {
+    "ibkr_enabled": true,
+    "ibkr_connected": true,
+    "ibkr_mode": "paper",
+    "ibkr_session_stated_by_user": "paper",
+    "ibkr_session_source": "user_stated",
+    "session_mismatch": false,
+    "session_verification_status": null,
+    "uses_saved_snapshot": false,
+    "ibkr_host": "127.0.0.1",
+    "ibkr_port": 4002,
+    "client_id": 1646,
+    "market_data_type": 1,
+    "market_data_type_label": "Live",
+    "market_data_type_source": "live_session",
+    "opra_subscribed": "unknown_verify_in_client_portal",
+    "observed_at_et": "2026-12-08T10:55:14-05:00",
+    "observed_at_local": "2026-12-08T23:55:14+08:00",
+    "provider_timestamp": "not_provided_by_ibkr_api"
+  },
+  "read_only": true,
+  "order_submission": "disabled",
+  "checks": {
+    "paper_preflight_and_rth": true,
+    "single_connection_closed": true,
+    "read_only": true,
+    "json_session_matches_connection": true,
+    "markdown_session_matches_connection": true,
+    "markdown_decision_and_calibration_disclosure": true,
+    "two_complete_chains_fetched_once": true,
+    "all_rows_rebuilt_without_differences": true,
+    "missing_inputs_traced": true
+  },
+  "snapshots": {
+    "NVDA:2027-01-15": {
+      "chain_fetch_count": 1,
+      "strike_scope": "all_available",
+      "calls": 86,
+      "puts": 86,
+      "quote_count": 172,
+      "two_sided_quote_count": 152,
+      "raw_oi_value_count": 160,
+      "raw_oi_asof_count": 0,
+      "exchange_provenance_count": 170,
+      "quote_condition_count": 0,
+      "market_data_type": 1,
+      "failed_contracts": 0,
+      "failed_batches": 0,
+      "candidate_oi_dates_inferred_for_liquidity": 320,
+      "decision": "NO_TRADE",
+      "eligible_by_strategy": {
+        "long_call": 0,
+        "long_put": 0,
+        "short_call": 0,
+        "short_put": 0
+      }
+    },
+    "GOOG:2027-01-15": {
+      "chain_fetch_count": 1,
+      "strike_scope": "all_available",
+      "calls": 83,
+      "puts": 83,
+      "quote_count": 166,
+      "two_sided_quote_count": 144,
+      "raw_oi_value_count": 146,
+      "raw_oi_asof_count": 0,
+      "exchange_provenance_count": 166,
+      "quote_condition_count": 0,
+      "market_data_type": 1,
+      "failed_contracts": 0,
+      "failed_batches": 0,
+      "candidate_oi_dates_inferred_for_liquidity": 292,
+      "decision": "NO_TRADE",
+      "eligible_by_strategy": {
+        "long_call": 0,
+        "long_put": 0,
+        "short_call": 0,
+        "short_put": 0
+      }
+    }
+  },
+  "candidate_count": 676,
+  "manual_review_candidates": 204,
+  "diagnostic_only_candidates": 472,
+  "audit": {
+    "status": "PARTIAL",
+    "ranked_rows_status": "PASS",
+    "unique_ranked_rows": 22,
+    "rows_compared": 676,
+    "formula_fields_checked": 4424,
+    "rebuild_discrepancies": 0,
+    "internal_errors": [],
+    "candidate_comparison_error_types": {},
+    "limitations": {
+      "missing_numeric_payoff_input": 44,
+      "persisted_full_candidate_rows": 676
+    },
+    "missing_numeric_inputs_by_field": {
+      "ask": 2,
+      "bid": 42
+    },
+    "provider_price_truth_verified": false,
+    "empirical_probabilities_verified": false,
+    "quote_condition_and_oi_asof_verified": false
+  },
+  "local_artifact_sha256": {
+    "ranking": "b9d4ffe6a06f77159f8e02e40a2c2d7266af57f31d21ccac4d6177c71452b47b",
+    "report": "afd6b5fd71784006dabd100183631c53a75008069a9ddc1adc7a51385d4bbc46",
+    "runner_log": "95b81511b5aad36c65149a37b012cd34ea8656a35e8c45662326273204be7c02",
+    "audit": "ad7a9870962593e0ca796debaae8bf86f5f35083af60864f41407afe523e7600"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "tested_commit": "032fd1810a178607a683ab538e439a9aa3cebccc",
+  "source_sha256": "ad26a84d5cd57fdbcebdf3003d0678e612f53ef3001f5a9ce102ce16e6b7ce16",
+  "source_evaluation_time": "2026-11-25T14:43:31.453323+00:00",
+  "ibkr_connection_attempted": false,
+  "contract": {
+    "ticker": "NVDA",
+    "expiration": "2026-12-31",
+    "strike": 115,
+    "strategy": "short_put",
+    "conId": 944555414
+  },
+  "total_candidates": 256,
+  "manual_review_candidates": 35,
+  "diagnostic_only_candidates": 221,
+  "eligible_by_strategy": {
+    "long_call": 0,
+    "long_put": 0,
+    "short_call": 0,
+    "short_put": 0
+  },
+  "common_underlying_price_basis": {
+    "price": 141.575,
+    "source": "ibkr_stock_bid_ask_mid",
+    "observed_at": "2026-11-25T14:43:16+00:00",
+    "selection_rule": "earliest_saved_stock_observation_then_contract_id"
+  },
+  "contract_underlying_price": 141.54500000000002,
+  "h1": {
+    "component": "OptionCandidateComparator.compare",
+    "freshness_clock": "2026-11-25T14:43:31.453323+00:00",
+    "execution_gate": "review_required",
+    "execution_blockers": [],
+    "execution_review_reasons": [
+      "quote-condition evidence is unavailable",
+      "quote exchange provenance is unavailable",
+      "standard_or_adjusted_deliverable_status_unknown",
+      "short_put_assignment_capital_unknown"
+    ],
+    "assignment_gate": "review_required",
+    "assignment_gate_reasons": [
+      "contract deliverable status is not present in the snapshot",
+      "short put assignment capital (approximately $11500.00) is unknown"
+    ]
+  },
+  "h2": {
+    "component": "joint_decisions_from_rank_rows",
+    "full_candidate_set_matches_saved_decision": true,
+    "execution_gate": "review_required",
+    "assignment_gate": "review_required",
+    "selection_blockers": [
+      "報價或指派執行條件未通過"
+    ],
+    "direction_assessment": "against",
+    "direction_selection_gate": false,
+    "action": "NO_TRADE",
+    "selected_candidate": null,
+    "probability_calibrated": false
+  },
+  "audit": {
+    "status": "PARTIAL",
+    "rows_compared": 256,
+    "formula_fields_checked": 1176,
+    "comparison_errors": 0,
+    "missing_entry_quote_by_side": {
+      "ask": 44,
+      "bid": 44
+    },
+    "report_disclosure": "PASS"
+  }
+}

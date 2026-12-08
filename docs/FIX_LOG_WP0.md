@@ -472,3 +472,28 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - 年齡 1、2、5、8 個交易日逐一驗證。原有測試斷言維持，新增 5 個案例，涵蓋 OI 分級和價差阻擋。修正前 2 項失敗、3 項通過，修正後相關 16 個測試檔共 381 項通過、1 項警告，87.34 秒。Module 30／31 對推定 OI 日期回傳 `no_oi_history` 的測試亦在本次執行。 [補驗命令及日誌](../output/verify/wp1-min/M-08.log)
 - 推定 OI 日期用於流動性覆核。報價條件、來源、實際可成交性及資金條件仍各自取證。
 
+### M-10 修正後驗收（2026-12-08 美東）— Paper 流程通過，資料稽核 PARTIAL
+
+- 提交訊息為 `WP1-min: M-10 verify read-only Paper acceptance`。本次提交包括 FIX_LOG、測試與稽核日誌、NVDA 歷史快照重評，共 16 個檔案、378,456 行新增。Paper 原始行情、排名報告及逐列稽核留在本機，提交的核對紀錄保留統計及 SHA-256。驗收階段改動的生產程式及測試斷言均為 0。
+- 驗收版本為 `032fd18`，包含 M-00 `376a6fb` 及 M-08 `032fd18` 的補修。隔離分支 `codex/wp1-min-revision` 依原順序保留 M-00 至 M-08 各一個提交。M-09 沿用 `web not used — deferred`。
+- 受影響測試 661 項通過、1 項警告，121.67 秒。全套測試 1,159 項通過、1 項跳過、5 項警告，209.15 秒，兩次皆為 0 項失敗。日誌載明執行指令及版本。 [受影響測試](../output/verify/wp1-min/M-10-rerun-baseline.log) · [全套測試](../output/verify/wp1-min/M-10-rerun-full.log)
+- NVDA 2026-11-25 保存快照重評的來源 SHA-256 前後一致。256 個候選中 35 個可供覆核、221 個只供診斷，四策略最終合資格數均為 0。K=115 賣出認沽在 H1（合約比較）及 H2（四策略決策）均為 `review_required`。報價條件、交易所來源、交割條款及接貨資金待查，逆勢列為提示。報告首段顯示使用保存行情。 [重評日誌](../output/verify/wp1-min/M-10-rerun-nvda.log) · [K=115 判定及核對紀錄](../output/verify/wp1-min/M-10-rerun-nvda/K115-gates.json) · [NVDA 報告](../output/verify/wp1-min/M-10-rerun-nvda/NVDA/report_NVDA_20261125_224305_integrated.txt)
+- 稽核結果 `PARTIAL`。逐列核對 256 個候選、1,176 個公式欄位，報告披露 `PASS`，重建差異 0。88 列的入場報價缺失，包括 44 列缺 Ask、44 列缺 Bid。供應商報價真實性、原始報價條件、OI 生效日及實證勝率仍未驗證。 [稽核日誌](../output/verify/wp1-min/M-10-rerun-nvda-audit.log) · [稽核 JSON](../output/verify/wp1-min/M-10-rerun-nvda/acceptance.json)
+- 依使用者聲明 `paper`，沿用上次的 NVDA、GOOG 及 2027-01-15 到期日。掃描由美東 10:54:28 至 10:57:44，即澳門 23:54:28 至 23:57:44，歷時 195.86 秒。Gateway 預檢通過，唯讀 Client ID 1646 連到 `127.0.0.1:4002`，一次連線，完成後斷開。`order_submission=disabled`。 [完整掃描命令及預檢](../output/verify/wp1-min/M-10-paper-preflight.log) · [核對紀錄](../output/verify/wp1-min/M-10-rerun-paper-checks.log)
+- M-00 實際連線及報告一致。先前的 `ibkr_enabled=false`、`ibkr_connected=false`、`ibkr_mode=unknown`、`market_data_type=null` 已更正為 `true`、`true`、`paper`、`1`。JSON 與 Markdown 均記錄使用者聲明 `paper`、來源 `user_stated`、連接埠 `4002` 及 `session_mismatch=false`。市場資料類型 1 為即時行情。兩個標的的 `NO_TRADE` 與各策略合資格數 0 一致，報告已去除錯誤的 `ibkr_disabled` 理由，並提示模型機率未經樣本外校準。 [報告欄位核對](../output/verify/wp1-min/M-10-rerun-paper-checks.log)
+- 每個標的與到期日的期權鏈擷取一次。NVDA 86 個 Call、86 個 Put，GOOG 83 個 Call、83 個 Put，共 338 張期權合約和 676 個策略候選。204 個可供人工覆核，472 個只供診斷。338 張合約中有 306 筆 OI 數值，供應商 OI 生效日與報價條件均為 0 筆。612 個候選以推定的上一交易日收市作流動性覆核，來源記為 `inferred_previous_trading_day_close`。 [快照覆蓋及欄位統計](../output/verify/wp1-min/M-10-rerun-paper-checks.log)
+- Paper 快照經 `audit_saved_rth_acceptance.py` 離線稽核為 `PARTIAL`，退出碼 2。676 個候選均完成重建及比對，涉及 4,424 個公式欄位，差異 0。44 個策略列缺入場報價，其中 2 列缺 Ask、42 列缺 Bid。稽核前後快照 SHA-256 一致。腳本的報告檢查欄位是 `not_requested`，本次以獨立核對確認跨標的 Markdown 的決策及校準說明。供應商行情真實性、報價條件、原始 OI 生效日及實證勝率仍待取證。 [稽核命令與結果](../output/verify/wp1-min/M-10-rerun-paper-audit.log) · [欄位核對及雜湊](../output/verify/wp1-min/M-10-rerun-paper-checks.log)
+
+| 條目 | 驗收結果 |
+| --- | --- |
+| M-00 工作階段 | Paper RTH 連線與報告核對通過。 [核對紀錄](../output/verify/wp1-min/M-10-rerun-paper-checks.log) |
+| M-01 Theta | 在文件指定的發布基線 `5d63e06` 重現每日基準標籤錯誤。將已提交的 M-01 生產差異套到同一暫存副本後，DataFetcher 至 Module 22 端到端測試通過，確認每日 Theta 維持 365 日基準且只轉換一次。 [前後驗證](../output/verify/wp1-min/M-10-theta-publish-baseline.log) |
+| M-02 IV | 明確小數欄位 `1.20` 保留為 120%。 [測試日誌](../output/verify/wp1-min/M-02.log) |
+| M-03 短倉止損與張數 | $2.00 權利金對應 $3.00 回補止損。缺每張風險資金時回傳 0 張。 [測試日誌](../output/verify/wp1-min/M-03.log) |
+| M-04／M-06 方向 | 四策略方向映射通過測試。K=115 的逆勢判定為提示，`selection_gate=false`。 [映射測試](../output/verify/wp1-min/M-04.log) · [K=115 判定](../output/verify/wp1-min/M-10-rerun-nvda/K115-gates.json) |
+| M-05 EV | 提早平倉保留剩餘時間值，短倉回報採用風險資金分母，調整項計入一次。 [測試日誌](../output/verify/wp1-min/M-05.log) |
+| M-07 到期日配對 | 兩輪 Module 32 均收到主到期日的合約鏈。 [測試日誌](../output/verify/wp1-min/M-07.log) |
+| M-08 供應商證據 | 僅缺供應商證據時為 `review_required`。八個交易日 OI 為警告，實際寬價差仍阻擋。 [測試日誌](../output/verify/wp1-min/M-08.log) |
+| M-09 Web | 使用者決定 `web not used — deferred`。 [M-00 紀錄](#m-00-gateway-session-explicit-livepaper--pass) |
+| M-10 驗收 | 離線回歸、歷史重評、Paper 盤中唯讀掃描與保存稽核已執行。兩次資料稽核均為 `PARTIAL`，缺失輸入保留，T-36 仍待使用者處理。 [Paper 稽核](../output/verify/wp1-min/M-10-rerun-paper-checks.log) · [歷史稽核](../output/verify/wp1-min/M-10-rerun-nvda/acceptance.json) |
+
