@@ -5199,6 +5199,15 @@ class OptionsAnalysisSystem:
                         direction_bias = direction_data.get('combined_direction')
                         direction_confidence = direction_data.get('confidence')
                     
+                    hv_context = self.analysis_results.get('module18_historical_volatility') or {}
+                    hv_results = hv_context.get('hv_results') or {}
+                    hv30 = hv_results.get(30) or hv_results.get('30') or {}
+                    realized_hv = self._safe_float(hv30.get('historical_volatility'))
+                    iv_rank = self._safe_float(hv_context.get('iv_rank'))
+                    rank_validation = (hv_context.get('iv_rank_details') or {}).get('validation') or {}
+                    if rank_validation.get('is_valid') is False:
+                        iv_rank = None
+
                     # 分析 Long Call 和 Long Put
                     module26_result = long_analyzer.analyze_both(
                         stock_price=current_price,
@@ -5217,6 +5226,8 @@ class OptionsAnalysisSystem:
                         put_theta=put_theta,
                         call_iv=call_iv_decimal,
                         put_iv=put_iv_decimal,
+                        iv_rank=iv_rank,
+                        realized_volatility_pct=realized_hv * 100.0 if realized_hv is not None else None,
                         direction_bias=direction_bias,
                         direction_confidence=direction_confidence
                     )

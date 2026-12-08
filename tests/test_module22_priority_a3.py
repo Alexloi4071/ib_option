@@ -1044,3 +1044,25 @@ def test_position_tracker_does_not_treat_current_atm_or_exit_quote_as_entry_prem
     assert result['pnl']['unrealized_pnl_per_share'] is None
     assert result['pnl']['unrealized_pnl_per_contract'] is None
     assert any('Entry premium was not supplied' in reason for reason in result['reasoning'])
+
+
+def test_module22_exposes_side_relative_greeks_and_gamma_theta_move():
+    calculator = OptimalStrikeCalculator()
+    contract = {
+        'strike': 105.0, 'bid': 2.0, 'ask': 4.0, 'implied_volatility_decimal': 0.3,
+        'delta': 0.4, 'gamma': 0.05, 'theta': -0.10, 'vega': 0.20,
+        'greeks_source': 'ibkr_model', 'vega_unit': 'USD per volatility point',
+        'theta_day_count_basis': '365 calendar days', 'theta_day_count_basis_verified': True,
+    }
+    long = calculator._analyze_single_strike('XYZ', contract, 'call', 100, 'long_call', 30, None, None)
+    short = calculator._analyze_single_strike('XYZ', contract, 'call', 100, 'short_call', 30, None, None)
+    assert long.premium_greeks['entry_basis'] == 'ask'
+    assert short.premium_greeks['entry_basis'] == 'bid'
+    assert long.premium_greeks['theta_pct_of_entry_premium_per_day'] == -2.5
+    assert short.premium_greeks['vega_pct_of_entry_premium_per_vol_point'] == 10.0
+    assert long.premium_greeks['gamma_theta_breakeven_move'] == 2.0
+
+    unverified = dict(contract, theta_day_count_basis_verified=False)
+    fallback = calculator._analyze_single_strike('XYZ', unverified, 'call', 100, 'long_call', 30, None, None)
+    assert fallback.premium_greeks['theta_source'] == 'local_black_scholes_theta_basis_fallback'
+    assert fallback.premium_greeks['gamma_theta_breakeven_move'] is None

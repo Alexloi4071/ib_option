@@ -990,6 +990,8 @@ def _strategy_rank_detail_lines(result: dict, ticker: str, expiry: str, strategy
         components = row.get("ranking_components") or {}
         component_labels = (
             ("delta_band_fit", "Delta 適配"),
+            ("premium_greek_fit", "權利金 Greeks 適配"),
+            ("gamma_theta_fit", "Gamma／Theta 適配"),
             ("iv_hv_fit", "IV/HV 適配"),
             ("surface_fit", "曲面適配"),
             ("liquidity", "流動性"),
@@ -997,6 +999,15 @@ def _strategy_rank_detail_lines(result: dict, ticker: str, expiry: str, strategy
             ("capital_efficiency", "資金效率"),
             ("risk_penalty", "風險扣分"),
         )
+        greek_metrics = row.get("premium_greeks") or {}
+        greek_values = []
+        for key, label, unit in (
+            ("theta_pct_of_entry_premium_per_day", "Theta／權利金", "%／日"),
+            ("vega_pct_of_entry_premium_per_vol_point", "Vega／權利金", "%／波動率百分點"),
+            ("gamma_theta_breakeven_move", "Gamma 抵銷單日 Theta 所需股價變動", " 美元"),
+        ):
+            if _number(greek_metrics.get(key)) is not None:
+                greek_values.append(f"{label} {_fixed(greek_metrics[key], 2)}{unit}")
         component_values = [
             f"{label} {_fixed(components.get(key), 2)}"
             for key, label in component_labels if _number(components.get(key)) is not None
@@ -1009,6 +1020,7 @@ def _strategy_rank_detail_lines(result: dict, ticker: str, expiry: str, strategy
             f"      {index}. K={_strike(row.get('strike'))}；排名={_fixed(row.get('strategy_rank'), 0)}；"
             f"診斷分數={_fixed(row.get('ranking_score'), 2)}。",
             f"         Delta={_fixed(row.get('delta'), 4)}；IV={_percentage_points(row.get('implied_volatility_percent'))}。",
+            *(["         " + "；".join(greek_values) + "。"] if greek_values else []),
             f"         行情：買價/賣價={_money(row.get('bid'))}/股 / {_money(row.get('ask'))}/股。",
             f"         報價品質：價差={_percentage_points(row.get('spread_pct'))}。",
             f"         流動性：OI={oi}（{oi_date}{oi_warning}）；成交量={volume}。",

@@ -15,7 +15,7 @@ from typing import Dict, Any, Optional, List
 from datetime import datetime
 import math
 
-from calculation_layer.volatility_units import percent_vol
+from calculation_layer.volatility_units import percent_vol, relative_iv_fit
 from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
@@ -37,11 +37,15 @@ class ShortOptionAnalyzer:
         iv: float,
         margin_requirement: float = 0.0, # 預估保證金
         contract_multiplier: Optional[int] = None,
+        *,
+        iv_rank: Optional[float] = None,
+        realized_volatility_pct: Optional[float] = None,
     ) -> Dict[str, Any]:
         """分析 Short Call (看跌/盤整)"""
         return self._analyze_short(
-            stock_price, strike_price, premium, days_to_expiration,
-            delta, theta, iv, 'call', margin_requirement, contract_multiplier
+            stock_price, strike_price, premium, days_to_expiration, 
+            delta, theta, iv, 'call', margin_requirement, contract_multiplier,
+            iv_rank, realized_volatility_pct,
         )
 
     def analyze_short_put(
@@ -55,11 +59,15 @@ class ShortOptionAnalyzer:
         iv: float,
         margin_requirement: float = 0.0,
         contract_multiplier: Optional[int] = None,
+        *,
+        iv_rank: Optional[float] = None,
+        realized_volatility_pct: Optional[float] = None,
     ) -> Dict[str, Any]:
         """分析 Short Put (看漲/盤整)"""
         return self._analyze_short(
-            stock_price, strike_price, premium, days_to_expiration,
-            delta, theta, iv, 'put', margin_requirement, contract_multiplier
+            stock_price, strike_price, premium, days_to_expiration, 
+            delta, theta, iv, 'put', margin_requirement, contract_multiplier,
+            iv_rank, realized_volatility_pct,
         )
 
     def assess_assignment_risk(
@@ -99,6 +107,8 @@ class ShortOptionAnalyzer:
         option_type: str,
         margin_requirement: float,
         contract_multiplier: Optional[int],
+        iv_rank: Optional[float],
+        realized_volatility_pct: Optional[float],
     ) -> Dict[str, Any]:
         
         try:
@@ -164,7 +174,8 @@ class ShortOptionAnalyzer:
             )
 
             # 5. 評分
-            score_result = self._calculate_score(pop, annualized_roc, iv, safety_cushion_pct)
+            relative_iv = relative_iv_fit(percent_vol(iv), realized_volatility_pct, iv_rank, is_long=False)
+            score_result = self._calculate_score(pop, annualized_roc, relative_iv, safety_cushion_pct)
 
             return {
                 'strategy': f"Short {option_type.capitalize()}",
@@ -189,6 +200,7 @@ class ShortOptionAnalyzer:
                     'theta_income_day': round(daily_theta_income, 2) if daily_theta_income is not None else None,
                     'assignment_risk': assignment_risk,
                 },
+                'relative_iv': relative_iv,
                 'score': score_result,
                 'analysis_time': self.analysis_date
             }
@@ -197,7 +209,7 @@ class ShortOptionAnalyzer:
             logger.error(f"Short Option Analysis Error: {e}")
             return {'status': 'error', 'error': str(e)}
 
-    def _calculate_score(self, pop, annualized_roc, iv, safety_buffer) -> Dict:
+    def _calculate_score(self, pop, annualized_roc, relative_iv, safety_buffer) -> Dict:
         score = 50
         factors = []
 
@@ -234,15 +246,14 @@ class ShortOptionAnalyzer:
             score -= 10
             factors.append(('Safety', '-10', '緩衝區太小'))
 
-        # 4. IV (賣方喜歡高 IV)
-        iv_pct = percent_vol(iv)
-        if iv_pct is not None:
-            if iv_pct > 50:
-                score += 10
-                factors.append(('IV', '+10', 'IV 高，權利金肥'))
-            elif iv_pct < 20:
-                score -= 5
-                factors.append(('IV', '-5', 'IV 低，肉少'))
+        iv_fit = relative_iv['score']
+        if iv_fit is None:
+            factors.append(('相對波動率', '+0', '缺合約 IV 或比較基準'))
+        else:
+            points = round(-5 + 15 * iv_fit / 100)
+            score += points
+            basis = '歷史 IV Rank' if relative_iv['source'] == 'historical_iv_rank' else '合約 IV 對歷史波動率'
+            factors.append(('相對波動率', f'{points:+d}', basis))
 
         score = max(0, min(100, score))
         

@@ -26,6 +26,7 @@ from functools import lru_cache
 
 from calculation_layer.event_volatility_context import build_event_volatility_context, parse_optional_date
 from calculation_layer.expected_value_engine import ExpectedValueEngine
+from calculation_layer.module16_greeks import premium_greek_metrics, premium_greek_scores
 from calculation_layer.module41_volatility_surface import VolatilitySurface
 from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
 from utils.option_contract_terms import resolve_contract_multiplier
@@ -173,6 +174,7 @@ class StrikeAnalysis:
     vega_unit: str = 'USD per volatility point'
     theta_source: Optional[str] = None
     greek_unit_warnings: List[str] = field(default_factory=list)
+    premium_greeks: Dict[str, Any] = field(default_factory=dict)
 
     # 流動性指標
     # ``None`` means the provider did not deliver the tick.  It must remain
@@ -299,6 +301,7 @@ class StrikeAnalysis:
             'vega_unit': self.vega_unit,
             'theta_source': self.theta_source,
             'greek_unit_warnings': self.greek_unit_warnings,
+            'premium_greeks': self.premium_greeks,
             'volume': self.volume,
             'open_interest': self.open_interest,
             'raw_volume': self.raw_volume,
@@ -1289,6 +1292,7 @@ class OptimalStrikeCalculator:
                     'vega_unit': s.vega_unit,
                     'theta_source': s.theta_source,
                     'greek_unit_warnings': s.greek_unit_warnings,
+                    'premium_greeks': s.premium_greeks,
                     'volume': s.volume,
                     'open_interest': s.open_interest,
                     'raw_volume': s.raw_volume,
@@ -1935,6 +1939,11 @@ class OptimalStrikeCalculator:
             greeks_were_calculated = False
             theta_source = greeks_source_effective
             greek_unit_warnings = []
+            compatible_gamma_theta = should_recalculate_greeks
+            vega_per_point = should_recalculate_greeks or (
+                option.get('vega_unit') == 'USD per volatility point'
+                or option.get('vega_basis') == '1 volatility point'
+            )
 
             if should_recalculate_greeks:
                 greeks_were_calculated = True
@@ -1981,6 +1990,8 @@ class OptimalStrikeCalculator:
                     else None
                 )
                 if verified_basis in {'252 trading days', '365 calendar days'}:
+                    compatible_gamma_theta = greeks_source != 'BS'
+                    vega_per_point = vega_per_point or greeks_source == 'BS'
                     theta, vega = self._normalize_greeks(
                         theta, vega, source=greeks_source,
                         theta_day_count_basis=verified_basis,
@@ -2117,7 +2128,15 @@ class OptimalStrikeCalculator:
 
             # 計算各項評分
             analysis.liquidity_score = self._calculate_liquidity_score(analysis)
-            analysis.greeks_score = self._calculate_greeks_score(analysis, strategy_type)
+            analysis.premium_greeks = premium_greek_metrics(
+                ask if is_long_strategy else bid,
+                theta,
+                vega if vega_per_point else None,
+                gamma if compatible_gamma_theta else None,
+            )
+            analysis.premium_greeks['entry_basis'] = 'ask' if is_long_strategy else 'bid'
+            analysis.premium_greeks['theta_source'] = theta_source
+            analysis.greeks_score = self._calculate_greeks_score(analysis, strategy_type, current_price)
             analysis.iv_score = self._calculate_iv_score(analysis, strategy_type)
             # Single-target ranking proxy; no additional theta charge at expiry.
             # Requirements: 3.1
@@ -2196,42 +2215,22 @@ class OptimalStrikeCalculator:
 
         return min(100.0, max(0.0, score))
 
-    def _calculate_greeks_score(self, analysis: StrikeAnalysis, strategy_type: str) -> float:
-        """Calculate Greeks score (0-100)."""
-        delta = abs(analysis.delta)
-
-        if strategy_type in ['long_call', 'long_put']:
-            delta_center = 0.5
-            delta_std = 0.15
-            delta_score = 50.0 * (2.718 ** (-((delta - delta_center) ** 2) / (2 * delta_std ** 2)))
-
-            if analysis.theta < 0:
-                theta_score = max(0, 30.0 + analysis.theta * 60)
-            else:
-                theta_score = 30.0
-
-            if analysis.vega > 0:
-                import math
-                vega_score = min(20.0, 5.0 * math.log(1 + analysis.vega))
-            else:
-                vega_score = 0
-        else:
-            delta_center = 0.20
-            delta_std = 0.08
-            delta_score = 50.0 * (2.718 ** (-((delta - delta_center) ** 2) / (2 * delta_std ** 2)))
-
-            if analysis.theta < 0:
-                theta_score = min(30.0, abs(analysis.theta) * 40)
-            else:
-                theta_score = 0
-
-            if analysis.vega >= 0:
-                vega_score = max(0, 20.0 - analysis.vega * 0.5)
-            else:
-                vega_score = 20.0
-
-        score = delta_score + theta_score + vega_score
-        return min(100.0, max(0.0, score))
+    def _calculate_greeks_score(
+        self, analysis: StrikeAnalysis, strategy_type: str, current_price: float,
+    ) -> float:
+        is_long = strategy_type in {'long_call', 'long_put'}
+        delta_center, delta_std = (0.5, 0.15) if is_long else (0.20, 0.08)
+        delta_score = 50.0 * math.exp(-0.5 * ((abs(analysis.delta) - delta_center) / delta_std) ** 2)
+        daily_move = current_price * (analysis.iv / 100.0) / math.sqrt(365.0)
+        scores = premium_greek_scores(analysis.premium_greeks, is_long=is_long, daily_move=daily_move)
+        analysis.premium_greeks.update(
+            scores=scores, reference_daily_move=daily_move, reference_volatility_source='contract_iv',
+        )
+        # Keep the Delta/Theta/exposure budgets. Vega and Gamma share the
+        # exposure budget when both are measurable.
+        exposure_scores = [scores[key] for key in ('vega', 'gamma_theta') if scores[key] is not None]
+        exposure_score = sum(exposure_scores) / len(exposure_scores) if exposure_scores else 0.0
+        return min(100.0, max(0.0, delta_score + 0.30 * (scores['theta'] or 0.0) + 0.20 * exposure_score))
 
     def _calculate_iv_score(self, analysis: StrikeAnalysis, strategy_type: str) -> float:
         """Calculate IV score (0-100)."""

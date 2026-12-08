@@ -14,6 +14,7 @@ def test_directional_score_adjustment_refreshes_per_leg_recommendation():
         call_theta=-0.02,
         put_theta=-0.02,
         iv=0.25,
+        realized_volatility_pct=25.0,
         direction_bias='bearish',
         direction_confidence='High',
     )
@@ -110,7 +111,25 @@ def test_call_and_put_use_their_own_contract_iv():
         put_theta=-0.02,
         call_iv=0.25,
         put_iv=0.55,
+        realized_volatility_pct=30.0,
     )
 
     assert result['long_call']['iv_analysis']['current_iv'] == 25.0
     assert abs(result['long_put']['iv_analysis']['current_iv'] - 55.0) < 1e-9
+    assert result['long_call']['iv_analysis']['relative_iv']['context'] == 'cheap_iv'
+    assert result['long_put']['iv_analysis']['relative_iv']['context'] == 'rich_iv'
+
+
+def test_long_score_requires_relative_iv_evidence():
+    analyzer = LongOptionAnalyzer()
+    base = dict(stock_price=100, strike_price=115, premium=4, days_to_expiration=30,
+                delta=0.5, theta=-0.02, iv=1.2)
+    missing = analyzer.analyze_long_call(**base)
+    assert missing['iv_analysis']['current_iv'] == 120.0
+    assert missing['iv_analysis']['relative_iv']['score'] is None
+    assert missing['recommendation']['action'] == 'REVIEW'
+
+    cheap = analyzer.analyze_long_call(**base, realized_volatility_pct=150)
+    rich = analyzer.analyze_long_call(**base, realized_volatility_pct=60)
+    assert cheap['score']['total_score'] > rich['score']['total_score']
+    assert cheap['iv_analysis']['relative_iv']['iv_hv_ratio'] == 0.8

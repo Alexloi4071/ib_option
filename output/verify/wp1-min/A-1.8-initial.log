@@ -1,0 +1,39 @@
+Verify quote-side premium scaling, matched Gamma/Theta, strategy-specific IV context and report disclosure.
+Version before staged change: 296a0105a41843b941b614421b8a24ac4cebfd5d
+Started UTC: 2026-12-08T16:58:34.057766+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module22_priority_a3.py tests/test_module26_long_option_analysis.py tests/test_module29_probability_terms.py tests/test_cross_ticker_ranker.py tests/test_option_decision_report.py tests/test_ibkr_option_model_mapping.py tests/test_pipeline_option_diagnostics.py tests/test_provider_degradation_governance.py tests/test_module42_surface_integration.py tests/test_module47_event_vol_crush.py tests/test_expected_value_engine_regime.py tests/test_book_logic_strategy_upgrade.py tests/test_report_summary_consistency.py -q
+................................F....................................... [ 21%]
+........................................................................ [ 42%]
+........................................................................ [ 64%]
+........................................................................ [ 85%]
+...............................................                          [100%]
+================================== FAILURES ===================================
+________________ test_long_score_requires_relative_iv_evidence ________________
+
+    def test_long_score_requires_relative_iv_evidence():
+        analyzer = LongOptionAnalyzer()
+        base = dict(stock_price=100, strike_price=100, premium=4, days_to_expiration=30,
+                    delta=0.5, theta=-0.02, iv=1.2)
+        missing = analyzer.analyze_long_call(**base)
+        assert missing['iv_analysis']['current_iv'] == 120.0
+        assert missing['iv_analysis']['relative_iv']['score'] is None
+        assert missing['recommendation']['action'] == 'REVIEW'
+    
+        cheap = analyzer.analyze_long_call(**base, realized_volatility_pct=150)
+        rich = analyzer.analyze_long_call(**base, realized_volatility_pct=60)
+>       assert cheap['score']['total_score'] > rich['score']['total_score']
+E       assert 100 > 100
+
+tests\test_module26_long_option_analysis.py:134: AssertionError
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_module26_long_option_analysis.py::test_long_score_requires_relative_iv_evidence
+1 failed, 334 passed, 1 warning in 46.39s
+
+Exit code: 1

@@ -15,7 +15,7 @@ from typing import Dict, Any, Optional, List
 from datetime import datetime
 import math
 
-from calculation_layer.volatility_units import percent_vol
+from calculation_layer.volatility_units import percent_vol, relative_iv_fit
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,10 @@ class LongOptionAnalyzer:
         delta: Optional[float] = None,
         theta: Optional[float] = None,
         iv: Optional[float] = None,
-        contract_size: Optional[int] = 100
+        contract_size: Optional[int] = 100,
+        *,
+        iv_rank: Optional[float] = None,
+        realized_volatility_pct: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         分析 Long Call 的成本效益
@@ -121,7 +124,7 @@ class LongOptionAnalyzer:
             )
             
             # 6. IV 分析
-            result['iv_analysis'] = self._analyze_iv_for_long(iv, 'call')
+            result['iv_analysis'] = self._analyze_iv_for_long(iv, iv_rank, realized_volatility_pct)
             
             # 7. 綜合評分
             result['score'] = self._calculate_long_score(result, 'call')
@@ -150,7 +153,10 @@ class LongOptionAnalyzer:
         delta: Optional[float] = None,
         theta: Optional[float] = None,
         iv: Optional[float] = None,
-        contract_size: Optional[int] = 100
+        contract_size: Optional[int] = 100,
+        *,
+        iv_rank: Optional[float] = None,
+        realized_volatility_pct: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         分析 Long Put 的成本效益
@@ -217,7 +223,7 @@ class LongOptionAnalyzer:
             )
             
             # 6. IV 分析
-            result['iv_analysis'] = self._analyze_iv_for_long(iv, 'put')
+            result['iv_analysis'] = self._analyze_iv_for_long(iv, iv_rank, realized_volatility_pct)
             
             # 7. 綜合評分
             result['score'] = self._calculate_long_score(result, 'put')
@@ -428,46 +434,24 @@ class LongOptionAnalyzer:
         else:
             return "✅ 到期日較遠，Theta 影響較小"
     
-    def _analyze_iv_for_long(self, iv: Optional[float], option_type: str) -> Dict[str, Any]:
-        """分析 IV 對 Long 期權的影響"""
-
-        iv_pct = percent_vol(iv)
-        if iv_pct is None:
-            return {
-                'current_iv': None,
-                'iv_level': '⚪ 數據不足',
-                'assessment': '無 IV 數據，無法評估期權價格水平',
-                'buy_timing': '⚪ 無法判斷',
-                'vega_risk': '無法評估 Vega 風險'
-            }
-        
-        # IV 水平評估（對於買方）
-        if iv_pct < 20:
-            iv_level = "🟢 低 IV"
-            iv_assessment = "期權便宜，適合買入"
-            buy_timing = "✅ 好時機"
-        elif iv_pct < 35:
-            iv_level = "🟡 中等 IV"
-            iv_assessment = "期權價格合理"
-            buy_timing = "🟡 可以買入"
-        elif iv_pct < 50:
-            iv_level = "🟠 較高 IV"
-            iv_assessment = "期權較貴，注意 IV 回落風險"
-            buy_timing = "⚠️ 謹慎買入"
-        else:
-            iv_level = "🔴 高 IV"
-            iv_assessment = "期權很貴，IV 回落會造成虧損"
-            buy_timing = "🔴 不建議買入"
-        
+    def _analyze_iv_for_long(self, iv, iv_rank, realized_volatility_pct) -> Dict[str, Any]:
+        fit = relative_iv_fit(percent_vol(iv), realized_volatility_pct, iv_rank, is_long=True)
+        explanations = {
+            'cheap_iv': '合約 IV 低於標的近期歷史波動率',
+            'fair_iv': '合約 IV 接近標的近期歷史波動率',
+            'rich_iv': '合約 IV 高於標的近期歷史波動率',
+            'historical_iv_rank': '波動率評分採用標的歷史 IV Rank',
+            'unavailable': '缺合約 IV 或可比較的波動率基準',
+        }
+        assessment = explanations[fit['context']]
         return {
-            'current_iv': iv_pct,
-            'iv_level': iv_level,
-            'assessment': iv_assessment,
-            'buy_timing': buy_timing,
-            'vega_risk': "IV 下降會導致期權價值下跌" if iv_pct > 30 else "IV 上升會增加期權價值"
+            'current_iv': fit['iv_percent'],
+            'iv_level': assessment,
+            'assessment': assessment,
+            'vega_risk': 'IV 下降會降低買入期權的理論價值' if fit['iv_percent'] is not None else '未能評估',
+            'relative_iv': fit,
         }
 
-    
     def _calculate_long_score(self, result: Dict, option_type: str) -> Dict[str, Any]:
         """計算 Long 期權綜合評分"""
         
@@ -528,25 +512,18 @@ class LongOptionAnalyzer:
             score -= 15
             factors.append(('Theta 風險', '-15', '高衰減'))
         
-        # 4. IV 評分 (最高 15 分)
-        iv = result['iv_analysis']['current_iv']
-        if iv is None:
-            # IV 數據缺失，不調整分數
-            incomplete_inputs.append('implied_volatility')
-            factors.append(('IV 水平', '+0', '數據不足'))
-        elif iv < 20:
-            score += 15
-            factors.append(('IV 水平', '+15', '低 IV，期權便宜'))
-        elif iv < 35:
-            score += 10
-            factors.append(('IV 水平', '+10', '中等 IV'))
-        elif iv < 50:
-            score += 0
-            factors.append(('IV 水平', '+0', '較高 IV'))
+        iv_analysis = result['iv_analysis']
+        relative_iv = iv_analysis['relative_iv']
+        if relative_iv['score'] is None:
+            incomplete_inputs.append(
+                'implied_volatility' if relative_iv['iv_percent'] is None else 'relative_iv_reference'
+            )
+            factors.append(('相對波動率', '+0', iv_analysis['assessment']))
         else:
-            score -= 10
-            factors.append(('IV 水平', '-10', '高 IV，期權貴'))
-        
+            points = round(-10 + 25 * relative_iv['score'] / 100)
+            score += points
+            factors.append(('相對波動率', f'{points:+d}', iv_analysis['assessment']))
+
         # 5. 到期天數評分 (最高 10 分)
         days = result['theta_analysis']['days_to_expiration']
         if days >= 30:
@@ -679,7 +656,6 @@ class LongOptionAnalyzer:
         grade = result['score']['grade']
         leverage = result['leverage']['effective_leverage']
         breakeven_pct = abs(result['breakeven']['distance_pct'])
-        iv = result['iv_analysis']['current_iv']
         days = result['theta_analysis']['days_to_expiration']
         
         recommendations = []
@@ -708,15 +684,11 @@ class LongOptionAnalyzer:
         if breakeven_pct > 10:
             warnings.append(f"⚠️ 盈虧平衡點需股價變動 {breakeven_pct:.1f}%")
         
-        # IV 建議
-        if iv is not None:
-            if iv > 40:
-                warnings.append(f"⚠️ IV {iv:.1f}% 偏高，注意 IV 回落風險")
-            elif iv < 25:
-                recommendations.append(f"✅ IV {iv:.1f}% 偏低，期權相對便宜")
-        else:
-            warnings.append("⚠️ IV 數據缺失，無法評估期權價格水平")
-        
+        iv_analysis = result['iv_analysis']
+        iv_context = iv_analysis['relative_iv']['context']
+        if iv_context in {'rich_iv', 'unavailable'}:
+            warnings.append(iv_analysis['assessment'])
+
         # 時間建議
         if days <= 7:
             warnings.append(f"⚠️ 僅剩 {days} 天到期，Theta 加速衰減")
@@ -724,13 +696,13 @@ class LongOptionAnalyzer:
         # 倉位建議
         total_cost = result['cost_analysis']['total_cost']
         position_suggestion = (
-            "暫不提供倉位建議：Delta、Theta 或 IV 資料不完整"
+            "暫不提供倉位建議：Delta、Theta 或相對波動率資料不完整"
             if score_incomplete
             else self._suggest_position_size(total_cost, score)
         )
 
         if score_incomplete:
-            warnings.append("⚠️ Delta、Theta 或 IV 有缺值；分數不完整，只供檢視")
+            warnings.append("⚠️ Delta、Theta 或相對波動率有缺值；分數不完整，只供檢視")
 
         return {
             'action': 'REVIEW' if score_incomplete else (
@@ -778,6 +750,9 @@ class LongOptionAnalyzer:
         put_contract_size: Optional[int] = 100,
         call_iv: Optional[float] = None,
         put_iv: Optional[float] = None,
+        *,
+        iv_rank: Optional[float] = None,
+        realized_volatility_pct: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Analyze long call and long put independently.
 
@@ -853,6 +828,8 @@ class LongOptionAnalyzer:
                 theta=call_theta,
                 iv=call_iv if call_iv is not None else iv,
                 contract_size=call_contract_size,
+                iv_rank=iv_rank,
+                realized_volatility_pct=realized_volatility_pct,
             )
             if call_available
             else _unavailable_leg('call', call_strike, call_premium, call_missing)
@@ -867,6 +844,8 @@ class LongOptionAnalyzer:
                 theta=put_theta,
                 iv=put_iv if put_iv is not None else iv,
                 contract_size=put_contract_size,
+                iv_rank=iv_rank,
+                realized_volatility_pct=realized_volatility_pct,
             )
             if put_available
             else _unavailable_leg('put', put_strike, put_premium, put_missing)
@@ -943,7 +922,7 @@ class LongOptionAnalyzer:
             better_choice = None
             reason = (
                 "Cross-side comparison is withheld because at least one leg is missing "
-                "Delta, Theta or contract IV."
+                "Delta, Theta or relative volatility inputs."
             )
 
         score_inputs_complete = (

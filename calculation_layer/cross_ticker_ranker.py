@@ -8,9 +8,10 @@ from calculation_layer.entry_exit_timing import STRATEGY_DIRECTIONS, evaluate_en
 from utils.option_contract_terms import resolve_contract_multiplier
 from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
+from calculation_layer.module16_greeks import calendar_day_theta, premium_greek_metrics, premium_greek_scores
 from calculation_layer.module18_historical_volatility import HistoricalVolatilityCalculator
 from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
-from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
+from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal, relative_iv_fit
 from data_layer.freshness import parse_timestamp
 from data_layer.data_policy import option_chain_rows
 from calculation_layer.trading_context import (
@@ -1361,6 +1362,8 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                           "theta_unit": _safe_text(contract.get("theta_unit")),
                           "vega_unit": _safe_text(contract.get("vega_unit")),
                           "theta_day_count_basis": _safe_text(contract.get("theta_day_count_basis")),
+                          "theta_day_count_basis_verified": contract.get("theta_day_count_basis_verified") is True,
+                          "iv_rank": _safe_float(contract.get("iv_rank")),
                           "vega_basis": _safe_text(contract.get("vega_basis")),
                           "greeks_source_effective": _safe_text(contract.get("greeks_source_effective")),
                           "iv_source_effective": _safe_text(contract.get("iv_source_effective")),
@@ -2075,7 +2078,7 @@ def scan_and_rank(
             else "quality_diagnostic_only"
         ),
         "ranking_score_interpretation": (
-            "strategy_scoped_model_ev_plus_delta_iv_hv_surface_liquidity_cost_and_risk; execution_gate_separate"
+            "strategy_scoped_model_ev_plus_greeks_iv_hv_surface_liquidity_cost_and_risk; execution_gate_separate"
             if diagnostic_available else "quality_and_spread_heuristic_not_expected_profit"
         ),
         "ranking_scope": "within_strategy_only",
@@ -2226,29 +2229,17 @@ def _delta_fit(strategy: str, delta: Any, user_reference_delta: Any = None) -> D
 
 
 def _iv_hv_fit(strategy: str, row: Dict[str, Any]) -> Dict[str, Any]:
-    # Explicit percentage fields stay percentages even when below 3%. Value
-    # magnitude is not evidence that a declared percentage is a decimal IV.
+    # The schema explicitly distinguishes percentage and decimal IV.
     iv_pct = _safe_float(row.get('implied_volatility_percent'))
     if iv_pct is None:
         iv_decimal = decimal_vol(row.get('implied_volatility_decimal'))
         iv_pct = iv_decimal * 100 if iv_decimal is not None else _percent_value(row.get('implied_volatility'))
-    hv_pct = _safe_float(row.get('realized_volatility_pct', row.get('historical_volatility')))
-    ratio = iv_pct / hv_pct if iv_pct is not None and hv_pct and hv_pct > 0 else None
-    if ratio is None:
-        return {"score": 50.0, "iv_percent": iv_pct, "realized_percent": hv_pct,
-                "iv_hv_ratio": None, "context": "unavailable", "source": "option_quote_and_historical_volatility"}
-    normalized = str(strategy or "").lower()
-    if normalized.startswith("long_"):
-        # Long premium prefers IV that is not rich relative to realized vol.
-        score = 100.0 if ratio <= 0.85 else 80.0 if ratio <= 1.0 else 55.0 if ratio <= 1.25 else 30.0 if ratio <= 1.50 else 10.0
-        context = "cheap_iv" if ratio <= 0.85 else "fair_iv" if ratio <= 1.10 else "rich_iv"
-    else:
-        # Short premium needs enough richness to compensate assignment and gap risk.
-        score = 10.0 if ratio < 0.85 else 30.0 if ratio < 1.0 else 55.0 if ratio < 1.15 else 80.0 if ratio < 1.35 else 100.0
-        context = "cheap_iv" if ratio < 0.85 else "fair_iv" if ratio < 1.15 else "rich_iv"
-    return {"score": score, "iv_percent": round(iv_pct, 6), "realized_percent": round(hv_pct, 6),
-            "iv_hv_ratio": round(ratio, 6), "context": context,
-            "source": "option_quote_and_historical_volatility"}
+    return relative_iv_fit(
+        iv_pct,
+        row.get('realized_volatility_pct', row.get('historical_volatility')),
+        row.get('iv_rank'),
+        is_long=strategy.startswith('long_'),
+    )
 
 
 def _surface_fit(strategy: str, row: Dict[str, Any]) -> Dict[str, Any]:
@@ -2425,6 +2416,34 @@ def _enrich_ranking_features(item: Dict[str, Any]) -> Dict[str, Any]:
     row["strategy"] = strategy
     delta = _delta_fit(strategy, row.get("delta"))
     iv_hv = _iv_hv_fit(strategy, row)
+    theta_daily = calendar_day_theta(
+        _safe_float(row.get("theta")), row.get("theta_day_count_basis"),
+        verified=row.get("theta_day_count_basis_verified") is True,
+    )
+    vega_per_point = (
+        _safe_float(row.get("vega")) if row.get("vega_unit") == "USD per volatility point"
+        or row.get("vega_basis") == "1 volatility point" else None
+    )
+    entry_basis = "ask" if strategy.startswith("long_") else "bid"
+    premium = _safe_float(row.get("entry_premium")) if row.get("entry_basis") == entry_basis else None
+    greek_metrics = premium_greek_metrics(premium, theta_daily, vega_per_point, _safe_float(row.get("gamma")))
+    current_price = _safe_float(row.get("current_price"))
+    reference_vol = iv_hv["realized_percent"] or iv_hv["iv_percent"]
+    daily_move = (
+        current_price * reference_vol / 100.0 / math.sqrt(365.0)
+        if current_price is not None and current_price > 0 and reference_vol is not None else None
+    )
+    greek_scores = premium_greek_scores(
+        greek_metrics, is_long=strategy.startswith("long_"), daily_move=daily_move,
+    )
+    row["premium_greeks"] = {
+        **greek_metrics, "entry_basis": entry_basis if premium is not None else None,
+        "scores": greek_scores, "reference_daily_move": daily_move,
+        "reference_volatility_source": (
+            ("historical_volatility" if iv_hv["realized_percent"] is not None else "contract_iv")
+            if daily_move is not None else None
+        ),
+    }
     surface = _surface_fit(strategy, row)
     liquidity = _liquidity_fit(row)
     payoff = _payoff_and_capital_terms(row)
@@ -2537,11 +2556,17 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
             risk_penalty += 5.0
         if quality in {"poor", "low_liquidity", "invalid"}:
             risk_penalty += 10.0
+        observed_greek_scores = [value for value in row["premium_greeks"]["scores"].values() if value is not None]
+        greek_score = (
+            sum(observed_greek_scores) / len(observed_greek_scores) if observed_greek_scores else None
+        )
+        # Keep the 16% exposure budget, splitting it with Delta when available.
+        exposure_score = delta_score if greek_score is None else (delta_score + greek_score) / 2.0
         score = legacy_score
         if feature_ready:
             score = (
                 0.38 * model_score
-                + 0.16 * delta_score
+                + 0.16 * exposure_score
                 + 0.13 * iv_score
                 + 0.07 * surface_score
                 + 0.12 * liquidity_score
@@ -2567,6 +2592,8 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
                 "spread_penalty": spread_value,
                 "model_score": round(model_score, 4),
                 "delta_band_fit": round(delta_score, 4),
+                "premium_greek_fit": round(greek_score, 4) if greek_score is not None else None,
+                "gamma_theta_fit": row["premium_greeks"]["scores"]["gamma_theta"],
                 "iv_hv_fit": round(iv_score, 4),
                 "surface_fit": round(surface_score, 4),
                 "liquidity": round(liquidity_score, 4),
@@ -2580,7 +2607,7 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
                 else "quality_diagnostic_only"
             ),
             "ranking_score_interpretation": (
-                "strategy_scoped_model_ev_plus_delta_iv_hv_surface_liquidity_cost_and_risk"
+                "strategy_scoped_model_ev_plus_greeks_iv_hv_surface_liquidity_cost_and_risk"
                 if feature_ready and ev is not None
                 else "quality_and_spread_heuristic_not_expected_profit"
             ),

@@ -67,3 +67,65 @@ def percent_field_to_decimal(value: Any, *, max_decimal: float = MAX_DECIMAL_VOL
 def decimal_field_to_percent(value: Any, *, max_decimal: float = MAX_DECIMAL_VOL) -> Optional[float]:
     """Return percent vol from a field explicitly documented as decimal."""
     return percent_vol(value, explicit_decimal=True, max_decimal=max_decimal)
+
+
+def relative_iv_fit(
+    iv_percent: Any,
+    realized_volatility_pct: Any,
+    iv_rank: Any,
+    *,
+    is_long: bool,
+) -> dict:
+    """Score relative volatility with explicit percentage inputs and provenance."""
+    iv = _safe_float(iv_percent)
+    hv = _safe_float(realized_volatility_pct)
+    result = {
+        'score': None, 'iv_percent': iv, 'realized_percent': hv,
+        'iv_hv_ratio': None, 'iv_rank': None, 'context': 'unavailable',
+        'source': None,
+    }
+    if iv is None:
+        return result
+    if hv is None:
+        try:
+            rank = float(iv_rank)
+        except (TypeError, ValueError):
+            return result
+        if 0.0 <= rank <= 100.0:
+            result.update(
+                score=100.0 - rank if is_long else rank, iv_rank=rank,
+                context='historical_iv_rank', source='historical_iv_rank',
+            )
+        return result
+
+    ratio = iv / hv
+    if is_long:
+        if ratio <= .85:
+            score = 100.0
+        elif ratio <= 1.0:
+            score = 80.0
+        elif ratio <= 1.25:
+            score = 55.0
+        elif ratio <= 1.50:
+            score = 30.0
+        else:
+            score = 10.0
+        context = 'cheap_iv' if ratio <= .85 else 'fair_iv' if ratio <= 1.10 else 'rich_iv'
+    else:
+        if ratio < .85:
+            score = 10.0
+        elif ratio < 1.0:
+            score = 30.0
+        elif ratio < 1.15:
+            score = 55.0
+        elif ratio < 1.35:
+            score = 80.0
+        else:
+            score = 100.0
+        context = 'cheap_iv' if ratio < .85 else 'fair_iv' if ratio < 1.15 else 'rich_iv'
+
+    result.update(
+        score=score, iv_hv_ratio=round(ratio, 6), context=context,
+        source='option_quote_and_historical_volatility',
+    )
+    return result

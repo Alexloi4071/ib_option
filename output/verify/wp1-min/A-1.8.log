@@ -1,0 +1,19 @@
+Verify quote-side premium scaling, matched Gamma/Theta, strategy-specific relative IV and report disclosure. The relative-IV test uses an OTM strike so neither comparison is hidden by the existing 100-point score cap.
+Version before staged change: 296a0105a41843b941b614421b8a24ac4cebfd5d
+Started UTC: 2026-12-08T17:00:02.700744+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module22_priority_a3.py tests/test_module26_long_option_analysis.py tests/test_module29_probability_terms.py tests/test_cross_ticker_ranker.py tests/test_option_decision_report.py tests/test_ibkr_option_model_mapping.py tests/test_pipeline_option_diagnostics.py tests/test_provider_degradation_governance.py tests/test_module42_surface_integration.py tests/test_module47_event_vol_crush.py tests/test_expected_value_engine_regime.py tests/test_book_logic_strategy_upgrade.py tests/test_report_summary_consistency.py -q
+........................................................................ [ 21%]
+........................................................................ [ 42%]
+........................................................................ [ 64%]
+........................................................................ [ 85%]
+...............................................                          [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+335 passed, 1 warning in 42.36s
+
+Exit code: 0

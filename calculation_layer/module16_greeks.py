@@ -65,6 +65,65 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+def calendar_day_theta(value, basis: str | None, *, verified: bool) -> float | None:
+    """Convert a verified dollar-per-day Theta to the calendar-day basis."""
+    if not verified or value is None or not math.isfinite(value):
+        return None
+    if basis == '365 calendar days':
+        return value
+    if basis == '252 trading days':
+        return value * 252.0 / 365.0
+    return None
+
+
+def premium_greek_metrics(
+    premium: float | None,
+    theta_daily: float | None,
+    vega_per_point: float | None,
+    gamma: float | None,
+) -> dict:
+    """Return per-unit sensitivities and the local Gamma/Theta offset in dollars."""
+    valid_premium = premium is not None and math.isfinite(premium) and premium > 0
+    has_theta = theta_daily is not None and math.isfinite(theta_daily)
+    has_vega = vega_per_point is not None and math.isfinite(vega_per_point)
+    has_gamma = gamma is not None and math.isfinite(gamma) and gamma > 0
+    return {
+        'theta_pct_of_entry_premium_per_day': (
+            theta_daily / premium * 100.0 if valid_premium and has_theta else None
+        ),
+        'vega_pct_of_entry_premium_per_vol_point': (
+            vega_per_point / premium * 100.0 if valid_premium and has_vega else None
+        ),
+        'gamma_theta_breakeven_move': (
+            math.sqrt(2.0 * abs(theta_daily) / gamma) if has_gamma and has_theta else None
+        ),
+    }
+
+
+def premium_greek_scores(metrics: dict, *, is_long: bool, daily_move: float | None) -> dict:
+    """Grade exposures within a strategy on a 0–100 heuristic scale."""
+    theta_pct = metrics['theta_pct_of_entry_premium_per_day']
+    vega_pct = metrics['vega_pct_of_entry_premium_per_vol_point']
+    breakeven_move = metrics['gamma_theta_breakeven_move']
+    theta_score = None
+    if theta_pct is not None:
+        decay = max(-theta_pct, 0.0)
+        theta_score = 100.0 / (1.0 + decay) if is_long else 100.0 * decay / (1.0 + decay)
+
+    vega_score = None
+    if vega_pct is not None:
+        exposure = abs(vega_pct)
+        vega_score = 100.0 * exposure / (1.0 + exposure) if is_long else 100.0 / (1.0 + exposure)
+
+    gamma_score = None
+    if breakeven_move is not None and daily_move is not None and daily_move > 0:
+        move_ratio = breakeven_move / daily_move
+        gamma_score = 100.0 / (1.0 + move_ratio * move_ratio)
+        if not is_long:
+            gamma_score = 100.0 - gamma_score
+    return {'theta': theta_score, 'vega': vega_score, 'gamma_theta': gamma_score}
+
+
 @dataclass
 class GreeksResult:
     """Greeks 計算結果"""

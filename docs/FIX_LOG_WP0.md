@@ -539,3 +539,10 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - Module 18 以 `window + 1` 個連續收市價計算 `window` 個日回報。Yang–Zhang 的隔夜、日內及 Rogers–Satchell 項目取相同日期，隔夜項目引用該日實際上一筆收市價。
 - 跨標的掃描與保存快照模型詳情依可用回報數選擇窗口。測試以 11 個收市價獨立重算 10 日的兩種波動率，並驗證只有 10 個價格時略過 10 日窗口。
 - 離線回歸 171 項通過、1 項警告，34.87 秒。 [測試及命令](../output/verify/wp1-min/A-1.7.log)
+
+### A-1.8 Greeks 與相對波動率 — PASS
+
+- Module 22 與跨標的排名以買入 Ask 或賣出 Bid 為分母，顯示 Theta 每日比率、Vega 每波動率百分點比率。可配對同一來源嘅已確認日基準 Theta 與 Gamma 時，計算 `sqrt(2|Theta|/Gamma)` 的局部股價變動。$4 Ask／$2 Bid、Theta −$0.10／日及 Gamma 0.05 的案例分別得 −2.5%／−5%，局部抵銷幅度為 $2。未確認的 IBKR Theta 及混用來源不參與 Gamma 配對。
+- Module 22 保留 Delta／Theta／曝險三組總權重，Gamma 與 Vega 共用曝險分。跨標的排名保留原本 16% 的 Delta 曝險權重，曝險資料齊備時抽一半給可計算的 Greeks。匯報列出權利金比率及 Gamma 項目，策略內名次分開。以上為啟發式分數。
+- Module 26／29 以合約 IV／近期 HV 判斷相對水平，無 HV 時才參考 IV Rank。缺比較基準保留未提供，Module 26 不會只憑絕對 IV 建議買入。主流程傳入原有 Module 18 的 30 日 HV 與可用 IV Rank。
+- 初次測試用平值合約比較，原有 100 分上限令兩組均為 100，改用可分辨分數差異的價外測試合約。重跑 335 項通過、1 項警告，42.36 秒。 [初次測試](../output/verify/wp1-min/A-1.8-initial.log) · [測試及命令](../output/verify/wp1-min/A-1.8.log)

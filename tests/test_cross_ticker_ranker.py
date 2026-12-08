@@ -1269,3 +1269,33 @@ def test_candidates_replay_normalized_invalid_quote_provenance():
     assert rows[0]['execution_blocked'] is True
     assert 'invalid_quote_value' in rows[0]['quote_quality_warnings']
     assert rows[0]['ranking_eligibility'] == 'diagnostic_only'
+
+
+def test_greeks_rank_uses_entry_side_and_verified_calendar_theta():
+    base = {
+        'status': 'priced', 'ticker': 'XYZ', 'strike': 105, 'current_price': 100,
+        'bid': 2.0, 'ask': 4.0, 'delta': 0.40, 'gamma': 0.05,
+        'theta': -0.1, 'theta_day_count_basis': '365 calendar days',
+        'theta_day_count_basis_verified': True, 'vega': 0.2,
+        'vega_unit': 'USD per volatility point', 'implied_volatility_percent': 30,
+        'realized_volatility_pct': 20,
+    }
+    long, short = sorted(rank_candidates([
+        dict(base, strategy='long_call', entry_premium=4.0, entry_basis='ask'),
+        dict(base, strategy='short_call', entry_premium=2.0, entry_basis='bid'),
+    ]), key=lambda row: row['strategy'])
+    assert long['premium_greeks']['theta_pct_of_entry_premium_per_day'] == -2.5
+    assert short['premium_greeks']['theta_pct_of_entry_premium_per_day'] == -5.0
+    assert long['premium_greeks']['vega_pct_of_entry_premium_per_vol_point'] == 5.0
+    assert short['premium_greeks']['vega_pct_of_entry_premium_per_vol_point'] == 10.0
+    assert long['premium_greeks']['gamma_theta_breakeven_move'] == 2.0
+    assert long['ranking_components']['gamma_theta_fit'] < short['ranking_components']['gamma_theta_fit']
+    assert long['strategy_rank'] == short['strategy_rank'] == 1
+
+    unverified = rank_candidates([dict(
+        base, strategy='long_call', entry_premium=4.0, entry_basis='ask',
+        theta_day_count_basis_verified=False,
+    )])[0]
+    assert unverified['premium_greeks']['theta_pct_of_entry_premium_per_day'] is None
+    assert unverified['premium_greeks']['gamma_theta_breakeven_move'] is None
+    assert unverified['ranking_components']['gamma_theta_fit'] is None
