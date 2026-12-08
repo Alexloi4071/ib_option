@@ -5,8 +5,9 @@
 """
 
 import logging
+import math
 from dataclasses import dataclass, field
-from typing import Dict
+from typing import Dict, Optional
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
@@ -18,7 +19,7 @@ class MonitoringPostsResult:
     stock_price: float
     option_premium: float
     iv: float
-    delta: float
+    delta: Optional[float]
     open_interest: int
     volume: int
     bid_ask_spread: float
@@ -56,7 +57,7 @@ class MonitoringPostsResult:
             'stock_price': round(self.stock_price, 2),
             'option_premium': round(self.option_premium, 2),
             'iv': round(self.iv, 2),
-            'delta': round(self.delta, 4),
+            'delta': round(self.delta, 4) if self.delta is not None else None,
             'open_interest': self.open_interest,
             'volume': self.volume,
             'bid_ask_spread': round(self.bid_ask_spread, 2),
@@ -119,7 +120,7 @@ class MonitoringPostsCalculator:
                   stock_price: float,
                   option_premium: float,
                   iv: float,
-                  delta: float,
+                  delta: Optional[float],
                   open_interest: int,
                   volume: int,
                   bid_ask_spread: float,
@@ -128,7 +129,9 @@ class MonitoringPostsCalculator:
                   dividend_date: str = "",         # 岗位9: 派息日期
                   earnings_date: str = "",         # 岗位10: 業績發布日
                   expiration_date: str = "",       # 岗位11: 到期日
-                  calculation_date: str = None) -> MonitoringPostsResult:
+                  calculation_date: str = None,
+                  *,
+                  position_side: str = "short") -> MonitoringPostsResult:
         try:
             logger.info(f"開始12監察崗位分析...")
             logger.info(f"  監察10個關鍵指標...")
@@ -136,6 +139,9 @@ class MonitoringPostsCalculator:
             if not self._validate_inputs(stock_price, option_premium, iv, delta, volume, bid_ask_spread, atr, vix):
                 raise ValueError("輸入參數無效")
             
+            if position_side not in {"long", "short"}:
+                raise ValueError("position_side must be long or short")
+
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
             
@@ -143,26 +149,10 @@ class MonitoringPostsCalculator:
             alerts = 0
             post_details = {}
             
-            # ========== 崗位1: 正股價格監察 ==========
-            price_change_threshold = 0.05  # 5%變化閾值
-            post1_status = "OK 正常"
-            post_details['post1'] = {
-                'name': '正股價格監察',
-                'value': stock_price,
-                'threshold': f'±{price_change_threshold*100:.0f}%',
-                'status': post1_status
-            }
-            
-            # ========== 崗位2: 期權金監察 ==========
-            premium_change_threshold = 0.20  # 20%變化閾值
-            post2_status = "OK 正常"
-            post_details['post2'] = {
-                'name': '期權金監察',
-                'value': option_premium,
-                'threshold': f'±{premium_change_threshold*100:.0f}%',
-                'status': post2_status
-            }
-            
+            # A spot quote alone cannot establish a price-change alert.
+            post1_status = "未評估（缺比較基準）"
+            post2_status = "未評估（缺比較基準）"
+
             # ========== 崗位3: 隱含波動率監察 ==========
             # 動態閾值：VIX + 10%（更適合美國市場）
             # 原因：不同股票的正常IV差異大（科技股30-50%，大盤股20-35%）
@@ -181,37 +171,40 @@ class MonitoringPostsCalculator:
                 'note': f'動態閾值 (VIX {vix:.1f}% + 10%)'
             }
             
-            # ========== 崗位4: Delta監察 (適用於沽出期權策略) ==========
-            delta_target_min = 0.10
-            delta_target_max = 0.15
-            delta_otm_threshold = 0.20  # 深度價外閾值（三不買原則）
-            post4_note = f'Delta 建議區間為 {delta_target_min}-{delta_target_max}'
-            
-            # 檢查Delta範圍
-            if delta > delta_target_max or delta < delta_target_min:
+            # Short and long positions use different Delta checks.
+            delta_magnitude = abs(delta) if delta is not None else None
+            delta_target_min, delta_target_max = 0.10, 0.15
+            delta_otm_threshold = 0.20
+            if position_side == "short":
+                threshold = f"{delta_target_min:.2f}–{delta_target_max:.2f}"
+                breach = delta_magnitude is not None and not delta_target_min <= delta_magnitude <= delta_target_max
+                warning = f"|Delta| 不在建議區間 {threshold}"
+            else:
+                threshold = f"≥{delta_otm_threshold:.2f}"
+                breach = delta_magnitude is not None and delta_magnitude < delta_otm_threshold
+                warning = f"|Delta| < {delta_otm_threshold:.2f}，方向敏感度低"
+
+            if delta_magnitude is None:
+                post4_status = "未評估"
+                post4_note = "缺 Delta 數據"
+            elif breach:
                 alerts += 1
                 post4_status = "! 警報"
-                post4_note = f'Delta 不在建議區間 {delta_target_min}-{delta_target_max}'
-                logger.warning(f"! 崗位4警報: Delta不在目標範圍 ({delta:.4f})")
+                post4_note = warning
             else:
                 post4_status = "OK 正常"
-            
-            # 額外檢查：深度價外期權（三不買原則）
-            if delta < delta_otm_threshold:
-                alerts += 1
-                post4_status = "! 警報 - 深度價外"
-                post4_note = f'Delta < {delta_otm_threshold:.2f} 為深度價外，不建議交易（三不買原則）'
-                logger.warning(f"! 崗位4警報: Delta < {delta_otm_threshold} - 深度價外期權，勝率低（三不買原則）")
-            
+                post4_note = f"|Delta| 符合 {threshold}"
+
             post_details['post4'] = {
                 'name': 'Delta監察',
                 'value': delta,
-                'threshold': f'{delta_target_min}-{delta_target_max}',
-                'otm_threshold': delta_otm_threshold,
+                'absolute_delta': delta_magnitude,
+                'position_side': position_side,
+                'threshold': threshold,
                 'status': post4_status,
-                'note': post4_note
+                'note': post4_note,
             }
-            
+
             # ========== 崗位5: 未平倉合約監察（三不買原則）==========
             # 美股市場標準：OI ≥ 500（推薦）
             # 最低標準：OI ≥ 100（可接受）
@@ -479,7 +472,7 @@ class MonitoringPostsCalculator:
     
     @staticmethod
     def _validate_inputs(stock_price: float, option_premium: float, iv: float, 
-                        delta: float, volume: int, bid_ask_spread: float, atr: float, vix: float) -> bool:
+                        delta: Optional[float], volume: int, bid_ask_spread: float, atr: float, vix: float) -> bool:
         logger.info("驗證輸入參數...")
         
         # 詳細記錄輸入值用於調試
@@ -487,11 +480,11 @@ class MonitoringPostsCalculator:
         logger.debug(f"  delta={delta}, volume={volume}, bid_ask_spread={bid_ask_spread}")
         logger.debug(f"  atr={atr}, vix={vix}")
         
-        params = [stock_price, option_premium, iv, delta, bid_ask_spread, atr, vix]
+        params = [stock_price, option_premium, iv, bid_ask_spread, atr, vix]
         if not all(isinstance(x, (int, float)) for x in params):
             # 找出哪個參數類型錯誤
             for name, val in [('stock_price', stock_price), ('option_premium', option_premium), 
-                              ('iv', iv), ('delta', delta), ('bid_ask_spread', bid_ask_spread),
+                              ('iv', iv), ('bid_ask_spread', bid_ask_spread),
                               ('atr', atr), ('vix', vix)]:
                 if not isinstance(val, (int, float)):
                     logger.error(f"  x 參數類型錯誤: {name}={val} (type: {type(val).__name__})")
@@ -509,8 +502,8 @@ class MonitoringPostsCalculator:
             logger.error(f"  x iv 無效: {iv} (必須在 0-200 範圍內)")
             return False
         
-        if delta < 0 or delta > 1:
-            logger.error(f"  x delta 無效: {delta} (必須在 0-1 範圍內)")
+        if delta is not None and (not isinstance(delta, (int, float)) or not math.isfinite(delta) or abs(delta) > 1):
+            logger.error(f"  x delta 無效: {delta} (必須在 -1 到 1 範圍內)")
             return False
         
         logger.info("  輸入參數驗證通過")

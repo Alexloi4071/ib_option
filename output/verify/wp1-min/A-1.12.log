@@ -1,0 +1,16 @@
+Exercise signed Put Delta, disjoint long/short checks, one alert per post, and missing reference prices.
+Version before staged change: 129a5a5332be906391d751fd588d300316a066c2
+Started UTC: 2026-12-08T17:16:23.649370+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module14_monitoring_posts.py tests/test_br01_progress_preservation.py tests/test_br02_module27_preservation.py tests/test_report_summary_consistency.py tests/test_module22_priority_a3.py -q
+........................................................................ [ 59%]
+.................................................                        [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+121 passed, 1 warning in 18.71s
+
+Exit code: 0

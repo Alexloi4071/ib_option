@@ -1407,14 +1407,13 @@ class OptionsAnalysisSystem:
                 iv_value = analysis_data.get('implied_volatility')
 
             delta_value = self._safe_float(contract.get('delta'))
-            if delta_value is None:
-                delta_value = 0.5
 
             monitoring_result = MonitoringPostsCalculator().calculate(
                 stock_price=current_price,
                 option_premium=premium,
                 iv=iv_value,
                 delta=delta_value,
+                position_side='long',
                 open_interest=self._safe_int(long_call_context.get('open_interest'), default=0),
                 volume=self._safe_int(long_call_context.get('volume'), default=0),
                 bid_ask_spread=bid_ask_spread,
@@ -3096,8 +3095,7 @@ class OptionsAnalysisSystem:
             # 模塊14: 12監察崗位（增強版 - 使用 Finviz ATR/RSI）
             report_progress(14, "計算監察崗位...", "Module 14: 監察崗位")
             try:
-                # ✅ 確保 Delta 有值 (默認 0.5 ATM)
-                delta_value = call_delta if call_delta is not None else 0.5
+                delta_value = call_delta
                 
                 # ✅ 確保 VIX 有值 (默認 20.0)
                 vix_value = analysis_data.get('vix')
@@ -3128,6 +3126,7 @@ class OptionsAnalysisSystem:
                         option_premium=call_last_price,
                         iv=analysis_data['implied_volatility'],
                         delta=delta_value,
+                        position_side='long',
                         open_interest=call_open_interest,
                         volume=call_volume,
                         bid_ask_spread=bid_ask_spread,
@@ -3827,13 +3826,14 @@ class OptionsAnalysisSystem:
 
                     refreshed_delta = atm_call.get('delta') if isinstance(atm_call, dict) else None
                     if refreshed_delta is None:
-                        refreshed_delta = call_delta if call_delta is not None else 0.5
+                        refreshed_delta = call_delta
 
                     monitoring_result = MonitoringPostsCalculator().calculate(
                         stock_price=current_price,
                         option_premium=call_last_price,
                         iv=analysis_data.get('implied_volatility'),
                         delta=refreshed_delta,
+                        position_side='long',
                         open_interest=call_open_interest,
                         volume=call_volume,
                         bid_ask_spread=bid_ask_spread,
