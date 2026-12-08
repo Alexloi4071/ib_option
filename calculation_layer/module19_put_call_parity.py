@@ -98,6 +98,7 @@ class ParityResult:
             'theoretical_profit': round(self.theoretical_profit, 4),
             'estimated_edge_after_assumed_costs': round(self.estimated_edge_after_assumed_costs, 4),
             'assumed_cost_threshold': round(self.assumed_cost_threshold, 4),
+            'assumed_cost_threshold_unit': 'USD per underlying unit',
             'strategy': self.strategy,
             'calculation_date': self.calculation_date,
             'dividend_yield': round(self.dividend_yield, 6),
@@ -129,21 +130,21 @@ class PutCallParityValidator:
     >>> print(f"策略: {result.strategy}")
     """
     
-    # 默認交易成本（0.5%）
-    DEFAULT_TRANSACTION_COST = 0.005
+    # Default diagnostic allowance in the same units as the option premiums.
+    DEFAULT_TRANSACTION_COST = 0.10
     
     def __init__(self, transaction_cost: float = DEFAULT_TRANSACTION_COST):
         """
         初始化 Put-Call Parity 驗證器
         
         參數:
-            transaction_cost: 交易成本（小數形式，默認 0.5%）
+            transaction_cost: 每標的單位的交易成本（美元，默認 $0.10）
         """
         self.bs_calculator = BlackScholesCalculator()
         self.transaction_cost = transaction_cost
         
         logger.info("* Put-Call Parity 驗證器已初始化")
-        logger.info(f"  交易成本閾值: {transaction_cost*100:.2f}%")
+        logger.info("  每標的單位成本閾值 $%.4f", transaction_cost)
     
     def validate_parity(
         self,
@@ -168,7 +169,7 @@ class PutCallParityValidator:
             risk_free_rate: 無風險利率（年化，小數形式）
             time_to_expiration: 到期時間（年）
             dividend_yield: 年化股息率（小數形式，如 0.025 表示 2.5%，默認 0.0）
-            transaction_cost: 交易成本（可選，默認使用初始化值）
+            transaction_cost: 每標的單位的交易成本（美元，默認使用初始化值）
             calculation_date: 計算日期（YYYY-MM-DD 格式）
         
         返回:
@@ -244,7 +245,7 @@ class PutCallParityValidator:
                 transaction_cost = self.transaction_cost
             transaction_cost = float(transaction_cost)
             if not math.isfinite(transaction_cost) or transaction_cost < 0:
-                raise ValueError("transaction_cost must be a finite, non-negative fraction")
+                raise ValueError("transaction_cost must be a finite, non-negative USD amount per underlying unit")
             
             # 第3步: 計算理論差異（含股息調整）
             # Theoretical_Diff = S×e^(-q×T) - K×e^(-r×T)
@@ -289,7 +290,7 @@ class PutCallParityValidator:
             
             # A parity difference from last prices is only a screening signal.
             abs_deviation = abs(deviation)
-            cost_threshold = transaction_cost * stock_price  # 將百分比轉換為美元
+            cost_threshold = transaction_cost
             parity_deviation_detected = abs_deviation > cost_threshold
             estimated_edge_after_assumed_costs = max(abs_deviation - cost_threshold, 0.0)
             arbitrage_opportunity = parity_deviation_detected

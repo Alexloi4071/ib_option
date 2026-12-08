@@ -479,3 +479,16 @@ def test_put_call_parity_rejects_negative_cost_threshold():
             time_to_expiration=0.5,
             transaction_cost=-0.01,
         )
+
+
+@pytest.mark.parametrize('spot', [100, 6000])
+def test_parity_transaction_cost_is_fixed_dollars_per_underlying_unit(spot):
+    result = PutCallParityValidator().validate_parity(
+        call_price=5.25, put_price=5, stock_price=spot, strike_price=spot,
+        risk_free_rate=0, time_to_expiration=0.5, transaction_cost=0.10,
+    ).to_dict()
+
+    assert result['assumed_cost_threshold'] == pytest.approx(0.10)
+    assert result['estimated_edge_after_assumed_costs'] == pytest.approx(0.15)
+    assert result['execution_verified'] is False
+    assert result['assumed_cost_threshold_unit'] == 'USD per underlying unit'

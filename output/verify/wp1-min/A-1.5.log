@@ -1,0 +1,17 @@
+Cost basis check with $0.10 and the same C-P deviation at spot 100 and 6000.
+Version before staged change: efe23ce123d77ff8802e5baa832c04939de045ac
+Started UTC: 2026-12-08T16:37:06.716838+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_option_calculation_units.py tests/test_pipeline_audit_fixes.py tests/test_report_summary_consistency.py tests/test_module22_priority_a3.py tests/test_model_benchmarks.py -q
+........................................................................ [ 45%]
+........................................................................ [ 90%]
+................                                                         [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+160 passed, 1 warning in 8.61s
+
+Exit code: 0
