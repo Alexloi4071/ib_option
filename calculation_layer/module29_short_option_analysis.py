@@ -155,7 +155,6 @@ class ShortOptionAnalyzer:
                 if delta is not None and math.isfinite(float(delta))
                 else None
             )
-            pop = None
 
             # 4. Theta 收益 (每日)
             daily_theta_income = (
@@ -175,7 +174,9 @@ class ShortOptionAnalyzer:
 
             # 5. 評分
             relative_iv = relative_iv_fit(percent_vol(iv), realized_volatility_pct, iv_rank, is_long=False)
-            score_result = self._calculate_score(pop, annualized_roc, relative_iv, safety_cushion_pct)
+            score_result = self._calculate_score(
+                annualized_roc, relative_iv, safety_cushion_pct, assignment_risk['assignment_penalty'],
+            )
 
             return {
                 'strategy': f"Short {option_type.capitalize()}",
@@ -209,56 +210,65 @@ class ShortOptionAnalyzer:
             logger.error(f"Short Option Analysis Error: {e}")
             return {'status': 'error', 'error': str(e)}
 
-    def _calculate_score(self, pop, annualized_roc, relative_iv, safety_buffer) -> Dict:
-        score = 50
+    def _calculate_score(
+        self, annualized_roc: Optional[float], relative_iv: Dict[str, Any],
+        safety_buffer: float, assignment_penalty: float,
+    ) -> Dict[str, Any]:
+        points = 0
         factors = []
 
-        # 1. 勝率 (PoP) - 權重高
-        if pop is not None and pop > 85:
-            score += 20
-            factors.append(('PoP', '+20', '極高勝率'))
-        elif pop is not None and pop > 70:
-            score += 15
-            factors.append(('PoP', '+15', '高勝率'))
-        elif pop is not None and pop < 60:
-            score -= 10
-            factors.append(('PoP', '-10', '勝率偏低'))
-
-        # 2. 年化回報
+        # 年化回報
         if annualized_roc is not None and annualized_roc > 50:
-            score += 15
+            points += 15
             factors.append(('ROC', '+15', '回報極高'))
         elif annualized_roc is not None and annualized_roc > 20:
-            score += 10
+            points += 10
             factors.append(('ROC', '+10', '回報不錯'))
         elif annualized_roc is not None and annualized_roc < 5:
-            score -= 10
+            points -= 10
             factors.append(('ROC', '-10', '回報太低'))
 
-        # 3. 安全邊際
+        # 安全邊際
         if safety_buffer > 10:
-            score += 15
+            points += 15
             factors.append(('Safety', '+15', '緩衝區大'))
         elif safety_buffer > 5:
-            score += 5
+            points += 5
             factors.append(('Safety', '+5', '緩衝區適中'))
         else:
-            score -= 10
+            points -= 10
             factors.append(('Safety', '-10', '緩衝區太小'))
 
         iv_fit = relative_iv['score']
         if iv_fit is None:
             factors.append(('相對波動率', '+0', '缺合約 IV 或比較基準'))
         else:
-            points = round(-5 + 15 * iv_fit / 100)
-            score += points
+            iv_points = round(-5 + 15 * iv_fit / 100)
+            points += iv_points
             basis = '歷史 IV Rank' if relative_iv['source'] == 'historical_iv_rank' else '合約 IV 對歷史波動率'
-            factors.append(('相對波動率', f'{points:+d}', basis))
+            factors.append(('相對波動率', f'{iv_points:+d}', basis))
 
-        score = max(0, min(100, score))
+        # The three remaining factors range from -25 to +40. Scale the
+        # positive and negative halves around the neutral midpoint of 50.
+        base_score = 50.0 + 50.0 * points / (40 if points >= 0 else 25)
+        score = round(max(0, min(100, base_score - assignment_penalty)), 2)
+        if assignment_penalty > 0:
+            factors.append(('提前行權風險', f'-{assignment_penalty:g}', '已從換算後分數扣除'))
+
+        incomplete_inputs = [
+            name for name, value in (
+                ('annualized_roc', annualized_roc),
+                ('relative_iv', iv_fit),
+            ) if value is None
+        ]
         
         return {
+            'status': 'partial' if incomplete_inputs else 'complete',
+            'scope': 'short_option_diagnostic',
+            'incomplete_inputs': incomplete_inputs,
             'total_score': score,
+            'score_before_assignment_penalty': round(base_score, 2),
+            'assignment_penalty': assignment_penalty,
             'grade': 'A' if score >= 80 else ('B' if score >= 65 else 'C'),
             'factors': factors
         }

@@ -1,0 +1,16 @@
+Remove the unpopulated PoP factor, rescale the documented remaining factors, and subtract the existing assignment penalty exactly once.
+Version before staged change: 9149b5698078ba81eedd7b155258140c4592e191
+Started UTC: 2026-12-08T17:11:56.598130+00:00
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest tests/test_module29_probability_terms.py tests/test_book_logic_strategy_upgrade.py tests/test_assignment_risk_priority_a1.py tests/test_module32_contract_terms.py tests/test_report_summary_consistency.py -q
+........................................................................ [ 65%]
+......................................                                   [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+110 passed, 1 warning in 4.74s
+
+Exit code: 0

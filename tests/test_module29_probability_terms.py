@@ -45,3 +45,18 @@ def test_short_scores_richness_against_a_volatility_reference():
     assert rich['score']['total_score'] > cheap['score']['total_score']
     assert rich['relative_iv']['context'] == 'rich_iv'
     assert analyzer.analyze_short_call(**base)['relative_iv']['score'] is None
+
+
+def test_short_score_applies_existing_assignment_penalty_after_rescaling():
+    result = ShortOptionAnalyzer().analyze_short_call(
+        stock_price=110.0, strike_price=100.0, premium=10.05,
+        days_to_expiration=5, delta=0.88, theta=-0.08, iv=0.40,
+        margin_requirement=2500.0, contract_multiplier=100, realized_volatility_pct=20,
+    )
+    score = result['score']
+    risk = result['risk_profile']['assignment_risk']
+    assert risk['assignment_penalty'] > 0
+    assert score['assignment_penalty'] == risk['assignment_penalty']
+    assert score['total_score'] == round(score['score_before_assignment_penalty'] - risk['assignment_penalty'], 2)
+    assert not any(factor[0] == 'PoP' for factor in score['factors'])
+    assert result['risk_profile']['pop_pct'] is None
