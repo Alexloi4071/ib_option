@@ -1,0 +1,18 @@
+Tested commit: 584e91388f83a6ad0d2be6c2096c6e322152a580
+RA-02 approved test changes plus the narrowly scoped report formatter change are in the working tree for this run.
+Test file SHA-256: tests/test_option_calculation_units.py 921092807eb2fdca95ce481453ee12b898bb05d8980000bac26cabd89a98f00a
+Test file SHA-256: tests/test_entry_exit_timing.py 40e74db1400bbdb6caa08442cbc78edbb40252b72191a45c5284f5fe992ad104
+Test file SHA-256: tests/test_module27_expiry_choice_integration.py d77eaa166d6182722dacabb853533804bf7c927054dfe00e0292d696f8c4af58
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Command: D:\anaconda3\python.exe -m pytest -q --tb=short tests/test_option_calculation_units.py tests/test_entry_exit_timing.py tests/test_module27_expiry_choice_integration.py
+Started UTC: 2026-12-09T15:48:51.945635+00:00
+...................................................................      [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+67 passed, 1 warning in 8.10s
+Finished UTC: 2026-12-09T15:49:02.362299+00:00
+pytest exit code: 0

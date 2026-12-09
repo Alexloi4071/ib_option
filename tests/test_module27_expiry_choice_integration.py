@@ -1,4 +1,12 @@
+from datetime import datetime
+from unittest.mock import Mock, patch
+
+import pandas as pd
+
+import main
+from calculation_layer.intraday_session import EASTERN
 from calculation_layer.module27_multi_expiry_comparison import MultiExpiryAnalyzer
+from utils import options_calendar
 
 
 def test_module27_enriches_expiry_choice_with_volatility_context():
@@ -308,3 +316,125 @@ def test_comparison_excludes_unverified_theta_from_expiry_decay():
     contract.update(theta_day_count_basis='365 calendar days', theta_day_count_basis_verified=True)
     verified = analyzer._analyze_single_expiration(expiry, 100, 'long_call')
     assert verified['theta_pct'] == 5.0
+
+
+def test_second_round_module32_uses_primary_expiry_chain(monkeypatch, tmp_path):
+    observed_at = datetime(2026, 12, 8, 10, 0, tzinfo=EASTERN)
+
+    class SnapshotDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            if tz is None:
+                return observed_at.replace(tzinfo=None)
+            return observed_at.astimezone(tz)
+
+    monkeypatch.setattr(main, "datetime", SnapshotDateTime)
+    monkeypatch.setattr(options_calendar, "datetime", SnapshotDateTime)
+    monkeypatch.setattr(main.settings, "OUTPUT_DIR", str(tmp_path))
+
+    primary_expiry = "2027-02-05"
+    last_expiry = "2027-02-19"
+
+    def make_chain(strike):
+        call = {
+            "strike": strike, "lastPrice": 5.0, "bid": 4.9, "ask": 5.1,
+            "impliedVolatility": 0.30, "delta": 0.5, "gamma": 0.02,
+            "theta": -0.05, "vega": 0.1, "rho": 0.01,
+            "volume": 100, "openInterest": 500,
+        }
+        put = {**call, "delta": -0.5, "rho": -0.01}
+        return {"calls": [call], "puts": [put], "strike_scope": "all_available"}
+
+    main_chain = make_chain(100.0)
+    last_chain = make_chain(200.0)
+
+    class Module32Spy:
+        calls = []
+
+        def analyze_vertical_spreads(self, calls, puts, *args, **kwargs):
+            self.calls.append(("vertical", list(calls["strike"]), list(puts["strike"])))
+            return {"bull_put": [], "bear_call": []}
+
+        def analyze_iron_condor(self, calls, puts, *args, **kwargs):
+            self.calls.append(("condor", list(calls["strike"]), list(puts["strike"])))
+            return []
+
+        def analyze_straddle_strangle(self, calls, puts, *args, **kwargs):
+            self.calls.append(("straddle", list(calls["strike"]), list(puts["strike"])))
+            return {"straddle": [], "strangle": []}
+
+    analysis_data = {
+        "stock_price": 100.0,
+        "current_price": 100.0,
+        "eps": 5.0,
+        "pe_ratio": 20.0,
+        "forward_pe": 18.0,
+        "calls": main_chain["calls"],
+        "puts": main_chain["puts"],
+        "risk_free_rate": 0.05,
+        "dividend_yield": 0.02,
+        "implied_volatility": 30.0,
+        "option_chain": main_chain,
+        "atm_option": {
+            "strike": 100.0,
+            "call": main_chain["calls"][0],
+            "put": main_chain["puts"][0],
+        },
+        "days_to_expiration": 58,
+        "expiration_date": primary_expiry,
+        "analysis_date": "2026-12-08",
+        "option_pricing_rate": {
+            "status": "available",
+            "rate_decimal": 0.05,
+            "pricing_eligible": True,
+        },
+    }
+
+    with patch("main.DataFetcher"):
+        system = main.OptionsAnalysisSystem(use_ibkr=False)
+
+    fetcher = Mock()
+    fetcher.trading_days_calc = None
+    fetcher.get_complete_analysis_data.return_value = analysis_data
+    fetcher.get_option_expirations.return_value = [primary_expiry, last_expiry]
+    fetched_expiries = []
+
+    def fetch_chain(ticker, expiry, **kwargs):
+        fetched_expiries.append(str(expiry))
+        return last_chain if str(expiry) == last_expiry else main_chain
+
+    fetcher.get_option_chain.side_effect = fetch_chain
+    fetcher.get_option_pricing_rate.return_value = analysis_data["option_pricing_rate"]
+    fetcher.get_option_dividend_inputs.return_value = {
+        "schedule": [],
+        "schedule_status": "available",
+        "complete_schedule_confirmed": True,
+        "projection_used": False,
+    }
+    fetcher.get_daily_data.return_value = pd.DataFrame({
+        "Close": [98, 99, 100, 101, 100],
+        "High": [99, 100, 101, 102, 101],
+        "Low": [97, 98, 99, 100, 99],
+        "Open": [98, 99, 100, 101, 100],
+        "Volume": [1000] * 5,
+    })
+    fetcher.option_chain_fallback_sources = []
+    system.fetcher = fetcher
+    system.validator = Mock()
+    system.validator.validate_stock_data.return_value = True
+    system.option_snapshot_store.save_snapshot = Mock(return_value="in_memory_snapshot")
+    system.report_generator.generate = Mock(return_value={})
+
+    with patch("main.ComplexStrategyAnalyzer", Module32Spy):
+        system.run_complete_analysis(
+            "TEST",
+            expiration=primary_expiry,
+            selected_expirations=[primary_expiry, last_expiry],
+        )
+
+    assert last_expiry in fetched_expiries, fetched_expiries
+    assert len(Module32Spy.calls) == 6, Module32Spy.calls
+    first_round = Module32Spy.calls[:3]
+    second_round = Module32Spy.calls[3:]
+    assert all(call[1] == [100.0] and call[2] == [100.0] for call in first_round)
+    assert all(call[1] == [100.0] and call[2] == [100.0] for call in second_round)

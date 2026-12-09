@@ -6451,6 +6451,9 @@ class ReportGenerator:
             # 評分
             score = long_call.get('score', {})
             report += f"  評分: {score.get('total_score', 0)}/100 ({score.get('grade', 'N/A')}) - {score.get('grade_description', '')}\n"
+            relative_iv = (long_call.get('iv_analysis') or {}).get('relative_iv') or {}
+            if relative_iv.get('score') is None:
+                report += "  相對波動率評分: 未提供（缺合約 IV 或可比較的波動率基準）\n"
 
             # Theta
             theta = long_call.get('theta_analysis', {})
@@ -6490,6 +6493,9 @@ class ReportGenerator:
             # 評分
             score = long_put.get('score', {})
             report += f"  評分: {score.get('total_score', 0)}/100 ({score.get('grade', 'N/A')}) - {score.get('grade_description', '')}\n"
+            relative_iv = (long_put.get('iv_analysis') or {}).get('relative_iv') or {}
+            if relative_iv.get('score') is None:
+                report += "  相對波動率評分: 未提供（缺合約 IV 或可比較的波動率基準）\n"
 
             # Theta
             theta = long_put.get('theta_analysis', {})

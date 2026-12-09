@@ -1,15 +1,23 @@
 import math
+import socket
+from collections import defaultdict
 from datetime import date, timedelta
+from functools import partial
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
+import main
+import calculation_layer.module27_multi_expiry_comparison as module27
 from calculation_layer.module16_greeks import GreeksCalculator
 from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
 from calculation_layer.module11_synthetic_stock import SyntheticStockCalculator
 from calculation_layer.module19_put_call_parity import PutCallParityValidator
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator, StrikeAnalysis
 from calculation_layer.model_benchmarks import reference_black_scholes, reference_greeks
+from calculation_layer.module26_long_option_analysis import LongOptionAnalyzer
+from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
 from data_layer.data_fetcher import DataFetcher
 from output_layer.report_generator import ReportGenerator
 from utils.options_calendar import next_standard_monthly_expiration
@@ -492,3 +500,210 @@ def test_parity_transaction_cost_is_fixed_dollars_per_underlying_unit(spot):
     assert result['estimated_edge_after_assumed_costs'] == pytest.approx(0.15)
     assert result['execution_verified'] is False
     assert result['assumed_cost_threshold_unit'] == 'USD per underlying unit'
+
+
+@pytest.fixture
+def block_external_connections_m02(monkeypatch):
+    def fail_connection(*args, **kwargs):
+        pytest.fail("Unexpected network connection in offline M-02 test")
+    monkeypatch.setattr(socket.socket, "connect", fail_connection)
+    monkeypatch.setattr(socket.socket, "connect_ex", fail_connection)
+
+
+@pytest.mark.usefixtures("block_external_connections_m02")
+def test_main_passes_120_percent_to_greeks_and_contracts(monkeypatch):
+    expiry = "2027-01-15"
+    quote = {"strike": 100.0, "bid": 5.0, "ask": 5.2, "lastPrice": 5.1,
+             "implied_volatility_decimal": 1.2}
+    system = main.OptionsAnalysisSystem.__new__(main.OptionsAnalysisSystem)
+    system.fetcher = Mock(use_ibkr=False, ibkr_client=None, trading_days_calc=None)
+    system.fetcher.get_dividend_yield.return_value = 0.0
+    system.fetcher.get_discrete_dividends.return_value = []
+    system.fetcher.get_option_dividend_inputs.return_value = {"schedule": []}
+    system.fetcher.get_option_theoretical_price.return_value = None
+    system.fetcher.get_option_greeks.return_value = None
+    system.validator = Mock()
+    system.validator.validate_stock_data.return_value = True
+    system._prepare_analysis_data = Mock(return_value={
+        "analysis_date": "2026-12-07", "expiration_date": expiry,
+        "current_price": 100.0, "implied_volatility": 25.0,
+        "days_to_expiration": 39, "risk_free_rate": 4.5,
+        "option_pricing_rate": {"rate_decimal": .045, "pricing_eligible": True},
+        "stock_info": {},
+        "atm_option": {"strike": 100.0, "call": dict(quote), "put": dict(quote)},
+        "option_chain": {"calls": [dict(quote)], "puts": [dict(quote)]},
+    })
+    system._build_expiration_context = Mock(return_value={
+        "calendar_days_to_expiration": 39, "trading_days_to_expiration": 27,
+        "days_to_expiration": 39, "time_to_expiration_years": 39 / 365,
+    })
+
+    class ReachedMerge(BaseException):
+        pass
+
+    repricing_inputs = defaultdict(list)
+    merged_ivs = []
+    calculate = main.GreeksCalculator.calculate_all_greeks
+    merge = system._merge_option_contract_metrics
+
+    def capture_greeks(calculator, *args, **kwargs):
+        repricing_inputs[kwargs["option_type"]].append(kwargs["volatility"])
+        return calculate(calculator, *args, **kwargs)
+
+    def capture_merge(*args, **kwargs):
+        merged = merge(*args, **kwargs)
+        merged_ivs.append(merged["implied_volatility_decimal"])
+        if len(merged_ivs) == 2:
+            raise ReachedMerge
+        return merged
+
+    monkeypatch.setattr(main.GreeksCalculator, "calculate_all_greeks", capture_greeks)
+    monkeypatch.setattr(system, "_merge_option_contract_metrics", capture_merge)
+
+    with pytest.raises(ReachedMerge):
+        system.run_complete_analysis("TEST", expiration=expiry)
+
+    iv_results = system.analysis_results["module17_implied_volatility"]
+    observed_ivs = [iv_results[side]["implied_volatility"] for side in ("call", "put")]
+    assert observed_ivs == pytest.approx([1.2, 1.2])
+    assert merged_ivs == pytest.approx([1.2, 1.2])
+    for side in ("call", "put"):
+        assert repricing_inputs[side][-1] == pytest.approx(1.2)
+
+
+@pytest.fixture(params=("call", "put"))
+def long_option_at_120_percent_iv(request):
+    option_type = request.param
+    analyzer = LongOptionAnalyzer()
+    analyze = partial(
+        getattr(analyzer, f"analyze_long_{option_type}"),
+        stock_price=100.0,
+        strike_price=100.0,
+        premium=5.0,
+        days_to_expiration=40,
+        delta=.5,
+        theta=-.04,
+        iv=1.2,
+    )
+    return f"long_{option_type}", analyze
+
+
+@pytest.mark.parametrize(
+    ("volatility_reference", "expected_source", "expected_relative_score"),
+    [
+        pytest.param({}, None, None, id="missing_reference"),
+        pytest.param(
+            {"realized_volatility_pct": 150.0},
+            "option_quote_and_historical_volatility", 100.0, id="historical_volatility",
+        ),
+        pytest.param({"iv_rank": 70.0}, "historical_iv_rank", 30.0, id="iv_rank"),
+    ],
+)
+@pytest.mark.usefixtures("block_external_connections_m02")
+def test_long_option_uses_relative_iv_score(
+    long_option_at_120_percent_iv, volatility_reference, expected_source, expected_relative_score,
+):
+    _, analyze = long_option_at_120_percent_iv
+    result = analyze(**volatility_reference)
+    assert result["status"] == "success"
+    assert result["iv_analysis"]["current_iv"] == pytest.approx(120.0)
+    relative_iv = result["iv_analysis"]["relative_iv"]
+    assert relative_iv["source"] == expected_source
+    if expected_relative_score is None:
+        assert relative_iv["score"] is None
+        assert "relative_iv_reference" in result["score"]["incomplete_inputs"]
+    else:
+        assert relative_iv["score"] == pytest.approx(expected_relative_score)
+
+
+@pytest.mark.usefixtures("block_external_connections_m02")
+def test_module26_report_marks_missing_relative_iv_score_as_unavailable(
+    long_option_at_120_percent_iv, tmp_path,
+):
+    strategy, analyze = long_option_at_120_percent_iv
+    result = analyze()
+    report = ReportGenerator(output_dir=str(tmp_path))._format_module26_long_option_analysis(
+        {strategy: result}, summary={"trade_recommendation": "NO_TRADE"},
+    )
+    assert any(
+        "相對波動率" in line and "未提供" in line and "倉位" not in line
+        for line in report.splitlines()
+    ), report
+
+
+_M02_EXPIRY_IV_FORMATS = (
+    pytest.param(
+        {"implied_volatility_decimal": 1.2, "impliedVolatility": 1.2}, id="decimal_and_legacy",
+    ),
+    pytest.param({"implied_volatility_percent": 120.0}, id="percent"),
+    pytest.param({"impliedVolatility": 1.2}, id="legacy_decimal"),
+)
+
+
+def _compare_expiry_with_120_percent_iv(monkeypatch, iv_fields, *, theta_basis_verified):
+    analyzer = module27.MultiExpiryAnalyzer()
+    context_inputs = []
+    build_context = module27.build_event_volatility_context
+
+    def capture_context(**kwargs):
+        context_inputs.append(kwargs["current_iv"])
+        return build_context(**kwargs)
+
+    monkeypatch.setattr(module27, "build_event_volatility_context", capture_context)
+    atm_call = {"strike": 100.0, "lastPrice": 5.0, "theta": -.04, "delta": .5, **iv_fields}
+    if theta_basis_verified:
+        atm_call.update(theta_day_count_basis="365 calendar days", theta_day_count_basis_verified=True)
+    result = analyzer.analyze_expirations(
+        ticker="TEST", current_price=100.0, strategy_type="long_call",
+        expiration_data=[{"expiration": "2027-01-15", "days": 40, "atm_call": atm_call}],
+        volatility_context={"historical_volatility": .4},
+    )
+    row = result["comparison_table"][0]
+    assert row["iv"] == pytest.approx(120.0)
+    assert row["iv_hv_ratio"] == pytest.approx(3.0)
+    assert context_inputs == pytest.approx([1.2])
+    return row
+
+
+@pytest.mark.parametrize("iv_fields", _M02_EXPIRY_IV_FORMATS)
+@pytest.mark.usefixtures("block_external_connections_m02")
+def test_expiry_base_score_with_missing_theta_basis(monkeypatch, iv_fields):
+    row = _compare_expiry_with_120_percent_iv(monkeypatch, iv_fields, theta_basis_verified=False)
+    assert row["theta_pct"] is None
+    assert row["base_score"] == 60
+
+
+@pytest.mark.parametrize("iv_fields", _M02_EXPIRY_IV_FORMATS)
+@pytest.mark.usefixtures("block_external_connections_m02")
+def test_expiry_base_score_with_verified_theta_basis(monkeypatch, iv_fields):
+    row = _compare_expiry_with_120_percent_iv(monkeypatch, iv_fields, theta_basis_verified=True)
+    assert row["theta_pct"] == pytest.approx(0.8)
+    assert row["base_score"] == 80
+
+
+@pytest.mark.parametrize(("iv", "expected_iv_percent"), [(1.2, 120.0), (.15, 15.0)])
+@pytest.mark.usefixtures("block_external_connections_m02")
+def test_short_option_normalizes_iv_units(iv, expected_iv_percent):
+    result = ShortOptionAnalyzer().analyze_short_put(
+        100.0, 95.0, 2.0, 45, -.25, -.04, iv, contract_multiplier=100,
+    )
+    assert result["relative_iv"]["iv_percent"] == pytest.approx(expected_iv_percent)
+
+
+@pytest.mark.usefixtures("block_external_connections_m02")
+def test_short_option_equivalent_iv_units_give_the_same_relative_score():
+    analyzer = ShortOptionAnalyzer()
+    inputs = dict(
+        stock_price=100.0, strike_price=95.0, premium=2.0, days_to_expiration=45,
+        delta=-.25, theta=-.04, contract_multiplier=100, realized_volatility_pct=50.0,
+    )
+    decimal = analyzer.analyze_short_put(**inputs, iv=.55)
+    percent = analyzer.analyze_short_put(**inputs, iv=55.0)
+
+    for result in (decimal, percent):
+        relative_iv = result["relative_iv"]
+        assert relative_iv["iv_percent"] == pytest.approx(55.0)
+        assert relative_iv["source"] == "option_quote_and_historical_volatility"
+        assert relative_iv["score"] is not None
+    assert decimal["relative_iv"]["score"] == percent["relative_iv"]["score"]
+    assert decimal["score"]["total_score"] == percent["score"]["total_score"]

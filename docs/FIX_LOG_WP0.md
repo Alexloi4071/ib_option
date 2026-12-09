@@ -646,3 +646,29 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - 修改前基線 564 passed、0 failed、1 warning，132.35 秒。M-05／M-08 相關測試重跑 444 passed、0 failed、1 warning，86.11 秒。 [RA-01.log](../output/verify/wp1-reacc/RA-01.log)
 - 證據。 [M-05 UTF-8](../output/verify/wp1-reacc/M-05.log) · [M-08 UTF-8](../output/verify/wp1-reacc/M-08.log)
 - 限制。轉碼保留歷史輸出，原測試時工作樹嘅完整內容屬 UNVERIFIED。重跑標頭只證明今次發布基準。M-10 歷史測試未覆蓋發布基準嘅全套驗收。
+
+### RA-02 舊測試入庫 — STOPPED
+
+- 測試基於 `584e913`。`tests/test_option_calculation_units.py`、`tests/test_entry_exit_timing.py` 同 `tests/test_module27_expiry_choice_integration.py` 保留本輪新增嘅未提交測試。已核對既有測試函式同舊日誌斷言原樣保留。M-07 固定估值時間，並將輸出指向 pytest 暫存目錄。
+- 原測試只喺歷史日誌 → 暫放入規格指定嘅三份測試檔，供本機重現。依規格第 28、41 行，遇到失敗即停，RA-02 未提交。正式程式維持發布基準行為。
+- IBKR session 為 stated=none、mode=offline、port=none、host=none、market_data_type=unknown、session_mismatch=false。
+- 指令為 `D:\anaconda3\python.exe -m pytest -q --tb=short tests/test_option_calculation_units.py tests/test_entry_exit_timing.py tests/test_module27_expiry_choice_integration.py`，設定 `IBKR_ENABLED=False`、`RUN_IBKR_INTEGRATION_TESTS=0`。
+- 結果為 50 passed、9 failed、1 warning，7.92 秒。主流程 Call／Put 嘅 IV 單位、M-04 入場時機及指派 EV、M-07 兩輪 Module 32 主到期日鏈斷言均通過。 [未提交測試日誌](../output/verify/wp1-reacc/RA-02.log)
+
+| 失敗案例 | 舊斷言 | 發布基準實際行為 |
+| --- | --- | --- |
+| Module 26 Call／Put，共 2 例 | IV 120% 固定扣 10 分 | IV 顯示 120%。A-1.8 `5c56e81` 改用相對波動率，案例缺 HV 同 IV Rank，該項分數缺值。 [長倉 IV](../calculation_layer/module26_long_option_analysis.py#L437) |
+| Module 27 三種 IV 欄位，共 3 例 | 到期日基礎分 80 | 三種欄位均得到小數 IV 1.20、顯示 120%、IV/HV 3.0。A-1.11 `191334c` 要求核實 Theta 日基準，舊輸入缺基準時基礎分為 60。同一個小數 IV 案例補上已核實嘅 365 日日基準，基礎分回到 80。 [Theta 輸入](../calculation_layer/module27_multi_expiry_comparison.py#L665) · [分數](../calculation_layer/module27_multi_expiry_comparison.py#L776) |
+| Module 29 四個 IV 輸入，共 4 例 | 用絕對 IV 門檻加 10 或扣 5 分 | `0.55` 正確讀成 55%。A-1.8 以相對波動率取代舊絕對門檻，冇 HV 或 IV Rank 嘅案例顯示該項缺比較基準。 [短倉評分](../calculation_layer/module29_short_option_analysis.py#L242) |
+
+RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝突。續做需要確認可按現行規則核對 IV 單位、相對波動率同 Theta 日基準。RA-03 至 RA-06 待續，整輪重新驗收仍未完成。
+
+### RA-02 按批准條件重驗 — PASS
+
+- 使用者批准只更新 Module 26、Module 27、Module 29 三組斷言，並批准一項限於 `output_layer/report_generator.py:6412-6549` 嘅顯示修正。三個測試檔同該報告格式器變更未推送 GitHub。
+- Module 26 已刪除固定「IV 開頭扣 10 分」斷言。`1.20` 仍顯示 120%；有 HV 或 IV Rank 時驗 `relative_iv.score` 及來源；兩者均缺時驗 `relative_iv.score is None`。舊顯示 → 新顯示：`缺合約 IV 或可比較的波動率基準` → `未提供（缺合約 IV 或可比較的波動率基準）`。只新增兩個 Module 26 Long leg 嘅報告文字，冇改計分邏輯或其他報告格式。
+- Module 27 已拆成三種 IV 輸入格式各自驗證。缺已核實 Theta 日基準時 `base_score == 60`，補齊 `365 calendar days` 且 `theta_day_count_basis_verified=True` 時 `base_score == 80`，兩組均通過。
+- Module 29 已刪除固定 `+10`／`-5` 斷言。`0.55` 同 `55.0` 均顯示 55%，並以相同 HV 50% 驗證相對評分及總分一致，測試通過。
+- 指令：`D:\anaconda3\python.exe -m pytest -q --tb=short tests/test_option_calculation_units.py tests/test_entry_exit_timing.py tests/test_module27_expiry_choice_integration.py`，設定 `IBKR_ENABLED=False`、`RUN_IBKR_INTEGRATION_TESTS=0`。
+- 結果：67 passed、0 failed、1 warning，8.10 秒。 [批准條件測試日誌](../output/verify/wp1-reacc/RA-02.log)
+- RA-02 驗收通過。測試只驗證 IV 單位、相對波動率缺值、Module 27 Theta 基準分支、Module 29 等價輸入，報告格式器只新增指定「未提供」前綴。冇執行 Gateway 或交易指令。
