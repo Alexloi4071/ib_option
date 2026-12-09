@@ -1,0 +1,19 @@
+Tested commit: b6c74b0b8056a9da57c79fe671c10bc48fd8abcc (fresh offline replay in RA-01.log)
+Historical output follows in UTF-8. Original tested checkout: UNVERIFIED in the published history.
+
+M-05 focused + EV regression
+Command: python -m pytest tests/test_expected_value_engine_regime.py -q
+..................                                                       [100%]
+18 passed in 1.71s
+Command: python -m pytest tests/test_expected_value_engine_regime.py tests/test_module22_priority_a3.py tests/test_option_candidate_comparator.py tests/test_cross_ticker_ranker.py tests/test_option_decision_report.py tests/test_report_summary_consistency.py -q
+........................................................................ [ 29%]
+........................................................................ [ 59%]
+........................................................................ [ 89%]
+..........................                                               [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+242 passed, 1 warning in 50.14s

@@ -1,0 +1,30 @@
+Tested commit: b6c74b0b8056a9da57c79fe671c10bc48fd8abcc (fresh offline replay in RA-01.log)
+Historical output follows in UTF-8. Original tested checkout: UNVERIFIED in the published history.
+
+........................................................................ [ 78%]
+....................                                                     [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+92 passed, 1 warning in 42.99s
+
+M-08 OI warning classification, 2026-12-08
+Before correction on 69ec461, OI case tests: 2 failed, 3 passed, 60 deselected, 1 warning in 5.88s. The two 8-day OI cases listed stale_open_interest as an execution blocker.
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+python -m pytest tests/test_cross_ticker_ranker.py tests/test_option_candidate_comparator.py tests/test_joint_option_decision.py tests/test_ibkr_quote_quality.py tests/test_module30_unusual_activity.py tests/test_module31_advanced_metrics.py tests/test_ibkr_option_model_mapping.py tests/test_pipeline_option_diagnostics.py tests/test_provider_degradation_governance.py tests/test_module22_priority_a3.py tests/test_book_logic_strategy_upgrade.py tests/test_report_summary_consistency.py tests/test_option_snapshot_store.py tests/test_underlying_outcome_labeler.py tests/test_label_recommendation_outcomes_cli.py tests/test_validation_report.py -q
+........................................................................ [ 18%]
+........................................................................ [ 37%]
+........................................................................ [ 56%]
+........................................................................ [ 75%]
+........................................................................ [ 94%]
+.....................                                                    [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+381 passed, 1 warning in 87.34s (0:01:27)

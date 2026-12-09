@@ -360,22 +360,22 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-00 Gateway session explicit live/paper — PASS
 
-- Commit: this task's commit — `WP1-min: M-00 Gateway session explicit live/paper`。
+- 發布提交 `f5cd69e`，WP1-min: M-00 explicit Gateway session。
 - Scope: all current tracked Gateway connection paths were audited, including entries outside the original M-00 file list. No live or paper Gateway connection was made during this task. All verification was offline.
 - Files changed (tracked): `config/settings.py`, `data_layer/data_fetcher.py`, `data_layer/ibkr_client.py`, `main.py`, `output_layer/option_decision_report.py`, `output_layer/report_generator.py`, `run_cli_scanner.py`, `run_cli_scanner_tech.py`, `scanner_service.py`, the IBKR/session scripts and batch wrappers listed below, `utils/disconnect_ibkr.py`, the two saved IBKR probe scripts under `output/verify/`, seven focused test files, this FIX_LOG, and the three M-00 verification logs. Local ignored file: `run_batch_resume.ps1` was updated in the working tree and is not tracked.
-- Diff stat: `36 files changed, 800 insertions(+), 140 deletions(-)` in the task-only staged diff before commit.
+- 發布提交共 36 檔，新增 1,124 行，刪除 151 行。原載新增 800 行、刪除 140 行係本機初版嘅統計。以 `git show --shortstat f5cd69e` 核對發布差異。
 - Old behaviour → New behaviour: CLI and wrapper paths could select Live or Paper at import time, from a silent default, or from a fixed port. Each connecting entry now receives an explicit `live` or `paper` choice and resolves its host/port through `resolve_ibkr_connection_target`; no stated mode produces a dry-run, no-connection result.
-- Resolver: `data_layer/ibkr_client.py:257-269` now rejects a missing or invalid mode. `data_layer/ibkr_client.py:335-359` only probes caller-supplied ports. The environment defaults remain unchanged at Paper `4002` and Live `4001` in `config/settings.py:28-29` and the resolver fallback at `data_layer/ibkr_client.py:265-267`.
-- Core/data path: `data_layer/data_fetcher.py:528-537, 853-889` refuses to construct an IBKR client without `IBKR_SESSION_STATED_BY_USER`, and otherwise uses the resolver. `main.py:7749-7774` records the explicit CLI choice and disables IBKR when no choice is supplied. The legacy `IBKR_USE_PAPER` preference remains a compatibility setting and no longer selects the connection for these paths.
-- Scanner paths discovered beyond the original list: `scanner_service.py:101-102, 156-166, 222-237, 602-612, 1368-1377` now carry the selected mode through the primary async connection and both isolated background clients. `run_cli_scanner.py:33-74` and `run_cli_scanner_tech.py:32-73` require `--live` or `--paper` before calling the scanner.
-- Ranking and session wrappers discovered: `scripts/run_cross_ticker_rank_scan.py:44-92, 720-785` adds mutually exclusive mode flags and optional host/port, and no mode follows the dry-run path without constructing `IBKRClient`. `scripts/run_long_call_scan.py:30-60`, `scripts/run_hourly_rth_scan_session.py:65-85, 129-132, 281-303`, and `scripts/run_rth_option_evidence_session.py:30-47, 350-395` carry the stated session into child commands and artifacts. Their batch launchers `scripts/run_long_call_scan_scheduled.bat:3-10`, `scripts/run_hourly_rth_scan_session.bat:3-9`, and `scripts/run_rth_option_evidence_session.bat:4-12` now require the mode argument.
-- Read-only probes discovered: `scripts/probe_provider_connectivity.py:138-176`, `scripts/probe_ibkr_fx_conversion.py:25-32, 121-150`, `scripts/probe_rth_option_quality.py:33-40, 330-359`, and `scripts/validate_price_forecasts.py:26-55, 144-173` now resolve the stated session. Missing mode records `connection_not_attempted` and does not create an IB object or client. `scripts/revalidate_saved_report.py:23-50, 64-85` has no connection path and records the optional stated session in its offline context.
-- Administrative Gateway cleanup discovered: `utils/disconnect_ibkr.py:20-37, 60-71` now requires `--live` or `--paper` and resolves only the selected Gateway port. Its old TWS port list was outside this Gateway-only scope and was removed from this utility's connection target.
-- Saved probe scripts discovered under verification artifacts: `output/verify/p2b_targeted_monitor_local_probe_20261116.py:1-24, 92` and `output/verify/source_review_20261117/probe_paper_capabilities.py:1-30, 47-69` now require an explicit mode, use the resolver, and record stated mode/host/port. The historical launcher `output/rth_evidence_sessions/launch_nvda_20261118_224700.ps1:20-40` remains an archived artifact and was not used or treated as a current entry because it contains a fixed historical Paper-only acceptance window.
-- Local ignored wrapper: `run_batch_resume.ps1:1-15` was updated in the working tree to require `-Mode live|paper`; it is ignored by `.gitignore` and is not part of the tracked commit.
-- Report provenance: `output_layer/option_decision_report.py:238-382` records `ibkr_session_stated_by_user`, `ibkr_session_source`, and `session_mismatch`. A missing statement renders `ibkr_mode=unknown`; a connected port mismatch is surfaced rather than relabelled. `output_layer/report_generator.py:338-353, 881-900`, `scripts/run_long_call_scan.py:322-329`, `scripts/run_hourly_rth_scan_session.py:397-405`, `scripts/run_rth_option_evidence_session.py:299-307`, and `scripts/validate_price_forecasts.py:81-94` include the stated session in saved report output.
-- 2026-12-08 補驗。Paper 實際已連線，掃描成功分支卻遺失聲明模式，成功及缺正股報價分支亦缺連線狀態。`scripts/run_cross_ticker_rank_scan.py:824,948,1059,1107,1194,1212` 從驗證成功的連線傳遞狀態。JSON、Markdown 和 TXT 記錄 Paper、使用者聲明及市場資料類型，連接埠與聲明不符時標為 `UNVERIFIED`。離線重評將原快照行情標為歷史資料，避免把歷史連線或 `ibkr_disabled` 當成這次的決策原因。 [報告正規化](../output_layer/option_decision_report.py#L238)
-- 模擬 `--paper` 以自訂埠 4006 連線。成功分支的 `ibkr_mode=unknown`、`ibkr_connected=false`、`market_data_type=null` 改為 `paper`、`true`、`1`。缺正股報價時保留 `blocked` 結果及已連線的證據。離線重評的當次模式為 `unknown`，連接埠和行情類型為空。既有測試斷言全部保留，新增這三種路徑的檢查及兩種報告的 `UNVERIFIED` 斷言。 [回歸測試](../tests/test_ibkr_report_metadata.py#L82)
+- Resolver 要求有效模式。預設 Paper 4002、Live 4001 可由環境覆寫。預檢只探測指定連接埠。 [解析](../data_layer/ibkr_client.py#L257) · [預檢](../data_layer/ibkr_client.py#L335) · [設定](../config/settings.py#L28)
+- DataFetcher 取得聲明模式後先建立 IBKR client。CLI 在無聲明時走停用 IBKR 嘅流程。 [DataFetcher](../data_layer/data_fetcher.py#L856) · [CLI](../main.py#L7679)
+- Scanner 同 CLI 傳遞聲明模式至共用唯讀連線同深入分析。 [Scanner 連線](../scanner_service.py#L202) · [深入分析](../scanner_service.py#L549) · [Scanner CLI](../run_cli_scanner.py#L33) · [技術分析 CLI](../run_cli_scanner_tech.py#L32) · [Scanner 入口](../scanner_service.py#L1254)
+- 排名及時段批次將聲明模式傳入掃描及輸出。 [跨標的模式](../scripts/run_cross_ticker_rank_scan.py#L88) · [預演及解析](../scripts/run_cross_ticker_rank_scan.py#L773) · [Long Call](../scripts/run_long_call_scan.py#L36) · [每小時掃描](../scripts/run_hourly_rth_scan_session.py#L65) · [證據掃描](../scripts/run_rth_option_evidence_session.py#L45) · [排程 Long Call](../scripts/run_long_call_scan_scheduled.bat#L3) · [每小時批次](../scripts/run_hourly_rth_scan_session.bat#L3) · [證據批次](../scripts/run_rth_option_evidence_session.bat#L4) · [PowerShell 預檢](../scripts/wp0_live_batch_20261201.ps1#L1)
+- 唯讀探測按聲明模式解析連接埠。保存報告覆核係離線入口。 [供應商](../scripts/probe_provider_connectivity.py#L137) · [FX](../scripts/probe_ibkr_fx_conversion.py#L121) · [期權行情](../scripts/probe_rth_option_quality.py#L320) · [日線](../scripts/validate_price_forecasts.py#L26) · [保存報告](../scripts/revalidate_saved_report.py#L23)
+- Gateway 清理工具要求明確聲明及解析指定連接埠。 [解析](../utils/disconnect_ibkr.py#L20) · [入口](../utils/disconnect_ibkr.py#L62)
+- 保存嘅驗證探測指令要求聲明模式。舊 2026-11-18 launcher 屬本機歷史材料，發布樹缺檔。 [監察探測](../output/verify/p2b_targeted_monitor_local_probe_20261116.py#L12) · [能力探測](../output/verify/source_review_20261117/probe_paper_capabilities.py#L17)
+- 本機忽略嘅 `run_batch_resume.ps1` 據歷史記錄曾加入 `-Mode live|paper`，其本機內容屬 UNVERIFIED。
+- 報告工作階段記錄聲明、來源同不符欄位。 [報告正規化](../output_layer/option_decision_report.py#L238) · [TXT](../output_layer/report_generator.py#L896) · [跨標的報告](../scripts/run_cross_ticker_rank_scan.py#L302) · [Long Call](../scripts/run_long_call_scan.py#L322) · [每小時報告](../scripts/run_hourly_rth_scan_session.py#L397) · [時段報告](../scripts/run_rth_option_evidence_session.py#L299) · [預測驗證](../scripts/validate_price_forecasts.py#L81)
+- 2026-12-08 歷史補驗修正成功掃描及缺少正股報價時遺失工作階段。保存快照重評標明歷史行情，已知連接埠不符時標示 `UNVERIFIED`。 [連線狀態](../scripts/run_cross_ticker_rank_scan.py#L823) · [結果來源](../scripts/run_cross_ticker_rank_scan.py#L1194) · [報告正規化](../output_layer/option_decision_report.py#L238)
+- 歷史補驗用 mock 覆蓋已知連接埠不符、Paper 掃描成功、缺少正股報價及離線重評。 [工作階段](../tests/test_ibkr_report_metadata.py#L83) · [掃描](../tests/test_ibkr_report_metadata.py#L137) · [保存快照](../tests/test_ibkr_report_metadata.py#L196)
 - 修正前新測試有 4 項失敗、5 項通過。修正後的 8 個測試檔共 77 項通過、1 項警告，11.03 秒。補驗修改了掃描入口、報告的工作階段段落、對應測試、這份紀錄及 `M-00.log`，共 5 個檔案，增加 161 行、減少 24 行。補驗未連接 Gateway，Paper RTH 重驗列入 M-10。 [補驗命令及日誌](../output/verify/wp1-min/M-00.log)
 - Web UI decision: `web not used — deferred`. `web_layer/app.py:43` and `web_ui/web_app.py:37` instantiate services without a mode, and the data/scanner services refuse a connection without a stated session. M-09 is skipped as instructed.
 - Acceptance scan: `output/verify/wp1-min/M-00-source-scan.log` records all connection call sites and remaining port literals. Remaining `4001/4002` literals are resolver/settings defaults, settings validation, explanatory text, and the M-00 session batch fallback. No `IBKR_USE_PAPER = False` import-time selector remains.
@@ -399,7 +399,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-02 IV 單位 — PASS
 
-- 提交訊息為 `WP1-min: M-02 preserve decimal IV`。基線為 `ab6e3ec`。
+- 發布提交 `cbe4969`，發布父提交 `3744c5f`。歷史測試基線 **UNVERIFIED — hash not in repo**，原日誌指本機開發歷史。今輪在發布基準重跑 IV 單位及估值測試。 [離線基線](../output/verify/wp1-reacc/RA-01.log)
 - 主流程讀取期權鏈 IV 及寫回 Module 17 計算結果時，均透過 `volatility_units` 處理單位。原先把明確的小數 IV `1.20` 換算成 `0.012`。修正後，Call 及 Put 的 Module 17、Greeks 重算與合約欄位均取得 `1.20`，百分比欄位為 `120.0`。寫回使用 Module 17 未經百分比欄位四捨五入的小數值。[IV 讀取](../main.py#L3387) · [合約寫回](../main.py#L660)
 - Module 26 原先以 1.2% 評估 `1.20`。修正後，以 120% 套用原有高 IV 扣 10 分規則。Module 27 識別明確的小數與百分比欄位，模型輸入為 `1.20`，顯示欄位為 120%。在歷史波動率為 40% 的驗收案例，IV/HV 由 `0.03` 修正為 `3.0`。[Module 26](../calculation_layer/module26_long_option_analysis.py#L434) · [Module 27](../calculation_layer/module27_multi_expiry_comparison.py#L654)
 - Module 29 原先把 `0.55` 及 `1.20` 當成低於 20%，扣 5 分。修正後，55% 及 120% 按原有高於 50% 的門檻加 10 分。15% 的測試案例仍符合扣 5 分的條件，缺失或無效 IV 跳過 IV 評分。[Module 29](../calculation_layer/module29_short_option_analysis.py#L238)
@@ -408,7 +408,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-03 短倉止損與倉位 — PASS
 
-- 提交訊息為 `WP1-min: M-03 size shorts by risk capital`。基線為 `67abc1c`。
+- 發布提交 `6a835c8`，發布父提交 `cbe4969`。歷史測試基線 **UNVERIFIED — hash not in repo**。今輪在發布基準重跑短倉張數同止損所在嘅報告測試。 [離線基線](../output/verify/wp1-reacc/RA-01.log)
 - $2.00 短倉在原有 50% 止損比例下，回補止損價由 $1.00 改為 $3.00。若四捨五入令極低權利金嘅回補價等於入場價，止損價按美分向上取整。
 - $16,640 帳戶嘅 5% 預算係 $832。原版會按 $0.50 權利金建議 16 張。修正後，缺少每張保證金或最大虧損時回傳 0 張及 `short_sizing_requires_margin_or_max_loss`。每張需要 $10,000 資金嘅現金擔保 Put 亦回傳 0 張。
 - 短倉以每張所需資金與最大虧損中較高嘅可用數值計張數。短 Put 以行使價減權利金再乘合約乘數及張數計最大虧損。單腿短 Call 嘅最大虧損標為 `unlimited`。決策已核實備兌時，使用股票連同期權嘅組合風險欄位。單一及多倉位計算均移除權利金倍數估算。Long 以權利金預算計算，保留原有最低一張規則。[倉位計算](../calculation_layer/module28_position_calculator.py#L73)
@@ -418,7 +418,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-04 策略方向與指派 EV — PASS
 
-- 提交訊息為 `WP1-min: M-04 align single-leg timing and assignment EV`。基線為 `09fac3d`。
+- 發布提交 `0a85117`，發布父提交 `6a835c8`。歷史測試基線 **UNVERIFIED — hash not in repo**。今輪在發布基準重跑入場時機同候選比較測試。 [離線基線](../output/verify/wp1-reacc/RA-01.log)
 - 入場時機原先對四種策略一律用損益兩平距離觸發等待。修正後，例子中損益兩平距離 8%、預期波幅 5% 時，Long 回傳 `wait`，Short 可進入人工評估。Short 案例仍會因闊價差回傳 `wait`。[入場時機](../calculation_layer/entry_exit_timing.py#L50)
 - 入場時機、跨標的掃描及單腿損益診斷使用同一方向映射。Long Call／Short Put 向上，Long Put／Short Call 向下。測試以股價 105 同觸發價 100 驗證三條路徑四種策略。[方向映射](../calculation_layer/entry_exit_timing.py#L9) · [掃描](../calculation_layer/cross_ticker_ranker.py#L1199) · [損益診斷](../calculation_layer/pipeline_option_diagnostics.py#L681)
 - 指派懲罰 20% 下，短倉合約 EV −$500 原先顯示 −$400，修正後為 −$600。正 EV +$500 嘅同一案例為 +$400。[指派 EV](../calculation_layer/option_candidate_comparator.py#L831)
@@ -427,7 +427,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-05 提早平倉估值與 EV 評分 — PASS
 
-- Commit: `cb3f191` — `WP1-min: M-05 early-hold EV and risk denominator`
+- 發布實作提交 `bf6b24b`，WP1-min: M-05 early-hold EV and risk denominator。歷史測試工作樹 **UNVERIFIED — hash not in repo**。 [發布基準重跑](../output/verify/wp1-reacc/RA-01.log)
 - Files changed: `calculation_layer/expected_value_engine.py`; `tests/test_expected_value_engine_regime.py`; this FIX_LOG; `output/verify/wp1-min/M-05.log`.
 - Old behaviour → New behaviour: 提早平倉把持有日當到期日並只用內含價值 → 以持有日的標的分布及剩餘 DTE 用 Black–Scholes 評估期權市價。到期案例保留純內含價值。事件 IV 回落只在事件已發生且尚有時間價值時重估市價，並以同一標的分布對 Long／Short 等額反向反映。IV/HV >= 1.25 不再把模擬波動率加 0.08。Short Put 回報分母由權利金改為 `K - premium` 的每股最大虧損，無限風險 Short Call 不報回報比率。EV overlay 只透過 EV 一次加入，分數不再重複加 overlay。
 - Old assertion → New assertion: 舊事件測試要求到期仍有 Long premium 扣減 → 驗證到期事件時間價值調整為 `$0`，7 日提早平倉仍有剩餘時間價值，事件後 Long／Short 的市價調整等額反向，並驗證 Short Put 的 `$20 / $9,900 ≈ 0.00202` 回報比率。
@@ -439,7 +439,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-06 方向只作評估 — PASS
 
-- Commit: this task's commit — `WP1-min: M-06 direction assessment only`
+- 發布實作提交 `bc69f63`，WP1-min: M-06 direction assessment only。
 - Files changed: `calculation_layer/joint_option_decision.py`; `calculation_layer/cross_ticker_ranker.py`; `output_layer/report_generator.py`; `tests/test_joint_option_decision.py`; `tests/test_option_decision_report.py`; this FIX_LOG; `output/verify/wp1-min/M-06.log`.
 - User decision: “direction should only be assessed, and counter-trend (逆勢) options must still be shown and labelled.” This is implemented in the joint candidate metrics, candidate gate audit, and report output.
 - Old behaviour → New behaviour: 方向不吻合／中性／缺失可使 joint comparison 失去候選；ranker 將方向標成 BLOCKER；獨立策略沒有 `selected_candidate` 時報告立即回傳觀望 → 方向以 `aligned=1.0`、`neutral/unavailable=0.5`、`against=0.0` 評分並列出警告。此分數只影響候選排序，不是資格閘門。方向不再加入 selection blockers。ranker gate 對不吻合標 WARNING，明確記錄 `selection_gate=false`。獨立 scope 報告會先讀策略結果；沒有可列結果時，明確顯示 `NO_TRADE (no joint candidate)`。備兌短 Call 的方向沿用共同決策之持股加 Call 部位基礎。
@@ -450,7 +450,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-07 Module 32 主到期日鏈配對 — PASS
 
-- Commit: `e5c9089` — `WP1-min: M-07 restore primary expiry chain`
+- 發布實作提交 `873a333`，WP1-min: M-07 restore primary expiry chain。原引用識別本機開發提交。
 - Files changed: `main.py`; this FIX_LOG; `output/verify/wp1-min/M-07.log`. The Module 27 expiry loop is unchanged.
 - Old behaviour → New behaviour: Module 27 的最後迴圈會把 `calls_df`／`puts_df` 留在最後處理的到期日，第二輪 Module 30、31、32 卻配上主到期日 DTE → 在第二輪模組之前，按 `analysis_data['expiration_date']` 從已保存的 `option_chain_by_expiry` 取回主到期日 Call／Put 鏈。若主鏈不存在，清空兩側資料，讓相關模組略過，避免把其他到期日鏈與主到期日 DTE 混算。
 - Old assertion → New assertion: 原有測試沒有覆蓋兩個到期日的第二輪鏈傳遞。兩到期日端到端 fixture 使用主鏈 K=100、最後到期鏈 K=200，確認最後到期日確實有被抓取，並斷言第二輪 Module 32 的垂直價差、Iron Condor、Straddle／Strangle 六次呼叫全部收到 K=100 主鏈。完整 fixture 與呼叫記錄見 [M-07.log](../output/verify/wp1-min/M-07.log)。
@@ -461,7 +461,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ### M-08 Ranker-to-joint provider evidence gate — PASS
 
-- Commit: this task's commit — `WP1-min: M-08 require provider evidence review`
+- 發布實作提交 `1583c76`，WP1-min: M-08 require provider evidence review。歷史測試工作樹 **UNVERIFIED — hash not in repo**。 [發布基準重跑](../output/verify/wp1-reacc/RA-01.log)
 - Files changed: `calculation_layer/cross_ticker_ranker.py`; `calculation_layer/joint_option_decision.py`; `tests/test_cross_ticker_ranker.py`; this FIX_LOG; `output/verify/wp1-min/M-08.log`.
 - Old behaviour → New behaviour: the ranker-to-joint conversion could turn provider-evidence-only warnings into `pass` when `execution_blocked` was false, or `blocked` when an older row explicitly listed only those warnings → exchange provenance, OI freshness, and quote-condition gaps now produce `review_required`. Unclassified blocks, non-provider execution reasons, and mismatched underlying prices remain `blocked`; a clean row remains `pass`.
 - Old assertion → New assertion: no test covered provider evidence through ranker-to-joint conversion → added a provider-gap-only row test requiring `review_required` and a clean-row test requiring `pass`. The existing comparator provider-evidence test remains unchanged.
@@ -475,7 +475,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 ### M-10 修正後驗收（2026-12-08 美東）— Paper 流程通過，資料稽核 PARTIAL
 
 - 提交訊息為 `WP1-min: M-10 verify read-only Paper acceptance`。本次提交包括 FIX_LOG、測試與稽核日誌、NVDA 歷史快照重評，共 16 個檔案、378,456 行新增。Paper 原始行情、排名報告及逐列稽核留在本機，提交的核對紀錄保留統計及 SHA-256。驗收階段改動的生產程式及測試斷言均為 0。
-- 驗收版本為 `032fd18`，包含 M-00 `376a6fb` 及 M-08 `032fd18` 的補修。隔離分支 `codex/wp1-min-revision` 依原順序保留 M-00 至 M-08 各一個提交。M-09 沿用 `web not used — deferred`。
+- 歷史 M-10 日誌由發布提交 `90f5d96` 保存。原日誌嘅測試版本 **UNVERIFIED — hash not in repo**，指本機修訂分支。已核對兩個 M-08 版本嘅 Python 差異只有空白字元。以下測試早於附錄 A，RA-05 將另驗發布基準。M-09 沿用 `web not used — deferred`。
 - 受影響測試 661 項通過、1 項警告，121.67 秒。全套測試 1,159 項通過、1 項跳過、5 項警告，209.15 秒，兩次皆為 0 項失敗。日誌載明執行指令及版本。 [受影響測試](../output/verify/wp1-min/M-10-rerun-baseline.log) · [全套測試](../output/verify/wp1-min/M-10-rerun-full.log)
 - NVDA 2026-11-25 保存快照重評的來源 SHA-256 前後一致。256 個候選中 35 個可供覆核、221 個只供診斷，四策略最終合資格數均為 0。K=115 賣出認沽在 H1（合約比較）及 H2（四策略決策）均為 `review_required`。報價條件、交易所來源、交割條款及接貨資金待查，逆勢列為提示。報告首段顯示使用保存行情。 [重評日誌](../output/verify/wp1-min/M-10-rerun-nvda.log) · [K=115 判定及核對紀錄](../output/verify/wp1-min/M-10-rerun-nvda/K115-gates.json) · [NVDA 報告](../output/verify/wp1-min/M-10-rerun-nvda/NVDA/report_NVDA_20261125_224305_integrated.txt)
 - 稽核結果 `PARTIAL`。逐列核對 256 個候選、1,176 個公式欄位，報告披露 `PASS`，重建差異 0。88 列的入場報價缺失，包括 44 列缺 Ask、44 列缺 Bid。供應商報價真實性、原始報價條件、OI 生效日及實證勝率仍未驗證。 [稽核日誌](../output/verify/wp1-min/M-10-rerun-nvda-audit.log) · [稽核 JSON](../output/verify/wp1-min/M-10-rerun-nvda/acceptance.json)
@@ -499,7 +499,7 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 
 ## WP1-minimal 附錄 A
 
-使用者在 Paper 唯讀驗收後確認接續附錄工作。由驗收版本 `3322018` 依文件次序處理，在 `codex/wp1-min-revision` 記錄每項修正與證據。
+使用者在歷史 Paper 唯讀驗收後確認接續附錄工作。發布線由保存該輪驗收證據嘅 `90f5d96` 起依序移植附錄 A。歷史修訂分支起點 **UNVERIFIED — hash not in repo**。
 
 ### A-1.1 支持／阻力區間 — PASS
 
@@ -628,3 +628,21 @@ IBKR 原始 OI 值與 OI 日期是獨立欄位。程式在有 OI 值及觀察時
 - 由 GitHub `ib_option/main` 的 `5d63e06` 順序套入 WP1 差異。對照修訂分支確認 142 個提交範圍的檔案均已納入，包含三項代碼刪除。兩份先前遠端缺少的驗證腳本隨 M-00 納入。FIX_LOG 合併舊紀錄及本次修訂。出版提交亦移除 Module 29 兩個行末空格，AST 與測試版本相同。
 - 發布候選 `f20df1d` 的離線全套測試為 1,205 通過、0 失敗、1 跳過、5 警告，165.41 秒。跳過的是需要 Gateway 的整合測試。 [發布候選測試](../output/verify/wp1-min/publish-full.log)
 - 用修訂版離線重評 12 月 8 日 Paper 唯讀保存快照。NVDA 與 GOOG 共 338 張合約、676 列候選、核對 4,424 個公式欄位，差異 0。兩個標的各為 `NO_TRADE`、合資格 0。44 列缺入場價，稽核為 `PARTIAL`。快照 SHA-256 前後一致。 [保存快照回歸](../output/verify/wp1-min/final-saved-paper.log)
+
+## WP1-reacceptance
+
+本輪採用 2026-12-09 Option A，基準 `b6c74b0b8056a9da57c79fe671c10bc48fd8abcc`。證據來源以發布分支歷史核對。`web not used — deferred`。T-36 維持 `PARTIAL`，供應商金鑰撤銷／輪替及 Git 歷史清理由使用者處理。推定 OI 日期只供流動性覆核。
+
+### RA-01 證據來源及編碼 — PASS
+
+- 提交為本段所在嘅 WP1-reacc: RA-01 verify evidence provenance。可用 `git log --format=%H --grep='^WP1-reacc: RA-01 '` 查閱。
+- 檔案為本 FIX_LOG 嘅 M-00 至附錄 A 來源紀錄同本段，以及 `output/verify/wp1-reacc/` 內嘅重發及重跑日誌。
+- 舊 → 新。歷史提交引用改為發布分支可追溯嘅實作或父提交。只存在本機舊歷史嘅測試版本標明 **UNVERIFIED — hash not in repo**。M-05／M-08 由 UTF-16LE 重發為 UTF-8，保留歷史正文，標頭指向本輪重跑。
+- 舊 → 新。M-00 改用發布提交 `f5cd69e` 嘅 36 檔、+1,124/−151 同發布基準行號。`git show --format=fuller --shortstat f5cd69e` 顯示作者日期 2026-12-03，提交日期 2026-12-09。`git log -g --all --grep-reflog='M-00 explicit Gateway session'` 記錄本機修訂分支 amend 加入 12 月 8 日補驗、發布分支再 cherry-pick。舊日誌第 13 行係本機整組基線，第 14 行係補修前嘅原 M-00。兩項均可在本機 Git 物件核對，發布線均列 **UNVERIFIED — hash not in repo**。 [歷史 M-00 日誌](../output/verify/wp1-min/M-00.log#L13)
+- 本項無測試斷言改動。IBKR session 為 stated=none、mode=offline、port=none、host=none、market_data_type=unknown、session_mismatch=false。
+- 指令使用 `IBKR_ENABLED=False`、`RUN_IBKR_INTEGRATION_TESTS=0`。兩條成功指令如下，首次列入不存在嘅測試檔名喺收集階段停止，已一併保留日誌。
+  - 基線 `D:\anaconda3\python.exe -m pytest -q tests/test_option_calculation_units.py tests/test_ibkr_local_calculation_fallback.py tests/test_volatility_units.py tests/test_module26_long_option_analysis.py tests/test_module29_probability_terms.py tests/test_entry_exit_timing.py tests/test_option_candidate_comparator.py tests/test_assignment_risk_priority_a1.py tests/test_module27_expiry_choice_integration.py tests/test_module32_contract_terms.py tests/test_ibkr_connection_target.py tests/test_ibkr_report_metadata.py tests/test_ibkr_option_model_mapping.py tests/test_ibkr_quote_quality.py tests/test_ibkr_helpers.py tests/test_joint_option_decision.py tests/test_option_decision_report.py tests/test_report_summary_consistency.py tests/test_final_trade_plan.py tests/test_cross_ticker_ranker.py tests/test_cross_ticker_rank_runner.py tests/test_pipeline_option_diagnostics.py tests/test_expected_value_engine_regime.py tests/test_module22_priority_a3.py tests/test_provider_degradation_governance.py tests/test_module30_unusual_activity.py tests/test_module31_advanced_metrics.py tests/test_revalue_saved_option_snapshot.py tests/test_saved_rth_acceptance_audit.py`。
+  - M-05／M-08 重跑 `D:\anaconda3\python.exe -m pytest -q tests/test_expected_value_engine_regime.py tests/test_module22_priority_a3.py tests/test_option_candidate_comparator.py tests/test_cross_ticker_ranker.py tests/test_option_decision_report.py tests/test_report_summary_consistency.py tests/test_joint_option_decision.py tests/test_ibkr_quote_quality.py tests/test_module30_unusual_activity.py tests/test_module31_advanced_metrics.py tests/test_ibkr_option_model_mapping.py tests/test_pipeline_option_diagnostics.py tests/test_provider_degradation_governance.py tests/test_book_logic_strategy_upgrade.py tests/test_option_snapshot_store.py tests/test_underlying_outcome_labeler.py tests/test_label_recommendation_outcomes_cli.py tests/test_validation_report.py`。
+- 修改前基線 564 passed、0 failed、1 warning，132.35 秒。M-05／M-08 相關測試重跑 444 passed、0 failed、1 warning，86.11 秒。 [RA-01.log](../output/verify/wp1-reacc/RA-01.log)
+- 證據。 [M-05 UTF-8](../output/verify/wp1-reacc/M-05.log) · [M-08 UTF-8](../output/verify/wp1-reacc/M-08.log)
+- 限制。轉碼保留歷史輸出，原測試時工作樹嘅完整內容屬 UNVERIFIED。重跑標頭只證明今次發布基準。M-10 歷史測試未覆蓋發布基準嘅全套驗收。
