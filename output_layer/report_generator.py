@@ -11162,7 +11162,7 @@ def _report_generator_format_option_candidate_comparison(self, comparison: dict)
         lines.append('四策略獨立損益（共用同一波動率輸入）：' if independent else '四策略共同決策（共用同一標的分布）：')
         sigma = _number(joint.get('forecast_volatility_decimal'), percent=True)
         if sigma is not None:
-            lines.append(f'  共同年化波動率：{sigma:.2f}%；基準預期股價回報為零；技術方向只作' + ('背景註解。' if independent else '篩選。'))
+            lines.append(f'  共同年化波動率：{sigma:.2f}%；基準預期股價回報為零；技術方向只作背景註解。')
         if joint.get('reason'):
             lines.append(f"  共同模型狀態：{joint['reason']}")
         for strategy, item in (joint.get('strategy_summary') or {}).items():
@@ -11174,7 +11174,15 @@ def _report_generator_format_option_candidate_comparison(self, comparison: dict)
                 m = row.get('joint_metrics') or {}
                 if m.get('position_basis') == 'covered_stock_plus_call':
                     label = '備兌賣出看漲（持股加期權總倉位）'
-                lines.append(f'  {label}：{_contract_text(row)}；共同條件通過 {item.get("eligible_count", 0)} 個。')
+                direction_assessment = m.get('direction_assessment') or 'unavailable'
+                direction_label = {
+                    'aligned': '順勢', 'against': '逆勢',
+                    'neutral': '中性', 'unavailable': '未取得',
+                }.get(direction_assessment, '待覆核')
+                lines.append(
+                    f'  {label}：{_contract_text(row)}；direction: {direction_assessment}（{direction_label}）；'
+                    f'共同條件通過 {item.get("eligible_count", 0)} 個。'
+                )
                 lines.append(
                     f'    資金需求 {_money(m.get("capital_required_per_contract"))}；'
                     f'最大損失 {_money(m.get("max_loss_per_contract"))}；'

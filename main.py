@@ -7585,10 +7585,11 @@ def main():
                        help='使用 IBKR 數據源 (需要 TWS/Gateway 運行)')
     
     # IBKR 模式選擇
-    parser.add_argument('--live', action='store_true', default=False,
-                       help=f"使用 IBKR Live 賬戶 ({live_target['mode_label']} via {live_target['platform']} {live_target['host']}:{live_target['port']})")
-    parser.add_argument('--paper', action='store_true', default=False,
-                       help=f"使用 IBKR Paper Trading 賬戶 ({paper_target['mode_label']} via {paper_target['platform']} {paper_target['host']}:{paper_target['port']})")
+    ibkr_mode_group = parser.add_mutually_exclusive_group()
+    ibkr_mode_group.add_argument('--live', action='store_true', default=False,
+                                 help=f"使用 IBKR Live 賬戶 ({live_target['mode_label']} via {live_target['platform']} {live_target['host']}:{live_target['port']})")
+    ibkr_mode_group.add_argument('--paper', action='store_true', default=False,
+                                 help=f"使用 IBKR Paper Trading 賬戶 ({paper_target['mode_label']} via {paper_target['platform']} {paper_target['host']}:{paper_target['port']})")
     
     # 到期日過濾
     parser.add_argument('--monthly-only', action='store_true', default=False,
@@ -7652,11 +7653,6 @@ def main():
     
     args = parser.parse_args()
     
-    # 處理 IBKR Live/Paper 模式選擇
-    if args.live and args.paper:
-        print("錯誤: 不能同時指定 --live 和 --paper，請只選擇其中一個")
-        return
-        
     # 解析現有持倉 --position ("VZ 2026-06-18 49.5 P")
     is_existing_position = False
     if args.position:

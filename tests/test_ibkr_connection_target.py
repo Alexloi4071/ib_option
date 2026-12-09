@@ -59,6 +59,18 @@ def test_cross_ticker_parser_requires_choice_to_enable_gateway(monkeypatch):
     assert paper_target['port'] == 4006
 
 
+def test_main_rejects_both_live_and_paper_before_analysis(monkeypatch):
+    import main
+    import sys
+
+    monkeypatch.setattr(sys, 'argv', ['main.py', '--ticker', 'AAPL', '--live', '--paper'])
+
+    with pytest.raises(SystemExit) as error:
+        main.main()
+
+    assert error.value.code == 2
+
+
 def test_resolve_ibkr_connection_target_rejects_missing_or_invalid_mode():
     with pytest.raises(ValueError, match="explicitly stated"):
         resolve_ibkr_connection_target(mode=None)

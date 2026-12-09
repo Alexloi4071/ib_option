@@ -1,0 +1,13 @@
+Tested commit: 61a0549373d0415a2915e902da995d8536deccec
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Gateway session: stated=none, mode=offline, port=none, host=none, market_data_type=unknown, session_mismatch=false.
+No Gateway connection, market-data request, order, or placeOrder call.
+Command: python -m pytest -q --tb=short tests/test_ibkr_connection_target.py tests/test_ibkr_report_metadata.py tests/test_joint_option_decision.py tests/test_option_decision_report.py tests/test_report_summary_consistency.py tests/test_cross_ticker_rank_runner.py tests/test_json_export_stability.py
+Persistent regression cases: both --live/--paper rejection, stated paper plus custom port 4005, and joint-scope counter-trend rendered label.
+Focused acceptance probes:
+PASS both --live and --paper are rejected before analysis (argparse exit 2).
+PASS stated paper plus custom port 4005 renders session_mismatch: unknown (custom port).
+PASS joint-scope counter-trend candidate renders direction: against (??).
+PASS no stale direction-filter wording at the three listed production sites.
+pytest result: 187 passed, 0 failed, 1 warning in 5.89s.
+Finished UTC: 2026-12-09T17:35:46.810481+00:00

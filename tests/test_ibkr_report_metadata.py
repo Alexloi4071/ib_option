@@ -102,6 +102,27 @@ def test_stated_paper_with_live_gateway_port_records_mismatch():
     assert "UNVERIFIED" in render_option_decision_report(result, ticker="NVDA")
 
 
+def test_stated_paper_with_custom_gateway_port_records_unknown_mismatch():
+    result = {
+        "ibkr_session_stated_by_user": "paper",
+        "ibkr_enabled": True,
+        "ibkr_context": {
+            "host": "127.0.0.1",
+            "port": 4005,
+            "client_id": 1404,
+            "connection": "connected",
+            "market_data": {"code": 1, "data_type": "Live"},
+        },
+    }
+
+    session = build_ibkr_session_metadata(result)
+
+    assert session["session_mismatch"] == "unknown (custom port)"
+    assert "session_mismatch: unknown (custom port)" in render_option_decision_report(
+        result, ticker="NVDA"
+    )
+
+
 def test_missing_stated_mode_is_unknown_even_when_port_is_live():
     session = build_ibkr_session_metadata({
         "mode": "live",

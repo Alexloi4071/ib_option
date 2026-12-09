@@ -231,7 +231,7 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
         'direction_context': dict(direction_context or {}), 'strategy_summary': {},
         'limitations': [
             ('四策略分別分析及排名；不合併 Long Call 與 Short Put，也不產生跨策略優勝者。'
-             if independent else '共同分布採用同一個有來源的波動率輸入和零預期股價回報基準；技術方向只作方向篩選，不轉成勝率或漂移。'),
+             if independent else '共同分布採用同一個有來源的波動率輸入和零預期股價回報基準；技術方向只作排序背景，不轉成勝率或漂移。'),
             '方向判斷目前只使用日線價格技術資料；公司新聞／消息情緒尚未接入共同決策。',
             '機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。',
             '回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。',

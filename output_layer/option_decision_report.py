@@ -338,11 +338,14 @@ def build_ibkr_session_metadata(result: dict) -> dict:
                 connected_mode = port_mode
     except (TypeError, ValueError):
         connected_mode = None
-    session_mismatch = bool(
-        stated_mode in {"live", "paper"}
-        and connected_mode in {"live", "paper"}
-        and stated_mode != connected_mode
-    )
+    if connected_port is not None and port_mode is None and not uses_saved_snapshot:
+        session_mismatch = "unknown (custom port)"
+    else:
+        session_mismatch = bool(
+            stated_mode in {"live", "paper"}
+            and connected_mode in {"live", "paper"}
+            and stated_mode != connected_mode
+        )
     session_source = (
         "user_stated" if stated_mode else
         "inferred_from_port" if port_mode else
@@ -412,9 +415,15 @@ def _ibkr_session_lines(session: dict) -> list[str]:
     opra = session.get("opra_subscribed")
     if opra in (None, "unknown_verify_in_client_portal", "unknown — verify in Client Portal"):
         opra = "未知，請於 Client Portal 核實"
+    mismatch = session.get("session_mismatch")
+    mismatch_text = (
+        mismatch if isinstance(mismatch, str)
+        else "true" if mismatch is True else "false"
+    )
     lines = [
         f"IBKR 工作階段：啟用={enabled}；連線={connected}；模式={mode}；連接埠={session.get('ibkr_port') or '未提供'}；Client ID={session.get('client_id') or '未提供'}。",
-        f"用戶聲明工作階段：{session.get('ibkr_session_stated_by_user') or '未提供'}；來源={session.get('ibkr_session_source') or 'unknown'}；工作階段不符={session.get('session_mismatch') is True}。",
+        f"用戶聲明工作階段：{session.get('ibkr_session_stated_by_user') or '未提供'}；來源={session.get('ibkr_session_source') or 'unknown'}；工作階段不符={mismatch_text}。",
+        f"session_mismatch: {mismatch_text}。",
         f"市場資料類型：{market_type if market_type is not None else '未提供'}（{market_label}）；來源={session.get('market_data_type_source') or '未提供'}；OPRA={opra}。",
         f"本機觀察時間：美東={session.get('observed_at_et') or '未提供'}；澳門={session.get('observed_at_local') or '未提供'}；供應商時間戳={session.get('provider_timestamp') or '未提供'}。",
     ]
@@ -451,6 +460,13 @@ def _candidate_lines(result: dict, ticker: str, expiry: str, strategy: str, cand
         f"  到期獲利機率 {_percent(metrics.get('probability_of_profit_at_expiry'), probability=True)}。",
         f"  期間觸及行使價機率 {_percent(metrics.get('probability_of_touch_strike'), probability=True)}。",
     ]
+    direction_assessment = metrics.get("direction_assessment")
+    if direction_assessment:
+        direction_label = {
+            "aligned": "順勢", "against": "逆勢",
+            "neutral": "中性", "unavailable": "未取得",
+        }.get(direction_assessment, "待覆核")
+        lines.append(f"  direction: {direction_assessment}（{direction_label}）。")
     if not debit:
         lines.extend([
             f"  模型資金需求 {_money(metrics.get('capital_required_per_contract'))}。",
@@ -1458,14 +1474,14 @@ def render_option_decision_report(result: dict, *, ticker: str, source_path: Pat
             direction_bias = str(decision.get("direction_bias") or "unavailable").lower()
             direction_label = direction_labels.get(direction_bias, "未取得")
             if decision.get("direction_status") != "available" or direction_bias == "unavailable":
-                lines.append('技術方向資料未取得；保留四策略獨立分析，入場前須確認方向。' if independent else "共同決策方向閘門：方向資料未取得；不推薦方向性單腿策略。")
+                lines.append('技術方向資料未取得；保留四策略獨立分析，入場前須確認方向。' if independent else "共同決策方向評估：方向資料未取得；不提供方向性排序偏好。")
             elif direction_bias == "neutral":
-                lines.append('技術方向中性；四策略獨立列示，沒有已確認的方向性入場訊號。' if independent else "共同決策方向閘門：技術方向中性；四種單腿策略均有方向曝險，本次不推薦。")
+                lines.append('技術方向中性；四策略獨立列示，沒有已確認的方向性入場訊號。' if independent else "共同決策方向評估：技術方向中性；不提供方向性排序偏好。")
             else:
-                lines.append(f'日線技術判讀{direction_label}；只註明各策略是否順勢，保留全部四策略，不調整模型機率。' if independent else f"共同決策方向閘門：日線技術判讀{direction_label}；只篩選策略方向，不調整模型機率。")
+                lines.append(f'日線技術判讀{direction_label}；只註明各策略是否順勢，保留全部四策略，不調整模型機率。' if independent else f"共同決策方向評估：日線技術判讀{direction_label}；只作候選排序背景，不調整模型機率。")
             direction_context = decision.get("direction_context") or {}
             if direction_context.get("news_sentiment_included") is False:
-                lines.append('技術背景只納入日線價格資料，未納入公司新聞或消息情緒。' if independent else "方向篩選只納入日線價格技術資料，未納入公司新聞或消息情緒。")
+                lines.append('技術背景只納入日線價格資料，未納入公司新聞或消息情緒。')
         if isinstance(reference, dict):
             reference_quote = _find_quote(result, ticker, expiry, reference)
             stock_quote = reference_quote.get("stock_quote_context") or {}

@@ -646,11 +646,13 @@ def test_report_states_the_joint_direction_gate_and_missing_news_context():
         direction_bias="bearish", direction_status="available",
         direction_context={"source": "daily_price_technical_only", "news_sentiment_included": False},
     )
+    decision["diagnostic_candidate"]["joint_metrics"]["direction_assessment"] = "against"
 
     text = render_option_decision_report(result, ticker="NVDA")
 
-    assert "共同決策方向閘門：日線技術判讀偏空；只篩選策略方向，不調整模型機率。" in text
-    assert "方向篩選只納入日線價格技術資料，未納入公司新聞或消息情緒。" in text
+    assert "共同決策方向評估：日線技術判讀偏空；只作候選排序背景，不調整模型機率。" in text
+    assert "技術背景只納入日線價格資料，未納入公司新聞或消息情緒。" in text
+    assert "direction: against（逆勢）" in text
 
 
 def test_report_explains_underlying_snapshot_gate_and_candidate_count():

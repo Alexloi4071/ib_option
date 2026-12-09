@@ -672,3 +672,16 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - 指令：`D:\anaconda3\python.exe -m pytest -q --tb=short tests/test_option_calculation_units.py tests/test_entry_exit_timing.py tests/test_module27_expiry_choice_integration.py`，設定 `IBKR_ENABLED=False`、`RUN_IBKR_INTEGRATION_TESTS=0`。
 - 結果：67 passed、0 failed、1 warning，8.10 秒。 [批准條件測試日誌](../output/verify/wp1-reacc/RA-02.log)
 - RA-02 驗收通過。測試只驗證 IV 單位、相對波動率缺值、Module 27 Theta 基準分支、Module 29 等價輸入，報告格式器只新增指定「未提供」前綴。冇執行 Gateway 或交易指令。
+
+### RA-03 M-00／M-06 殘留修正 — PASS
+
+- Commit: 本段所在提交 `WP1-reacc: RA-03 fix session and direction residuals`。
+- Files changed: `main.py`、`output_layer/option_decision_report.py`、`calculation_layer/joint_option_decision.py`、`output_layer/report_generator.py`、`tests/test_ibkr_connection_target.py`、`tests/test_ibkr_report_metadata.py`、`tests/test_option_decision_report.py`、本 FIX_LOG 及 `output/verify/wp1-reacc/RA-03.log`。
+- Old behaviour → New behaviour：`main.py` 以兩個獨立 boolean flags 接受同時指定 `--live --paper`，程式先進入 Live 分支。現改為 `argparse` mutually-exclusive group，兩個 flags 立即拒絕，唔建立分析流程或連線。
+- Old behaviour → New behaviour：連接埠係非預設值時，工作階段只會比較聲明模式同 4001／4002 嘅解析結果，其他連接埠可能顯示 `False`。現行自訂連接埠顯示 `session_mismatch: unknown (custom port)`，唔將未知關係當成相符。
+- Old behaviour → New behaviour：共同決策報告使用「方向篩選」字眼。現改為「方向評估」及「候選排序背景」，並喺共同決策候選列出 `direction: aligned / against / neutral / unavailable` 及中文標籤。方向仍然唔轉成勝率，亦唔會新增選擇阻擋。
+- `direction_score` 仍保留作共同範圍排序嘅第一項。佢係透明嘅方向排序背景分，候選行現時會直接顯示 `direction: against（逆勢）`，所以逆勢列唔會被隱藏。獨立策略範圍仍只作策略內排序。
+- Test command：`python -m pytest -q --tb=short tests/test_ibkr_connection_target.py tests/test_ibkr_report_metadata.py tests/test_joint_option_decision.py tests/test_option_decision_report.py tests/test_report_summary_consistency.py tests/test_cross_ticker_rank_runner.py tests/test_json_export_stability.py`。
+- Test result：`187 passed、0 failed、1 warning、5.89 秒`。Persistent tests 覆蓋兩 flags 拒絕、自訂 4005 顯示 unknown、共同範圍逆勢文字。Focused acceptance probe 亦確認三個生產檔案已無「方向篩選」。 [RA-03.log](../output/verify/wp1-reacc/RA-03.log)
+- IBKR session：stated=none、mode=offline、port=none、host=none、market_data_type=unknown、session_mismatch=false。冇連接 Gateway、冇請求行情、冇下單或 `placeOrder`。
+- Known limitation：RA-03 未做 Paper RTH 驗收。規格要求嘅 Paper 流程留到 RA-06。自訂連接埠模式只作工作階段證據標示，唔會推測該埠實際係 Live 或 Paper。
