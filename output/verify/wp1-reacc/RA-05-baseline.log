@@ -1,0 +1,15 @@
+Tested commit: 2f460ed3166be846cd8897990a89d4d6758c61aa
+RA-05 baseline before further edits. IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+Gateway session: stated=none, mode=offline, port=none, host=none, market_data_type=unknown, session_mismatch=false.
+Command: python -m pytest -q --tb=short tests/test_option_calculation_units.py tests/test_dividend_aware_iv.py tests/test_american_option_pricer.py tests/test_cross_ticker_ranker.py tests/test_cross_ticker_rank_runner.py tests/test_option_decision_report.py tests/test_saved_rth_acceptance_audit.py tests/test_json_export_stability.py
+=== output ===
+........................................................................ [ 33%]
+........................................................................ [ 67%]
+....................................................................     [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+212 passed, 1 warning in 37.52s

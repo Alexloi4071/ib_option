@@ -697,3 +697,17 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - RA-04 受影響回歸：`python -m pytest -q --tb=short tests/test_option_calculation_units.py tests/test_dividend_aware_iv.py tests/test_american_option_pricer.py tests/test_cross_ticker_ranker.py tests/test_cross_ticker_rank_runner.py tests/test_option_decision_report.py tests/test_saved_rth_acceptance_audit.py tests/test_json_export_stability.py` → **212 passed、0 failed、1 warning、35.28 秒**。新增歐式 Vega 股息回歸、缺值 headline 及內部排序保留測試已包含在內。 [RA-04 日誌](../output/verify/wp1-reacc/RA-04.log)
 - 擴展回歸：Module 22、Module 47、EV、資料品質、報告一致性及相關排名測試共 **361 passed、0 failed、1 warning**。完整輸出及指令記錄在同一份 [RA-04 日誌](../output/verify/wp1-reacc/RA-04.log)。
 - RA-04 結果：A-1.3、A-1.15 已修正並有測試；A-1.8、A-1.10 按規格保留已知限制。全程離線，未進行 Paper／Live 驗收。
+
+### RA-05 完整離線驗收、NVDA 重評及稽核 — PARTIAL
+
+- 測試基線：`2f460ed3166be846cd8897990a89d4d6758c61aa` 上指定 RA-04 受影響測試為 **212 passed、0 failed、1 warning**。 [RA-05 baseline](../output/verify/wp1-reacc/RA-05-baseline.log)
+- 完整套件：同一最終 RA-04 提交執行 `python -m pytest -q`，結果 **1,234 passed、1 failed、1 skipped、5 warnings、190.68 秒**。 [完整套件日誌](../output/verify/wp1-reacc/RA-05-full-suite.log)
+- 唯一失敗係既有 `tests/test_data_fetcher_default_expiry_integration.py::test_complete_analysis_data_requests_nearest_listed_expiry_in_default_window`。測試 fixture 將 `options_calendar` 時間固定為 2026-11-06，但生產 DataFetcher 的期權交易時段檢查使用當前 2026-12-15，固定嘅 2026-12-11 已不再是有效交易時段，因此未請求期權鏈。呢個係測試日期固定與現實日期漂移造成嘅既有測試問題，本 RA-05 沒有改生產程式、沒有刪除或放寬斷言。
+- NVDA 重評使用保存快照 `D:\option_trading_system\output\cross_ticker_rankings\paper_20261125_224305_NVDA_20261231_rth.json`。來源 SHA-256 `ad26a84d5cd57fdbcebdf3003d0678e612f53ef3001f5a9ce102ce16e6b7ce16`；來源快照及其原始行情未納入本工作樹 Git，故以下重評統計全部 **UNVERIFIED**，只作離線重現。重評輸出、報告及 audit 在 [RA-05-nvda](../output/verify/wp1-reacc/RA-05-nvda/)。
+- UNVERIFIED 重評統計：256 列候選、35 列可供複核、221 列僅供診斷、四策略合資格均為 0。RA-05 新排名 headline 分數對缺少必要輸入的列顯示 `None`，內部只保留排序，與 RA-04 新規格一致。
+- K=115 Short Put UNVERIFIED trace：H1 合約比較及 H2 四策略決策均為 `review_required`；報價條件、交易所來源、交割條款及接貨資金證據不足，方向 `against` 只作提示，`direction_selection_gate=false`。H2 仍為 `NO_TRADE`，沒有選中合約。
+- K=115 EV／PoP 變化解釋：`$258.55`／`91.16%` 屬獨立排名器 `ensemble_expected_value` 欄位；`$232.46`／`87.81%` 屬共同四策略分布模型 `joint_metrics.expected_value_per_contract` 及其 PoP。兩者使用不同模型、波動率輸入及損益組合，唔係同一數值被重算成另一數值，亦唔係經驗勝率。
+- 四個正股值均有來源差異：`141.705` 是 IBKR 正股最新成交觀察；`141.575` 是共同模型採用的正股買賣盤中價；`141.545` 是另一個合約觀察時間的正股買賣盤中價及 EV 使用值；`141.85461426` 是 IBKR option model Greeks 內含正股價。保存資料將它們標記為不同來源／觀察時點，沒有把它們當成同一筆行情。
+- NVDA audit 結果為 `PARTIAL`、report disclosure `PASS`、比較錯誤 0。128 張合約、256 列候選、1,176 個公式欄位逐列核對；完整候選稽核仍有 88 列缺少數值損益輸入。`provider_price_truth_verified=false`、`empirical_probabilities_verified=false`、`quote_condition_and_oi_asof_verified=false` 均維持未驗證。 [RA-05 acceptance.json](../output/verify/wp1-reacc/RA-05-nvda/acceptance.json)
+- 與上一輪保存 NVDA audit 比較：候選數及 128 張合約維持，公式差異維持 0；供應商價格真值、實證機率、報價條件及 OI as-of 維持未驗證。RA-05 沒有把離線重評提升成交易驗收。
+- RA-05 結果為 `PARTIAL`。完整套件尚有一個日期漂移測試失敗，保存 NVDA 快照不在 Git，audit 的資料真值及經驗機率項目仍未通過。沒有連接 Gateway 或交易指令。

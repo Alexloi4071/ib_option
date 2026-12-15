@@ -1,0 +1,20 @@
+Tested final RA-04 commit: 2f460ed3166be846cd8897990a89d4d6758c61aa
+RA-05 offline acceptance summary. No Gateway, market-data request, order, or placeOrder call.
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+
+Baseline: 212 passed, 0 failed, 1 warning. See RA-05-baseline.log.
+Full suite: 1234 passed, 1 failed, 1 skipped, 5 warnings, 190.68s. See RA-05-full-suite.log.
+Failure: tests/test_data_fetcher_default_expiry_integration.py::test_complete_analysis_data_requests_nearest_listed_expiry_in_default_window
+Failure cause: fixture freezes 2026-11-06 while production expiry-session validation uses current 2026-12-15, so fixed 2026-12-11 is inactive. Production code unchanged.
+
+Saved source: D:\option_trading_system\output\cross_ticker_rankings\paper_20261125_224305_NVDA_20261231_rth.json
+Source SHA-256: ad26a84d5cd57fdbcebdf3003d0678e612f53ef3001f5a9ce102ce16e6b7ce16 (source is outside this Git worktree, therefore UNVERIFIED)
+Revaluation candidates: 256; reviewable=35; diagnostic=221
+Eligible by strategy: long_call=0, long_put=0, short_call=0, short_put=0
+K=115 H1/H2: review_required; H2 NO_TRADE; direction=against; direction_selection_gate=false; no selected candidate.
+K=115 model split: ensemble_expected_value diagnostic EV=258.55 and PoP=91.16%; joint_metrics EV=232.46202620392324 and PoP=87.80921042619632%. These are different models, not one value reinterpreted.
+Underlying values: 141.705 latest stock observation; 141.575 common calculation basis; 141.545 per-contract stock midpoint used for the K=115 row; 141.85461426 IBKR option-model underlying. Source labels and observation times remain separate.
+
+Audit status=PARTIAL; internal_consistency=PARTIAL; report_disclosure={'status': 'PASS', 'errors': [], 'report_sha256': '08fdcfaf0bb4c63cff6a29220acbc61d5d561b5bdb83f2b205e23a7aaf09a96f', 'no_trade_surfaces_block': False, 'probability_calibration_labeled': True, 'scope': 'saved_txt_decision_disclosure_only'}; provider_price_truth_verified=False; empirical_probabilities_verified=False; quote_condition_and_oi_asof_verified=False
+Audit counts: source_contracts=128; expected_candidates=256; recomputed=256; compared=256; formula_fields=1176; limitations={'missing_numeric_payoff_input': 88, 'persisted_full_candidate_rows': 256}; errors=[]
+All saved-snapshot numbers are UNVERIFIED because the original snapshot is not committed in this repository.
