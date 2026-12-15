@@ -1033,8 +1033,11 @@ def _strategy_rank_detail_lines(result: dict, ticker: str, expiry: str, strategy
             for offset in range(0, len(component_values), 4)
         ] or ["未提供"]
         fallback_note = (
-            "（含缺值代入分）" if row.get("ranking_component_fallbacks") else ""
-            if row.get("ranking_score_input_status") == "provided_inputs" else "（舊報告分項基準未確認）"
+            "（缺少排名輸入；僅供內部排序）"
+            if row.get("ranking_component_fallbacks")
+            else ""
+            if row.get("ranking_score_input_status") == "provided_inputs"
+            else "（舊報告分項基準未確認）"
         )
         lines.extend([
             f"      {index}. K={_strike(row.get('strike'))}；排名={_fixed(row.get('strategy_rank'), 0)}；"

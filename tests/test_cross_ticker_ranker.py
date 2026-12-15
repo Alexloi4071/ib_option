@@ -641,7 +641,8 @@ def test_rank_candidates_penalizes_missing_spread_as_unavailable_not_zero_cost()
     }])
     assert ranked[0]['ranking_components']['spread_penalty'] is None
     assert ranked[0]['ranking_component_fallbacks']['spread_penalty'] == 100.0
-    assert ranked[0]['ranking_score'] < 0
+    assert ranked[0]['ranking_score'] is None
+    assert ranked[0]['ranking_score_input_status'] == 'uses_missing_input_fallbacks'
 
 
 def test_multi_ticker_scan_balances_limited_diagnostic_rows_and_reports_all_candidates():
@@ -1315,3 +1316,21 @@ def test_ranker_discloses_defaults_separately_from_computed_scores():
         assert row['ranking_component_fallbacks'][feature] == 50.0
     assert row['liquidity_selection']['volume_score'] == 0.0
     assert 'volume' not in row['ranking_component_fallbacks']
+    assert row['ranking_score'] is None
+
+
+def test_ranker_keeps_internal_order_when_headline_score_is_unavailable():
+    ranked = rank_candidates([
+        {
+            'ticker': 'LOW', 'status': 'priced', 'strategy': 'long_call',
+            'expected_value_per_contract': 10.0,
+        },
+        {
+            'ticker': 'HIGH', 'status': 'priced', 'strategy': 'long_call',
+            'expected_value_per_contract': 20.0,
+        },
+    ], limit=2)
+
+    assert [row['ticker'] for row in ranked] == ['HIGH', 'LOW']
+    assert all(row['ranking_score'] is None for row in ranked)
+    assert all('_ranking_sort_score' not in row for row in ranked)

@@ -2518,12 +2518,24 @@ def _has_comparable_entry_quote(row: Dict[str, Any]) -> bool:
         return False
     return _safe_float(row.get("comparison_cost_per_contract")) is not None
 
+def _ranking_sort_value(row: Dict[str, Any]) -> float:
+    """Return the private sort value without exposing fallback scores."""
+    value = _safe_float(row.get("_ranking_sort_score"))
+    if value is None:
+        value = _safe_float(row.get("ranking_score"))
+    return value if value is not None else -math.inf
+
+
 def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
                     *, balance_coverage: bool = False) -> List[Dict[str, Any]]:
     rows = []
     for item in candidates or []:
         if not isinstance(item, dict) or item.get("status") not in {"priced", "available"}: continue
         row = _enrich_ranking_features(item)
+        # This is an internal ordering value only.  It is removed before the
+        # row leaves this function so a fallback-filled score cannot be
+        # mistaken for an observed headline metric.
+        row.pop("_ranking_sort_score", None)
         raw_ev = row.get("diagnostic_expected_value_per_contract")
         if raw_ev is None:
             raw_ev = row.get("expected_value_per_contract")
@@ -2616,8 +2628,10 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         eligibility = str(row.get("ranking_eligibility") or "").strip().lower()
         if eligibility not in {"review_candidate", "diagnostic_only"}:
             eligibility = "diagnostic_only" if execution_blocked else "review_candidate"
+        sort_score = round(score, 4)
         row.update({
-            "ranking_score": round(score, 4),
+            "ranking_score": sort_score if not fallback_values else None,
+            "_ranking_sort_score": sort_score,
             "ranking_score_input_status": "uses_missing_input_fallbacks" if fallback_values else "provided_inputs",
             "ranking_component_fallbacks": fallback_values,
             "ranking_components": {
@@ -2668,7 +2682,7 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
     for row in rows:
         grouped.setdefault(str(row.get("strategy_rank_group") or "unknown"), []).append(row)
     for strategy, strategy_rows in grouped.items():
-        strategy_rows.sort(key=lambda row: row["ranking_score"], reverse=True)
+        strategy_rows.sort(key=_ranking_sort_value, reverse=True)
         for rank, row in enumerate(strategy_rows, 1):
             row["strategy_rank"] = rank
             row["strategy_candidate_count"] = len(strategy_rows)
@@ -2683,7 +2697,7 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         rows,
         key=lambda row: (
             _eligibility_priority(row),
-            -float(row["ranking_score"]),
+            -_ranking_sort_value(row),
             str(row.get("strategy_rank_group") or ""),
             str(row.get("ticker") or ""),
             str(row.get("expiration") or ""),
@@ -2692,7 +2706,10 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
     )
     max_rows = max(1, int(limit))
     if not balance_coverage:
-        return ordered[:max_rows]
+        selected = ordered[:max_rows]
+        for row in selected:
+            row.pop("_ranking_sort_score", None)
+        return selected
 
     target_tickers = {
         str(row.get("ticker") or "").upper()
@@ -2741,7 +2758,7 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
                 strategy_counts[item[0][2]],
                 expiry_counts[item[0][1]],
                 stratum_counts[item[0]],
-                -item[1]["ranking_score"],
+                -_ranking_sort_value(item[1]),
                 item[0],
             ),
         )
@@ -2751,7 +2768,10 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         ticker_counts[key[0]] += 1
         expiry_counts[key[1]] += 1
         strategy_counts[key[2]] += 1
-    return sorted(selected, key=lambda row: row["ranking_score"], reverse=True)
+    selected = sorted(selected, key=_ranking_sort_value, reverse=True)
+    for row in selected:
+        row.pop("_ranking_sort_score", None)
+    return selected
 
 def summarize_rankings(ranked: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     groups: Dict[str, Dict[str, Any]] = {}

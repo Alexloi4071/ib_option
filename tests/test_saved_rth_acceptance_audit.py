@@ -232,7 +232,7 @@ def test_full_candidate_audit_detects_duplicate_persisted_identity(tmp_path):
 
 def test_full_candidate_audit_detects_non_payoff_field_mismatch(tmp_path):
     payload = _evidence()
-    payload["candidate_audit_rows"][0]["ranking_score"] += 1.0
+    payload["candidate_audit_rows"][0]["ranking_score"] = 1.0
     source, report = _write_inputs(tmp_path, payload)
 
     result = audit(source, report=report)

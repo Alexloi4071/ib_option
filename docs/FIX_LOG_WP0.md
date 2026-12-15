@@ -685,3 +685,15 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - Test result：`187 passed、0 failed、1 warning、5.89 秒`。Persistent tests 覆蓋兩 flags 拒絕、自訂 4005 顯示 unknown、共同範圍逆勢文字。Focused acceptance probe 亦確認三個生產檔案已無「方向篩選」。 [RA-03.log](../output/verify/wp1-reacc/RA-03.log)
 - IBKR session：stated=none、mode=offline、port=none、host=none、market_data_type=unknown、session_mismatch=false。冇連接 Gateway、冇請求行情、冇下單或 `placeOrder`。
 - Known limitation：RA-03 未做 Paper RTH 驗收。規格要求嘅 Paper 流程留到 RA-06。自訂連接埠模式只作工作階段證據標示，唔會推測該埠實際係 Live 或 Paper。
+
+### RA-04 附錄 A 部分項目 — PASS（A-1.3／A-1.15 修正；A-1.8／A-1.10 已知限制）
+
+- 測試基準以 `ccf4dca492aed09c45030ecdada5fba8941573d0` 為已存在提交，修正於其後工作樹離線完成。沒有連接 Gateway、請求行情、下單或呼叫 `placeOrder`。
+- A-1.3 舊行為 → 新行為：歐式 `calculate_vega(..., is_american=False)` 用未調整正股及連續股息輸入計算 Vega，與同一合約價格的離散股息現值調整不一致 → 先按定價路徑扣除到期前離散股息現值並停用連續股息，再用調整後輸入計算 Vega。新增中央差分測試，確認 Vega 與同一離散股息定價路徑的價格斜率一致。
+- A-1.15 舊行為 → 新行為：缺少排名輸入時，內部 50.0 代入值會直接寫入 headline `ranking_score` → headline `ranking_score=None`，缺值改列入 `ranking_component_fallbacks`，內部只保留不可輸出的排序值。輸出報告顯示「未提供（缺少排名輸入；僅供內部排序）」；完整輸入時仍輸出計算分數。候選策略內排序次序保留，暫存排序欄位會在輸出前移除。
+- A-1.8 已知限制：Greeks／相對波動率重評分仍未以樣本外資料校準，分數只可作策略內排名，不能比較成跨標的或經驗勝率。沒有新增或虛構校準結果。
+- A-1.10 已知限制：PoP 已移除而未接入 Module 29 Short 分數，Short 分數不包含 PoP。沒有把未接入的 PoP 重新硬接入，也沒有改動該分數門檻。
+- 測試斷言變更：`tests/test_saved_rth_acceptance_audit.py` 原本以 `ranking_score += 1.0` 製造稽核差異。因缺值 headline 現為 `None`，改為直接寫入錯誤值 `1.0`，仍驗證稽核能識別 `ranking_score` 不一致。
+- RA-04 受影響回歸：`python -m pytest -q --tb=short tests/test_option_calculation_units.py tests/test_dividend_aware_iv.py tests/test_american_option_pricer.py tests/test_cross_ticker_ranker.py tests/test_cross_ticker_rank_runner.py tests/test_option_decision_report.py tests/test_saved_rth_acceptance_audit.py tests/test_json_export_stability.py` → **212 passed、0 failed、1 warning、35.28 秒**。新增歐式 Vega 股息回歸、缺值 headline 及內部排序保留測試已包含在內。 [RA-04 日誌](../output/verify/wp1-reacc/RA-04.log)
+- 擴展回歸：Module 22、Module 47、EV、資料品質、報告一致性及相關排名測試共 **361 passed、0 failed、1 warning**。完整輸出及指令記錄在同一份 [RA-04 日誌](../output/verify/wp1-reacc/RA-04.log)。
+- RA-04 結果：A-1.3、A-1.15 已修正並有測試；A-1.8、A-1.10 按規格保留已知限制。全程離線，未進行 Paper／Live 驗收。

@@ -220,6 +220,12 @@ def test_combined_report_includes_saved_model_inputs_without_refetching_or_mixin
     assert "本次未執行：舊版單股流程的公允價值、PE 估值" in text
     assert "舊版日期的行情" not in text
 
+    result["ranked"][0]["ranking_score"] = None
+    result["ranked"][0]["ranking_score_input_status"] = "uses_missing_input_fallbacks"
+    result["ranked"][0]["ranking_component_fallbacks"] = {"iv_hv_fit": 50.0}
+    fallback_text = render_option_decision_report(result, ticker="NVDA")
+    assert "診斷分數=未提供（缺少排名輸入；僅供內部排序）" in fallback_text
+
 
 def test_report_uses_common_payoff_and_distinguishes_profit_touch_and_max_profit():
     result = saved_result()

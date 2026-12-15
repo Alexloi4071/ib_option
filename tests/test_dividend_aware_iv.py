@@ -1,6 +1,7 @@
 import pytest
 
 from calculation_layer.module15_black_scholes import BlackScholesCalculator
+from calculation_layer.module16_greeks import GreeksCalculator
 from calculation_layer.module17_implied_volatility import ImpliedVolatilityCalculator
 from calculation_layer.american_option_pricer import AmericanOptionPricer
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator
@@ -29,6 +30,33 @@ def test_european_put_can_trade_below_undiscounted_intrinsic():
 
     assert result.converged
     assert result.implied_volatility == pytest.approx(0.23, abs=1e-5)
+
+
+def test_european_vega_uses_same_discrete_dividend_adjustment_as_price():
+    calculator = GreeksCalculator()
+    pricing = BlackScholesCalculator()
+    args = dict(
+        stock_price=100.0,
+        strike_price=105.0,
+        risk_free_rate=0.04,
+        time_to_expiration=0.75,
+        volatility=0.31,
+        option_type='call',
+        dividend_yield=0.03,
+        discrete_dividends=[(0.25, 2.0), (1.25, 5.0)],
+    )
+
+    vega = calculator.calculate_vega(**args, is_american=False)
+    bump = 1e-5
+    high = pricing.calculate_option_price(
+        **{**args, 'volatility': args['volatility'] + bump},
+    ).option_price
+    low = pricing.calculate_option_price(
+        **{**args, 'volatility': args['volatility'] - bump},
+    ).option_price
+    expected = (high - low) / (2 * bump) / 100.0
+
+    assert vega == pytest.approx(expected, rel=1e-6, abs=1e-8)
 
 
 def test_european_iv_uses_same_discrete_dividend_inputs_for_price_and_slope():

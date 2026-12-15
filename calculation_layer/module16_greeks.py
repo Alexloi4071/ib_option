@@ -586,16 +586,43 @@ class GreeksCalculator:
                 )
                 vega = max(0.0, vega_bump_res.american_price - am_result.american_price)
             else:
+                # Keep the European Vega inputs identical to the pricing path.
+                # Discrete dividends are represented by their present value in
+                # the adjusted spot, with continuous yield disabled after the
+                # adjustment.  Using the unadjusted spot here would make Vega
+                # inconsistent with the option price and IV solver.
+                calc_stock_price = stock_price
+                calc_dividend_yield = dividend_yield
+                if discrete_dividends and time_to_expiration > 0:
+                    valid_divs = [
+                        (t_div, amount)
+                        for t_div, amount in discrete_dividends
+                        if 0 < t_div <= time_to_expiration
+                    ]
+                    if valid_divs:
+                        pv_divs = sum(
+                            amount * math.exp(-risk_free_rate * t_div)
+                            for t_div, amount in valid_divs
+                        )
+                        calc_stock_price = max(0.01, stock_price - pv_divs)
+                        calc_dividend_yield = 0.0
+
                 # 計算 d1
                 d1, _ = self.bs_calculator.calculate_d1_d2(
-                    stock_price, strike_price, risk_free_rate,
-                    time_to_expiration, volatility, dividend_yield
+                    calc_stock_price, strike_price, risk_free_rate,
+                    time_to_expiration, volatility, calc_dividend_yield
                 )
                 
                 # 計算 Vega
                 # ν = S × N'(d1) × √T / 100
                 sqrt_t = math.sqrt(time_to_expiration)
-                vega = stock_price * math.exp(-dividend_yield * time_to_expiration) * self.bs_calculator.normal_pdf(d1) * sqrt_t / 100
+                vega = (
+                    calc_stock_price
+                    * math.exp(-calc_dividend_yield * time_to_expiration)
+                    * self.bs_calculator.normal_pdf(d1)
+                    * sqrt_t
+                    / 100
+                )
                 
             logger.debug(f"  Vega: {vega:.6f}")
             

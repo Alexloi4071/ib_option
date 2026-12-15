@@ -1,0 +1,20 @@
+Tested commit: ccf4dca492aed09c45030ecdada5fba8941573d0 plus RA-04 working-tree changes.
+RA-04 is offline only. No Gateway, market-data request, order, or placeOrder call.
+IBKR_ENABLED=False RUN_IBKR_INTEGRATION_TESTS=0
+
+=== A-1.3 / A-1.15 focused and affected regression ===
+Command: python -m pytest -q --tb=short tests/test_option_calculation_units.py tests/test_dividend_aware_iv.py tests/test_american_option_pricer.py tests/test_cross_ticker_ranker.py tests/test_cross_ticker_rank_runner.py tests/test_option_decision_report.py tests/test_saved_rth_acceptance_audit.py tests/test_json_export_stability.py
+=== output ===........................................................................ [ 33%]
+........................................................................ [ 67%]
+....................................................................     [100%]
+============================== warnings summary ===============================
+..\anaconda3\Lib\site-packages\eventkit\util.py:21
+  D:\anaconda3\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+212 passed, 1 warning in 35.28s
+
+=== Expanded RA-04 regression ===
+Command: python -m pytest -q --tb=short tests/test_dividend_aware_iv.py tests/test_cross_ticker_ranker.py tests/test_option_decision_report.py tests/test_saved_rth_acceptance_audit.py tests/test_ibkr_option_model_mapping.py tests/test_pipeline_option_diagnostics.py tests/test_module22_priority_a3.py tests/test_module47_event_vol_crush.py tests/test_expected_value_engine_regime.py tests/test_provider_degradation_governance.py tests/test_report_summary_consistency.py tests/test_cross_ticker_rank_runner.py tests/test_json_export_stability.py
+=== result recorded separately: 361 passed, 0 failed, 1 warning ===
