@@ -1,0 +1,27 @@
+{
+  "tested_commit": "8acd8fa357a40e9631f19487ffcdd772598e76df",
+  "ra": "RA-06",
+  "mode": "paper",
+  "ibkr_session_stated_by_user": "paper",
+  "ibkr_host": "127.0.0.1",
+  "ibkr_port": 4002,
+  "read_only": true,
+  "order_submission": "disabled",
+  "placeOrder_called": false,
+  "checked_at_utc": "2026-12-15T06:33:05.229164+00:00",
+  "checked_at_et": "2026-12-15T01:33:05.229164-05:00",
+  "rth_status": "before_open",
+  "nyse_calendar_available": true,
+  "tcp_listener_4002": true,
+  "preflight_status": "stopped",
+  "reason": "outside_us_equity_rth",
+  "ranking_artifact_written": false,
+  "tickers": [
+    "NVDA",
+    "GOOG",
+    "KO",
+    "META"
+  ],
+  "expiration": "2026-12-31",
+  "note": "RA-06 requires a fresh read-only Paper RTH run. No ranking artifact is created when pre-flight stops."
+}

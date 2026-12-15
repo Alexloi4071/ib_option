@@ -1,0 +1,7 @@
+Tested commit: 8acd8fa357a40e9631f19487ffcdd772598e76df
+RA-06 fresh read-only Paper pre-flight. No Gateway data request, ranking artifact, order, or placeOrder call.
+Session: stated=paper, mode=paper, host=127.0.0.1, port=4002, read_only=true, order_submission=disabled.
+Checked ET: 2026-12-15T01:33:05.229164-05:00; RTH status: before_open; TCP listener 4002: True.
+Pre-flight stopped: outside_us_equity_rth. No ranking artifact written.
+Tickers planned: NVDA GOOG KO META; expiration requested: 2026-12-31.
+A fresh Paper RTH run remains outstanding for a future NYSE RTH window when the user has Paper Gateway connected.

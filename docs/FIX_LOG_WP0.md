@@ -711,3 +711,11 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - NVDA audit 結果為 `PARTIAL`、report disclosure `PASS`、比較錯誤 0。128 張合約、256 列候選、1,176 個公式欄位逐列核對；完整候選稽核仍有 88 列缺少數值損益輸入。`provider_price_truth_verified=false`、`empirical_probabilities_verified=false`、`quote_condition_and_oi_asof_verified=false` 均維持未驗證。 [RA-05 acceptance.json](../output/verify/wp1-reacc/RA-05-nvda/acceptance.json)
 - 與上一輪保存 NVDA audit 比較：候選數及 128 張合約維持，公式差異維持 0；供應商價格真值、實證機率、報價條件及 OI as-of 維持未驗證。RA-05 沒有把離線重評提升成交易驗收。
 - RA-05 結果為 `PARTIAL`。完整套件尚有一個日期漂移測試失敗，保存 NVDA 快照不在 Git，audit 的資料真值及經驗機率項目仍未通過。沒有連接 Gateway 或交易指令。
+
+### RA-06 Paper RTH 唯讀驗收 — PRE-FLIGHT STOPPED
+
+- 檢查提交為 `8acd8fa357a40e9631f19487ffcdd772598e76df`。本次只做 Paper pre-flight，沒有期權行情請求、ranking artifact、下單或 `placeOrder`。
+- session 記錄：stated=`paper`、mode=`paper`、host=`127.0.0.1`、port=`4002`、`read_only=true`、`order_submission=disabled`、`placeOrder_called=false`。
+- 2026-12-15 01:33:05 美東檢查結果：NYSE calendar 可用，狀態為 `before_open`；TCP 4002 可連接，但 RTH 尚未開始。按 RTH-only 要求停止，沒有把盤外連線當成 RTH 驗收。 [RA-06 pre-flight JSON](../output/verify/wp1-reacc/RA-06-paper-preflight.json) · [RA-06 log](../output/verify/wp1-reacc/RA-06.log)
+- 原定標的為 NVDA、GOOG、KO、META，到期日 `2026-12-31`。本次沒有寫入 ranking artifact。RA-06 的新 Paper RTH 掃描仍待 NYSE RTH 時段重新執行。
+- RA-06 狀態為 `PARTIAL`，不是 Paper 行情或交易驗收通過。沒有使用 Live session，也沒有以離線保存資料代替新 Paper 掃描。
