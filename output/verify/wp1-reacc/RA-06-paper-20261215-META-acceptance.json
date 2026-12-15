@@ -1,0 +1,1504 @@
+{
+  "schema_version": "saved_rth_acceptance_audit_v1",
+  "status": "PARTIAL",
+  "audited_at": "2026-12-15T16:17:08+00:00",
+  "source": "D:\\option_trading_system_wp1_reaccept_20261209\\output\\verify\\wp1-reacc\\RA-06-paper-20261215-META.json",
+  "source_sha256": "697fe8f2b66dae5aaf96d1ac3ae6c9cc72f318c978091705c51472923123d94f",
+  "report": "D:\\option_trading_system_wp1_reaccept_20261209\\output\\verify\\wp1-reacc\\RA-06-paper-reports\\META\\META\\report_META_20261215_160623.txt",
+  "internal_consistency": {
+    "status": "PARTIAL",
+    "errors": [],
+    "lineage": {
+      "schema_version": "saved_option_lineage_audit_v1",
+      "audited_at": "2026-12-15T16:15:29+00:00",
+      "status": "numeric_lineage_pass_with_limitations",
+      "counts": {
+        "chains": 1,
+        "contracts": 264,
+        "iv_pairs_checked": 259,
+        "volume_zero": 161,
+        "open_interest_missing": 18,
+        "two_sided_non_crossed": 231,
+        "per_contract_stock_quote_context": 264,
+        "model_computation_timestamp_unavailable": 247,
+        "provider_quote_timestamp_unavailable": 264,
+        "open_interest_positive": 174,
+        "open_interest_zero": 72,
+        "volume_positive": 103,
+        "quote_side_incomplete_or_crossed": 33
+      },
+      "error_counts": {},
+      "limitation_counts": {
+        "theta_day_basis_unverified": 247,
+        "oi_asof_unavailable": 264,
+        "quote_condition_unavailable": 264,
+        "share_deliverable_unverified": 264,
+        "explicit_iv_unit_pair_unavailable": 5
+      },
+      "examples": {
+        "theta_day_basis_unverified": [
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957539,
+            "strike": 300.0,
+            "right": "C"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957627,
+            "strike": 310.0,
+            "right": "C"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957661,
+            "strike": 320.0,
+            "right": "C"
+          }
+        ],
+        "oi_asof_unavailable": [
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957539,
+            "strike": 300.0,
+            "right": "C"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957627,
+            "strike": 310.0,
+            "right": "C"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957661,
+            "strike": 320.0,
+            "right": "C"
+          }
+        ],
+        "quote_condition_unavailable": [
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957539,
+            "strike": 300.0,
+            "right": "C"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957627,
+            "strike": 310.0,
+            "right": "C"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957661,
+            "strike": 320.0,
+            "right": "C"
+          }
+        ],
+        "share_deliverable_unverified": [
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957539,
+            "strike": 300.0,
+            "right": "C"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957627,
+            "strike": 310.0,
+            "right": "C"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944957661,
+            "strike": 320.0,
+            "right": "C"
+          }
+        ],
+        "explicit_iv_unit_pair_unavailable": [
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944961456,
+            "strike": 330.0,
+            "right": "P"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944961500,
+            "strike": 340.0,
+            "right": "P"
+          },
+          {
+            "chain": "META:2026-12-31",
+            "con_id": 944961557,
+            "strike": 350.0,
+            "right": "P"
+          }
+        ]
+      },
+      "fetch_counts": {
+        "META:2026-12-31": 1
+      },
+      "chain_observation_ranges": {
+        "META:2026-12-31": {
+          "first": "2026-12-15T16:06:30+00:00",
+          "last": "2026-12-15T16:06:49+00:00"
+        }
+      },
+      "option_model_vs_stock_price_difference_pct": {
+        "min": -0.09362762791462859,
+        "max": -0.05050888579466306,
+        "count": 247,
+        "interpretation": "different_observations_not_verified_provider_price_error"
+      },
+      "stock_option_observation_gap_seconds": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "iv_alias_precision": {
+        "relative_tolerance": 2e-07,
+        "absolute_tolerance_percent_points": 1e-07,
+        "max_observed_abs_difference_percent_points": 6.198883056640625e-06,
+        "basis": "independent_float32_alias_storage"
+      },
+      "scope": "internal_contract_identity_explicit_units_and_saved_fetch_counts",
+      "provider_price_truth_verified": false,
+      "execution_quality_accepted": false,
+      "empirical_probability_accepted": false,
+      "external_network_requests": 0
+    },
+    "selected_payoff": {
+      "audited_at": "2026-12-15T16:17:08.521767+00:00",
+      "status": "repair_batch_checks_pass",
+      "counts": {
+        "contracts": 264,
+        "stock_contexts": 264,
+        "ranked_rows_checked": 20,
+        "arithmetic_fields_checked": 120
+      },
+      "errors": [],
+      "stock_monitor_requests": {
+        "META": {
+          "status": "subscribed",
+          "ticker": "META",
+          "requests": 1
+        }
+      },
+      "scope": "saved_ingestion_and_selected_row_payoff_arithmetic",
+      "provider_price_truth_verified": false,
+      "all_formulas_verified": false,
+      "empirical_probability_verified": false,
+      "external_requests": 0
+    },
+    "full_candidate_arithmetic": {
+      "status": "PARTIAL",
+      "source_contracts": 264,
+      "expected_candidate_count": 528,
+      "recomputed_candidate_count": 528,
+      "compared_persisted_rows": 528,
+      "persisted_full_candidate_rows": 528,
+      "full_candidate_rows_available": true,
+      "formula_fields_checked": 3465,
+      "strategy_counts_reconstructed": {
+        "long_call": 132,
+        "long_put": 132,
+        "short_call": 132,
+        "short_put": 132
+      },
+      "limitations": {
+        "missing_numeric_payoff_input": 33,
+        "persisted_full_candidate_rows": 528
+      },
+      "errors": [],
+      "scope": "full_saved_candidate_rows_compared_field_by_field_and_payoffs_cross_checked_against_independent_formulas"
+    },
+    "ranked_rows": {
+      "status": "PASS",
+      "displayed_copies_checked": 56,
+      "unique_ranked_rows": 20,
+      "copies_by_view": {
+        "ranked": 20,
+        "top_3_by_strategy.long_call": 3,
+        "top_3_by_strategy.long_put": 3,
+        "top_3_by_strategy.short_call": 3,
+        "top_3_by_strategy.short_put": 3,
+        "strategy_rankings.long_call.top_3": 3,
+        "strategy_rankings.long_call.reviewable_top_3": 3,
+        "strategy_rankings.long_put.top_3": 3,
+        "strategy_rankings.long_put.reviewable_top_3": 3,
+        "strategy_rankings.short_call.top_3": 3,
+        "strategy_rankings.short_call.reviewable_top_3": 3,
+        "strategy_rankings.short_put.top_3": 3,
+        "strategy_rankings.short_put.reviewable_top_3": 3
+      },
+      "strategy_counts": {
+        "long_call": 5,
+        "long_put": 5,
+        "short_call": 5,
+        "short_put": 5
+      },
+      "errors": [],
+      "exchange_resolution_by_snapshot": {
+        "resolved": 231,
+        "partial": 33
+      },
+      "exchange_resolution_semantics": "Resolved exchange lists identify the exchange(s) posting the quoted bid/ask/last. They do not identify or guarantee the venue of a future execution.",
+      "scope": "persisted_rankings_only_not_the_full_candidate_universe"
+    },
+    "four_strategies_in_saved_rankings": {
+      "long_call": true,
+      "long_put": true,
+      "short_call": true,
+      "short_put": true
+    }
+  },
+  "execution_quality": {
+    "status": "partial",
+    "scope": "full_candidate_universe_quote_quality_gate",
+    "candidate_count": 528,
+    "review_candidate_count": 124,
+    "diagnostic_only_count": 404,
+    "blocker_counts": {
+      "entry_price_below_intrinsic": 80,
+      "invalid_or_missing_entry_quote": 66,
+      "invalid_quote_value": 374,
+      "one_sided_or_missing_quote": 66,
+      "wide_spread": 80
+    },
+    "provider_evidence_warning_counts": {
+      "open_interest_not_fresh": 36,
+      "quote_condition_unverified": 528
+    },
+    "blocker_counts_by_strategy": {
+      "long_call": {
+        "invalid_or_missing_entry_quote": 21,
+        "invalid_quote_value": 90,
+        "one_sided_or_missing_quote": 21,
+        "wide_spread": 18
+      },
+      "long_put": {
+        "invalid_or_missing_entry_quote": 12,
+        "invalid_quote_value": 97,
+        "one_sided_or_missing_quote": 12,
+        "wide_spread": 22
+      },
+      "short_call": {
+        "entry_price_below_intrinsic": 34,
+        "invalid_or_missing_entry_quote": 21,
+        "invalid_quote_value": 90,
+        "one_sided_or_missing_quote": 21,
+        "wide_spread": 18
+      },
+      "short_put": {
+        "entry_price_below_intrinsic": 46,
+        "invalid_or_missing_entry_quote": 12,
+        "invalid_quote_value": 97,
+        "one_sided_or_missing_quote": 12,
+        "wide_spread": 22
+      }
+    },
+    "blocker_combinations": {
+      "entry_price_below_intrinsic|invalid_quote_value": 80,
+      "invalid_or_missing_entry_quote|invalid_quote_value|one_sided_or_missing_quote": 66,
+      "invalid_quote_value": 178,
+      "invalid_quote_value|wide_spread": 50,
+      "wide_spread": 30
+    },
+    "provider_evidence_only_blocked_count": 0,
+    "other_blocked_count": 404,
+    "unclassified_blocked_count": 0,
+    "counterfactual_review_candidate_count_after_removing_provider_evidence_gates": 124,
+    "counterfactual_is_diagnostic_only": true,
+    "by_strategy": {
+      "long_call": {
+        "candidate_count": 132,
+        "review_candidate_count": 36,
+        "diagnostic_only_count": 96,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 96,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "invalid_or_missing_entry_quote": 21,
+          "invalid_quote_value": 90,
+          "one_sided_or_missing_quote": 21,
+          "wide_spread": 18
+        },
+        "provider_warning_counts": {
+          "open_interest_not_fresh": 14,
+          "quote_condition_unverified": 132
+        }
+      },
+      "long_put": {
+        "candidate_count": 132,
+        "review_candidate_count": 26,
+        "diagnostic_only_count": 106,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 106,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "invalid_or_missing_entry_quote": 12,
+          "invalid_quote_value": 97,
+          "one_sided_or_missing_quote": 12,
+          "wide_spread": 22
+        },
+        "provider_warning_counts": {
+          "open_interest_not_fresh": 4,
+          "quote_condition_unverified": 132
+        }
+      },
+      "short_call": {
+        "candidate_count": 132,
+        "review_candidate_count": 36,
+        "diagnostic_only_count": 96,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 96,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 34,
+          "invalid_or_missing_entry_quote": 21,
+          "invalid_quote_value": 90,
+          "one_sided_or_missing_quote": 21,
+          "wide_spread": 18
+        },
+        "provider_warning_counts": {
+          "open_interest_not_fresh": 14,
+          "quote_condition_unverified": 132
+        }
+      },
+      "short_put": {
+        "candidate_count": 132,
+        "review_candidate_count": 26,
+        "diagnostic_only_count": 106,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 106,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 46,
+          "invalid_or_missing_entry_quote": 12,
+          "invalid_quote_value": 97,
+          "one_sided_or_missing_quote": 12,
+          "wide_spread": 22
+        },
+        "provider_warning_counts": {
+          "open_interest_not_fresh": 4,
+          "quote_condition_unverified": 132
+        }
+      }
+    },
+    "meaning": "Quote-quality review status only; it does not authorize order submission or establish account suitability.",
+    "counterfactual_meaning": "Sensitivity count only. Provider evidence fields unavailable from IBKR are reported as warnings and do not establish that a candidate is suitable or executable."
+  },
+  "decision": {
+    "META:2026-12-31": {
+      "status": "available",
+      "action": "NO_TRADE",
+      "selected_candidate": null,
+      "selection_scope": "independent_strategies",
+      "forecast_source": "volatility_forecast_ensemble",
+      "forecast_volatility_decimal": 0.392675,
+      "probability_calibrated": false,
+      "ranking_basis": "within_strategy_feature_rank_with_shared_forecast_payoffs_before_costs",
+      "direction_bias": "bullish",
+      "direction_status": "available",
+      "direction_reason": null,
+      "direction_context": {
+        "source": "daily_price_technical_only",
+        "technical_status": "available",
+        "trend": "Bullish",
+        "score": 50.0,
+        "daily_data_source": "IBKR",
+        "last_completed_session": "2026-12-14",
+        "news_sentiment_included": false
+      },
+      "strategy_summary": {
+        "long_call": {
+          "candidate_count": 132,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_call",
+            "expiration": "2026-12-31",
+            "strike": 660.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 30.700000762939453,
+            "entry_price_source": "ask",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944535222,
+              "localSymbol": "META  261231C00660000",
+              "tradingClass": "META",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "META",
+              "expiration": "2026-12-31",
+              "strike": 660.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.392675,
+              "horizon_years": 0.04439297985010781,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -370.93605834932646,
+              "ev_forecast_vol": -370.93605834932646,
+              "ev_at_market_iv": -133.61760383005503,
+              "market_iv_decimal": 0.4357611835002899,
+              "expected_return_on_max_loss": -0.12082607463551417,
+              "max_loss_per_contract": 3070.0000762939453,
+              "max_profit_per_contract": null,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 3070.0000762939453,
+              "entry_debit_per_contract": 3070.0000762939453,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 690.7000007629395,
+              "probability_of_profit_at_expiry": 0.3376822963597148,
+              "probability_of_finishing_itm": 0.5520080282554817,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": null,
+              "comparability_reasons": [],
+              "eligible": true,
+              "eligibility_reason_code": null,
+              "comparability": "comparable_within_strategy",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "aligned",
+              "direction_score": 1.0,
+              "direction_warning": null,
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": null,
+            "delta": 0.5854067206382751
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 660.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 30.700000762939453,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944535222,
+                "localSymbol": "META  261231C00660000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 660.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -370.93605834932646,
+                "ev_forecast_vol": -370.93605834932646,
+                "ev_at_market_iv": -133.61760383005503,
+                "market_iv_decimal": 0.4357611835002899,
+                "expected_return_on_max_loss": -0.12082607463551417,
+                "max_loss_per_contract": 3070.0000762939453,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 3070.0000762939453,
+                "entry_debit_per_contract": 3070.0000762939453,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 690.7000007629395,
+                "probability_of_profit_at_expiry": 0.3376822963597148,
+                "probability_of_finishing_itm": 0.5520080282554817,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": null,
+              "delta": 0.5854067206382751
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 662.5,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 29.25,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 954745760,
+                "localSymbol": "META  261231C00662500",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 662.5,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -361.6730504257134,
+                "ev_forecast_vol": -361.6730504257134,
+                "ev_at_market_iv": -129.9477063557788,
+                "market_iv_decimal": 0.4344097971916199,
+                "expected_return_on_max_loss": -0.12364890612844903,
+                "max_loss_per_contract": 2925.0,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2925.0,
+                "entry_debit_per_contract": 2925.0,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 691.75,
+                "probability_of_profit_at_expiry": 0.33099869275147864,
+                "probability_of_finishing_itm": 0.5338850483988602,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": null,
+              "delta": 0.5722467303276062
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 650.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 36.900001525878906,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944535110,
+                "localSymbol": "META  261231C00650000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 650.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -402.9168557283583,
+                "ev_forecast_vol": -402.9168557283583,
+                "ev_at_market_iv": -147.09085819251868,
+                "market_iv_decimal": 0.4415442645549774,
+                "expected_return_on_max_loss": -0.10919155530272337,
+                "max_loss_per_contract": 3690.0001525878906,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 3690.0001525878906,
+                "entry_debit_per_contract": 3690.0001525878906,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 686.9000015258789,
+                "probability_of_profit_at_expiry": 0.36237562411192703,
+                "probability_of_finishing_itm": 0.6237218246714101,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": null,
+              "delta": 0.6467994451522827
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 132,
+            "共同模型預期損益不為正": 132
+          }
+        },
+        "long_put": {
+          "candidate_count": 132,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_put",
+            "expiration": "2026-12-31",
+            "strike": 680.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 29.850000381469727,
+            "entry_price_source": "ask",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944537268,
+              "localSymbol": "META  261231P00680000",
+              "tradingClass": "META",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "META",
+              "expiration": "2026-12-31",
+              "strike": 680.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.392675,
+              "horizon_years": 0.04439297985010781,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -192.3169828361381,
+              "ev_forecast_vol": -192.3169828361381,
+              "ev_at_market_iv": -3.8502169737512304,
+              "market_iv_decimal": 0.4264872670173645,
+              "expected_return_on_max_loss": -0.06442779912174626,
+              "max_loss_per_contract": 2985.0000381469727,
+              "max_profit_per_contract": 65014.99996185303,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 2985.0000381469727,
+              "entry_debit_per_contract": 2985.0000381469727,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 650.1499996185303,
+              "probability_of_profit_at_expiry": 0.3773373151422728,
+              "probability_of_finishing_itm": 0.5909887276434913,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0,
+              "comparability_reasons": [],
+              "eligible": true,
+              "eligibility_reason_code": null,
+              "comparability": "comparable_within_strategy",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "against",
+              "direction_score": 0.0,
+              "direction_warning": "strategy_direction_against_technical_assessment",
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": null,
+            "delta": -0.5475703477859497
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 680.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 29.850000381469727,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944537268,
+                "localSymbol": "META  261231P00680000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 680.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -192.3169828361381,
+                "ev_forecast_vol": -192.3169828361381,
+                "ev_at_market_iv": -3.8502169737512304,
+                "market_iv_decimal": 0.4264872670173645,
+                "expected_return_on_max_loss": -0.06442779912174626,
+                "max_loss_per_contract": 2985.0000381469727,
+                "max_profit_per_contract": 65014.99996185303,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2985.0000381469727,
+                "entry_debit_per_contract": 2985.0000381469727,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 650.1499996185303,
+                "probability_of_profit_at_expiry": 0.3773373151422728,
+                "probability_of_finishing_itm": 0.5909887276434913,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": null,
+              "delta": -0.5475703477859497
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 675.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 27.149999618530273,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944537213,
+                "localSymbol": "META  261231P00675000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 675.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -209.10409757914863,
+                "ev_forecast_vol": -209.10409757914863,
+                "ev_at_market_iv": -6.343276941083786,
+                "market_iv_decimal": 0.42875590920448303,
+                "expected_return_on_max_loss": -0.07701808490502962,
+                "max_loss_per_contract": 2714.9999618530273,
+                "max_profit_per_contract": 64785.00003814697,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2714.9999618530273,
+                "entry_debit_per_contract": 2714.9999618530273,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 647.8500003814697,
+                "probability_of_profit_at_expiry": 0.36117646405753734,
+                "probability_of_finishing_itm": 0.5560206162644631,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": null,
+              "delta": -0.515644907951355
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 670.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 24.649999618530273,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944537142,
+                "localSymbol": "META  261231P00670000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 670.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -228.21970202860484,
+                "ev_forecast_vol": -228.21970202860484,
+                "ev_at_market_iv": -11.513756602357716,
+                "market_iv_decimal": 0.4312077462673187,
+                "expected_return_on_max_loss": -0.09258405905087481,
+                "max_loss_per_contract": 2464.9999618530273,
+                "max_profit_per_contract": 64535.00003814697,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 2464.9999618530273,
+                "entry_debit_per_contract": 2464.9999618530273,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 645.3500003814697,
+                "probability_of_profit_at_expiry": 0.3438243757864894,
+                "probability_of_finishing_itm": 0.520346333515051,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": null,
+              "delta": -0.4784814715385437
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 132,
+            "共同模型預期損益不為正": 132
+          }
+        },
+        "short_call": {
+          "candidate_count": 132,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_call",
+            "expiration": "2026-12-31",
+            "strike": 545.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 124.75,
+            "entry_price_source": "bid",
+            "execution_gate": "blocked",
+            "contract_identity": {
+              "conId": 944959077,
+              "localSymbol": "META  261231C00545000",
+              "tradingClass": "META",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "META",
+              "expiration": "2026-12-31",
+              "strike": 545.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.392675,
+              "horizon_years": 0.04439297985010781,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 18.053820542957055,
+              "ev_forecast_vol": 18.053820542957055,
+              "ev_at_market_iv": -84.70772821085575,
+              "market_iv_decimal": 0.5565109252929688,
+              "expected_return_on_max_loss": null,
+              "max_loss_per_contract": null,
+              "max_profit_per_contract": 12475.0,
+              "max_loss_is_unlimited": true,
+              "capital_required_per_contract": null,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 12475.0,
+              "breakeven": 669.75,
+              "probability_of_profit_at_expiry": 0.5185489154256394,
+              "probability_of_finishing_itm": 0.9927532490898022,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0072467509101977745,
+              "comparability_reasons": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+              ],
+              "eligible": false,
+              "eligibility_reason_code": "naked_short_call_unlimited_loss",
+              "comparability": "excluded_from_cross_strategy_comparison",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "against",
+              "direction_score": 0.0,
+              "direction_warning": "strategy_direction_against_technical_assessment",
+              "selection_blockers": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                "報價或指派執行條件未通過"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": null,
+            "delta": 0.966738760471344
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 545.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 124.75,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944959077,
+                "localSymbol": "META  261231C00545000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 545.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 18.053820542957055,
+                "ev_forecast_vol": 18.053820542957055,
+                "ev_at_market_iv": -84.70772821085575,
+                "market_iv_decimal": 0.5565109252929688,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 12475.0,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 12475.0,
+                "breakeven": 669.75,
+                "probability_of_profit_at_expiry": 0.5185489154256394,
+                "probability_of_finishing_itm": 0.9927532490898022,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0072467509101977745,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "eligible": false,
+                "eligibility_reason_code": "naked_short_call_unlimited_loss",
+                "comparability": "excluded_from_cross_strategy_comparison",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": null,
+              "delta": 0.966738760471344
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 540.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 129.5500030517578,
+              "entry_price_source": "bid",
+              "execution_gate": "blocked",
+              "contract_identity": {
+                "conId": 944959039,
+                "localSymbol": "META  261231C00540000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 540.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 1.166710198549481,
+                "ev_forecast_vol": 1.166710198549481,
+                "ev_at_market_iv": -91.5809488246282,
+                "market_iv_decimal": 0.5643873810768127,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 12955.000305175781,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 12955.000305175781,
+                "breakeven": 669.5500030517578,
+                "probability_of_profit_at_expiry": 0.5171102463461602,
+                "probability_of_finishing_itm": 0.9947087816264012,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.005291218373598805,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "eligible": false,
+                "eligibility_reason_code": "naked_short_call_unlimited_loss",
+                "comparability": "excluded_from_cross_strategy_comparison",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": null,
+              "delta": 0.9709163904190063
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 725.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 5.849999904632568,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944959524,
+                "localSymbol": "META  261231C00725000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 725.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 70.46311390173088,
+                "ev_forecast_vol": 70.46311390173088,
+                "ev_at_market_iv": -13.023594617017409,
+                "market_iv_decimal": 0.4148104190826416,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 584.9999904632568,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 584.9999904632568,
+                "breakeven": 730.8499999046326,
+                "probability_of_profit_at_expiry": 0.8647105789568146,
+                "probability_of_finishing_itm": 0.15754611817065878,
+                "probability_of_touch_strike": 0.32218929670768337,
+                "probability_of_max_profit_at_expiry": 0.8424538818293412,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "eligible": false,
+                "eligibility_reason_code": "naked_short_call_unlimited_loss",
+                "comparability": "excluded_from_cross_strategy_comparison",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 9,
+              "ranking_score": null,
+              "delta": 0.19661368429660797
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "裸賣看漲損失無上限，不能使用有限風險回報率排序": 77,
+            "報價或指派執行條件未通過": 77,
+            "報價無效或單位衝突": 34,
+            "共同模型預期損益不為正": 6,
+            "損益或到期時間輸入無效": 21
+          }
+        },
+        "short_put": {
+          "candidate_count": 132,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_put",
+            "expiration": "2026-12-31",
+            "strike": 600.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 4.300000190734863,
+            "entry_price_source": "bid",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944536258,
+              "localSymbol": "META  261231P00600000",
+              "tradingClass": "META",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "META",
+              "expiration": "2026-12-31",
+              "strike": 600.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.392675,
+              "horizon_years": 0.04439297985010781,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 203.37602750892358,
+              "ev_forecast_vol": 203.37602750892358,
+              "ev_at_market_iv": -35.040005419324416,
+              "market_iv_decimal": 0.48362892866134644,
+              "expected_return_on_max_loss": 0.003414067946517404,
+              "max_loss_per_contract": 59569.999980926514,
+              "max_profit_per_contract": 430.0000190734863,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 60000.0,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 430.0000190734863,
+              "breakeven": 595.6999998092651,
+              "probability_of_profit_at_expiry": 0.9146035239815943,
+              "probability_of_finishing_itm": 0.09979391448081044,
+              "probability_of_touch_strike": 0.19581076243554435,
+              "probability_of_max_profit_at_expiry": 0.9002060855191896,
+              "comparability_reasons": [],
+              "eligible": true,
+              "eligibility_reason_code": null,
+              "comparability": "comparable_within_strategy",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "aligned",
+              "direction_score": 1.0,
+              "direction_warning": null,
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": null,
+            "delta": -0.1267576664686203
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 600.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 4.300000190734863,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944536258,
+                "localSymbol": "META  261231P00600000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 600.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 203.37602750892358,
+                "ev_forecast_vol": 203.37602750892358,
+                "ev_at_market_iv": -35.040005419324416,
+                "market_iv_decimal": 0.48362892866134644,
+                "expected_return_on_max_loss": 0.003414067946517404,
+                "max_loss_per_contract": 59569.999980926514,
+                "max_profit_per_contract": 430.0000190734863,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 60000.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 430.0000190734863,
+                "breakeven": 595.6999998092651,
+                "probability_of_profit_at_expiry": 0.9146035239815943,
+                "probability_of_finishing_itm": 0.09979391448081044,
+                "probability_of_touch_strike": 0.19581076243554435,
+                "probability_of_max_profit_at_expiry": 0.9002060855191896,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": null,
+              "delta": -0.1267576664686203
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 625.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 8.350000381469727,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944536565,
+                "localSymbol": "META  261231P00625000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 625.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 226.06535062393505,
+                "ev_forecast_vol": 226.06535062393505,
+                "ev_at_market_iv": -48.491757035452565,
+                "market_iv_decimal": 0.46048876643180847,
+                "expected_return_on_max_loss": 0.003666023688701577,
+                "max_loss_per_contract": 61664.99996185303,
+                "max_profit_per_contract": 835.0000381469727,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 62500.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 835.0000381469727,
+                "breakeven": 616.6499996185303,
+                "probability_of_profit_at_expiry": 0.8294233155208456,
+                "probability_of_finishing_itm": 0.21496208280042733,
+                "probability_of_touch_strike": 0.4201812106004863,
+                "probability_of_max_profit_at_expiry": 0.7850379171995727,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 11,
+              "ranking_score": null,
+              "delta": -0.22092846035957336
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 630.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 9.550000190734863,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944536628,
+                "localSymbol": "META  261231P00630000",
+                "tradingClass": "META",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "META",
+                "expiration": "2026-12-31",
+                "strike": 630.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.392675,
+                "horizon_years": 0.04439297985010781,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 231.36415751375523,
+                "ev_forecast_vol": 231.36415751375523,
+                "ev_at_market_iv": -45.01870254873381,
+                "market_iv_decimal": 0.45657166838645935,
+                "expected_return_on_max_loss": 0.0037289734480599524,
+                "max_loss_per_contract": 62044.999980926514,
+                "max_profit_per_contract": 955.0000190734863,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 63000.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 955.0000190734863,
+                "breakeven": 620.4499998092651,
+                "probability_of_profit_at_expiry": 0.8099290410032995,
+                "probability_of_finishing_itm": 0.24415096631705224,
+                "probability_of_touch_strike": 0.47681564911728336,
+                "probability_of_max_profit_at_expiry": 0.7558490336829478,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 12,
+              "ranking_score": null,
+              "delta": -0.24411122500896454
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 74,
+            "報價無效或單位衝突": 46,
+            "共同模型預期損益不為正": 14,
+            "損益或到期時間輸入無效": 12
+          }
+        }
+      },
+      "limitations": [
+        "四策略分別分析及排名；不合併 Long Call 與 Short Put，也不產生跨策略優勝者。",
+        "方向判斷目前只使用日線價格技術資料；公司新聞／消息情緒尚未接入共同決策。",
+        "機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。",
+        "回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。",
+        "備兌看漲按現價計入持股資本與到期股價損益；提前指派仍由獨立風險閘門處理。"
+      ],
+      "reason": null,
+      "diagnostic_candidate": null,
+      "top_candidates": [],
+      "eligible_count": 0,
+      "underlying_price_basis": {
+        "price": 669.4649999999999,
+        "source": "ibkr_stock_bid_ask_mid",
+        "observed_at": "2026-12-15T16:06:31+00:00",
+        "selection_rule": "earliest_saved_stock_observation_then_contract_id"
+      }
+    }
+  },
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "report_disclosure": {
+    "status": "PASS",
+    "errors": [],
+    "report_sha256": "bcce9be9d30332d88e4dcf1bb5d4a89a29434fc1a3dba55a89ce491806d00aa3",
+    "no_trade_surfaces_block": true,
+    "probability_calibration_labeled": true,
+    "scope": "saved_txt_decision_disclosure_only"
+  },
+  "interpretation": "Full candidate rows were persisted and compared field by field. The listed limitations identify which inputs or payoffs could not be verified. The audit recomputes the full candidate set from saved quotes, cross-checks deterministic payoffs against independent formulas, checks saved identifiers and inputs, and checks TXT disclosures when requested. It does not authenticate provider prices or validate quote conditions, OI effective dates, or empirical win rates."
+}

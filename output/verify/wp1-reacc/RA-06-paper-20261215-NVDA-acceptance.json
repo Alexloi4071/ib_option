@@ -1,0 +1,1507 @@
+{
+  "schema_version": "saved_rth_acceptance_audit_v1",
+  "status": "PARTIAL",
+  "audited_at": "2026-12-15T16:14:06+00:00",
+  "source": "D:\\option_trading_system_wp1_reaccept_20261209\\output\\verify\\wp1-reacc\\RA-06-paper-20261215-NVDA.json",
+  "source_sha256": "75a81d274e988bb525266c948d612593a420f6ba82ca6b2c04d3fba9148d2a04",
+  "report": "D:\\option_trading_system_wp1_reaccept_20261209\\output\\verify\\wp1-reacc\\RA-06-paper-reports\\NVDA\\NVDA\\report_NVDA_20261215_155743.txt",
+  "internal_consistency": {
+    "status": "PARTIAL",
+    "errors": [],
+    "lineage": {
+      "schema_version": "saved_option_lineage_audit_v1",
+      "audited_at": "2026-12-15T16:12:57+00:00",
+      "status": "numeric_lineage_pass_with_limitations",
+      "counts": {
+        "chains": 1,
+        "contracts": 172,
+        "iv_pairs_checked": 168,
+        "volume_zero": 56,
+        "open_interest_zero": 32,
+        "two_sided_non_crossed": 150,
+        "per_contract_stock_quote_context": 172,
+        "model_computation_timestamp_unavailable": 168,
+        "provider_quote_timestamp_unavailable": 172,
+        "open_interest_positive": 139,
+        "volume_positive": 116,
+        "quote_side_incomplete_or_crossed": 22,
+        "open_interest_missing": 1
+      },
+      "error_counts": {},
+      "limitation_counts": {
+        "theta_day_basis_unverified": 168,
+        "oi_asof_unavailable": 172,
+        "quote_condition_unavailable": 172,
+        "share_deliverable_unverified": 172,
+        "explicit_iv_unit_pair_unavailable": 4
+      },
+      "examples": {
+        "theta_day_basis_unverified": [
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156440,
+            "strike": 25.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156517,
+            "strike": 30.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156588,
+            "strike": 35.0,
+            "right": "C"
+          }
+        ],
+        "oi_asof_unavailable": [
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156440,
+            "strike": 25.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156517,
+            "strike": 30.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156588,
+            "strike": 35.0,
+            "right": "C"
+          }
+        ],
+        "quote_condition_unavailable": [
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156440,
+            "strike": 25.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156517,
+            "strike": 30.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156588,
+            "strike": 35.0,
+            "right": "C"
+          }
+        ],
+        "share_deliverable_unverified": [
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156440,
+            "strike": 25.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156517,
+            "strike": 30.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 948156588,
+            "strike": 35.0,
+            "right": "C"
+          }
+        ],
+        "explicit_iv_unit_pair_unavailable": [
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 949145071,
+            "strike": 300.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 949145096,
+            "strike": 305.0,
+            "right": "C"
+          },
+          {
+            "chain": "NVDA:2026-12-31",
+            "con_id": 949145120,
+            "strike": 310.0,
+            "right": "C"
+          }
+        ]
+      },
+      "fetch_counts": {
+        "NVDA:2026-12-31": 1
+      },
+      "chain_observation_ranges": {
+        "NVDA:2026-12-31": {
+          "first": "2026-12-15T15:57:52+00:00",
+          "last": "2026-12-15T15:58:02+00:00"
+        }
+      },
+      "option_model_vs_stock_price_difference_pct": {
+        "min": 0.12128817960151055,
+        "max": 0.17931989420423822,
+        "count": 168,
+        "interpretation": "different_observations_not_verified_provider_price_error"
+      },
+      "stock_option_observation_gap_seconds": {
+        "min": 0.0,
+        "max": 0.0
+      },
+      "iv_alias_precision": {
+        "relative_tolerance": 2e-07,
+        "absolute_tolerance_percent_points": 1e-07,
+        "max_observed_abs_difference_percent_points": 1.1444091796875e-05,
+        "basis": "independent_float32_alias_storage"
+      },
+      "scope": "internal_contract_identity_explicit_units_and_saved_fetch_counts",
+      "provider_price_truth_verified": false,
+      "execution_quality_accepted": false,
+      "empirical_probability_accepted": false,
+      "external_network_requests": 0
+    },
+    "selected_payoff": {
+      "audited_at": "2026-12-15T16:14:06.219958+00:00",
+      "status": "repair_batch_checks_pass",
+      "counts": {
+        "contracts": 172,
+        "stock_contexts": 172,
+        "ranked_rows_checked": 20,
+        "arithmetic_fields_checked": 120
+      },
+      "errors": [],
+      "stock_monitor_requests": {
+        "NVDA": {
+          "status": "subscribed",
+          "ticker": "NVDA",
+          "requests": 1
+        }
+      },
+      "scope": "saved_ingestion_and_selected_row_payoff_arithmetic",
+      "provider_price_truth_verified": false,
+      "all_formulas_verified": false,
+      "empirical_probability_verified": false,
+      "external_requests": 0
+    },
+    "full_candidate_arithmetic": {
+      "status": "PARTIAL",
+      "source_contracts": 172,
+      "expected_candidate_count": 344,
+      "recomputed_candidate_count": 344,
+      "compared_persisted_rows": 344,
+      "persisted_full_candidate_rows": 344,
+      "full_candidate_rows_available": true,
+      "formula_fields_checked": 2254,
+      "strategy_counts_reconstructed": {
+        "long_call": 86,
+        "long_put": 86,
+        "short_call": 86,
+        "short_put": 86
+      },
+      "limitations": {
+        "missing_numeric_payoff_input": 22,
+        "persisted_full_candidate_rows": 344
+      },
+      "errors": [],
+      "scope": "full_saved_candidate_rows_compared_field_by_field_and_payoffs_cross_checked_against_independent_formulas"
+    },
+    "ranked_rows": {
+      "status": "PASS",
+      "displayed_copies_checked": 56,
+      "unique_ranked_rows": 20,
+      "copies_by_view": {
+        "ranked": 20,
+        "top_3_by_strategy.long_call": 3,
+        "top_3_by_strategy.long_put": 3,
+        "top_3_by_strategy.short_call": 3,
+        "top_3_by_strategy.short_put": 3,
+        "strategy_rankings.long_call.top_3": 3,
+        "strategy_rankings.long_call.reviewable_top_3": 3,
+        "strategy_rankings.long_put.top_3": 3,
+        "strategy_rankings.long_put.reviewable_top_3": 3,
+        "strategy_rankings.short_call.top_3": 3,
+        "strategy_rankings.short_call.reviewable_top_3": 3,
+        "strategy_rankings.short_put.top_3": 3,
+        "strategy_rankings.short_put.reviewable_top_3": 3
+      },
+      "strategy_counts": {
+        "long_call": 5,
+        "long_put": 5,
+        "short_call": 5,
+        "short_put": 5
+      },
+      "errors": [],
+      "exchange_resolution_by_snapshot": {
+        "missing": 39,
+        "resolved": 104,
+        "partial": 29
+      },
+      "exchange_resolution_semantics": "Resolved exchange lists identify the exchange(s) posting the quoted bid/ask/last. They do not identify or guarantee the venue of a future execution.",
+      "scope": "persisted_rankings_only_not_the_full_candidate_universe"
+    },
+    "four_strategies_in_saved_rankings": {
+      "long_call": true,
+      "long_put": true,
+      "short_call": true,
+      "short_put": true
+    }
+  },
+  "execution_quality": {
+    "status": "partial",
+    "scope": "full_candidate_universe_quote_quality_gate",
+    "candidate_count": 344,
+    "review_candidate_count": 152,
+    "diagnostic_only_count": 192,
+    "blocker_counts": {
+      "entry_price_below_intrinsic": 53,
+      "invalid_or_missing_entry_quote": 44,
+      "invalid_quote_value": 150,
+      "one_sided_or_missing_quote": 44,
+      "wide_spread": 40
+    },
+    "provider_evidence_warning_counts": {
+      "exchange_provenance_missing": 78,
+      "open_interest_not_fresh": 2,
+      "quote_condition_unverified": 344
+    },
+    "blocker_counts_by_strategy": {
+      "long_call": {
+        "invalid_or_missing_entry_quote": 17,
+        "invalid_quote_value": 34,
+        "one_sided_or_missing_quote": 17,
+        "wide_spread": 14
+      },
+      "long_put": {
+        "invalid_or_missing_entry_quote": 5,
+        "invalid_quote_value": 41,
+        "one_sided_or_missing_quote": 5,
+        "wide_spread": 6
+      },
+      "short_call": {
+        "entry_price_below_intrinsic": 14,
+        "invalid_or_missing_entry_quote": 17,
+        "invalid_quote_value": 34,
+        "one_sided_or_missing_quote": 17,
+        "wide_spread": 14
+      },
+      "short_put": {
+        "entry_price_below_intrinsic": 39,
+        "invalid_or_missing_entry_quote": 5,
+        "invalid_quote_value": 41,
+        "one_sided_or_missing_quote": 5,
+        "wide_spread": 6
+      }
+    },
+    "blocker_combinations": {
+      "entry_price_below_intrinsic": 10,
+      "entry_price_below_intrinsic|invalid_quote_value": 43,
+      "invalid_or_missing_entry_quote|invalid_quote_value|one_sided_or_missing_quote": 44,
+      "invalid_quote_value": 55,
+      "invalid_quote_value|wide_spread": 8,
+      "wide_spread": 32
+    },
+    "provider_evidence_only_blocked_count": 0,
+    "other_blocked_count": 192,
+    "unclassified_blocked_count": 0,
+    "counterfactual_review_candidate_count_after_removing_provider_evidence_gates": 152,
+    "counterfactual_is_diagnostic_only": true,
+    "by_strategy": {
+      "long_call": {
+        "candidate_count": 86,
+        "review_candidate_count": 40,
+        "diagnostic_only_count": 46,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 46,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "invalid_or_missing_entry_quote": 17,
+          "invalid_quote_value": 34,
+          "one_sided_or_missing_quote": 17,
+          "wide_spread": 14
+        },
+        "provider_warning_counts": {
+          "exchange_provenance_missing": 39,
+          "open_interest_not_fresh": 1,
+          "quote_condition_unverified": 86
+        }
+      },
+      "long_put": {
+        "candidate_count": 86,
+        "review_candidate_count": 41,
+        "diagnostic_only_count": 45,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 45,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "invalid_or_missing_entry_quote": 5,
+          "invalid_quote_value": 41,
+          "one_sided_or_missing_quote": 5,
+          "wide_spread": 6
+        },
+        "provider_warning_counts": {
+          "quote_condition_unverified": 86
+        }
+      },
+      "short_call": {
+        "candidate_count": 86,
+        "review_candidate_count": 39,
+        "diagnostic_only_count": 47,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 47,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 14,
+          "invalid_or_missing_entry_quote": 17,
+          "invalid_quote_value": 34,
+          "one_sided_or_missing_quote": 17,
+          "wide_spread": 14
+        },
+        "provider_warning_counts": {
+          "exchange_provenance_missing": 39,
+          "open_interest_not_fresh": 1,
+          "quote_condition_unverified": 86
+        }
+      },
+      "short_put": {
+        "candidate_count": 86,
+        "review_candidate_count": 32,
+        "diagnostic_only_count": 54,
+        "provider_evidence_only_blocked_count": 0,
+        "other_blocked_count": 54,
+        "unclassified_blocked_count": 0,
+        "blocker_counts": {
+          "entry_price_below_intrinsic": 39,
+          "invalid_or_missing_entry_quote": 5,
+          "invalid_quote_value": 41,
+          "one_sided_or_missing_quote": 5,
+          "wide_spread": 6
+        },
+        "provider_warning_counts": {
+          "quote_condition_unverified": 86
+        }
+      }
+    },
+    "meaning": "Quote-quality review status only; it does not authorize order submission or establish account suitability.",
+    "counterfactual_meaning": "Sensitivity count only. Provider evidence fields unavailable from IBKR are reported as warnings and do not establish that a candidate is suitable or executable."
+  },
+  "decision": {
+    "NVDA:2026-12-31": {
+      "status": "available",
+      "action": "NO_TRADE",
+      "selected_candidate": null,
+      "selection_scope": "independent_strategies",
+      "forecast_source": "volatility_forecast_ensemble",
+      "forecast_volatility_decimal": 0.596543,
+      "probability_calibrated": false,
+      "ranking_basis": "within_strategy_feature_rank_with_shared_forecast_payoffs_before_costs",
+      "direction_bias": "bearish",
+      "direction_status": "available",
+      "direction_reason": null,
+      "direction_context": {
+        "source": "daily_price_technical_only",
+        "technical_status": "available",
+        "trend": "Bearish",
+        "score": -50.0,
+        "daily_data_source": "IBKR",
+        "last_completed_session": "2026-12-14",
+        "news_sentiment_included": false
+      },
+      "strategy_summary": {
+        "long_call": {
+          "candidate_count": 86,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_call",
+            "expiration": "2026-12-31",
+            "strike": 120.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 7.050000190734863,
+            "entry_price_source": "ask",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944553810,
+              "localSymbol": "NVDA  261231C00120000",
+              "tradingClass": "NVDA",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "NVDA",
+              "expiration": "2026-12-31",
+              "strike": 120.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.596543,
+              "horizon_years": 0.04440964245976027,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -58.53635693565096,
+              "ev_forecast_vol": -58.53635693565096,
+              "ev_at_market_iv": -25.73010811187899,
+              "market_iv_decimal": 0.629063069820404,
+              "expected_return_on_max_loss": -0.08303029127939551,
+              "max_loss_per_contract": 705.0000190734863,
+              "max_profit_per_contract": null,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 705.0000190734863,
+              "entry_debit_per_contract": 705.0000190734863,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 127.05000019073486,
+              "probability_of_profit_at_expiry": 0.3222237698062468,
+              "probability_of_finishing_itm": 0.4970605596495645,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": null,
+              "comparability_reasons": [],
+              "eligible": true,
+              "eligibility_reason_code": null,
+              "comparability": "comparable_within_strategy",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "against",
+              "direction_score": 0.0,
+              "direction_warning": "strategy_direction_against_technical_assessment",
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": null,
+            "delta": 0.5535842180252075
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 120.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 7.050000190734863,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944553810,
+                "localSymbol": "NVDA  261231C00120000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 120.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -58.53635693565096,
+                "ev_forecast_vol": -58.53635693565096,
+                "ev_at_market_iv": -25.73010811187899,
+                "market_iv_decimal": 0.629063069820404,
+                "expected_return_on_max_loss": -0.08303029127939551,
+                "max_loss_per_contract": 705.0000190734863,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 705.0000190734863,
+                "entry_debit_per_contract": 705.0000190734863,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 127.05000019073486,
+                "probability_of_profit_at_expiry": 0.3222237698062468,
+                "probability_of_finishing_itm": 0.4970605596495645,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": null,
+              "delta": 0.5535842180252075
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 115.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 10.149999618530273,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944553747,
+                "localSymbol": "NVDA  261231C00115000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 115.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -86.76882974237259,
+                "ev_forecast_vol": -86.76882974237259,
+                "ev_at_market_iv": -37.02697087864095,
+                "market_iv_decimal": 0.65055251121521,
+                "expected_return_on_max_loss": -0.08548653497874394,
+                "max_loss_per_contract": 1014.9999618530273,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1014.9999618530273,
+                "entry_debit_per_contract": 1014.9999618530273,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 125.14999961853027,
+                "probability_of_profit_at_expiry": 0.3663141018709395,
+                "probability_of_finishing_itm": 0.6297448083993608,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": null,
+              "delta": 0.6719061136245728
+            },
+            {
+              "strategy": "long_call",
+              "expiration": "2026-12-31",
+              "strike": 122.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 6.0,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 954705565,
+                "localSymbol": "NVDA  261231C00122000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 122.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -47.69795192996966,
+                "ev_forecast_vol": -47.69795192996966,
+                "ev_at_market_iv": -22.30212871018651,
+                "market_iv_decimal": 0.62154221534729,
+                "expected_return_on_max_loss": -0.07949658654994944,
+                "max_loss_per_contract": 600.0,
+                "max_profit_per_contract": null,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 600.0,
+                "entry_debit_per_contract": 600.0,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 128.0,
+                "probability_of_profit_at_expiry": 0.30127124848465203,
+                "probability_of_finishing_itm": 0.44478334615599846,
+                "probability_of_touch_strike": 0.9348373519898683,
+                "probability_of_max_profit_at_expiry": null,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": null,
+              "delta": 0.5045929551124573
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 86,
+            "共同模型預期損益不為正": 86
+          }
+        },
+        "long_put": {
+          "candidate_count": 86,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "long_put",
+            "expiration": "2026-12-31",
+            "strike": 125.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 8.600000381469727,
+            "entry_price_source": "ask",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944555549,
+              "localSymbol": "NVDA  261231P00125000",
+              "tradingClass": "NVDA",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "NVDA",
+              "expiration": "2026-12-31",
+              "strike": 125.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.596543,
+              "horizon_years": 0.04440964245976027,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": -13.771430043691169,
+              "ev_forecast_vol": -13.771430043691169,
+              "ev_at_market_iv": 1.0846324493797965,
+              "market_iv_decimal": 0.6114685535430908,
+              "expected_return_on_max_loss": -0.016013290038177478,
+              "max_loss_per_contract": 860.0000381469727,
+              "max_profit_per_contract": 11639.999961853027,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 860.0000381469727,
+              "entry_debit_per_contract": 860.0000381469727,
+              "entry_credit_per_contract": 0.0,
+              "breakeven": 116.39999961853027,
+              "probability_of_profit_at_expiry": 0.4071340971069879,
+              "probability_of_finishing_itm": 0.6300900034653721,
+              "probability_of_touch_strike": 1.0,
+              "probability_of_max_profit_at_expiry": 0.0,
+              "comparability_reasons": [],
+              "eligible": true,
+              "eligibility_reason_code": null,
+              "comparability": "comparable_within_strategy",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "aligned",
+              "direction_score": 1.0,
+              "direction_warning": null,
+              "selection_blockers": [
+                "報價或指派執行條件未通過",
+                "共同模型預期損益不為正"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": null,
+            "delta": -0.5730512738227844
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 125.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 8.600000381469727,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944555549,
+                "localSymbol": "NVDA  261231P00125000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 125.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -13.771430043691169,
+                "ev_forecast_vol": -13.771430043691169,
+                "ev_at_market_iv": 1.0846324493797965,
+                "market_iv_decimal": 0.6114685535430908,
+                "expected_return_on_max_loss": -0.016013290038177478,
+                "max_loss_per_contract": 860.0000381469727,
+                "max_profit_per_contract": 11639.999961853027,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 860.0000381469727,
+                "entry_debit_per_contract": 860.0000381469727,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 116.39999961853027,
+                "probability_of_profit_at_expiry": 0.4071340971069879,
+                "probability_of_finishing_itm": 0.6300900034653721,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": null,
+              "delta": -0.5730512738227844
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 128.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 10.5,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 954706559,
+                "localSymbol": "NVDA  261231P00128000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 128.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -4.269998355162841,
+                "ev_forecast_vol": -4.269998355162841,
+                "ev_at_market_iv": 2.169752879959219,
+                "market_iv_decimal": 0.603388249874115,
+                "expected_return_on_max_loss": -0.004066665100155086,
+                "max_loss_per_contract": 1050.0,
+                "max_profit_per_contract": 11750.0,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1050.0,
+                "entry_debit_per_contract": 1050.0,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 117.5,
+                "probability_of_profit_at_expiry": 0.4363996600449848,
+                "probability_of_finishing_itm": 0.698728751515348,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": null,
+              "delta": -0.6495272517204285
+            },
+            {
+              "strategy": "long_put",
+              "expiration": "2026-12-31",
+              "strike": 130.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 11.949999809265137,
+              "entry_price_source": "ask",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944555606,
+                "localSymbol": "NVDA  261231P00130000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 130.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -5.31296565916648,
+                "ev_forecast_vol": -5.31296565916648,
+                "ev_at_market_iv": -2.727659840182639,
+                "market_iv_decimal": 0.5994513630867004,
+                "expected_return_on_max_loss": -0.00444599643846622,
+                "max_loss_per_contract": 1194.9999809265137,
+                "max_profit_per_contract": 11805.000019073486,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 1194.9999809265137,
+                "entry_debit_per_contract": 1194.9999809265137,
+                "entry_credit_per_contract": 0.0,
+                "breakeven": 118.05000019073486,
+                "probability_of_profit_at_expiry": 0.4510708756246324,
+                "probability_of_finishing_itm": 0.7402374825101367,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.0,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": null,
+              "delta": -0.695441484451294
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 86,
+            "共同模型預期損益不為正": 84
+          }
+        },
+        "short_call": {
+          "candidate_count": 86,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_call",
+            "expiration": "2026-12-31",
+            "strike": 140.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 1.0,
+            "entry_price_source": "bid",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944554029,
+              "localSymbol": "NVDA  261231C00140000",
+              "tradingClass": "NVDA",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "NVDA",
+              "expiration": "2026-12-31",
+              "strike": 140.0,
+              "right": "C"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.596543,
+              "horizon_years": 0.04440964245976027,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 2.7478288407744245,
+              "ev_forecast_vol": 2.7478288407744245,
+              "ev_at_market_iv": 1.0613128373741176,
+              "market_iv_decimal": 0.5995988845825195,
+              "expected_return_on_max_loss": null,
+              "max_loss_per_contract": null,
+              "max_profit_per_contract": 100.0,
+              "max_loss_is_unlimited": true,
+              "capital_required_per_contract": null,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 100.0,
+              "breakeven": 141.0,
+              "probability_of_profit_at_expiry": 0.901508603317267,
+              "probability_of_finishing_itm": 0.10867996489878329,
+              "probability_of_touch_strike": 0.22430651345179708,
+              "probability_of_max_profit_at_expiry": 0.8913200351012167,
+              "comparability_reasons": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+              ],
+              "eligible": false,
+              "eligibility_reason_code": "naked_short_call_unlimited_loss",
+              "comparability": "excluded_from_cross_strategy_comparison",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "aligned",
+              "direction_score": 1.0,
+              "direction_warning": null,
+              "selection_blockers": [
+                "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                "報價或指派執行條件未通過"
+              ]
+            },
+            "strategy_rank": 1,
+            "ranking_score": null,
+            "delta": 0.13724063336849213
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 140.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 1.0,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944554029,
+                "localSymbol": "NVDA  261231C00140000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 140.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 2.7478288407744245,
+                "ev_forecast_vol": 2.7478288407744245,
+                "ev_at_market_iv": 1.0613128373741176,
+                "market_iv_decimal": 0.5995988845825195,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 100.0,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 100.0,
+                "breakeven": 141.0,
+                "probability_of_profit_at_expiry": 0.901508603317267,
+                "probability_of_finishing_itm": 0.10867996489878329,
+                "probability_of_touch_strike": 0.22430651345179708,
+                "probability_of_max_profit_at_expiry": 0.8913200351012167,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "eligible": false,
+                "eligibility_reason_code": "naked_short_call_unlimited_loss",
+                "comparability": "excluded_from_cross_strategy_comparison",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 1,
+              "ranking_score": null,
+              "delta": 0.13724063336849213
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 136.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 1.5399999618530273,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 954705954,
+                "localSymbol": "NVDA  261231C00136000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 136.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 3.895139742326492,
+                "ev_forecast_vol": 3.895139742326492,
+                "ev_at_market_iv": 4.355236201362445,
+                "market_iv_decimal": 0.5958772301673889,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 153.99999618530273,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 153.99999618530273,
+                "breakeven": 137.53999996185303,
+                "probability_of_profit_at_expiry": 0.8627069280451953,
+                "probability_of_finishing_itm": 0.15793193100890957,
+                "probability_of_touch_strike": 0.32690098381509686,
+                "probability_of_max_profit_at_expiry": 0.8420680689910904,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "eligible": false,
+                "eligibility_reason_code": "naked_short_call_unlimited_loss",
+                "comparability": "excluded_from_cross_strategy_comparison",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 2,
+              "ranking_score": null,
+              "delta": 0.19671113789081573
+            },
+            {
+              "strategy": "short_call",
+              "expiration": "2026-12-31",
+              "strike": 135.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 1.7100000381469727,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944553975,
+                "localSymbol": "NVDA  261231C00135000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 135.0,
+                "right": "C"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 4.380825889797535,
+                "ev_forecast_vol": 4.380825889797535,
+                "ev_at_market_iv": 5.048548856516533,
+                "market_iv_decimal": 0.5956236124038696,
+                "expected_return_on_max_loss": null,
+                "max_loss_per_contract": null,
+                "max_profit_per_contract": 171.00000381469727,
+                "max_loss_is_unlimited": true,
+                "capital_required_per_contract": null,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 171.00000381469727,
+                "breakeven": 136.71000003814697,
+                "probability_of_profit_at_expiry": 0.851852956180545,
+                "probability_of_finishing_itm": 0.17251129709463764,
+                "probability_of_touch_strike": 0.3573647555170455,
+                "probability_of_max_profit_at_expiry": 0.8274887029053624,
+                "comparability_reasons": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序"
+                ],
+                "eligible": false,
+                "eligibility_reason_code": "naked_short_call_unlimited_loss",
+                "comparability": "excluded_from_cross_strategy_comparison",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "aligned",
+                "direction_score": 1.0,
+                "direction_warning": null,
+                "selection_blockers": [
+                  "裸賣看漲損失無上限，不能使用有限風險回報率排序",
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 3,
+              "ranking_score": null,
+              "delta": 0.210831880569458
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "裸賣看漲損失無上限，不能使用有限風險回報率排序": 55,
+            "報價或指派執行條件未通過": 55,
+            "報價無效或單位衝突": 14,
+            "損益或到期時間輸入無效": 17
+          }
+        },
+        "short_put": {
+          "candidate_count": 86,
+          "eligible_count": 0,
+          "best_candidate": null,
+          "diagnostic_candidate": {
+            "strategy": "short_put",
+            "expiration": "2026-12-31",
+            "strike": 110.0,
+            "contract_multiplier": 100.0,
+            "entry_premium_per_share": 2.4200000762939453,
+            "entry_price_source": "bid",
+            "execution_gate": "review_required",
+            "contract_identity": {
+              "conId": 944555344,
+              "localSymbol": "NVDA  261231P00110000",
+              "tradingClass": "NVDA",
+              "currency": "USD",
+              "multiplier": 100,
+              "multiplier_status": "valid",
+              "underlying_shares_per_contract": null,
+              "underlying_shares_per_contract_status": "missing",
+              "ticker": "NVDA",
+              "expiration": "2026-12-31",
+              "strike": 110.0,
+              "right": "P"
+            },
+            "joint_metrics": {
+              "status": "available",
+              "position_basis": "single_option",
+              "forecast_volatility_decimal": 0.596543,
+              "horizon_years": 0.04440964245976027,
+              "expected_price_return_annual": 0.0,
+              "expected_value_per_contract": 51.32754593333573,
+              "ev_forecast_vol": 51.32754593333573,
+              "ev_at_market_iv": -9.200767006058896,
+              "market_iv_decimal": 0.676605761051178,
+              "expected_return_on_max_loss": 0.004771104849389884,
+              "max_loss_per_contract": 10757.999992370605,
+              "max_profit_per_contract": 242.00000762939453,
+              "max_loss_is_unlimited": false,
+              "capital_required_per_contract": 11000.0,
+              "entry_debit_per_contract": 0.0,
+              "entry_credit_per_contract": 242.00000762939453,
+              "breakeven": 107.57999992370605,
+              "probability_of_profit_at_expiry": 0.8055819435922738,
+              "probability_of_finishing_itm": 0.24674309571361197,
+              "probability_of_touch_strike": 0.47615233127303735,
+              "probability_of_max_profit_at_expiry": 0.753256904286388,
+              "comparability_reasons": [],
+              "eligible": true,
+              "eligibility_reason_code": null,
+              "comparability": "comparable_within_strategy",
+              "probability_calibrated": false,
+              "commissions_funding_and_dividends_included": false,
+              "direction_assessment": "against",
+              "direction_score": 0.0,
+              "direction_warning": "strategy_direction_against_technical_assessment",
+              "selection_blockers": [
+                "報價或指派執行條件未通過"
+              ]
+            },
+            "strategy_rank": 8,
+            "ranking_score": null,
+            "delta": -0.23003049194812775
+          },
+          "diagnostic_top_candidates": [
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 110.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 2.4200000762939453,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944555344,
+                "localSymbol": "NVDA  261231P00110000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 110.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 51.32754593333573,
+                "ev_forecast_vol": 51.32754593333573,
+                "ev_at_market_iv": -9.200767006058896,
+                "market_iv_decimal": 0.676605761051178,
+                "expected_return_on_max_loss": 0.004771104849389884,
+                "max_loss_per_contract": 10757.999992370605,
+                "max_profit_per_contract": 242.00000762939453,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 11000.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 242.00000762939453,
+                "breakeven": 107.57999992370605,
+                "probability_of_profit_at_expiry": 0.8055819435922738,
+                "probability_of_finishing_itm": 0.24674309571361197,
+                "probability_of_touch_strike": 0.47615233127303735,
+                "probability_of_max_profit_at_expiry": 0.753256904286388,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 8,
+              "ranking_score": null,
+              "delta": -0.23003049194812775
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 105.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 1.5099999904632568,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944555291,
+                "localSymbol": "NVDA  261231P00105000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 105.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": 57.30153521271557,
+                "ev_forecast_vol": 57.30153521271557,
+                "ev_at_market_iv": -5.913108560825364,
+                "market_iv_decimal": 0.7095162272453308,
+                "expected_return_on_max_loss": 0.00553691518092909,
+                "max_loss_per_contract": 10349.000000953674,
+                "max_profit_per_contract": 150.99999904632568,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 10500.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 150.99999904632568,
+                "breakeven": 103.49000000953674,
+                "probability_of_profit_at_expiry": 0.8790094418595135,
+                "probability_of_finishing_itm": 0.1457529699622634,
+                "probability_of_touch_strike": 0.28258227670227853,
+                "probability_of_max_profit_at_expiry": 0.8542470300377366,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過"
+                ]
+              },
+              "strategy_rank": 9,
+              "ranking_score": null,
+              "delta": -0.15320272743701935
+            },
+            {
+              "strategy": "short_put",
+              "expiration": "2026-12-31",
+              "strike": 145.0,
+              "contract_multiplier": 100.0,
+              "entry_premium_per_share": 24.350000381469727,
+              "entry_price_source": "bid",
+              "execution_gate": "review_required",
+              "contract_identity": {
+                "conId": 944555766,
+                "localSymbol": "NVDA  261231P00145000",
+                "tradingClass": "NVDA",
+                "currency": "USD",
+                "multiplier": 100,
+                "multiplier_status": "valid",
+                "underlying_shares_per_contract": null,
+                "underlying_shares_per_contract_status": "missing",
+                "ticker": "NVDA",
+                "expiration": "2026-12-31",
+                "strike": 145.0,
+                "right": "P"
+              },
+              "joint_metrics": {
+                "status": "available",
+                "position_basis": "single_option",
+                "forecast_volatility_decimal": 0.596543,
+                "horizon_years": 0.04440964245976027,
+                "expected_price_return_annual": 0.0,
+                "expected_value_per_contract": -35.543024693546954,
+                "ev_forecast_vol": -35.543024693546954,
+                "ev_at_market_iv": -40.16746405253855,
+                "market_iv_decimal": 0.6082156896591187,
+                "expected_return_on_max_loss": -0.002945961442679359,
+                "max_loss_per_contract": 12064.999961853027,
+                "max_profit_per_contract": 2435.0000381469727,
+                "max_loss_is_unlimited": false,
+                "capital_required_per_contract": 14500.0,
+                "entry_debit_per_contract": 0.0,
+                "entry_credit_per_contract": 2435.0000381469727,
+                "breakeven": 120.64999961853027,
+                "probability_of_profit_at_expiry": 0.4799259666593725,
+                "probability_of_finishing_itm": 0.934824212000771,
+                "probability_of_touch_strike": 1.0,
+                "probability_of_max_profit_at_expiry": 0.06517578799922896,
+                "comparability_reasons": [],
+                "eligible": true,
+                "eligibility_reason_code": null,
+                "comparability": "comparable_within_strategy",
+                "probability_calibrated": false,
+                "commissions_funding_and_dividends_included": false,
+                "direction_assessment": "against",
+                "direction_score": 0.0,
+                "direction_warning": "strategy_direction_against_technical_assessment",
+                "selection_blockers": [
+                  "報價或指派執行條件未通過",
+                  "共同模型預期損益不為正"
+                ]
+              },
+              "strategy_rank": 10,
+              "ranking_score": null,
+              "delta": -0.9183017611503601
+            }
+          ],
+          "top_candidates": [],
+          "analysis_action": "NO_TRADE",
+          "ranking_scope": "within_strategy_only",
+          "selection_blocker_counts": {
+            "報價或指派執行條件未通過": 42,
+            "共同模型預期損益不為正": 19,
+            "報價無效或單位衝突": 39,
+            "損益或到期時間輸入無效": 5
+          }
+        }
+      },
+      "limitations": [
+        "四策略分別分析及排名；不合併 Long Call 與 Short Put，也不產生跨策略優勝者。",
+        "方向判斷目前只使用日線價格技術資料；公司新聞／消息情緒尚未接入共同決策。",
+        "機率與預期損益未經樣本外校準；未扣佣金、融資、稅項和持股現金股息。",
+        "回報率是各自持有至到期的回報，不是年化回報；跨期限風險不同。",
+        "備兌看漲按現價計入持股資本與到期股價損益；提前指派仍由獨立風險閘門處理。"
+      ],
+      "reason": null,
+      "diagnostic_candidate": null,
+      "top_candidates": [],
+      "eligible_count": 0,
+      "underlying_price_basis": {
+        "price": 120.84,
+        "source": "ibkr_stock_bid_ask_mid",
+        "observed_at": "2026-12-15T15:57:52+00:00",
+        "selection_rule": "earliest_saved_stock_observation_then_contract_id"
+      }
+    }
+  },
+  "provider_price_truth_verified": false,
+  "empirical_probabilities_verified": false,
+  "quote_condition_and_oi_asof_verified": false,
+  "report_disclosure": {
+    "status": "PASS",
+    "errors": [],
+    "report_sha256": "41285f19363af05cb003bfd9f58f25a1d49f57b64511781e5c50fbeacbcebf8e",
+    "no_trade_surfaces_block": true,
+    "probability_calibration_labeled": true,
+    "scope": "saved_txt_decision_disclosure_only"
+  },
+  "interpretation": "Full candidate rows were persisted and compared field by field. The listed limitations identify which inputs or payoffs could not be verified. The audit recomputes the full candidate set from saved quotes, cross-checks deterministic payoffs against independent formulas, checks saved identifiers and inputs, and checks TXT disclosures when requested. It does not authenticate provider prices or validate quote conditions, OI effective dates, or empirical win rates."
+}

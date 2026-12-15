@@ -719,3 +719,16 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - 2026-12-15 01:33:05 美東檢查結果：NYSE calendar 可用，狀態為 `before_open`；TCP 4002 可連接，但 RTH 尚未開始。按 RTH-only 要求停止，沒有把盤外連線當成 RTH 驗收。 [RA-06 pre-flight JSON](../output/verify/wp1-reacc/RA-06-paper-preflight.json) · [RA-06 log](../output/verify/wp1-reacc/RA-06.log)
 - 原定標的為 NVDA、GOOG、KO、META，到期日 `2026-12-31`。本次沒有寫入 ranking artifact。RA-06 的新 Paper RTH 掃描仍待 NYSE RTH 時段重新執行。
 - RA-06 狀態為 `PARTIAL`，不是 Paper 行情或交易驗收通過。沒有使用 Live session，也沒有以離線保存資料代替新 Paper 掃描。
+
+### RA-06 Paper RTH 唯讀驗收重跑（2026-12-15）— PARTIAL，流程完成、資料稽核保留限制
+
+- 使用者確認已登入 Paper Gateway 後，在紐約 RTH 執行四次單標的唯讀掃描。每次均使用明確 `--paper --ibkr-host 127.0.0.1 --ibkr-port 4002`、指定 `2026-12-31`，並啟用單標的上一個上市到期日回退。程式每次只開一個 client，沒有下單、取消訂單或 `placeOrder`。
+- 四次 session 均一致記錄 `ibkr_enabled=true`、`ibkr_connected=true`、`ibkr_mode=paper`、`ibkr_port=4002`、`market_data_type=1 (Live)`、`ibkr_session_stated_by_user=paper`、`session_mismatch=false`、`order_submission=disabled`、RTH=true。
+- NVDA：86 Call／86 Put、344 個候選、152 可供複核、192 僅供診斷。 [JSON](../output/verify/wp1-reacc/RA-06-paper-20261215-NVDA.json) · [Markdown](../output/verify/wp1-reacc/RA-06-paper-20261215-NVDA.md) · [TXT](../output/verify/wp1-reacc/RA-06-paper-reports/NVDA/NVDA/report_NVDA_20261215_155743.txt) · [audit](../output/verify/wp1-reacc/RA-06-paper-20261215-NVDA-acceptance.json)
+- GOOG：57 Call／57 Put、228 個候選、51 可供複核、177 僅供診斷。 [JSON](../output/verify/wp1-reacc/RA-06-paper-20261215-GOOG.json) · [Markdown](../output/verify/wp1-reacc/RA-06-paper-20261215-GOOG.md) · [TXT](../output/verify/wp1-reacc/RA-06-paper-reports/GOOG/GOOG/report_GOOG_20261215_160232.txt) · [audit](../output/verify/wp1-reacc/RA-06-paper-20261215-GOOG-acceptance.json)
+- KO：36 Call／36 Put、144 個候選、10 可供複核、134 僅供診斷。 [JSON](../output/verify/wp1-reacc/RA-06-paper-20261215-KO.json) · [Markdown](../output/verify/wp1-reacc/RA-06-paper-20261215-KO.md) · [TXT](../output/verify/wp1-reacc/RA-06-paper-reports/KO/KO/report_KO_20261215_160505.txt) · [audit](../output/verify/wp1-reacc/RA-06-paper-20261215-KO-acceptance.json)
+- META：132 Call／132 Put、528 個候選、124 可供複核、404 僅供診斷。 [JSON](../output/verify/wp1-reacc/RA-06-paper-20261215-META.json) · [Markdown](../output/verify/wp1-reacc/RA-06-paper-20261215-META.md) · [TXT](../output/verify/wp1-reacc/RA-06-paper-reports/META/META/report_META_20261215_160623.txt) · [audit](../output/verify/wp1-reacc/RA-06-paper-20261215-META-acceptance.json)
+- 四份 audit 均為 `PARTIAL`、報告披露 `PASS`、公式重建比較錯誤為 0。逐列核對欄位／候選數如下：NVDA 2,254 個公式欄位／344 列；GOOG 1,561／228；KO 875／144；META 3,465／528。缺少數值損益輸入分別為 22、5、19、33 列。
+- 四份均未驗證供應商價格真值、實證機率、OPRA quote condition、OI as-of 日期及每張交付股數。因此 `NO_TRADE`／可供複核列只代表本次資料與執行閘門狀態，唔係已校準勝率或交易授權。
+- 共同資料限制：四份合約的 `quote_condition` 及 `open_interest_as_of` 仍未提供，Theta 日基準對大量模型 Greeks 仍未核實。各報告保留四策略獨立排名、最低成本不可用時的原因及缺值 headline 分數。
+- 原本 01:33 美東的 pre-flight stopped 證據仍保留於 `RA-06.log` 和 `RA-06-paper-preflight.json`，本次 RTH 重跑證明其後 Gateway 已可用，並不覆寫歷史 pre-flight 結果。RA-06 最終狀態為 `PARTIAL`，Paper 流程完成，資料真值驗收未完成。
