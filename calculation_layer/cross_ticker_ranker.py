@@ -8,10 +8,9 @@ from calculation_layer.entry_exit_timing import STRATEGY_DIRECTIONS, evaluate_en
 from utils.option_contract_terms import resolve_contract_multiplier
 from calculation_layer.expected_value_engine import ExpectedValueEngine
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote, normalize_open_interest_provenance
-from calculation_layer.module16_greeks import calendar_day_theta, premium_greek_metrics, premium_greek_scores
 from calculation_layer.module18_historical_volatility import HistoricalVolatilityCalculator
 from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
-from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal, relative_iv_fit
+from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
 from data_layer.freshness import parse_timestamp
 from data_layer.data_policy import option_chain_rows
 from calculation_layer.trading_context import (
@@ -26,7 +25,6 @@ _PROVIDER_EVIDENCE_WARNINGS = {
     "exchange_provenance_missing",
     "open_interest_not_fresh",
     "quote_condition_unverified",
-    "stale_open_interest",
 }
 
 # These are project heuristics shared with Module 22, not universal numeric
@@ -222,7 +220,7 @@ def build_forecast_contexts(
             if daily is None or getattr(daily, "empty", False) or len(daily) < 3:
                 daily_errors[ticker] = "daily_candles_insufficient"
                 raise ValueError(daily_errors[ticker])
-            hv_window = min(30, len(daily) - 1)
+            hv_window = min(30, len(daily))
             module18 = hv_calculator.calculate_hv(daily, window=hv_window).to_dict()
             current_iv, iv_provenance = _extract_chain_iv(
                 payload, (current_prices or {}).get(ticker)
@@ -691,9 +689,8 @@ def _expected_value_diagnostics(row: Dict[str, Any]) -> Dict[str, Any]:
     This diagnostic keeps missing inputs visible so a quality score cannot be
     mistaken for expected profit.
     """
-    # ``expected_value_per_contract`` may exist for a blocked quote because the
-    # model is intentionally run in diagnostic mode.  The legacy/execution
-    # coverage view must still report that row as unavailable for trading.
+    # The scanner's canonical EV is contractual. Diagnostic overlay EV is
+    # intentionally excluded from this execution-coverage view.
     execution_gate = row.get("expected_value_execution_gate")
     if isinstance(execution_gate, dict) and str(execution_gate.get("status") or "").lower() != "ready":
         return {
@@ -709,7 +706,9 @@ def _expected_value_diagnostics(row: Dict[str, Any]) -> Dict[str, Any]:
             "reason": "execution_quality_gate",
             "scope": "execution_eligible_only",
         }
-    raw_ev = row.get("expected_value_per_contract")
+    raw_ev = row.get("contractual_expected_value_per_contract")
+    if raw_ev is None:
+        raw_ev = row.get("expected_value_per_contract")
     if raw_ev is None:
         raw_ev = row.get("expected_value")
     if _safe_float(raw_ev) is not None:
@@ -1075,7 +1074,10 @@ def _apply_expected_value(row: Dict[str, Any], contract: Dict[str, Any], *, stra
     premium = float(row['entry_premium'])
     dte = int(row['days_to_expiration'])
     option_type = 'call' if str(strategy).lower().endswith('call') else 'put'
-    direction_bias = 'bullish' if strategy in {'long_call', 'short_put'} else 'bearish'
+    # A strategy's call/put side does not establish a market-direction view.
+    # Direction is assessed once at the shared ticker/expiry level.  The
+    # diagnostic EV below therefore uses the neutral baseline as well.
+    direction_bias = 'neutral'
     delta = _safe_float(row.get('delta'))
     realized_pct = _safe_float(row.get('realized_volatility_pct'))
     implied_pct = _safe_float(row.get('implied_volatility_percent'))
@@ -1086,7 +1088,7 @@ def _apply_expected_value(row: Dict[str, Any], contract: Dict[str, Any], *, stra
         if implied_pct is not None and realized_pct is not None and realized_pct > 0
         else None
     )
-    result = _EXPECTED_VALUE_ENGINE.evaluate_option_trade(
+    common_kwargs = dict(
         current_price=current_price,
         strike=strike,
         premium=premium,
@@ -1095,8 +1097,8 @@ def _apply_expected_value(row: Dict[str, Any], contract: Dict[str, Any], *, stra
         days_to_expiration=dte,
         annualized_volatility=float(volatility),
         direction_bias=direction_bias,
-        direction_strength=abs(delta) if delta is not None else None,
-        target_price=_safe_float(contract.get('target_price') or row.get('target_price')),
+        direction_strength=None,
+        target_price=None,
         contract_multiplier=int(float(row['multiplier'])),
         iv_hv_ratio=iv_hv_ratio,
         surface_dislocation_percent_points=_safe_float(
@@ -1116,61 +1118,79 @@ def _apply_expected_value(row: Dict[str, Any], contract: Dict[str, Any], *, stra
         ),
         time_basis='calendar_days',
     )
-    if result.get('status') != 'available':
+    diagnostic_result = _EXPECTED_VALUE_ENGINE.evaluate_option_trade(**common_kwargs)
+    contractual_result = _EXPECTED_VALUE_ENGINE.evaluate_option_trade(
+        **common_kwargs,
+        contractual_only=True,
+    )
+    if diagnostic_result.get('status') != 'available' or contractual_result.get('status') != 'available':
+        model_reason = (
+            contractual_result.get('reason') or diagnostic_result.get('reason')
+            or 'expected_value_model_unavailable'
+        )
         return {
             'status': 'unavailable',
             'missing_inputs': [],
-            'reason': execution_gate.get('reason') or result.get('reason') or 'expected_value_model_unavailable',
+            'reason': execution_gate.get('reason') or model_reason,
             'scope': 'execution_eligible_only',
             'diagnostic_status': 'unavailable',
             'diagnostic_missing_inputs': [],
-            'diagnostic_reason': result.get('reason') or 'expected_value_model_unavailable',
+            'diagnostic_reason': model_reason,
         }
 
+    diagnostic_ev = _safe_float(diagnostic_result.get('expected_value_per_contract'))
+    contractual_ev = _safe_float(contractual_result.get('contractual_expected_value_per_contract'))
+    if contractual_ev is None:
+        contractual_ev = _safe_float(contractual_result.get('expected_value_per_contract'))
+    execution_ready = execution_gate.get('status') == 'ready'
     row.update({
-        'expected_value': _safe_float(result.get('expected_value_per_contract')),
-        'expected_value_per_contract': _safe_float(result.get('expected_value_per_contract')),
-        'expected_value_score': _safe_float(result.get('score')),
-        'expected_value_model': _safe_text(result.get('model_name')),
-        'expected_value_model_version': _safe_text(result.get('model_version')),
-        'probability_of_profit': _safe_float(result.get('probability_of_profit')),
-        'probability_of_touch': _safe_float(result.get('probability_of_touch')),
-        'probability_of_finishing_itm': _safe_float(result.get('probability_of_finishing_itm')),
-        'expected_return_ratio': _safe_float(result.get('expected_return_ratio')),
-        'expected_move_pct': _safe_float(result.get('expected_move_pct')),
-        'expected_value_regime_context': result.get('regime_context') or {},
-        'expected_value_time_basis': result.get('time_basis'),
-        'expected_value_day_count_basis': result.get('day_count_basis'),
-        # Explicit aliases prevent downstream ranking code from confusing a
-        # model estimate with an execution-approved recommendation.
-        'diagnostic_expected_value': _safe_float(result.get('expected_value_per_contract')),
-        'diagnostic_expected_value_per_contract': _safe_float(result.get('expected_value_per_contract')),
-        'diagnostic_probability_of_profit': _safe_float(result.get('probability_of_profit')),
-        'diagnostic_probability_of_touch': _safe_float(result.get('probability_of_touch')),
-        'diagnostic_expected_return_ratio': _safe_float(result.get('expected_return_ratio')),
+        # Canonical ranking fields contain only the shared contractual EV.
+        'expected_value': contractual_ev if execution_ready else None,
+        'expected_value_per_contract': contractual_ev if execution_ready else None,
+        'contractual_expected_value_per_contract': contractual_ev if execution_ready else None,
+        'expected_value_score': _safe_float(contractual_result.get('score')),
+        'expected_value_model': _safe_text(contractual_result.get('model_name')),
+        'expected_value_model_version': _safe_text(contractual_result.get('model_version')),
+        'probability_of_profit': _safe_float(contractual_result.get('probability_of_profit')),
+        'probability_of_touch': _safe_float(contractual_result.get('probability_of_touch')),
+        'probability_of_finishing_itm': _safe_float(contractual_result.get('probability_of_finishing_itm')),
+        'expected_return_ratio': _safe_float(contractual_result.get('expected_return_ratio')),
+        'expected_move_pct': _safe_float(contractual_result.get('expected_move_pct')),
+        'expected_value_regime_context': contractual_result.get('regime_context') or {},
+        'expected_value_time_basis': contractual_result.get('time_basis'),
+        'expected_value_day_count_basis': contractual_result.get('day_count_basis'),
+        # Diagnostic EV is deliberately namespaced and cannot feed ranking.
+        'diagnostic_expected_value': diagnostic_ev,
+        'diagnostic_expected_value_per_contract': diagnostic_ev,
+        'diagnostic_expected_value_with_overlays_per_contract': diagnostic_ev,
+        'diagnostic_probability_of_profit': _safe_float(diagnostic_result.get('probability_of_profit')),
+        'diagnostic_probability_of_touch': _safe_float(diagnostic_result.get('probability_of_touch')),
+        'diagnostic_expected_return_ratio': _safe_float(diagnostic_result.get('expected_return_ratio')),
+        'contractual_probability_of_profit': _safe_float(contractual_result.get('probability_of_profit')),
+        'contractual_expected_return_ratio': _safe_float(contractual_result.get('expected_return_ratio')),
     })
-    row['expected_value_scope'] = (
-        'execution_eligible' if execution_gate.get('status') == 'ready' else 'diagnostic_only'
-    )
+    row['expected_value_scope'] = 'execution_eligible' if execution_ready else 'diagnostic_only'
     row['diagnostic_expected_value_diagnostics'] = {
         'status': 'available',
         'missing_inputs': [],
         'reason': None,
-        'scope': 'diagnostic_only' if execution_gate.get('status') != 'ready' else 'execution_eligible',
+        'scope': 'diagnostic_only' if not execution_ready else 'execution_eligible',
         'execution_gate_status': execution_gate.get('status'),
         'execution_gate_missing_inputs': execution_gate.get('missing_inputs', []),
-        'model_name': result.get('model_name'),
+        'model_name': contractual_result.get('model_name'),
+        'diagnostic_model_name': diagnostic_result.get('model_name'),
     }
     return {
-        'status': 'available' if execution_gate.get('status') == 'ready' else 'unavailable',
-        'missing_inputs': [] if execution_gate.get('status') == 'ready' else execution_gate.get('missing_inputs', []),
-        'reason': None if execution_gate.get('status') == 'ready' else execution_gate.get('reason'),
-        'scope': 'execution_eligible' if execution_gate.get('status') == 'ready' else 'execution_eligible_only',
+        'status': 'available' if execution_ready else 'unavailable',
+        'missing_inputs': [] if execution_ready else execution_gate.get('missing_inputs', []),
+        'reason': None if execution_ready else execution_gate.get('reason'),
+        'scope': 'execution_eligible' if execution_ready else 'execution_eligible_only',
         'diagnostic_status': 'available',
         'diagnostic_missing_inputs': [],
         'diagnostic_reason': None,
         'volatility_source': volatility_source,
-        'model_name': result.get('model_name'),
+        'model_name': contractual_result.get('model_name'),
+        'diagnostic_model_name': diagnostic_result.get('model_name'),
     }
 
 
@@ -1268,6 +1288,11 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                         'ex_dividend_date', 'valuation_date', 'underlying_type', 'option_style',
                     ) if key in contract and _has_scalar_value(contract.get(key))
                 })
+                supplied_ev = _safe_float(
+                    contract.get("expected_value_per_contract")
+                    if contract.get("expected_value_per_contract") is not None
+                    else contract.get("expected_value")
+                )
                 base = {"ticker": ticker, "expiration": expiry,
                          "strike": contract.get("strike"), "status": "priced" if mid is not None and mid > 0 else "available",
                          "conId": contract.get("conId", contract.get("con_id")),
@@ -1315,18 +1340,24 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                              else None
                          ),
                          "quote_condition_source": _safe_text(contract.get("quote_condition_source")),
-                          "expected_value": _safe_float(contract.get("expected_value")),
-                          "expected_value_per_contract": _safe_float(contract.get("expected_value_per_contract")),
-                          "expected_value_score": _safe_float(contract.get("expected_value_score")),
-                         "expected_value_model": _safe_text(contract.get("expected_value_model")),
-                         "expected_value_model_version": _safe_text(contract.get("expected_value_model_version")),
-                         "probability_of_profit": _safe_float(contract.get("probability_of_profit")),
-                         "probability_of_touch": _safe_float(contract.get("probability_of_touch")),
-                         "probability_of_finishing_itm": _safe_float(contract.get("probability_of_finishing_itm")),
-                         "expected_return_ratio": _safe_float(contract.get("expected_return_ratio")),
-                         "expected_value_regime_context": contract.get("expected_value_regime_context") or {},
-                         "expected_value_time_basis": _safe_text(contract.get("expected_value_time_basis")),
-                         "expected_value_day_count_basis": _safe_text(contract.get("expected_value_day_count_basis")),
+                           "expected_value": None,
+                           "expected_value_per_contract": None,
+                           "contractual_expected_value_per_contract": None,
+                           "diagnostic_expected_value_per_contract": supplied_ev,
+                           "diagnostic_supplied_expected_value_per_contract": supplied_ev,
+                           "diagnostic_expected_value_source": (
+                               "caller_supplied_unverified" if supplied_ev is not None else None
+                           ),
+                           "expected_value_score": None,
+                          "expected_value_model": None,
+                          "expected_value_model_version": None,
+                          "probability_of_profit": None,
+                          "probability_of_touch": None,
+                          "probability_of_finishing_itm": None,
+                          "expected_return_ratio": None,
+                          "expected_value_regime_context": {},
+                          "expected_value_time_basis": None,
+                          "expected_value_day_count_basis": None,
                            "days_to_expiration": _safe_float(contract.get("days_to_expiration")),
                           "annualized_volatility": _safe_float(contract.get("annualized_volatility")),
                          "annualized_volatility_source": _safe_text(contract.get("annualized_volatility_source")),
@@ -1363,8 +1394,6 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                           "theta_unit": _safe_text(contract.get("theta_unit")),
                           "vega_unit": _safe_text(contract.get("vega_unit")),
                           "theta_day_count_basis": _safe_text(contract.get("theta_day_count_basis")),
-                          "theta_day_count_basis_verified": contract.get("theta_day_count_basis_verified") is True,
-                          "iv_rank": _safe_float(contract.get("iv_rank")),
                           "vega_basis": _safe_text(contract.get("vega_basis")),
                           "greeks_source_effective": _safe_text(contract.get("greeks_source_effective")),
                           "iv_source_effective": _safe_text(contract.get("iv_source_effective")),
@@ -1376,7 +1405,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                          "realized_volatility_pct": _safe_float(contract.get("realized_volatility_pct", contract.get("historical_volatility"))),
                          "expected_move_pct": _safe_float(contract.get("expected_move_pct")),
                          "spread_pct": ((ask-bid)/mid*100) if mid and ask is not None and bid is not None and ask >= bid else None,
-                         "data_quality": _safe_text(contract.get("data_quality")) or _safe_text(contract.get("quote_quality_status")),
+                         "data_quality": _safe_text(contract.get("data_quality")) or _safe_text(contract.get("quote_quality_status")) or "partial",
                          "snapshot_source": _safe_text(payload.get("data_source")) or _safe_text(payload.get("source")) or "unknown",
                          "market_data_type": contract.get("market_data_type", payload.get("market_data_type")),
                          "source_timestamp": _safe_text(contract.get("source_timestamp") or contract.get("quote_source_timestamp")),
@@ -1694,6 +1723,8 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
                 'price_validation_status': row.get('price_validation_status'),
                 'contract_identity': row.get('contract_identity'), 'execution_gate': gate,
                 'strategy_rank': row.get('strategy_rank'), 'ranking_score': row.get('ranking_score'),
+                'ranking_eligibility': row.get('ranking_eligibility'),
+                'ranking_input_gaps': row.get('ranking_input_gaps') or [],
                 'delta': row.get('delta'),
                 'implied_volatility_decimal': row.get('implied_volatility_decimal'),
                 'implied_volatility_percent': row.get('implied_volatility_percent'),
@@ -1736,7 +1767,12 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
     return decisions
 
 
-def _candidate_gate_audit(row: Dict[str, Any], trading_context: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _candidate_gate_audit(
+    row: Dict[str, Any],
+    trading_context: Dict[str, Any],
+    *,
+    selection_scope: str = 'independent_strategies',
+) -> List[Dict[str, Any]]:
     """Persist the evidence and selection gates for one full-universe row."""
     def _reason_values(value: Any) -> set[str]:
         if value is None:
@@ -1763,6 +1799,11 @@ def _candidate_gate_audit(row: Dict[str, Any], trading_context: Dict[str, Any]) 
     )
     execution_blocked = bool(row.get('execution_blocked'))
     hard_execution_blocked = bool(execution_reasons) or (execution_blocked and not raw_execution_reasons)
+    bid, ask = _safe_float(row.get('bid')), _safe_float(row.get('ask'))
+    quote_valid = (
+        bid is not None and ask is not None and bid > 0 and ask > 0 and ask >= bid
+        and row.get('price_validation_status') == 'valid'
+    )
     technical = (trading_context or {}).get('technical') or {}
     trend = str(technical.get('trend') or '').strip().lower()
     strategy = str(row.get('strategy') or '').lower()
@@ -1781,7 +1822,19 @@ def _candidate_gate_audit(row: Dict[str, Any], trading_context: Dict[str, Any]) 
         else 'against'
     )
     direction_passed = direction_assessment == 'aligned'
-    ev = _safe_float(row.get('diagnostic_expected_value_per_contract'))
+    normalized_scope = str(selection_scope or '').strip().lower()
+    if direction_passed:
+        direction_severity = 'INFO'
+        direction_reason = 'direction_aligned'
+    elif observed_direction in {'bullish', 'bearish'}:
+        direction_severity = 'WARNING'
+    else:
+        direction_severity = 'WARNING'
+    direction_reason = (
+        'direction_aligned'
+        if direction_passed else 'direction_assessment_only_not_a_selection_gate'
+    )
+    ev = _safe_float(row.get('contractual_expected_value_per_contract'))
     if ev is None:
         ev = _safe_float(row.get('expected_value_per_contract'))
     ev_input_gate = row.get('expected_value_execution_gate') or {}
@@ -1806,45 +1859,60 @@ def _candidate_gate_audit(row: Dict[str, Any], trading_context: Dict[str, Any]) 
             'threshold': 'provider metadata gaps are warnings and cannot prove quote execution quality',
         },
         {
-            'gate': 'quote_execution',
-            'severity': 'BLOCKER' if hard_execution_blocked else 'WARNING' if provider_warnings else 'INFO',
-            'passed': not hard_execution_blocked,
+            'gate': 'quote',
+            'severity': 'INFO' if quote_valid else 'BLOCKER',
+            'passed': quote_valid,
             'reason': (
-                ','.join(execution_reasons)
-                if execution_reasons
-                else 'provider_evidence_warnings_do_not_block_execution_review'
-                if provider_warnings
-                else 'unclassified_execution_block'
-                if execution_blocked
-                else 'no_execution_blocker_recorded'
+                'valid_two_sided_entry_quote'
+                if quote_valid else 'invalid_or_missing_entry_quote'
             ),
             'value': {
                 'bid': row.get('bid'), 'ask': row.get('ask'),
                 'price_validation_status': row.get('price_validation_status'),
+                'invalid_quote_fields': row.get('invalid_quote_fields'),
+            },
+            'threshold': 'positive, non-crossed entry-side bid/ask and valid intrinsic-price check',
+        },
+        {
+            'gate': 'execution',
+            'severity': 'BLOCKER' if hard_execution_blocked else 'WARNING' if provider_warnings else 'INFO',
+            'passed': not hard_execution_blocked,
+            'reason': (
+                ','.join(execution_reasons)
+                if execution_reasons else
+                'provider_evidence_warnings_do_not_block_execution_review'
+                if provider_warnings else
+                'unclassified_execution_block'
+                if execution_blocked else
+                'no_execution_blocker_recorded'
+            ),
+            'value': {
                 'market_data_type': row.get('market_data_type'),
                 'quote_freshness': row.get('quote_freshness'),
-                'execution_blocked': execution_blocked,
+                'outside_rth': row.get('outside_rth'),
+                'execution_block_reasons': execution_reasons,
+                'execution_blocked': hard_execution_blocked,
             },
-            'threshold': 'valid, current, two-sided executable entry quote and no hard execution blockers',
+            'threshold': 'current live RTH quote with no execution-quality blockers',
         },
         {
             'gate': 'liquidity',
-            'severity': 'INFO' if row.get('liquidity_score') is not None else 'WARNING',
+            'severity': 'INFO' if row.get('liquidity_score') is not None else 'BLOCKER',
             'passed': row.get('liquidity_score') is not None,
-            'reason': 'ranking_feature_only_no_standalone_trade_threshold' if row.get('liquidity_score') is not None else 'liquidity_inputs_incomplete',
+            'reason': 'liquidity_inputs_available' if row.get('liquidity_score') is not None else 'liquidity_inputs_incomplete_blocks_ranking',
             'value': {
                 'score': row.get('liquidity_score'), 'open_interest': row.get('open_interest'),
                 'volume': row.get('volume'), 'spread_pct': row.get('spread_pct'),
                 'open_interest_freshness': row.get('open_interest_freshness'),
                 'open_interest_age_severity': row.get('open_interest_age_severity'),
             },
-            'threshold': 'reported as ranking inputs; no independent hard threshold configured',
+            'threshold': 'open interest, volume, and spread are required before ranking',
         },
         {
             'gate': 'model_ev',
             'severity': 'INFO' if ev_inputs_ready and ev is not None else 'WARNING',
             'passed': ev_inputs_ready and ev is not None,
-            'reason': 'diagnostic_expected_value_available' if ev_inputs_ready and ev is not None else str(ev_input_gate.get('reason') or 'expected_value_inputs_incomplete'),
+            'reason': 'contractual_expected_value_available' if ev_inputs_ready and ev is not None else str(ev_input_gate.get('reason') or 'expected_value_inputs_incomplete'),
             'value': {
                 'expected_value_per_contract': ev,
                 'model': row.get('expected_value_model'),
@@ -1854,14 +1922,15 @@ def _candidate_gate_audit(row: Dict[str, Any], trading_context: Dict[str, Any]) 
         },
         {
             'gate': 'direction',
-            'severity': 'INFO' if direction_passed else 'WARNING',
+            'severity': direction_severity,
             'passed': direction_passed,
-            'reason': 'direction_aligned' if direction_passed else 'direction_assessment_only_not_a_selection_gate',
+            'reason': direction_reason,
             'value': {
                 'technical_status': technical.get('status'),
                 'observed_direction': observed_direction,
                 'strategy_direction': expected_direction,
                 'direction_assessment': direction_assessment,
+                'selection_scope': normalized_scope or 'independent_strategies',
                 'selection_gate': False,
             },
             'threshold': 'direction assessment only; mismatch is reported and never blocks selection',
@@ -1966,8 +2035,9 @@ def scan_and_rank(
     strategy_leaderboards: Dict[str, Any] = {}
     for strategy, strategy_rows in (all_summary.get("by_strategy") or {}).items():
         rows_for_strategy = [row for row in all_ranked if row.get("strategy") == strategy]
-        top_rows = rows_for_strategy[:3]
         reviewable = [row for row in rows_for_strategy if row.get("ranking_eligibility") == "review_candidate"]
+        top_rows = reviewable[:3]
+        diagnostic_rows = [row for row in rows_for_strategy if row.get("ranking_eligibility") == "diagnostic_only"]
         comparable_cost_rows = [row for row in rows_for_strategy if _has_comparable_entry_quote(row)]
         comparable_costs = [
             (row, float(row["comparison_cost_per_contract"]))
@@ -2007,6 +2077,7 @@ def scan_and_rank(
             **strategy_rows,
             "top_3": top_rows,
             "reviewable_top_3": reviewable[:3],
+            "diagnostic_top_3": diagnostic_rows[:3],
             "lowest_cost_candidate": lowest_cost,
             "lowest_cost_summary": lowest_cost_summary,
             "top_3_scope": "full_candidate_universe_strategy_scoped",
@@ -2068,8 +2139,13 @@ def scan_and_rank(
         trading_contexts=trading_contexts,
     )
     for row in all_ranked:
+        ticker = str(row.get('ticker') or '').upper()
+        expiry = str(row.get('expiration') or '')
+        decision = joint_decisions.get(f'{ticker}:{expiry}') or {}
         row['gates'] = _candidate_gate_audit(
-            row, trading_contexts.get(str(row.get('ticker') or '').upper(), {})
+            row,
+            trading_contexts.get(ticker, {}),
+            selection_scope=decision.get('selection_scope', 'independent_strategies'),
         )
     scan_result = {
         **snapshots,
@@ -2086,12 +2162,19 @@ def scan_and_rank(
         "summary": summarize_rankings(ranked),
         "candidate_coverage": summarize_rankings(candidates),
         "ranking_method": (
-            "strategy_scoped_diagnostic_ev_feature_rank" if diagnostic_available
-            else "quality_diagnostic_only"
+            "strategy_scoped_contractual_ev_feature_rank" if any(
+                row.get("ranking_eligibility") == "review_candidate"
+                and row.get("ranking_score") is not None
+                for row in all_ranked
+            ) else "contractual_ev_diagnostic_only"
         ),
         "ranking_score_interpretation": (
-            "strategy_scoped_model_ev_plus_greeks_iv_hv_surface_liquidity_cost_and_risk; execution_gate_separate"
-            if diagnostic_available else "quality_and_spread_heuristic_not_expected_profit"
+            "strategy_scoped_contractual_ev_plus_delta_iv_hv_surface_liquidity_cost_and_risk; execution_gate_separate"
+            if any(
+                row.get("ranking_eligibility") == "review_candidate"
+                and row.get("ranking_score") is not None
+                for row in all_ranked
+            ) else "incomplete_contractual_ev_or_feature_inputs; diagnostic_only"
         ),
         "ranking_scope": "within_strategy_only",
         "strategy_comparison_policy": "scores_not_comparable_across_strategies",
@@ -2241,17 +2324,29 @@ def _delta_fit(strategy: str, delta: Any, user_reference_delta: Any = None) -> D
 
 
 def _iv_hv_fit(strategy: str, row: Dict[str, Any]) -> Dict[str, Any]:
-    # The schema explicitly distinguishes percentage and decimal IV.
+    # Explicit percentage fields stay percentages even when below 3%. Value
+    # magnitude is not evidence that a declared percentage is a decimal IV.
     iv_pct = _safe_float(row.get('implied_volatility_percent'))
     if iv_pct is None:
         iv_decimal = decimal_vol(row.get('implied_volatility_decimal'))
         iv_pct = iv_decimal * 100 if iv_decimal is not None else _percent_value(row.get('implied_volatility'))
-    return relative_iv_fit(
-        iv_pct,
-        row.get('realized_volatility_pct', row.get('historical_volatility')),
-        row.get('iv_rank'),
-        is_long=strategy.startswith('long_'),
-    )
+    hv_pct = _safe_float(row.get('realized_volatility_pct', row.get('historical_volatility')))
+    ratio = iv_pct / hv_pct if iv_pct is not None and hv_pct and hv_pct > 0 else None
+    if ratio is None:
+        return {"score": None, "iv_percent": iv_pct, "realized_percent": hv_pct,
+                "iv_hv_ratio": None, "context": "unavailable", "source": "option_quote_and_historical_volatility"}
+    normalized = str(strategy or "").lower()
+    if normalized.startswith("long_"):
+        # Long premium prefers IV that is not rich relative to realized vol.
+        score = 100.0 if ratio <= 0.85 else 80.0 if ratio <= 1.0 else 55.0 if ratio <= 1.25 else 30.0 if ratio <= 1.50 else 10.0
+        context = "cheap_iv" if ratio <= 0.85 else "fair_iv" if ratio <= 1.10 else "rich_iv"
+    else:
+        # Short premium needs enough richness to compensate assignment and gap risk.
+        score = 10.0 if ratio < 0.85 else 30.0 if ratio < 1.0 else 55.0 if ratio < 1.15 else 80.0 if ratio < 1.35 else 100.0
+        context = "cheap_iv" if ratio < 0.85 else "fair_iv" if ratio < 1.15 else "rich_iv"
+    return {"score": score, "iv_percent": round(iv_pct, 6), "realized_percent": round(hv_pct, 6),
+            "iv_hv_ratio": round(ratio, 6), "context": context,
+            "source": "option_quote_and_historical_volatility"}
 
 
 def _surface_fit(strategy: str, row: Dict[str, Any]) -> Dict[str, Any]:
@@ -2275,10 +2370,10 @@ def _liquidity_fit(row: Dict[str, Any]) -> Dict[str, Any]:
     oi = _safe_float(row.get("open_interest"))
     volume = _safe_float(row.get("volume"))
     spread = _safe_float(row.get("spread_pct"))
-    oi_score = _clamp_score(math.log1p(max(0.0, oi or 0.0)) / math.log1p(5000.0) * 100.0) if oi is not None else 50.0
-    volume_score = _clamp_score(math.log1p(max(0.0, volume or 0.0)) / math.log1p(2500.0) * 100.0) if volume is not None else 50.0
+    oi_score = _clamp_score(math.log1p(max(0.0, oi)) / math.log1p(5000.0) * 100.0) if oi is not None else None
+    volume_score = _clamp_score(math.log1p(max(0.0, volume)) / math.log1p(2500.0) * 100.0) if volume is not None else None
     if spread is None:
-        spread_score = 30.0
+        spread_score = None
     elif spread <= 3:
         spread_score = 100.0
     elif spread <= 8:
@@ -2289,18 +2384,20 @@ def _liquidity_fit(row: Dict[str, Any]) -> Dict[str, Any]:
         spread_score = 30.0
     else:
         spread_score = 10.0
-    score = 0.35 * oi_score + 0.25 * volume_score + 0.40 * spread_score
+    score = (
+        0.35 * oi_score + 0.25 * volume_score + 0.40 * spread_score
+        if oi_score is not None and volume_score is not None and spread_score is not None
+        else None
+    )
     return {
-        "score": round(score, 4), "open_interest": oi, "volume": volume,
-        "open_interest_score": round(oi_score, 4) if oi is not None else None,
-        "volume_score": round(volume_score, 4) if volume is not None else None,
-        "spread_score": round(spread_score, 4) if spread is not None else None,
-        "fallbacks": {
-            key: value for key, value, observed in (
-                ("open_interest", oi_score, oi), ("volume", volume_score, volume),
-                ("spread_quality", spread_score, spread),
-            ) if observed is None
-        },
+        "score": round(score, 4) if score is not None else None, "open_interest": oi, "volume": volume,
+        "open_interest_score": round(oi_score, 4) if oi_score is not None else None,
+        "volume_score": round(volume_score, 4) if volume_score is not None else None,
+        "spread_score": round(spread_score, 4) if spread_score is not None else None,
+        "missing_inputs": [
+            name for name, value in (("open_interest", oi), ("volume", volume), ("spread_pct", spread))
+            if value is None
+        ],
         "open_interest_freshness": row.get("open_interest_freshness") or "unknown",
         "source": "ibkr_quote_open_interest_volume_spread",
     }
@@ -2404,15 +2501,22 @@ def _payoff_and_capital_terms(row: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _model_fit(row: Dict[str, Any]) -> Dict[str, Any]:
-    ev = _safe_float(row.get("diagnostic_expected_value_per_contract"))
+    ev = _safe_float(row.get("contractual_expected_value_per_contract"))
     if ev is None:
         ev = _safe_float(row.get("expected_value_per_contract", row.get("expected_value")))
-    ratio = _safe_float(row.get("diagnostic_expected_return_ratio"))
+    ratio = _safe_float(row.get("contractual_expected_return_ratio"))
     if ratio is None:
         ratio = _safe_float(row.get("expected_return_ratio"))
-    pop = _safe_float(row.get("diagnostic_probability_of_profit"))
+    pop = _safe_float(row.get("contractual_probability_of_profit"))
     if pop is None:
         pop = _safe_float(row.get("probability_of_profit"))
+    if ev is None or ratio is None or pop is None:
+        return {
+            "score": None, "expected_value_per_contract": ev,
+            "expected_return_ratio": ratio, "probability_of_profit": pop,
+            "source": row.get("expected_value_model") or "unavailable",
+            "scope": "incomplete_inputs",
+        }
     if ratio is not None:
         return_ratio_score = _clamp_score(50.0 + ratio * 50.0)
     elif ev is not None:
@@ -2424,11 +2528,6 @@ def _model_fit(row: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "score": round(score, 4), "expected_value_per_contract": ev,
         "expected_return_ratio": ratio, "probability_of_profit": pop,
-        "fallbacks": {
-            key: 50.0 for key, missing in (
-                ("model_return", ratio is None and ev is None), ("model_pop", pop is None),
-            ) if missing
-        },
         "source": row.get("expected_value_model") or "unavailable",
         "scope": row.get("expected_value_scope") or "unavailable",
     }
@@ -2440,34 +2539,6 @@ def _enrich_ranking_features(item: Dict[str, Any]) -> Dict[str, Any]:
     row["strategy"] = strategy
     delta = _delta_fit(strategy, row.get("delta"))
     iv_hv = _iv_hv_fit(strategy, row)
-    theta_daily = calendar_day_theta(
-        _safe_float(row.get("theta")), row.get("theta_day_count_basis"),
-        verified=row.get("theta_day_count_basis_verified") is True,
-    )
-    vega_per_point = (
-        _safe_float(row.get("vega")) if row.get("vega_unit") == "USD per volatility point"
-        or row.get("vega_basis") == "1 volatility point" else None
-    )
-    entry_basis = "ask" if strategy.startswith("long_") else "bid"
-    premium = _safe_float(row.get("entry_premium")) if row.get("entry_basis") == entry_basis else None
-    greek_metrics = premium_greek_metrics(premium, theta_daily, vega_per_point, _safe_float(row.get("gamma")))
-    current_price = _safe_float(row.get("current_price"))
-    reference_vol = iv_hv["realized_percent"] or iv_hv["iv_percent"]
-    daily_move = (
-        current_price * reference_vol / 100.0 / math.sqrt(365.0)
-        if current_price is not None and current_price > 0 and reference_vol is not None else None
-    )
-    greek_scores = premium_greek_scores(
-        greek_metrics, is_long=strategy.startswith("long_"), daily_move=daily_move,
-    )
-    row["premium_greeks"] = {
-        **greek_metrics, "entry_basis": entry_basis if premium is not None else None,
-        "scores": greek_scores, "reference_daily_move": daily_move,
-        "reference_volatility_source": (
-            ("historical_volatility" if iv_hv["realized_percent"] is not None else "contract_iv")
-            if daily_move is not None else None
-        ),
-    }
     surface = _surface_fit(strategy, row)
     liquidity = _liquidity_fit(row)
     payoff = _payoff_and_capital_terms(row)
@@ -2486,6 +2557,28 @@ def _enrich_ranking_features(item: Dict[str, Any]) -> Dict[str, Any]:
     row["liquidity_selection"] = liquidity
     row["model_selection"] = model
     return row
+
+
+def _ranking_input_gaps(row: Dict[str, Any]) -> List[str]:
+    """Return fields required before a row can enter a strategy Top 3."""
+    gaps: List[str] = []
+    if _safe_float(row.get("contractual_expected_value_per_contract")) is None:
+        if _safe_float(row.get("expected_value_per_contract")) is None:
+            gaps.append("contractual_expected_value")
+    if any(_safe_float(row.get(field)) is None for field in ("delta", "gamma", "theta", "vega")):
+        gaps.append("greeks")
+    if _safe_float(row.get("iv_hv_ratio")) is None:
+        gaps.append("iv_hv")
+    if _safe_float(row.get("surface_dislocation_percent_points")) is None:
+        gaps.append("surface")
+    liquidity = row.get("liquidity_selection") or {}
+    for field in ("open_interest", "volume", "spread_pct"):
+        if _safe_float(row.get(field)) is None:
+            gaps.append("liquidity")
+            break
+    if not _has_provenance(row.get("greeks_source")):
+        gaps.append("greeks_provenance")
+    return list(dict.fromkeys(gaps))
 
 
 _COST_QUOTE_BLOCKERS = {
@@ -2530,45 +2623,40 @@ def _has_comparable_entry_quote(row: Dict[str, Any]) -> bool:
         return False
     return _safe_float(row.get("comparison_cost_per_contract")) is not None
 
-def _ranking_sort_value(row: Dict[str, Any]) -> float:
-    """Return the private sort value without exposing fallback scores."""
-    value = _safe_float(row.get("_ranking_sort_score"))
-    if value is None:
-        value = _safe_float(row.get("ranking_score"))
-    return value if value is not None else -math.inf
-
-
 def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
                     *, balance_coverage: bool = False) -> List[Dict[str, Any]]:
     rows = []
     for item in candidates or []:
         if not isinstance(item, dict) or item.get("status") not in {"priced", "available"}: continue
         row = _enrich_ranking_features(item)
-        # This is an internal ordering value only.  It is removed before the
-        # row leaves this function so a fallback-filled score cannot be
-        # mistaken for an observed headline metric.
-        row.pop("_ranking_sort_score", None)
-        raw_ev = row.get("diagnostic_expected_value_per_contract")
+        explicit_contractual_ev = _safe_float(row.get("contractual_expected_value_per_contract"))
+        supplied_ev = _safe_float(row.get("expected_value_per_contract"))
+        if explicit_contractual_ev is None and supplied_ev is not None:
+            # Caller supplied EV has no shared forecast and quote gate proof at
+            # this boundary. Keep it as an auditable diagnostic and refuse to
+            # let it become a contractual ranking input.
+            row["diagnostic_expected_value_per_contract"] = supplied_ev
+            row["diagnostic_supplied_expected_value_per_contract"] = supplied_ev
+            row["diagnostic_expected_value_source"] = "caller_supplied_unverified"
+            row["contractual_expected_value_per_contract"] = None
+            row["expected_value_per_contract"] = None
+            row["expected_value"] = None
+        raw_ev = row.get("contractual_expected_value_per_contract")
         if raw_ev is None:
             raw_ev = row.get("expected_value_per_contract")
         if raw_ev is None:
             raw_ev = row.get("expected_value")
         ev = _safe_float(raw_ev)
-        quality_input = row.get("data_quality")
-        quality = str(quality_input or "partial").lower()
+        quality = str(row.get("data_quality") or "partial").lower()
         quality_score = {
             "complete": 1.0, "good": .8, "partial": .5,
             "poor": .2, "low_liquidity": .2, "invalid": .0,
         }.get(quality, .3)
         spread = _safe_float(row.get("spread_pct"))
         spread_value = spread if spread is not None else 100.0
-        # Keep the compact legacy heuristic for sparse caller-supplied rows;
-        # full IBKR rows use the explainable multi-factor score below.
-        feature_ready = any(
-            row.get(key) is not None
-            for key in ("delta", "entry_premium", "implied_volatility_percent",
-                        "implied_volatility_decimal", "open_interest", "volume")
-        )
+        # Sparse rows remain visible as diagnostics, but no fallback score may
+        # make them eligible for a strategy Top 3.
+        feature_ready = ev is not None
         legacy_score = (ev or 0.0) + quality_score * 10.0 - spread_value
         model = row.get("model_selection") or _model_fit(row)
         delta_score_value = _safe_float(row.get("delta_band_fit_score"))
@@ -2576,34 +2664,15 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         surface_score_value = _safe_float(row.get("surface_score"))
         liquidity_score_value = _safe_float(row.get("liquidity_score"))
         spread_score_value = _safe_float((row.get("liquidity_selection") or {}).get("spread_score"))
-        delta_score = 50.0 if delta_score_value is None else delta_score_value
-        iv_score = 50.0 if iv_score_value is None else iv_score_value
-        surface_score = 50.0 if surface_score_value is None else surface_score_value
-        liquidity_score = 50.0 if liquidity_score_value is None else liquidity_score_value
-        spread_score = 30.0 if spread_score_value is None else spread_score_value
+        delta_score = delta_score_value
+        iv_score = iv_score_value
+        surface_score = surface_score_value
+        liquidity_score = liquidity_score_value
+        spread_score = spread_score_value
         capital_efficiency = _safe_float(row.get("capital_efficiency"))
-        capital_score = _clamp_score(50.0 + capital_efficiency * 500.0) if capital_efficiency is not None else 45.0
+        capital_score = _clamp_score(50.0 + capital_efficiency * 500.0) if capital_efficiency is not None else None
         model_score_value = _safe_float(model.get("score"))
-        model_score = 50.0 if model_score_value is None else model_score_value
-        liquidity_fallbacks = (row.get("liquidity_selection") or {}).get("fallbacks") or {}
-        model_fallbacks = model.get("fallbacks") or {}
-        fallback_values = {
-            key: value for key, value, observed in (
-                ("delta_band_fit", delta_score, delta_score_value),
-                ("iv_hv_fit", iv_score, iv_score_value),
-                ("surface_fit", surface_score, surface_score_value),
-                ("liquidity", liquidity_score, liquidity_score_value),
-                ("spread_quality", spread_score, spread_score_value),
-                ("capital_efficiency", capital_score, capital_efficiency),
-            ) if feature_ready and observed is None
-        }
-        if feature_ready:
-            fallback_values.update(liquidity_fallbacks)
-            fallback_values.update(model_fallbacks)
-        if not feature_ready and spread is None:
-            fallback_values["spread_penalty"] = spread_value
-        if not quality_input:
-            fallback_values["data_quality"] = quality_score
+        model_score = model_score_value
         risk_penalty = 0.0
         strategy = str(row.get("strategy") or row.get("strategy_name") or "unknown").strip().lower()
         if strategy == "short_put" and row.get("assignment_capital_status", "").startswith("unknown"):
@@ -2612,17 +2681,16 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
             risk_penalty += 5.0
         if quality in {"poor", "low_liquidity", "invalid"}:
             risk_penalty += 10.0
-        observed_greek_scores = [value for value in row["premium_greeks"]["scores"].values() if value is not None]
-        greek_score = (
-            sum(observed_greek_scores) / len(observed_greek_scores) if observed_greek_scores else None
-        )
-        # Keep the 16% exposure budget, splitting it with Delta when available.
-        exposure_score = delta_score if greek_score is None else (delta_score + greek_score) / 2.0
-        score = legacy_score
-        if feature_ready:
+        ranking_gaps = _ranking_input_gaps(row)
+        score = None
+        if feature_ready and not ranking_gaps and all(
+            value is not None
+            for value in (model_score, delta_score, iv_score, surface_score,
+                          liquidity_score, spread_score, capital_score)
+        ):
             score = (
                 0.38 * model_score
-                + 0.16 * exposure_score
+                + 0.16 * delta_score
                 + 0.13 * iv_score
                 + 0.07 * surface_score
                 + 0.12 * liquidity_score
@@ -2639,36 +2707,33 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         execution_blocked = bool(row.get("execution_blocked", False))
         eligibility = str(row.get("ranking_eligibility") or "").strip().lower()
         if eligibility not in {"review_candidate", "diagnostic_only"}:
-            eligibility = "diagnostic_only" if execution_blocked else "review_candidate"
-        sort_score = round(score, 4)
+            eligibility = "diagnostic_only" if execution_blocked or ranking_gaps else "review_candidate"
+        if ranking_gaps or score is None:
+            eligibility = "diagnostic_only"
         row.update({
-            "ranking_score": sort_score if not fallback_values else None,
-            "_ranking_sort_score": sort_score,
-            "ranking_score_input_status": "uses_missing_input_fallbacks" if fallback_values else "provided_inputs",
-            "ranking_component_fallbacks": fallback_values,
+            "ranking_score": round(score, 4) if score is not None else None,
             "ranking_components": {
                 "expected_value": ev,
-                "data_quality": quality_score if quality_input else None,
-                "spread_penalty": spread_value if spread is not None else None,
-                "model_score": round(model_score, 4) if not model_fallbacks else None,
-                "delta_band_fit": round(delta_score, 4) if delta_score_value is not None else None,
-                "premium_greek_fit": round(greek_score, 4) if greek_score is not None else None,
-                "gamma_theta_fit": row["premium_greeks"]["scores"]["gamma_theta"],
-                "iv_hv_fit": round(iv_score, 4) if iv_score_value is not None else None,
-                "surface_fit": round(surface_score, 4) if surface_score_value is not None else None,
-                "liquidity": round(liquidity_score, 4) if not liquidity_fallbacks else None,
-                "spread_quality": round(spread_score, 4) if spread_score_value is not None else None,
-                "capital_efficiency": round(capital_score, 4) if capital_efficiency is not None else None,
+                "data_quality": quality_score,
+                "spread_penalty": spread_value,
+                "model_score": round(model_score, 4) if model_score is not None else None,
+                "delta_band_fit": round(delta_score, 4) if delta_score is not None else None,
+                "iv_hv_fit": round(iv_score, 4) if iv_score is not None else None,
+                "surface_fit": round(surface_score, 4) if surface_score is not None else None,
+                "liquidity": round(liquidity_score, 4) if liquidity_score is not None else None,
+                "spread_quality": round(spread_score, 4) if spread_score is not None else None,
+                "capital_efficiency": round(capital_score, 4) if capital_score is not None else None,
                 "risk_penalty": round(risk_penalty, 4),
             },
+            "ranking_input_gaps": ranking_gaps,
             "ranking_method": (
-                "execution_ev_feature_rank" if feature_ready and ev is not None and eligibility == "review_candidate"
-                else "diagnostic_ev_feature_rank" if feature_ready and ev is not None
+                "execution_contractual_ev_feature_rank" if score is not None and eligibility == "review_candidate"
+                else "diagnostic_contractual_ev_incomplete" if ev is not None
                 else "quality_diagnostic_only"
             ),
             "ranking_score_interpretation": (
-                "strategy_scoped_model_ev_plus_greeks_iv_hv_surface_liquidity_cost_and_risk"
-                if feature_ready and ev is not None
+                "strategy_scoped_contractual_ev_plus_delta_iv_hv_surface_liquidity_cost_and_risk"
+                if score is not None and ev is not None
                 else "quality_and_spread_heuristic_not_expected_profit"
             ),
             "strategy_rank_group": strategy,
@@ -2685,6 +2750,9 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
                 else "review_candidate_requires_final_execution_checks"
             ),
         })
+        row["diagnostic_supplied_expected_value_per_contract"] = row.get(
+            "diagnostic_supplied_expected_value_per_contract"
+        )
         rows.append(row)
 
     # Assign ranks independently for each strategy.  The returned list is
@@ -2694,7 +2762,11 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
     for row in rows:
         grouped.setdefault(str(row.get("strategy_rank_group") or "unknown"), []).append(row)
     for strategy, strategy_rows in grouped.items():
-        strategy_rows.sort(key=_ranking_sort_value, reverse=True)
+        strategy_rows.sort(
+            key=lambda row: row.get("ranking_score")
+            if row.get("ranking_score") is not None else -math.inf,
+            reverse=True,
+        )
         for rank, row in enumerate(strategy_rows, 1):
             row["strategy_rank"] = rank
             row["strategy_candidate_count"] = len(strategy_rows)
@@ -2709,7 +2781,7 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         rows,
         key=lambda row: (
             _eligibility_priority(row),
-            -_ranking_sort_value(row),
+            -float(row["ranking_score"] if row.get("ranking_score") is not None else -math.inf),
             str(row.get("strategy_rank_group") or ""),
             str(row.get("ticker") or ""),
             str(row.get("expiration") or ""),
@@ -2718,10 +2790,7 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
     )
     max_rows = max(1, int(limit))
     if not balance_coverage:
-        selected = ordered[:max_rows]
-        for row in selected:
-            row.pop("_ranking_sort_score", None)
-        return selected
+        return ordered[:max_rows]
 
     target_tickers = {
         str(row.get("ticker") or "").upper()
@@ -2770,7 +2839,7 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
                 strategy_counts[item[0][2]],
                 expiry_counts[item[0][1]],
                 stratum_counts[item[0]],
-                -_ranking_sort_value(item[1]),
+            -float(item[1].get("ranking_score") if item[1].get("ranking_score") is not None else -math.inf),
                 item[0],
             ),
         )
@@ -2780,10 +2849,12 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         ticker_counts[key[0]] += 1
         expiry_counts[key[1]] += 1
         strategy_counts[key[2]] += 1
-    selected = sorted(selected, key=_ranking_sort_value, reverse=True)
-    for row in selected:
-        row.pop("_ranking_sort_score", None)
-    return selected
+    return sorted(
+        selected,
+        key=lambda row: row.get("ranking_score")
+        if row.get("ranking_score") is not None else -math.inf,
+        reverse=True,
+    )
 
 def summarize_rankings(ranked: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     groups: Dict[str, Dict[str, Any]] = {}

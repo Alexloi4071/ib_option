@@ -1,0 +1,23 @@
+G-08 offline verification
+Date: 2026-12-17
+Base: 328f9cf
+
+Scope
+- contractual EV is the only EV scope eligible for ranking
+- direction is assessment metadata only
+- missing EV, Greeks, IV/HV, surface, or liquidity remains diagnostic-only
+- no live or paper Gateway connection
+- no order or placeOrder call
+
+Focused regression
+Command: python -m pytest tests/test_g08_direction_ev_comparability.py -q
+Result: 3 passed, 1 warning
+
+Affected collection
+Command: python -m pytest tests/test_cross_ticker_ranker.py tests/test_cross_ticker_rank_runner.py tests/test_joint_option_decision.py tests/test_expected_value_engine_regime.py tests/test_module26_long_option_analysis.py tests/test_option_candidate_comparator.py -q
+Result: 175 passed, 1 warning
+
+Additional checks
+- python -m py_compile calculation_layer/cross_ticker_ranker.py calculation_layer/expected_value_engine.py calculation_layer/joint_option_decision.py calculation_layer/module26_long_option_analysis.py calculation_layer/option_candidate_comparator.py: passed
+- git diff --check: passed
+- Existing warning: eventkit asyncio deprecation

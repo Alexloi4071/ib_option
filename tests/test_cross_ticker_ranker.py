@@ -538,6 +538,20 @@ def test_candidates_block_low_liquidity_rows_as_diagnostic_only():
     assert rows[0]['execution_blocked'] is True
     assert rows[0]['ranking_eligibility'] == 'diagnostic_only'
 
+
+def test_missing_liquidity_is_a_blocking_ranking_gate():
+    from calculation_layer.cross_ticker_ranker import _candidate_gate_audit
+    gates = _candidate_gate_audit(
+        {
+            'strategy': 'long_call', 'bid': 1.0, 'ask': 1.1,
+            'price_validation_status': 'valid', 'liquidity_score': None,
+        },
+        {},
+    )
+    liquidity = next(gate for gate in gates if gate['gate'] == 'liquidity')
+    assert liquidity['severity'] == 'BLOCKER'
+    assert liquidity['passed'] is False
+
 def test_candidates_block_chain_level_frozen_data_and_wide_spread():
     rows = candidates_from_snapshots({
         'snapshots': {'AAPL:2026-01-01': {
@@ -656,16 +670,30 @@ def test_rank_candidates_marks_missing_ev_as_diagnostic_not_zero_profit_score():
     assert ranked[0]['ranking_method'] == 'quality_diagnostic_only'
     assert ranked[0]['ranking_components']['expected_value'] is None
     assert ranked[0]['ranking_score_interpretation'] == 'quality_and_spread_heuristic_not_expected_profit'
+    assert ranked[0]['ranking_score'] is None
+    assert ranked[0]['ranking_eligibility'] == 'diagnostic_only'
+
+
+def test_caller_supplied_ev_is_diagnostic_and_never_enters_top_three():
+    ranked = rank_candidates([{
+        'ticker': 'AAPL', 'status': 'priced', 'strategy': 'long_call',
+        'expected_value_per_contract': 999.0, 'data_quality': 'good',
+    }])
+    row = ranked[0]
+    assert row['expected_value_per_contract'] is None
+    assert row['diagnostic_expected_value_per_contract'] == 999.0
+    assert row['ranking_eligibility'] == 'diagnostic_only'
+    assert row['ranking_score'] is None
+    assert row['ranking_method'] == 'quality_diagnostic_only'
 
 
 def test_rank_candidates_penalizes_missing_spread_as_unavailable_not_zero_cost():
     ranked = rank_candidates([{
         'ticker': 'AAPL', 'status': 'available', 'data_quality': 'low_liquidity',
     }])
-    assert ranked[0]['ranking_components']['spread_penalty'] is None
-    assert ranked[0]['ranking_component_fallbacks']['spread_penalty'] == 100.0
+    assert ranked[0]['ranking_components']['spread_penalty'] == 100.0
     assert ranked[0]['ranking_score'] is None
-    assert ranked[0]['ranking_score_input_status'] == 'uses_missing_input_fallbacks'
+    assert 'liquidity' in ranked[0]['ranking_input_gaps']
 
 
 def test_multi_ticker_scan_balances_limited_diagnostic_rows_and_reports_all_candidates():
@@ -692,7 +720,7 @@ def test_multi_ticker_scan_balances_limited_diagnostic_rows_and_reports_all_cand
     assert result['candidate_coverage']['ticker_count'] == 2
     assert result['candidate_coverage']['candidate_count'] == 16
     assert result['expected_value_coverage'] == {'available_count': 0, 'candidate_count': 16}
-    assert result['ranking_method'] == 'quality_diagnostic_only'
+    assert result['ranking_method'] == 'contractual_ev_diagnostic_only'
 
 
 def test_scan_reports_expected_value_missing_input_diagnostics():
@@ -1083,7 +1111,7 @@ def test_ranker_preserves_valid_zero_feature_scores():
     }])[0]
 
     assert row['ranking_components']['surface_fit'] == 0.0
-    assert row['ranking_components']['model_score'] == 0.0
+    assert row['ranking_components']['model_score'] is None
 
 
 def test_delta_fit_has_no_implicit_user_point_three_preference():
@@ -1178,60 +1206,6 @@ def test_joint_ranker_clean_row_remains_pass():
     assert candidate['execution_gate'] == 'pass'
 
 
-@pytest.mark.parametrize(
-    ('as_of', 'age', 'ask', 'severity', 'expected_gate'),
-    [
-        ('2026-11-24', 1, 2.0, 'INFO', 'pass'),
-        ('2026-11-23', 2, 2.0, 'WARNING', 'review_required'),
-        ('2026-11-18', 5, 2.0, 'WARNING', 'review_required'),
-        ('2026-11-13', 8, 2.0, 'WARNING', 'review_required'),
-        ('2026-11-13', 8, 3.0, 'BLOCKER', 'blocked'),
-    ],
-)
-def test_oi_age_warns_without_blocking_valid_quotes(as_of, age, ask, severity, expected_gate):
-    from calculation_layer.cross_ticker_ranker import (
-        _candidate_gate_audit,
-        joint_decisions_from_rank_rows,
-    )
-
-    key = 'TEST:2026-12-31'
-    evaluation_time = '2026-11-25T14:43:31Z'
-    contract = {
-        'strike': 100.0, 'bid': 1.9, 'ask': ask, 'multiplier': 100,
-        'data_source': 'ibkr_snapshot', 'market_data_type': 1,
-        'observed_at': '2026-11-25T14:43:25Z', 'outside_rth': False,
-        'bid_exchange': 'CBOE', 'ask_exchange': 'CBOE',
-        'quote_condition_available': True,
-        'open_interest': 120.0,
-        'open_interest_observed_at': '2026-11-25T14:43:25Z',
-        'open_interest_as_of': f'{as_of}T16:00:00-05:00',
-        'open_interest_as_of_source': 'inferred_previous_trading_day_close',
-    }
-    forecasts = {key: {'status': 'available', 'forecast_volatility': 0.30}}
-    rows = candidates_from_snapshots(
-        {'snapshots': {key: {'calls': [contract], 'puts': []}}},
-        current_prices={'TEST': 100.0},
-        forecast_context_by_key=forecasts,
-        evaluation_time=evaluation_time,
-    )
-    row = next(row for row in rows if row['strategy'] == 'long_call')
-    assert row['open_interest_age_trading_days'] == age
-    assert row['open_interest_as_of_source'] == 'inferred_previous_trading_day_close'
-    if age > 5:
-        assert 'stale_open_interest' in row['quote_quality_warnings']
-    assert row['execution_block_reasons'] == (['wide_spread'] if ask == 3.0 else [])
-    trace = {item['gate']: item for item in _candidate_gate_audit(row, {})}
-    assert trace['provider_evidence']['severity'] == ('WARNING' if age > 1 else 'INFO')
-    assert trace['quote_execution']['severity'] == severity
-    assert row['ranking_eligibility'] == ('diagnostic_only' if severity == 'BLOCKER' else 'review_candidate')
-
-    decision = joint_decisions_from_rank_rows(
-        [row], forecast_contexts=forecasts, evaluation_time=evaluation_time,
-    )[key]['strategy_summary']['long_call']
-    candidate = decision['best_candidate'] or decision['diagnostic_candidate']
-    assert candidate['execution_gate'] == expected_gate
-
-
 def test_candidates_require_quote_condition_and_fresh_open_interest_for_review():
     rows = candidates_from_snapshots({
         'snapshots': {'AAPL:2099-11-20': {
@@ -1294,66 +1268,3 @@ def test_candidates_replay_normalized_invalid_quote_provenance():
     assert rows[0]['execution_blocked'] is True
     assert 'invalid_quote_value' in rows[0]['quote_quality_warnings']
     assert rows[0]['ranking_eligibility'] == 'diagnostic_only'
-
-
-def test_greeks_rank_uses_entry_side_and_verified_calendar_theta():
-    base = {
-        'status': 'priced', 'ticker': 'XYZ', 'strike': 105, 'current_price': 100,
-        'bid': 2.0, 'ask': 4.0, 'delta': 0.40, 'gamma': 0.05,
-        'theta': -0.1, 'theta_day_count_basis': '365 calendar days',
-        'theta_day_count_basis_verified': True, 'vega': 0.2,
-        'vega_unit': 'USD per volatility point', 'implied_volatility_percent': 30,
-        'realized_volatility_pct': 20,
-    }
-    long, short = sorted(rank_candidates([
-        dict(base, strategy='long_call', entry_premium=4.0, entry_basis='ask'),
-        dict(base, strategy='short_call', entry_premium=2.0, entry_basis='bid'),
-    ]), key=lambda row: row['strategy'])
-    assert long['premium_greeks']['theta_pct_of_entry_premium_per_day'] == -2.5
-    assert short['premium_greeks']['theta_pct_of_entry_premium_per_day'] == -5.0
-    assert long['premium_greeks']['vega_pct_of_entry_premium_per_vol_point'] == 5.0
-    assert short['premium_greeks']['vega_pct_of_entry_premium_per_vol_point'] == 10.0
-    assert long['premium_greeks']['gamma_theta_breakeven_move'] == 2.0
-    assert long['ranking_components']['gamma_theta_fit'] < short['ranking_components']['gamma_theta_fit']
-    assert long['strategy_rank'] == short['strategy_rank'] == 1
-
-    unverified = rank_candidates([dict(
-        base, strategy='long_call', entry_premium=4.0, entry_basis='ask',
-        theta_day_count_basis_verified=False,
-    )])[0]
-    assert unverified['premium_greeks']['theta_pct_of_entry_premium_per_day'] is None
-    assert unverified['premium_greeks']['gamma_theta_breakeven_move'] is None
-    assert unverified['ranking_components']['gamma_theta_fit'] is None
-
-
-def test_ranker_discloses_defaults_separately_from_computed_scores():
-    row = rank_candidates([{
-        'status': 'priced', 'strategy': 'short_call',
-        'implied_volatility_percent': 30, 'volume': 0, 'spread_pct': 30,
-    }])[0]
-
-    assert row['ranking_score_input_status'] == 'uses_missing_input_fallbacks'
-    for feature in ('delta_band_fit', 'iv_hv_fit', 'surface_fit', 'model_score', 'liquidity'):
-        assert row['ranking_components'][feature] is None
-    for feature in ('delta_band_fit', 'iv_hv_fit', 'surface_fit', 'model_pop', 'open_interest'):
-        assert row['ranking_component_fallbacks'][feature] == 50.0
-    assert row['liquidity_selection']['volume_score'] == 0.0
-    assert 'volume' not in row['ranking_component_fallbacks']
-    assert row['ranking_score'] is None
-
-
-def test_ranker_keeps_internal_order_when_headline_score_is_unavailable():
-    ranked = rank_candidates([
-        {
-            'ticker': 'LOW', 'status': 'priced', 'strategy': 'long_call',
-            'expected_value_per_contract': 10.0,
-        },
-        {
-            'ticker': 'HIGH', 'status': 'priced', 'strategy': 'long_call',
-            'expected_value_per_contract': 20.0,
-        },
-    ], limit=2)
-
-    assert [row['ticker'] for row in ranked] == ['HIGH', 'LOW']
-    assert all(row['ranking_score'] is None for row in ranked)
-    assert all('_ranking_sort_score' not in row for row in ranked)

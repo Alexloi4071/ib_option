@@ -592,18 +592,11 @@ class LongOptionAnalyzer:
         direction_confidence: Optional[str] = None,
     ) -> Dict[str, Any]:
         normalized_bias = self._normalize_direction_bias(direction_bias)
-        normalized_confidence = str(direction_confidence or 'medium').strip().lower()
-        bias_strength = {'high': 15, 'medium': 10, 'low': 5}.get(normalized_confidence, 10)
-
+        normalized_confidence = str(direction_confidence or '').strip().lower() or None
+        # Direction is an assessment field. It must not alter the long-call
+        # or long-put score, grade, recommendation, or later ranking.
         call_adjustment = 0
         put_adjustment = 0
-
-        if normalized_bias == 'bullish':
-            call_adjustment = bias_strength
-            put_adjustment = -bias_strength
-        elif normalized_bias == 'bearish':
-            call_adjustment = -bias_strength
-            put_adjustment = bias_strength
 
         def apply_adjustment(result: Dict[str, Any], adjustment: int, preferred_side: str):
             # A missing quote is a data-availability state. Do not turn it
@@ -621,8 +614,8 @@ class LongOptionAnalyzer:
             score_block['directional_adjustment'] = adjustment
             score_block['direction_bias'] = normalized_bias
             score_block['direction_confidence'] = direction_confidence
-            score_block['total_score'] = adjusted_score
-            grade, grade_desc = self._grade_from_score(adjusted_score)
+            score_block['total_score'] = base_score
+            grade, grade_desc = self._grade_from_score(base_score)
             score_block['grade'] = grade
             score_block['grade_description'] = grade_desc
 
@@ -635,8 +628,8 @@ class LongOptionAnalyzer:
         apply_adjustment(call_result, call_adjustment, 'Long Call')
         apply_adjustment(put_result, put_adjustment, 'Long Put')
 
-        # Directional adjustments change the final score and grade. Refresh the
-        # per-leg recommendation so its score/action cannot lag the comparison.
+        # Keep the per-leg recommendation tied to the strategy score. Direction
+        # is retained only as assessment metadata.
         if isinstance(call_result, dict) and call_result.get('status') == 'success':
             call_result['recommendation'] = self._generate_recommendation(call_result, 'call')
         if isinstance(put_result, dict) and put_result.get('status') == 'success':

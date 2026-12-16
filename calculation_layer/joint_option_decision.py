@@ -248,6 +248,7 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
             'strategy', 'expiration', 'strike', 'contract_multiplier', 'entry_premium_per_share',
             'entry_price_source', 'execution_gate', 'contract_identity', 'joint_metrics',
             'strategy_rank', 'ranking_score', 'delta',
+            'ranking_eligibility', 'ranking_input_gaps',
         )}
 
     def rank(row):
@@ -259,11 +260,9 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
             score = _number(row.get('ranking_score'))
             return (-(strategy_rank if strategy_rank is not None else math.inf),
                     score if score is not None else -math.inf,
-                    m.get('direction_score', 0.5),
                     m.get('expected_return_on_max_loss') if m.get('expected_return_on_max_loss') is not None else -math.inf,
                     m['expected_value_per_contract'])
         return (
-            m.get('direction_score', 0.5),
             m.get('expected_return_on_max_loss') if m.get('expected_return_on_max_loss') is not None else -math.inf,
             m['probability_of_profit_at_expiry'],
             m['expected_value_per_contract'],
@@ -291,12 +290,6 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                 'unavailable' if direction_unavailable else 'neutral' if normalized_bias == 'neutral'
                 else 'aligned' if direction_ok else 'against'
             )
-            m['direction_score'] = {
-                'aligned': 1.0,
-                'neutral': 0.5,
-                'unavailable': 0.5,
-                'against': 0.0,
-            }[m['direction_assessment']]
             m['direction_warning'] = (
                 None
                 if m['direction_assessment'] == 'aligned'

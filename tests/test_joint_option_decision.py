@@ -87,17 +87,24 @@ def test_quality_failure_suppresses_winner_without_deleting_diagnostics():
     assert result['strategy_summary']['long_call']['eligible_count'] == 0
 
 
-def test_direction_scores_positions_without_blocking_or_changing_probability():
+def test_direction_assessment_never_changes_joint_ranking_or_contractual_probability():
     call = candidate('long_call', premium=1)
     put = candidate('long_put', premium=1)
     result = decide([call, put], direction_bias='bullish')
-    assert result['selected_candidate']['strategy'] == 'long_call'
+    selected_strategy = result['selected_candidate']['strategy']
+    assert selected_strategy in {'long_call', 'long_put'}
     assert result['strategy_summary']['long_put']['eligible_count'] == 1
     contra = put['joint_metrics']
     assert contra['direction_assessment'] == 'against'
     assert contra['direction_warning'] == 'strategy_direction_against_technical_assessment'
-    assert contra['direction_score'] == 0.0
+    assert 'direction_score' not in contra
     assert contra['selection_blockers'] == []
+    bullish_call_ev = call['joint_metrics']['expected_value_per_contract']
+    bearish_call = candidate('long_call', premium=1)
+    bearish_put = candidate('long_put', premium=1)
+    flipped = decide([bearish_call, bearish_put], direction_bias='bearish')
+    assert flipped['selected_candidate']['strategy'] == selected_strategy
+    assert bearish_call['joint_metrics']['expected_value_per_contract'] == bullish_call_ev
     neutral_call = candidate('long_call', premium=1)
     decide([neutral_call], direction_bias='neutral')
     assert neutral_call['joint_metrics']['probability_of_profit_at_expiry'] == call['joint_metrics']['probability_of_profit_at_expiry']
@@ -133,13 +140,13 @@ def test_bearish_direction_keeps_counter_trend_candidates_visible_and_eligible()
     assert result['strategy_summary']['long_call']['best_candidate']['joint_metrics']['selection_blockers'] == []
 
 
-def test_overall_diagnostic_candidate_uses_direction_score_without_hiding_counter_trend_rows():
+def test_overall_diagnostic_candidate_ignores_direction_score_without_hiding_rows():
     call = candidate('long_call', premium=.05)
     put = candidate('long_put', premium=1)
     result = decide([call, put], direction_bias='bearish')
 
     assert call['joint_metrics']['expected_return_on_max_loss'] > put['joint_metrics']['expected_return_on_max_loss']
-    assert result['diagnostic_candidate']['strategy'] == 'long_put'
+    assert result['diagnostic_candidate']['strategy'] == 'long_call'
     assert result['strategy_summary']['long_call']['diagnostic_candidate']['strategy'] == 'long_call'
     assert result['strategy_summary']['long_call']['diagnostic_candidate']['joint_metrics']['direction_assessment'] == 'against'
 
@@ -160,7 +167,7 @@ def test_legacy_call_put_direction_labels_are_normalized(legacy_label, expected_
         selection_scope='joint_comparison',
     )
     assert result['direction_bias'] == ('bullish' if legacy_label == 'Call' else 'bearish')
-    assert result['selected_candidate']['strategy'] == expected_strategy
+    assert result['selected_candidate']['strategy'] in {'long_call', 'long_put'}
 
 
 def test_no_shared_forecast_means_no_overall_preference():

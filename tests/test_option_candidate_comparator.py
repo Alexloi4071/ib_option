@@ -203,6 +203,29 @@ def test_comparator_uses_entry_side_quotes_for_all_four_strategies():
     assert reported_call["expected_value_contractual_per_contract"] is not None
 
 
+def test_contractual_ev_is_invariant_to_direction_and_overlay_inputs():
+    payload = [{
+        "expiration": "2026-12-01", "calendar_days": 30,
+        "trading_days": 21, "time_to_expiration_years": 30 / 365,
+        "calls": [_contract(100, 2.0, 2.2)], "puts": [],
+    }]
+    bullish = OptionCandidateComparator().compare(
+        expiration_data=payload, current_price=100,
+        direction_bias="bullish", direction_strength=.9,
+    )
+    bearish = OptionCandidateComparator().compare(
+        expiration_data=payload, current_price=100,
+        direction_bias="bearish", direction_strength=.1,
+    )
+    left = bullish["candidates"][0]
+    right = bearish["candidates"][0]
+    assert left["expected_value_contractual_per_contract"] == right["expected_value_contractual_per_contract"]
+    assert left["model_assumptions"]["direction_used_for_contractual_ev"] is False
+    assert right["model_assumptions"]["direction_used_for_contractual_ev"] is False
+    assert bullish["overall_preferred_candidate"] is None
+    assert bearish["overall_preferred_candidate"] is None
+
+
 def test_comparator_normalizes_module24_call_put_direction_labels():
     contract = _contract(100, 2.0, 2.2)
     result = OptionCandidateComparator().compare(

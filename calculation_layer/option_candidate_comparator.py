@@ -210,6 +210,10 @@ class OptionCandidateComparator:
         # labels as neutral.
         from calculation_layer.joint_option_decision import normalize_direction_bias
         direction_bias = normalize_direction_bias(direction_bias)
+        # Direction is reported as shared market context. It must not tilt the
+        # contractual EV used to compare strikes or strategies.
+        model_direction_bias = 'neutral'
+        model_direction_strength = None
         price = self._positive_float(current_price)
         if price is None:
             return {"status": "unavailable", "reason": "current underlying price is unavailable"}
@@ -264,8 +268,8 @@ class OptionCandidateComparator:
                         trading_days=trading_days,
                         time_years=time_years,
                         current_price=price,
-                        direction_bias=direction_bias,
-                        direction_strength=direction_strength,
+                        direction_bias=model_direction_bias,
+                        direction_strength=model_direction_strength,
                         fallback_volatility=fallback_volatility,
                         fallback_volatility_unit=fallback_volatility_unit,
                         account_context=account_context,
@@ -407,8 +411,11 @@ class OptionCandidateComparator:
                 return None
             return next((item for item in candidates if item.get('joint_metrics') is summary.get('joint_metrics')), None)
 
-        overall = [full_candidate(item) for item in joint.get('top_candidates') or []]
-        overall_model = [full_candidate(joint.get('diagnostic_candidate'))] if joint.get('diagnostic_candidate') else []
+        # The four strategies are independent. Never expose a cross-strategy
+        # winner through this legacy overall field. Per-strategy summaries stay
+        # available above, while incomplete rows remain diagnostics.
+        overall = []
+        overall_model = []
 
         scope = {
             "expiration_count": expiry_count,
@@ -812,10 +819,11 @@ class OptionCandidateComparator:
                 strategy_type=strategy,
                 days_to_expiration=calendar_days,
                 annualized_volatility=iv,
-                direction_bias=direction_bias,
-                direction_strength=direction_strength,
+                direction_bias="neutral",
+                direction_strength=None,
                 contract_multiplier=multiplier,
                 time_to_expiration_years=time_years,
+                contractual_only=True,
             )
             if probability.get("status") != "available":
                 probability = None
@@ -824,10 +832,11 @@ class OptionCandidateComparator:
 
         unit_risk = payoff.get("max_loss")
         risk_total = payoff.get("max_loss_total")
-        expected_value = probability.get("expected_value_per_contract") if probability else None
         contractual_expected_value = (
-            probability.get("expected_value_before_overlays_per_contract") if probability else None
+            probability.get("contractual_expected_value_per_contract")
+            if probability else None
         )
+        expected_value = contractual_expected_value
         assignment_penalty = self._optional_float(assignment.get("assignment_penalty")) or 0.0
         assignment_factor = max(0.0, 1.0 - assignment_penalty / 100.0)
         if contractual_expected_value is not None and contractual_expected_value < 0:
@@ -914,7 +923,7 @@ class OptionCandidateComparator:
             "probability_model": probability.get("probability_interpretation") if probability else None,
             "expected_value_per_contract": expected_value,
             "expected_value_contractual_per_contract": contractual_expected_value,
-            "expected_value_with_overlays_per_contract": expected_value,
+            "expected_value_with_overlays_per_contract": None,
             "expected_value_before_overlays_per_contract": (
                 probability.get("expected_value_before_overlays_per_contract") if probability else None
             ),
@@ -966,9 +975,11 @@ class OptionCandidateComparator:
                 "volatility_unit_status": iv_unit_status,
                 "direction_bias": direction_bias,
                 "direction_strength": direction_strength,
+                "valuation_scope": "contractual",
                 "probabilities_calibrated": False,
                 "touch_is_path_probability": True,
                 "price_basis_valid_for_model": model_price_valid,
+                "direction_used_for_contractual_ev": False,
             },
         }
 

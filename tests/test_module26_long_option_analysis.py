@@ -1,7 +1,7 @@
 from calculation_layer.module26_long_option_analysis import LongOptionAnalyzer
 
 
-def test_directional_score_adjustment_refreshes_per_leg_recommendation():
+def test_direction_is_assessment_only_and_does_not_adjust_per_leg_score():
     result = LongOptionAnalyzer().analyze_both(
         stock_price=100.0,
         call_strike=100.0,
@@ -29,8 +29,8 @@ def test_directional_score_adjustment_refreshes_per_leg_recommendation():
         expected_action = 'BUY' if score['grade'] in {'A', 'B'} else 'HOLD' if score['grade'] == 'C' else 'AVOID'
         assert recommendation['action'] == expected_action
 
-    assert result['long_call']['score']['directional_adjustment'] == -15
-    assert result['long_put']['score']['directional_adjustment'] == 15
+    assert result['long_call']['score']['directional_adjustment'] == 0
+    assert result['long_put']['score']['directional_adjustment'] == 0
 
 
 def test_missing_premiums_are_unavailable_instead_of_using_one_dollar_fallback():

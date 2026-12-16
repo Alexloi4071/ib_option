@@ -386,8 +386,15 @@ class ExpectedValueEngine:
         holding_horizons_days: Optional[List[int]] = None,
         time_basis: str = "calendar_days",
         time_to_expiration_years: Optional[float] = None,
+        contractual_only: bool = False,
     ) -> Dict[str, Any]:
-        """Return expected value, probability, and scenario detail for a trade."""
+        """Return expected value, probability, and scenario detail for a trade.
+
+        A contractual valuation uses one zero-drift, unadjusted volatility
+        distribution.  Ranking callers use that scope so direction and
+        advisory volatility overlays cannot make otherwise different
+        contracts incomparable.
+        """
         option_kind = str(option_type or "").lower()
         if option_kind not in {"call", "put"}:
             return {
@@ -441,20 +448,25 @@ class ExpectedValueEngine:
 
         underlying_volatility = max(0.0001, float(annualized_volatility))
         volatility_multiplier = regime_context["volatility_multiplier"]
+        valuation_direction_bias = "neutral" if contractual_only else direction_bias
+        valuation_direction_strength = 0.0 if contractual_only else direction_strength
+        valuation_target_price = None if contractual_only else target_price
+        valuation_volatility_multiplier = 1.0 if contractual_only else volatility_multiplier
         scenarios = self._scenario_grid(
             current_price=current_price,
             annualized_volatility=underlying_volatility,
             days_to_expiration=days_to_expiration,
-            direction_bias=direction_bias,
-            direction_strength=direction_strength,
-            target_price=target_price,
-            volatility_multiplier=volatility_multiplier,
+            direction_bias=valuation_direction_bias,
+            direction_strength=valuation_direction_strength,
+            target_price=valuation_target_price,
+            volatility_multiplier=valuation_volatility_multiplier,
             time_basis=time_basis,
             time_to_expiration_years=horizon_years,
         )
 
         side = "long" if str(strategy_type).lower().startswith("long") else "short"
         overlay_adjustment = float(regime_context.get("total_overlay_adjustment_per_share") or 0.0)
+        applied_overlay_adjustment = 0.0 if contractual_only else overlay_adjustment
         total_expected_terminal_value = 0.0
         total_expected_payoff = 0.0
         expected_positive_payoff = 0.0
@@ -499,11 +511,11 @@ class ExpectedValueEngine:
 
         probability_of_touch = self._probability_of_touch(
             scenarios, current_price, strike, option_kind,
-            underlying_volatility * volatility_multiplier, horizon_years,
+            underlying_volatility * valuation_volatility_multiplier, horizon_years,
         )
 
         expected_value_before_overlays = total_expected_payoff
-        total_expected_payoff += overlay_adjustment
+        total_expected_payoff += applied_overlay_adjustment
 
         explicit_multiplier = (
             contract_multiplier
@@ -582,6 +594,10 @@ class ExpectedValueEngine:
             "model_name": "ensemble_expected_value",
             "model_version": "regime_conditioned_v4_full_tail_grid",
             "direction_bias": direction_bias,
+            "valuation_scope": "contractual" if contractual_only else "diagnostic",
+            "valuation_direction_bias": valuation_direction_bias,
+            "valuation_direction_strength": valuation_direction_strength,
+            "valuation_volatility_multiplier": round(valuation_volatility_multiplier, 6),
             "days_to_expiration": days_to_expiration,
             "time_basis": (
                 "actual_365_to_option_expiration_close"
@@ -600,7 +616,7 @@ class ExpectedValueEngine:
             "contract_multiplier": resolved_multiplier,
             "contract_multiplier_status": multiplier_status,
             "regime_adjusted_volatility": round(
-                float(annualized_volatility) * float(regime_context.get("volatility_multiplier") or 1.0),
+                float(annualized_volatility) * valuation_volatility_multiplier,
                 6,
             ),
             "expected_terminal_value_per_share": round(expected_terminal_value_per_share, 6),
@@ -610,11 +626,19 @@ class ExpectedValueEngine:
             "expected_positive_payoff_per_share": expected_positive_payoff,
             "expected_loss_per_share": expected_loss,
             "expected_value_per_contract": round(expected_value_per_contract, 2) if has_contract_multiplier else None,
+            "contractual_expected_value_per_contract": (
+                round(expected_value_per_contract, 2)
+                if has_contract_multiplier and contractual_only else None
+            ),
+            "diagnostic_expected_value_per_contract": (
+                round(expected_value_per_contract, 2)
+                if has_contract_multiplier and not contractual_only else None
+            ),
             "expected_value_before_overlays_per_contract": round(
                 expected_value_before_overlays * calculation_multiplier, 2
             ) if has_contract_multiplier else None,
             "expected_value_overlay_per_contract": round(
-                overlay_adjustment * calculation_multiplier, 2
+                applied_overlay_adjustment * calculation_multiplier, 2
             ) if has_contract_multiplier else None,
             "premium_per_share": round(float(premium), 6),
             "premium_per_contract": round(premium_per_contract, 2) if has_contract_multiplier else None,
@@ -653,15 +677,15 @@ class ExpectedValueEngine:
             "downside_tail_value_per_contract": round(downside_tail * calculation_multiplier, 2) if has_contract_multiplier else None,
             "upside_tail_value_per_contract": round(upside_tail * calculation_multiplier, 2) if has_contract_multiplier else None,
             "surface_dislocation_adjustment_per_contract": round(
-                float(regime_context.get("surface_dislocation_adjustment_per_share") or 0.0) * calculation_multiplier,
+                (0.0 if contractual_only else float(regime_context.get("surface_dislocation_adjustment_per_share") or 0.0)) * calculation_multiplier,
                 2,
             ) if has_contract_multiplier else None,
             "event_volatility_adjustment_per_contract": round(
-                float(regime_context.get("event_volatility_adjustment_per_share") or 0.0) * calculation_multiplier,
+                (0.0 if contractual_only else float(regime_context.get("event_volatility_adjustment_per_share") or 0.0)) * calculation_multiplier,
                 2,
             ) if has_contract_multiplier else None,
             "variance_premium_adjustment_per_contract": round(
-                float(regime_context.get("variance_premium_adjustment_per_share") or 0.0) * calculation_multiplier,
+                (0.0 if contractual_only else float(regime_context.get("variance_premium_adjustment_per_share") or 0.0)) * calculation_multiplier,
                 2,
             ) if has_contract_multiplier else None,
             "score": round(score, 2),
@@ -678,15 +702,23 @@ class ExpectedValueEngine:
                 "expected_return_ratio": reported_return_ratio,
                 "probability_of_profit": round(total_profit_probability, 4),
                 "tail_penalty_ratio": round(tail_penalty_ratio, 4),
-                "overlay_adjustment_per_contract": round(overlay_adjustment * calculation_multiplier, 2) if has_contract_multiplier else None,
+                "overlay_adjustment_per_contract": round(applied_overlay_adjustment * calculation_multiplier, 2) if has_contract_multiplier else None,
                 "final_score": round(score, 2),
             },
             "scenario_distribution": [point.to_dict() for point in scenarios],
             "notes": [
-                "Touch, finishing-ITM, and profit probabilities use one direction-tilted terminal-price scenario distribution.",
+                (
+                    "Touch, finishing-ITM, and profit probabilities use one common zero-drift contractual scenario distribution."
+                    if contractual_only else
+                    "Touch, finishing-ITM, and profit probabilities use one direction-tilted terminal-price scenario distribution."
+                ),
                 "Touch probability uses a Brownian-bridge estimate between the same simulated endpoints.",
                 "Profit probability is contractual P&L at expiration after the stated entry premium and excludes model overlays.",
-                "Expiry expected value includes advisory surface and variance-premium overlays. Event IV crush affects the option mark only after the event and before expiry.",
+                (
+                    "Contractual expiry expected value excludes direction and advisory volatility overlays."
+                    if contractual_only else
+                    "Expiry expected value includes advisory surface and variance-premium overlays. Event IV crush affects the option mark only after the event and before expiry."
+                ),
                 "All probabilities are model estimates, are not empirically calibrated, and are not a win-rate guarantee.",
                 "The scenario grid spans six standard deviations in both tails; confidence grades require empirical calibration and are withheld.",
             ],
@@ -715,15 +747,17 @@ class ExpectedValueEngine:
                     # A date without an event time cannot prove an event-day exit is post-event.
                     after_event = days_to_event is not None and 0 <= days_to_event < horizon
                     holding_multiplier = (
-                        volatility_multiplier if after_event else regime_context["volatility_multiplier_before_event"]
+                        1.0 if contractual_only else
+                        volatility_multiplier if after_event else
+                        regime_context["volatility_multiplier_before_event"]
                     )
                     holding_scenarios = self._scenario_grid(
                         current_price=current_price,
                         annualized_volatility=underlying_volatility,
                         days_to_expiration=horizon,
-                        direction_bias=direction_bias,
-                        direction_strength=direction_strength,
-                        target_price=target_price,
+                        direction_bias=valuation_direction_bias,
+                        direction_strength=valuation_direction_strength,
+                        target_price=valuation_target_price,
                         volatility_multiplier=holding_multiplier,
                         time_basis=time_basis,
                         time_to_expiration_years=elapsed_years,
@@ -736,8 +770,8 @@ class ExpectedValueEngine:
                         side=side,
                         remaining_years=horizon_years - elapsed_years,
                         annualized_volatility=underlying_volatility,
-                        event_iv_crush=regime_context["event_iv_crush"] if after_event else 0.0,
-                        overlay_adjustment=overlay_adjustment,
+                        event_iv_crush=0.0 if contractual_only else (regime_context["event_iv_crush"] if after_event else 0.0),
+                        overlay_adjustment=0.0 if contractual_only else overlay_adjustment,
                         contract_multiplier=resolved_multiplier if has_contract_multiplier else None,
                     )
                     item["probability_of_touch"] = round(
