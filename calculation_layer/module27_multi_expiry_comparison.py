@@ -11,6 +11,7 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from calculation_layer.event_volatility_context import build_event_volatility_context
+from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
 from calculation_layer.module16_greeks import calendar_day_theta
 from calculation_layer.volatility_units import (
     MAX_DECIMAL_VOL,
@@ -403,11 +404,32 @@ class MultiExpiryAnalyzer:
     def _resolve_premium_details(
         cls,
         option_data: Dict[str, Any],
+        entry_side: Optional[str] = None,
     ) -> Tuple[Optional[float], Optional[str]]:
+        if entry_side not in {'ask', 'bid'}:
+            entry_side = str(option_data.get('entry_quote_requirement') or 'ask').strip().lower()
+        if entry_side not in {'ask', 'bid'}:
+            entry_side = 'ask'
+        quote_quality = assess_ibkr_quote(option_data)
+        quote_warnings = set(quote_quality.get('warnings') or [])
+        if (
+            quote_quality.get('quote_freshness') not in {'fresh', 'observed_recent'}
+            or quote_quality.get('bid_ask_estimated')
+            or quote_warnings.intersection({
+                'one_sided_or_missing_quote', 'crossed_market', 'quote_size_unavailable',
+                'delayed_or_frozen_market_data', 'outside_rth',
+                'non_executable_quote_condition', 'quote_freshness_unknown',
+                'invalid_quote_timestamp', 'stale_quote',
+            })
+        ):
+            return None, None
+
         required_quote_side = str(
             option_data.get("entry_quote_requirement") or ""
         ).strip().lower()
-        if required_quote_side in {"ask", "bid"}:
+        if required_quote_side in {'ask', 'bid'} and required_quote_side != entry_side:
+            return None, None
+        if required_quote_side in {"ask", "bid"} and required_quote_side == entry_side:
             explicit_entry_price = cls._coerce_optional_float(
                 option_data.get("entry_price", option_data.get("entryPrice"))
             )
@@ -416,53 +438,29 @@ class MultiExpiryAnalyzer:
                 or option_data.get("premium_basis")
                 or ""
             ).strip().lower()
-            if explicit_entry_price is not None and explicit_entry_price > 0:
-                if explicit_basis == required_quote_side:
-                    return explicit_entry_price, required_quote_side
-
             executable_quote = cls._coerce_optional_float(
                 option_data.get(required_quote_side)
             )
             if executable_quote is not None and executable_quote > 0:
+                if (
+                    explicit_entry_price is not None
+                    and explicit_basis == required_quote_side
+                    and abs(explicit_entry_price - executable_quote) <= 1e-6
+                ):
+                    return explicit_entry_price, required_quote_side
                 return executable_quote, required_quote_side
             # Pipeline entries carry an explicit quote-side requirement.
             # Do not fall through to last/mark/mid when that quote is absent.
             return None, None
 
-        explicit_entry_price = cls._coerce_optional_float(
-            option_data.get("entry_price", option_data.get("entryPrice"))
-        )
-        if explicit_entry_price is not None and explicit_entry_price > 0:
-            basis = (
-                option_data.get("entry_price_basis")
-                or option_data.get("premium_basis")
-                or option_data.get("quote_source")
-                or "entry_price"
-            )
-            return explicit_entry_price, str(basis)
-
-        for key, basis in (
-            ("lastPrice", "last"),
-            ("last", "last"),
-            ("markPrice", "mark"),
-            ("mark_price", "mark"),
-        ):
-            premium = cls._coerce_optional_float(option_data.get(key))
-            if premium is not None and premium > 0:
-                return premium, basis
-
-        bid = cls._coerce_optional_float(option_data.get("bid"))
-        ask = cls._coerce_optional_float(option_data.get("ask"))
-        if bid is not None and ask is not None and bid >= 0 and ask >= 0:
-            mid_price = (bid + ask) / 2
-            if mid_price > 0:
-                return mid_price, "mid"
-
+        executable_quote = cls._coerce_optional_float(option_data.get(entry_side))
+        if executable_quote is not None and executable_quote > 0:
+            return executable_quote, entry_side
         return None, None
 
     @classmethod
-    def _extract_premium(cls, option_data: Dict[str, Any]) -> Optional[float]:
-        premium, _ = cls._resolve_premium_details(option_data)
+    def _extract_premium(cls, option_data: Dict[str, Any], entry_side: str = 'ask') -> Optional[float]:
+        premium, _ = cls._resolve_premium_details(option_data, entry_side=entry_side)
         return premium
 
     def analyze_expirations(
@@ -540,6 +538,9 @@ class MultiExpiryAnalyzer:
                             "score": exp_analysis.get("score"),
                             "grade": exp_analysis.get("grade"),
                             "selection_source": exp_analysis.get("selection_source"),
+                            "contract_multiplier": exp_analysis.get("contract_multiplier"),
+                            "status": exp_analysis.get("status", "available"),
+                            "reason": exp_analysis.get("reason"),
                         }
                     )
 
@@ -627,31 +628,44 @@ class MultiExpiryAnalyzer:
             if not option_data:
                 return None
 
-            premium, premium_basis = self._resolve_premium_details(option_data)
+            premium, premium_basis = self._resolve_premium_details(
+                option_data,
+                entry_side='ask' if strategy_type.startswith('long') else 'bid',
+            )
             if premium is None or premium <= 0:
                 return None
 
             multiplier, multiplier_status = resolve_contract_multiplier(
                 option_data, option_data.get('contract_identity')
             )
-
-            # Module 27 is also called by older, pre-contract-schema clients
-            # that pass only an ATM quote (the regression fixtures use this
-            # shape).  Keep that compatibility path explicit and auditable:
-            # current IBKR snapshots always carry an explicit multiplier and
-            # therefore never enter this branch.  A legacy inferred cost must
-            # not be presented as broker-verified contract economics.
-            if (
-                multiplier_status == 'missing'
-                and not option_data.get('contract_identity')
-                and not any(option_data.get(key) is not None for key in ('multiplier', 'contract_multiplier'))
-            ):
-                multiplier = 100
-                multiplier_status = 'legacy_standard_assumed'
+            if multiplier is None:
+                return {
+                    'expiration': expiration,
+                    'days': days,
+                    'trading_days': trading_days,
+                    'calendar_days': calendar_days,
+                    'strike': self._coerce_optional_float(option_data.get('strike')),
+                    'premium': premium,
+                    'premium_basis': premium_basis,
+                    'status': 'unavailable',
+                    'reason': f'Contract multiplier is {multiplier_status}',
+                    'data_missing_fields': ['contract_multiplier'],
+                }
 
             strike = self._coerce_optional_float(option_data.get("strike"))
             if strike is None:
-                strike = current_price
+                return {
+                    'expiration': expiration,
+                    'days': days,
+                    'trading_days': trading_days,
+                    'calendar_days': calendar_days,
+                    'strike': None,
+                    'premium': premium,
+                    'premium_basis': premium_basis,
+                    'status': 'unavailable',
+                    'reason': 'Selected strike is unavailable',
+                    'data_missing_fields': ['strike'],
+                }
 
             iv_decimal = self._coerce_optional_float(option_data.get("implied_volatility_decimal"))
             if iv_decimal is None or not 0 < iv_decimal <= MAX_DECIMAL_VOL:
@@ -679,15 +693,6 @@ class MultiExpiryAnalyzer:
                 data_missing_fields.append("delta")
 
             data_quality_warnings = []
-            if multiplier_status not in {'valid', 'legacy_standard_assumed'}:
-                data_missing_fields.append('contract_multiplier')
-                data_quality_warnings.append(
-                    f"Contract multiplier is {multiplier_status}; per-contract dollar cost is unavailable."
-                )
-            elif multiplier_status == 'legacy_standard_assumed':
-                data_quality_warnings.append(
-                    "Legacy input omitted the contract multiplier; total cost uses an unverified standard 100-share assumption and is not execution-eligible."
-                )
             if not theta_available:
                 data_quality_warnings.append(
                     "Theta is unavailable or its daily basis is unverified; expiry score excludes theta decay."
@@ -853,26 +858,54 @@ class MultiExpiryAnalyzer:
         strategy_type: str,
         curve_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        if not comparison_table:
+        eligible_expirations = [
+            item for item in comparison_table
+            if item.get('status', 'available') == 'available'
+            and item.get('premium') is not None
+            and item.get('strike') is not None
+            and item.get('contract_multiplier') is not None
+        ]
+        if not eligible_expirations:
             return {
                 "best": None,
-                "reason": "No expiration candidates available.",
+                "reason": "No expiration has a verified strike, multiplier, and executable entry quote.",
+                "best_expiration": None,
+                "best_days": None,
+                "best_trading_days": None,
+                "best_calendar_days": None,
+                "best_score": None,
+                "best_grade": None,
+                "best_premium": None,
+                "best_category": None,
+                "reasons": ["No expiry is eligible for cost or strategy comparison because required contract or quote evidence is missing."],
+                "alternatives": [],
+                "strategy_type": strategy_type,
+                "best_selection_source": None,
+                "variance_premium_context": {"iv_hv_ratio": None, "label": "unavailable", "score_adjustment": None, "note": None},
+                "term_structure_context": {"label": "unavailable", "iv_gap_percent_points": None,
+                                           "score_adjustment": None, "note": None, "curve_regime": None, "curve_note": None},
+                "event_volatility_context": {},
+                "expiry_choice_context": {"preferred_holding_window": None, "premium_basis": None,
+                                          "delta_available": None, "delta_leverage_proxy": None,
+                                          "annualized_return": None, "theta_available": None,
+                                          "data_missing_fields": ["strike", "contract_multiplier", "executable_quote"],
+                                          "data_quality_warnings": ["Required verified contract and quote evidence is unavailable."]},
             }
 
         missing_iv_count = sum(
             1
-            for exp in comparison_table
+            for exp in eligible_expirations
             if not self._has_valid_number(exp.get("iv"), allow_zero=False)
         )
         if missing_iv_count > 0:
             logger.warning(
                 "%s/%s expiration candidates are missing IV data.",
                 missing_iv_count,
-                len(comparison_table),
+                len(eligible_expirations),
             )
 
         sorted_exps = sorted(
-            comparison_table,
+            eligible_expirations,
             key=lambda item: item.get("score", 0),
             reverse=True,
         )

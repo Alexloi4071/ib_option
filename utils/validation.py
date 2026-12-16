@@ -253,7 +253,7 @@ def process_option_with_fallback(
     """
     處理期權數據，包含 bid/ask 容錯
     
-    如果 bid/ask 缺失，使用估算值填補
+    如果 bid/ask 缺失，估算值只作診斷，不寫入可執行報價欄位
     
     參數:
         option_data: 原始期權數據
@@ -292,10 +292,11 @@ def process_option_with_fallback(
             )
             
             if estimated:
-                result['bid'] = estimated['bid']
-                result['ask'] = estimated['ask']
-                result['spread'] = estimated['spread']
+                result['estimated_bid'] = estimated['bid']
+                result['estimated_ask'] = estimated['ask']
+                result['estimated_spread'] = estimated['spread']
                 result['bid_ask_estimated'] = True
+                result['quote_execution_status'] = 'non_executable'
                 result['liquidity_level'] = estimated['liquidity_level']
                 
                 strike = option_data.get('strike', 'N/A')

@@ -372,6 +372,8 @@ class OptionPipelineDiagnostics:
                     'strike': strike,
                     'bid': bid,
                     'ask': ask,
+                    'bid_size': self._safe_int(row.get('bid_size', row.get('bidSize'))),
+                    'ask_size': self._safe_int(row.get('ask_size', row.get('askSize'))),
                     'mid_price': mid_price,
                     'mark_price': mark_price,
                     'last_price': last_price,
@@ -439,6 +441,9 @@ class OptionPipelineDiagnostics:
                     'source_timestamp': row.get('source_timestamp') or row.get('quote_source_timestamp'),
                     'observed_at': row.get('observed_at') or row.get('quote_observed_at'),
                     'quote_observed_at': row.get('quote_observed_at') or row.get('observed_at'),
+                    'market_data_type': self._safe_int(row.get('market_data_type')),
+                    'outside_rth': row.get('outside_rth'),
+                    'data_source': row_source,
                     'source_timestamp_status': row.get('source_timestamp_status'),
                     'quote_timestamp_status': row.get('quote_timestamp_status'),
                     'quote_age_seconds': self._safe_float(row.get('quote_age_seconds')),
@@ -599,13 +604,19 @@ class OptionPipelineDiagnostics:
         module22_results: Dict[str, Any],
     ) -> Dict[str, Any]:
         preferred_strike = self._resolve_best_strike(module22_results, strategy_key)
-        selection_source = 'module22_best_strike' if preferred_strike is not None else 'atm_fallback'
+        if preferred_strike is None:
+            return {
+                'strategy_name': self.STRATEGY_LABELS[strategy_key],
+                'status': 'unavailable',
+                'reason': 'Module 22 did not provide a preferred strike',
+            }
+        selection_source = 'module22_best_strike'
         contract = self._find_contract(side_rows, preferred_strike, current_price=current_price)
         if not contract:
             return {
                 'strategy_name': self.STRATEGY_LABELS[strategy_key],
                 'status': 'unavailable',
-                'reason': 'No priced contract is available',
+                'reason': 'Preferred strike is not present in the option chain',
             }
 
         side = 'buy' if strategy_key.startswith('long') else 'sell'
@@ -614,7 +625,7 @@ class OptionPipelineDiagnostics:
             return {
                 'strategy_name': self.STRATEGY_LABELS[strategy_key],
                 'status': 'unavailable',
-                'reason': 'No executable debit quote is available',
+                'reason': 'No fresh, sized, two-sided executable quote is available',
             }
 
         multiplier, multiplier_status = resolve_contract_multiplier(
@@ -699,7 +710,7 @@ class OptionPipelineDiagnostics:
             if contract.get(field_name) != expected_value and warning not in quality_warnings:
                 quality_warnings.append(warning)
         execution_gate_warnings = (
-            'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
+            'stale_quote', 'crossed_market', 'one_sided_or_missing_quote', 'quote_size_unavailable',
             'exchange_provenance_missing', 'quote_condition_unverified',
             'open_interest_not_fresh',
             'non_executable_quote_condition',
@@ -793,25 +804,16 @@ class OptionPipelineDiagnostics:
         preferred_strike: Optional[float],
         current_price: float,
     ) -> Optional[Dict[str, Any]]:
-        if not rows:
+        if not rows or preferred_strike is None:
             return None
-        if preferred_strike is not None:
-            priced_matches = [
-                row for row in rows
-                if float(row['strike']) == float(preferred_strike) and (row.get('market_price') or 0) > 0
-            ]
-            if priced_matches:
-                return priced_matches[0]
-            all_matches = [row for row in rows if float(row['strike']) == float(preferred_strike)]
-            if all_matches:
-                return all_matches[0]
-        return min(rows, key=lambda row: abs(float(row['strike']) - float(current_price)))
+        return next(
+            (row for row in rows if abs(float(row['strike']) - float(preferred_strike)) < 0.01),
+            None,
+        )
 
     def _select_spread(self, spreads: List[Any], target_short_strike: Optional[float]) -> Optional[Any]:
-        if not spreads:
+        if not spreads or target_short_strike is None:
             return None
-        if target_short_strike is None:
-            return spreads[0]
         return min(
             spreads,
             key=lambda spread: abs(
@@ -826,28 +828,27 @@ class OptionPipelineDiagnostics:
         return 0.0
 
     def _resolve_entry_quote(self, row: Dict[str, Any], side: str) -> tuple[Optional[float], str]:
+        bid = self._safe_float(row.get('bid'))
+        ask = self._safe_float(row.get('ask'))
+        bid_size = self._safe_float(row.get('bid_size'))
+        ask_size = self._safe_float(row.get('ask_size'))
+        freshness = str(row.get('quote_freshness') or '').lower()
+        quality_warnings = set(row.get('quote_quality_warnings') or [])
+        if (
+            bid is None or ask is None or bid <= 0 or ask < bid
+            or bid_size is None or ask_size is None or bid_size <= 0 or ask_size <= 0
+            or row.get('bid_ask_estimated')
+            or freshness not in {'fresh', 'observed_recent'}
+            or row.get('market_data_type') in {2, 3, 4}
+            or row.get('outside_rth') is True
+            or 'non_executable_quote_condition' in quality_warnings
+        ):
+            return None, 'unavailable'
         if side == 'buy':
-            candidates = (
-                ('ask', row.get('ask')),
-                ('mark', row.get('mark_price')),
-                ('mid', row.get('mid_price')),
-                ('last', row.get('last_price')),
-                ('bid', row.get('bid')),
-            )
-        else:
-            candidates = (
-                ('bid', row.get('bid')),
-                ('mark', row.get('mark_price')),
-                ('mid', row.get('mid_price')),
-                ('last', row.get('last_price')),
-                ('ask', row.get('ask')),
-            )
-
-        for source, value in candidates:
-            numeric_value = self._safe_float(value)
-            if numeric_value is not None and numeric_value > 0:
-                return numeric_value, source
-        return None, 'unavailable'
+            return ask, 'ask'
+        if side == 'sell':
+            return bid, 'bid'
+        raise ValueError("side must be 'buy' or 'sell'")
 
     @staticmethod
     def _compute_mid_price(bid: Optional[float], ask: Optional[float]) -> Optional[float]:

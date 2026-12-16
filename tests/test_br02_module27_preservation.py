@@ -24,7 +24,7 @@ from unittest.mock import Mock, patch, MagicMock
 import sys
 import os
 import pandas as pd
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -52,6 +52,11 @@ def create_option_chain_for_expiry(current_price: float, num_strikes: int = 10):
         'lastPrice': [abs(current_price - s) * 0.1 + 2.0 for s in strikes],
         'bid': [abs(current_price - s) * 0.08 + 1.5 for s in strikes],
         'ask': [abs(current_price - s) * 0.12 + 2.5 for s in strikes],
+        'bid_size': [10] * num_strikes,
+        'ask_size': [10] * num_strikes,
+        'market_data_type': [1] * num_strikes,
+        'outside_rth': [False] * num_strikes,
+        'quote_observed_at': [datetime.now(timezone.utc).isoformat()] * num_strikes,
         'impliedVolatility': [0.25 + (abs(current_price - s) / current_price) * 0.1 for s in strikes],
         'delta': [0.5 - (s - current_price) / (current_price * 2) for s in strikes],
         'theta': [-0.05 - (abs(current_price - s) / current_price) * 0.02 for s in strikes],
@@ -84,6 +89,33 @@ def find_expected_atm_strike(df: pd.DataFrame, current_price: float) -> float:
     min_idx = strike_diffs.idxmin()
     
     return df.loc[min_idx, 'strike']
+
+
+def _with_test_quote_evidence(expirations):
+    prepared = []
+    for expiry in expirations:
+        row = dict(expiry)
+        for side in ('atm_call', 'atm_put'):
+            contract = row.get(side)
+            if not isinstance(contract, dict) or not contract:
+                continue
+            contract = dict(contract)
+            contract.setdefault('multiplier', 100)
+            try:
+                reference = float(contract.get('lastPrice'))
+            except (TypeError, ValueError):
+                reference = None
+            if reference is not None and reference > 0:
+                contract.setdefault('bid', round(reference * 0.95, 2))
+                contract.setdefault('ask', round(reference * 1.05, 2))
+            contract.setdefault('bid_size', 10)
+            contract.setdefault('ask_size', 10)
+            contract.setdefault('market_data_type', 1)
+            contract.setdefault('outside_rth', False)
+            contract.setdefault('quote_observed_at', datetime.now(timezone.utc).isoformat())
+            row[side] = contract
+        prepared.append(row)
+    return prepared
 
 
 @pytest.mark.property_based_test
@@ -145,7 +177,7 @@ def test_module27_atm_call_selection_concrete():
     result = analyzer.analyze_expirations(
         ticker=ticker,
         current_price=current_price,
-        expiration_data=expiration_data,
+        expiration_data=_with_test_quote_evidence(expiration_data),
         strategy_type='long_call'
     )
     
@@ -180,7 +212,7 @@ def test_module27_nan_iv_is_treated_as_missing():
     result = analyzer.analyze_expirations(
         ticker='TEST',
         current_price=100.0,
-        expiration_data=[
+        expiration_data=_with_test_quote_evidence([
             {
                 'expiration': '2026-06-18',
                 'days': 30,
@@ -199,7 +231,7 @@ def test_module27_nan_iv_is_treated_as_missing():
                     'theta': -0.04,
                 },
             }
-        ],
+        ]),
         strategy_type='long_call'
     )
 
@@ -208,13 +240,13 @@ def test_module27_nan_iv_is_treated_as_missing():
     assert detail['iv_available'] is False
 
 
-def test_module27_nan_last_price_falls_back_to_mid_price():
+def test_module27_nan_last_price_uses_executable_ask_not_mid_price():
     analyzer = MultiExpiryAnalyzer()
 
     result = analyzer.analyze_expirations(
         ticker='TEST',
         current_price=100.0,
-        expiration_data=[
+        expiration_data=_with_test_quote_evidence([
             {
                 'expiration': '2026-06-18',
                 'days': 30,
@@ -235,13 +267,13 @@ def test_module27_nan_last_price_falls_back_to_mid_price():
                     'theta': -0.04,
                 },
             }
-        ],
+        ]),
         strategy_type='long_call'
     )
 
     detail = result['expiration_details'][0]
-    assert detail['premium'] == 3.0
-    assert detail['total_cost'] == 300.0
+    assert detail['premium'] == 4.0
+    assert detail['total_cost'] == 400.0
 
 @pytest.mark.property_based_test
 def test_module27_atm_put_selection_concrete():
@@ -294,7 +326,7 @@ def test_module27_atm_put_selection_concrete():
     result = analyzer.analyze_expirations(
         ticker=ticker,
         current_price=current_price,
-        expiration_data=expiration_data,
+        expiration_data=_with_test_quote_evidence(expiration_data),
         strategy_type='long_put'
     )
     
@@ -403,7 +435,7 @@ def test_module27_expiry_comparison_completeness():
     result = analyzer.analyze_expirations(
         ticker=ticker,
         current_price=current_price,
-        expiration_data=expiration_data,
+        expiration_data=_with_test_quote_evidence(expiration_data),
         strategy_type='long_call'
     )
     
@@ -527,7 +559,7 @@ def test_module27_atm_selection_property_based(current_price, num_strikes):
     call_result = analyzer.analyze_expirations(
         ticker='TEST',
         current_price=current_price,
-        expiration_data=expiration_data,
+        expiration_data=_with_test_quote_evidence(expiration_data),
         strategy_type='long_call'
     )
     
@@ -535,7 +567,7 @@ def test_module27_atm_selection_property_based(current_price, num_strikes):
     put_result = analyzer.analyze_expirations(
         ticker='TEST',
         current_price=current_price,
-        expiration_data=expiration_data,
+        expiration_data=_with_test_quote_evidence(expiration_data),
         strategy_type='long_put'
     )
     
@@ -650,7 +682,7 @@ def test_module27_multi_expiry_scoring_consistency():
     result = analyzer.analyze_expirations(
         ticker=ticker,
         current_price=current_price,
-        expiration_data=expiration_data,
+        expiration_data=_with_test_quote_evidence(expiration_data),
         strategy_type='long_call'
     )
     
@@ -757,9 +789,9 @@ def test_module27_mark_price_is_used_as_premium_fallback():
         strategy_type='long_call'
     )
 
-    detail = result['expiration_details'][0]
-    assert detail['premium'] == 4.25
-    assert detail['total_cost'] == 425.0
+    assert result['status'] == 'success'
+    assert result['expiration_details'] == []
+    assert result['comparison_table'] == []
 
 
 def test_module27_prefers_explicit_entry_price_when_available():
@@ -768,7 +800,7 @@ def test_module27_prefers_explicit_entry_price_when_available():
     result = analyzer.analyze_expirations(
         ticker='TEST',
         current_price=100.0,
-        expiration_data=[
+        expiration_data=_with_test_quote_evidence([
             {
                 'expiration': '2026-06-18',
                 'days': 30,
@@ -792,7 +824,7 @@ def test_module27_prefers_explicit_entry_price_when_available():
                     'theta': -0.04,
                 },
             }
-        ],
+        ]),
         strategy_type='long_call'
     )
 

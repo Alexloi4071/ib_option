@@ -1516,6 +1516,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                 base['quote_quality_warnings'] = list(quality_warnings) if isinstance(quality_warnings, list) else [str(quality_warnings)]
                 execution_gate_warnings = (
                     'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
+                    'quote_size_unavailable',
                     'non_executable_quote_condition',
                     'invalid_quote_value', 'delayed_or_frozen_market_data', 'outside_rth',
                     'outside_rth_unverified', 'wide_spread',
@@ -2483,6 +2484,7 @@ _COST_QUOTE_BLOCKERS = {
     "invalid_quote_value", "delayed_or_frozen_market_data", "outside_rth",
     "outside_rth_unverified", "wide_spread", "quote_freshness_unknown",
     "invalid_quote_timestamp", "invalid_quote_age", "underlying_quote_not_fresh",
+    "quote_size_unavailable",
     "stock_and_option_model_underlying_are_different_snapshots",
     "invalid_or_missing_entry_quote", "entry_price_below_intrinsic",
     "estimated_bid_ask", "data_quality_degraded",

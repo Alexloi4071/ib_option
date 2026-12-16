@@ -68,6 +68,8 @@ def test_live_report_generator_final_gates_names_h1_and_h2(tmp_path):
         'multiplier': 100,
         'bid': 4.10,
         'ask': 4.20,
+        'bid_size': 10,
+        'ask_size': 10,
         'markPrice': 4.15,
         'lastPrice': 4.15,
         'impliedVolatility': 30.0,

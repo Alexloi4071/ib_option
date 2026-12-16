@@ -2837,7 +2837,7 @@ class DataFetcher:
         """
         填補缺失的 bid/ask 數據
 
-        當期權數據缺失 bid/ask 時，使用估算值填補
+        當期權數據缺失 bid/ask 時，保留估算值作診斷，不填入可執行報價欄位
 
         參數:
             option_df: 期權 DataFrame
@@ -2879,8 +2879,9 @@ class DataFetcher:
                     )
 
                     if estimated:
-                        result_df.at[idx, 'bid'] = estimated['bid']
-                        result_df.at[idx, 'ask'] = estimated['ask']
+                        result_df.at[idx, 'estimated_bid'] = estimated['bid']
+                        result_df.at[idx, 'estimated_ask'] = estimated['ask']
+                        result_df.at[idx, 'estimated_spread'] = estimated['spread']
                         result_df.at[idx, 'bid_ask_estimated'] = True
                         result_df.at[idx, 'bid_ask_source'] = 'estimated_from_last'
                         result_df.at[idx, 'quote_execution_status'] = 'non_executable'
@@ -5434,12 +5435,34 @@ class DataFetcher:
             if not isinstance(quote, dict):
                 return False
 
-            has_quote_price = False
-            for field_name in ('bid', 'ask'):
-                value = quote.get(field_name)
-                if value is not None and value > 0:
-                    yahoo_df.at[row_index, field_name] = value
-                    has_quote_price = True
+            def optional_float(value):
+                try:
+                    numeric = float(value)
+                except (TypeError, ValueError, OverflowError):
+                    return None
+                return numeric if math.isfinite(numeric) else None
+
+            ibkr_bid = optional_float(quote.get('bid'))
+            ibkr_ask = optional_float(quote.get('ask'))
+            ibkr_bid_size = self._safe_int(quote.get('bid_size', quote.get('bidSize')))
+            ibkr_ask_size = self._safe_int(quote.get('ask_size', quote.get('askSize')))
+            has_quote_pair = (
+                ibkr_bid is not None and ibkr_bid > 0
+                and ibkr_ask is not None and ibkr_ask >= ibkr_bid
+            )
+            if ibkr_bid is not None and ibkr_bid > 0:
+                yahoo_df.at[row_index, 'ibkr_bid'] = ibkr_bid
+            if ibkr_ask is not None and ibkr_ask > 0:
+                yahoo_df.at[row_index, 'ibkr_ask'] = ibkr_ask
+            if ibkr_bid_size is not None:
+                yahoo_df.at[row_index, 'ibkr_bid_size'] = ibkr_bid_size
+            if ibkr_ask_size is not None:
+                yahoo_df.at[row_index, 'ibkr_ask_size'] = ibkr_ask_size
+            if has_quote_pair:
+                yahoo_df.at[row_index, 'bid'] = ibkr_bid
+                yahoo_df.at[row_index, 'ask'] = ibkr_ask
+                yahoo_df.at[row_index, 'bid_size'] = ibkr_bid_size
+                yahoo_df.at[row_index, 'ask_size'] = ibkr_ask_size
 
             for field_name in ('volume', 'mid'):
                 value = quote.get(field_name)
@@ -5500,12 +5523,25 @@ class DataFetcher:
                 yahoo_df.at[row_index, 'openInterest'] = open_interest
                 yahoo_df.at[row_index, 'open_interest'] = open_interest
 
-            if has_quote_price:
+            for field_name in (
+                'market_data_type', 'outside_rth', 'quote_observed_at',
+                'source_timestamp', 'quote_timestamp_status',
+                'quote_condition', 'quote_condition_available', 'quote_condition_source',
+                'bid_exchange', 'ask_exchange', 'exchange',
+            ):
+                value = quote.get(field_name)
+                if value is not None:
+                    target_field = field_name if has_quote_pair else f'ibkr_{field_name}'
+                    yahoo_df.at[row_index, target_field] = value
+
+            if has_quote_pair:
                 yahoo_df.at[row_index, 'bid_ask_source'] = 'ibkr_opra'
                 yahoo_df.at[row_index, 'bid_ask_estimated'] = False
                 yahoo_df.at[row_index, 'quote_execution_status'] = 'unverified'
+            elif ibkr_bid is not None or ibkr_ask is not None:
+                yahoo_df.at[row_index, 'ibkr_quote_execution_status'] = 'non_executable'
 
-            return has_quote_price
+            return has_quote_pair
 
         right = 'C' if option_type.lower() == 'call' else 'P'
 

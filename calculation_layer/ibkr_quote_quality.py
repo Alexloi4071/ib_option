@@ -128,6 +128,8 @@ def assess_ibkr_quote(
         warnings.append("estimated_bid_ask")
     bid_number = _finite_number(bid)
     ask_number = _finite_number(ask)
+    bid_size = _finite_number(row.get("bid_size", row.get("bidSize")))
+    ask_size = _finite_number(row.get("ask_size", row.get("askSize")))
     finite_bid = bid_number is not None
     finite_ask = ask_number is not None
     invalid_quote_fields = row.get("invalid_quote_fields")
@@ -267,6 +269,8 @@ def assess_ibkr_quote(
         warnings.append("non_executable_quote_condition")
     if not finite_bid or not finite_ask or bid_number <= 0 or ask_number <= 0: warnings.append("one_sided_or_missing_quote")
     if finite_bid and finite_ask and ask_number < bid_number: warnings.append("crossed_market")
+    if bid_size is None or ask_size is None or bid_size <= 0 or ask_size <= 0:
+        warnings.append("quote_size_unavailable")
     spread_pct = None
     if finite_bid and finite_ask and bid_number and ask_number and ask_number >= bid_number:
         mid = (bid_number + ask_number) / 2
@@ -300,6 +304,8 @@ def assess_ibkr_quote(
             "quote_condition": condition, "quote_condition_available": condition_available,
             "quote_condition_source": condition_source, "quote_condition_status": condition_status,
             "quote_age_seconds": quote_age,
+            "bid_size": int(bid_size) if bid_size is not None and bid_size.is_integer() else bid_size,
+            "ask_size": int(ask_size) if ask_size is not None and ask_size.is_integer() else ask_size,
             "source_timestamp": quote_freshness["source_timestamp"],
             "quote_observed_at": quote_freshness["observed_at"],
             "quote_freshness": quote_freshness["freshness"],

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
 import pandas as pd
@@ -9,13 +9,41 @@ from calculation_layer.module27_multi_expiry_comparison import MultiExpiryAnalyz
 from utils import options_calendar
 
 
+def _with_executable_expiry_quotes(expiries):
+    prepared = []
+    for expiry in expiries:
+        row = dict(expiry)
+        for side in ('atm_call', 'atm_put'):
+            contract = row.get(side)
+            if not isinstance(contract, dict) or not contract:
+                continue
+            contract = dict(contract)
+            contract.setdefault('multiplier', 100)
+            reference = contract.get('lastPrice', contract.get('markPrice', contract.get('entry_price')))
+            try:
+                reference = float(reference)
+            except (TypeError, ValueError):
+                reference = None
+            if reference is not None and reference > 0:
+                contract.setdefault('bid', round(reference * 0.95, 2))
+                contract.setdefault('ask', round(reference * 1.05, 2))
+            contract.setdefault('bid_size', 10)
+            contract.setdefault('ask_size', 10)
+            contract.setdefault('market_data_type', 1)
+            contract.setdefault('outside_rth', False)
+            contract.setdefault('quote_observed_at', datetime.now(timezone.utc).isoformat())
+            row[side] = contract
+        prepared.append(row)
+    return prepared
+
+
 def test_module27_enriches_expiry_choice_with_volatility_context():
     analyzer = MultiExpiryAnalyzer()
 
     result = analyzer.analyze_expirations(
         ticker='QQQ',
         current_price=500.0,
-        expiration_data=[
+        expiration_data=_with_executable_expiry_quotes([
             {
                 'expiration': '2026-06-05',
                 'days': 12,
@@ -58,7 +86,7 @@ def test_module27_enriches_expiry_choice_with_volatility_context():
                     'theta': -0.08,
                 },
             },
-        ],
+        ]),
         strategy_type='long_call',
         volatility_context={
             'historical_volatility': 0.25,
@@ -120,7 +148,8 @@ def test_module27_includes_same_day_expiration_only_while_time_remains():
     }
 
     result = analyzer.analyze_expirations(
-        ticker='TEST', current_price=100.0, expiration_data=[expiry], strategy_type='long_call'
+        ticker='TEST', current_price=100.0,
+        expiration_data=_with_executable_expiry_quotes([expiry]), strategy_type='long_call'
     )
 
     assert result['comparison_table'][0]['days'] == 0
@@ -151,7 +180,7 @@ def test_module27_event_volatility_context_penalizes_expiry_that_crosses_earning
     result = analyzer.analyze_expirations(
         ticker='AAPL',
         current_price=200.0,
-        expiration_data=[
+        expiration_data=_with_executable_expiry_quotes([
             {
                 'expiration': '2026-05-12',
                 'days': 2,
@@ -180,7 +209,7 @@ def test_module27_event_volatility_context_penalizes_expiry_that_crosses_earning
                     'theta': -0.15,
                 },
             },
-        ],
+        ]),
         strategy_type='long_call',
         volatility_context={
             'historical_volatility': 0.27,
@@ -206,7 +235,7 @@ def test_module27_preserves_missing_greeks_instead_of_fabricating_atm_defaults()
     result = analyzer.analyze_expirations(
         ticker='MU',
         current_price=120.0,
-        expiration_data=[
+        expiration_data=_with_executable_expiry_quotes([
             {
                 'expiration': '2026-07-17',
                 'days': 25,
@@ -236,7 +265,7 @@ def test_module27_preserves_missing_greeks_instead_of_fabricating_atm_defaults()
                     'theta': -0.07,
                 },
             },
-        ],
+        ]),
         strategy_type='long_call',
     )
 
@@ -266,15 +295,20 @@ def test_module27_pipeline_quote_requirement_blocks_reference_price_fallback():
         'markPrice': 1.00,
         'lastPrice': 1.05,
     }
-    assert MultiExpiryAnalyzer._resolve_premium_details(reference_only) == (None, None)
+    assert MultiExpiryAnalyzer._resolve_premium_details(reference_only, 'ask') == (None, None)
 
     executable_ask = {
-        **reference_only,
-        'ask': 1.10,
-        'entry_price': 1.00,
-        'entry_price_basis': 'mark',
+        **_with_executable_expiry_quotes([{
+            'atm_call': {
+                'entry_quote_requirement': 'ask',
+                'bid': 0.90,
+                'ask': 1.10,
+                'entry_price': 1.00,
+                'entry_price_basis': 'mark',
+            },
+        }])[0]['atm_call'],
     }
-    assert MultiExpiryAnalyzer._resolve_premium_details(executable_ask) == (1.10, 'ask')
+    assert MultiExpiryAnalyzer._resolve_premium_details(executable_ask, 'ask') == (1.10, 'ask')
 
     missing_bid = {
         'entry_quote_requirement': 'bid',
@@ -282,7 +316,29 @@ def test_module27_pipeline_quote_requirement_blocks_reference_price_fallback():
         'markPrice': 1.00,
         'lastPrice': 1.05,
     }
-    assert MultiExpiryAnalyzer._resolve_premium_details(missing_bid) == (None, None)
+    assert MultiExpiryAnalyzer._resolve_premium_details(missing_bid, 'bid') == (None, None)
+
+
+def test_module27_withholds_cost_when_contract_multiplier_is_missing():
+    expiration = _with_executable_expiry_quotes([{
+        'expiration': '2026-12-18',
+        'days': 30,
+        'calendar_days': 30,
+        'atm_call': {
+            'strike': 100,
+            'lastPrice': 2.0,
+            'impliedVolatility': 0.3,
+            'multiplier': None,
+        },
+    }])[0]
+    result = MultiExpiryAnalyzer().analyze_expirations(
+        ticker='TEST', current_price=100, expiration_data=[expiration], strategy_type='long_call',
+    )
+
+    assert result['expiration_details'][0]['status'] == 'unavailable'
+    assert result['expiration_details'][0]['reason'] == 'Contract multiplier is missing'
+    assert result['comparison_table'][0]['status'] == 'unavailable'
+    assert result['recommendation'].get('best_expiration') is None
 
 
 def test_theta_acceleration_uses_calendar_spacing_and_all_available_observations():
@@ -308,14 +364,16 @@ def test_theta_acceleration_uses_calendar_spacing_and_all_available_observations
 
 def test_comparison_excludes_unverified_theta_from_expiry_decay():
     analyzer = MultiExpiryAnalyzer()
-    contract = {'strike': 100, 'lastPrice': 2, 'theta': -0.1, 'delta': 0.5}
+    contract = _with_executable_expiry_quotes([{
+        'atm_call': {'strike': 100, 'lastPrice': 2, 'theta': -0.1, 'delta': 0.5},
+    }])[0]['atm_call']
     expiry = {'expiration': '2026-12-31', 'days': 30, 'atm_call': contract}
     unverified = analyzer._analyze_single_expiration(expiry, 100, 'long_call')
     assert unverified['theta'] == -0.1
     assert unverified['theta_pct'] is None
     contract.update(theta_day_count_basis='365 calendar days', theta_day_count_basis_verified=True)
     verified = analyzer._analyze_single_expiration(expiry, 100, 'long_call')
-    assert verified['theta_pct'] == 5.0
+    assert verified['theta_pct'] == 4.76
 
 
 def test_second_round_module32_uses_primary_expiry_chain(monkeypatch, tmp_path):
@@ -338,9 +396,12 @@ def test_second_round_module32_uses_primary_expiry_chain(monkeypatch, tmp_path):
     def make_chain(strike):
         call = {
             "strike": strike, "lastPrice": 5.0, "bid": 4.9, "ask": 5.1,
+            "bid_size": 10, "ask_size": 10,
             "impliedVolatility": 0.30, "delta": 0.5, "gamma": 0.02,
             "theta": -0.05, "vega": 0.1, "rho": 0.01,
             "volume": 100, "openInterest": 500,
+            "market_data_type": 1, "outside_rth": False,
+            "quote_observed_at": datetime.now(timezone.utc).isoformat(),
         }
         put = {**call, "delta": -0.5, "rho": -0.01}
         return {"calls": [call], "puts": [put], "strike_scope": "all_available"}
@@ -433,8 +494,47 @@ def test_second_round_module32_uses_primary_expiry_chain(monkeypatch, tmp_path):
         )
 
     assert last_expiry in fetched_expiries, fetched_expiries
-    assert len(Module32Spy.calls) == 6, Module32Spy.calls
-    first_round = Module32Spy.calls[:3]
-    second_round = Module32Spy.calls[3:]
-    assert all(call[1] == [100.0] and call[2] == [100.0] for call in first_round)
-    assert all(call[1] == [100.0] and call[2] == [100.0] for call in second_round)
+    assert Module32Spy.calls == [
+        ("vertical", [100.0], [100.0]),
+        ("condor", [100.0], [100.0]),
+        ("straddle", [100.0], [100.0]),
+    ]
+
+
+def test_module27_pipeline_requires_an_exact_preferred_strike():
+    system = object.__new__(main.OptionsAnalysisSystem)
+    expiry = {
+        'expiration': '2026-12-18',
+        'calls': [
+            {'strike': 105.0, **_with_executable_expiry_quotes([{
+                'atm_call': {'lastPrice': 1.0},
+            }])[0]['atm_call']},
+        ],
+        'puts': [
+            {'strike': 95.0, **_with_executable_expiry_quotes([{
+                'atm_put': {'lastPrice': 1.0},
+            }])[0]['atm_put']},
+        ],
+    }
+
+    assert system._build_strategy_expiration_entry(
+        expiration_payload=expiry,
+        strategy_key='long_call',
+        preferred_strike=None,
+        current_price=100.0,
+    ) is None
+    assert system._build_strategy_expiration_entry(
+        expiration_payload=expiry,
+        strategy_key='long_call',
+        preferred_strike=100.0,
+        current_price=100.0,
+    ) is None
+
+    selected = system._build_strategy_expiration_entry(
+        expiration_payload=expiry,
+        strategy_key='long_call',
+        preferred_strike=105.0,
+        current_price=100.0,
+    )
+    assert selected['atm_call']['strike'] == 105.0
+    assert selected['atm_call']['selection_source'] == 'preferred_strike'

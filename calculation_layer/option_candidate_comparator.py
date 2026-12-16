@@ -667,7 +667,7 @@ class OptionCandidateComparator:
             "estimated_bid_ask", "invalid_quote_value", "stale_quote",
             "invalid_quote_age", "invalid_quote_timestamp", "delayed_or_frozen_market_data",
             "outside_rth", "non_executable_quote_condition", "one_sided_or_missing_quote",
-            "crossed_market",
+            "crossed_market", "quote_size_unavailable",
         }
         quality_blockers = sorted(quote_warnings & blocking_quality_warnings)
         source = str(contract.get("data_source") or contract.get("snapshot_source") or "").lower()

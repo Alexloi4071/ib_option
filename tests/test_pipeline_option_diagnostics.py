@@ -27,12 +27,17 @@ def _option_row(
         'multiplier': 100,
         'bid': bid,
         'ask': ask,
+        'bid_size': 10,
+        'ask_size': 10,
         'markPrice': mark,
         'lastPrice': mark if last is None else last,
         'openInterest': open_interest,
         'volume': volume,
         'impliedVolatility': iv,
         'quote_observed_at': datetime.now(timezone.utc).isoformat(),
+        'market_data_type': 1,
+        'outside_rth': False,
+        'data_source': 'ibkr_snapshot',
     }
 
 
@@ -214,6 +219,40 @@ def test_mark_only_counter_has_explicit_non_executable_quote_definition():
 
     assert quality['mark_only_count'] == 1
     assert quality['mark_without_two_sided_quote_count'] == 1
+
+
+@pytest.mark.parametrize(
+    'row',
+    [
+        {'bid': 0.0, 'ask': 0.0, 'markPrice': 1.0},
+        {'bid': 1.0, 'ask': 0.0},
+        {'bid': 0.0, 'ask': 1.1},
+        {'bid': 1.2, 'ask': 1.1},
+        {'bid': 1.0, 'ask': 1.1, 'ask_size': 0},
+        {'bid': 1.0, 'ask': 1.1, 'bid_ask_estimated': True},
+        {'bid': 1.0, 'ask': 1.1, 'quote_observed_at': '2020-01-01T00:00:00Z'},
+    ],
+)
+def test_payoff_entry_resolver_rejects_non_executable_quotes(row):
+    diagnostics = OptionPipelineDiagnostics()
+    normalized = {
+        **_option_row(100, bid=1.0, ask=1.1, mark=1.05),
+        **row,
+    }
+
+    assert diagnostics._resolve_entry_quote(normalized, 'buy') == (None, 'unavailable')
+    assert diagnostics._resolve_entry_quote(normalized, 'sell') == (None, 'unavailable')
+
+
+def test_module27_payoff_does_not_select_atm_when_module22_has_no_strike():
+    result = OptionPipelineDiagnostics().build_quote_based_payoffs(
+        _well_quoted_chain(),
+        current_price=100.0,
+        module22_results={},
+    )
+
+    assert result['strategies']['long_call']['status'] == 'unavailable'
+    assert 'preferred strike' in result['strategies']['long_call']['reason'].lower()
 
 
 def test_normalize_option_chain_preserves_contract_terms_and_identity():
@@ -788,6 +827,10 @@ def test_main_builds_canonical_contract_context_from_module22_best_strike():
                     'strike': 45.0,
                     'bid': 2.16,
                     'ask': 2.47,
+                    'bid_size': 10,
+                    'ask_size': 10,
+                    'market_data_type': 1,
+                    'quote_observed_at': datetime.now(timezone.utc).isoformat(),
                     'lastPrice': 2.23,
                     'openInterest': 13287,
                     'volume': 9,
@@ -826,7 +869,15 @@ def test_comparator_canonical_context_overrides_only_its_own_strategy():
                 'expiration': '2026-12-18',
                 'premium_per_share': 1.25,
                 'premium_basis': 'ask',
-                'contract': {'strike': 46.0},
+                'contract': {
+                    'strike': 46.0,
+                    'bid': 1.15,
+                    'ask': 1.25,
+                    'bid_size': 10,
+                    'ask_size': 10,
+                    'market_data_type': 1,
+                    'quote_observed_at': datetime.now(timezone.utc).isoformat(),
+                },
             }
         },
         'module22_optimal_strike': {
@@ -839,12 +890,16 @@ def test_comparator_canonical_context_overrides_only_its_own_strategy():
 
     context = system._build_canonical_contract_context({
         'calls': [
-            {'strike': 45.0, 'bid': 1.8, 'ask': 2.0},
-            {'strike': 48.0, 'bid': 0.8, 'ask': 1.0},
+            {'strike': 45.0, 'bid': 1.8, 'ask': 2.0, 'bid_size': 10, 'ask_size': 10,
+             'market_data_type': 1, 'quote_observed_at': datetime.now(timezone.utc).isoformat()},
+            {'strike': 48.0, 'bid': 0.8, 'ask': 1.0, 'bid_size': 10, 'ask_size': 10,
+             'market_data_type': 1, 'quote_observed_at': datetime.now(timezone.utc).isoformat()},
         ],
         'puts': [
-            {'strike': 44.0, 'bid': 1.7, 'ask': 1.9},
-            {'strike': 42.0, 'bid': 0.7, 'ask': 0.9},
+            {'strike': 44.0, 'bid': 1.7, 'ask': 1.9, 'bid_size': 10, 'ask_size': 10,
+             'market_data_type': 1, 'quote_observed_at': datetime.now(timezone.utc).isoformat()},
+            {'strike': 42.0, 'bid': 0.7, 'ask': 0.9, 'bid_size': 10, 'ask_size': 10,
+             'market_data_type': 1, 'quote_observed_at': datetime.now(timezone.utc).isoformat()},
         ],
     })
 
@@ -869,7 +924,8 @@ def test_canonical_context_preserves_provider_greeks_when_module22_values_are_ra
     }
     context = system._build_canonical_contract_context({
         'calls': [{
-            'strike': 45.0, 'bid': 2.16, 'ask': 2.47,
+            'strike': 45.0, 'bid': 2.16, 'ask': 2.47, 'bid_size': 10, 'ask_size': 10,
+            'market_data_type': 1, 'quote_observed_at': datetime.now(timezone.utc).isoformat(),
             'delta': 0.548, 'theta': -0.15, 'vega': 0.42,
             'impliedVolatility': 30.8,
         }],
@@ -912,6 +968,10 @@ def test_main_syncs_canonical_dependents_from_latest_module22_results():
                     'expiration': '2026-06-18',
                     'bid': 1.95,
                     'ask': 2.05,
+                    'bid_size': 10,
+                    'ask_size': 10,
+                    'market_data_type': 1,
+                    'quote_observed_at': datetime.now(timezone.utc).isoformat(),
                     'lastPrice': 0.0,
                     'markPrice': 0.0,
                     'openInterest': 0,
@@ -964,6 +1024,10 @@ def test_module27_expiry_entry_reuses_canonical_quote_for_same_contract():
                 'strike': 355.0,
                 'bid': 10.95,
                 'ask': 11.15,
+                'bid_size': 10,
+                'ask_size': 10,
+                'market_data_type': 1,
+                'quote_observed_at': datetime.now(timezone.utc).isoformat(),
                 'lastPrice': 11.10,
             }],
             'puts': [],
@@ -976,6 +1040,10 @@ def test_module27_expiry_entry_reuses_canonical_quote_for_same_contract():
             'expiration': '2026-12-18',
             'bid': 11.0,
             'ask': 11.20,
+            'bid_size': 10,
+            'ask_size': 10,
+            'market_data_type': 1,
+            'quote_observed_at': datetime.now(timezone.utc).isoformat(),
             'lastPrice': 11.15,
         },
         canonical_entry_price=11.20,

@@ -542,6 +542,11 @@ def test_merge_ibkr_opra_with_yahoo_preserves_quote_aliases_and_oi():
         get_option_quote=lambda ticker, strike, expiration, option_type: {
             'bid': 1.25,
             'ask': 1.45,
+            'bid_size': 10,
+            'ask_size': 10,
+            'market_data_type': 1,
+            'outside_rth': False,
+            'quote_observed_at': '2026-06-18T14:00:00Z',
             'volume': 0,
             'openInterest': 321,
             'open_interest': 321,
@@ -586,6 +591,11 @@ def test_merge_ibkr_zero_does_not_replace_real_yahoo_volume():
         get_option_quote=lambda *_args, **_kwargs: {
             'bid': 1.25,
             'ask': 1.45,
+            'bid_size': 10,
+            'ask_size': 10,
+            'market_data_type': 1,
+            'outside_rth': False,
+            'quote_observed_at': '2026-06-18T14:00:00Z',
             'volume': 0,
             'openInterest': 0,
         },
@@ -616,6 +626,11 @@ def test_merge_ibkr_real_volume_replaces_yahoo_zero():
         get_option_quote=lambda *_args, **_kwargs: {
             'bid': 1.25,
             'ask': 1.45,
+            'bid_size': 10,
+            'ask_size': 10,
+            'market_data_type': 1,
+            'outside_rth': False,
+            'quote_observed_at': '2026-06-18T14:00:00Z',
             'volume': 12,
             'openInterest': 321,
         },
@@ -637,6 +652,69 @@ def test_merge_ibkr_real_volume_replaces_yahoo_zero():
 
     assert merged.iloc[0]['volume'] == 12
     assert merged.iloc[0]['openInterest'] == 321
+
+
+def test_estimated_bid_ask_is_stored_separately_from_executable_quote_fields():
+    fetcher = _build_fetcher()
+    source = pd.DataFrame([{
+        'strike': 40.0,
+        'bid': 0.0,
+        'ask': 0.0,
+        'lastPrice': 1.0,
+        'volume': 100,
+        'openInterest': 500,
+    }])
+
+    result = fetcher._fill_missing_bid_ask(source, 'call')
+
+    assert result.iloc[0]['bid'] == 0.0
+    assert result.iloc[0]['ask'] == 0.0
+    assert result.iloc[0]['estimated_bid'] > 0
+    assert result.iloc[0]['estimated_ask'] > result.iloc[0]['estimated_bid']
+    assert bool(result.iloc[0]['bid_ask_estimated']) is True
+    assert result.iloc[0]['quote_execution_status'] == 'non_executable'
+
+
+def test_one_sided_ibkr_quote_does_not_overwrite_yahoo_market_pair():
+    fetcher = _build_fetcher()
+    fetcher.ibkr_client = SimpleNamespace(
+        is_connected=lambda: True,
+        get_option_quote=lambda *_args, **_kwargs: {
+            'bid': 1.40,
+            'ask': 0.0,
+            'bid_size': 10,
+            'market_data_type': 1,
+            'quote_observed_at': '2026-06-18T14:00:00Z',
+            'quote_condition': 'IBKR fresh snapshot',
+        },
+    )
+    yahoo_df = pd.DataFrame([{
+        'strike': 40.0,
+        'bid': 1.00,
+        'ask': 1.20,
+        'bid_size': 5,
+        'ask_size': 7,
+        'market_data_type': 3,
+        'quote_observed_at': '2026-06-18T13:00:00Z',
+        'bid_ask_source': 'yfinance',
+    }])
+
+    merged = fetcher._merge_ibkr_opra_with_yahoo(
+        yahoo_df, ticker='VZ', expiration='2026-06-18', option_type='call',
+    )
+
+    assert merged.iloc[0]['bid'] == pytest.approx(1.00)
+    assert merged.iloc[0]['ask'] == pytest.approx(1.20)
+    assert merged.iloc[0]['bid_size'] == 5
+    assert merged.iloc[0]['ask_size'] == 7
+    assert merged.iloc[0]['market_data_type'] == 3
+    assert merged.iloc[0]['quote_observed_at'] == '2026-06-18T13:00:00Z'
+    assert merged.iloc[0]['bid_ask_source'] == 'yfinance'
+    assert merged.iloc[0]['ibkr_bid'] == pytest.approx(1.40)
+    assert merged.iloc[0]['ibkr_quote_observed_at'] == '2026-06-18T14:00:00Z'
+    assert merged.iloc[0]['ibkr_market_data_type'] == 1
+    assert merged.iloc[0]['ibkr_quote_condition'] == 'IBKR fresh snapshot'
+    assert merged.iloc[0]['ibkr_quote_execution_status'] == 'non_executable'
 
 
 def test_report_generator_explains_module22_skip_reason(tmp_path):

@@ -743,3 +743,12 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - 舊行為 → 新行為：Module 26 預設標準乘數並依假設資金輸出倉位 → 主分析及掃描器傳入合約乘數；無乘數時不計成本。Module 26 不再假設帳戶資金，倉位建議標為不可用，不輸出分數推算的合約數。
 - 驗收指令：`python -m pytest -q --tb=short tests/test_module26_long_option_analysis.py tests/test_report_summary_consistency.py tests/test_option_candidate_comparator.py tests/test_pipeline_option_diagnostics.py tests/test_option_contract_terms.py tests/test_option_calculation_units.py tests/test_scanner_phase7_workflow.py tests/test_option_decision_report.py`。結果記錄於 [G-01 驗收日誌](../output/verify/final-fix-v2/G-01.log)。
 - G-01 全程離線，沒有連接 IBKR 或發出交易操作。
+
+### G-02 可執行報價與精確行使價 — 已修正
+
+- 核對結果：規格所列問題屬實。Module 22 曾在缺少買賣盤時改用 mark 或 last 計入場價格。Module 27 曾使用 last、mark 或 mid，缺少乘數時假設 100，缺少行使價時使用現價。Module 22／主流程／報價診斷亦曾以 ATM 或最近行使價代替未找到的選擇行使價。缺少 bid/ask 時，驗證及資料補值路徑會將估算值寫入正式 bid/ask 欄位。
+- 舊行為 → 新行為：mark-only、單邊、交叉、估算、過時或無報價大小仍可計入可交易價格 → 可執行入場價格要求有效雙邊報價、正數 bid、ask 不低於 bid、正數兩側報價大小、新鮮報價且非估算。Long 使用 ask，short 使用 bid，其他價位只留作診斷。
+- 舊行為 → 新行為：沒有首選行使價時回退至 ATM／最近價 → 僅匹配策略首選的精確行使價。找不到首選價、報價或乘數時回傳不可用，不代填。
+- 舊行為 → 新行為：估算 bid/ask 寫入正式報價欄位 → 估算值分開存於 `estimated_bid`、`estimated_ask`、`estimated_spread`，並標記不可執行。
+- 舊行為 → 新行為：IBKR 單邊報價覆蓋 Yahoo 完整報價，或以 IBKR 時間戳更新仍保留的 Yahoo 價格 → 只有有效雙邊 IBKR 價格才覆蓋 canonical 報價及其 provenance。單邊報價及其行情資訊留在 `ibkr_*` 診斷欄位。
+- 驗收指令及數目記錄於 [G-02 驗收日誌](../output/verify/final-fix-v2/G-02.log)。本項使用離線測試，沒有連接 IBKR 或發出交易操作。

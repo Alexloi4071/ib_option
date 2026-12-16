@@ -1,9 +1,30 @@
 import pytest
+from datetime import datetime, timezone
 
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator, StrikeAnalysis
 from calculation_layer.module39_position_tracker import PositionTracker
 from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
 from output_layer.report_generator import ReportGenerator
+
+
+def _with_quote_evidence(row):
+    return {
+        **row,
+        'bid_size': row.get('bid_size', 10),
+        'ask_size': row.get('ask_size', 10),
+        'market_data_type': row.get('market_data_type', 1),
+        'outside_rth': row.get('outside_rth', False),
+        'quote_observed_at': row.get('quote_observed_at') or datetime.now(timezone.utc).isoformat(),
+        'data_source': row.get('data_source') or 'ibkr_snapshot',
+    }
+
+
+def _with_executable_evidence_chain(chain):
+    return {
+        **chain,
+        'calls': [_with_quote_evidence(row) for row in chain.get('calls', [])],
+        'puts': [_with_quote_evidence(row) for row in chain.get('puts', [])],
+    }
 
 
 def _build_priority_a3_option_chain():
@@ -131,7 +152,10 @@ def _build_priority_a3_option_chain():
             'greeks_source': 'ibkr_snapshot',
         },
     ]
-    return {'calls': calls, 'puts': puts}
+    return {
+        'calls': [_with_quote_evidence(row) for row in calls],
+        'puts': [_with_quote_evidence(row) for row in puts],
+    }
 
 
 def test_delta_proxy_and_short_call_unbounded_risk_are_strategy_specific():
@@ -317,7 +341,7 @@ def test_explicit_horizon_target_is_forwarded_to_expected_value_model(monkeypatc
 
 def test_module22_preserves_ibkr_missing_liquidity_metadata_in_ranking_output():
     calc = OptimalStrikeCalculator()
-    option_chain = {
+    option_chain = _with_executable_evidence_chain({
         'calls': [
             {
                 'strike': 100.0,
@@ -336,7 +360,7 @@ def test_module22_preserves_ibkr_missing_liquidity_metadata_in_ranking_output():
             }
         ],
         'puts': [],
-    }
+    })
 
     result = calc.analyze_strikes(
         ticker='AAPL',
@@ -531,7 +555,7 @@ def test_module22_liquidity_hard_gate_rejects_zero_volume_zero_oi_even_with_mark
 
 def test_module22_labels_self_calculated_greeks_without_losing_raw_missing_fields():
     calc = OptimalStrikeCalculator()
-    option_chain = {
+    option_chain = _with_executable_evidence_chain({
         'calls': [
             {
                 'strike': 101.0,
@@ -552,7 +576,7 @@ def test_module22_labels_self_calculated_greeks_without_losing_raw_missing_field
             }
         ],
         'puts': [],
-    }
+    })
 
     result = calc.analyze_strikes(
         ticker='AAPL',
@@ -584,6 +608,10 @@ def test_module22_keeps_ibkr_greeks_after_pipeline_normalization():
                     'strike': 101.0,
                     'bid': 2.0,
                     'ask': 2.2,
+                    'bid_size': 10,
+                    'ask_size': 10,
+                    'market_data_type': 1,
+                    'quote_observed_at': datetime.now(timezone.utc).isoformat(),
                     'lastPrice': 2.1,
                     'markPrice': 2.1,
                     'volume': 500,
@@ -627,7 +655,7 @@ def test_module22_keeps_ibkr_greeks_after_pipeline_normalization():
 
 
 def test_module22_uses_explicit_decimal_iv_without_legacy_unit_guessing():
-    chain = {
+    chain = _with_executable_evidence_chain({
         'calls': [
             {
                 'strike': 101.0,
@@ -648,7 +676,7 @@ def test_module22_uses_explicit_decimal_iv_without_legacy_unit_guessing():
             }
         ],
         'puts': [],
-    }
+    })
 
     result = OptimalStrikeCalculator().analyze_strikes(
         ticker='MU',
@@ -670,7 +698,7 @@ def test_module22_uses_explicit_decimal_iv_without_legacy_unit_guessing():
 
 
 def test_module22_reports_yahoo_source_for_explicit_yahoo_iv():
-    chain = {
+    chain = _with_executable_evidence_chain({
         'data_source': 'yfinance',
         'calls': [{
             'strike': 101.0, 'bid': 2.0, 'ask': 2.2, 'lastPrice': 2.1,
@@ -682,7 +710,7 @@ def test_module22_reports_yahoo_source_for_explicit_yahoo_iv():
             'theta': -0.08, 'vega': 0.16,
         }],
         'puts': [],
-    }
+    })
     result = OptimalStrikeCalculator().analyze_strikes(
         ticker='MU', current_price=100.0, option_chain=chain,
         strategy_type='long_call', days_to_expiration=30,
@@ -728,6 +756,49 @@ def test_module22_liquidity_hard_gate_rejects_excessive_spread_quotes():
     )
 
     assert 106.0 not in {item['strike'] for item in result['analyzed_strikes']}
+
+
+@pytest.mark.parametrize(
+    'quote,reason',
+    [
+        ({'bid': 0.0, 'ask': 0.0, 'markPrice': 1.0}, 'quote'),
+        ({'bid': 1.0, 'ask': 0.0}, 'quote'),
+        ({'bid': 0.0, 'ask': 1.1}, 'quote'),
+        ({'bid': 1.2, 'ask': 1.1, 'bid_size': 10, 'ask_size': 10}, 'quote'),
+        ({'bid': 1.0, 'ask': 1.1, 'bid_size': 10, 'ask_size': 0}, 'quote'),
+    ],
+)
+def test_module22_hard_gate_requires_fresh_sized_two_sided_uncrossed_quote(quote, reason):
+    option = _with_quote_evidence({
+        'strike': 100.0,
+        'volume': 100,
+        'openInterest': 1000,
+        **quote,
+    })
+    calculator = OptimalStrikeCalculator()
+
+    passed, message = calculator._passes_liquidity_hard_gate(option)
+
+    assert passed is False
+    assert reason in message
+
+
+def test_module22_never_uses_mark_or_last_as_expected_value_entry():
+    calculator = OptimalStrikeCalculator()
+    row = StrikeAnalysis(strike=105, option_type='call', mark_price=2.0, last_price=2.1, iv=30)
+    calculator._apply_expected_value_overlay(
+        row,
+        current_price=100,
+        strategy_type='long_call',
+        days_to_expiration=30,
+        time_to_expiration_years=30 / 365,
+        target_price=110,
+        contract_multiplier=100,
+    )
+
+    assert row.expected_value_payload == {}
+    assert row.probability_of_profit is None
+    assert row.expected_loss_per_share is None
 
 
 def test_module22_report_formatter_displays_expected_value_overlay_and_vol_forecast(tmp_path):
@@ -1104,7 +1175,8 @@ def test_short_expected_loss_requires_an_entry_bid():
     )
     assert row.risk_reward_score is None
     assert row.expected_loss_per_share is None
-    assert row.probability_entry_basis == 'mark_or_last_reference'
+    assert row.probability_entry_basis is None
+    assert row.probability_of_profit is None
 
 
 @pytest.mark.parametrize('option_type,strike,breakeven', [('C', 110, 112), ('P', 90, 88)])
@@ -1145,7 +1217,7 @@ def test_shared_strike_work_is_refreshed_after_in_place_quote_change(monkeypatch
         'theta_day_count_basis': '365 calendar days', 'theta_day_count_basis_verified': True,
         'vega_unit': 'USD per volatility point',
     }
-    chain = {'calls': [option], 'puts': [dict(option, delta=-0.5)]}
+    chain = _with_executable_evidence_chain({'calls': [option], 'puts': [dict(option, delta=-0.5)]})
 
     def analyze_chain(forecast):
         return calculator.analyze_strikes(
@@ -1159,7 +1231,7 @@ def test_shared_strike_work_is_refreshed_after_in_place_quote_change(monkeypatch
     assert initial['analyzed_strikes'][0]['ask'] == refreshed['analyzed_strikes'][0]['ask']
     assert initial['analyzed_strikes'][0]['expected_value_payload'] != refreshed['analyzed_strikes'][0]['expected_value_payload']
 
-    option['ask'] = 3.30
+    chain['calls'][0]['ask'] = 3.30
     latest = analyze_chain(0.40)
     assert analyze.call_count == 2
     assert latest['analyzed_strikes'][0]['ask'] == 3.30

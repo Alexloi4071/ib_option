@@ -28,6 +28,7 @@ from functools import lru_cache
 
 from calculation_layer.event_volatility_context import build_event_volatility_context, parse_optional_date
 from calculation_layer.expected_value_engine import ExpectedValueEngine
+from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
 from calculation_layer.module16_greeks import premium_greek_metrics, premium_greek_scores
 from calculation_layer.module41_volatility_surface import VolatilitySurface
 from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
@@ -481,9 +482,7 @@ class OptimalStrikeCalculator:
     ) -> None:
         is_long = strategy_type.startswith('long')
         entry_quote = analysis.ask if is_long else analysis.bid
-        premium = entry_quote if entry_quote > 0 else (
-            analysis.mark_price if analysis.mark_price > 0 else analysis.last_price
-        )
+        premium = entry_quote if entry_quote > 0 else 0.0
         if premium <= 0:
             return
 
@@ -665,12 +664,7 @@ class OptimalStrikeCalculator:
         """Detect chains that only have frozen/snapshot quotes and no live liquidity stats."""
         executable_quotes = []
         for option in options or []:
-            bid = float(option.get('bid', 0) or 0)
-            ask = float(option.get('ask', 0) or 0)
-            mark_price = float(option.get('markPrice') or option.get('mark_price') or 0)
-            has_mark_only_quote = mark_price > 0 and bid <= 0 and ask <= 0
-            has_two_sided_quote = bid > 0 and ask > 0
-            if has_mark_only_quote or has_two_sided_quote:
+            if self._has_executable_quote(option):
                 executable_quotes.append(option)
 
         if not executable_quotes:
@@ -682,6 +676,23 @@ class OptimalStrikeCalculator:
             for option in executable_quotes
         )
 
+    @staticmethod
+    def _has_executable_quote(option: Dict[str, Any]) -> bool:
+        quality = assess_ibkr_quote(option or {})
+        blocking_warnings = {
+            'estimated_bid_ask', 'invalid_quote_value', 'stale_quote',
+            'invalid_quote_age', 'invalid_quote_timestamp',
+            'delayed_or_frozen_market_data', 'outside_rth',
+            'non_executable_quote_condition', 'one_sided_or_missing_quote',
+            'crossed_market', 'quote_size_unavailable', 'quote_freshness_unknown',
+        }
+        warnings = set(quality.get('warnings') or [])
+        return (
+            quality.get('quote_freshness') in {'fresh', 'observed_recent'}
+            and quality.get('bid_ask_estimated') is False
+            and not warnings.intersection(blocking_warnings)
+        )
+
     def _passes_liquidity_hard_gate(
         self,
         option: Dict[str, Any],
@@ -690,15 +701,11 @@ class OptimalStrikeCalculator:
         """Reject quotes that are visible but still not practically tradable."""
         volume = int(option.get('volume', 0) or 0)
         open_interest = int(option.get('openInterest', option.get('open_interest', 0)) or 0)
-        bid = float(option.get('bid', 0) or 0)
-        ask = float(option.get('ask', 0) or 0)
-        mark_price = float(option.get('markPrice') or option.get('mark_price') or 0)
-
-        has_mark_only_quote = mark_price > 0 and bid <= 0 and ask <= 0
-        has_two_sided_quote = bid > 0 and ask > 0
-        has_executable_quote = mark_price > 0 or has_two_sided_quote
-        if not has_executable_quote:
-            return False, 'missing executable quote'
+        bid = _coerce_optional_float(option.get('bid')) or 0.0
+        ask = _coerce_optional_float(option.get('ask')) or 0.0
+        if not self._has_executable_quote(option):
+            return False, 'quote is missing a fresh, sized, uncrossed executable bid/ask'
+        has_two_sided_quote = bid > 0 and ask >= bid
 
         if volume < self.MIN_VOLUME and open_interest < self.MIN_OPEN_INTEREST:
             # Snapshot/frozen chains can still be ranked heuristically when the
@@ -1864,8 +1871,6 @@ class OptimalStrikeCalculator:
             ask = raw_ask if raw_ask is not None else 0.0
             last_price = raw_last_price if raw_last_price is not None else 0.0
             mark_price = raw_mark_price if raw_mark_price is not None else 0.0
-            if last_price <= 0 and mark_price and mark_price > 0:
-                last_price = mark_price
             volume = raw_volume
             oi = raw_oi
             data_missing_fields = list(option.get('liquidity_missing_fields') or [])
@@ -2346,11 +2351,12 @@ class OptimalStrikeCalculator:
         score = 0.0
         is_long = strategy_type.startswith('long')
         entry_quote = analysis.ask if is_long else analysis.bid
-        premium = entry_quote if entry_quote > 0 else (
-            analysis.mark_price if analysis.mark_price > 0 else analysis.last_price
-        )
+        premium = entry_quote if entry_quote > 0 else 0.0
         strike = analysis.strike
         self._populate_heuristic_metadata(analysis)
+
+        if premium <= 0:
+            return 0.0
 
         if target_price is None:
             if strategy_type in ['long_call', 'short_put']:
@@ -2439,9 +2445,9 @@ class OptimalStrikeCalculator:
         # 首先調用原始方法計算基本的 max_loss, breakeven, potential_profit
         is_long = strategy_type.startswith('long')
         entry_quote = analysis.ask if is_long else analysis.bid
-        premium = entry_quote if entry_quote > 0 else (
-            analysis.mark_price if analysis.mark_price > 0 else analysis.last_price
-        )
+        premium = entry_quote if entry_quote > 0 else 0.0
+        if premium <= 0:
+            return None
         strike = analysis.strike
 
         # 設定目標價格（如果未提供，使用 ±10% 作為目標）

@@ -71,6 +71,8 @@ class OptionGreeksData(TypedDict, total=False):
     # Quote data
     bid: Optional[float]
     ask: Optional[float]
+    bid_size: Optional[int]
+    ask_size: Optional[int]
     last: Optional[float]
     mid: Optional[float]
     
@@ -2151,6 +2153,13 @@ class IBKRClient:
                     result['ask'] = float(ticker_data.ask)
                 else:
                     result.setdefault('quote_missing_fields', []).append('ask')
+
+                bid_size = self._optional_int(getattr(ticker_data, 'bidSize', None))
+                ask_size = self._optional_int(getattr(ticker_data, 'askSize', None))
+                if bid_size is not None:
+                    result['bid_size'] = bid_size
+                if ask_size is not None:
+                    result['ask_size'] = ask_size
                 
                 if self._is_valid_price(ticker_data.last):
                     result['last'] = float(ticker_data.last)
@@ -2235,6 +2244,10 @@ class IBKRClient:
                 ticker_data, self._smart_component_maps_for_tickers((ticker_data,)),
                 outside_rth=result['outside_rth'],
             ))
+            result['quote_observed_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
+            result['source_timestamp'] = None
+            result['source_timestamp_status'] = 'unavailable_from_ticker'
+            result['quote_timestamp_status'] = 'local_observation_time_only'
             result['exchange'] = (
                 result.get('bid_exchange')
                 or result.get('ask_exchange')
@@ -4030,6 +4043,8 @@ class IBKRClient:
         open_interest = optional_int(oi)
         bid = optional_float(t.bid if self._is_valid_price(t.bid) else None)
         ask = optional_float(t.ask if self._is_valid_price(t.ask) else None)
+        bid_size = optional_int(getattr(t, 'bidSize', None))
+        ask_size = optional_int(getattr(t, 'askSize', None))
         last_price = optional_float(t.last if self._is_valid_price(t.last) else None)
         mark_price = optional_float(getattr(t, 'markPrice', None))
         delta = optional_float(t.modelGreeks.delta if t.modelGreeks else None)
@@ -4141,6 +4156,8 @@ class IBKRClient:
             # 價格數據 (使用 snake_case)
             'bid': bid,
             'ask': ask,
+            'bid_size': bid_size,
+            'ask_size': ask_size,
             'last_price': last_price,
             'lastPrice': last_price,
             'mark_price': mark_price,

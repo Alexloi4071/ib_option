@@ -1,0 +1,41 @@
+Task: G-02 No ATM fallback, no non-executable entry, no fabricated bid/ask
+Tested commit: c7b1c23a052783da67b80520d328ebbfa419f250
+Spec baseline: 68053b888d01d3555526d246232de7d20d5cc154
+
+Confirmed and corrected:
+- Module 22 used mark/last as an entry premium when the strategy-side quote was missing.
+- Module 27 used last/mark/mid fallback prices, assumed a multiplier of 100 for legacy inputs,
+  and substituted current price when strike was missing.
+- Main strategy scenario calculations used reference prices or a fallback strike.
+- Pipeline payoff diagnostics selected ATM/nearest strikes and used mark/mid/last as entry prices.
+- Validation and DataFetcher wrote estimated bid/ask values into executable bid/ask fields.
+- IBKR quote sizes and observation time were not carried through all quality gates.
+- An incomplete IBKR quote could replace one side of a Yahoo pair and refresh canonical Yahoo
+  quote metadata despite leaving Yahoo prices in place.
+
+Old behavior -> new behavior:
+- Missing, crossed, stale, estimated, one-sided, or unsized quotes could feed entry-price
+  calculations -> executable quote checks require positive bid, ask >= bid, positive sizes on
+  both sides, fresh observation, and non-estimated values. Long entries use ask and short entries
+  use bid. Reference prices remain diagnostic.
+- Missing preferred strikes fell back to ATM or nearest strike -> only the exact preferred strike
+  is accepted; missing strike, quote, or multiplier returns unavailable.
+- Estimated quotes populated bid/ask -> estimates are stored in estimated_bid, estimated_ask,
+  and estimated_spread with non_executable status.
+- Incomplete IBKR data could overwrite or restamp Yahoo's quote pair -> canonical Yahoo quote and
+  provenance remain intact unless IBKR has a valid two-sided pair; incomplete IBKR fields are
+  namespaced under ibkr_* for diagnostics.
+
+Command:
+python -m pytest -q --tb=short tests/test_report_summary_consistency.py tests/test_module22_priority_a3.py tests/test_module27_expiry_choice_integration.py tests/test_br02_module27_preservation.py tests/test_ibkr_quote_quality.py tests/test_pipeline_option_diagnostics.py tests/test_option_entry_price_policy.py tests/test_yfinance_resilience.py
+
+Result:
+248 passed, 0 failed, 1 existing eventkit DeprecationWarning, 70.93 seconds.
+
+Additional checks:
+- compileall for all changed Python production and test files: PASS.
+- git diff --check: PASS.
+- Tests cover mark-only, crossed, one-sided long/short, missing sizes, estimated/stale quotes,
+  empty preferred-strike selection, Module 27 exact-strike selection, and Yahoo provenance after
+  an incomplete IBKR quote.
+- No IBKR connection, market-data request, or order operation was performed.

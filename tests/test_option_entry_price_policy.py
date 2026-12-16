@@ -1,25 +1,37 @@
 import pytest
+from datetime import datetime, timezone
 
 from main import OptionsAnalysisSystem
 from output_layer.report_generator import ReportGenerator
 from calculation_layer.module12_annual_yield import AnnualYieldCalculator
+from utils.validation import process_option_with_fallback
+
+
+def _fresh_quote(**quote):
+    return {
+        'bid_size': 10,
+        'ask_size': 10,
+        'market_data_type': 1,
+        'quote_observed_at': datetime.now(timezone.utc).isoformat(),
+        **quote,
+    }
 
 
 def test_entry_premium_uses_executable_side_and_never_last_or_mark():
-    quote = {
-        "bid": 0.90,
-        "ask": 1.10,
-        "mark_price": 1.00,
-        "last_price": 1.05,
-    }
+    quote = _fresh_quote(
+        bid=0.90,
+        ask=1.10,
+        mark_price=1.00,
+        last_price=1.05,
+    )
 
     assert OptionsAnalysisSystem._option_entry_premium(quote, "buy") == 1.10
     assert OptionsAnalysisSystem._option_entry_premium(quote, "sell") == 0.90
     assert OptionsAnalysisSystem._option_entry_premium(
-        {"mark_price": 1.00, "last_price": 1.05}, "buy"
+        _fresh_quote(mark_price=1.00, last_price=1.05), "buy"
     ) is None
     assert OptionsAnalysisSystem._option_entry_premium(
-        {"mark_price": 1.00, "last_price": 1.05}, "sell"
+        _fresh_quote(mark_price=1.00, last_price=1.05), "sell"
     ) is None
     assert OptionsAnalysisSystem._option_entry_premium({"bid": 0, "ask": -1}, "buy") is None
 
@@ -28,10 +40,76 @@ def test_entry_premium_uses_executable_side_and_never_last_or_mark():
 
 
 @pytest.mark.parametrize(
+    'quote',
+    [
+        {'bid': 1.2, 'ask': 1.1, 'bid_size': 10, 'ask_size': 10},
+        {'bid': 0.9, 'ask': 1.1, 'bid_size': 10, 'ask_size': 0},
+        {'bid': 0.9, 'ask': 1.1, 'bid_size': 10, 'ask_size': 10, 'bid_ask_estimated': True},
+        {'bid': 0.9, 'ask': 1.1, 'bid_size': 10, 'ask_size': 10,
+         'quote_observed_at': '2020-01-01T00:00:00Z'},
+    ],
+)
+def test_entry_premium_rejects_crossed_stale_estimated_or_unsized_quote(quote):
+    enriched = _fresh_quote(**quote)
+
+    assert OptionsAnalysisSystem._option_entry_premium(enriched, 'buy') is None
+    assert OptionsAnalysisSystem._option_entry_premium(enriched, 'sell') is None
+
+
+def test_bid_only_long_and_ask_only_short_are_unavailable():
+    observed_at = datetime.now(timezone.utc).isoformat()
+    bid_only = {
+        'bid': 0.9, 'bid_size': 10, 'market_data_type': 1,
+        'quote_observed_at': observed_at,
+    }
+    ask_only = {
+        'ask': 1.1, 'ask_size': 10, 'market_data_type': 1,
+        'quote_observed_at': observed_at,
+    }
+
+    assert OptionsAnalysisSystem._option_entry_premium(bid_only, 'buy') is None
+    assert OptionsAnalysisSystem._option_entry_premium(ask_only, 'sell') is None
+
+
+def test_contract_lookup_requires_an_exact_preferred_strike():
+    contracts = [
+        {'strike': 95.0, 'bid': 2.0, 'ask': 2.1},
+        {'strike': 105.0, 'bid': 1.0, 'ask': 1.1},
+    ]
+
+    assert OptionsAnalysisSystem._find_contract_by_strike(
+        contracts, preferred_strike=None, current_price=100.0,
+    ) is None
+    assert OptionsAnalysisSystem._find_contract_by_strike(
+        contracts, preferred_strike=100.0,
+    ) is None
+    assert OptionsAnalysisSystem._find_contract_by_strike(
+        contracts, preferred_strike=105.0,
+    )['strike'] == 105.0
+
+
+def test_bid_ask_estimates_are_kept_separate_from_execution_quotes():
+    result = process_option_with_fallback({
+        'strike': 100,
+        'lastPrice': 1.0,
+        'bid': None,
+        'ask': None,
+        'openInterest': 1000,
+        'volume': 200,
+    })
+
+    assert result['bid'] is None
+    assert result['ask'] is None
+    assert result['estimated_bid'] > 0
+    assert result['estimated_ask'] > result['estimated_bid']
+    assert result['quote_execution_status'] == 'non_executable'
+
+
+@pytest.mark.parametrize(
     "entry_side,quote,expected",
     [
-        ("buy", {"ask": 1.10, "bid": 0.90, "markPrice": 1.00, "lastPrice": 1.05}, (1.10, "ask")),
-        ("sell", {"ask": 1.10, "bid": 0.90, "markPrice": 1.00, "lastPrice": 1.05}, (0.90, "bid")),
+        ("buy", _fresh_quote(ask=1.10, bid=0.90, markPrice=1.00, lastPrice=1.05), (1.10, "ask")),
+        ("sell", _fresh_quote(ask=1.10, bid=0.90, markPrice=1.00, lastPrice=1.05), (0.90, "bid")),
         ("buy", {"bid": 0.90, "markPrice": 1.00, "lastPrice": 1.05}, (None, None)),
         ("sell", {"ask": 1.10, "markPrice": 1.00, "lastPrice": 1.05}, (None, None)),
     ],
@@ -47,7 +125,7 @@ def test_contract_entry_quote_resolver_fails_closed_without_entry_side_quote(
 def test_contract_entry_quote_resolver_rejects_non_trade_side():
     with pytest.raises(ValueError, match="entry_side"):
         OptionsAnalysisSystem._resolve_entry_quote_from_contract(
-            {"bid": 0.90, "ask": 1.10}, entry_side="mid"
+            _fresh_quote(bid=0.90, ask=1.10), entry_side="mid"
         )
 
 
@@ -86,8 +164,8 @@ def test_pipeline_expiry_entry_carries_required_executable_quote_side(
     system = object.__new__(OptionsAnalysisSystem)
     expiry = {
         "expiration": "2026-12-18",
-        "calls": [{"strike": 100, "bid": 0.90, "ask": 1.10, "lastPrice": 1.00}],
-        "puts": [{"strike": 100, "bid": 0.90, "ask": 1.10, "lastPrice": 1.00}],
+        "calls": [{"strike": 100, **_fresh_quote(bid=0.90, ask=1.10, lastPrice=1.00)}],
+        "puts": [{"strike": 100, **_fresh_quote(bid=0.90, ask=1.10, lastPrice=1.00)}],
     }
 
     entry = system._build_strategy_expiration_entry(

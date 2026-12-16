@@ -117,6 +117,7 @@ from calculation_layer.volatility_units import (
 from calculation_layer.book_rule_metadata import analysis_rule_context as book_rule_analysis_context
 from calculation_layer.module66_probability_calibration import ProbabilityCalibrator
 from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
+from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
 # 新增: 策略推薦
 from calculation_layer.strategy_recommendation import StrategyRecommender
 # Workflow configuration (BR-01 fix: unified progress total)
@@ -312,6 +313,24 @@ class OptionsAnalysisSystem:
         if side not in {'buy', 'sell'}:
             raise ValueError("entry_side must be 'buy' or 'sell'")
         if not isinstance(quote, dict):
+            return None
+        bid = cls._safe_float(quote.get('bid'))
+        ask = cls._safe_float(quote.get('ask'))
+        bid_size = cls._safe_float(quote.get('bid_size', quote.get('bidSize')))
+        ask_size = cls._safe_float(quote.get('ask_size', quote.get('askSize')))
+        if (
+            bid is None or ask is None or bid <= 0 or ask < bid
+            or bid_size is None or ask_size is None or bid_size <= 0 or ask_size <= 0
+        ):
+            return None
+        quality = assess_ibkr_quote(quote)
+        if (
+            quality.get('quote_freshness') not in {'fresh', 'observed_recent'}
+            or quality.get('bid_ask_estimated')
+            or 'non_executable_quote_condition' in quality.get('warnings', [])
+            or 'delayed_or_frozen_market_data' in quality.get('warnings', [])
+            or 'outside_rth' in quality.get('warnings', [])
+        ):
             return None
         field = 'ask' if side == 'buy' else 'bid'
         value = cls._safe_float(quote.get(field))
@@ -726,6 +745,8 @@ class OptionsAnalysisSystem:
 
         bid = cls._safe_float(normalized.get('bid'))
         ask = cls._safe_float(normalized.get('ask'))
+        bid_size = cls._safe_float(normalized.get('bid_size', normalized.get('bidSize')))
+        ask_size = cls._safe_float(normalized.get('ask_size', normalized.get('askSize')))
         last_price = cls._safe_float(
             normalized.get('lastPrice', normalized.get('last_price', normalized.get('last')))
         )
@@ -737,6 +758,10 @@ class OptionsAnalysisSystem:
             normalized['bid'] = bid
         if ask is not None:
             normalized['ask'] = ask
+        if bid_size is not None:
+            normalized['bid_size'] = int(bid_size) if bid_size.is_integer() else bid_size
+        if ask_size is not None:
+            normalized['ask_size'] = int(ask_size) if ask_size.is_integer() else ask_size
         if last_price is not None:
             normalized['lastPrice'] = last_price
             normalized['last_price'] = last_price
@@ -775,7 +800,7 @@ class OptionsAnalysisSystem:
             if isinstance(normalized, dict) and normalized.get('strike') is not None:
                 normalized_contracts.append(normalized)
 
-        if not normalized_contracts:
+        if not normalized_contracts or preferred_strike is None:
             return None
 
         strike_value = cls._safe_float(preferred_strike)
@@ -789,19 +814,9 @@ class OptionsAnalysisSystem:
             )
             if exact_match:
                 return exact_match
-            return min(
-                normalized_contracts,
-                key=lambda row: abs(float(row.get('strike')) - strike_value),
-            )
+            return None
 
-        current_value = cls._safe_float(current_price)
-        if current_value is not None:
-            return min(
-                normalized_contracts,
-                key=lambda row: abs(float(row.get('strike')) - current_value),
-            )
-
-        return normalized_contracts[0]
+        return None
 
     @classmethod
     def _resolve_entry_quote_from_contract(
@@ -865,12 +880,17 @@ class OptionsAnalysisSystem:
                         comparator_contract, option_type=option_type
                     ) or {}
 
-                entry_price = self._safe_float(comparator_context.get('premium_per_share'))
-                premium_basis = comparator_context.get('premium_basis')
-                if entry_price is None or entry_price <= 0:
-                    entry_price, premium_basis = self._resolve_entry_quote_from_contract(
-                        comparator_contract, entry_side=entry_side
-                    )
+                entry_price, premium_basis = self._resolve_entry_quote_from_contract(
+                    comparator_contract, entry_side=entry_side
+                )
+                supplied_entry_price = self._safe_float(comparator_context.get('premium_per_share'))
+                supplied_basis = str(comparator_context.get('premium_basis') or '').lower()
+                if (
+                    entry_price is None or supplied_entry_price is None
+                    or supplied_basis != premium_basis
+                    or abs(supplied_entry_price - entry_price) > 1e-6
+                ):
+                    continue
                 if entry_price is None or entry_price <= 0:
                     continue
 
@@ -1155,6 +1175,9 @@ class OptionsAnalysisSystem:
     ) -> dict | None:
         if not isinstance(expiration_payload, dict):
             return None
+        requested_strike = self._safe_float(preferred_strike)
+        if requested_strike is None or requested_strike <= 0:
+            return None
 
         option_type = 'call' if strategy_key in ('long_call', 'short_call') else 'put'
         side_key = 'calls' if option_type == 'call' else 'puts'
@@ -1162,8 +1185,7 @@ class OptionsAnalysisSystem:
         contracts = expiration_payload.get(side_key) or []
         selected_contract = self._find_contract_by_strike(
             contracts,
-            preferred_strike=preferred_strike,
-            current_price=current_price,
+            preferred_strike=requested_strike,
         )
         # Reuse the contract/quote selected by the canonical comparator when
         # it refers to this expiration and strike.  Re-scanning the bounded
@@ -1194,24 +1216,22 @@ class OptionsAnalysisSystem:
             option_type=option_type,
         ) or {}
 
-        requested_strike = self._safe_float(preferred_strike)
         actual_strike = self._safe_float(selected_contract.get('strike'))
-        if requested_strike is not None and actual_strike is not None:
-            if abs(requested_strike - actual_strike) < 0.01:
-                selection_source = 'preferred_strike'
-            else:
-                selection_source = 'nearest_preferred_strike'
-        else:
-            selection_source = 'atm_fallback'
-
-        if canonical_entry_price is not None:
-            entry_price = self._safe_float(canonical_entry_price)
-            premium_basis = canonical_entry_basis
-        else:
-            entry_price, premium_basis = self._resolve_entry_quote_from_contract(
-                selected_contract,
-                entry_side=entry_side,
-            )
+        if actual_strike is None or abs(requested_strike - actual_strike) >= 0.01:
+            return None
+        selection_source = 'preferred_strike'
+        entry_price, premium_basis = self._resolve_entry_quote_from_contract(
+            selected_contract,
+            entry_side=entry_side,
+        )
+        supplied_price = self._safe_float(canonical_entry_price)
+        if canonical_entry_price is not None and (
+            supplied_price is None
+            or entry_price is None
+            or abs(supplied_price - entry_price) > 1e-6
+            or canonical_entry_basis != premium_basis
+        ):
+            return None
         # Module 27 has a legacy direct-caller compatibility path that can
         # analyze reference-only last/mark prices.  Pipeline-built entries
         # must not use that fallback: carry the required executable side into
@@ -2341,92 +2361,57 @@ class OptionsAnalysisSystem:
             self.analysis_results['module2_fair_value'] = fv_result_dict
             logger.info("* 模塊2完成: 公允值計算")
             
-            # 共享數據準備
-            atm_option = analysis_data.get('atm_option', {}) or {}
-            atm_strike = atm_option.get('strike')
-            
-            # 優先使用用戶指定的行使價
-            selected_call = atm_option.get('call', {}) or {}
-            selected_put = atm_option.get('put', {}) or {}
-            selected_strike = atm_strike
-            
-            option_chain = analysis_data.get('option_chain', {})
-            calls_df = option_chain.get('calls', [])
-            puts_df = option_chain.get('puts', [])
-            
-            if strike is not None and strike > 0:
-                logger.info(f"  用戶指定行使價: ${strike}")
-                # 轉換為列表格式以便搜尋
-                import pandas as pd
-                calls_list = calls_df.to_dict('records') if hasattr(calls_df, 'to_dict') else (list(calls_df) if calls_df else [])
-                puts_list = puts_df.to_dict('records') if hasattr(puts_df, 'to_dict') else (list(puts_df) if puts_df else [])
-                
-                # 確保每個元素都是字典
-                if calls_list and isinstance(calls_list[0], dict):
-                    found_call = next((c for c in calls_list if abs(c.get('strike', 0) - strike) < 0.01), None)
-                else:
-                    found_call = None
-                
-                if puts_list and isinstance(puts_list[0], dict):
-                    found_put = next((p for p in puts_list if abs(p.get('strike', 0) - strike) < 0.01), None)
-                else:
-                    found_put = None
-                
-                if found_call and found_put:
-                    selected_call = found_call
-                    selected_put = found_put
-                    selected_strike = float(strike)
-                    logger.info(f"  ✓ 成功鎖定用戶行使價: ${selected_strike}")
-                else:
-                    logger.warning(f"  ! 未能在期權鏈中找到行使價 ${strike}，將使用 ATM ${atm_strike}")
+            # Legacy calculations use a strike only when the user supplied that
+            # exact strike.  ATM remains a reference and is never substituted.
+            option_chain = analysis_data.get('option_chain', {}) or {}
+            calls_data = option_chain.get('calls', [])
+            puts_data = option_chain.get('puts', [])
+            calls_list = calls_data.to_dict('records') if hasattr(calls_data, 'to_dict') else list(calls_data or [])
+            puts_list = puts_data.to_dict('records') if hasattr(puts_data, 'to_dict') else list(puts_data or [])
+            requested_strike = self._safe_float(strike)
+            selected_call = self._find_contract_by_strike(
+                calls_list, preferred_strike=requested_strike,
+            ) if requested_strike is not None and requested_strike > 0 else None
+            selected_put = self._find_contract_by_strike(
+                puts_list, preferred_strike=requested_strike,
+            ) if requested_strike is not None and requested_strike > 0 else None
+            if requested_strike is None:
+                logger.info("  未指定行使價；ATM 僅供參考，舊式單行使價模組不作倉位計算")
+            elif selected_call is None or selected_put is None:
+                logger.warning("  用戶指定行使價未在期權鏈兩側同時找到；不改用 ATM")
 
-            atm_call = selected_call
-            atm_put = selected_put
-            atm_strike = selected_strike
-            
-            call_bid = float(atm_call.get('bid', 0) or 0)
-            call_ask = float(atm_call.get('ask', 0) or 0)
-            put_bid = float(atm_put.get('bid', 0) or 0)
-            put_ask = float(atm_put.get('ask', 0) or 0)
-            
-            # 使用 mid price（bid/ask 中間價）代替 lastPrice
-            # 原因：lastPrice 可能是舊的成交價，而 IV 是用 bid/ask 計算的
-            # 使用 mid price 可以確保期權價格與 IV 一致
-            call_last_price_raw = float(atm_call.get('lastPrice', 0) or 0)
-            put_last_price_raw = float(atm_put.get('lastPrice', 0) or 0)
-            
-            # 計算 mid price
-            if call_bid > 0 and call_ask > 0:
-                call_mid_price = (call_bid + call_ask) / 2
-                # 如果 mid price 與 lastPrice 差異超過 20%，使用 mid price
-                if call_last_price_raw > 0 and abs(call_mid_price - call_last_price_raw) / call_last_price_raw > 0.2:
-                    logger.info(f"  Call: 使用 mid price ${call_mid_price:.2f} (lastPrice ${call_last_price_raw:.2f} 差異過大)")
-                    call_last_price = call_mid_price
-                else:
-                    call_last_price = call_last_price_raw
-            else:
-                call_last_price = call_last_price_raw
-            
-            # 📍 FIX: 如果 lastPrice 是 0，但 bid/ask 存在，使用 mid price
-            # 這在盤外時段很常見，因為沒有成交但做市商仍有報價
-            if call_last_price <= 0 and call_bid > 0 and call_ask > 0:
-                call_last_price = (call_bid + call_ask) / 2
-                logger.info(f"  Call: lastPrice=0, 使用 mid price ${call_last_price:.2f}")
-            
-            if put_bid > 0 and put_ask > 0:
-                put_mid_price = (put_bid + put_ask) / 2
-                if put_last_price_raw > 0 and abs(put_mid_price - put_last_price_raw) / put_last_price_raw > 0.2:
-                    logger.info(f"  Put: 使用 mid price ${put_mid_price:.2f} (lastPrice ${put_last_price_raw:.2f} 差異過大)")
-                    put_last_price = put_mid_price
-                else:
-                    put_last_price = put_last_price_raw
-            else:
-                put_last_price = put_last_price_raw
-            
-            # 📍 FIX: 如果 lastPrice 是 0，但 bid/ask 存在，使用 mid price
-            if put_last_price <= 0 and put_bid > 0 and put_ask > 0:
-                put_last_price = (put_bid + put_ask) / 2
-                logger.info(f"  Put: lastPrice=0, 使用 mid price ${put_last_price:.2f}")
+            atm_call = selected_call or {}
+            atm_put = selected_put or {}
+            atm_strike = requested_strike if selected_call or selected_put else None
+
+            call_bid = self._safe_float(atm_call.get('bid')) or 0.0
+            call_ask = self._safe_float(atm_call.get('ask')) or 0.0
+            put_bid = self._safe_float(atm_put.get('bid')) or 0.0
+            put_ask = self._safe_float(atm_put.get('ask')) or 0.0
+            call_last_price_raw = self._safe_float(
+                atm_call.get('lastPrice', atm_call.get('last_price'))
+            ) or 0.0
+            put_last_price_raw = self._safe_float(
+                atm_put.get('lastPrice', atm_put.get('last_price'))
+            ) or 0.0
+            call_mid_price = (
+                (call_bid + call_ask) / 2.0
+                if call_bid > 0 and call_ask >= call_bid else 0.0
+            )
+            put_mid_price = (
+                (put_bid + put_ask) / 2.0
+                if put_bid > 0 and put_ask >= put_bid else 0.0
+            )
+            call_last_price = call_mid_price or call_last_price_raw or (
+                self._safe_float(atm_call.get('markPrice', atm_call.get('mark_price'))) or 0.0
+            )
+            put_last_price = put_mid_price or put_last_price_raw or (
+                self._safe_float(atm_put.get('markPrice', atm_put.get('mark_price'))) or 0.0
+            )
+            call_long_entry_premium = self._option_entry_premium(atm_call, 'buy') or 0.0
+            call_short_entry_premium = self._option_entry_premium(atm_call, 'sell') or 0.0
+            put_long_entry_premium = self._option_entry_premium(atm_put, 'buy') or 0.0
+            put_short_entry_premium = self._option_entry_premium(atm_put, 'sell') or 0.0
             call_volume = self._safe_int(atm_call.get('volume'), default=0)
             call_open_interest = self._safe_int(atm_call.get('openInterest'), default=0)
             # 新增 Put 成交量和未平倉量 (Requirements: 2.1, 2.2)
@@ -2715,7 +2700,7 @@ class OptionsAnalysisSystem:
                 # 模塊7: Long Call
                 # 場景: 下跌10%, 維持不變, 上漲10%, 上漲20%
                 try:
-                    if call_last_price > 0:
+                    if call_long_entry_premium > 0 and strike_price is not None:
                         long_call_calc = LongCallCalculator()
                         # 使用 StrategyScenarioGenerator 獲取正確的場景價格
                         long_call_scenarios = StrategyScenarioGenerator.get_scenario_prices('long_call', current_price)
@@ -2723,7 +2708,7 @@ class OptionsAnalysisSystem:
                         long_call_results = [
                             long_call_calc.calculate(
                                 strike_price=strike_price,
-                                option_premium=call_last_price,
+                                option_premium=call_long_entry_premium,
                                 stock_price_at_expiry=price,
                                 calculation_date=analysis_date_str
                             ).to_dict()
@@ -2733,7 +2718,7 @@ class OptionsAnalysisSystem:
                         # 新增: 多張合約損益計算
                         long_call_multi = long_call_calc.calculate_with_contracts(
                             strike_price=strike_price,
-                            option_premium=call_last_price,
+                            option_premium=call_long_entry_premium,
                             stock_price_at_expiry=current_price,
                             num_contracts=default_num_contracts,
                             calculation_date=analysis_date_str
@@ -2742,9 +2727,9 @@ class OptionsAnalysisSystem:
                         # 新增: 當前持倉損益（假設當前期權價格 = 市場價格）
                         long_call_current_pnl = long_call_calc.calculate_current_pnl(
                             strike_price=strike_price,
-                            option_premium=call_last_price,
+                            option_premium=call_long_entry_premium,
                             current_stock_price=current_price,
-                            current_option_price=call_last_price,  # 使用當前市場價
+                            current_option_price=call_long_entry_premium,
                             num_contracts=default_num_contracts,
                             calculation_date=analysis_date_str
                         )
@@ -2752,7 +2737,11 @@ class OptionsAnalysisSystem:
                         self.analysis_results['module7_long_call'] = {
                             'scenarios': long_call_results,
                             'multi_contract': long_call_multi,
-                            'current_pnl': long_call_current_pnl
+                            'current_pnl': long_call_current_pnl,
+                            'entry_quote': {
+                                'price_source': 'ask',
+                                'premium_per_share': call_long_entry_premium,
+                            },
                         }
                         logger.info("* 模塊7完成: Long Call 損益（含多合約和持倉期損益）")
                 except Exception as exc:
@@ -2761,14 +2750,14 @@ class OptionsAnalysisSystem:
                 # 模塊8: Long Put
                 # 場景: 下跌20%, 下跌10%, 維持不變, 上漲10%
                 try:
-                    if put_last_price > 0:
+                    if put_long_entry_premium > 0 and strike_price is not None:
                         long_put_calc = LongPutCalculator()
                         # 使用 StrategyScenarioGenerator 獲取正確的場景價格
                         long_put_scenarios = StrategyScenarioGenerator.get_scenario_prices('long_put', current_price)
                         long_put_results = [
                             long_put_calc.calculate(
                                 strike_price=strike_price,
-                                option_premium=put_last_price,
+                                option_premium=put_long_entry_premium,
                                 stock_price_at_expiry=price,
                                 calculation_date=analysis_date_str
                             ).to_dict()
@@ -2778,7 +2767,7 @@ class OptionsAnalysisSystem:
                         # 新增: 多張合約損益計算
                         long_put_multi = long_put_calc.calculate_with_contracts(
                             strike_price=strike_price,
-                            option_premium=put_last_price,
+                            option_premium=put_long_entry_premium,
                             stock_price_at_expiry=current_price,
                             num_contracts=default_num_contracts,
                             calculation_date=analysis_date_str
@@ -2787,9 +2776,9 @@ class OptionsAnalysisSystem:
                         # 新增: 當前持倉損益
                         long_put_current_pnl = long_put_calc.calculate_current_pnl(
                             strike_price=strike_price,
-                            option_premium=put_last_price,
+                            option_premium=put_long_entry_premium,
                             current_stock_price=current_price,
-                            current_option_price=put_last_price,
+                            current_option_price=put_long_entry_premium,
                             num_contracts=default_num_contracts,
                             calculation_date=analysis_date_str
                         )
@@ -2797,7 +2786,11 @@ class OptionsAnalysisSystem:
                         self.analysis_results['module8_long_put'] = {
                             'scenarios': long_put_results,
                             'multi_contract': long_put_multi,
-                            'current_pnl': long_put_current_pnl
+                            'current_pnl': long_put_current_pnl,
+                            'entry_quote': {
+                                'price_source': 'ask',
+                                'premium_per_share': put_long_entry_premium,
+                            },
                         }
                         logger.info("* 模塊8完成: Long Put 損益（含多合約和持倉期損益）")
                 except Exception as exc:
@@ -2806,14 +2799,14 @@ class OptionsAnalysisSystem:
                 # 模塊9: Short Call
                 # 場景: 維持不變, 上漲5%, 上漲10%, 上漲20%
                 try:
-                    if call_last_price > 0:
+                    if call_short_entry_premium > 0 and strike_price is not None:
                         short_call_calc = ShortCallCalculator()
                         # 使用 StrategyScenarioGenerator 獲取正確的場景價格
                         short_call_scenarios = StrategyScenarioGenerator.get_scenario_prices('short_call', current_price)
                         short_call_results = [
                             short_call_calc.calculate(
                                 strike_price=strike_price,
-                                option_premium=call_last_price,
+                                option_premium=call_short_entry_premium,
                                 stock_price_at_expiry=price,
                                 calculation_date=analysis_date_str
                             ).to_dict()
@@ -2823,7 +2816,7 @@ class OptionsAnalysisSystem:
                         # 新增: 多張合約損益計算
                         short_call_multi = short_call_calc.calculate_with_contracts(
                             strike_price=strike_price,
-                            option_premium=call_last_price,
+                            option_premium=call_short_entry_premium,
                             stock_price_at_expiry=current_price,
                             num_contracts=default_num_contracts,
                             calculation_date=analysis_date_str
@@ -2832,9 +2825,9 @@ class OptionsAnalysisSystem:
                         # 新增: 當前持倉損益
                         short_call_current_pnl = short_call_calc.calculate_current_pnl(
                             strike_price=strike_price,
-                            option_premium=call_last_price,
+                            option_premium=call_short_entry_premium,
                             current_stock_price=current_price,
-                            current_option_price=call_last_price,
+                            current_option_price=call_short_entry_premium,
                             num_contracts=default_num_contracts,
                             calculation_date=analysis_date_str
                         )
@@ -2842,7 +2835,11 @@ class OptionsAnalysisSystem:
                         self.analysis_results['module9_short_call'] = {
                             'scenarios': short_call_results,
                             'multi_contract': short_call_multi,
-                            'current_pnl': short_call_current_pnl
+                            'current_pnl': short_call_current_pnl,
+                            'entry_quote': {
+                                'price_source': 'bid',
+                                'premium_per_share': call_short_entry_premium,
+                            },
                         }
                         logger.info("* 模塊9完成: Short Call 損益（含多合約和持倉期損益）")
                 except Exception as exc:
@@ -2851,14 +2848,14 @@ class OptionsAnalysisSystem:
                 # 模塊10: Short Put
                 # 場景: 下跌20%, 下跌10%, 下跌5%, 維持不變
                 try:
-                    if put_last_price > 0:
+                    if put_short_entry_premium > 0 and strike_price is not None:
                         short_put_calc = ShortPutCalculator()
                         # 使用 StrategyScenarioGenerator 獲取正確的場景價格
                         short_put_scenarios = StrategyScenarioGenerator.get_scenario_prices('short_put', current_price)
                         short_put_results = [
                             short_put_calc.calculate(
                                 strike_price=strike_price,
-                                option_premium=put_last_price,
+                                option_premium=put_short_entry_premium,
                                 stock_price_at_expiry=price,
                                 calculation_date=analysis_date_str
                             ).to_dict()
@@ -2868,7 +2865,7 @@ class OptionsAnalysisSystem:
                         # 新增: 多張合約損益計算
                         short_put_multi = short_put_calc.calculate_with_contracts(
                             strike_price=strike_price,
-                            option_premium=put_last_price,
+                            option_premium=put_short_entry_premium,
                             stock_price_at_expiry=current_price,
                             num_contracts=default_num_contracts,
                             calculation_date=analysis_date_str
@@ -2877,9 +2874,9 @@ class OptionsAnalysisSystem:
                         # 新增: 當前持倉損益
                         short_put_current_pnl = short_put_calc.calculate_current_pnl(
                             strike_price=strike_price,
-                            option_premium=put_last_price,
+                            option_premium=put_short_entry_premium,
                             current_stock_price=current_price,
-                            current_option_price=put_last_price,
+                            current_option_price=put_short_entry_premium,
                             num_contracts=default_num_contracts,
                             calculation_date=analysis_date_str
                         )
@@ -2887,7 +2884,11 @@ class OptionsAnalysisSystem:
                         self.analysis_results['module10_short_put'] = {
                             'scenarios': short_put_results,
                             'multi_contract': short_put_multi,
-                            'current_pnl': short_put_current_pnl
+                            'current_pnl': short_put_current_pnl,
+                            'entry_quote': {
+                                'price_source': 'bid',
+                                'premium_per_share': put_short_entry_premium,
+                            },
                         }
                         logger.info("* 模塊10完成: Short Put 損益（含多合約和持倉期損益）")
                 except Exception as exc:
@@ -5046,7 +5047,8 @@ class OptionsAnalysisSystem:
                 long_analyzer = LongOptionAnalyzer()
                 
                 # 優先使用用戶指定的行使價，否則使用 ATM
-                target_strike = strike if strike and strike > 0 else atm_strike
+                requested_strike = self._safe_float(strike)
+                target_strike = requested_strike if requested_strike and requested_strike > 0 else None
                 
                 contract_contexts = self.analysis_results.get('canonical_option_context', {}) or {}
                 call_context = copy.deepcopy((contract_contexts.get('long_call') or {}))
@@ -5054,26 +5056,26 @@ class OptionsAnalysisSystem:
                 target_call = copy.deepcopy(call_context.get('contract')) if call_context else None
                 target_put = copy.deepcopy(put_context.get('contract')) if put_context else None
                 
-                if (not target_call or not target_put) and option_chain and 'calls' in option_chain and 'puts' in option_chain:
+                if (not target_call or not target_put) and option_chain:
                     calls_df = option_chain['calls']
                     puts_df = option_chain['puts']
-                    
-                    # 找到指定行使價的期權（用戶指定或 ATM）
-                    if hasattr(calls_df, 'iloc') and len(calls_df) > 0:
-                        calls_df = calls_df.copy()  # BR-02 Fix: 創建副本避免污染原始數據
-                        calls_df['distance'] = abs(calls_df['strike'] - target_strike)
-                        atm_idx = calls_df['distance'].idxmin()
-                        target_call = calls_df.loc[atm_idx].to_dict()
-                        logger.info(f"  使用 Call 行使價: ${target_call.get('strike', target_strike)}" + 
-                                  (" (用戶指定)" if strike and strike > 0 else " (ATM)"))
-                    
-                    if hasattr(puts_df, 'iloc') and len(puts_df) > 0:
-                        puts_df = puts_df.copy()  # BR-02 Fix: 創建副本避免污染原始數據
-                        puts_df['distance'] = abs(puts_df['strike'] - target_strike)
-                        atm_idx = puts_df['distance'].idxmin()
-                        target_put = puts_df.loc[atm_idx].to_dict()
-                        logger.info(f"  使用 Put 行使價: ${target_put.get('strike', target_strike)}" +
-                                  (" (用戶指定)" if strike and strike > 0 else " (ATM)"))
+                    calls_list = calls_df.to_dict('records') if hasattr(calls_df, 'to_dict') else list(calls_df or [])
+                    puts_list = puts_df.to_dict('records') if hasattr(puts_df, 'to_dict') else list(puts_df or [])
+                    module22_results = self.analysis_results.get('module22_optimal_strike', {}) or {}
+                    if not target_call:
+                        preferred_call_strike = self._resolve_module22_recommendation_strike(
+                            'long_call', module22_results.get('long_call', {})
+                        )
+                        target_call = self._find_contract_by_strike(
+                            calls_list, preferred_strike=preferred_call_strike
+                        )
+                    if not target_put:
+                        preferred_put_strike = self._resolve_module22_recommendation_strike(
+                            'long_put', module22_results.get('long_put', {})
+                        )
+                        target_put = self._find_contract_by_strike(
+                            puts_list, preferred_strike=preferred_put_strike
+                        )
                 
                 if target_call and target_put:
                     self._merge_option_contract_metrics(
@@ -5087,21 +5089,12 @@ class OptionsAnalysisSystem:
                         self.analysis_results.get('module17_implied_volatility', {}).get('put'),
                     )
 
-                    call_premium = self._safe_float(call_context.get('premium_per_share'))
-                    call_premium_basis = call_context.get('premium_basis')
-                    if call_premium is None or call_premium <= 0:
-                        call_premium, call_premium_basis = self._resolve_entry_quote_from_contract(
-                            target_call,
-                            entry_side='buy',
-                        )
-
-                    put_premium = self._safe_float(put_context.get('premium_per_share'))
-                    put_premium_basis = put_context.get('premium_basis')
-                    if put_premium is None or put_premium <= 0:
-                        put_premium, put_premium_basis = self._resolve_entry_quote_from_contract(
-                            target_put,
-                            entry_side='buy',
-                        )
+                    call_premium, call_premium_basis = self._resolve_entry_quote_from_contract(
+                        target_call, entry_side='buy',
+                    )
+                    put_premium, put_premium_basis = self._resolve_entry_quote_from_contract(
+                        target_put, entry_side='buy',
+                    )
                     
                     # 獲取 Greeks
                     call_delta = self._safe_float(target_call.get('delta'))

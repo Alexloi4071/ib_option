@@ -171,6 +171,28 @@ def test_quote_quality_marks_estimated_bid_ask_as_non_executable():
     assert result["status"] == "degraded"
 
 
+def test_quote_quality_requires_positive_sizes_on_both_quote_sides():
+    missing = assess_ibkr_quote({
+        'bid': 1.0,
+        'ask': 1.1,
+        'market_data_type': 1,
+        'quote_observed_at': '2026-12-16T10:00:00-05:00',
+    }, now='2026-12-16T10:00:01-05:00')
+    sized = assess_ibkr_quote({
+        'bid': 1.0,
+        'ask': 1.1,
+        'bid_size': 3,
+        'ask_size': 4,
+        'market_data_type': 1,
+        'quote_observed_at': '2026-12-16T10:00:00-05:00',
+    }, now='2026-12-16T10:00:01-05:00')
+
+    assert 'quote_size_unavailable' in missing['warnings']
+    assert 'quote_size_unavailable' not in sized['warnings']
+    assert sized['bid_size'] == 3
+    assert sized['ask_size'] == 4
+
+
 def test_quote_quality_uses_legacy_alias_when_canonical_provenance_is_none():
     result = assess_ibkr_quote({
         "bid": 1.0,
