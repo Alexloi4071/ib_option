@@ -1406,7 +1406,7 @@ class OptionsAnalysisSystem:
         try:
             vix_value = analysis_data.get('vix')
             if vix_value is None:
-                vix_value = 20.0
+                vix_value = None
 
             atr_value = analysis_data.get('atr')
             if not atr_value or atr_value <= 0:
@@ -1415,7 +1415,7 @@ class OptionsAnalysisSystem:
                 if stock_high is not None and stock_low is not None:
                     atr_value = max(0.0, float(stock_high) - float(stock_low))
                 else:
-                    atr_value = current_price * 0.02
+                    atr_value = None
 
             bid = self._safe_float(contract.get('bid')) or 0.0
             ask = self._safe_float(contract.get('ask')) or 0.0
@@ -1520,10 +1520,11 @@ class OptionsAnalysisSystem:
         if premium is None or premium <= 0:
             return {'status': 'skipped', 'reason': '選定合約未提供有效入場權利金'}
 
-        calculator = PositionCalculator(
-            total_capital=getattr(self, 'total_capital', None),
-            currency=getattr(self, 'currency', None),
-        )
+        total_capital = getattr(self, 'total_capital', None)
+        currency = getattr(self, 'currency', None)
+        if total_capital is None or currency is None:
+            return {'status': 'unavailable', 'reason': 'capital_or_currency_unavailable'}
+        calculator = PositionCalculator(total_capital=total_capital, currency=currency)
         result = calculator.calculate_position(
             option_premium=premium,
             strategy_type=strategy,
@@ -3108,8 +3109,60 @@ class OptionsAnalysisSystem:
             
             # Refresh monitoring once the selected option's Greeks and IV are available.
             report_progress(14, "計算監察崗位...", "Module 14: 監察崗位")
-            monitoring_calc = MonitoringPostsCalculator()
+            try:
+                # ✅ 確保 Delta 有值 (默認 0.5 ATM)
+                delta_value = call_delta
+                
+                vix_value = analysis_data.get('vix')
+                if vix_value is None:
+                    logger.warning("! VIX unavailable; Module 14 monitoring is unavailable")
 
+                atr_value = analysis_data.get('atr')
+                if not atr_value or atr_value <= 0:
+                    stock_high = analysis_data.get('stock_high')
+                    stock_low = analysis_data.get('stock_low')
+                    if stock_high is not None and stock_low is not None:
+                        atr_value = max(0.0, float(stock_high) - float(stock_low))
+                        logger.info(f"  ATR from high-low range: {atr_value:.2f}")
+                    else:
+                        atr_value = None
+                        logger.info("  ATR unavailable")
+                else:
+                    logger.info(f"  ATR from provider: {atr_value:.2f}")
+
+                
+                # 寬鬆的執行條件
+                if (
+                    delta_value is not None and vix_value is not None and
+                    atr_value is not None and call_volume is not None and
+                    call_open_interest is not None
+                ):
+                    monitoring_calc = MonitoringPostsCalculator()
+                    monitoring_result = monitoring_calc.calculate(
+                        stock_price=current_price,
+                        option_premium=call_last_price,
+                        iv=analysis_data['implied_volatility'],
+                        delta=delta_value,
+                        open_interest=call_open_interest,
+                        volume=call_volume,
+                        bid_ask_spread=bid_ask_spread,
+                        atr=atr_value,  # ✅ 使用 Finviz ATR
+                        vix=vix_value,
+                        dividend_date=analysis_data.get('ex_dividend_date', ''),
+                        earnings_date=analysis_data.get('next_earnings_date', ''),
+                        expiration_date=analysis_data.get('expiration_date', ''),
+                        calculation_date=analysis_date_str
+                    )
+                    
+                    result_dict = monitoring_result.to_dict()
+                    
+                    self.analysis_results['module14_monitoring_posts'] = result_dict
+                    logger.info("* 模塊14完成: 12監察崗位")
+                else:
+                    logger.warning("! 模塊14跳過: 缺少成交量或持倉量數據")
+            except Exception as exc:
+                logger.warning("! 模塊14執行失敗: %s", exc)
+            
             # ========== 新增模塊 (Module 15-19) ==========
             report_progress(15, "計算期權定價與 Greeks...", "Module 15-19: 期權定價")
             logger.info("\n→ 運行新增模塊 (Module 15-19)...")
@@ -3125,8 +3178,13 @@ class OptionsAnalysisSystem:
                 time_to_expiration_years,
             )
             
-            volatility_raw = analysis_data.get('implied_volatility', 25.0) or 25.0
-            volatility_estimate = volatility_raw / 100.0  # 轉換: 25.5% → 0.255
+            volatility_raw = analysis_data.get('implied_volatility')
+            volatility_numeric = self._safe_float(volatility_raw)
+            volatility_estimate = (
+                volatility_numeric / 100.0
+                if volatility_numeric is not None and volatility_numeric > 0
+                else None
+            )
             
             # IV 來源追蹤變量（初始使用 Market IV）
             atm_iv_available = False
@@ -3138,7 +3196,7 @@ class OptionsAnalysisSystem:
             
             # 模塊15: Black-Scholes 期權定價（優先使用 API，失敗時降級到自主計算）
             try:
-                if strike_price and strike_price > 0:
+                if strike_price and strike_price > 0 and volatility_estimate is not None:
                     # 嘗試從 API 獲取理論價格
                     api_call_price = None
                     api_put_price = None
@@ -3514,15 +3572,18 @@ class OptionsAnalysisSystem:
                         iv_source = "ATM IV (Module 17)"
                         
                         # 記錄 ATM IV 與 Market IV 的差異百分比
-                        iv_diff_pct = abs(atm_iv * 100 - volatility_raw) / volatility_raw * 100 if volatility_raw > 0 else 0
+                        iv_diff_pct = (
+                            abs(atm_iv * 100 - volatility_raw) / volatility_raw * 100
+                            if volatility_raw is not None and volatility_raw > 0 else None
+                        )
                         logger.info(f"  ★ volatility_estimate 已更新為 ATM IV: {atm_iv*100:.2f}%")
-                        logger.info(f"    原始 Market IV: {volatility_raw:.2f}%")
-                        logger.info(f"    差異: {iv_diff_pct:.1f}%")
+                        logger.info("    原始 Market IV: %s", f"{volatility_raw:.2f}%" if volatility_raw is not None else "unavailable")
+                        logger.info("    差異: %s", f"{iv_diff_pct:.1f}%" if iv_diff_pct is not None else "unavailable")
                         
                         # ========== Requirements 5.1: IV 差異警告邏輯 ==========
                         # 如果 ATM IV 與 Market IV 差異超過 20%，記錄警告日誌並添加 iv_warning 字段
                         iv_warning = None
-                        if iv_diff_pct > 20:
+                        if iv_diff_pct is not None and iv_diff_pct > 20:
                             iv_warning = f"ATM IV ({atm_iv*100:.2f}%) 與 Market IV ({volatility_raw:.2f}%) 差異 {iv_diff_pct:.1f}%，超過 20% 閾值"
                             logger.warning(f"  ⚠️ IV 差異警告: {iv_warning}")
                             logger.warning(f"    可能原因: 數據源問題、市場異常波動或波動率微笑/偏斜")
@@ -3530,11 +3591,11 @@ class OptionsAnalysisSystem:
                         # 將 IV 警告添加到 analysis_results 中
                         self.analysis_results['iv_warning'] = iv_warning
                         self.analysis_results['iv_comparison'] = {
-                            'market_iv': round(volatility_raw, 2),
+                            'market_iv': round(volatility_raw, 2) if volatility_raw is not None else None,
                             'atm_iv': round(atm_iv * 100, 2),
-                            'difference_pct': round(iv_diff_pct, 1),
+                            'difference_pct': round(iv_diff_pct, 1) if iv_diff_pct is not None else None,
                             'warning_threshold': 20,
-                            'has_warning': iv_diff_pct > 20
+                            'has_warning': iv_diff_pct is not None and iv_diff_pct > 20
                         }
                         # ========== IV 差異警告邏輯結束 ==========
                         
@@ -3657,8 +3718,8 @@ class OptionsAnalysisSystem:
                                 self.analysis_results['module16_greeks']['iv_source'] = iv_source
                                 self.analysis_results['module16_greeks']['iv_used'] = round(atm_iv, 6)
                                 self.analysis_results['module16_greeks']['iv_used_pct'] = round(atm_iv * 100, 2)
-                                self.analysis_results['module16_greeks']['market_iv'] = round(volatility_raw / 100, 6)
-                                self.analysis_results['module16_greeks']['market_iv_pct'] = round(volatility_raw, 2)
+                                self.analysis_results['module16_greeks']['market_iv'] = round(volatility_raw / 100, 6) if volatility_raw is not None else None
+                                self.analysis_results['module16_greeks']['market_iv_pct'] = round(volatility_raw, 2) if volatility_raw is not None else None
                                 self.analysis_results['module16_greeks']['data_source'] = 'Self-Calculated (ATM IV)'
                             
                             logger.info(f"  * Module 16 ATM IV 更新完成:")
@@ -3732,7 +3793,7 @@ class OptionsAnalysisSystem:
                         atm_iv_available = False
                         iv_source = "Market IV (fallback)"
                         logger.warning(f"! 模塊17: Call IV 未收斂 ({call_iv_result.iterations}次迭代)")
-                        logger.warning(f"  保持使用 Market IV: {volatility_raw:.2f}%")
+                        logger.warning("  保持使用 Market IV: %s", f"{volatility_raw:.2f}%" if volatility_raw is not None else "unavailable")
                         
                         # Requirements 2.3: 在 Module 16 結果中添加 IV 來源標記（回退情況）
                         if 'module16_greeks' in self.analysis_results:
@@ -3769,14 +3830,14 @@ class OptionsAnalysisSystem:
             analysis_data['expiration_date'] = self._normalize_expiration_text(
                 analysis_data.get('expiration_date')
             )
-            if volatility_estimate:
+            if volatility_estimate is not None:
                 analysis_data['implied_volatility'] = volatility_estimate * 100
 
             if call_volume >= 0 and call_open_interest >= 0:
                 try:
                     refreshed_vix = analysis_data.get('vix')
                     if refreshed_vix is None:
-                        refreshed_vix = 20.0
+                        refreshed_vix = None
 
                     refreshed_atr = analysis_data.get('atr')
                     if not refreshed_atr or refreshed_atr <= 0:
@@ -3785,13 +3846,15 @@ class OptionsAnalysisSystem:
                         if stock_high is not None and stock_low is not None:
                             refreshed_atr = max(0.0, float(stock_high) - float(stock_low))
                         else:
-                            refreshed_atr = current_price * 0.02
+                            refreshed_atr = None
 
                     refreshed_delta = atm_call.get('delta') if isinstance(atm_call, dict) else None
                     if refreshed_delta is None:
                         refreshed_delta = call_delta
 
-                    monitoring_result = monitoring_calc.calculate(
+                    if refreshed_vix is None or refreshed_atr is None or refreshed_delta is None:
+                        raise ValueError('monitoring_inputs_unavailable')
+                    monitoring_result = MonitoringPostsCalculator().calculate(
                         stock_price=current_price,
                         option_premium=call_last_price,
                         iv=analysis_data.get('implied_volatility'),
@@ -4214,7 +4277,7 @@ class OptionsAnalysisSystem:
             report_progress(20, "計算基本面健康...", "Module 20: 基本面健康")
             report_progress(21, "計算動量過濾器...", "Module 21: 動量過濾器")
             logger.info("\n→ 運行 Module 21: 動量過濾器...")
-            momentum_score = 0.5  # 默認中性動量
+            momentum_score = None
             try:
                 # 嘗試獲取歷史數據
                 historical_data = analysis_data.get('historical_data')
@@ -4239,16 +4302,16 @@ class OptionsAnalysisSystem:
                     self.analysis_results['module21_momentum_filter'] = {
                         'status': 'skipped',
                         'reason': '歷史數據不足',
-                        'momentum_score': momentum_score,
-                        'note': '使用默認中性動量 (0.5)'
+                        'momentum_score': None,
+                        'note': '動量資料不可用，未提供預設分數'
                     }
             except Exception as exc:
                 logger.warning(f"! 模塊21執行失敗: {exc}")
                 self.analysis_results['module21_momentum_filter'] = {
                     'status': 'error',
                     'reason': str(exc),
-                    'momentum_score': momentum_score,
-                    'note': '使用默認中性動量 (0.5)'
+                    'momentum_score': None,
+                    'note': '動量資料不可用，未提供預設分數'
                 }
             
             # ========== 模塊3: 套戥水位 (使用 ATM IV + 動量整合) ==========
@@ -4505,7 +4568,7 @@ class OptionsAnalysisSystem:
             # 原因: Module 22 需要 Module 23 的 IV 環境信息來調整推薦策略
             report_progress(22, "計算動態 IV 閾值...", "Module 23: 動態IV閾值")
             logger.info("\n→ 運行 Module 23: 動態IV閾值計算...")
-            iv_environment = 'neutral'  # 默認中性
+            iv_environment = None
             iv_trading_suggestion = None
             try:
                 dynamic_iv_calc = DynamicIVThresholdCalculator()
@@ -4518,9 +4581,11 @@ class OptionsAnalysisSystem:
                 
                 # ★ 修復 (Requirements 4.1, 4.2, 4.3): 使用 ATM IV (volatility_estimate) 而非 Market IV
                 # volatility_estimate 在 Module 17 成功後已更新為 ATM IV
-                current_iv_for_threshold = volatility_estimate * 100  # 轉換為百分比格式
+                current_iv_for_threshold = volatility_estimate * 100 if volatility_estimate is not None else None
                 
                 # 計算動態閾值
+                if current_iv_for_threshold is None:
+                    raise ValueError('implied_volatility_unavailable')
                 iv_threshold_result = dynamic_iv_calc.calculate_thresholds(
                     current_iv=current_iv_for_threshold,  # 使用 ATM IV (如果可用)
                     historical_iv=historical_iv,
@@ -4533,7 +4598,7 @@ class OptionsAnalysisSystem:
                 self.analysis_results['module23_dynamic_iv_threshold']['iv_source'] = iv_source
                 self.analysis_results['module23_dynamic_iv_threshold']['iv_used'] = round(current_iv_for_threshold, 2)
                 self.analysis_results['module23_dynamic_iv_threshold']['iv_used_decimal'] = round(volatility_estimate, 6)
-                self.analysis_results['module23_dynamic_iv_threshold']['market_iv'] = analysis_data.get('implied_volatility', 25.0)
+                self.analysis_results['module23_dynamic_iv_threshold']['market_iv'] = analysis_data.get('implied_volatility')
                 self.analysis_results['module23_dynamic_iv_threshold']['atm_iv_available'] = atm_iv_available
                 
                 # 獲取交易建議
@@ -4560,8 +4625,9 @@ class OptionsAnalysisSystem:
                 logger.info(f"  可靠性: {iv_threshold_result.reliability}")
                 # 顯示 Market IV 與 ATM IV 的差異（如果 ATM IV 可用）
                 if atm_iv_available:
-                    market_iv_val = analysis_data.get('implied_volatility', 25.0)
-                    logger.info(f"  Market IV: {market_iv_val:.2f}% (ATM IV 差異: {abs(current_iv_for_threshold - market_iv_val):.2f}%)")
+                    market_iv_val = analysis_data.get('implied_volatility')
+                    if market_iv_val is not None:
+                        logger.info("  Market IV: %.2f%% (ATM IV difference: %.2f%%)", market_iv_val, abs(current_iv_for_threshold - market_iv_val))
                 if iv_threshold_result.warning:
                     logger.warning(f"  ⚠️ {iv_threshold_result.warning}")
             except Exception as exc:
@@ -6884,7 +6950,7 @@ class OptionsAnalysisSystem:
             expiration = manual_data['expiration']
             premium = manual_data.get('premium', 0)
             option_type = manual_data.get('option_type', 'C')
-            iv = manual_data.get('iv', 30.0)  # 默認 30%
+            iv = manual_data.get('iv')
             bid = manual_data.get('bid', 0)
             ask = manual_data.get('ask', 0)
             delta = manual_data.get('delta')
@@ -7239,7 +7305,7 @@ class OptionsAnalysisSystem:
             
             option_type = user_overrides.get('option_type', 'C')
             premium = user_overrides.get('premium', 0)
-            iv = user_overrides.get('iv', 30.0)  # 默認 30%
+            iv = user_overrides.get('iv')
             bid = user_overrides.get('bid', 0)
             ask = user_overrides.get('ask', 0)
             delta = user_overrides.get('delta')

@@ -140,7 +140,7 @@ def test_get_stock_quote_primary_uses_nonzero_yfinance_price(monkeypatch):
     assert result['current_price'] == 67.25
     assert result['intraday_high'] == 68.10
     assert result['previous_close'] == 66.80
-    assert result['volume'] == 0
+    assert result['volume'] is None
 
 
 def test_yahoo_v2_parser_keeps_missing_quote_fields_none():
@@ -264,8 +264,8 @@ def test_get_stock_info_prefers_regular_market_price_when_current_price_is_nan(m
     assert result is not None
     assert result['current_price'] == 66.50
     assert result['market_cap'] == 123456789.0
-    assert result['pe_ratio'] == 0
-    assert result['eps'] == 0
+    assert result['pe_ratio'] is None
+    assert result['eps'] is None
     assert result['company_name'] == 'ProShares UltraPro QQQ'
 
 
@@ -337,7 +337,7 @@ def test_finnhub_earnings_rows_are_symbol_filtered_and_sorted(monkeypatch):
     assert result["data_source"] == "finnhub" and result["is_estimated"] is False
 
 
-def test_estimate_earnings_date_handles_yfinance_earnings_dates_dict(monkeypatch):
+def test_estimate_earnings_date_does_not_fabricate_future_event(monkeypatch):
     fetcher = _build_fetcher()
 
     last_cycle = datetime.now() - timedelta(days=48)
@@ -354,12 +354,7 @@ def test_estimate_earnings_date_handles_yfinance_earnings_dates_dict(monkeypatch
 
     result = fetcher._estimate_earnings_date_from_history('TQQQ')
 
-    assert result is not None
-    assert result['data_source'] == 'estimated'
-    assert 'Last earnings:' in result['estimation_basis']
-
-    estimated_date = datetime.strptime(result['next_earnings_date'], '%Y-%m-%d')
-    assert estimated_date >= datetime.now() - timedelta(days=1)
+    assert result is None
 
 
 def test_yfinance_info_cache_reuses_same_payload_across_quote_and_stock_info(monkeypatch):

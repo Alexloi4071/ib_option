@@ -3643,9 +3643,9 @@ class DataFetcher:
                     ibkr_data.get('price') if ibkr_data else None,
                     ibkr_data.get('mark_price') if ibkr_data else None,
                     ibkr_data.get('last_price') if ibkr_data else None,
-                    default=0.0,
+                    default=None,
                 )
-                if current_price > 0:
+                if current_price is not None and current_price > 0:
                     market_data_type = ibkr_data.get('market_data_type')
                     live_ibkr_observation = (
                         market_data_type in (1, '1', 'Live', 'live')
@@ -3654,13 +3654,13 @@ class DataFetcher:
                     quote_data = self._stamp_market_payload({
                         'ticker': ticker,
                         'current_price': current_price,
-                        'open': self._to_finite_number(ibkr_data.get('open'), default=current_price),
-                        'intraday_high': self._to_finite_number(ibkr_data.get('high'), default=current_price),
-                        'intraday_low': self._to_finite_number(ibkr_data.get('low'), default=current_price),
-                        'previous_close': self._to_finite_number(ibkr_data.get('previous_close'), default=0.0),
-                        'volume': self._to_finite_number(ibkr_data.get('volume'), default=0, cast=int),
+                        'open': self._to_finite_number(ibkr_data.get('open'), default=None),
+                        'intraday_high': self._to_finite_number(ibkr_data.get('high'), default=None),
+                        'intraday_low': self._to_finite_number(ibkr_data.get('low'), default=None),
+                        'previous_close': self._to_finite_number(ibkr_data.get('previous_close'), default=None),
+                        'volume': self._to_finite_number(ibkr_data.get('volume'), default=None, cast=int),
                         'data_source': 'ibkr_tick',
-                        'data_timestamp': _dt.now().isoformat(),
+                        'data_timestamp': ibkr_data.get('source_timestamp') or ibkr_data.get('observed_at'),
                         'market_data_type': ibkr_data.get('market_data_type'),
                         'observed_at': ibkr_data.get('observed_at') or ibkr_data.get('quote_observed_at'),
                         'price_is_previous_close': ibkr_data.get('price_is_previous_close'),
@@ -3690,20 +3690,20 @@ class DataFetcher:
 
                 quote = self.finnhub_client.quote(ticker)
 
-                if quote and quote.get('c', 0) > 0:
+                if quote and quote.get('c') is not None and quote.get('c') > 0:
                     quote_data = self._stamp_market_payload({
                         'ticker': ticker,
-                        'current_price': quote.get('c', 0),
-                        'open': quote.get('o', 0),
-                        'intraday_high': quote.get('h', 0),
-                        'intraday_low': quote.get('l', 0),
-                        'previous_close': quote.get('pc', 0),
-                        'change': quote.get('d', 0),
-                        'change_percent': quote.get('dp', 0),
+                        'current_price': quote.get('c'),
+                        'open': quote.get('o'),
+                        'intraday_high': quote.get('h'),
+                        'intraday_low': quote.get('l'),
+                        'previous_close': quote.get('pc'),
+                        'change': quote.get('d'),
+                        'change_percent': quote.get('dp'),
                         'volume': None,  # Finnhub quote 不提供 volume
                         'data_source': DataSource.FINNHUB,
                         'is_market_hours': True,
-                        'data_timestamp': _dt.now().isoformat(),
+                        'data_timestamp': quote.get('t'),
                     }, source_timestamp=quote.get('t'))
 
                     if is_usable_realtime(quote_data):
@@ -3726,19 +3726,19 @@ class DataFetcher:
                 logger.info("  使用 Alpha Vantage API...")
                 quote_data_av = self.alpha_vantage_client.get_quote(ticker)
 
-                if quote_data_av and quote_data_av.get('current_price', 0) > 0:
+                if quote_data_av and quote_data_av.get('current_price') is not None and quote_data_av.get('current_price') > 0:
                     quote_data = self._stamp_market_payload({
                         'ticker': ticker,
-                        'current_price': quote_data_av.get('current_price', 0),
-                        'open': quote_data_av.get('open', 0),
-                        'intraday_high': quote_data_av.get('high', 0),
-                        'intraday_low': quote_data_av.get('low', 0),
-                        'previous_close': quote_data_av.get('previous_close', 0),
-                        'volume': quote_data_av.get('volume', 0),
-                        'change': quote_data_av.get('change', 0),
-                        'change_percent': quote_data_av.get('change_percent', 0),
+                        'current_price': quote_data_av.get('current_price'),
+                        'open': quote_data_av.get('open'),
+                        'intraday_high': quote_data_av.get('high'),
+                        'intraday_low': quote_data_av.get('low'),
+                        'previous_close': quote_data_av.get('previous_close'),
+                        'volume': quote_data_av.get('volume'),
+                        'change': quote_data_av.get('change'),
+                        'change_percent': quote_data_av.get('change_percent'),
                         'data_source': DataSource.ALPHA_VANTAGE,
-                        'data_timestamp': _dt.now().isoformat(),
+                        'data_timestamp': quote_data_av.get('source_timestamp') or quote_data_av.get('timestamp'),
                     }, source_timestamp=quote_data_av.get('source_timestamp') or quote_data_av.get('timestamp'))
 
                     if is_usable_realtime(quote_data):
@@ -3764,19 +3764,19 @@ class DataFetcher:
             current_price = self._first_positive_number(
                 info.get('currentPrice'),
                 info.get('regularMarketPrice'),
-                default=0.0,
+                default=None,
             )
-            if current_price > 0:
+            if current_price is not None and current_price > 0:
                 quote_data = self._stamp_market_payload({
                     'ticker': ticker,
                     'current_price': current_price,
-                    'open': self._to_finite_number(info.get('open'), default=0.0),
-                    'intraday_high': self._to_finite_number(info.get('dayHigh'), default=0.0),
-                    'intraday_low': self._to_finite_number(info.get('dayLow'), default=0.0),
-                    'previous_close': self._to_finite_number(info.get('previousClose'), default=0.0),
-                    'volume': self._to_finite_number(info.get('volume'), default=0, cast=int),
+                    'open': self._to_finite_number(info.get('open'), default=None),
+                    'intraday_high': self._to_finite_number(info.get('dayHigh'), default=None),
+                    'intraday_low': self._to_finite_number(info.get('dayLow'), default=None),
+                    'previous_close': self._to_finite_number(info.get('previousClose'), default=None),
+                    'volume': self._to_finite_number(info.get('volume'), default=None, cast=int),
                     'data_source': DataSource.YFINANCE,
-                    'data_timestamp': _dt.now().isoformat(),
+                        'data_timestamp': info.get('regularMarketTime') or info.get('regularMarketTimestamp'),
                 }, source_timestamp=info.get('regularMarketTime') or info.get('regularMarketTimestamp'))
 
                 if is_usable_realtime(quote_data):
@@ -3867,11 +3867,23 @@ class DataFetcher:
             yfinance_data: StockFundamentalsSchema = {
                 'ticker': ticker,
                 'market_cap': self._to_finite_number(info.get('marketCap'), default=None),
-                'pe_ratio': self._to_finite_number(info.get('trailingPE'), default=None),
+                'pe_ratio': (
+                    self._to_finite_number(info.get('trailingPE'), default=None)
+                    if self._to_finite_number(info.get('trailingPE'), default=None) not in {0, 0.0}
+                    else None
+                ),
                 'forward_pe': self._to_finite_number(info.get('forwardPE'), default=None),
                 'peg_ratio': self._to_finite_number(info.get('pegRatio'), default=None),
-                'eps': self._to_finite_number(info.get('trailingEps'), default=None),
-                'eps_ttm': self._to_finite_number(info.get('trailingEps'), default=None),
+                'eps': (
+                    self._to_finite_number(info.get('trailingEps'), default=None)
+                    if self._to_finite_number(info.get('trailingEps'), default=None) not in {0, 0.0}
+                    else None
+                ),
+                'eps_ttm': (
+                    self._to_finite_number(info.get('trailingEps'), default=None)
+                    if self._to_finite_number(info.get('trailingEps'), default=None) not in {0, 0.0}
+                    else None
+                ),
                 'eps_next_y': self._to_finite_number(info.get('forwardEps'), default=None),
                 'beta': self._to_finite_number(info.get('beta'), default=None),
                 'sector': info.get('sector'),
@@ -3943,7 +3955,7 @@ class DataFetcher:
                 if overview:
                     fundamentals = {
                         'ticker': ticker,
-                        'market_cap': overview.get('market_cap', 0),
+                            'market_cap': overview.get('market_cap'),
                         'pe_ratio': overview.get('pe_ratio', 0),
                         'forward_pe': overview.get('forward_pe', 0),
                         'eps': overview.get('eps', 0),
@@ -4014,8 +4026,8 @@ class DataFetcher:
                     'ticker': ticker,
                     'historical_volatility_30d': ibkr_data.get('historical_volatility_30d'),  # 已是 percentage
                     'implied_volatility_30d': ibkr_data.get('implied_volatility_30d'),  # 已是 percentage
-                    'dividend_yield': ibkr_data.get('dividend_yield', 0),
-                    'annual_dividend': ibkr_data.get('annual_dividend', 0),
+                    'dividend_yield': ibkr_data.get('dividend_yield'),
+                    'annual_dividend': ibkr_data.get('annual_dividend'),
                     'mark_price': ibkr_data.get('mark_price'),
                     'hv_source': ibkr_data.get('hv_source', DataSource.IBKR_TICK),
                     'div_source': ibkr_data.get('div_source', DataSource.IBKR_TICK),
@@ -4364,7 +4376,7 @@ class DataFetcher:
                     source_timestamp=quote.get('t') if quote else None,
                 )
                 quote_is_usable = bool(quote and is_usable_realtime(quote_freshness))
-                if quote and quote.get('c', 0) > 0:
+                if quote and quote.get('c') is not None and quote.get('c') > 0:
                     freshness = quote_freshness.get('freshness')
                     self._record_quote_source_observation(
                         ticker,
@@ -4387,7 +4399,7 @@ class DataFetcher:
                     )
                     quote = None
 
-                if quote and quote.get('c', 0) > 0:  # 'c' = current price
+                if quote and quote.get('c') is not None and quote.get('c') > 0:  # 'c' = current price
                     # 獲取公司基本資料
                     profile = None
                     try:
@@ -4398,21 +4410,21 @@ class DataFetcher:
                     from datetime import datetime as _dt
                     stock_data = {
                         'ticker': ticker,
-                        'current_price': quote.get('c', 0),  # current price
-                        'open': quote.get('o', 0),  # open
+                        'current_price': quote.get('c'),  # current price
+                        'open': quote.get('o'),  # open
                         # Fix: 改名 intraday_high/low，明確這是盤中未結算值（非歷史已確定值）
                         # 避免下游 ML/HV 計算誤用未結算盤中數據（倒推風險）
                         'intraday_high': quote.get('h', 0),   # ⚠️ 盤中最高（未結算）
                         'intraday_low': quote.get('l', 0),    # ⚠️ 盤中最低（未結算）
                         'high': quote.get('h', 0),            # 向後兼容保留
                         'low': quote.get('l', 0),             # 向後兼容保留
-                        'previous_close': quote.get('pc', 0),  # previous close
-                        'change': quote.get('d', 0),          # change
-                        'change_percent': quote.get('dp', 0), # change percent
+                        'previous_close': quote.get('pc'),  # previous close
+                        'change': quote.get('d'),          # change
+                        'change_percent': quote.get('dp'), # change percent
                         'volume': None,  # Finnhub quote 不提供 volume
                         'data_source': 'Finnhub',
                         'is_market_hours': True,              # 標記為盤中數據
-                        'data_timestamp': _dt.now().isoformat(),  # 記錄抓取時間
+                        'data_timestamp': quote.get('t'),
                         'source_timestamp': quote_freshness.get('source_timestamp'),
                         'observed_at': quote_freshness.get('observed_at'),
                         'freshness': quote_freshness.get('freshness'),
@@ -4423,7 +4435,7 @@ class DataFetcher:
                     if profile:
                         stock_data.update({
                             'company_name': profile.get('name', ''),
-                            'market_cap': profile.get('marketCapitalization', 0) * 1000000 if profile.get('marketCapitalization') else 0,
+                            'market_cap': profile.get('marketCapitalization', 0) * 1000000 if profile.get('marketCapitalization') else None,
                             'sector': profile.get('finnhubIndustry', ''),
                             'industry': profile.get('finnhubIndustry', ''),
                             'country': profile.get('country', ''),
@@ -4451,7 +4463,7 @@ class DataFetcher:
                 logger.info("  使用 Alpha Vantage API...")
                 quote_data = self.alpha_vantage_client.get_quote(ticker)
 
-                if quote_data and quote_data.get('current_price', 0) > 0:
+                if quote_data and quote_data.get('current_price') is not None and quote_data.get('current_price') > 0:
                     av_source_timestamp = (
                         quote_data.get('source_timestamp') or quote_data.get('timestamp')
                     )
@@ -4485,32 +4497,32 @@ class DataFetcher:
 
                     alpha_vantage_data = {
                         'ticker': ticker,
-                        'current_price': quote_data.get('current_price', 0),
-                        'open': quote_data.get('open', 0),
-                        'high': quote_data.get('high', 0),
-                        'low': quote_data.get('low', 0),
-                        'volume': quote_data.get('volume', 0),
-                        'previous_close': quote_data.get('previous_close', 0),
-                        'change': quote_data.get('change', 0),
-                        'change_percent': quote_data.get('change_percent', 0),
+                        'current_price': quote_data.get('current_price'),
+                        'open': quote_data.get('open'),
+                        'high': quote_data.get('high'),
+                        'low': quote_data.get('low'),
+                        'volume': quote_data.get('volume'),
+                        'previous_close': quote_data.get('previous_close'),
+                        'change': quote_data.get('change'),
+                        'change_percent': quote_data.get('change_percent'),
                         'data_source': 'Alpha Vantage'
                     }
 
                     # 補充公司概況數據
                     if overview:
                         alpha_vantage_data.update({
-                            'market_cap': overview.get('market_cap', 0),
-                            'pe_ratio': overview.get('pe_ratio', 0),
-                            'forward_pe': overview.get('forward_pe', 0),
-                            'eps': overview.get('eps', 0),
-                            'beta': overview.get('beta', 0),
-                            'dividend_rate': overview.get('dividend_yield', 0),
+                            'market_cap': overview.get('market_cap'),
+                            'pe_ratio': overview.get('pe_ratio'),
+                            'forward_pe': overview.get('forward_pe'),
+                            'eps': overview.get('eps'),
+                            'beta': overview.get('beta'),
+                            'dividend_rate': overview.get('dividend_yield'),
                             'dividend_rate_unit': 'decimal_ratio',
                             'company_name': overview.get('company_name', ''),
                             'sector': overview.get('sector', ''),
                             'industry': overview.get('industry', ''),
-                            'fifty_two_week_high': overview.get('52_week_high', 0),
-                            'fifty_two_week_low': overview.get('52_week_low', 0)
+                            'fifty_two_week_high': overview.get('52_week_high'),
+                            'fifty_two_week_low': overview.get('52_week_low')
                         })
 
                     existing_source = stock_data.get('data_source') if stock_data else None
@@ -4545,7 +4557,7 @@ class DataFetcher:
                         # 轉換為標準格式
                         finviz_stock_data = {
                             'ticker': ticker,
-                            'current_price': validated_data.get('price', 0),
+                            'current_price': validated_data.get('price'),
                             'open': None,  # Finviz 不提供當日開盤價
                             'high': None,
                             'low': None,
@@ -4752,7 +4764,7 @@ class DataFetcher:
                 logger.info("  使用 Massive API...")
                 quote_data = self.massive_api_client.get_quote(ticker)
 
-                if quote_data and quote_data.get('current_price', 0) > 0:
+                if quote_data and quote_data.get('current_price') is not None and quote_data.get('current_price') > 0:
                     # 嘗試獲取公司信息補充數據
                     company_info = None
                     try:
@@ -4762,12 +4774,12 @@ class DataFetcher:
 
                     stock_data = {
                         'ticker': ticker,
-                        'current_price': quote_data.get('current_price', 0),
-                        'open': quote_data.get('open', 0),
-                        'high': quote_data.get('high', 0),
-                        'low': quote_data.get('low', 0),
-                        'volume': quote_data.get('volume', 0),
-                        'previous_close': quote_data.get('previous_close', 0),
+                        'current_price': quote_data.get('current_price'),
+                        'open': quote_data.get('open'),
+                        'high': quote_data.get('high'),
+                        'low': quote_data.get('low'),
+                        'volume': quote_data.get('volume'),
+                        'previous_close': quote_data.get('previous_close'),
                         'data_source': 'Massive API'
                     }
                     stock_data = self._stamp_market_payload(
@@ -4783,11 +4795,11 @@ class DataFetcher:
                     # 補充公司信息
                     if company_info:
                         stock_data.update({
-                            'market_cap': company_info.get('market_cap', 0),
-                            'pe_ratio': company_info.get('pe_ratio', 0),
-                            'eps': company_info.get('eps', 0),
-                            'beta': company_info.get('beta', 0),
-                            'dividend_rate': company_info.get('dividend_yield', 0),
+                            'market_cap': company_info.get('market_cap'),
+                            'pe_ratio': company_info.get('pe_ratio'),
+                            'eps': company_info.get('eps'),
+                            'beta': company_info.get('beta'),
+                            'dividend_rate': company_info.get('dividend_yield'),
                             'company_name': company_info.get('company_name', ''),
                             'sector': company_info.get('sector', ''),
                             'industry': company_info.get('industry', '')
@@ -4833,25 +4845,29 @@ class DataFetcher:
             current_price = self._first_positive_number(
                 info.get('currentPrice'),
                 info.get('regularMarketPrice'),
-                default=0.0,
+                default=None,
             )
 
             yahoo_stock_data = {
                 'ticker': ticker,
                 'current_price': current_price,
                 'current_price_source': 'yfinance',
-                'open': self._to_finite_number(info.get('open'), default=0.0),
-                'high': self._to_finite_number(info.get('dayHigh'), default=0.0),
-                'low': self._to_finite_number(info.get('dayLow'), default=0.0),
-                'volume': self._to_finite_number(info.get('volume'), default=0, cast=int),
-                'market_cap': self._to_finite_number(info.get('marketCap'), default=0.0),
-                'pe_ratio': self._to_finite_number(info.get('trailingPE'), default=0.0),
-                'dividend_rate': self._to_finite_number(info.get('dividendRate'), default=0.0),
+                'open': self._to_finite_number(info.get('open'), default=None),
+                'high': self._to_finite_number(info.get('dayHigh'), default=None),
+                'low': self._to_finite_number(info.get('dayLow'), default=None),
+                'volume': self._to_finite_number(info.get('volume'), default=None, cast=int),
+                'market_cap': self._to_finite_number(info.get('marketCap'), default=None),
+                'pe_ratio': self._to_finite_number(info.get('trailingPE'), default=None),
+                'dividend_rate': self._to_finite_number(info.get('dividendRate'), default=None),
                 'dividend_rate_unit': 'annual_per_share',
-                'eps': self._to_finite_number(info.get('trailingEps'), default=0.0),
-                'fifty_two_week_high': self._to_finite_number(info.get('fiftyTwoWeekHigh'), default=0.0),
-                'fifty_two_week_low': self._to_finite_number(info.get('fiftyTwoWeekLow'), default=0.0),
-                'beta': self._to_finite_number(info.get('beta'), default=0.0),
+                'eps': (
+                    self._to_finite_number(info.get('trailingEps'), default=None)
+                    if self._to_finite_number(info.get('trailingEps'), default=None) not in {0, 0.0}
+                    else None
+                ),
+                'fifty_two_week_high': self._to_finite_number(info.get('fiftyTwoWeekHigh'), default=None),
+                'fifty_two_week_low': self._to_finite_number(info.get('fiftyTwoWeekLow'), default=None),
+                'beta': self._to_finite_number(info.get('beta'), default=None),
                 'company_name': info.get('longName', ''),
                 'sector': info.get('sector', ''),
                 'industry': info.get('industry', ''),
@@ -7377,21 +7393,8 @@ class DataFetcher:
             self._record_api_failure('yfinance', f"get_earnings_calendar: {e}")
             self._record_fallback_failure('earnings_calendar', 'yfinance', str(e))
 
-        # 方案3: 最後降級 - 使用歷史業績日期推測
-        try:
-            logger.info("  使用歷史業績日期推測...")
-            estimated_result = self._estimate_earnings_date_from_history(ticker)
-
-            if estimated_result:
-                logger.info(f"* 推測 {ticker} 下次業績日期: {estimated_result['next_earnings_date']} (基於歷史數據)")
-                logger.warning("  ! 注意：此日期為推測值，可能不準確")
-                self._record_fallback('earnings_calendar', 'estimated')
-                return estimated_result
-
-        except Exception as e:
-            logger.error(f"x 歷史推測失敗: {e}")
-            self._record_api_failure('earnings_estimation', str(e))
-            self._record_fallback_failure('earnings_calendar', 'estimated', str(e))
+        # Historical cadence does not establish a provider-confirmed future event date.
+        logger.warning("Earnings calendar unavailable; no provider-confirmed date")
 
         # 所有方案都失敗，輸出完整嘗試路徑
         self._log_attempt_path('earnings_calendar')
@@ -7528,86 +7531,9 @@ class DataFetcher:
             return None
 
     def _estimate_earnings_date_from_history(self, ticker: str) -> Optional[Dict]:
-        """
-        從歷史業績日期推測下次業績日期
-
-        策略:
-        1. 獲取過去的業績日期（如果可用）
-        2. 計算平均間隔（通常為 90 天左右）
-        3. 從最後一次業績日期推測下次日期
-
-        參數:
-            ticker: 股票代碼
-
-        返回:
-            推測的業績日期字典，失敗返回 None
-        """
-        try:
-            # 嘗試獲取歷史業績日期
-            # yfinance 的 earnings_dates 屬性包含歷史業績日期
-            try:
-                earnings_dates_payload = self._get_cached_yfinance_payload(ticker, 'earnings_dates')
-                normalized_earnings_dates = self._extract_yfinance_earnings_dates(earnings_dates_payload)
-
-                if normalized_earnings_dates:
-                    # 獲取最近的業績日期
-                    now_ts = pd.Timestamp(datetime.now())
-                    past_earnings = [ts for ts in normalized_earnings_dates if ts <= now_ts]
-                    latest_earnings = max(past_earnings) if past_earnings else min(normalized_earnings_dates)
-
-                    # 計算距今天數
-                    days_since_last = max((now_ts - latest_earnings).days, 0)
-
-                    # 計算下次業績日期（假設每季度發布，90天間隔）
-                    # 從最後業績日期開始，每次加90天，直到找到未來的日期
-                    next_date = latest_earnings
-                    while (next_date - now_ts).days < 0:
-                        next_date = next_date + timedelta(days=90)
-
-                    # 如果推測日期太遠（超過120天），可能計算有誤，使用保守估計
-                    days_until = (next_date - now_ts).days
-                    if days_until > 120:
-                        next_date = now_ts + timedelta(days=90)
-
-                    result = {
-                        'next_earnings_date': next_date.strftime('%Y-%m-%d'),
-                        'earnings_call_time': 'unknown',
-                        'eps_estimate': 0,
-                        'revenue_estimate': 0,
-                        'data_source': 'estimated',
-                        'is_estimated': True,
-                        'confidence': 'low',
-                        'estimation_basis': f'Last earnings: {latest_earnings.strftime("%Y-%m-%d")}, {days_since_last} days ago'
-                    }
-
-                    logger.debug(f"  推測基礎: 最後業績日期 {latest_earnings.strftime('%Y-%m-%d')}，距今 {days_since_last} 天")
-                    return result
-
-            except AttributeError:
-                # earnings_dates 屬性不存在
-                logger.debug("  yfinance earnings_dates 不可用")
-
-            # 如果無法獲取歷史日期，使用固定的季度推測
-            # 假設公司每季度發布業績（90天）
-            logger.debug("  使用固定季度間隔推測（90天）")
-            next_date = datetime.now() + timedelta(days=90)
-
-            result = {
-                'next_earnings_date': next_date.strftime('%Y-%m-%d'),
-                'earnings_call_time': 'unknown',
-                'eps_estimate': 0,
-                'revenue_estimate': 0,
-                'data_source': 'estimated',
-                'is_estimated': True,
-                'confidence': 'low',
-                'estimation_basis': 'Fixed 90-day interval (no historical data)'
-            }
-
-            return result
-
-        except Exception as e:
-            logger.error(f"x 推測業績日期失敗: {e}")
-            return None
+        """Historical cadence is not a provider-confirmed future event date."""
+        logger.debug("Historical earnings cadence is not used as a future event substitute")
+        return None
 
     def get_dividend_calendar(self, ticker, *, as_of=None):
         """
@@ -7997,20 +7923,20 @@ class DataFetcher:
                 allow_price_inversion=str(option_chain.get('data_source', '') or '').lower().startswith('ibkr'),
             )
 
-            raw_iv = float(preferred_iv['iv']) if preferred_iv is not None else 0.0
-            iv_source_description = preferred_iv['source'] if preferred_iv is not None else 'atm_option'
+            raw_iv = float(preferred_iv['iv']) if preferred_iv is not None else None
+            iv_source_description = preferred_iv['source'] if preferred_iv is not None else None
 
-            iv_result = IVNormalizer.normalize_iv(raw_iv, source='atm_option')
+            iv_result = (IVNormalizer.normalize_iv(raw_iv, source='atm_option') if raw_iv is not None else None)
 
-            if iv_result['is_valid']:
+            if iv_result and iv_result['is_valid']:
                 iv = iv_result['normalized_iv']
                 logger.info(f"  * ATM Call IV: {iv:.2f}% ({iv_source_description})")
 
                 if iv_result['is_abnormal']:
                     logger.warning(f"  ! IV 異常警告: {iv_result['abnormal_reason']}")
-                    put_iv_raw = self._get_option_implied_volatility(put_atm) or 0.0
-                    put_iv_result = IVNormalizer.normalize_iv(put_iv_raw, source='atm_put_option')
-                    if put_iv_result['is_valid'] and not put_iv_result['is_abnormal']:
+                    put_iv_raw = self._get_option_implied_volatility(put_atm)
+                    put_iv_result = (IVNormalizer.normalize_iv(put_iv_raw, source='atm_put_option') if put_iv_raw is not None else None)
+                    if put_iv_result and put_iv_result['is_valid'] and not put_iv_result['is_abnormal']:
                         logger.info(f"  * 使用 Put IV 作為備選: {put_iv_result['normalized_iv']:.2f}%")
                         iv = (iv + put_iv_result['normalized_iv']) / 2
                         logger.info(f"  * 使用 Call/Put IV 平均值: {iv:.2f}%")
@@ -8018,16 +7944,16 @@ class DataFetcher:
                         iv = chain_iv_fallback
                         logger.info(f"  * 使用期權鏈 IV 中位數作為備選: {iv:.2f}%")
                     elif iv <= 0:
-                        iv = 30.0
-                        logger.warning(f"  ! 使用默認 IV: {iv}%")
+                        iv = None
+                        logger.warning("  ! IV unavailable")
             else:
-                logger.error(f"  x IV 值無效: {iv_result['abnormal_reason']}")
+                logger.error("IV unavailable: %s", iv_result.get('abnormal_reason') if iv_result else 'no verified option IV')
                 if chain_iv_fallback is not None:
                     iv = chain_iv_fallback
                     logger.info(f"  * 使用期權鏈 IV 中位數作為備選: {iv:.2f}%")
                 else:
-                    iv = 30.0
-                    logger.warning(f"  ! 使用默認 IV: {iv}%")
+                    iv = None
+                    logger.warning("  ! IV unavailable")
 
             # 5. 基本面數據
             logger.info("\n[步驟5/6] 獲取基本面數據...")
@@ -8115,20 +8041,20 @@ class DataFetcher:
                 'current_price_observed_at': stock_info.get('observed_at'),
                 'current_price_realtime_eligible': stock_info.get('realtime_eligible'),
                 'quote_usable_for_execution': stock_info.get('quote_usable_for_execution'),
-                'stock_open': stock_info.get('open', 0),
-                'stock_high': stock_info.get('high', 0),
-                'stock_low': stock_info.get('low', 0),
-                'volume': stock_info.get('volume', 0),
-                'market_cap': stock_info.get('market_cap', 0),
-                'pe_ratio': stock_info.get('pe_ratio', 0),
+                'stock_open': stock_info.get('open'),
+                'stock_high': stock_info.get('high'),
+                'stock_low': stock_info.get('low'),
+                'volume': stock_info.get('volume'),
+                'market_cap': stock_info.get('market_cap'),
+                'pe_ratio': stock_info.get('pe_ratio'),
                 'eps': eps,
                 'company_name': stock_info.get('company_name', ticker),
                 'sector': stock_info.get('sector', 'Unknown'),
                 'industry': stock_info.get('industry', 'Unknown'),
 
                 # 派息數據
-                'annual_dividend': dividends.get('annual_dividend', 0) if dividends else 0,
-                'dividend_rate': stock_info.get('dividend_rate', 0),
+                'annual_dividend': dividends.get('annual_dividend') if dividends else None,
+                'dividend_rate': stock_info.get('dividend_rate'),
 
                 # ✅ Finviz 額外數據（所有權結構）
                 'insider_own': stock_info.get('insider_own'),
@@ -8177,7 +8103,7 @@ class DataFetcher:
                 # 業績和派息數據
                 'next_earnings_date': earnings_calendar.get('next_earnings_date', '') if earnings_calendar else '',
                 'earnings_call_time': earnings_calendar.get('earnings_call_time', '') if earnings_calendar else '',
-                'eps_estimate': earnings_calendar.get('eps_estimate', 0) if earnings_calendar else 0,
+                'eps_estimate': earnings_calendar.get('eps_estimate') if earnings_calendar else None,
                 'ex_dividend_date': dividend_calendar.get('ex_dividend_date', '') if dividend_calendar else '',
                 'dividend_payment_date': dividend_calendar.get('payment_date', '') if dividend_calendar else '',
                 'dividend_frequency': dividend_calendar.get('frequency', '') if dividend_calendar else '',

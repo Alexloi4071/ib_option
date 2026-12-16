@@ -55,12 +55,12 @@ class ProbabilityCalibrator:
                 probability = sum(1 for item in outcomes if item) / sample_count
                 source = "empirical_bucket"
             else:
-                probability = self.DEFAULT_PRIORS[confidence]
-                source = "conservative_prior"
+                probability = None
+                source = "unavailable"
                 if total_labeled:
                     calibration["warnings"].append(
                         f"{confidence} confidence bucket has only {sample_count} labeled samples; "
-                        "using conservative prior."
+                        "calibrated probability is unavailable."
                     )
             calibration["buckets"][confidence] = {
                 "sample_count": sample_count,
@@ -70,7 +70,9 @@ class ProbabilityCalibrator:
                     else None
                 ),
                 "raw_confidence_probability": self.DEFAULT_PRIORS[confidence],
-                "calibrated_probability": round(probability, 6),
+                "calibrated_probability": (
+                    round(probability, 6) if probability is not None else None
+                ),
                 "confidence_interval": self._wilson_interval(outcomes),
                 "source": source,
             }
@@ -111,8 +113,8 @@ class ProbabilityCalibrator:
         if not bucket:
             bucket = {
                 "sample_count": 0,
-                "calibrated_probability": self.DEFAULT_PRIORS.get(confidence, 0.42),
-                "source": "conservative_prior",
+                "calibrated_probability": None,
+                "source": "unavailable",
             }
 
         rec["calibrated_probability"] = bucket.get("calibrated_probability")
@@ -122,12 +124,13 @@ class ProbabilityCalibrator:
         rec["calibration_status"] = (
             "calibrated"
             if bucket.get("source") in {"empirical_bucket", "isotonic_bucket"}
-            else "sparse_fallback"
+            and bucket.get("calibrated_probability") is not None
+            else "unavailable"
         )
-        if rec["calibration_status"] == "sparse_fallback":
+        if rec["calibration_status"] == "unavailable":
             rec["calibration_warning"] = (
                 f"Only {rec['calibration_sample_count']} labeled samples in the "
-                f"{confidence} bucket; using conservative fallback."
+                f"{confidence} bucket; calibrated probability is unavailable."
             )
         return rec
 
@@ -161,7 +164,7 @@ class ProbabilityCalibrator:
             bucket = ((model.get("buckets") or {}).get(confidence) or {})
             probability = self._safe_float(bucket.get("calibrated_probability"))
             if probability is None:
-                probability = self.DEFAULT_PRIORS.get(confidence, self.DEFAULT_PRIORS["Low"])
+                continue
             points.append((confidence, probability, suitable))
 
         if not points:

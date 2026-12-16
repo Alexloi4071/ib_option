@@ -1,0 +1,29 @@
+Task: G-07 Kill fabricated defaults
+Spec: Codex 最終修改規格 V2.md, G-07
+Tested base commit: 3f5b563
+Session: offline only. No Gateway connection, market-data subscription, order, placeOrder, or live/paper acceptance.
+
+Implementation:
+- DataFetcher missing PE, Beta, OHLC, volume, dividend, quote timestamp, earnings and IV remain None.
+- Module 42 no verified volatility input -> status unavailable, forecast None, confidence None.
+- Module 66 sparse calibration buckets -> source unavailable and calibrated_probability None.
+- Module 21 insufficient historical data -> momentum scores and confidence None.
+- Main VIX, ATR, Delta, IV, capital and earnings-date numeric substitutes removed.
+- ReportGenerator missing health/momentum display -> 未提供, and source timestamps use provider provenance.
+
+Command:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'; python -m pytest tests/test_module42_surface_integration.py tests/test_module47_event_vol_crush.py tests/test_probability_calibration.py tests/test_yfinance_resilience.py tests/test_g07_no_fabricated_defaults.py tests/test_option_calculation_units.py tests/test_provider_degradation_governance.py -q
+
+Result:
+73 passed, 1 warning. Existing eventkit asyncio deprecation warning.
+
+Dedicated G-07 command:
+$env:IBKR_ENABLED='False'; python -m pytest tests/test_g07_no_fabricated_defaults.py -q
+Result: 1 passed, 1 warning.
+
+Compile:
+python -m compileall -q main.py data_layer/data_fetcher.py calculation_layer/module21_momentum_filter.py calculation_layer/module42_volatility_forecast.py calculation_layer/module66_probability_calibration.py output_layer/report_generator.py tests/test_g07_no_fabricated_defaults.py
+Result: PASS.
+
+Known unrelated failure:
+tests/test_data_fetcher_default_expiry_integration.py::test_complete_analysis_data_requests_nearest_listed_expiry_in_default_window fails before its hook because the current US options session calendar rejects its fixed date. This is outside G-07 fallback logic.

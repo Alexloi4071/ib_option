@@ -26,12 +26,12 @@ logger = logging.getLogger(__name__)
 class MomentumResult:
     """動量分析結果"""
     ticker: str
-    momentum_score: float  # 0-1之間，越高表示動量越強
-    price_momentum: float  # 價格動量得分
-    volume_momentum: float  # 成交量動量得分
-    relative_strength: float  # 相對強度得分
+    momentum_score: Optional[float]  # 0-1之間，越高表示動量越強
+    price_momentum: Optional[float]  # 價格動量得分
+    volume_momentum: Optional[float]  # 成交量動量得分
+    relative_strength: Optional[float]  # 相對強度得分
     recommendation: str  # 建議
-    confidence: str  # 信心度
+    confidence: Optional[str]  # 信心度
     calculation_date: str
     
     # 詳細數據
@@ -44,18 +44,18 @@ class MomentumResult:
         """轉換為字典"""
         return {
             'ticker': self.ticker,
-            'momentum_score': round(self.momentum_score, 4),
-            'price_momentum': round(self.price_momentum, 4),
-            'volume_momentum': round(self.volume_momentum, 4),
-            'relative_strength': round(self.relative_strength, 4),
+            'momentum_score': round(self.momentum_score, 4) if self.momentum_score is not None else None,
+            'price_momentum': round(self.price_momentum, 4) if self.price_momentum is not None else None,
+            'volume_momentum': round(self.volume_momentum, 4) if self.volume_momentum is not None else None,
+            'relative_strength': round(self.relative_strength, 4) if self.relative_strength is not None else None,
             'recommendation': self.recommendation,
             'confidence': self.confidence,
             'calculation_date': self.calculation_date,
             'details': {
-                'price_change_1m': round(self.price_change_1m, 2) if self.price_change_1m else None,
-                'price_change_3m': round(self.price_change_3m, 2) if self.price_change_3m else None,
-                'volume_trend': round(self.volume_trend, 2) if self.volume_trend else None,
-                'rs_vs_spy': round(self.rs_vs_spy, 2) if self.rs_vs_spy else None
+                'price_change_1m': round(self.price_change_1m, 2) if self.price_change_1m is not None else None,
+                'price_change_3m': round(self.price_change_3m, 2) if self.price_change_3m is not None else None,
+                'volume_trend': round(self.volume_trend, 2) if self.volume_trend is not None else None,
+                'rs_vs_spy': round(self.rs_vs_spy, 2) if self.rs_vs_spy is not None else None
             }
         }
 
@@ -373,12 +373,12 @@ class MomentumFilter:
         """創建中性結果（當數據不足時）"""
         return MomentumResult(
             ticker=ticker,
-            momentum_score=0.5,
-            price_momentum=0.5,
-            volume_momentum=0.5,
-            relative_strength=0.5,
+            momentum_score=None,
+            price_momentum=None,
+            volume_momentum=None,
+            relative_strength=None,
             recommendation="數據不足 - 無法判斷動量",
-            confidence="Low",
+            confidence=None,
             calculation_date=calculation_date
         )
     

@@ -35,9 +35,9 @@ def _weighted_average(items: Iterable[tuple[float, float]]) -> Optional[float]:
 class VolatilityForecastResult:
     status: str
     forecast_horizon_days: int
-    forecast_volatility: float
-    forecast_volatility_percent: float
-    confidence: str
+    forecast_volatility: Optional[float]
+    forecast_volatility_percent: Optional[float]
+    confidence: Optional[str]
     model_name: str
     components: Dict[str, Any]
 
@@ -45,8 +45,14 @@ class VolatilityForecastResult:
         return {
             "status": self.status,
             "forecast_horizon_days": self.forecast_horizon_days,
-            "forecast_volatility": round(self.forecast_volatility, 6),
-            "forecast_volatility_percent": round(self.forecast_volatility_percent, 2),
+            "forecast_volatility": (
+                round(self.forecast_volatility, 6)
+                if self.forecast_volatility is not None else None
+            ),
+            "forecast_volatility_percent": (
+                round(self.forecast_volatility_percent, 2)
+                if self.forecast_volatility_percent is not None else None
+            ),
             "confidence": self.confidence,
             "model_name": self.model_name,
             "components": self.components,
@@ -96,9 +102,6 @@ class VolatilityForecastEnsemble:
         realized_values = list(realized_inputs.values())
 
         realized_anchor = median(realized_values) if realized_values else None
-        if realized_anchor is None and current_iv is not None:
-            realized_anchor = decimal_vol(current_iv)
-
         iv_decimal = decimal_vol(current_iv)
 
         smile_context = volatility_surface or {}
@@ -201,7 +204,15 @@ class VolatilityForecastEnsemble:
             ]
         )
         if candidate is None:
-            candidate = iv_decimal or realized_anchor or 0.20
+            return VolatilityForecastResult(
+                status="unavailable",
+                forecast_horizon_days=self.forecast_horizon_days,
+                forecast_volatility=None,
+                forecast_volatility_percent=None,
+                confidence=None,
+                model_name="volatility_forecast_ensemble",
+                components=components,
+            ).to_dict()
 
         forecast_vol = max(0.01, float(candidate) * (1.0 + expiry_bias * horizon_weight))
 
@@ -209,13 +220,15 @@ class VolatilityForecastEnsemble:
             spread = max(realized_values) - min(realized_values)
             confidence_score = max(0.0, 1.0 - min(0.9, spread / max(median(realized_values), 0.0001)))
         else:
-            confidence_score = 0.45
+            confidence_score = None
 
-        if iv_decimal is not None and realized_anchor is not None:
+        if confidence_score is not None and iv_decimal is not None and realized_anchor is not None:
             blend_gap = abs(iv_decimal - realized_anchor)
             confidence_score = max(0.0, min(1.0, confidence_score - min(0.25, blend_gap * 1.5)))
 
-        if confidence_score >= 0.75:
+        if confidence_score is None:
+            confidence = None
+        elif confidence_score >= 0.75:
             confidence = "High"
         elif confidence_score >= 0.5:
             confidence = "Medium"

@@ -46,7 +46,7 @@ def test_probability_calibrator_uses_empirical_bucket_when_sample_sufficient():
     assert high_bucket["calibrated_probability"] == 0.6
 
 
-def test_probability_calibrator_sparse_bucket_uses_conservative_prior():
+def test_probability_calibrator_sparse_bucket_is_unavailable():
     records = [_labeled_record("Medium", True, 1)]
 
     model = ProbabilityCalibrator(min_bucket_samples=5).fit(records)
@@ -55,9 +55,9 @@ def test_probability_calibrator_sparse_bucket_uses_conservative_prior():
         model,
     )
 
-    assert model["buckets"]["Medium"]["source"] == "conservative_prior"
-    assert recommendation["calibration_status"] == "sparse_fallback"
-    assert recommendation["calibrated_probability"] == ProbabilityCalibrator.DEFAULT_PRIORS["Medium"]
+    assert model["buckets"]["Medium"]["source"] == "unavailable"
+    assert recommendation["calibration_status"] == "unavailable"
+    assert recommendation["calibrated_probability"] is None
 
 
 def test_probability_calibrator_reports_brier_and_curve_data():
