@@ -30,6 +30,8 @@ def _option_row(
         'theta': -0.05,
         'vega': 0.12,
         'rho': 0.03,
+        'open_interest_as_of': '2026-04-14T16:00:00-04:00',
+        'open_interest_as_of_source': 'saved_local_oi_history',
     }
 
 

@@ -13,6 +13,8 @@ _NON_EXECUTABLE_CONDITIONS = {
     "not firm", "not_firm", "closed", "halted", "suspended",
 }
 _EASTERN = ZoneInfo("America/New_York")
+INFERRED_OPEN_INTEREST_AS_OF_SOURCE = "inferred_previous_trading_day_close"
+SAVED_OPEN_INTEREST_AS_OF_SOURCE = "saved_local_oi_history"
 
 
 def is_degraded_market_data(value: Any) -> bool:
@@ -99,6 +101,55 @@ def _open_interest_timestamps(row: Dict[str, Any]) -> tuple[str | None, str | No
     )
     return as_of, observed_at
 
+
+def infer_open_interest_as_of(
+    observed_at: Any,
+) -> tuple[str | None, str | None]:
+    """Infer the preceding NYSE close for liquidity labels only.
+
+    IBKR's option OI tick does not carry an effective date.  This helper keeps
+    the approved inference in one place and returns an explicit provenance
+    label so downstream calculations can reject it for OI changes or other
+    OI-derived signals.
+    """
+    parsed = _parse_timestamp(observed_at)
+    if parsed is None:
+        return None, None
+    try:
+        as_of_date = previous_trading_day(parsed)
+    except (TypeError, ValueError, RuntimeError):
+        return None, None
+    return (
+        datetime.combine(as_of_date, time(16, 0), tzinfo=_EASTERN).isoformat(),
+        INFERRED_OPEN_INTEREST_AS_OF_SOURCE,
+    )
+
+
+def is_verified_saved_open_interest(row: Dict[str, Any]) -> bool:
+    """Return whether a row has explicit saved-history OI provenance."""
+    source = _text_or_none(row.get("open_interest_as_of_source"))
+    if source != SAVED_OPEN_INTEREST_AS_OF_SOURCE:
+        return False
+    as_of = row.get("open_interest_as_of") or row.get("openInterestAsOf")
+    return _parse_timestamp(as_of) is not None
+
+
+def is_inferred_open_interest(row: Dict[str, Any]) -> bool:
+    """Return whether a row carries the liquidity-only inferred OI label."""
+    return _text_or_none(row.get("open_interest_as_of_source")) == INFERRED_OPEN_INTEREST_AS_OF_SOURCE
+
+
+def normalize_open_interest_provenance(row: Dict[str, Any]) -> Dict[str, Any]:
+    """Remove unsupported provider-as-of claims from a copied row."""
+    normalized = dict(row or {})
+    source = _text_or_none(normalized.get("open_interest_as_of_source"))
+    if source == "ibkr_api":
+        normalized["open_interest_as_of"] = None
+        normalized["openInterestAsOf"] = None
+        normalized["open_interest_as_of_source"] = None
+        normalized["open_interest_as_of_status"] = "unavailable"
+    return normalized
+
 def assess_ibkr_quote(
     row: Dict[str, Any], *, max_age_seconds: int | None = None, now: Any = None
 ) -> Dict[str, Any]:
@@ -170,6 +221,12 @@ def assess_ibkr_quote(
     oi_age = row.get("open_interest_age_days")
     oi_as_of, oi_observed_at = _open_interest_timestamps(row)
     oi_as_of_source = _text_or_none(row.get("open_interest_as_of_source"))
+    # Historical artifacts sometimes called the effective date an IBKR API
+    # value.  The provider does not supply that date, so never preserve that
+    # claim in normalized provenance.
+    if oi_as_of_source == "ibkr_api":
+        oi_as_of = None
+        oi_as_of_source = None
     oi_source = _text_or_none(
         row.get("open_interest_source") or row.get("openInterestSource")
     )
@@ -178,11 +235,10 @@ def assess_ibkr_quote(
         oi_value = row.get("openInterest")
     has_oi_value = not _is_missing(oi_value)
     if not oi_as_of and has_oi_value and oi_observed_at:
-        try:
-            as_of_date = previous_trading_day(oi_observed_at)
-            oi_as_of = datetime.combine(as_of_date, time(16, 0), tzinfo=_EASTERN).isoformat()
-            oi_as_of_source = "inferred_previous_trading_day_close"
-        except (TypeError, ValueError, RuntimeError):
+        oi_as_of, inferred_source = infer_open_interest_as_of(oi_observed_at)
+        if oi_as_of and inferred_source:
+            oi_as_of_source = inferred_source
+        else:
             warnings.append("open_interest_as_of_inference_unavailable")
     oi_as_of_status = "available" if oi_as_of else "unavailable"
     if oi_as_of and _parse_timestamp(oi_as_of) is None:
@@ -294,6 +350,12 @@ def assess_ibkr_quote(
         warnings.append("self_calculated_greeks_fallback")
     if str(iv_source).lower() in {"local_calculator_fallback", "self_calculated", "default"}:
         warnings.append("self_calculated_iv_fallback")
+    oi_age_severity = (
+        "INFO" if oi_freshness == "fresh"
+        else "WARNING" if oi_freshness in {"stale_2_5_days", "stale_over_5_days", "stale"}
+        else "WARNING" if oi_freshness in {"unknown", "unavailable"} and has_oi_value
+        else "INFO"
+    )
     return {"source_priority": "ibkr", "greeks_priority": "ibkr_then_self_calculated",
             "bid_ask_estimated": bid_ask_estimated,
             "bid_ask_source": bid_ask_source,
@@ -325,6 +387,7 @@ def assess_ibkr_quote(
             "open_interest_age_days": round(oi_age_calendar_days, 6) if oi_age_calendar_days is not None else None,
             "open_interest_age_trading_days": oi_age_trading_days,
             "open_interest_freshness": oi_freshness,
+            "open_interest_age_severity": oi_age_severity,
             "spread_pct": round(spread_pct, 4) if spread_pct is not None else None,
             "warnings": warnings, "status": "degraded" if warnings else "good",
             "iv_source": iv_source, "greeks_source": greek_source,

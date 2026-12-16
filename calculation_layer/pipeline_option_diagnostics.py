@@ -712,12 +712,13 @@ class OptionPipelineDiagnostics:
         execution_gate_warnings = (
             'stale_quote', 'crossed_market', 'one_sided_or_missing_quote', 'quote_size_unavailable',
             'exchange_provenance_missing', 'quote_condition_unverified',
-            'open_interest_not_fresh',
             'non_executable_quote_condition',
             'estimated_bid_ask', 'quote_freshness_unknown',
             'invalid_quote_timestamp',
         )
-        execution_blocked = quality_status == 'degraded' and any(item in quality_warnings for item in execution_gate_warnings)
+        execution_blocked = quality_status == 'degraded' and any(
+            item in execution_gate_warnings for item in quality_warnings
+        )
         return {
             **evaluated,
             'strategy_name': self.STRATEGY_LABELS[strategy_key],

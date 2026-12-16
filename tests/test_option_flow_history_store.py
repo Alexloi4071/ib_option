@@ -9,7 +9,13 @@ from output_layer.output_manager import OutputPathManager
 from scripts.backfill_option_flow_history import backfill_option_flow_history
 
 
-def _snapshot(open_interest_call: int, open_interest_put: int, *, call_volume: int = 120) -> dict:
+def _snapshot(
+    open_interest_call: int,
+    open_interest_put: int,
+    *,
+    call_volume: int = 120,
+    oi_as_of: str = "2026-05-27T16:00:00-04:00",
+) -> dict:
     return {
         "metadata": {
             "ticker": "NVDA",
@@ -37,6 +43,8 @@ def _snapshot(open_interest_call: int, open_interest_put: int, *, call_volume: i
                 "mid_price": 5.1,
                 "market_price": 5.1,
                 "open_interest": open_interest_call,
+                "open_interest_as_of": oi_as_of,
+                "open_interest_as_of_source": "saved_local_oi_history",
                 "volume": call_volume,
                 "implied_volatility": 0.42,
                 "delta": 0.48,
@@ -57,6 +65,8 @@ def _snapshot(open_interest_call: int, open_interest_put: int, *, call_volume: i
                 "mid_price": 4.2,
                 "market_price": 4.2,
                 "open_interest": open_interest_put,
+                "open_interest_as_of": oi_as_of,
+                "open_interest_as_of_source": "saved_local_oi_history",
                 "volume": 40,
                 "implied_volatility": 0.41,
                 "delta": -0.39,
@@ -75,7 +85,7 @@ def test_option_flow_history_detects_opening_build_and_bias(tmp_path: Path):
     output_manager = OutputPathManager(str(tmp_path / "output"))
     store = OptionFlowHistoryStore(output_manager)
     previous = _snapshot(100, 300)
-    current = _snapshot(220, 280)
+    current = _snapshot(220, 280, oi_as_of="2026-05-28T16:00:00-04:00")
 
     observation = store.build_observation(
         ticker="NVDA",
@@ -115,7 +125,7 @@ def test_option_snapshot_store_writes_flow_history_next_to_snapshot(tmp_path: Pa
     output_manager = OutputPathManager(str(tmp_path / "output"))
     store = OptionSnapshotStore(output_manager)
     previous = _snapshot(100, 300)
-    current = _snapshot(220, 280)
+    current = _snapshot(220, 280, oi_as_of="2026-05-28T16:00:00-04:00")
 
     store.save_snapshot("NVDA", "20260528_093000", previous)
     store.save_snapshot("NVDA", "20260528_100000", current)
@@ -134,7 +144,7 @@ def test_backfill_option_flow_history_is_dry_run_by_default(tmp_path: Path):
     output_manager = OutputPathManager(str(tmp_path / "output"))
     store = OptionSnapshotStore(output_manager)
     previous = _snapshot(100, 300)
-    current = _snapshot(220, 280)
+    current = _snapshot(220, 280, oi_as_of="2026-05-28T16:00:00-04:00")
 
     store.get_snapshot_path("NVDA", "20260528_093000")
     store._write_json(store.get_snapshot_path("NVDA", "20260528_093000"), previous)
@@ -171,7 +181,7 @@ def test_backfill_option_flow_history_apply_builds_comparable_history(tmp_path: 
     output_manager = OutputPathManager(str(tmp_path / "output"))
     store = OptionSnapshotStore(output_manager)
     previous = _snapshot(100, 300)
-    current = _snapshot(220, 280)
+    current = _snapshot(220, 280, oi_as_of="2026-05-28T16:00:00-04:00")
 
     store._write_json(store.get_snapshot_path("NVDA", "20260528_093000"), previous)
     store._write_json(store.get_snapshot_path("NVDA", "20260528_100000"), current)
@@ -209,7 +219,12 @@ def test_flow_history_downgrades_bias_without_volume_support(tmp_path: Path):
     output_manager = OutputPathManager(str(tmp_path / "output"))
     store = OptionFlowHistoryStore(output_manager)
     previous = _snapshot(100, 300)
-    current = _snapshot(220, 280, call_volume=0)
+    current = _snapshot(
+        220,
+        280,
+        call_volume=0,
+        oi_as_of="2026-05-28T16:00:00-04:00",
+    )
 
     observation = store.build_observation(
         ticker="NVDA",

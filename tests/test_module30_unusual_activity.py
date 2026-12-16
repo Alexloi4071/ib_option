@@ -116,6 +116,8 @@ def test_module30_explicit_zero_oi_keeps_zero_oi_signal():
         'volume': 200,
         'openInterest': 0,
         'lastPrice': 3.5,
+        'open_interest_as_of': '2026-11-27T16:00:00-05:00',
+        'open_interest_as_of_source': 'saved_local_oi_history',
     }])
     puts = pd.DataFrame(columns=['strike', 'volume', 'openInterest', 'lastPrice'])
 
@@ -128,6 +130,40 @@ def test_module30_explicit_zero_oi_keeps_zero_oi_signal():
     assert zero_oi_signals
     assert zero_oi_signals[0].metrics['open_interest'] == 0.0
     assert zero_oi_signals[0].metrics['ratio'] is None
+
+
+def test_module30_inferred_oi_produces_no_oi_or_uoa_signal():
+    analyzer = UnusualActivityAnalyzer()
+    calls = pd.DataFrame([{
+        'strike': 100.0,
+        'volume': 200,
+        'openInterest': 200,
+        'lastPrice': 3.5,
+        'open_interest_as_of': '2026-11-27T16:00:00-05:00',
+        'open_interest_as_of_source': 'inferred_previous_trading_day_close',
+    }])
+
+    result = analyzer.analyze_chain(calls, pd.DataFrame())
+
+    assert result['oi_provenance_status'] == 'inferred'
+    assert result['oi_signal_bonus_allowed'] is False
+    assert result['calls'] == []
+
+
+def test_module30_deleted_oi_asof_stays_without_oi_signal():
+    analyzer = UnusualActivityAnalyzer()
+    calls = pd.DataFrame([{
+        'strike': 100.0,
+        'volume': 200,
+        'openInterest': 200,
+        'lastPrice': 3.5,
+        'open_interest_as_of_source': 'saved_local_oi_history',
+    }])
+
+    result = analyzer.analyze_chain(calls, pd.DataFrame())
+
+    assert result['oi_provenance_status'] == 'unverified'
+    assert result['calls'] == []
 
 
 def test_module30_formatter_shows_oi_history_context(tmp_path):

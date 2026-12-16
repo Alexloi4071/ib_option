@@ -16,6 +16,8 @@ from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from calculation_layer.ibkr_quote_quality import is_verified_saved_open_interest
+
 logger = logging.getLogger(__name__)
 
 
@@ -172,14 +174,14 @@ class AdvancedMetricsAnalyzer:
             if rows.empty:
                 continue
             has_oi_rows = True
-            if 'open_interest_as_of_source' not in rows.columns or 'open_interest_as_of' not in rows.columns:
+            row_records = rows.to_dict('records')
+            if not all(is_verified_saved_open_interest(row) for row in row_records):
                 return False, None
-            if not rows['open_interest_as_of_source'].eq('saved_local_oi_history').all():
+            row_dates = [str(row.get('open_interest_as_of') or '')[:10] for row in row_records]
+            parsed_dates = pd.to_datetime(row_dates, format="%Y-%m-%d", errors="coerce")
+            if not row_dates or any(not value for value in row_dates) or parsed_dates.isna().any():
                 return False, None
-            row_dates = rows['open_interest_as_of'].dropna().astype(str).str[:10]
-            if len(row_dates) != len(rows) or pd.to_datetime(row_dates, format="%Y-%m-%d", errors="coerce").isna().any():
-                return False, None
-            dates.update(row_dates.tolist())
+            dates.update(row_dates)
 
         if not has_oi_rows or len(dates) != 1:
             return False, None

@@ -65,6 +65,30 @@ def test_module31_does_not_use_inferred_oi_as_of_for_oi_metrics():
     assert result['pcr_volume'] == 1.0
 
 
+def test_module31_deleted_oi_asof_stays_unavailable():
+    analyzer = AdvancedMetricsAnalyzer()
+    calls = pd.DataFrame([{
+        'strike': 100.0,
+        'openInterest': 100,
+        'gamma': 0.020,
+        'underlying_shares_per_contract': 100,
+        'open_interest_as_of_source': 'saved_local_oi_history',
+    }])
+    puts = pd.DataFrame([{
+        'strike': 100.0,
+        'openInterest': 100,
+        'gamma': 0.018,
+        'underlying_shares_per_contract': 100,
+        'open_interest_as_of_source': 'saved_local_oi_history',
+    }])
+
+    result = analyzer.calculate_metrics(calls, puts, current_price=102.0).to_dict()
+
+    assert result['oi_history_status'] == 'no_oi_history'
+    assert result['max_pain'] is None
+    assert result['total_gex'] is None
+
+
 def test_module31_normalizes_open_interest_alias_and_computes_valid_metrics():
     analyzer = AdvancedMetricsAnalyzer()
     calls = pd.DataFrame(

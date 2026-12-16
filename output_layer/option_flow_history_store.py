@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from output_layer.output_manager import OutputPathManager
+from calculation_layer.ibkr_quote_quality import is_verified_saved_open_interest
 
 logger = logging.getLogger(__name__)
 
@@ -212,6 +213,13 @@ class OptionFlowHistoryStore:
         record = {
             "contract_key": self._contract_lookup_key(current),
             "contract_symbol": current.get("contract_symbol"),
+            "contract_identity": current.get("contract_identity"),
+            "conId": current.get("conId", current.get("con_id")),
+            "localSymbol": current.get("localSymbol", current.get("local_symbol")),
+            "tradingClass": current.get("tradingClass", current.get("trading_class")),
+            "currency": current.get("currency"),
+            "multiplier": current.get("multiplier", current.get("contract_multiplier")),
+            "right": current.get("right") or ("C" if option_type == "call" else "P"),
             "expiration": expiration,
             "option_type": option_type,
             "strike": strike,
@@ -222,6 +230,14 @@ class OptionFlowHistoryStore:
             "last_price": self._safe_float(current.get("last_price")),
             "market_price": self._safe_float(current.get("market_price")),
             "open_interest": self._safe_float(current.get("open_interest")),
+            "open_interest_source": current.get("open_interest_source"),
+            "open_interest_as_of": current.get("open_interest_as_of"),
+            "open_interest_as_of_status": current.get("open_interest_as_of_status"),
+            "open_interest_as_of_source": current.get("open_interest_as_of_source"),
+            "open_interest_observed_at": current.get("open_interest_observed_at"),
+            "open_interest_age_days": self._safe_float(current.get("open_interest_age_days")),
+            "open_interest_age_trading_days": self._safe_float(current.get("open_interest_age_trading_days")),
+            "open_interest_age_severity": current.get("open_interest_age_severity"),
             "volume": self._safe_float(current.get("volume")),
             "implied_volatility": self._safe_float(current.get("implied_volatility")),
             "delta": self._safe_float(current.get("delta")),
@@ -231,25 +247,73 @@ class OptionFlowHistoryStore:
             "rho": self._safe_float(current.get("rho")),
             "market_data_type": current.get("market_data_type"),
             "outside_rth": current.get("outside_rth"),
+            "data_source": current.get("data_source") or current.get("option_chain_source"),
+            "option_chain_source": current.get("option_chain_source"),
+            "source_timestamp": current.get("source_timestamp"),
+            "observed_at": current.get("observed_at") or current.get("quote_observed_at"),
+            "quote_observed_at": current.get("quote_observed_at") or current.get("observed_at"),
+            "exchange": current.get("exchange") or current.get("primaryExchange"),
+            "primaryExchange": current.get("primaryExchange"),
+            "bid_exchange": current.get("bid_exchange"),
+            "ask_exchange": current.get("ask_exchange"),
+            "last_exchange": current.get("last_exchange"),
+            "quote_condition": current.get("quote_condition"),
+            "quote_condition_source": current.get("quote_condition_source"),
+            "quote_condition_available": current.get("quote_condition_available"),
+            "quote_condition_status": current.get("quote_condition_status"),
+            "quote_provenance": current.get("quote_provenance"),
+            "quote_quality_warnings": list(current.get("quote_quality_warnings") or []),
             "data_quality": current.get("data_quality"),
             "greeks_source": current.get("greeks_source"),
             "warnings": list(current.get("warnings") or []),
         }
 
-        self._attach_change_fields(record, previous)
+        allow_oi_comparison = self._oi_comparison_allowed(current, previous)
+        self._attach_change_fields(record, previous, allow_oi_comparison=allow_oi_comparison)
         record["volume_oi_ratio"] = self._ratio(record.get("volume"), record.get("open_interest"))
         record["flow_score"] = self._flow_score(record)
-        record["flow_classification"] = self._classify_flow(record, previous is not None)
-        record["flow_notes"] = self._build_flow_notes(record, previous is not None)
+        record["flow_classification"] = self._classify_flow(
+            record,
+            previous is not None and allow_oi_comparison,
+        )
+        record["flow_notes"] = self._build_flow_notes(
+            record,
+            previous is not None and allow_oi_comparison,
+        )
+        if not allow_oi_comparison and previous is not None:
+            record["flow_notes"].append(
+                "OI comparison withheld because both observations lack verified saved OI history."
+            )
         return record
+
+    @staticmethod
+    def _oi_comparison_allowed(
+        current: Dict[str, Any],
+        previous: Dict[str, Any] | None,
+    ) -> bool:
+        """Require verified saved OI dates on both sides of a comparison."""
+        if not isinstance(previous, dict):
+            return False
+        if not is_verified_saved_open_interest(current):
+            return False
+        if not is_verified_saved_open_interest(previous):
+            return False
+        current_date = str(current.get("open_interest_as_of") or "")[:10]
+        previous_date = str(previous.get("open_interest_as_of") or "")[:10]
+        return bool(current_date and previous_date and current_date > previous_date)
 
     def _attach_change_fields(
         self,
         record: Dict[str, Any],
         previous: Dict[str, Any] | None,
+        *,
+        allow_oi_comparison: bool = True,
     ) -> None:
         previous = previous or {}
-        previous_oi = self._safe_float(previous.get("open_interest"))
+        previous_oi = (
+            self._safe_float(previous.get("open_interest"))
+            if allow_oi_comparison else None
+        )
         previous_market_price = self._safe_float(previous.get("market_price"))
         previous_iv = self._safe_float(previous.get("implied_volatility"))
         previous_delta = self._safe_float(previous.get("delta"))

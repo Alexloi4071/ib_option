@@ -630,6 +630,22 @@ class OptionSnapshotStore:
         return {
             "contract_key": f"{expiration or 'unknown'}::{option_type}::{strike:.4f}",
             "contract_symbol": row.get("contractSymbol", row.get("contract_symbol")),
+            "contract_identity": copy.deepcopy(row.get("contract_identity"))
+            if isinstance(row.get("contract_identity"), dict) else {
+                key: row.get(key)
+                for key in (
+                    "conId", "con_id", "localSymbol", "local_symbol",
+                    "tradingClass", "trading_class", "currency", "multiplier",
+                    "right", "ticker", "symbol", "expiration", "expiry", "strike",
+                )
+                if row.get(key) is not None
+            },
+            "conId": row.get("conId", row.get("con_id")),
+            "localSymbol": row.get("localSymbol", row.get("local_symbol")),
+            "tradingClass": row.get("tradingClass", row.get("trading_class")),
+            "currency": row.get("currency"),
+            "multiplier": row.get("multiplier", row.get("contract_multiplier")),
+            "right": row.get("right") or ("C" if option_type == "call" else "P"),
             "expiration": expiration,
             "option_type": option_type,
             "strike": strike,
@@ -640,6 +656,14 @@ class OptionSnapshotStore:
             "last_price": last_price,
             "market_price": market_price,
             "open_interest": self._safe_int(row.get("openInterest", row.get("open_interest"))),
+            "open_interest_source": row.get("open_interest_source") or row.get("openInterestSource"),
+            "open_interest_as_of": row.get("open_interest_as_of") or row.get("openInterestAsOf"),
+            "open_interest_as_of_status": row.get("open_interest_as_of_status"),
+            "open_interest_as_of_source": row.get("open_interest_as_of_source"),
+            "open_interest_observed_at": row.get("open_interest_observed_at"),
+            "open_interest_age_days": self._safe_float(row.get("open_interest_age_days")),
+            "open_interest_age_trading_days": self._safe_int(row.get("open_interest_age_trading_days")),
+            "open_interest_age_severity": row.get("open_interest_age_severity"),
             "volume": self._safe_int(row.get("volume")),
             "implied_volatility": self._normalize_ratio(
                 row.get("impliedVolatility", row.get("implied_volatility"))
@@ -650,8 +674,26 @@ class OptionSnapshotStore:
             "vega": self._safe_float(row.get("vega")),
             "rho": self._safe_float(row.get("rho")),
             "greeks_source": row.get("greeks_source"),
+            "data_source": row.get("data_source") or row.get("option_chain_source"),
+            "option_chain_source": row.get("option_chain_source"),
+            "source_timestamp": row.get("source_timestamp") or row.get("quote_source_timestamp"),
+            "observed_at": row.get("observed_at") or row.get("quote_observed_at"),
+            "quote_observed_at": row.get("quote_observed_at") or row.get("observed_at"),
+            "quote_age_seconds": self._safe_float(row.get("quote_age_seconds")),
             "market_data_type": row.get("market_data_type"),
             "outside_rth": row.get("outside_rth"),
+            "exchange": row.get("exchange") or row.get("primaryExchange"),
+            "primaryExchange": row.get("primaryExchange"),
+            "bid_exchange": row.get("bid_exchange"),
+            "ask_exchange": row.get("ask_exchange"),
+            "last_exchange": row.get("last_exchange"),
+            "quote_condition": row.get("quote_condition") or row.get("quote_conditions"),
+            "quote_condition_source": row.get("quote_condition_source"),
+            "quote_condition_available": row.get("quote_condition_available"),
+            "quote_condition_status": row.get("quote_condition_status"),
+            "quote_provenance": copy.deepcopy(row.get("quote_provenance"))
+            if isinstance(row.get("quote_provenance"), dict) else None,
+            "quote_quality_warnings": list(row.get("quote_quality_warnings") or []),
             "data_quality": row.get("data_quality"),
             "warnings": list(row.get("warnings") or []),
         }

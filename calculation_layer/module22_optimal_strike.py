@@ -376,6 +376,9 @@ class StrikeAnalysis:
             'expected_move_fit': self.expected_move_fit,
             'event_risk_penalty': round(self.event_risk_penalty, 2),
             'event_volatility_context': self.event_volatility_context,
+            'unusual_activity_score': round(self.unusual_activity_score, 2),
+            'unusual_activity_signals': list(self.unusual_activity_signals),
+            'bonus_score': round(self.bonus_score, 2),
             'expected_value_payload': self.expected_value_payload,
             'expected_value_score': round(self.expected_value_score, 2),
             'expected_value_per_contract': round(self.expected_value_per_contract, 2),
@@ -1109,6 +1112,40 @@ class OptimalStrikeCalculator:
                 return self._create_empty_result("期權鏈數據為空")
 
             chain_work = self._work_for_chain(option_chain, current_price, pricing_days_to_expiration)
+            # --- 異動偵測 (Module 30) ---
+            # 在過濾行使價之前進行全鏈分析，以免漏掉遠價外的大單
+            uoa_signals = {}
+            uoa_bonus_allowed = False
+            try:
+                uoa_analyzer = self._get_uoa_analyzer()
+                if uoa_analyzer:
+                    # 構建 DataFrame 用於分析
+                    calls_df = pd.DataFrame(option_chain.get('calls', []))
+                    puts_df = pd.DataFrame(option_chain.get('puts', []))
+
+                    uoa_results = uoa_analyzer.analyze_chain(calls_df, puts_df)
+                    # Volume and premium activity can remain diagnostic, but
+                    # it may change the Module 22 ranking only when the OI
+                    # rows have verified saved-history provenance.  An
+                    # inferred previous-close label is liquidity-only.
+                    uoa_bonus_allowed = bool(uoa_results.get('oi_signal_bonus_allowed'))
+
+                    # 建立索引：(strike, option_type) -> [signals]
+                    for signal in uoa_results.get('calls', []):
+                        key = (signal.strike, 'call')
+                        if key not in uoa_signals: uoa_signals[key] = []
+                        uoa_signals[key].append(signal)
+
+                    for signal in uoa_results.get('puts', []):
+                        key = (signal.strike, 'put')
+                        if key not in uoa_signals: uoa_signals[key] = []
+                        uoa_signals[key].append(signal)
+            except Exception as e:
+                logger.warning(f"! 異動偵測失敗: {e}")
+
+            # 新邏輯：從 ATM 行使價向上和向下各取最多 20 個行使價
+            # 1. 先按行使價排序所有期權
+            sorted_options = sorted(options_data, key=lambda x: x.get('strike', 0))
 
             if 'surface' not in chain_work:
                 surface = self._build_surface_from_option_chain(
@@ -1347,6 +1384,9 @@ class OptimalStrikeCalculator:
                     'premium_greeks': s.premium_greeks,
                     'volume': s.volume,
                     'open_interest': s.open_interest,
+                    'unusual_activity_score': round(s.unusual_activity_score, 2),
+                    'unusual_activity_signals': list(s.unusual_activity_signals),
+                    'bonus_score': round(s.bonus_score, 2),
                     'raw_volume': s.raw_volume,
                     'raw_open_interest': s.raw_open_interest,
                     'raw_delta': s.raw_delta,
@@ -2156,7 +2196,10 @@ class OptimalStrikeCalculator:
                 # 計算 Bonus Score (最多 20 分)
                 # 強度 100 -> 20 分
                 # 強度 50  -> 10 分
-                analysis.bonus_score = min(20.0, max_strength * 0.2)
+                analysis.bonus_score = (
+                    min(20.0, max_strength * 0.2)
+                    if uoa_bonus_allowed else 0.0
+                )
 
                 if analysis.bonus_score > 0:
                     logger.debug(f"  行使價 ${strike:.2f} 獲得異動加分: +{analysis.bonus_score:.1f} (強度: {max_strength:.1f})")

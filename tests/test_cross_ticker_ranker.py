@@ -99,6 +99,29 @@ def test_underlying_provenance_uses_current_price_observation_time():
     assert result['model_quote_synchronization_verified'] is False
 
 
+def test_ranker_does_not_restore_unsupported_ibkr_oi_asof_claim():
+    rows = candidates_from_snapshots({
+        'snapshots': {
+            'AAPL:2026-12-18': {
+                'calls': [{
+                    'strike': 100.0,
+                    'bid': 2.0,
+                    'ask': 2.2,
+                    'multiplier': 100,
+                    'open_interest': 100,
+                    'open_interest_as_of': '2026-11-30T16:00:00-05:00',
+                    'open_interest_as_of_source': 'ibkr_api',
+                }],
+                'puts': [],
+            }
+        }
+    }, current_prices={'AAPL': 100.0})
+
+    assert rows
+    assert rows[0]['open_interest_as_of'] is None
+    assert rows[0]['open_interest_as_of_source'] is None
+
+
 def test_per_contract_stock_quote_is_used_for_model_and_preserved_for_replay():
     now = datetime.now(timezone.utc).isoformat()
     context = {'ticker': 'AAPL', 'price': 101, 'source': 'ibkr_stock_bid_ask_mid',

@@ -1,5 +1,5 @@
 import pytest
-from calculation_layer.paper_snapshot_collector import collect_paper_snapshot, collect_ranking_observations, find_ranking_exit_observation, label_ranking_collection_batch, label_ranking_observation_pair, label_paper_snapshot, save_paper_snapshot, load_paper_snapshot, build_labeled_dataset, summarize_labeled_dataset, calibration_readiness, build_empirical_validation_report, build_report_from_collection_batches, write_empirical_validation_report
+from calculation_layer.paper_snapshot_collector import collect_paper_snapshot, collect_ranking_observations, find_ranking_exit_observation, label_ranking_collection_batch, label_ranking_observation_pair, label_paper_snapshot, save_paper_snapshot, load_paper_snapshot, build_labeled_dataset, summarize_labeled_dataset, calibration_readiness, build_empirical_validation_report, build_report_from_collection_batches, write_empirical_validation_report, _quote_replay_block_reason
 from calculation_layer.paper_rth_scheduler import save_collection_batch
 
 def test_paper_snapshot_is_read_only_and_unlabeled():
@@ -12,6 +12,26 @@ def test_paper_snapshot_is_read_only_and_unlabeled():
     assert snapshot["label_status"] == "unlabeled"
     assert snapshot["collection_reason"] == "scheduled_rth_snapshot"
     assert snapshot["outcome"] is None
+
+
+def test_paper_replay_does_not_block_on_oi_freshness_warning():
+    observation = {
+        'market_data_type': 1,
+        'outside_rth': False,
+        'open_interest_freshness': 'stale_over_5_days',
+        'quote_condition_available': True,
+        'exchange': 'CBOE',
+        'quote': {
+            'bid': 1.0,
+            'ask': 1.1,
+            'bid_exchange': 'CBOE',
+            'ask_exchange': 'CBOE',
+            'open_interest_freshness': 'stale_over_5_days',
+        },
+        'contract_identity': {'multiplier': 100},
+    }
+
+    assert _quote_replay_block_reason(observation) is None
 
 def test_label_paper_snapshot_preserves_entry_and_rejects_second_label():
     snapshot = collect_paper_snapshot(ticker="AAPL", quote={"bid": 1}, analysis_id="x")

@@ -11,6 +11,10 @@ from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 
 from calculation_layer.module30_unusual_activity import UnusualActivityAnalyzer
+from calculation_layer.ibkr_quote_quality import (
+    INFERRED_OPEN_INTEREST_AS_OF_SOURCE,
+    is_verified_saved_open_interest,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -313,10 +317,20 @@ class StrikeSurfaceAnalyzer:
         atm_strike = rows[atm_idx]['strike']
 
         for idx, row in enumerate(rows):
-            local_oi_ratio = self._compute_local_oi_ratio(rows, idx, oi_mean)
+            oi_signal_available = row.get('oi_signal_provenance') == 'verified_saved_history'
+            local_oi_ratio = (
+                self._compute_local_oi_ratio(rows, idx, oi_mean)
+                if oi_signal_available else None
+            )
             oi_value = row.get('open_interest') or 0.0
-            oi_share_percent = (oi_value / total_oi * 100.0) if total_oi > 0 else None
-            oi_zscore = ((oi_value - oi_mean) / oi_stdev) if oi_stdev > 0 else None
+            oi_share_percent = (
+                (oi_value / total_oi * 100.0)
+                if oi_signal_available and total_oi > 0 else None
+            )
+            oi_zscore = (
+                ((oi_value - oi_mean) / oi_stdev)
+                if oi_signal_available and oi_stdev > 0 else None
+            )
 
             model_price = None
             if (
@@ -359,7 +373,9 @@ class StrikeSurfaceAnalyzer:
             row['oi_local_ratio'] = self._round_or_none(local_oi_ratio, 4)
             row['distance_from_spot'] = self._round_or_none(abs(row['strike'] - spot) if spot is not None else None, 4)
             row['volume_oi_ratio'] = self._round_or_none(
-                row['volume'] / oi_value if oi_value > 0 and row.get('volume') is not None else None,
+                row['volume'] / oi_value
+                if oi_signal_available and oi_value > 0 and row.get('volume') is not None
+                else None,
                 4,
             )
             row['flags'] = self._build_surface_flags(row)
@@ -390,8 +406,16 @@ class StrikeSurfaceAnalyzer:
         previous_rows: List[Dict[str, Any]],
     ) -> bool:
         """Permit OI changes only for dated local snapshots."""
-        current_with_oi = [row for row in current_rows if row.get('open_interest') is not None]
-        previous_with_oi = [row for row in previous_rows if row.get('open_interest') is not None]
+        current_with_oi = [
+            row for row in current_rows
+            if row.get('open_interest') is not None
+            and is_verified_saved_open_interest(row)
+        ]
+        previous_with_oi = [
+            row for row in previous_rows
+            if row.get('open_interest') is not None
+            and is_verified_saved_open_interest(row)
+        ]
         if not current_with_oi or not previous_with_oi:
             return False
         source = 'saved_local_oi_history'
@@ -457,6 +481,13 @@ class StrikeSurfaceAnalyzer:
                     'rho': self._round_or_none(self._safe_float(row.get('rho')), 6),
                     'open_interest_as_of': row.get('open_interest_as_of') or row.get('openInterestAsOf'),
                     'open_interest_as_of_source': row.get('open_interest_as_of_source'),
+                    'oi_signal_provenance': (
+                        'verified_saved_history'
+                        if is_verified_saved_open_interest(row)
+                        else 'inferred'
+                        if row.get('open_interest_as_of_source') == INFERRED_OPEN_INTEREST_AS_OF_SOURCE
+                        else 'unverified'
+                    ),
                     'contract_symbol': row.get('contractSymbol', row.get('contract_symbol')),
                 }
             )
@@ -785,6 +816,7 @@ class StrikeSurfaceAnalyzer:
                     'lastPrice': row.get('last_price') or row.get('market_price') or 0.0,
                     'open_interest_as_of': row.get('open_interest_as_of'),
                     'open_interest_as_of_source': row.get('open_interest_as_of_source'),
+                    'oi_signal_provenance': row.get('oi_signal_provenance'),
                 }
             )
         return payload

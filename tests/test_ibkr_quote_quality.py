@@ -144,6 +144,36 @@ def test_quote_quality_derives_open_interest_age_only_from_explicit_timestamps()
     assert "open_interest_age_unavailable" not in result["warnings"]
 
 
+def test_quote_quality_infers_previous_nyse_close_before_thanksgiving():
+    result = assess_ibkr_quote({
+        'bid': 1.0,
+        'ask': 1.1,
+        'open_interest': 250,
+        'observed_at': '2026-11-25T09:43:00-05:00',
+        'exchange': 'CBOE',
+    })
+
+    assert result['open_interest_as_of'] == '2026-11-24T16:00:00-05:00'
+    assert result['open_interest_as_of_source'] == 'inferred_previous_trading_day_close'
+    assert result['open_interest_age_trading_days'] == 1
+    assert result['open_interest_age_severity'] == 'INFO'
+
+
+def test_quote_quality_infers_previous_friday_after_thanksgiving_holiday():
+    result = assess_ibkr_quote({
+        'bid': 1.0,
+        'ask': 1.1,
+        'open_interest': 250,
+        'observed_at': '2026-11-30T09:00:00-05:00',
+        'exchange': 'CBOE',
+    })
+
+    assert result['open_interest_as_of'] == '2026-11-27T16:00:00-05:00'
+    assert result['open_interest_as_of_source'] == 'inferred_previous_trading_day_close'
+    assert result['open_interest_age_trading_days'] == 1
+    assert result['open_interest_age_severity'] == 'INFO'
+
+
 def test_quote_quality_reports_quote_condition_and_exchange_statuses():
     unavailable = assess_ibkr_quote({
         "bid": 1.0, "ask": 1.1, "exchange": "CBOE",
@@ -208,3 +238,18 @@ def test_quote_quality_uses_legacy_alias_when_canonical_provenance_is_none():
     assert result["open_interest"] == 42
     assert result["open_interest_source"] == "ibkr_legacy"
     assert result["open_interest_as_of"] == "2026-10-13T14:00:00+00:00"
+
+
+def test_quote_quality_does_not_preserve_unsupported_ibkr_oi_asof_claim():
+    result = assess_ibkr_quote({
+        'bid': 1.0,
+        'ask': 1.1,
+        'open_interest': 250,
+        'open_interest_as_of': '2026-10-13T14:00:00+00:00',
+        'open_interest_as_of_source': 'ibkr_api',
+        'exchange': 'CBOE',
+    })
+
+    assert result['open_interest_as_of'] is None
+    assert result['open_interest_as_of_source'] is None
+    assert result['open_interest_as_of_status'] == 'unavailable'

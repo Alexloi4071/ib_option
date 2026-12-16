@@ -10,6 +10,12 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
+from calculation_layer.ibkr_quote_quality import (
+    INFERRED_OPEN_INTEREST_AS_OF_SOURCE,
+    SAVED_OPEN_INTEREST_AS_OF_SOURCE,
+    is_verified_saved_open_interest,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -61,8 +67,18 @@ class UnusualActivityAnalyzer:
     ) -> Dict[str, List[UnusualActivitySignal]]:
         logger.info("Analyzing unusual options activity...")
 
-        call_signals = self._analyze_options(calls_df, 'call')
-        put_signals = self._analyze_options(puts_df, 'put')
+        oi_provenance_status = self._chain_oi_provenance_status(calls_df, puts_df)
+        oi_signals_allowed = oi_provenance_status == 'verified_saved_history'
+        call_signals = self._analyze_options(
+            calls_df,
+            'call',
+            allow_oi_derived_signals=oi_signals_allowed,
+        )
+        put_signals = self._analyze_options(
+            puts_df,
+            'put',
+            allow_oi_derived_signals=oi_signals_allowed,
+        )
 
         oi_change_status = 'no_oi_history'
         oi_change_reason = 'no_oi_history'
@@ -101,7 +117,39 @@ class UnusualActivityAnalyzer:
             'oi_change_status': oi_change_status,
             'oi_change_reason': oi_change_reason,
             'oi_change_source': oi_change_source,
+            'oi_provenance_status': oi_provenance_status,
+            'oi_signal_bonus_allowed': oi_signals_allowed,
         }
+
+    @classmethod
+    def _chain_oi_provenance_status(
+        cls,
+        calls: pd.DataFrame,
+        puts: pd.DataFrame,
+    ) -> str:
+        """Classify current-chain OI provenance without inferring trust."""
+        rows = []
+        for frame in (calls, puts):
+            if frame is None or frame.empty:
+                continue
+            rows.extend(frame.to_dict('records'))
+        oi_rows = []
+        for row in rows:
+            oi = row.get('openInterest')
+            if oi is None:
+                oi = row.get('open_interest')
+            if cls._safe_float(oi) is not None:
+                oi_rows.append(row)
+        if not oi_rows:
+            return 'unavailable'
+        if any(
+            row.get('open_interest_as_of_source') == INFERRED_OPEN_INTEREST_AS_OF_SOURCE
+            for row in oi_rows
+        ):
+            return 'inferred'
+        if all(is_verified_saved_open_interest(row) for row in oi_rows):
+            return 'verified_saved_history'
+        return 'unverified'
 
     @staticmethod
     def _has_saved_oi_comparison_history(
@@ -176,7 +224,13 @@ class UnusualActivityAnalyzer:
             for column in source_columns
         )
 
-    def _analyze_options(self, df: pd.DataFrame, option_type: str) -> List[UnusualActivitySignal]:
+    def _analyze_options(
+        self,
+        df: pd.DataFrame,
+        option_type: str,
+        *,
+        allow_oi_derived_signals: bool = False,
+    ) -> List[UnusualActivitySignal]:
         signals: List[UnusualActivitySignal] = []
         if df is None or df.empty:
             return signals
@@ -196,7 +250,15 @@ class UnusualActivityAnalyzer:
             if strike is None or vol is None or price is None or vol < self.MIN_VOLUME:
                 continue
 
-            if oi is not None and oi > 0:
+            # An OI value with inferred, missing, or unverified provenance
+            # cannot support any contract-level activity signal.  Rows with
+            # no OI at all may still expose a volume/premium diagnostic, but
+            # they can never produce an OI ratio or OI-zero signal.
+            row_oi_verified = is_verified_saved_open_interest(row)
+            if oi is not None and not row_oi_verified:
+                continue
+
+            if allow_oi_derived_signals and row_oi_verified and oi is not None and oi > 0:
                 ratio = vol / oi
                 if ratio >= self.HIGH_VOL_OI_RATIO and vol > 50:
                     strength = min(100.0, 35.0 + ratio * 15.0)
@@ -214,7 +276,7 @@ class UnusualActivityAnalyzer:
                             },
                         )
                     )
-            elif oi == 0 and vol > 50:
+            elif allow_oi_derived_signals and row_oi_verified and oi == 0 and vol > 50:
                 signals.append(
                     UnusualActivitySignal(
                         strike=strike,

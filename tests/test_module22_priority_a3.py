@@ -1235,3 +1235,40 @@ def test_shared_strike_work_is_refreshed_after_in_place_quote_change(monkeypatch
     latest = analyze_chain(0.40)
     assert analyze.call_count == 2
     assert latest['analyzed_strikes'][0]['ask'] == 3.30
+def test_module22_inferred_oi_activity_is_diagnostic_without_score_bonus():
+    chain = {
+        'calls': [{
+            'strike': 100.0,
+            'bid': 3.0,
+            'ask': 3.2,
+            'bid_size': 10,
+            'ask_size': 10,
+            'market_data_type': 1,
+            'quote_observed_at': datetime.now(timezone.utc).isoformat(),
+            'lastPrice': 3.1,
+            'markPrice': 3.1,
+            'volume': 200,
+            'openInterest': 200,
+            'open_interest_as_of': '2026-11-27T16:00:00-05:00',
+            'open_interest_as_of_source': 'inferred_previous_trading_day_close',
+            'impliedVolatility': 0.25,
+            'delta': 0.5,
+            'gamma': 0.02,
+            'theta': -0.08,
+            'vega': 0.15,
+        }],
+        'puts': [],
+    }
+
+    result = OptimalStrikeCalculator().analyze_strikes(
+        ticker='AAPL',
+        current_price=100.0,
+        option_chain=chain,
+        strategy_type='long_call',
+        days_to_expiration=30,
+    )
+
+    assert result['top_recommendations']
+    top = result['top_recommendations'][0]
+    assert top.get('unusual_activity_score', 0.0) == 0.0
+    assert top.get('bonus_score', 0.0) == 0.0

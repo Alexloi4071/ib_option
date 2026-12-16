@@ -575,9 +575,9 @@ def test_quote_based_payoff_blocks_missing_provider_evidence_for_review():
     assert payoff['execution_blocked'] is True
     assert set(payoff['execution_block_reasons']) == {
         'exchange_provenance_missing',
-        'open_interest_not_fresh',
         'quote_condition_unverified',
     }
+    assert 'open_interest_not_fresh' in payoff['quote_quality_warnings']
     assert 'exchange_provenance_missing' in payoff['quote_quality_warnings']
 
     option.update({
@@ -702,11 +702,13 @@ def test_report_summary_prefers_quote_based_payoff_for_risk_analysis(tmp_path):
         },
     )
 
-    assert summary['risk_analysis']['source'] == 'quote_based_current_chain'
-    assert summary['risk_analysis']['quote_source'] == 'ask'
-    assert summary['risk_analysis']['entry_cost'] == '$420.00'
-    assert summary['risk_analysis']['max_loss'] == '$420.00'
-    assert summary['risk_analysis']['probability'] == '58.0% delta-proxy screen (not a win rate)'
+    assert summary['risk_analysis'] is None
+    diagnostic = summary['diagnostic_risk_analysis']
+    assert diagnostic['source'] == 'quote_based_current_chain'
+    assert diagnostic['quote_source'] == 'ask'
+    assert diagnostic['entry_cost'] == '$420.00'
+    assert diagnostic['max_loss'] == '$420.00'
+    assert diagnostic['probability'] == '58.0% delta-proxy screen (not a win rate)'
 
 
 def test_main_helpers_attach_quote_based_payoff_and_build_surface_payload():

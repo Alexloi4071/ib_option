@@ -775,3 +775,57 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - Made `IBKRClient.read_only = True` explicit. The smoke test now requires an explicitly stated Paper mode, host, and port before client construction, rejects live and unknown-port targets before analysis, and treats empty, error, blocked, or partial analysis as failure. It never connects unless `RUN_IBKR_INTEGRATION_TESTS=1` is set.
 - Updated the stale scanner fixture from `review_candidate` to `diagnostic_only` because G-03 requires a complete execution gate.
 - Acceptance: 122 passed, 1 skipped, 1 existing eventkit warning. No IBKR connection or order operation was performed.
+### M-10 離線驗收與 NVDA 保存快照重評 — PARTIAL
+
+- M-10 證據已存本地。本階段變更為本紀錄及 `output/verify/wp1-min/` 內的 M-10 驗收證據。單一 M-10 提交待驗收完成。
+- 受影響測試基線於主工作樹執行，653 個通過、1 個警告，106.75 秒。當時工作樹含未提交的 ranker 修改。 [基線指令及日誌](../output/verify/wp1-min/M-10-affected-baseline.log)
+- 全套 pytest 於隔離工作樹 `af995eb` 執行，該提交與本機 `main` 的 `9b63e78` 只在 FIX_LOG 有差異。設 `IBKR_ENABLED=False` 及 `RUN_IBKR_INTEGRATION_TESTS=0` 後執行 `python -m pytest -q`，1,151 個通過、1 個跳過、0 個失敗、5 個棄用警告，204.43 秒。跳過的是需要真實 Gateway 的整合測試。 [全套測試日誌](../output/verify/wp1-min/M-10-isolated-full.log)
+- 以同一隔離版本透過 `scripts/revalue_saved_option_snapshot.py` 重評 2026-11-25 的 NVDA 快照。重評前後來源 SHA-256 均為 `ad26a84d5cd57fdbcebdf3003d0678e612f53ef3001f5a9ce102ce16e6b7ce16`。256 個候選中有 35 個通過報價初步覆核、221 個僅供診斷。四策略各有 0 個通過最終條件，結果為 `NO_TRADE`。 [重評指令與輸出](../output/verify/wp1-min/M-10-nvda-revalue.log) · [重評報告](../output/verify/wp1-min/M-10-nvda/NVDA/report_NVDA_20261125_224305_integrated.txt)
+- K=115 賣出認沽在原快照時間重跑 H1（合約比較），交易所來源、報價條件、合約交割條款及接貨資金有待確認，判定 `review_required`。H2（四策略決策）同樣判定 `review_required`，未選中合約。逆勢是方向提示，選擇條件標記為 `false`。 [H1/H2 判定證據](../output/verify/wp1-min/M-10-nvda/K115-gates.json)
+- `scripts/audit_saved_rth_acceptance.py` 使用重評的 `*_analysis.json` 和配對 TXT，結果 `PARTIAL`。256 個候選逐列比較，1,176 個公式欄位經核對，0 個重建差異，88 列缺損益數值輸入。報告披露檢查 `PASS`。供應商價格、報價條件、OI 生效日期及實證勝率仍待驗證。前次誤傳摘要 JSON 時，腳本因缺 `snapshots` 中止。 [稽核指令](../output/verify/wp1-min/M-10-nvda-acceptance.log) · [稽核 JSON](../output/verify/wp1-min/M-10-nvda/acceptance.json)
+- OI 規則驗收 `FAIL`。報價、合約和估值時間相同的兩個離線案例中，OI 年齡為 1 個交易日得到 `pass`，8 個交易日則因 `stale_open_interest` 得到 `blocked`。WP1-minimal §1 規定超過 5 個交易日應為警告。問題在 ranker 把 `stale_open_interest` 加入硬性執行阻擋。 [重現輸入與結果](../output/verify/wp1-min/M-10-oi-rule.log) · [ranker 原因清單](../calculation_layer/cross_ticker_ranker.py#L1513)
+- 報告首段以 `ibkr_disabled` 解釋無法取得期權鏈，下文載明使用保存期權鏈完成重評。本次披露檢查的 `PASS` 確認報告有機率校準提示，來源文字的矛盾另記待修。 [重評報告首段](../output/verify/wp1-min/M-10-nvda/NVDA/report_NVDA_20261125_224305_integrated.txt#L5)
+- 本輪為離線，`ibkr_session_stated_by_user=null`、`ibkr_mode=unknown`、`host=none`、`port=none`、`market_data_type=unknown`。快照內的原觀察資料類型屬於歷史紀錄。美股正常交易時段的只讀跨標的掃描，尚待使用者依 WP1-minimal §2 及 M-10 指定本次 `paper` 或 `live`。 [重評判定證據](../output/verify/wp1-min/M-10-nvda/K115-gates.json)
+
+| 項目 | 驗收證據 |
+| --- | --- |
+| M-00 Gateway 模式 | 離線測試驗證明確選擇模式及未聲明時的行為。Paper RTH 已連線，但 M-10 發現報告錯列為停用，session 紀錄驗收失敗。 [M-00 測試](../output/verify/wp1-min/M-00.log) · [M-10 Paper 報告](../output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.md) |
+| M-01 Theta | 端到端測試驗證 DataFetcher 到 Module 22 使用 `365 calendar days`，保留每日 Theta 原值。 [M-01 測試](../output/verify/wp1-min/M-01.log) |
+| M-02 IV | 測試驗證 IV `1.20` 進入計算時為 120%。 [M-02 測試](../output/verify/wp1-min/M-02.log) |
+| M-03 短倉 | 缺少可用的每張風險資金資料時張數為 0。$2.00 權利金的測試止損為 $3.00。 [M-03 測試](../output/verify/wp1-min/M-03.log) |
+| M-04／M-06 方向 | 四策略的入場方向映射一致，逆勢有警告並保留候選。 [M-04 測試](../output/verify/wp1-min/M-04.log) · [M-06 測試](../output/verify/wp1-min/M-06.log) |
+| M-05 EV | 測試驗證提早平倉仍有時間值、短倉以風險資金作回報分母、調整項只計一次。 [M-05 測試](../output/verify/wp1-min/M-05.log) |
+| M-07 到期日 | 兩輪 Module 32 均用主到期日合約鏈。 [M-07 測試](../output/verify/wp1-min/M-07.log) |
+| M-08 供應商證據 | 原配對案例通過，逾 5 個交易日的 OI 仍會被硬性阻擋。 [M-08 測試](../output/verify/wp1-min/M-08.log) · [逾期 OI 驗收](../output/verify/wp1-min/M-10-oi-rule.log) |
+| M-09 Web | 依使用者指示 `web not used — deferred`。 [M-00 紀錄](#m-00-gateway-session-explicit-livepaper--pass) |
+
+
+### M-10 Paper RTH 驗收（2026-12-08）— PARTIAL，未提交
+
+- 2026-12-08 22:30:49 至 22:34:23 澳門時間，在 NYSE RTH 以隔離提交 af995eb3ab9b5a98b1a50e6f8d8c4ca5b823b02a 執行一次 --paper 唯讀掃描。使用者聲明模式為 paper，實際連線目標為 127.0.0.1:4002，Client ID 為 1762。客戶端設定 readonly=True，掃描輸出 order_submission=disabled，沒有呼叫下單流程。 [Paper 執行日誌](../output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.log) · [執行前檢查](../output/verify/wp1-min/M-10-paper-preflight.log)
+- 掃描 NVDA 和 GOOG 的 2027-01-15 到期日，兩個快照均完整涵蓋 IBKR 可用行使價。取得 NVDA 86 個 Call 和 86 個 Put、GOOG 83 個 Call 和 83 個 Put；共 676 個策略候選。輸出 20 個排名列，其中 116 個候選可供人工複核，560 個只供診斷。執行狀態為 completed，退出碼為 0。 [完整排名 JSON](../output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.json) · [Markdown 報告](../output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.md)
+- Gateway context 記錄 mode=paper、port=4002、市場資料類型 code=1（Live）、is_rth=true。但同一份 JSON 的 metadata.ibkr_session 錯誤記錄 ibkr_enabled=false、ibkr_connected=false、ibkr_mode=unknown、market_data_type=null、ibkr_session_stated_by_user=null；Markdown 首段亦錯稱「IBKR 已停用」，並把決策原因列為 ibkr_disabled。此結果確認 M-00 的「報告記錄使用者聲明 session」驗收失敗，且報告與實際連線資料互相矛盾。
+- NVDA 和 GOOG 的共同決策 JSON 均為 NO_TRADE、沒有選中合約，四策略各自的最終合資格數均為 0。診斷列顯示 Long Call／Long Put 的示例 EV 為負，裸賣 Call 因無上限風險不能納入有限風險比較，Short Put 則未通過報價或指派條件。這些決策資料與報告所寫的 ibkr_disabled 原因不一致。
+- 保存候選稽核為 PARTIAL：676 個候選全部重建並逐列比較，檢查 4,382 個公式欄位，發現 0 個重算差異；50 列缺少部分損益公式輸入，故不能標為完整 PASS。稽核不驗證 IBKR 報價真實性、報價條件、OI 生效日或經驗勝率。 [驗收稽核 JSON](../output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.acceptance.json)
+- 快照有 338 張期權合約。報價條件可用數為 0，OI as-of 日期可用數為 0；NVDA／GOOG 的 OI 數值來源分別為 163／150 筆，交易所來源為 334/338 筆。候選報價品質為 116 筆可供複核、560 筆僅供診斷，主要硬性原因包括無效報價值、價差過闊、低於內含價值及單邊／缺失報價。供應商價格真實性、報價條件及 OI 日期本次仍未驗證。
+- 此結果連同既有離線發現，令 M-10 保持 PARTIAL：八個交易日 OI 仍觸發 stale_open_interest blocker，與 WP1-minimal §1 要求的 WARNING 不一致；Paper 報告 session metadata 又未正確呈現已成功連線。本任務禁止改生產邏輯，故兩個問題均未在 M-10 修復。測試、報告與市場資料證據留在本機，M-10 未提交，亦未宣稱 WP1-minimal 完成。
+
+### 修正後驗收（2026-12-08 美東）
+
+隔離分支 `codex/wp1-min-revision` 已提交 M-00 工作階段修正 `376a6fb`、M-08 OI 警告修正 `032fd18` 和 M-10 驗收 `3322018`。Paper RTH 的 NVDA／GOOG 唯讀掃描及連線資料一致性通過。保存資料稽核為 `PARTIAL`。676 個候選的已核對公式欄位差異為 0，44 個候選缺入場報價。全套離線測試為 1,159 項通過、1 項跳過、0 項失敗。以上結果適用於隔離分支的驗收版本。 [隔離分支的驗收與證據](../../option_trading_system_wp1_revision/docs/FIX_LOG_WP0.md)
+
+### G-06 OI 日期推定及 OI-derived signal 閘門 — PASS（離線）
+
+- 規格來源：`Codex 最終修改規格 V2.md` G-06。推定日期集中由 `infer_open_interest_as_of()` 處理，固定為上一個 NYSE 交易日 16:00 ET，來源標籤為 `inferred_previous_trading_day_close`。不接受 `ibkr_api` 作為 OI 生效日期來源，非法來源會清除日期並回到 `unavailable`。
+- 推定日期只作流動性及年齡標籤。0–1 個交易日輸出 `INFO`，2–5 及超過 5 日輸出 `WARNING`，`stale_open_interest` 不再進入 ranker、成本比較或 Paper replay 的硬阻擋清單。真正的報價、跨價、延遲行情、單邊報價及其他執行障礙仍保持阻擋。
+- Module 30 的 Vol/OI、零 OI、smart-money、OI change 只在合約列具備完整且已保存的本地 OI 歷史時產生。推定、缺日期、刪除日期或未核實來源均回傳 `no_oi_history` 或不產生 signal。Module 22 仍可保存活動文字作診斷，但 UOA bonus 在非核實 saved history 時固定為 0。
+- Module 31 的 OI PCR、Max Pain 及 GEX 要求每個有 OI 的列都具有可解析日期及 `saved_local_oi_history`。Strike Surface 的 OI concentration、Vol/OI ratio 及日對日 OI change 同樣要求 verified saved history。保存的 snapshot、flow 及 Paper ranking observation 會保留 conId、乘數、OI 日期及來源、觀察時間、交易所及 quote condition 欄位。
+- 測試命令：`$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'; python -m pytest tests/test_ibkr_quote_quality.py tests/test_module30_unusual_activity.py tests/test_module31_advanced_metrics.py tests/test_option_flow_history_store.py tests/test_option_snapshot_store.py tests/test_module22_priority_a3.py tests/test_pipeline_option_diagnostics.py tests/test_cross_ticker_ranker.py tests/test_strike_surface_analyzer.py tests/test_paper_snapshot_collector.py -q --tb=short`。
+- 結果：`208 passed、1 warning、43.12 秒`。另加跑 OI quote、Module 30 及 Module 31 回歸為 `40 passed、1 warning、2.99 秒`。`compileall` 通過，沒有連接 Gateway、沒有行情訂閱、沒有 order 或 `placeOrder`。
+- 證據：`output/verify/final-fix-v2/G-06.log`。本項只完成離線邏輯與保存欄位驗收，未宣稱供應商實際提供 OI as-of 日期或實證勝率已驗證。
+
+### G-06 整合後重驗（2026-12-17）
+
+- 整合提交為 `8d00907`。保留 G-01 至 G-05 的 Greeks、快取、最終閘門及報告診斷資料行為。
+- 修正整合時發現的回歸。OI 年齡、缺少 quote size、推定 OI 日期只作警告或診斷，不能單獨阻擋成本比較。沒有有效 final joint candidate 時，風險資料保存於 `diagnostic_risk_analysis`，最終欄位仍為 `NO_TRADE`／觀望。
+- 驗收結果：239 passed、1 個既有 eventkit asyncio deprecation warning、0 failed。沒有連接 Gateway，沒有行情訂閱或交易指令。

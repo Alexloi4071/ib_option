@@ -7,7 +7,7 @@ from typing import Any, Callable, Dict, Iterable, List
 from calculation_layer.entry_exit_timing import STRATEGY_DIRECTIONS, evaluate_entry_exit_timing
 from utils.option_contract_terms import resolve_contract_multiplier
 from calculation_layer.expected_value_engine import ExpectedValueEngine
-from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
+from calculation_layer.ibkr_quote_quality import assess_ibkr_quote, normalize_open_interest_provenance
 from calculation_layer.module16_greeks import calendar_day_theta, premium_greek_metrics, premium_greek_scores
 from calculation_layer.module18_historical_volatility import HistoricalVolatilityCalculator
 from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
@@ -1303,6 +1303,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                          "open_interest_age_days": _safe_float(contract.get("open_interest_age_days")),
                           "open_interest_age_trading_days": _safe_float(contract.get("open_interest_age_trading_days")),
                          "open_interest_freshness": _safe_text(contract.get("open_interest_freshness")),
+                         "open_interest_age_severity": _safe_text(contract.get("open_interest_age_severity")),
                          "bid_exchange": _safe_text(contract.get("bid_exchange")),
                          "ask_exchange": _safe_text(contract.get("ask_exchange")),
                          "last_exchange": _safe_text(contract.get("last_exchange")),
@@ -1447,14 +1448,19 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                 # IBKR adapters may keep session metadata at chain level.
                 # Include it in quality assessment so frozen/out-of-RTH data
                 # cannot appear executable through field omission.
-                quality_input = {
+                quality_input = normalize_open_interest_provenance({
                     **contract,
                     'market_data_type': base.get('market_data_type'),
                     'outside_rth': base.get('outside_rth'),
                     'source_timestamp': base.get('source_timestamp'),
                     'observed_at': base.get('observed_at'),
                     'data_source': base.get('snapshot_source'),
-                }
+                })
+                base.update({
+                    'open_interest_as_of': quality_input.get('open_interest_as_of'),
+                    'open_interest_as_of_source': quality_input.get('open_interest_as_of_source'),
+                    'open_interest_as_of_status': quality_input.get('open_interest_as_of_status'),
+                })
                 quote_quality = assess_ibkr_quote(quality_input, now=evaluation_time)
                 base['quote_quality_evaluation_time'] = (
                     str(evaluation_time) if evaluation_time is not None else None
@@ -1470,11 +1476,15 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                 base['quote_freshness'] = quote_quality.get('quote_freshness')
                 base['quote_freshness_reason'] = quote_quality.get('quote_freshness_reason')
                 base['data_age_seconds'] = quote_quality.get('data_age_seconds') or base.get('data_age_seconds')
-                base['open_interest_source'] = quote_quality.get('open_interest_source') or base.get('open_interest_source')
-                base['open_interest_as_of'] = quote_quality.get('open_interest_as_of') or base.get('open_interest_as_of')
-                base['open_interest_as_of_status'] = quote_quality.get('open_interest_as_of_status') or base.get('open_interest_as_of_status')
-                base['open_interest_as_of_source'] = quote_quality.get('open_interest_as_of_source') or base.get('open_interest_as_of_source')
-                base['open_interest_observed_at'] = quote_quality.get('open_interest_observed_at') or base.get('open_interest_observed_at')
+                # Quote-quality normalization is authoritative here.  In
+                # particular, an unsupported ``ibkr_api`` as-of claim is
+                # deliberately converted to None and must not be restored by
+                # an ``or`` fallback to the raw contract row.
+                base['open_interest_source'] = quote_quality.get('open_interest_source')
+                base['open_interest_as_of'] = quote_quality.get('open_interest_as_of')
+                base['open_interest_as_of_status'] = quote_quality.get('open_interest_as_of_status')
+                base['open_interest_as_of_source'] = quote_quality.get('open_interest_as_of_source')
+                base['open_interest_observed_at'] = quote_quality.get('open_interest_observed_at')
                 base['open_interest_age_days'] = quote_quality.get('open_interest_age_days')
                 base['open_interest_age_trading_days'] = quote_quality.get('open_interest_age_trading_days')
                 base['open_interest_freshness'] = quote_quality.get('open_interest_freshness')
@@ -1516,7 +1526,6 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                 base['quote_quality_warnings'] = list(quality_warnings) if isinstance(quality_warnings, list) else [str(quality_warnings)]
                 execution_gate_warnings = (
                     'stale_quote', 'crossed_market', 'one_sided_or_missing_quote',
-                    'quote_size_unavailable',
                     'non_executable_quote_condition',
                     'invalid_quote_value', 'delayed_or_frozen_market_data', 'outside_rth',
                     'outside_rth_unverified', 'wide_spread',
@@ -1696,6 +1705,7 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
                 'open_interest_as_of_source': row.get('open_interest_as_of_source'),
                 'open_interest_age_trading_days': row.get('open_interest_age_trading_days'),
                 'open_interest_freshness': row.get('open_interest_freshness'),
+                'open_interest_age_severity': row.get('open_interest_age_severity'),
                 'quote_quality': row.get('quote_quality'),
                 'quote_quality_warnings': row.get('quote_quality_warnings'),
                 'execution_block_reasons': row.get('execution_block_reasons'),
@@ -1826,6 +1836,7 @@ def _candidate_gate_audit(row: Dict[str, Any], trading_context: Dict[str, Any]) 
                 'score': row.get('liquidity_score'), 'open_interest': row.get('open_interest'),
                 'volume': row.get('volume'), 'spread_pct': row.get('spread_pct'),
                 'open_interest_freshness': row.get('open_interest_freshness'),
+                'open_interest_age_severity': row.get('open_interest_age_severity'),
             },
             'threshold': 'reported as ranking inputs; no independent hard threshold configured',
         },
@@ -2479,12 +2490,11 @@ def _enrich_ranking_features(item: Dict[str, Any]) -> Dict[str, Any]:
 
 _COST_QUOTE_BLOCKERS = {
     "stale_quote", "crossed_market", "one_sided_or_missing_quote",
-    "exchange_provenance_missing", "open_interest_not_fresh", "quote_condition_unverified",
+    "exchange_provenance_missing", "quote_condition_unverified",
     "non_executable_quote_condition",
     "invalid_quote_value", "delayed_or_frozen_market_data", "outside_rth",
     "outside_rth_unverified", "wide_spread", "quote_freshness_unknown",
     "invalid_quote_timestamp", "invalid_quote_age", "underlying_quote_not_fresh",
-    "quote_size_unavailable",
     "stock_and_option_model_underlying_are_different_snapshots",
     "invalid_or_missing_entry_quote", "entry_price_below_intrinsic",
     "estimated_bid_ask", "data_quality_degraded",

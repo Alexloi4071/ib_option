@@ -98,6 +98,7 @@ def collect_ranking_observations(ranking_result: Dict[str, Any], *,
              "open_interest_age_days": row.get("open_interest_age_days"),
              "open_interest_age_trading_days": row.get("open_interest_age_trading_days"),
              "open_interest_freshness": row.get("open_interest_freshness"),
+             "open_interest_age_severity": row.get("open_interest_age_severity"),
              "exchange_provenance_status": row.get("exchange_provenance_status"),
              "quote_condition_status": row.get("quote_condition_status"),
              "quote_condition_limitation": row.get("quote_condition_limitation"),
@@ -175,7 +176,21 @@ def _quote_replay_block_reason(
     if not isinstance(observation, dict):
         return "invalid_observation"
     if observation.get("execution_blocked") is True:
-        return "execution_blocked"
+        execution_reasons = observation.get("execution_block_reasons") or []
+        if isinstance(execution_reasons, str):
+            execution_reasons = [execution_reasons]
+        hard_reasons = {
+            str(item).strip()
+            for item in execution_reasons
+            if str(item).strip() not in {
+                "open_interest_not_fresh",
+                "stale_open_interest",
+            }
+        }
+        if hard_reasons:
+            return "execution_blocked"
+        if not execution_reasons:
+            return "execution_blocked"
     if str(observation.get("ranking_eligibility") or "").lower() == "diagnostic_only":
         return "diagnostic_only"
     quote = observation.get("quote") if isinstance(observation.get("quote"), dict) else {}
@@ -235,8 +250,9 @@ def _quote_replay_block_reason(
     oi_freshness = observation.get("open_interest_freshness")
     if oi_freshness is None:
         oi_freshness = quote.get("open_interest_freshness")
-    if str(oi_freshness or "").strip().lower() != "fresh":
-        return "open_interest_not_fresh"
+    # OI freshness is a provenance warning.  It can limit the interpretation
+    # of liquidity and OI-derived diagnostics, but it is never an execution
+    # replay blocker by itself.
     quote_terms = observation.get("quote") if isinstance(observation.get("quote"), dict) else {}
     _multiplier, multiplier_status = resolve_contract_multiplier(
         observation.get("contract_identity"), observation, quote_terms,

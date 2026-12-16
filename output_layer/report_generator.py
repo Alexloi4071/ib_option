@@ -12559,6 +12559,10 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
     if not final_candidate.get('valid'):
         diagnostic_strategy = summary.get('recommended_strategy')
         existing_trade_reason = str(summary.get('trade_reason') or '').strip()
+        if summary.get('risk_analysis'):
+            summary['diagnostic_risk_analysis'] = copy.deepcopy(summary['risk_analysis'])
+        if summary.get('recommended_strike'):
+            summary['diagnostic_recommended_strike'] = copy.deepcopy(summary['recommended_strike'])
         summary['diagnostic_strategy_candidate'] = diagnostic_strategy
         summary['recommended_strategy'] = 'Observe / Wait'
         summary['strategy_source'] = 'final_execution_gate'

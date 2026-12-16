@@ -1,0 +1,27 @@
+Task: G-06 OI as-of inference once, liquidity-only; Module 30/31/22 bonus gated
+Spec: Codex 最終修改規格 V2.md, G-06
+Tested commit: 8d00907
+Session: offline only. No Gateway connection, market-data subscription, order, placeOrder, or live/paper acceptance.
+
+Implementation:
+- Added one OI inference helper using the NYSE calendar and 16:00 ET previous-session close.
+- Inference is labelled inferred_previous_trading_day_close. Unsupported ibkr_api as-of claims are cleared to unavailable.
+- OI age severity is exposed as INFO for 0-1 trading days and WARNING for stale/unknown OI values. Stale OI is not an execution blocker by itself.
+- Module 30 OI/Vol-OI, zero-OI, smart-money, and OI-change signals require verified saved local OI history.
+- Module 22 retains UOA diagnostics but applies no bonus without verified saved OI history.
+- Module 31 OI PCR, Max Pain, and GEX require verified saved local OI history.
+- Strike Surface OI concentration, Volume/OI ratio, and OI change require verified saved local OI history.
+- Snapshot, flow-history, Paper ranking observations preserve contract identity, multiplier, OI as-of/source, observation time, exchange, and quote-condition provenance.
+
+Commands:
+python -m compileall -q calculation_layer/ibkr_quote_quality.py calculation_layer/cross_ticker_ranker.py calculation_layer/module22_optimal_strike.py calculation_layer/module30_unusual_activity.py calculation_layer/module31_advanced_metrics.py calculation_layer/paper_snapshot_collector.py calculation_layer/pipeline_option_diagnostics.py output_layer/option_flow_history_store.py output_layer/option_snapshot_store.py output_layer/strike_surface_analyzer.py
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'; python -m pytest tests/test_ibkr_quote_quality.py tests/test_module30_unusual_activity.py tests/test_module31_advanced_metrics.py tests/test_option_flow_history_store.py tests/test_option_snapshot_store.py tests/test_module22_priority_a3.py tests/test_pipeline_option_diagnostics.py tests/test_cross_ticker_ranker.py tests/test_strike_surface_analyzer.py tests/test_paper_snapshot_collector.py -q --tb=short
+
+Results:
+compileall: PASS
+pytest: 239 passed, 1 warning, 84.37 seconds
+Focused OI regression is included in the command above and passed.
+Warning: existing eventkit asyncio deprecation.
+
+Known limitation:
+This is an offline implementation and regression acceptance. It does not prove that IBKR supplies an OI effective date or that any probability is empirically calibrated.
