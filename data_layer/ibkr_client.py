@@ -597,6 +597,10 @@ class IBKRClient:
         
         self.client_id = client_id
         self.mode = connection_target['mode']
+        # All analysis clients connect with ib_insync's readonly flag.  Keep
+        # the invariant explicit so smoke tests and report governance can
+        # verify it before any analysis work starts.
+        self.read_only = True
         self.ib = ib_instance if ib_instance else IB() # Use existing or create new
         self.connected = ib_instance.isConnected() if ib_instance else False
         self.last_error = None

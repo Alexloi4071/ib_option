@@ -145,7 +145,11 @@ def test_phase7_workflow_preserves_screening_and_ibkr_provenance():
     assert fetcher.kwargs[0]["stock_info"] == {"current_price": 200.0}
     assert result["fetch_errors"][0]["ticker"] == "MSFT"
     assert result["ranked"][0]["snapshot_source"] == "ibkr_snapshot"
-    assert result["ranked"][0]["ranking_eligibility"] == "review_candidate"
+    # G-03 requires a complete contract identity and execution gate before a
+    # row can be a review candidate.  This fixture intentionally omits those
+    # fields, so the row remains diagnostic-only.
+    assert result["ranked"][0]["ranking_eligibility"] == "diagnostic_only"
+    assert result["ranked"][0]["execution_blocked"] is True
     assert result["read_only"] is True
     assert result["execution_blocked"] is True
     assert result["governance"]["order_submission"] == "disabled"

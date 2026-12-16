@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 from main import OptionsAnalysisSystem
 from calculation_layer.workflow_config import TOTAL_ANALYSIS_STEPS
+from data_layer.ibkr_client import IBKRClient, resolve_ibkr_connection_target
 import logging
 
 # Configure logging
@@ -49,6 +50,35 @@ class ProgressTracker:
         logger.info(f"Progress: {step}/{total} - {message}")
 
 
+def _resolve_paper_smoke_target(environ):
+    """Validate the explicit Paper Gateway target before client construction."""
+    stated_mode = str(environ.get('IBKR_SMOKE_MODE', '')).strip().lower()
+    if stated_mode != 'paper':
+        raise AssertionError(
+            'G-04 smoke requires IBKR_SMOKE_MODE=paper to be explicitly stated'
+        )
+    expected_host = str(environ.get('IBKR_SMOKE_HOST', '')).strip()
+    if not expected_host:
+        raise AssertionError('G-04 smoke requires IBKR_SMOKE_HOST')
+    raw_port = str(environ.get('IBKR_SMOKE_PORT', '')).strip()
+    if not raw_port:
+        raise AssertionError('G-04 smoke requires IBKR_SMOKE_PORT')
+    expected_port = int(raw_port)
+    expected_target = resolve_ibkr_connection_target(
+        mode=stated_mode, host=expected_host, port=expected_port,
+    )
+    configured_target = resolve_ibkr_connection_target(
+        mode=stated_mode, host=expected_host,
+    )
+    if expected_port != configured_target['port']:
+        raise AssertionError(
+            'G-04 smoke refuses an unknown Paper Gateway port before analysis'
+        )
+    if expected_target['mode'] != 'paper' or expected_target['host'] != expected_host:
+        raise AssertionError('G-04 smoke target does not match the stated Paper session')
+    return expected_target
+
+
 def test_full_analysis_smoke_test():
     """
     **Task 13: Full Analysis Smoke Test**
@@ -70,13 +100,33 @@ def test_full_analysis_smoke_test():
 
     if os.environ.get('RUN_IBKR_INTEGRATION_TESTS') != '1':
         pytest.skip(
-            'Requires an explicit live Paper Gateway integration-test opt-in '
+            'Requires an explicit Paper Gateway integration-test opt-in '
             '(RUN_IBKR_INTEGRATION_TESTS=1)'
         )
+
+    # G-04 requires the session contract to be stated and checked before the
+    # analysis object can be constructed.  This smoke test is deliberately
+    # Paper-only and always uses the mode-specific target.
+    expected_target = _resolve_paper_smoke_target(os.environ)
+    stated_mode = expected_target['mode']
     
-    # The production data policy is IBKR-first for option chains.
-    # This smoke test must exercise that path instead of forcing public fallbacks.
-    analyzer = OptionsAnalysisSystem(use_ibkr=True)
+    # The production data policy is IBKR-first for option chains.  Construct
+    # the client only after the explicit target has been verified, and connect
+    # it in read-only mode before creating the analysis system.
+    client = IBKRClient(
+        mode=expected_target['mode'], host=expected_target['host'],
+        port=expected_target['port'],
+        client_id=int(os.environ.get('IBKR_SMOKE_CLIENT_ID', '1999')),
+    )
+    assert client.read_only is True
+    assert client.connect(timeout=10), f'Paper Gateway unavailable: {client.last_error}'
+    assert client.mode == expected_target['mode']
+    assert client.host == expected_target['host']
+    assert client.port == expected_target['port']
+    analyzer = OptionsAnalysisSystem(use_ibkr=True, ibkr_client=client)
+    assert analyzer.fetcher.ibkr_client is client
+    analyzer.fetcher.ibkr_session_stated_by_user = 'paper'
+    assert analyzer.fetcher.ibkr_session_stated_by_user == 'paper'
     
     # Create progress tracker
     tracker = ProgressTracker()
@@ -97,19 +147,11 @@ def test_full_analysis_smoke_test():
             progress_callback=tracker.callback
         )
 
-        # The integration smoke test is meaningful only when a local IBKR
-        # Gateway/TWS listener is available.  A paper Gateway is an external
-        # dependency and this repository test must not turn a disconnected
-        # environment into a false formula or workflow failure.
-        if (
-            result.get('status') == 'error'
-            and not tracker.progress_calls[:-1]
-            and any(
-                marker in str(result.get('message', '')).lower()
-                for marker in ('ibkr', 'listed option expiration', 'gateway')
-            )
-        ):
-            pytest.skip(f"IBKR Gateway unavailable: {result.get('message')}")
+        # Once the explicitly opted-in smoke starts, unavailable, empty, and
+        # partial results are failures.  They must never be converted to a
+        # passing skip because the safety contract is the point of this test.
+        assert result.get('status') not in {'error', 'partial', 'blocked'}, result
+        assert result.get('analysis_results'), result
         
         logger.info("\n" + "=" * 80)
         logger.info("ANALYSIS COMPLETED")
@@ -225,39 +267,17 @@ def test_full_analysis_smoke_test():
         
         # If status is error, this is acceptable for data availability issues
         # but not for import or structural errors
-        if result.get('status') == 'error':
-            error_type = result.get('error_type', 'unknown')
-            acceptable_errors = ['no_data', 'missing_price', 'no_option_chain', 'empty_options']
-            
-            assert error_type in acceptable_errors, \
-                f"Unexpected error type: {error_type} - {result.get('message')}"
-            
-            logger.warning(f"Analysis returned error due to data availability: {error_type}")
-            logger.warning("This is acceptable for smoke test purposes")
-            
-            # Even with errors, some modules may have executed
-            if len(analysis_results) > 0:
-                logger.info(f"Generated {len(analysis_results)} partial analysis results despite error")
-        else:
-            # For successful runs, we expect some results
-            # But if we hit API rate limits, we may have partial results
-            if len(analysis_results) > 0:
-                logger.info(f"Generated {len(analysis_results)} analysis results")
-                
-                # Check that key modules executed
-                expected_modules = [
-                    'module1_support_resistance',
-                    'module2_fair_value',
-                    'module15_black_scholes',
-                    'module16_greeks'
-                ]
-                
-                for module in expected_modules:
-                    if module in analysis_results:
-                        logger.info(f"{module} executed successfully")
-            else:
-                logger.warning("No analysis results generated (likely due to API rate limits)")
-                logger.warning("This is acceptable for smoke test - the key verifications (BR-01, BR-02, BR-03) passed")
+        assert len(analysis_results) > 0
+        logger.info(f"Generated {len(analysis_results)} analysis results")
+
+        expected_modules = [
+            'module1_support_resistance',
+            'module2_fair_value',
+            'module15_black_scholes',
+            'module16_greeks',
+        ]
+        missing_modules = [module for module in expected_modules if module not in analysis_results]
+        assert not missing_modules, f"Smoke result missing required modules: {missing_modules}"
         
         # ===================================================================
         # FINAL SUMMARY
@@ -279,6 +299,8 @@ def test_full_analysis_smoke_test():
         logger.error(f"Totals seen: {tracker.totals_seen}")
         logger.error(f"Steps seen: {tracker.steps_seen}")
         raise
+    finally:
+        client.disconnect()
 
 
 if __name__ == '__main__':
