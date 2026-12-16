@@ -584,6 +584,7 @@ def long_option_at_120_percent_iv(request):
         delta=.5,
         theta=-.04,
         iv=1.2,
+        contract_size=100,
     )
     return f"long_{option_type}", analyze
 

@@ -664,13 +664,15 @@ class ScannerService:
             analysis_result = self.analyzer.analyze_long_call(
                 stock_price=stock_price, strike_price=target_strike, premium=premium,
                 days_to_expiration=actual_dte,
-                iv=iv
+                iv=iv,
+                contract_size=getattr(opt_contract, 'multiplier', None),
             )
         else:
             analysis_result = self.analyzer.analyze_long_put(
                 stock_price=stock_price, strike_price=target_strike, premium=premium,
                 days_to_expiration=actual_dte,
-                iv=iv
+                iv=iv,
+                contract_size=getattr(opt_contract, 'multiplier', None),
             )
             
         # Check Score

@@ -17,6 +17,8 @@ def test_directional_score_adjustment_refreshes_per_leg_recommendation():
         realized_volatility_pct=25.0,
         direction_bias='bearish',
         direction_confidence='High',
+        call_contract_size=100,
+        put_contract_size=100,
     )
 
     for key in ('long_call', 'long_put'):
@@ -39,6 +41,8 @@ def test_missing_premiums_are_unavailable_instead_of_using_one_dollar_fallback()
         put_strike=100.0,
         put_premium=5.0,
         days_to_expiration=30,
+        call_contract_size=100,
+        put_contract_size=100,
     )
 
     assert result['status'] == 'partial'
@@ -56,6 +60,8 @@ def test_valid_call_is_preserved_when_put_quote_is_missing():
         put_strike=95.0,
         put_premium=None,
         days_to_expiration=30,
+        call_contract_size=100,
+        put_contract_size=100,
     )
 
     assert result['status'] == 'partial'
@@ -81,6 +87,8 @@ def test_missing_greeks_or_contract_iv_do_not_create_a_buy_recommendation():
         put_theta=None,
         call_iv=None,
         put_iv=None,
+        call_contract_size=100,
+        put_contract_size=100,
     )
 
     assert result['status'] == 'partial'
@@ -111,6 +119,8 @@ def test_call_and_put_use_their_own_contract_iv():
         put_theta=-0.02,
         call_iv=0.25,
         put_iv=0.55,
+        call_contract_size=100,
+        put_contract_size=100,
         realized_volatility_pct=30.0,
     )
 
@@ -123,7 +133,7 @@ def test_call_and_put_use_their_own_contract_iv():
 def test_long_score_requires_relative_iv_evidence():
     analyzer = LongOptionAnalyzer()
     base = dict(stock_price=100, strike_price=115, premium=4, days_to_expiration=30,
-                delta=0.5, theta=-0.02, iv=1.2)
+                delta=0.5, theta=-0.02, iv=1.2, contract_size=100)
     missing = analyzer.analyze_long_call(**base)
     assert missing['iv_analysis']['current_iv'] == 120.0
     assert missing['iv_analysis']['relative_iv']['score'] is None
@@ -133,3 +143,35 @@ def test_long_score_requires_relative_iv_evidence():
     rich = analyzer.analyze_long_call(**base, realized_volatility_pct=60)
     assert cheap['score']['total_score'] > rich['score']['total_score']
     assert cheap['iv_analysis']['relative_iv']['iv_hv_ratio'] == 0.8
+
+
+def test_missing_contract_multiplier_withholds_module26_calculation():
+    result = LongOptionAnalyzer().analyze_long_call(
+        stock_price=100,
+        strike_price=105,
+        premium=2,
+        days_to_expiration=30,
+    )
+
+    assert result['status'] == 'unavailable'
+    assert result['missing_inputs'] == ['contract_multiplier']
+    assert 'cost_analysis' not in result
+
+
+def test_module26_never_reports_fractional_contract_or_assumed_account_size():
+    result = LongOptionAnalyzer().analyze_long_call(
+        stock_price=100,
+        strike_price=100,
+        premium=2,
+        days_to_expiration=30,
+        delta=0.5,
+        theta=-0.02,
+        iv=0.25,
+        contract_size=100,
+        realized_volatility_pct=25,
+    )
+
+    recommendation = result['recommendation']
+    assert recommendation['position_suggestion_status'] == 'unavailable'
+    assert '已核實資金與幣別' in recommendation['position_suggestion']
+    assert '0.5' not in recommendation['position_suggestion']

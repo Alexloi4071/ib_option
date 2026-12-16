@@ -6730,8 +6730,9 @@ class ReportGenerator:
         report = self._format_module_header(28, "資金倉位計算器")
 
         # 檢查是否錯誤或跳過
-        if results.get('status') in ['error', 'skipped']:
-            report += f"狀態: {results.get('status')}\n"
+        if results.get('status') in ['error', 'skipped', 'unavailable']:
+            status = '未提供' if results.get('status') == 'unavailable' else results.get('status')
+            report += f"狀態: {status}\n"
             report += f"原因: {results.get('reason', 'N/A')}\n"
             return report
 

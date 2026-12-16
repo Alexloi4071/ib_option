@@ -99,6 +99,7 @@ from calculation_layer.module26_long_option_analysis import LongOptionAnalyzer
 from calculation_layer.module27_multi_expiry_comparison import MultiExpiryAnalyzer
 # Module 28: 資金倉位計算器
 from calculation_layer.module28_position_calculator import PositionCalculator
+from utils.option_contract_terms import resolve_contract_multiplier
 # Module 30: 異動期權分析
 from calculation_layer.module30_unusual_activity import UnusualActivityAnalyzer
 # Module 31: 高級市場指標
@@ -1500,8 +1501,8 @@ class OptionsAnalysisSystem:
             return {'status': 'skipped', 'reason': '選定合約未提供有效入場權利金'}
 
         calculator = PositionCalculator(
-            total_capital=getattr(self, 'total_capital', 130000),
-            currency=getattr(self, 'currency', 'HKD'),
+            total_capital=getattr(self, 'total_capital', None),
+            currency=getattr(self, 'currency', None),
         )
         result = calculator.calculate_position(
             option_premium=premium,
@@ -5148,6 +5149,8 @@ class OptionsAnalysisSystem:
                         put_theta=put_theta,
                         call_iv=call_iv_decimal,
                         put_iv=put_iv_decimal,
+                        call_contract_size=resolve_contract_multiplier(target_call or {})[0],
+                        put_contract_size=resolve_contract_multiplier(target_put or {})[0],
                         iv_rank=iv_rank,
                         realized_volatility_pct=realized_hv * 100.0 if realized_hv is not None else None,
                         direction_bias=direction_bias,
@@ -5812,7 +5815,7 @@ class OptionsAnalysisSystem:
                     'reason': str(exc)
                 }
             
-            # Module 28: 資金倉位計算器（使用用戶資金 13萬 HKD）
+            # Module 28: 資金倉位計算器（只使用明確提供的資金與幣別）
             report_progress(28, "計算資金倉位...", "Module 28: 資金倉位")
             logger.info("\n→ 運行 Module 28: 資金倉位計算器...")
             try:

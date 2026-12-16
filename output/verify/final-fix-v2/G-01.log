@@ -1,0 +1,24 @@
+Task: G-01 Sizing never forces one contract; require explicit sizing inputs
+Tested commit: b07f5a9e0b2c5209a98182443936cc8b4fc9b71d
+Spec baseline: 68053b888d01d3555526d246232de7d20d5cc154
+
+Confirmed claims:
+- Module 28 forced at least one long contract with max(1, floor(...)) and used a default multiplier of 100.
+- Multi-position long sizing hard-coded multiplier 100 and could force a contract beyond the remaining budget.
+- Unknown currency was treated as USD and HKD conversion used fixed rates.
+- Module 26 assumed account capital and emitted fractional or score-derived contract counts. Its contract multiplier defaulted to 100.
+- main.py supplied 130000 HKD when user account capital and currency were absent.
+
+Command:
+python -m pytest -q --tb=short tests/test_module26_long_option_analysis.py tests/test_report_summary_consistency.py tests/test_option_candidate_comparator.py tests/test_pipeline_option_diagnostics.py tests/test_option_contract_terms.py tests/test_option_calculation_units.py tests/test_scanner_phase7_workflow.py tests/test_option_decision_report.py
+
+Result:
+248 passed, 0 failed, 1 existing eventkit DeprecationWarning, 66.78 seconds.
+
+Additional checks:
+- compileall for the changed Python production and test files: PASS.
+- git diff --check: PASS.
+- Capital 100 USD, premium 10 USD/share, multiplier 100: 0 recommended and maximum contracts, reason insufficient_budget.
+- Missing multiplier, missing capital, and missing non-USD conversion rate: status unavailable.
+- Multi-position remaining budget stays nonnegative.
+- No IBKR connection, market-data request, or order operation was performed.

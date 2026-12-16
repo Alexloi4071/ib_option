@@ -45,7 +45,7 @@ class LongOptionAnalyzer:
         delta: Optional[float] = None,
         theta: Optional[float] = None,
         iv: Optional[float] = None,
-        contract_size: Optional[int] = 100,
+        contract_size: Optional[int] = None,
         *,
         iv_rank: Optional[float] = None,
         realized_volatility_pct: Optional[float] = None,
@@ -61,7 +61,7 @@ class LongOptionAnalyzer:
             delta: Delta 值
             theta: Theta 值（每日衰減，負數）
             iv: 隱含波動率 (%)
-            contract_size: 合約乘數（默認100）
+            contract_size: 已核實的合約乘數
         
         Returns:
             Dict: 完整的 Long Call 分析結果
@@ -153,7 +153,7 @@ class LongOptionAnalyzer:
         delta: Optional[float] = None,
         theta: Optional[float] = None,
         iv: Optional[float] = None,
-        contract_size: Optional[int] = 100,
+        contract_size: Optional[int] = None,
         *,
         iv_rank: Optional[float] = None,
         realized_volatility_pct: Optional[float] = None,
@@ -694,12 +694,7 @@ class LongOptionAnalyzer:
             warnings.append(f"⚠️ 僅剩 {days} 天到期，Theta 加速衰減")
         
         # 倉位建議
-        total_cost = result['cost_analysis']['total_cost']
-        position_suggestion = (
-            "暫不提供倉位建議：Delta、Theta 或相對波動率資料不完整"
-            if score_incomplete
-            else self._suggest_position_size(total_cost, score)
-        )
+        position_suggestion = "暫不提供倉位建議：未提供已核實資金與幣別"
 
         if score_incomplete:
             warnings.append("⚠️ Delta、Theta 或相對波動率有缺值；分數不完整，只供檢視")
@@ -713,23 +708,9 @@ class LongOptionAnalyzer:
             ),
             'recommendations': recommendations,
             'warnings': warnings,
-            'position_suggestion': position_suggestion
+            'position_suggestion': position_suggestion,
+            'position_suggestion_status': 'unavailable'
         }
-    
-    def _suggest_position_size(self, cost_per_contract: float, score: int) -> str:
-        """建議倉位大小"""
-        
-        # 假設總資金 13萬 HKD ≈ $16,700 USD
-        # 單筆建議 5-10% = $835-$1,670
-        
-        if score >= 80:
-            return f"建議倉位: 1-2 張 (成本 ${cost_per_contract:.0f}-${cost_per_contract*2:.0f})"
-        elif score >= 65:
-            return f"建議倉位: 1 張 (成本 ${cost_per_contract:.0f})"
-        elif score >= 50:
-            return f"建議倉位: 0.5-1 張 (謹慎)"
-        else:
-            return "不建議開倉"
     
     def analyze_both(
         self,
@@ -746,8 +727,8 @@ class LongOptionAnalyzer:
         iv: Optional[float] = None,
         direction_bias: Optional[str] = None,
         direction_confidence: Optional[str] = None,
-        call_contract_size: Optional[int] = 100,
-        put_contract_size: Optional[int] = 100,
+        call_contract_size: Optional[int] = None,
+        put_contract_size: Optional[int] = None,
         call_iv: Optional[float] = None,
         put_iv: Optional[float] = None,
         *,
@@ -978,7 +959,8 @@ if __name__ == "__main__":
         days_to_expiration=14,
         delta=0.45,
         theta=-0.65,
-        iv=55.0
+        iv=55.0,
+        contract_size=100,
     )
     
     print("=== Long Call 分析 ===")

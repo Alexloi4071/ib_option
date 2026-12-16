@@ -732,3 +732,14 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - 四份均未驗證供應商價格真值、實證機率、OPRA quote condition、OI as-of 日期及每張交付股數。因此 `NO_TRADE`／可供複核列只代表本次資料與執行閘門狀態，唔係已校準勝率或交易授權。
 - 共同資料限制：四份合約的 `quote_condition` 及 `open_interest_as_of` 仍未提供，Theta 日基準對大量模型 Greeks 仍未核實。各報告保留四策略獨立排名、最低成本不可用時的原因及缺值 headline 分數。
 - 原本 01:33 美東的 pre-flight stopped 證據仍保留於 `RA-06.log` 和 `RA-06-paper-preflight.json`，本次 RTH 重跑證明其後 Gateway 已可用，並不覆寫歷史 pre-flight 結果。RA-06 最終狀態為 `PARTIAL`，Paper 流程完成，資料真值驗收未完成。
+
+## Final Fix Spec V2 — 2026-12-16
+
+### G-01 倉位資金及合約乘數 — 已修正
+
+- 核對結果：V2 所列程式問題屬實。Module 28 的單筆與多筆長倉都曾用 `max(1, ...)` 強行至少一張；合約乘數預設 100，長倉多筆計算直接採用 100，未知幣別按 USD 處理，並以固定 HKD/USD 匯率折算。Module 26 曾按假設資金及評分輸出 0.5 張或一至兩張。`main.py` 曾以 130,000 HKD 作預設，註解亦稱其為用戶資金。
+- 舊行為 → 新行為：預算不足仍強制輸出至少一張 → 以完整合約乘數計成本並按預算向下取整，建議張數為 0 時返回 `insufficient_budget`，不會扣至負預算。
+- 舊行為 → 新行為：無乘數、資金、幣別或非美元折算基準仍產生數值 → 缺少必要資料返回 `unavailable`，Module 28 報告顯示「未提供」和原因；沒有固定匯率或未知幣別美元假設。非美元資金須另提供正值匯率，否則不提供 sizing。
+- 舊行為 → 新行為：Module 26 預設標準乘數並依假設資金輸出倉位 → 主分析及掃描器傳入合約乘數；無乘數時不計成本。Module 26 不再假設帳戶資金，倉位建議標為不可用，不輸出分數推算的合約數。
+- 驗收指令：`python -m pytest -q --tb=short tests/test_module26_long_option_analysis.py tests/test_report_summary_consistency.py tests/test_option_candidate_comparator.py tests/test_pipeline_option_diagnostics.py tests/test_option_contract_terms.py tests/test_option_calculation_units.py tests/test_scanner_phase7_workflow.py tests/test_option_decision_report.py`。結果記錄於 [G-01 驗收日誌](../output/verify/final-fix-v2/G-01.log)。
+- G-01 全程離線，沒有連接 IBKR 或發出交易操作。

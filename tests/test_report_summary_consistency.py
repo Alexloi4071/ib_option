@@ -987,6 +987,7 @@ def test_module14_formatter_uses_clean_text_layout(tmp_path):
 def test_module28_short_put_requires_risk_capital_and_allows_zero_contracts(margin):
     result = PositionCalculator(16_640, 'USD').calculate_position(
         0.50, strategy_type='short_put', strike_price=100, margin_per_contract=margin,
+        contract_multiplier=100,
     )
 
     assert result['capital_info']['total_capital_usd'] == 16_640
@@ -1058,11 +1059,49 @@ def test_module28_skips_position_sizing_without_a_selected_candidate(monkeypatch
     assert system._calculate_selected_position()['status'] == 'skipped'
 
 
+def test_module28_sizing_is_unavailable_when_user_capital_was_not_supplied():
+    from main import OptionsAnalysisSystem
+
+    selected = {
+        'strategy': 'long_call',
+        'strike': 100,
+        'expiration': '2026-12-31',
+        'contract_multiplier': 100,
+        'entry_premium_per_share': 2,
+        'entry_price_source': 'ask',
+        'execution_gate': 'pass',
+        'joint_metrics': {'status': 'available', 'selection_blockers': []},
+    }
+    system = OptionsAnalysisSystem.__new__(OptionsAnalysisSystem)
+    system.analysis_results = {
+        'option_candidate_comparison': {
+            'joint_decision': {'action': 'MODEL_PREFERENCE', 'selected_candidate': selected},
+        },
+    }
+
+    result = system._calculate_selected_position()
+
+    assert result['status'] == 'unavailable'
+    assert result['reason'] == 'sizing_capital_unavailable'
+    assert result['capital_summary']['total_capital_usd'] is None
+
+
+def test_module28_report_discloses_unavailable_sizing_without_fake_zeros(tmp_path):
+    text = ReportGenerator(output_dir=str(tmp_path))._format_module28_position_calculator(
+        {'status': 'unavailable', 'reason': 'sizing_capital_unavailable'}
+    )
+
+    assert '狀態: 未提供' in text
+    assert 'sizing_capital_unavailable' in text
+    assert 'USD 等值' not in text
+
+
 def test_module28_multi_position_short_risk_uses_contract_terms():
     result = PositionCalculator(200_000, 'USD').calculate_multiple_positions([
         {'ticker': 'TEST', 'strategy': 'short_put', 'premium': 0.50, 'strike': 100,
-         'margin_per_contract': 10_000},
-        {'ticker': 'TEST', 'strategy': 'short_call', 'premium': 2, 'strike': 105},
+         'margin_per_contract': 10_000, 'contract_multiplier': 100},
+        {'ticker': 'TEST', 'strategy': 'short_call', 'premium': 2, 'strike': 105,
+         'contract_multiplier': 100},
     ])
 
     short_put, short_call = result['positions']
@@ -1075,12 +1114,45 @@ def test_module28_multi_position_short_risk_uses_contract_terms():
     assert result['summary']['total_max_loss_usd'] == 19_900
 
 
-def test_module28_long_keeps_premium_sizing_and_stop_direction():
-    result = PositionCalculator(500, 'USD').calculate_position(2)
+def test_module28_long_returns_zero_when_budget_cannot_cover_contract():
+    result = PositionCalculator(100, 'USD').calculate_position(
+        10, contract_multiplier=100,
+    )
 
-    assert result['position_recommendation']['recommended_contracts'] == 1
-    assert result['risk_analysis']['max_loss_usd'] == 200
-    assert result['stop_loss']['stop_loss_price'] == 1.0
+    assert result['status'] == 'skipped'
+    assert result['reason'] == 'insufficient_budget'
+    assert result['position_recommendation']['recommended_contracts'] == 0
+    assert result['position_recommendation']['max_contracts'] == 0
+    assert result['position_recommendation']['actual_investment_usd'] == 0
+    assert result['risk_analysis']['max_loss_usd'] == 0
+    assert result['stop_loss']['stop_loss_price'] == 5.0
+
+
+def test_module28_withholds_sizing_without_verified_account_or_multiplier():
+    missing_capital = PositionCalculator().calculate_position(2, contract_multiplier=100)
+    missing_multiplier = PositionCalculator(25_000, 'USD').calculate_position(2)
+    missing_fx = PositionCalculator(130_000, 'HKD').calculate_position(
+        2, contract_multiplier=100,
+    )
+
+    assert missing_capital == {'status': 'unavailable', 'reason': 'sizing_capital_unavailable'}
+    assert missing_multiplier == {'status': 'unavailable', 'reason': 'contract_multiplier_missing'}
+    assert missing_fx == {'status': 'unavailable', 'reason': 'sizing_fx_rate_unavailable'}
+
+
+def test_module28_multi_position_requires_explicit_multiplier_and_keeps_budget_nonnegative():
+    result = PositionCalculator(500, 'USD').calculate_multiple_positions([
+        {'ticker': 'SMALL', 'strategy': 'long_call', 'premium': 2, 'contract_multiplier': 100},
+        {'ticker': 'MISSING', 'strategy': 'long_call', 'premium': 1},
+    ])
+
+    affordable, unavailable = result['positions']
+    assert affordable['contracts'] == 0
+    assert affordable['reason'] == 'insufficient_budget'
+    assert unavailable['contracts'] is None
+    assert unavailable['status'] == 'unavailable'
+    assert unavailable['reason'] == 'contract_multiplier_missing'
+    assert result['summary']['remaining_budget_usd'] >= 0
 
 
 def test_module28_formatter_uses_clean_text_layout(tmp_path):

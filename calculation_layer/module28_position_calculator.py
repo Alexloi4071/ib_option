@@ -24,51 +24,63 @@ logger = logging.getLogger(__name__)
 class PositionCalculator:
     """資金倉位計算器"""
     
-    # 匯率（可配置）
-    EXCHANGE_RATES = {
-        'HKD_USD': 0.128,  # 1 HKD = 0.128 USD
-        'USD_HKD': 7.8,    # 1 USD = 7.8 HKD
-    }
-    
     # 風險管理參數
     DEFAULT_RISK_PARAMS = {
         'max_single_trade_pct': 10,      # 單筆最大投入比例 (%)
         'recommended_trade_pct': 5,       # 建議單筆投入比例 (%)
         'max_total_option_pct': 30,       # 期權總倉位最大比例 (%)
         'stop_loss_pct': 50,              # 止損比例 (%)
-        'contract_size': 100,             # 期權合約乘數
     }
     
-    def __init__(self, total_capital: float, currency: str = 'HKD'):
+    def __init__(
+        self,
+        total_capital: Optional[float] = None,
+        currency: Optional[str] = None,
+        *,
+        exchange_rate_to_usd: Optional[float] = None,
+    ):
         """
         初始化計算器
         
         Args:
-            total_capital: 總資金
-            currency: 貨幣類型 (HKD/USD)
+            total_capital: 已核實的總資金
+            currency: 總資金幣別
+            exchange_rate_to_usd: 已核實的每單位本幣美元匯率
         """
-        self.total_capital = total_capital
-        self.currency = currency.upper()
-        self.capital_usd = self._convert_to_usd(total_capital, currency)
+        self.total_capital = self._positive_amount(total_capital)
+        self.currency = currency.strip().upper() if isinstance(currency, str) and currency.strip() else None
+        self.exchange_rate_to_usd = self._positive_amount(exchange_rate_to_usd)
+        self.capital_usd = self._convert_to_usd(self.total_capital, self.currency)
         self.analysis_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     
-    def _convert_to_usd(self, amount: float, currency: str) -> float:
-        """轉換為美元"""
-        if currency.upper() == 'USD':
+    def _convert_to_usd(self, amount: Optional[float], currency: Optional[str]) -> Optional[float]:
+        """Convert verified account capital to USD without assuming an FX rate."""
+        if amount is None or currency is None:
+            return None
+        if currency == 'USD':
             return amount
-        elif currency.upper() == 'HKD':
-            return amount * self.EXCHANGE_RATES['HKD_USD']
-        else:
-            logger.warning(f"未知貨幣 {currency}，假設為 USD")
-            return amount
+        if self.exchange_rate_to_usd is None:
+            return None
+        return amount * self.exchange_rate_to_usd
     
-    def _convert_from_usd(self, amount_usd: float) -> float:
-        """從美元轉換為用戶貨幣"""
+    def _convert_from_usd(self, amount_usd: Optional[float]) -> Optional[float]:
+        """Convert USD amounts only when the account-currency basis is known."""
+        if amount_usd is None or self.currency is None:
+            return None
         if self.currency == 'USD':
             return amount_usd
-        elif self.currency == 'HKD':
-            return amount_usd * self.EXCHANGE_RATES['USD_HKD']
-        return amount_usd
+        if self.exchange_rate_to_usd is None:
+            return None
+        return amount_usd / self.exchange_rate_to_usd
+
+    def _sizing_unavailable_reason(self) -> Optional[str]:
+        if self.total_capital is None:
+            return 'sizing_capital_unavailable'
+        if self.currency is None:
+            return 'sizing_currency_unavailable'
+        if self.capital_usd is None:
+            return 'sizing_fx_rate_unavailable'
+        return None
     
     def calculate_position(
         self,
@@ -79,7 +91,7 @@ class PositionCalculator:
         strike_price: Optional[float] = None,
         margin_per_contract: Optional[float] = None,
         max_loss_per_contract: Optional[float] = None,
-        contract_multiplier: int = DEFAULT_RISK_PARAMS['contract_size'],
+        contract_multiplier: Optional[int] = None,
         position_basis: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
@@ -99,6 +111,10 @@ class PositionCalculator:
             Dict: 倉位計算結果
         """
         try:
+            unavailable_reason = self._sizing_unavailable_reason()
+            if unavailable_reason:
+                return {'status': 'unavailable', 'reason': unavailable_reason}
+
             # 根據風險偏好設定參數
             risk_params = self._get_risk_params(risk_level)
             
@@ -109,8 +125,11 @@ class PositionCalculator:
             is_long = strategy_type.startswith('long')
             multiplier, multiplier_status = resolve_contract_multiplier(contract_multiplier)
             if multiplier is None:
-                return {'status': 'error', 'reason': f'contract_multiplier_{multiplier_status}'}
-            premium_per_contract = option_premium * multiplier
+                return {'status': 'unavailable', 'reason': f'contract_multiplier_{multiplier_status}'}
+            premium = self._positive_amount(option_premium)
+            if premium is None:
+                return {'status': 'unavailable', 'reason': 'option_premium_unavailable'}
+            premium_per_contract = premium * multiplier
             if not math.isfinite(premium_per_contract) or premium_per_contract <= 0:
                 return {
                     'status': 'error',
@@ -122,14 +141,16 @@ class PositionCalculator:
             if is_long:
                 contract_cost = contract_loss = premium_per_contract
                 loss_status = 'known'
-                max_contracts = max(1, int(max_single_trade_usd / contract_cost))
-                recommended_contracts = max(1, int(recommended_trade_usd / contract_cost))
-                stop_loss_price = round(option_premium * (1 - stop_fraction), 2)
+                max_contracts = int(max_single_trade_usd / contract_cost)
+                recommended_contracts = int(recommended_trade_usd / contract_cost)
+                stop_loss_price = round(premium * (1 - stop_fraction), 2)
+                if recommended_contracts == 0:
+                    reason = 'insufficient_budget'
             else:
                 if self._positive_amount(self.capital_usd) is None:
                     return {'status': 'error', 'reason': 'invalid_sizing_capital'}
                 contract_cost, contract_loss, loss_status = self._short_risk_terms(
-                    strategy_type, option_premium, multiplier, strike_price,
+                    strategy_type, premium, multiplier, strike_price,
                     margin_per_contract, max_loss_per_contract, position_basis,
                 )
                 if contract_cost is None:
@@ -138,12 +159,14 @@ class PositionCalculator:
                 else:
                     max_contracts = int(max_single_trade_usd / contract_cost)
                     recommended_contracts = int(recommended_trade_usd / contract_cost)
-                stop_loss_price = round(option_premium * (1 + stop_fraction), 2)
-                if stop_loss_price <= option_premium:
+                    if recommended_contracts == 0:
+                        reason = 'insufficient_budget'
+                stop_loss_price = round(premium * (1 + stop_fraction), 2)
+                if stop_loss_price <= premium:
                     # Cent rounding must still put the short stop above entry.
-                    stop = Decimal(str(option_premium)) * (1 + Decimal(str(stop_fraction)))
+                    stop = Decimal(str(premium)) * (1 + Decimal(str(stop_fraction)))
                     stop_loss_price = float(stop.quantize(Decimal('0.01'), rounding=ROUND_CEILING))
-                loss_at_stop = stop_loss_price - option_premium
+                loss_at_stop = stop_loss_price - premium
 
             actual_cost = recommended_contracts * (contract_cost or 0.0)
             max_loss = recommended_contracts * contract_loss if contract_loss is not None else None
@@ -164,7 +187,7 @@ class PositionCalculator:
                 'risk_level': risk_level,
                 'risk_params': risk_params,
                 'option_info': {
-                    'premium_per_share': option_premium,
+                    'premium_per_share': premium,
                     'contract_size': multiplier,
                     'cost_per_contract': round(contract_cost, 2) if contract_cost is not None else None,
                     'sizing_basis': 'premium_debit' if is_long else 'margin_or_max_loss',
@@ -173,13 +196,19 @@ class PositionCalculator:
                     'recommended_contracts': recommended_contracts,
                     'max_contracts': max_contracts,
                     'actual_investment_usd': round(actual_cost, 2),
-                    'actual_investment_local': round(self._convert_from_usd(actual_cost), 2),
+                    'actual_investment_local': (
+                        round(self._convert_from_usd(actual_cost), 2)
+                        if self._convert_from_usd(actual_cost) is not None else None
+                    ),
                     'investment_pct': round(actual_cost / self.capital_usd * 100, 2),
                 },
                 'risk_analysis': {
                     'strategy_type': strategy_type,
                     'max_loss_usd': round(max_loss, 2) if max_loss is not None else None,
-                    'max_loss_local': round(self._convert_from_usd(max_loss), 2) if max_loss is not None else None,
+                    'max_loss_local': (
+                        round(self._convert_from_usd(max_loss), 2)
+                        if self._convert_from_usd(max_loss) is not None else None
+                    ),
                     'max_loss_pct': round(max_loss_pct, 2) if max_loss_pct is not None else None,
                     'risk_rating': self._rate_risk(max_loss_pct) if max_loss_pct is not None else loss_status,
                 },
@@ -189,7 +218,7 @@ class PositionCalculator:
                     'stop_loss_amount_usd': round(stop_loss_amount, 2),
                 },
                 'warnings': self._generate_warnings(max_loss_pct, recommended_contracts, contract_cost)
-                if is_long or recommended_contracts > 0 else [],
+                if reason is None else [],
             }
             if not is_long:
                 result['risk_analysis']['max_loss_status'] = loss_status
@@ -290,7 +319,7 @@ class PositionCalculator:
             warnings.append("⚠️ 單張合約成本較高，注意資金管理")
         
         if self.capital_usd < 5000:
-            warnings.append("💡 資金較少，建議每次只交易 1 張期權")
+            warnings.append("💡 資金規模較小，需按完整合約成本核對可負擔張數")
         
         return warnings
 
@@ -309,6 +338,10 @@ class PositionCalculator:
             risk_level: 風險偏好
         """
         try:
+            unavailable_reason = self._sizing_unavailable_reason()
+            if unavailable_reason:
+                return {'status': 'unavailable', 'reason': unavailable_reason}
+
             risk_params = self._get_risk_params(risk_level)
             max_total_pct = risk_params['max_total_option_pct']
             
@@ -338,11 +371,11 @@ class PositionCalculator:
             remaining_budget = total_option_budget_usd
             
             for opt in options:
-                premium = opt.get('premium', 0)
+                premium = self._positive_amount(opt.get('premium'))
                 strategy = opt.get('strategy', 'long')
                 ticker = opt.get('ticker', 'N/A')
                 
-                if premium <= 0:
+                if premium is None:
                     continue
                 
                 # 計算該期權可分配的張數
@@ -350,35 +383,45 @@ class PositionCalculator:
                 single_option_budget = min(remaining_budget, total_option_budget_usd / 3)
                 is_long = strategy.startswith('long')
                 reason = None
-                if is_long:
-                    contract_cost = premium * self.DEFAULT_RISK_PARAMS['contract_size']
-                    contracts = max(1, int(single_option_budget / contract_cost))
-                    actual_cost = contracts * contract_cost
-                    if actual_cost > remaining_budget:
-                        contracts = max(1, int(remaining_budget / contract_cost))
-                        actual_cost = contracts * contract_cost
-                    max_loss = actual_cost
-                    loss_status = 'known'
-                else:
-                    multiplier, multiplier_status = resolve_contract_multiplier(
-                        opt.get('contract_multiplier', self.DEFAULT_RISK_PARAMS['contract_size'])
-                    )
-                    if multiplier is None:
-                        contract_cost = contract_loss = None
+                multiplier, multiplier_status = resolve_contract_multiplier(
+                    opt.get('contract_multiplier')
+                )
+                if multiplier is None:
+                    contract_cost = contract_loss = None
+                    contracts = None
+                    actual_cost = 0.0
+                    max_loss = None
+                    loss_status = 'unknown'
+                    reason = f'contract_multiplier_{multiplier_status}'
+                elif is_long:
+                    contract_cost = premium * multiplier
+                    if not math.isfinite(contract_cost) or contract_cost <= 0:
+                        contracts = None
+                        actual_cost = 0.0
+                        max_loss = None
                         loss_status = 'unknown'
-                        reason = f'contract_multiplier_{multiplier_status}'
+                        reason = 'contract_cost_unavailable'
                     else:
-                        contract_cost, contract_loss, loss_status = self._short_risk_terms(
-                            strategy, premium, multiplier, opt.get('strike_price', opt.get('strike')),
-                            opt.get('margin_per_contract'), opt.get('max_loss_per_contract'),
-                            opt.get('position_basis'),
-                        )
+                        contracts = int(single_option_budget / contract_cost)
+                        actual_cost = contracts * contract_cost
+                        max_loss = actual_cost
+                        loss_status = 'known'
+                        if contracts == 0:
+                            reason = 'insufficient_budget'
+                else:
+                    contract_cost, contract_loss, loss_status = self._short_risk_terms(
+                        strategy, premium, multiplier, opt.get('strike_price', opt.get('strike')),
+                        opt.get('margin_per_contract'), opt.get('max_loss_per_contract'),
+                        opt.get('position_basis'),
+                    )
                     if contract_cost is None:
                         contracts = 0
-                        reason = reason or 'short_sizing_requires_margin_or_max_loss'
+                        reason = 'short_sizing_requires_margin_or_max_loss'
                     else:
-                        contracts = max(0, int(single_option_budget / contract_cost))
-                    actual_cost = contracts * (contract_cost or 0.0)
+                        contracts = int(single_option_budget / contract_cost)
+                        if contracts == 0:
+                            reason = 'insufficient_budget'
+                    actual_cost = contracts * contract_cost if contract_cost is not None else 0.0
                     max_loss = contracts * contract_loss if contract_loss is not None else None
                 
                 position = {
@@ -389,13 +432,14 @@ class PositionCalculator:
                     'investment_usd': round(actual_cost, 2),
                     'max_loss_usd': round(max_loss, 2) if max_loss is not None else None,
                     'pct_of_capital': round((actual_cost / self.capital_usd) * 100, 2),
+                    'status': 'unavailable' if contracts is None else 'skipped' if reason else 'success',
                 }
+                if reason:
+                    position['reason'] = reason
                 if not is_long:
                     position['max_loss_status'] = loss_status
-                    if reason:
-                        position['reason'] = reason
                 results['positions'].append(position)
-                if contracts == 0:
+                if contracts is None or contracts == 0:
                     continue
 
                 summary = results['summary']
@@ -407,7 +451,7 @@ class PositionCalculator:
                         summary['total_max_loss_status'] = loss_status
                 elif summary['total_max_loss_usd'] is not None:
                     summary['total_max_loss_usd'] += max_loss
-                remaining_budget -= actual_cost
+                remaining_budget = max(0.0, remaining_budget - actual_cost)
             
             results['summary']['total_investment_usd'] = round(results['summary']['total_investment_usd'], 2)
             if results['summary']['total_max_loss_usd'] is not None:
@@ -428,11 +472,23 @@ class PositionCalculator:
     
     def get_position_summary(self) -> Dict[str, Any]:
         """獲取資金概況"""
+        unavailable_reason = self._sizing_unavailable_reason()
+        if unavailable_reason:
+            return {
+                'status': 'unavailable',
+                'reason': unavailable_reason,
+                'total_capital': self.total_capital,
+                'currency': self.currency,
+                'total_capital_usd': None,
+                'exchange_rate': self.exchange_rate_to_usd,
+                'recommendations': [],
+            }
         return {
+            'status': 'available',
             'total_capital': self.total_capital,
             'currency': self.currency,
             'total_capital_usd': round(self.capital_usd, 2),
-            'exchange_rate': self.EXCHANGE_RATES.get(f'{self.currency}_USD', 1),
+            'exchange_rate': 1.0 if self.currency == 'USD' else self.exchange_rate_to_usd,
             'risk_budgets': {
                 'conservative': {
                     'single_trade_usd': round(self.capital_usd * 0.03, 2),
@@ -458,7 +514,7 @@ class PositionCalculator:
         recommendations = []
         
         if self.capital_usd < 5000:
-            recommendations.append("💡 資金 < $5,000：建議每次只交易 1 張期權，專注學習")
+            recommendations.append("💡 資金規模較小，需按完整合約成本核對可負擔張數")
             recommendations.append("💡 優先選擇低價股期權（股價 < $50）")
         elif self.capital_usd < 15000:
             recommendations.append("💡 資金 $5,000-$15,000：可同時持有 2-3 個期權倉位")
@@ -473,34 +529,3 @@ class PositionCalculator:
         recommendations.append(f"📊 當前資金: {self.currency} {self.total_capital:,.0f} (≈ USD {self.capital_usd:,.0f})")
         
         return recommendations
-
-
-# 測試代碼
-if __name__ == "__main__":
-    # 測試：13萬 HKD
-    calc = PositionCalculator(total_capital=130000, currency='HKD')
-    
-    print("=== 資金概況 ===")
-    summary = calc.get_position_summary()
-    print(f"總資金: {summary['currency']} {summary['total_capital']:,}")
-    print(f"USD 等值: ${summary['total_capital_usd']:,}")
-    print(f"\n建議:")
-    for rec in summary['recommendations']:
-        print(f"  {rec}")
-    
-    print("\n=== 單筆倉位計算 ===")
-    result = calc.calculate_position(
-        option_premium=5.45,
-        risk_level='moderate',
-        strategy_type='long'
-    )
-    
-    if result['status'] == 'success':
-        pos = result['position_recommendation']
-        print(f"建議張數: {pos['recommended_contracts']} 張")
-        print(f"投入金額: ${pos['actual_investment_usd']}")
-        print(f"佔總資金: {pos['investment_pct']}%")
-        
-        risk = result['risk_analysis']
-        print(f"最大虧損: ${risk['max_loss_usd']} ({risk['max_loss_pct']}%)")
-        print(f"風險評級: {risk['risk_rating']}")
