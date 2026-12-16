@@ -1,0 +1,52 @@
+Task: G-04 Order-submission traps + Paper smoke safety
+Tested commit: 713c51b
+Spec baseline: 68053b888d01d3555526d246232de7d20d5cc154
+
+Confirmed and corrected:
+- The production tree had no order-submission or order-mutation call. The
+  existing IBKR ``whatIfOrder`` path remains a read-only margin simulation.
+- There was no shared fake that failed loudly for placeOrder, submitOrder,
+  exercise, liquidation, transmit, cancel, or modify methods.
+- The full-analysis smoke test could skip an opted-in Gateway failure and did
+  not verify a stated Paper target before constructing the analysis client.
+- A pre-existing scanner fixture still expected a score-only row to be a
+  review candidate after G-03 made that state diagnostic-only.
+
+Old behavior -> new behavior:
+- No common order trap -> ``tests/_g04_order_safety.py`` provides a shared
+  read-only fake. All forbidden order methods raise immediately. Market-data
+  cleanup ``cancelMktData`` remains available.
+- No static regression guard -> ``test_g04_order_safety.py`` scans every
+  production Python file with the AST and fails if an order call is added. It
+  also exercises margin what-if, scanner/ranking, RTH evidence, Paper
+  snapshot, and manual-review paths with the shared fake.
+- IBKR client had no explicit read-only invariant -> ``IBKRClient.read_only``
+  is set true and the connection path already passes ``readonly=True``.
+- Smoke test silently skipped connection/data failures -> it now requires
+  ``RUN_IBKR_INTEGRATION_TESTS=1`` plus explicit
+  ``IBKR_SMOKE_MODE=paper``, ``IBKR_SMOKE_HOST`` and ``IBKR_SMOKE_PORT``.
+  The stated target is checked before client construction, unknown ports and
+  live mode fail before analysis, the client is verified read-only, and empty,
+  error, blocked, or partial analysis results fail instead of being skipped.
+- A fixture expected an incomplete candidate to be executable -> it now
+  asserts ``diagnostic_only`` and ``execution_blocked`` under G-03.
+
+Commands:
+python -m pytest -q --tb=short tests/test_g04_order_safety.py tests/test_full_analysis_smoke_test.py tests/test_scanner_phase7_workflow.py
+python -m pytest -q --tb=short tests/test_g04_order_safety.py tests/test_full_analysis_smoke_test.py tests/test_scanner_phase7_workflow.py tests/test_ibkr_margin_snapshot.py tests/test_rth_option_evidence_session.py tests/test_paper_snapshot_collector.py tests/test_manual_review_audit.py tests/test_cross_ticker_rank_runner.py
+python -m compileall -q data_layer/ibkr_client.py tests/test_g04_order_safety.py tests/_g04_order_safety.py tests/test_full_analysis_smoke_test.py tests/test_scanner_phase7_workflow.py
+git diff --check
+
+Results:
+- G-04 focused acceptance: 15 passed, 1 skipped, 1 existing eventkit
+  DeprecationWarning. The skipped test is the ordinary non-opted-in Gateway
+  smoke test.
+- G-04 related regression set: 122 passed, 1 skipped, 1 existing eventkit
+  DeprecationWarning.
+- compileall: PASS.
+- git diff --check: PASS.
+- No IBKR connection, market-data request, review write, what-if request, or
+  order operation was performed.
+
+The focused run was executed before this log was added. The tested commit
+above is the existing commit object containing the implementation.

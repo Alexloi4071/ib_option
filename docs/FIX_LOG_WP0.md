@@ -764,3 +764,14 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - 驗收指令：`python -m pytest -q --tb=short tests/test_g03_final_gates.py tests/test_report_summary_consistency.py::test_live_report_generator_final_gates_names_h1_and_h2` → **7 passed、0 failed、1 eventkit DeprecationWarning**。
 - 另外執行 `python -m pytest -q --tb=short tests/test_option_snapshot_store.py` → **11 passed、0 failed、1 eventkit DeprecationWarning**；changed files `compileall` 及 `git diff --check` 通過。
 - G-03 全程離線，沒有連接 IBKR、請求行情、下單、取消訂單或呼叫 `placeOrder`。
+
+### G-04 Order-submission traps and Paper smoke safety
+
+- Commit: `FINAL-V2: G-04 order safety traps and smoke preflight` (`713c51b`).
+- Evidence: `output/verify/final-fix-v2/G-04.log`.
+- The production tree had no order submission or order mutation call. The existing `whatIfOrder` path remains a read-only margin simulation.
+- Added one shared test fake that raises for `placeOrder`, `submitOrder`, `exercise`, liquidation, `transmit`, order `cancel`, and order `modify`. `cancelMktData` remains available for read-only market-data cleanup.
+- Added an AST regression test over all production Python files. A future order call fails the suite. Margin, scanner/ranking, evidence, Paper snapshot, and review paths are covered by the same fake.
+- Made `IBKRClient.read_only = True` explicit. The smoke test now requires an explicitly stated Paper mode, host, and port before client construction, rejects live and unknown-port targets before analysis, and treats empty, error, blocked, or partial analysis as failure. It never connects unless `RUN_IBKR_INTEGRATION_TESTS=1` is set.
+- Updated the stale scanner fixture from `review_candidate` to `diagnostic_only` because G-03 requires a complete execution gate.
+- Acceptance: 122 passed, 1 skipped, 1 existing eventkit warning. No IBKR connection or order operation was performed.
