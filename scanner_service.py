@@ -101,8 +101,9 @@ MOCK_MODE = False # 設置為 False 以啟用真實連接
 class ScannerService:
     def __init__(self, ibkr_mode: str = None):
         self.ib = IB()
-        selected_mode = ibkr_mode or getattr(SETTINGS, 'IBKR_SESSION_STATED_BY_USER', None)
-        self.ibkr_mode = selected_mode if selected_mode in {'live', 'paper'} else None
+        # A missing mode keeps the service offline. Connection attempts fail
+        # closed in _connect_if_needed without consulting legacy settings.
+        self.ibkr_mode = ibkr_mode if ibkr_mode in {'live', 'paper'} else None
         self.ib.errorEvent += self.on_error
         self.finviz = FinvizScraper() if getattr(SETTINGS, 'ENABLE_FINVIZ', False) else None
         self.analyzer = LongOptionAnalyzer()

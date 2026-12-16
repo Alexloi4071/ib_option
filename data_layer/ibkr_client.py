@@ -283,6 +283,109 @@ def resolve_ibkr_connection_target(mode: str, host: str = None, port: int = None
     }
 
 
+_IBKR_MODE_PORTS = {
+    'paper': frozenset({4002, 7497}),
+    'live': frozenset({4001, 7496}),
+}
+
+
+def validate_ibkr_session_target(
+    mode: str,
+    host: str = None,
+    port: int = None,
+) -> Dict[str, Any]:
+    """Resolve and verify one immutable Gateway/TWS session target.
+
+    A mode statement is meaningful only when the selected port belongs to that
+    mode.  A custom port is accepted when it is the explicit mode-specific
+    environment override.  An opposite-mode or otherwise unknown port is
+    rejected before an API client can be constructed.
+    """
+    target = resolve_ibkr_connection_target(mode=mode, host=host, port=port)
+    normalized_mode = target['mode']
+    selected_port = int(target['port'])
+    if selected_port in _IBKR_MODE_PORTS[normalized_mode]:
+        target['session_verification'] = 'verified_standard_port'
+        return target
+
+    env_key = 'IBKR_PORT_LIVE' if normalized_mode == 'live' else 'IBKR_PORT_PAPER'
+    configured_port = int(os.getenv(env_key, str(4001 if normalized_mode == 'live' else 4002)))
+    if selected_port == configured_port:
+        target['session_verification'] = 'verified_configured_override'
+        return target
+
+    opposite_mode = 'paper' if normalized_mode == 'live' else 'live'
+    if selected_port in _IBKR_MODE_PORTS[opposite_mode]:
+        raise ValueError(
+            f"IBKR port {selected_port} contradicts stated {normalized_mode} mode"
+        )
+    raise ValueError(
+        f"IBKR port {selected_port} is unknown for stated {normalized_mode} mode"
+    )
+
+
+def build_ibkr_session_statement(
+    *,
+    mode: str,
+    host: str = None,
+    port: int = None,
+    account_id: str = None,
+    client_id: int,
+) -> Dict[str, Any]:
+    """Create the immutable per-run session identity recorded in artifacts."""
+    target = validate_ibkr_session_target(mode=mode, host=host, port=port)
+    return {
+        'mode': target['mode'],
+        'host': target['host'],
+        'port': int(target['port']),
+        'account_id': str(account_id).strip() if account_id else None,
+        'client_id': int(client_id),
+        'read_only': True,
+        'session_verification': target['session_verification'],
+    }
+
+
+def validate_ibkr_client_session(
+    client: Any,
+    *,
+    stated_mode: str,
+    expected_host: str = None,
+    expected_port: int = None,
+    expected_account_id: str = None,
+    expected_client_id: int = None,
+) -> Dict[str, Any]:
+    """Verify a shared client against the immutable run statement."""
+    statement = build_ibkr_session_statement(
+        mode=stated_mode,
+        host=expected_host,
+        port=expected_port,
+        account_id=expected_account_id,
+        client_id=expected_client_id if expected_client_id is not None
+        else getattr(client, 'client_id', None),
+    )
+    actual = {
+        'mode': str(getattr(client, 'mode', '') or '').strip().lower(),
+        'host': getattr(client, 'host', None),
+        'port': getattr(client, 'port', None),
+        'client_id': getattr(client, 'client_id', None),
+        'account_id': getattr(client, 'account_id', None),
+        'read_only': getattr(client, 'read_only', True),
+    }
+    mismatches = []
+    for field in ('mode', 'host', 'port', 'client_id'):
+        if str(actual[field]) != str(statement[field]):
+            mismatches.append(field)
+    if statement['account_id'] and actual['account_id'] not in (None, statement['account_id']):
+        mismatches.append('account_id')
+    if actual['read_only'] is not True:
+        mismatches.append('read_only')
+    if mismatches:
+        raise ValueError(
+            'IBKR shared client session mismatch: ' + ','.join(mismatches)
+        )
+    return statement
+
+
 def normalize_ibkr_expiration(expiration: Any) -> Dict[str, str]:
     """Normalize supported expiration inputs into canonical and IBKR formats."""
     if isinstance(expiration, datetime):
@@ -556,7 +659,7 @@ class IBKRClient:
                  client_id: int = 100, mode: str = None,
                  market_data_type: int = None,
                  tick_tag_categories: List[str] = None,
-                 ib_instance=None): # New param
+                 ib_instance=None, account_id: str = None): # New param
         """
         初始化 IBKR 客戶端
         
@@ -601,6 +704,11 @@ class IBKRClient:
         # the invariant explicit so smoke tests and report governance can
         # verify it before any analysis work starts.
         self.read_only = True
+        self.account_id = str(account_id).strip() if account_id else None
+        self.session_statement = build_ibkr_session_statement(
+            mode=self.mode, host=self.host, port=self.port,
+            account_id=self.account_id, client_id=self.client_id,
+        )
         self.ib = ib_instance if ib_instance else IB() # Use existing or create new
         self.connected = ib_instance.isConnected() if ib_instance else False
         self.last_error = None
@@ -729,8 +837,8 @@ class IBKRClient:
         
         # 動態 Client ID 分配參數
         original_client_id = self.client_id
-        max_client_id_attempts = 10  # 最多嘗試 10 個不同的 Client ID
-        client_id_offset = 0
+        # Client ID is part of the immutable session statement.
+
         
         while self.connection_attempts < self.max_connection_attempts:
             try:
@@ -740,17 +848,13 @@ class IBKRClient:
                 self._last_ib_error_message = ''
 
                 # 計算當前嘗試的 Client ID
-                current_client_id = original_client_id + client_id_offset
+                current_client_id = original_client_id
                 
                 # 確保 Client ID 在有效範圍內 (1-9999)
                 if current_client_id > 9999:
                     logger.error(f"x Client ID {current_client_id} 超出有效範圍 (1-9999)，無法繼續嘗試")
                     break
                 
-                if client_id_offset > 0:
-                    logger.info(f"  嘗試使用替代 Client ID: {current_client_id} (原始: {original_client_id})")
-                
-                logger.info(f"嘗試連接 IBKR {self.host}:{self.port} (嘗試 {self.connection_attempts + 1}/{self.max_connection_attempts}, Client ID: {current_client_id})...")
                 self.ib.connect(
                     host=self.host,
                     port=self.port,
@@ -765,11 +869,6 @@ class IBKRClient:
                     self.last_error = None
                     self._connection_verified = True  # Fix Bug 1.9: Set connection verified flag
                     self.connection_attempts = 0
-                    
-                    # 更新實際使用的 Client ID
-                    if current_client_id != original_client_id:
-                        logger.warning(f"! Client ID {original_client_id} 已被佔用，已自動切換到 Client ID {current_client_id}")
-                        self.client_id = current_client_id
                     
                     # 動態設置 Market Data Type
                     self._apply_market_data_type(market_data_type)
@@ -823,17 +922,19 @@ class IBKRClient:
                 except Exception:
                     pass
                 
-                if is_client_id_conflict and client_id_offset < max_client_id_attempts:
-                    # Client ID 衝突，嘗試下一個 ID
-                    client_id_offset += 1
-                    logger.warning(f"! Client ID {current_client_id} 已被佔用，嘗試 Client ID {original_client_id + client_id_offset}")
-                    # 不增加 connection_attempts，因為這不是連接失敗，而是 Client ID 衝突
-                    continue
-                else:
-                    # 其他錯誤或已達到 Client ID 嘗試上限
-                    self.connection_attempts += 1
-                    logger.warning(f"! IBKR 連接失敗 (嘗試 {self.connection_attempts}/{self.max_connection_attempts}): {e}")
-            
+                if is_client_id_conflict:
+                    # A client-id collision is a session integrity failure.
+                    # Never impersonate another run by silently changing IDs.
+                    self.connection_attempts = self.max_connection_attempts
+                    self.last_error = f"client_id_conflict: {error_msg}"
+                    logger.error(
+                        "IBKR client ID %s is already in use; refusing fallback IDs",
+                        current_client_id,
+                    )
+                    return False
+
+                self.connection_attempts += 1
+                logger.warning(f"! IBKR connection failed (attempt {self.connection_attempts}/{self.max_connection_attempts}): {e}")
             # 如果還有重試機會，使用指數退避等待
             if self.connection_attempts < self.max_connection_attempts:
                 # 計算指數退避延遲: base_delay * 2^(attempt-1)

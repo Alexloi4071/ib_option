@@ -36,7 +36,10 @@ def parse_args() -> argparse.Namespace:
     mode_group = parser.add_mutually_exclusive_group()
     mode_group.add_argument("--live", action="store_const", const="live", dest="ibkr_mode")
     mode_group.add_argument("--paper", action="store_const", const="paper", dest="ibkr_mode")
-    parser.add_argument("--use-ibkr", action="store_true", default=True)
+    ibkr_group = parser.add_mutually_exclusive_group()
+    ibkr_group.add_argument("--use-ibkr", action="store_true", dest="use_ibkr")
+    ibkr_group.add_argument("--no-ibkr", action="store_false", dest="use_ibkr")
+    parser.set_defaults(use_ibkr=True)
     parser.add_argument("--dry-run", action="store_true", help="Only print the planned run.")
     return parser.parse_args()
 
@@ -53,7 +56,7 @@ def main() -> int:
         print(f"tickers={tickers} expiration={args.expiration} output_dir={output_dir}")
         return 0
 
-    if args.ibkr_mode is None:
+    if args.ibkr_mode is None and args.use_ibkr:
         print("no IBKR mode stated — use --live or --paper")
         return 2
     settings.IBKR_SESSION_STATED_BY_USER = args.ibkr_mode

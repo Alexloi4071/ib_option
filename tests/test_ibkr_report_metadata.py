@@ -138,7 +138,7 @@ def test_missing_stated_mode_is_unknown_even_when_port_is_live():
     assert session["ibkr_mode"] == "unknown"
     assert session["ibkr_session_stated_by_user"] is None
     assert session["ibkr_session_source"] == "inferred_from_port"
-    assert session["session_mismatch"] is False
+    assert session["session_mismatch"] == "unknown (mode not stated)"
 
 
 def test_disabled_ibkr_is_an_explicit_no_trade_reason_in_reports():

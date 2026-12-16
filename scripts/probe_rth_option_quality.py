@@ -24,7 +24,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from data_layer.data_policy import option_chain_rows
-from data_layer.ibkr_client import IBKRClient, normalize_ibkr_expiration, resolve_ibkr_connection_target
+from data_layer.ibkr_client import IBKRClient, normalize_ibkr_expiration, validate_ibkr_session_target
 from calculation_layer.module41_volatility_surface import VolatilitySurface
 from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
 
@@ -335,7 +335,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
             "reason": "no_ibkr_mode_stated", "ranking": str(ranking_path),
             "read_only": True, "order_submitted": False,
         }
-    target = resolve_ibkr_connection_target(
+    target = validate_ibkr_session_target(
         mode=mode, host=args.ibkr_host, port=args.ibkr_port,
     )
     client = IBKRClient(

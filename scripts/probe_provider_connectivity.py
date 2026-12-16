@@ -135,7 +135,7 @@ def probe_finnhub() -> dict:
 
 
 def probe_session(mode: str | None = None, host: str | None = None, port: int | None = None) -> dict:
-    from data_layer.ibkr_client import IB, resolve_ibkr_connection_target
+    from data_layer.ibkr_client import IB, validate_ibkr_session_target
 
     if mode not in {'live', 'paper'}:
         return {
@@ -144,7 +144,7 @@ def probe_session(mode: str | None = None, host: str | None = None, port: int | 
             "read_only": True,
             "order_submitted": False,
         }
-    target = resolve_ibkr_connection_target(mode=mode, host=host, port=port)
+    target = validate_ibkr_session_target(mode=mode, host=host, port=port)
 
     ib = IB()
     ib.RequestTimeout = 6

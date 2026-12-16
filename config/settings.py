@@ -28,9 +28,6 @@ class Settings:
     IBKR_PORT_PAPER = int(os.getenv("IBKR_PORT_PAPER", "4002"))
     IBKR_PORT_LIVE = int(os.getenv("IBKR_PORT_LIVE", "4001"))
     IBKR_CLIENT_ID = int(os.getenv("IBKR_CLIENT_ID", "100"))
-    # Legacy mode preference retained for compatibility. A connection requires
-    # an explicit per-run session selection and must not rely on this default.
-    IBKR_USE_PAPER = os.getenv("IBKR_USE_PAPER", "True").lower() == "true"  # 使用 Paper Trading
     IBKR_SESSION_STATED_BY_USER = None
     IBKR_ACCOUNT_ID = os.getenv("IBKR_ACCOUNT_ID", "")
     # The option-safe category is the canonical default used by TICK_TAGS_CONFIG.

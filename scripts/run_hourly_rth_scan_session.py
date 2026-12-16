@@ -81,7 +81,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    if args.ibkr_mode is None and not args.dry_run:
+    if args.ibkr_mode is None and not args.dry_run and not args.no_ibkr:
         print("no IBKR mode stated — use --live or --paper")
         return 2
     if not args.expiration:
@@ -100,6 +100,8 @@ def main() -> int:
         "tickers": tickers,
         "expiration": args.expiration,
         "ibkr_session_stated_by_user": args.ibkr_mode,
+        "ibkr_enabled": not args.no_ibkr,
+        "session_verification": "disabled_by_user" if args.no_ibkr else "stated_pending_target_check",
         "interval_minutes": args.interval_minutes,
         "dry_run": bool(args.dry_run),
         "events": [],
@@ -300,6 +302,8 @@ def build_scan_command(
         command.append(f"--{ibkr_mode}")
     if use_ibkr:
         command.append("--use-ibkr")
+    else:
+        command.append("--no-ibkr")
     return command
 
 

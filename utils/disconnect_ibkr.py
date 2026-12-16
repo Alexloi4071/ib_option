@@ -15,15 +15,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ib_insync import IB
 import time
 from config.settings import settings
-from data_layer.ibkr_client import resolve_ibkr_connection_target
+from data_layer.ibkr_client import validate_ibkr_session_target
 
 def disconnect_all_ibkr_connections(mode):
     """嘗試斷開所有可能的 IBKR 連接"""
     
     # 嘗試的客戶端 ID 列表（常見的 ID）
-    client_ids = [0, 1, 2, 3, 4, 5, 10, 100, 999]
+    client_ids = [settings.IBKR_CLIENT_ID]
     
-    target = resolve_ibkr_connection_target(mode=mode, host=settings.IBKR_HOST)
+    target = validate_ibkr_session_target(mode=mode, host=settings.IBKR_HOST)
     ports = [target['port']]
     
     disconnected_count = 0
@@ -34,7 +34,7 @@ def disconnect_all_ibkr_connections(mode):
                 print(f"嘗試斷開 port={port}, clientId={client_id}...", end=" ")
                 
                 ib = IB()
-                ib.connect(target['host'], port, clientId=client_id, timeout=2)
+                ib.connect(target['host'], port, clientId=client_id, timeout=2, readonly=True)
                 
                 if ib.isConnected():
                     ib.disconnect()

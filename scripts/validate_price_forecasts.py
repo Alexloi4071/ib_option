@@ -27,7 +27,7 @@ def collect_daily_history(
     tickers: list[str], *, client_id: int = 1506, ibkr_mode: str | None = None,
     ibkr_host: str | None = None, ibkr_port: int | None = None,
 ) -> dict:
-    from data_layer.ibkr_client import IBKRClient, resolve_ibkr_connection_target
+    from data_layer.ibkr_client import IBKRClient, validate_ibkr_session_target
     from calculation_layer.trading_context import prepare_daily_candles, candle_evidence
     import logging
     wrapper_logger = logging.getLogger('ib_insync.wrapper')
@@ -40,7 +40,7 @@ def collect_daily_history(
         result['status'] = 'connection_not_attempted'
         result['errors'].append({'reason': 'no_ibkr_mode_stated'})
         return result
-    target = resolve_ibkr_connection_target(
+    target = validate_ibkr_session_target(
         mode=ibkr_mode, host=ibkr_host, port=ibkr_port,
     )
     client = IBKRClient(

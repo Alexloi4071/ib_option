@@ -338,7 +338,9 @@ def build_ibkr_session_metadata(result: dict) -> dict:
                 connected_mode = port_mode
     except (TypeError, ValueError):
         connected_mode = None
-    if connected_port is not None and port_mode is None and not uses_saved_snapshot:
+    if not stated_mode and not uses_saved_snapshot:
+        session_mismatch = "unknown (mode not stated)"
+    elif connected_port is not None and port_mode is None and not uses_saved_snapshot:
         session_mismatch = "unknown (custom port)"
     else:
         session_mismatch = bool(

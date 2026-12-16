@@ -370,16 +370,30 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
     empirical_path = collection_dir / f"empirical_{date_stamp}_all_replay.json"
     reconciliation_path = collection_dir / f"reconciliation_{stamp}_rth_evidence.json"
     python = sys.executable
+    mode = getattr(args, "ibkr_mode", None)
+    session_root = ranking_dir / (mode or "unknown")
+    collection_root = collection_dir / (mode or "unknown")
+    session_root.mkdir(parents=True, exist_ok=True)
+    collection_root.mkdir(parents=True, exist_ok=True)
+    ranking_path = session_root / f"{mode or 'unknown'}_{stamp}_rth_evidence.json"
+    collection_path = collection_root / f"collection_{stamp}_rth_evidence.json"
+    preview_path = collection_root / f"label_preview_{stamp}_rth_evidence.json"
+    merged_path = collection_root / f"collection_{date_stamp}_all_replay_merged.json"
+    empirical_path = collection_root / f"empirical_{date_stamp}_all_replay.json"
+    reconciliation_path = session_root / f"reconciliation_{stamp}_rth_evidence.json"
     ranking_command = [python, "scripts/run_cross_ticker_rank_scan.py", "--tickers", *args.tickers,
                        "--limit", str(args.limit), "--output", str(ranking_path),
                        "--collection-batch-output", str(collection_path),
                        "--with-rth-quality", "--with-account-evidence"]
     if getattr(args, "user_report_dir", None):
-        ranking_command.extend(["--user-report-dir", str(args.user_report_dir)])
+        report_root = Path(args.user_report_dir)
+        if mode in {"live", "paper"}:
+            report_root = report_root / mode
+        ranking_command.extend(["--user-report-dir", str(report_root)])
     if args.expiration:
         ranking_command.extend(["--expiration", *args.expiration])
-    if getattr(args, "ibkr_mode", None) in {"live", "paper"}:
-        ranking_command.append(f"--{args.ibkr_mode}")
+    if mode in {"live", "paper"}:
+        ranking_command.append(f"--{mode}")
     # The merged and empirical artifacts are an all-session replay archive.
     # Let the reconciliation audit discover the same complete source inventory
     # instead of passing only the newest batch.  Passing only ``collection_path``

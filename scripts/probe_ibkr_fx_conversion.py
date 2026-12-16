@@ -19,7 +19,7 @@ from calculation_layer.portfolio_risk_evaluator import (
     evaluate_portfolio_risk,
     normalize_ibkr_positions,
 )
-from data_layer.ibkr_client import IBKRClient, resolve_ibkr_connection_target
+from data_layer.ibkr_client import IBKRClient, validate_ibkr_session_target
 
 
 def parse_args() -> argparse.Namespace:
@@ -127,7 +127,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "status": "connection_not_attempted",
             "reason": "no_ibkr_mode_stated",
         }
-    target = resolve_ibkr_connection_target(
+    target = validate_ibkr_session_target(
         mode=args.ibkr_mode, host=args.ibkr_host, port=args.ibkr_port,
     )
     client = IBKRClient(

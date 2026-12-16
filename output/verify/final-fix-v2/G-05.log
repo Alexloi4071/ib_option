@@ -1,0 +1,58 @@
+﻿Task: G-05 Session integrity everywhere
+Tested implementation before commit: fabfaa3d82b693bf60cd3d9c9e12e26a809bb07e
+Final commit is recorded below after the acceptance run.
+Spec baseline: 68053b888d01d3555526d246232de7d20d5cc154
+
+Confirmed and corrected:
+- The legacy ``IBKR_USE_PAPER`` setting remained in the configuration and
+  example environment file even though a run is required to state live or
+  paper explicitly.
+- Shared DataFetcher clients were accepted based on connection state without
+  checking mode, host, port, client ID, account identity, and readonly state.
+- IBKRClient automatically changed client IDs after Error 326, which could
+  attach a run to a different session identity.
+- Several probes and runners resolved targets without rejecting a port that
+  contradicted the stated mode. Scanner, legacy long-call, hourly, evidence,
+  forecast, FX, provider, and disconnect paths did not share one target check.
+- Evidence artifacts were not consistently namespaced by mode.
+- API/report session metadata treated an unstated mode as a clean mismatch-free
+  session even when a port was present.
+
+Old behavior -> new behavior:
+- Added ``validate_ibkr_session_target`` and immutable session statement
+  helpers. Standard Gateway/TWS ports are mode-checked, explicit configured
+  overrides are recorded, opposite-mode and unknown ports fail before client
+  construction.
+- Added shared-client validation for mode, host, port, client ID, optional
+  account ID, and readonly state. Mismatches are unavailable and do not fall
+  through to another client.
+- IBKR Error 326 now fails the connection with ``client_id_conflict``. No
+  replacement client ID is attempted.
+- Removed ``IBKR_USE_PAPER`` from settings and ``.env.example``. Scanner mode
+  is no longer read from a legacy settings fallback. Missing mode remains an
+  offline, zero-connect path.
+- ``--no-ibkr`` is now a real long-call/hourly scan option. Hourly commands
+  pass ``--no-ibkr`` explicitly when disabled.
+- Cross-ticker, quality, FX, provider, forecast, and disconnect paths use the
+  shared target validator. Disconnect uses only the configured client ID and
+  ``readonly=True``.
+- RTH evidence ranking, collection, replay, and reconciliation artifacts are
+  placed under ``paper`` or ``live`` directories. User-report roots receive
+  the same mode namespace for real sessions.
+- Unstated mode is represented as ``unknown (mode not stated)`` in session
+  metadata instead of ``False``.
+
+Commands:
+python -m pytest -q --tb=short tests/test_g05_session_integrity.py tests/test_ibkr_connection_target.py tests/test_ibkr_helpers.py tests/test_data_fetcher_optional_clients.py tests/test_cross_ticker_rank_runner.py tests/test_scanner_phase7_workflow.py tests/test_hourly_rth_scan_session.py tests/test_rth_option_evidence_session.py tests/test_ibkr_report_metadata.py tests/test_web_review_api.py
+python -m pytest -q --tb=short tests/test_g04_order_safety.py tests/test_full_analysis_smoke_test.py tests/test_option_snapshot_store.py
+python -m compileall -q data_layer/ibkr_client.py data_layer/data_fetcher.py scanner_service.py scripts/run_long_call_scan.py scripts/run_hourly_rth_scan_session.py scripts/run_cross_ticker_rank_scan.py scripts/run_rth_option_evidence_session.py scripts/probe_rth_option_quality.py scripts/probe_ibkr_fx_conversion.py scripts/probe_provider_connectivity.py scripts/validate_price_forecasts.py utils/disconnect_ibkr.py config/settings.py
+git diff --check
+
+Results before commit:
+- G-05 focused and related acceptance: 109 passed, 5 existing warnings.
+- G-04 regression set: 28 passed, 1 skipped, 1 existing eventkit warning.
+- compileall: PASS.
+- git diff --check: PASS.
+- No IBKR connection, market-data request, review write, what-if request, or
+  order operation was performed.
+

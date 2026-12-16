@@ -88,6 +88,8 @@ try:
         IBKRClient,
         normalize_ibkr_expiration,
         resolve_ibkr_connection_target,
+        validate_ibkr_client_session,
+        validate_ibkr_session_target,
     )
     IBKR_AVAILABLE = True
 except ImportError:
@@ -836,8 +838,36 @@ class DataFetcher:
                     logger.info("  建議: pip install ib_insync")
                     self.client_status['ibkr'] = {'available': False, 'error': f'Import failed: {error_msg}'}
                     logger.info("=" * 50)
+                elif self.ibkr_session_stated_by_user not in {'live', 'paper'}:
+                    self.client_status['ibkr'] = {
+                        'available': False,
+                        'error': 'no_ibkr_mode_stated',
+                    }
+                    logger.warning('IBKR session not stated; refusing to accept or construct a client')
+                    logger.info("=" * 50)
                 elif shared_ibkr_client:
                      self.ibkr_client = shared_ibkr_client
+                     try:
+                         validate_ibkr_client_session(
+                             shared_ibkr_client,
+                             stated_mode=self.ibkr_session_stated_by_user,
+                             expected_host=settings.IBKR_HOST,
+                             expected_port=None,
+                             expected_account_id=getattr(settings, 'IBKR_ACCOUNT_ID', None),
+                             expected_client_id=(
+                                 (getattr(shared_ibkr_client, 'session_statement', {}) or {}).get('client_id')
+                                 or getattr(shared_ibkr_client, 'client_id', None)
+                             ),
+                         )
+                     except (TypeError, ValueError) as exc:
+                         self.ibkr_client = None
+                         self.client_status['ibkr'] = {
+                             'available': False,
+                             'error': f'shared_client_session_mismatch:{exc}',
+                         }
+                         logger.error("IBKR shared client session mismatch: %s", exc)
+                         logger.info("=" * 50)
+                         return self.client_status
                      logger.info("* 使用共享的 IBKR 客户端")
                      # Test connection
                      if hasattr(shared_ibkr_client, '_test_connection'):
@@ -853,16 +883,9 @@ class DataFetcher:
                          actual_client_id = getattr(shared_ibkr_client, 'client_id', 'unknown')
                          self.client_status['ibkr'] = {'available': is_conn, 'error': None if is_conn else 'Not connected', 'client_id': actual_client_id}
                      logger.info("=" * 50)
-                elif self.ibkr_session_stated_by_user not in {'live', 'paper'}:
-                    self.client_status['ibkr'] = {
-                        'available': False,
-                        'error': 'no_ibkr_mode_stated',
-                    }
-                    logger.warning('IBKR 未連線：本次沒有明確指定 live 或 paper session')
-                    logger.info("=" * 50)
                 else:
                     try:
-                        target = resolve_ibkr_connection_target(
+                        target = validate_ibkr_session_target(
                             mode=self.ibkr_session_stated_by_user,
                             host=settings.IBKR_HOST,
                         )
@@ -3294,11 +3317,15 @@ class DataFetcher:
             ),
             'ibkr_session_stated_by_user': getattr(self, 'ibkr_session_stated_by_user', None),
             'ibkr_session_source': 'user_stated' if getattr(self, 'ibkr_session_stated_by_user', None) else 'unknown',
-            'session_mismatch': bool(
-                getattr(self, 'ibkr_session_stated_by_user', None) in {'live', 'paper'}
-                and client is not None
-                and getattr(client, 'mode', None) in {'live', 'paper'}
-                and getattr(client, 'mode', None) != getattr(self, 'ibkr_session_stated_by_user', None)
+            'session_mismatch': (
+                'unknown (mode not stated)'
+                if self.use_ibkr and getattr(self, 'ibkr_session_stated_by_user', None) not in {'live', 'paper'}
+                else bool(
+                    getattr(self, 'ibkr_session_stated_by_user', None) in {'live', 'paper'}
+                    and client is not None
+                    and getattr(client, 'mode', None) in {'live', 'paper'}
+                    and getattr(client, 'mode', None) != getattr(self, 'ibkr_session_stated_by_user', None)
+                )
             ),
             'ibkr_host': getattr(client, 'host', None) if client is not None else None,
             'ibkr_port': getattr(client, 'port', None) if client is not None else None,

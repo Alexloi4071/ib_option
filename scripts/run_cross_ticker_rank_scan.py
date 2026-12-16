@@ -34,6 +34,7 @@ from data_layer.ibkr_client import (
     IBKRClient,
     normalize_ibkr_expiration,
     resolve_ibkr_connection_target,
+    validate_ibkr_session_target,
 )
 from output_layer.output_manager import OutputPathManager
 from output_layer.option_decision_report import (
@@ -777,7 +778,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
             plan["governance_warnings"].append("no_ibkr_mode_stated")
         return plan
 
-    target = resolve_ibkr_connection_target(
+    target = validate_ibkr_session_target(
         mode=args.ibkr_mode,
         host=getattr(args, "ibkr_host", None),
         port=getattr(args, "ibkr_port", None),
@@ -788,6 +789,11 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         host=target["host"],
         port=target["port"],
     )
+    client.account_id = getattr(settings, "IBKR_ACCOUNT_ID", None) or None
+    client.session_statement = {
+        **getattr(client, "session_statement", {}),
+        "account_id": client.account_id,
+    }
     try:
         connection_error = None
         try:
@@ -1097,7 +1103,19 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
             ibkr_client=client,
             initialize_optional_clients=False,
         )
-        service = ScannerService()
+        try:
+            service = ScannerService(ibkr_mode=target["mode"])
+        except TypeError as exc:
+            # Test doubles and legacy adapters may still expose a no-argument
+            # constructor. Keep the production constructor mode-bound while
+            # allowing those adapters to receive the immutable mode below.
+            if "argument" not in str(exc).lower() and "keyword" not in str(exc).lower():
+                raise
+            service = ScannerService()
+            try:
+                service.ibkr_mode = target["mode"]
+            except Exception:
+                pass
         checkpoint_output = Path(args.output).with_suffix('.partial.json')
         checkpoint_context = {
             **plan,
