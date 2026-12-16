@@ -752,3 +752,15 @@ RA-02 按原斷言驗收，同 Option A 已接受嘅附錄 A 評分行為有衝�
 - 舊行為 → 新行為：估算 bid/ask 寫入正式報價欄位 → 估算值分開存於 `estimated_bid`、`estimated_ask`、`estimated_spread`，並標記不可執行。
 - 舊行為 → 新行為：IBKR 單邊報價覆蓋 Yahoo 完整報價，或以 IBKR 時間戳更新仍保留的 Yahoo 價格 → 只有有效雙邊 IBKR 價格才覆蓋 canonical 報價及其 provenance。單邊報價及其行情資訊留在 `ibkr_*` 診斷欄位。
 - 驗收指令及數目記錄於 [G-02 驗收日誌](../output/verify/final-fix-v2/G-02.log)。本項使用離線測試，沒有連接 IBKR 或發出交易操作。
+
+### G-03 報告最終閘門、單一快照及輸出一致性 — 已修正
+
+- 核對結果：規格所列問題屬實。報告摘要原本可以把 Module 22、Module 27、Module 32 或比較器的模型首選帶入最終策略欄位，卻沒有要求完整合約身份、`execution_gate=pass` 和零阻擋。CSV、TXT、結構化輸出與快照亦沒有共用一份帶最終狀態的正規化決策快照。
+- 舊行為 → 新行為：缺少或格式錯誤的 joint decision、身份不完整、執行閘門未通過或仍有阻擋 → 最終狀態固定為 `NO_TRADE`，最終策略為觀望／等待，候選保留在 `diagnostic_*`／`candidate_reference_only` 範圍。
+- 舊行為 → 新行為：score-only 首選可顯示為最佳／建議行使價 → Module 22、Module 27、Module 32、策略推薦及 comparator 的候選在非交易狀態全部標示為診斷資料，不再成為 final/best 或可執行行使價。
+- 舊行為 → 新行為：JSON、CSV、TXT、Web／Telegram 結構化輸出和 snapshot 各自讀取不同狀態 → JSON 的正規化計算結果及 `report_context` 成為同一輪輸出的來源，snapshot 保存 `final_decision`，drift 比較最終狀態。
+- 舊行為 → 新行為：人工覆核只套用文字條款 → approved/modified 覆核現在必須綁定 conId、right、strike、expiry、multiplier、currency、策略、Gateway session、數量上限及執行報價，並重新計算權利金、損益平衡、最大損益；pending、失配或未覆核均不能產生 `execution_ready`。
+- 新增離線驗收：`tests/test_g03_final_gates.py` 覆蓋阻擋候選、缺 joint、同一行使價不同到期日、pending review、所有報告格式狀態一致及 snapshot drift。
+- 驗收指令：`python -m pytest -q --tb=short tests/test_g03_final_gates.py tests/test_report_summary_consistency.py::test_live_report_generator_final_gates_names_h1_and_h2` → **7 passed、0 failed、1 eventkit DeprecationWarning**。
+- 另外執行 `python -m pytest -q --tb=short tests/test_option_snapshot_store.py` → **11 passed、0 failed、1 eventkit DeprecationWarning**；changed files `compileall` 及 `git diff --check` 通過。
+- G-03 全程離線，沒有連接 IBKR、請求行情、下單、取消訂單或呼叫 `placeOrder`。

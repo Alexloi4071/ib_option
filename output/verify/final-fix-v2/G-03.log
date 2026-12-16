@@ -1,0 +1,37 @@
+Task: G-03 Report final gates fail closed, single snapshot, every output path
+Tested commit: d9e952a21b2ac1465aea7f8614d897e257b7fdee
+Spec baseline: 68053b888d01d3555526d246232de7d20d5cc154
+
+Confirmed and corrected:
+- A score-only Module 22, Module 27, Module 32, or comparator result could be exposed as
+  the final strategy or strike without a complete contract identity and passing execution gate.
+- Missing or malformed joint decisions did not consistently force the final report to NO_TRADE.
+- JSON, CSV, TXT, structured output, and option snapshots did not all carry one normalized final
+  status and execution-ready state.
+- Review terms were applied without binding the reviewed contract and Gateway session or
+  recomputing payoff from the selected executable quote.
+
+Old behavior -> new behavior:
+- Final selection now requires conId, right, strike, expiry, multiplier, currency, execution_gate=pass,
+  no blockers, and an exact matching candidate row. Missing, malformed, independent-only, blocked,
+  or mismatched candidates force NO_TRADE.
+- Non-TRADE calculations are deep-copied and reclassified as candidate_reference_only or
+  diagnostic_*, with no unlabelled final strike, sizing, or execution_ready field.
+- JSON is the normalized source for CSV and TXT. Structured outputs carry report_context and
+  snapshots carry final_decision. Recommendation drift compares final status as well as model state.
+- Pending or rejected review blocks execution. Approved/modified review is bound to contract
+  identity, strategy, expiry, Gateway mode/host/port/account/client ID, quantity cap, and quote side,
+  then recomputes entry cash, breakeven, and payoff before execution_ready can be true.
+
+Commands:
+python -m pytest -q --tb=short tests/test_g03_final_gates.py tests/test_report_summary_consistency.py::test_live_report_generator_final_gates_names_h1_and_h2
+python -m pytest -q --tb=short tests/test_option_snapshot_store.py
+python -m compileall -q output_layer/report_generator.py output_layer/option_snapshot_store.py tests/test_g03_final_gates.py
+git diff --check
+
+Results:
+- G-03 focused acceptance: 7 passed, 0 failed, 1 existing eventkit DeprecationWarning.
+- Snapshot regression: 11 passed, 0 failed, 1 existing eventkit DeprecationWarning.
+- compileall: PASS.
+- git diff --check: PASS.
+- No IBKR connection, market-data request, review write, or order operation was performed.

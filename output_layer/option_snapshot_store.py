@@ -170,6 +170,25 @@ class OptionSnapshotStore:
     ) -> Dict[str, Any]:
         raw_data = copy.deepcopy(raw_data or {})
         calculation_results = calculation_results or {}
+        from output_layer.report_generator import ReportGenerator
+
+        final_candidate = ReportGenerator._validate_final_joint_candidate(calculation_results)
+        final_decision = {
+            'status': 'NO_TRADE',
+            'strategy': None,
+            'execution_ready': False,
+            'contract_identity': None,
+            'strike': None,
+            'expiration': None,
+            'reason': final_candidate.get('reason'),
+        }
+        if final_candidate.get('valid'):
+            final_decision.update({
+                'strategy': final_candidate['strategy'],
+                'contract_identity': copy.deepcopy(final_candidate['identity']),
+                'strike': final_candidate['identity']['strike'],
+                'expiration': final_candidate['identity']['expiration'],
+            })
         module18 = calculation_results.get("module18_historical_volatility", {}) or {}
         module22 = calculation_results.get("module22_optimal_strike", {}) or {}
         surface = calculation_results.get("strike_surface_diagnostics", {}) or {}
@@ -204,6 +223,7 @@ class OptionSnapshotStore:
                 "ex_dividend_date": raw_data.get("ex_dividend_date") or raw_data.get("next_dividend_date"),
             },
             "top_recommendation": self._extract_top_recommendation(calculation_results),
+            "final_decision": final_decision,
             "strategy_recommendations": self._summarize_recommendations(
                 calculation_results.get("strategy_recommendations")
             ),
@@ -263,6 +283,8 @@ class OptionSnapshotStore:
         previous_snapshot: Dict[str, Any] | None,
     ) -> Dict[str, Any]:
         current_state = self._extract_primary_state(current_snapshot)
+        current_final = current_snapshot.get('final_decision') or {}
+        current_final = current_final if isinstance(current_final, dict) else {}
 
         if not isinstance(previous_snapshot, dict):
             return {
@@ -271,6 +293,8 @@ class OptionSnapshotStore:
                 "current_generated_at": (current_snapshot.get("metadata", {}) or {}).get("generated_at"),
                 "previous_generated_at": None,
                 "current_strategy_name": current_state.get("strategy_name"),
+                "current_final_status": current_final.get('status'),
+                "previous_final_status": None,
                 "previous_strategy_name": None,
                 "strategy_changed": False,
                 "current_selected_reference": current_state.get("selected_reference"),
@@ -289,6 +313,13 @@ class OptionSnapshotStore:
             }
 
         previous_state = self._extract_primary_state(previous_snapshot)
+        previous_final = previous_snapshot.get('final_decision') or {}
+        previous_final = previous_final if isinstance(previous_final, dict) else {}
+        final_status_changed = (
+            current_final.get('status') is not None
+            and previous_final.get('status') is not None
+            and current_final.get('status') != previous_final.get('status')
+        )
         strategy_changed = (
             bool(current_state.get("strategy_name"))
             and bool(previous_state.get("strategy_name"))
@@ -344,6 +375,11 @@ class OptionSnapshotStore:
             notes.append(
                 "Primary strategy, contract reference, and execution mode are unchanged versus the previous snapshot."
             )
+        if final_status_changed:
+            notes.append(
+                f"Final decision status changed from {previous_final.get('status')} "
+                f"to {current_final.get('status')}."
+            )
 
         return {
             "status": "available",
@@ -352,6 +388,9 @@ class OptionSnapshotStore:
             "previous_generated_at": (previous_snapshot.get("metadata", {}) or {}).get("generated_at"),
             "current_strategy_name": current_state.get("strategy_name"),
             "previous_strategy_name": previous_state.get("strategy_name"),
+            "current_final_status": current_final.get('status'),
+            "previous_final_status": previous_final.get('status'),
+            "final_status_changed": final_status_changed,
             "strategy_changed": strategy_changed,
             "current_selected_reference": current_state.get("selected_reference"),
             "previous_selected_reference": previous_state.get("selected_reference"),

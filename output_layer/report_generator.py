@@ -66,7 +66,22 @@ class ReportGenerator:
         logger.info(f"  主輸出目錄: {self.output_dir}")
         logger.info(f"  使用 OutputPathManager: 按股票代號分類存儲")
 
-    def get_structured_output(self, calculation_results: dict) -> dict:
+    @staticmethod
+    def _safe_float(value):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number if math.isfinite(number) else None
+
+    def get_structured_output(
+        self,
+        calculation_results: dict,
+        *,
+        final_status: str = 'NO_TRADE',
+        execution_ready: bool = False,
+        final_strategy: str | None = None,
+    ) -> dict:
         """
         獲取結構化輸出（用於 Web/Telegram）
 
@@ -91,6 +106,12 @@ class ReportGenerator:
                 structured[module_name] = self._structure_strategy(module_name, module_data)
             else:
                 structured[module_name] = module_data
+
+        structured['report_context'] = {
+            'final_status': final_status if final_status in {'TRADE', 'NO_TRADE', 'CAUTION'} else 'NO_TRADE',
+            'execution_ready': bool(execution_ready and final_status == 'TRADE'),
+            'final_strategy': final_strategy if execution_ready and final_status == 'TRADE' else 'Observe / Wait',
+        }
 
         return structured
 
@@ -290,7 +311,7 @@ class ReportGenerator:
                 'csv_file': csv_path,
                 'text_file': text_path,
                 'timestamp': timestamp,
-                'structured_data': self.get_structured_output(calculation_results)
+                'structured_data': json_report.get('structured_output')
             }
 
         except Exception as e:
@@ -311,6 +332,10 @@ class ReportGenerator:
         normalized_calculations = self._normalize_report_calibration(
             calculation_results or {}, raw_data=normalized_raw_data
         )
+        if isinstance(review_reference, dict):
+            normalized_calculations['review_reference'] = copy.deepcopy(review_reference)
+        elif not isinstance(normalized_calculations.get('review_reference'), dict):
+            normalized_calculations['review_reference'] = {'status': 'pending_review'}
         summary = self._build_report_summary(
             normalized_raw_data, normalized_calculations, api_status=api_status, audit=False,
         )
@@ -329,7 +354,18 @@ class ReportGenerator:
         summary_comparison = summary.get('option_candidate_comparison')
         if isinstance(summary_comparison, dict):
             summary['option_candidate_comparison'] = self._compact_option_candidate_comparison(summary_comparison)
-        structured_output = self.get_structured_output(normalized_calculations)
+        final_plan = summary.get('final_trade_plan') or {}
+        normalized_calculations['report_context'] = {
+            'final_status': summary.get('trade_recommendation', 'NO_TRADE'),
+            'final_strategy': summary.get('recommended_strategy'),
+            'execution_ready': final_plan.get('execution_ready') is True,
+        }
+        structured_output = self.get_structured_output(
+            normalized_calculations,
+            final_status=summary.get('trade_recommendation', 'NO_TRADE'),
+            execution_ready=final_plan.get('execution_ready') is True,
+            final_strategy=summary.get('recommended_strategy'),
+        )
         if isinstance(structured_output.get('option_candidate_comparison'), dict):
             structured_output['option_candidate_comparison'] = self._compact_option_candidate_comparison(
                 structured_output['option_candidate_comparison']
@@ -489,14 +525,23 @@ class ReportGenerator:
             if isinstance(module_data, dict):
                 # 特殊處理 module22（最佳行使價分析）
                 if module_name == 'module22_optimal_strike':
+                    report_context = module_data.get('report_context') or {}
+                    final_status = str(report_context.get('final_status') or '').upper()
+                    diagnostic_scope = final_status != 'TRADE'
                     for strategy_key in ['long_call', 'long_put', 'short_call', 'short_put']:
                         if strategy_key in module_data:
                             strategy_data = module_data[strategy_key]
                             # 提取關鍵信息
                             csv_rows.append({
                                 '模塊': f"{module_name}_{strategy_key}",
-                                '指標': 'best_strike',
-                                '數值': str(strategy_data.get('best_strike', 'N/A'))
+                                '指標': 'diagnostic_best_strike' if diagnostic_scope else 'best_strike',
+                                '數值': str(
+                                    strategy_data.get('diagnostic_best_strike')
+                                    if diagnostic_scope and strategy_data.get('diagnostic_best_strike') is not None
+                                    else strategy_data.get('best_strike', 'N/A')
+                                    if not diagnostic_scope
+                                    else '未提供'
+                                )
                             })
                             csv_rows.append({
                                 '模塊': f"{module_name}_{strategy_key}",
@@ -1076,6 +1121,10 @@ class ReportGenerator:
                     f.write(self._format_module_orb(module_data))
                 elif module_name == 'module_0dte':
                     f.write(self._format_module_0dte(module_data))
+                elif module_name == 'report_context':
+                    f.write("\n報告狀態：\n")
+                    f.write(f"  最終狀態：{module_data.get('final_status', '未提供')}\n")
+                    f.write(f"  最終策略：{module_data.get('final_strategy', '觀望／等待')}\n")
                 else:
                     # 通用格式
                     f.write(f"\n{module_name}:\n")
@@ -1401,11 +1450,30 @@ class ReportGenerator:
         gate_snapshot = summary.get('gate_snapshot') or {}
         current_price = raw_data.get('current_price', summary.get('current_price'))
         expiration_date = raw_data.get('expiration_date') or raw_data.get('requested_expiration')
-        joint_selected = ((calculation_results.get('option_candidate_comparison') or {}).get('joint_decision') or {}).get('selected_candidate')
-        if isinstance(joint_selected, dict):
-            expiration_date = joint_selected.get('expiration') or expiration_date
+        final_candidate = self._validate_final_joint_candidate(calculation_results)
+        if not final_candidate.get('valid'):
+            strategy = 'Observe / Wait'
+            trade_recommendation = 'NO_TRADE'
+            strike_info = {}
+            risk_info = {}
+        else:
+            identity = final_candidate['identity']
+            strike_matches = self._safe_float(strike_info.get('strike')) == identity['strike']
+            expiry_matches = str(strike_info.get('expiration') or '')[:10] == identity['expiration']
+            if not strike_matches or not expiry_matches:
+                strategy = 'Observe / Wait'
+                trade_recommendation = 'NO_TRADE'
+                strike_info = {}
+                risk_info = {}
+                final_candidate = {'valid': False, 'reason': 'The final plan contract does not match the validated joint candidate.'}
+            else:
+                expiration_date = identity['expiration']
         requested_expiration = raw_data.get('requested_expiration')
-        expiry_choice = self._get_expiry_choice_recommendation(strategy, calculation_results)
+        expiry_choice = (
+            self._get_expiry_choice_recommendation(strategy, calculation_results)
+            if final_candidate.get('valid') and trade_recommendation == 'TRADE'
+            else None
+        )
         family = self._summarize_strategy_family(strategy)
         reason_parts = [
             str(part).strip()
@@ -1415,11 +1483,11 @@ class ReportGenerator:
 
         plan = {
             'status': trade_recommendation,
-            'execution_ready': trade_recommendation == 'TRADE',
+            'execution_ready': trade_recommendation == 'TRADE' and final_candidate.get('valid') is True,
             'direction': summary.get('direction'),
             'direction_confidence': summary.get('direction_confidence'),
             'strategy': strategy,
-            'action': 'WAIT' if family == 'wait' else strategy,
+            'action': 'WAIT' if family == 'wait' or trade_recommendation != 'TRADE' else strategy,
             'reason': '; '.join(dict.fromkeys(reason_parts)),
         }
 
@@ -1447,31 +1515,31 @@ class ReportGenerator:
                     )
 
         strike = self._round_price_level(strike_info.get('strike'))
-        if strike is not None:
+        if strike is not None and plan['execution_ready']:
             plan['strike'] = strike
         structure = strike_info.get('structure') or strike_info.get('description')
-        if structure:
+        if structure and plan['execution_ready']:
             plan['structure'] = structure
         strike_score = self._round_price_level(strike_info.get('score'))
-        if strike_score is not None:
+        if strike_score is not None and plan['execution_ready']:
             plan['strike_score'] = strike_score
 
         entry_basis = risk_info.get('premium_basis') or risk_info.get('quote_source')
-        if entry_basis:
+        if entry_basis and plan['execution_ready']:
             plan['entry_basis'] = entry_basis
-        if risk_info.get('entry_cost'):
+        if risk_info.get('entry_cost') and plan['execution_ready']:
             plan['entry_cost'] = risk_info.get('entry_cost')
-        if risk_info.get('credit_or_debit'):
+        if risk_info.get('credit_or_debit') and plan['execution_ready']:
             plan['entry_type'] = risk_info.get('credit_or_debit')
-        if risk_info.get('max_profit'):
+        if risk_info.get('max_profit') and plan['execution_ready']:
             plan['max_profit'] = risk_info.get('max_profit')
-        if risk_info.get('max_loss'):
+        if risk_info.get('max_loss') and plan['execution_ready']:
             plan['max_loss'] = risk_info.get('max_loss')
         breakeven_label = self._format_summary_breakeven_display(risk_info)
-        if breakeven_label:
+        if breakeven_label and plan['execution_ready']:
             plan['breakeven'] = breakeven_label
 
-        if family == 'wait':
+        if family == 'wait' or not plan['execution_ready']:
             triggers = gate_snapshot.get('directional_triggers') or {}
             long_call_above = self._round_price_level(triggers.get('long_call_above'))
             long_put_below = self._round_price_level(triggers.get('long_put_below'))
@@ -1906,9 +1974,38 @@ class ReportGenerator:
     @staticmethod
     def _reclassify_non_trade_calculations(calculations: dict, summary: dict) -> dict:
         """Keep internal buy/sizing outputs as diagnostics when the final plan blocks trading."""
-        normalized = calculations
+        normalized = copy.deepcopy(calculations or {})
         final_status = summary.get('trade_recommendation') or 'NO_TRADE'
         final_strategy = summary.get('recommended_strategy') or 'Observe / Wait'
+        normalized['report_context'] = {
+            'decision_scope': 'final_decision',
+            'final_status': final_status,
+            'final_strategy': final_strategy,
+            'execution_ready': False,
+        }
+
+        module22 = normalized.get('module22_optimal_strike')
+        if isinstance(module22, dict):
+            for strategy in ('long_call', 'long_put', 'short_call', 'short_put'):
+                section = module22.get(strategy)
+                if not isinstance(section, dict):
+                    continue
+                ranked = section.pop('top_recommendations', None)
+                if isinstance(ranked, list):
+                    for candidate in ranked:
+                        if isinstance(candidate, dict):
+                            candidate['decision_scope'] = 'candidate_reference_only'
+                    section['candidate_references'] = ranked
+                for key in ('best_strike', 'recommended_strike', 'preferred_strike'):
+                    if key in section:
+                        section[f'diagnostic_{key}'] = section.pop(key)
+                section['decision_scope'] = 'candidate_reference_only'
+            module22['report_context'] = {
+                'scope': 'candidate_reference_only',
+                'final_status': final_status,
+                'final_strategy': final_strategy,
+            }
+
         module26 = normalized.get('module26_long_option_analysis')
         if isinstance(module26, dict):
             for strategy in ('long_call', 'long_put'):
@@ -1945,6 +2042,21 @@ class ReportGenerator:
                 'final_strategy': final_strategy,
             }
 
+        module27 = normalized.get('module27_multi_expiry_comparison')
+        if isinstance(module27, dict):
+            for result in (module27.get('strategy_results') or {}).values():
+                if not isinstance(result, dict):
+                    continue
+                recommendation = result.pop('recommendation', None)
+                if isinstance(recommendation, dict):
+                    result['diagnostic_recommendation'] = recommendation
+                result['decision_scope'] = 'candidate_reference_only'
+            module27['report_context'] = {
+                'scope': 'candidate_reference_only',
+                'final_status': final_status,
+                'final_strategy': final_strategy,
+            }
+
         module28 = normalized.get('module28_position_calculator')
         if isinstance(module28, dict):
             sizing = module28.get('position_recommendation')
@@ -1964,7 +2076,103 @@ class ReportGenerator:
                 'final_status': final_status,
                 'final_strategy': final_strategy,
             }
-        return normalized
+
+        module32 = normalized.get('module32_complex_strategies')
+        if isinstance(module32, dict):
+            for key in ('preferred_structure', 'preferred_candidate', 'best_candidate', 'best_structure'):
+                if key in module32:
+                    module32[f'diagnostic_{key}'] = module32.pop(key)
+            for key, value in module32.items():
+                if isinstance(value, list):
+                    for candidate in value:
+                        if isinstance(candidate, dict):
+                            candidate['decision_scope'] = 'candidate_reference_only'
+                elif isinstance(value, dict):
+                    for nested_value in value.values():
+                        if isinstance(nested_value, list):
+                            for candidate in nested_value:
+                                if isinstance(candidate, dict):
+                                    candidate['decision_scope'] = 'candidate_reference_only'
+            module32['report_context'] = {
+                'scope': 'candidate_reference_only',
+                'final_status': final_status,
+                'final_strategy': final_strategy,
+            }
+
+        comparison = normalized.get('option_candidate_comparison')
+        if isinstance(comparison, dict):
+            comparison['decision_scope'] = 'candidate_reference_only'
+            joint = comparison.get('joint_decision')
+            if isinstance(joint, dict):
+                selected = joint.pop('selected_candidate', None)
+                if isinstance(selected, dict):
+                    joint['diagnostic_selected_candidate'] = selected
+                action = joint.get('action')
+                if action:
+                    joint['diagnostic_action'] = action
+                joint['action'] = 'NO_TRADE'
+                joint['selection_scope'] = 'candidate_reference_only'
+            for field in ('top_candidates', 'overall_preferred_candidate', 'preferred_candidate'):
+                if field in comparison:
+                    comparison[f'diagnostic_{field}'] = comparison.pop(field)
+            strategy_summary = comparison.get('strategy_summary') or {}
+            for strategy_data in strategy_summary.values():
+                if not isinstance(strategy_data, dict):
+                    continue
+                for field in (
+                    'best_risk_adjusted_candidate', 'best_model_candidate',
+                    'highest_credit_candidate', 'lowest_debit_candidate',
+                    'maximum_profit_candidate', 'maximum_profit_probability_candidate',
+                    'best_candidate', 'top_candidates',
+                ):
+                    if field in strategy_data:
+                        strategy_data[f'diagnostic_{field}'] = strategy_data.pop(field)
+                strategy_data['decision_scope'] = 'candidate_reference_only'
+            for candidate in comparison.get('candidates') or []:
+                if isinstance(candidate, dict):
+                    candidate['decision_scope'] = 'candidate_reference_only'
+
+        recommendations = normalized.get('strategy_recommendations')
+        if isinstance(recommendations, list):
+            for recommendation in recommendations:
+                if not isinstance(recommendation, dict):
+                    continue
+                recommendation['decision_scope'] = 'candidate_reference_only'
+                for field in ('suggested_strike', 'strike'):
+                    if field in recommendation:
+                        recommendation[f'diagnostic_{field}'] = recommendation.pop(field)
+                if recommendation.get('action'):
+                    recommendation['diagnostic_action'] = recommendation.pop('action')
+                    recommendation['action'] = 'CANDIDATE_ONLY'
+
+        diagnostic_keys = {
+            'suggested_strike', 'recommended_strike', 'best_strike', 'preferred_strike',
+            'recommended_contracts', 'max_contracts', 'position_suggestion', 'buy_timing',
+            'best_candidate', 'best_model_candidate', 'best_risk_adjusted_candidate',
+            'highest_credit_candidate', 'lowest_debit_candidate', 'maximum_profit_candidate',
+            'maximum_profit_probability_candidate', 'top_recommendations', 'recommendation',
+            'preferred_structure', 'preferred_candidate', 'overall_preferred_candidate',
+        }
+
+        def mark_diagnostic(value):
+            if isinstance(value, list):
+                return [mark_diagnostic(item) for item in value]
+            if not isinstance(value, dict):
+                return value
+            result = {}
+            changed = False
+            for key, item in value.items():
+                nested = mark_diagnostic(item)
+                if key in diagnostic_keys and not str(key).startswith('diagnostic_'):
+                    result[f'diagnostic_{key}'] = nested
+                    changed = True
+                else:
+                    result[key] = nested
+            if changed:
+                result.setdefault('decision_scope', 'candidate_reference_only')
+            return result
+
+        return mark_diagnostic(normalized)
 
     @staticmethod
     def _build_market_data_provenance(raw_data: dict, calculations: dict, data_fetcher=None) -> dict:
@@ -2016,6 +2224,12 @@ class ReportGenerator:
         passed = []
 
         final_recommendations = calculation_results.get('strategy_recommendations') or []
+        final_gate = summary.get('final_execution_gate') or {}
+        blocked_final_decision = (
+            summary.get('trade_recommendation') != 'TRADE'
+            and final_gate.get('status') == 'blocked'
+            and summary.get('strategy_source') == 'final_execution_gate'
+        )
         top_rec = final_recommendations[0] if final_recommendations else {}
         top_strategy = top_rec.get('strategy_name') if isinstance(top_rec, dict) else None
         joint = (calculation_results.get('option_candidate_comparison') or {}).get('joint_decision')
@@ -2052,6 +2266,8 @@ class ReportGenerator:
                 passed.append('摘要明確保留觀望狀態')
             else:
                 warnings.append('摘要策略或合約與四策略共同決策不一致')
+        elif blocked_final_decision:
+            passed.append('Model strategy remains diagnostic because the final execution gate is blocked')
         elif top_strategy:
             if summary.get('recommended_strategy') == top_strategy:
                 passed.append('Summary strategy matches final strategy_recommendations output')
@@ -2105,6 +2321,38 @@ class ReportGenerator:
             warnings.append('Critical provider/data quality should force NO_TRADE')
 
         final_trade_plan = summary.get('final_trade_plan')
+        final_gate = summary.get('final_execution_gate') or {}
+        joint_validation = self._validate_final_joint_candidate(calculation_results or {})
+        if summary.get('trade_recommendation') == 'TRADE':
+            if not joint_validation.get('valid') or final_gate.get('status') != 'pass':
+                warnings.append('TRADE requires a validated full-identity joint candidate and a passing final execution gate')
+            elif not isinstance(final_trade_plan, dict) or final_trade_plan.get('execution_ready') is not True:
+                warnings.append('TRADE requires an execution-ready final trade plan')
+            else:
+                plan_identity = {
+                    'strike': final_trade_plan.get('strike'),
+                    'expiration': final_trade_plan.get('expiration_date'),
+                }
+                expected_identity = joint_validation['identity']
+                if (
+                    self._safe_float(plan_identity['strike']) != expected_identity['strike']
+                    or str(plan_identity['expiration'] or '')[:10] != expected_identity['expiration']
+                ):
+                    warnings.append('Final trade plan identity does not match the selected contract')
+                else:
+                    passed.append('Final trade plan matches the validated contract identity')
+        else:
+            if final_trade_plan and final_trade_plan.get('execution_ready') is True:
+                warnings.append('Non-TRADE summary must not expose an execution-ready final plan')
+            if final_trade_plan and any(
+                final_trade_plan.get(field) is not None
+                for field in ('strike', 'structure', 'quantity', 'entry_cost', 'max_profit', 'max_loss')
+            ):
+                warnings.append('Non-TRADE final plan contains an unlabelled actionable contract or payoff field')
+            if final_gate.get('status') not in {'blocked', 'pass'}:
+                warnings.append('Final execution gate status is missing or malformed')
+            if not joint_validation.get('valid') and final_gate.get('status') == 'pass':
+                warnings.append('Final execution gate passed without a valid joint candidate')
         if not isinstance(final_trade_plan, dict) or not final_trade_plan:
             warnings.append('Summary is missing a unified final_trade_plan payload')
         else:
@@ -2283,28 +2531,323 @@ class ReportGenerator:
 
         return 'NORMAL', 'IV Rank unavailable; stay conservative'
 
+    @staticmethod
+    def _final_candidate_identity(candidate: dict) -> dict | None:
+        if not isinstance(candidate, dict):
+            return None
+        nested = candidate.get('contract_identity')
+        nested = nested if isinstance(nested, dict) else {}
+        deeper = nested.get('contract_identity')
+        deeper = deeper if isinstance(deeper, dict) else {}
+        sources = (candidate, nested, deeper)
+
+        def resolve(aliases):
+            values = []
+            for source in sources:
+                for alias in aliases:
+                    value = source.get(alias)
+                    if value is not None and str(value).strip():
+                        values.append(value)
+            normalized = []
+            for value in values:
+                if isinstance(value, str):
+                    value = value.strip()
+                if value not in normalized:
+                    normalized.append(value)
+            return normalized[0] if len(normalized) == 1 else None
+
+        con_id = resolve(('conId', 'con_id'))
+        right = resolve(('right', 'option_type', 'optionType'))
+        strike = resolve(('strike', 'strike_price', 'strikePrice'))
+        expiration = resolve(('expiration', 'expiration_date', 'expiry'))
+        multiplier = resolve(('multiplier', 'contract_multiplier', 'contractMultiplier'))
+        currency = resolve(('currency', 'trading_currency', 'tradingCurrency'))
+        try:
+            con_id_number = float(con_id)
+            strike_number = float(strike)
+            multiplier_number = float(multiplier)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        right_text = str(right or '').strip().upper()
+        if right_text in {'CALL'}:
+            right_text = 'C'
+        elif right_text in {'PUT'}:
+            right_text = 'P'
+        expiration_text = str(expiration or '')[:10]
+        currency_text = str(currency or '').strip().upper()
+        if (
+            not math.isfinite(con_id_number) or con_id_number <= 0
+            or not math.isfinite(strike_number) or strike_number <= 0
+            or not math.isfinite(multiplier_number) or multiplier_number <= 0
+            or not multiplier_number.is_integer()
+            or right_text not in {'C', 'P'}
+            or len(expiration_text) != 10
+            or not currency_text
+        ):
+            return None
+        return {
+            'conId': int(con_id_number),
+            'right': right_text,
+            'strike': strike_number,
+            'expiration': expiration_text,
+            'multiplier': int(multiplier_number),
+            'currency': currency_text,
+        }
+
+    @classmethod
+    def _validate_final_joint_candidate(cls, calculation_results: dict) -> dict:
+        comparison = (calculation_results or {}).get('option_candidate_comparison')
+        comparison = comparison if isinstance(comparison, dict) else {}
+        joint = comparison.get('joint_decision')
+        if not isinstance(joint, dict):
+            return {'valid': False, 'reason': 'The required joint decision is missing.'}
+        candidate = joint.get('selected_candidate')
+        if not isinstance(candidate, dict):
+            return {'valid': False, 'reason': 'The joint decision did not select a candidate.'}
+        if str(joint.get('action') or '').upper() != 'MODEL_PREFERENCE':
+            return {'valid': False, 'reason': 'The joint decision action is not an eligible model preference.'}
+        if str(joint.get('selection_scope') or '').lower() == 'independent_strategies':
+            return {'valid': False, 'reason': 'Independent strategy rankings do not select a joint trade candidate.'}
+
+        strategy = str(candidate.get('strategy') or '').strip().lower()
+        if strategy not in {'long_call', 'long_put', 'short_call', 'short_put'}:
+            return {'valid': False, 'reason': 'The selected candidate has an unknown strategy.'}
+        identity = cls._final_candidate_identity(candidate)
+        if identity is None:
+            return {'valid': False, 'reason': 'The selected contract identity is incomplete or conflicting.'}
+        expected_right = 'C' if strategy.endswith('call') else 'P'
+        if identity['right'] != expected_right:
+            return {'valid': False, 'reason': 'The selected contract right does not match its strategy.'}
+        if str(candidate.get('execution_gate') or '').lower() != 'pass':
+            return {'valid': False, 'reason': 'The selected candidate did not pass the execution gate.'}
+
+        blockers = []
+        for field in ('execution_blockers', 'execution_review_reasons'):
+            values = candidate.get(field) or []
+            if isinstance(values, str):
+                values = [values]
+            blockers.extend(str(value) for value in values if value)
+        metrics = candidate.get('joint_metrics') or {}
+        if isinstance(metrics, dict):
+            values = metrics.get('selection_blockers') or []
+            if isinstance(values, str):
+                values = [values]
+            blockers.extend(str(value) for value in values if value)
+        if blockers:
+            return {'valid': False, 'reason': 'The selected candidate has unresolved blockers.', 'blockers': blockers}
+
+        candidate_rows = comparison.get('candidates') or []
+        if not isinstance(candidate_rows, list):
+            return {'valid': False, 'reason': 'The joint comparison candidate list is malformed.'}
+        exact_row = None
+        for row in candidate_rows:
+            if not isinstance(row, dict) or str(row.get('strategy') or '').strip().lower() != strategy:
+                continue
+            if cls._final_candidate_identity(row) == identity:
+                exact_row = row
+                break
+        if exact_row is None:
+            return {'valid': False, 'reason': 'The selected contract is not present in the comparison candidate set.'}
+        if str(exact_row.get('execution_gate') or '').lower() != 'pass':
+            return {'valid': False, 'reason': 'The matching comparison row did not pass the execution gate.'}
+        row_blockers = []
+        for field in ('execution_blockers', 'execution_review_reasons'):
+            values = exact_row.get(field) or []
+            if isinstance(values, str):
+                values = [values]
+            row_blockers.extend(str(value) for value in values if value)
+        if row_blockers:
+            return {'valid': False, 'reason': 'The matching comparison row has unresolved blockers.', 'blockers': row_blockers}
+        return {'valid': True, 'candidate': copy.deepcopy(exact_row), 'identity': identity, 'strategy': strategy}
+
+    @classmethod
+    def _validate_approved_review_terms(
+        cls,
+        *,
+        review_record: dict,
+        final_candidate: dict,
+        raw_data: dict,
+        api_status: dict | None,
+    ) -> dict:
+        if not final_candidate.get('valid'):
+            return {'valid': False, 'reason': 'Review cannot authorize a candidate that failed the final execution gate.'}
+        if not isinstance(review_record, dict):
+            return {'valid': False, 'reason': 'The manual review record is malformed.'}
+        if not str(review_record.get('reviewer') or '').strip():
+            return {'valid': False, 'reason': 'The final review record does not identify a reviewer.'}
+
+        original = review_record.get('original_recommendation')
+        original = original if isinstance(original, dict) else {}
+        original_identity = cls._final_candidate_identity(original)
+        if original_identity != final_candidate.get('identity'):
+            return {'valid': False, 'reason': 'The review is not bound to the selected contract identity.'}
+        original_strategy = str(original.get('strategy') or '').strip().lower()
+        if original_strategy != final_candidate.get('strategy'):
+            return {'valid': False, 'reason': 'The review is not bound to the selected strategy.'}
+        if str(original.get('expiration') or original.get('expiry') or '')[:10] != final_candidate['identity']['expiration']:
+            return {'valid': False, 'reason': 'The review expiry does not match the selected contract.'}
+
+        session_source = api_status if isinstance(api_status, dict) else {}
+        raw_session = raw_data.get('ibkr_session') or raw_data.get('session') or {}
+        raw_session = raw_session if isinstance(raw_session, dict) else {}
+        session_aliases = {
+            'mode': ('ibkr_mode', 'mode'),
+            'host': ('ibkr_host', 'host'),
+            'port': ('ibkr_port', 'port'),
+            'account': ('ibkr_account', 'account'),
+            'client_id': ('ibkr_client_id', 'client_id'),
+        }
+        current_session = {}
+        for target, aliases in session_aliases.items():
+            value = next((session_source.get(alias) for alias in aliases if session_source.get(alias) is not None), None)
+            if value is None:
+                value = next((raw_session.get(alias) for alias in aliases if raw_session.get(alias) is not None), None)
+            if value is None or not str(value).strip():
+                return {'valid': False, 'reason': 'The current Gateway session is incomplete for review validation.'}
+            current_session[target] = value
+        review_session = original.get('session') or original.get('session_binding')
+        if not isinstance(review_session, dict):
+            return {'valid': False, 'reason': 'The review does not include a Gateway session binding.'}
+        normalized_current = {
+            'mode': str(current_session['mode']).strip().lower(),
+            'host': str(current_session['host']).strip().lower(),
+            'port': str(current_session['port']).strip(),
+            'account': str(current_session['account']).strip(),
+            'client_id': str(current_session['client_id']).strip(),
+        }
+        normalized_review = {
+            'mode': str(review_session.get('mode') or review_session.get('ibkr_mode') or '').strip().lower(),
+            'host': str(review_session.get('host') or review_session.get('ibkr_host') or '').strip().lower(),
+            'port': str(review_session.get('port') or review_session.get('ibkr_port') or '').strip(),
+            'account': str(review_session.get('account') or review_session.get('ibkr_account') or '').strip(),
+            'client_id': str(review_session.get('client_id') or review_session.get('ibkr_client_id') or '').strip(),
+        }
+        if normalized_review != normalized_current:
+            return {'valid': False, 'reason': 'The Gateway session differs from the session recorded at review time.'}
+
+        terms = review_record.get('approved_terms') or {}
+        if not isinstance(terms, dict):
+            return {'valid': False, 'reason': 'The approved review terms are malformed.'}
+        try:
+            quantity_cap = float(original.get('quantity_cap'))
+            quantity = float(terms.get('quantity'))
+        except (TypeError, ValueError, OverflowError):
+            return {'valid': False, 'reason': 'The review must include a valid contract quantity and quantity cap.'}
+        if (
+            not math.isfinite(quantity_cap) or not quantity_cap.is_integer() or quantity_cap <= 0
+            or not math.isfinite(quantity) or not quantity.is_integer() or quantity <= 0
+            or quantity > quantity_cap
+        ):
+            return {'valid': False, 'reason': 'The approved quantity exceeds or violates the recorded quantity cap.'}
+
+        allowed_terms = {'quantity', 'strike', 'expiration', 'expiry', 'strategy', 'entry_price', 'stop', 'target'}
+        if set(terms) - allowed_terms:
+            return {'valid': False, 'reason': 'The approved review contains terms that were not revalidated.'}
+        identity = final_candidate['identity']
+        if 'strike' in terms:
+            try:
+                approved_strike = float(terms['strike'])
+            except (TypeError, ValueError, OverflowError):
+                return {'valid': False, 'reason': 'The approved strike is invalid.'}
+            if not math.isfinite(approved_strike) or approved_strike != identity['strike']:
+                return {'valid': False, 'reason': 'The approved strike does not match the validated contract.'}
+        expiry_term = terms.get('expiration', terms.get('expiry'))
+        if expiry_term is not None and str(expiry_term)[:10] != identity['expiration']:
+            return {'valid': False, 'reason': 'The approved expiry does not match the validated contract.'}
+        if 'strategy' in terms and str(terms['strategy']).strip().lower() != final_candidate['strategy']:
+            return {'valid': False, 'reason': 'The approved strategy does not match the validated contract.'}
+
+        candidate = final_candidate['candidate']
+        try:
+            premium = float(candidate.get('entry_premium_per_share'))
+        except (TypeError, ValueError, OverflowError):
+            return {'valid': False, 'reason': 'The selected contract has no executable entry premium for payoff recomputation.'}
+        expected_basis = 'ask' if final_candidate['strategy'].startswith('long') else 'bid'
+        if (
+            not math.isfinite(premium) or premium <= 0
+            or str(candidate.get('entry_price_source') or '').lower() != expected_basis
+        ):
+            return {'valid': False, 'reason': 'The selected entry quote side is invalid for payoff recomputation.'}
+        if 'entry_price' in terms:
+            try:
+                approved_entry_price = float(terms['entry_price'])
+            except (TypeError, ValueError, OverflowError):
+                return {'valid': False, 'reason': 'The approved entry price is invalid.'}
+            if not math.isfinite(approved_entry_price) or approved_entry_price != premium:
+                return {'valid': False, 'reason': 'The approved entry price does not match the selected executable quote.'}
+        current_price = raw_data.get('current_price')
+        for field in ('stop', 'target'):
+            if field not in terms:
+                continue
+            try:
+                level = float(terms[field])
+                reference = float(current_price)
+            except (TypeError, ValueError, OverflowError):
+                return {'valid': False, 'reason': f'The approved {field} level cannot be revalidated without a current underlying price.'}
+            if not math.isfinite(level) or level <= 0 or not math.isfinite(reference) or reference <= 0:
+                return {'valid': False, 'reason': f'The approved {field} level is invalid.'}
+            bullish = final_candidate['strategy'] in {'long_call', 'short_put'}
+            if field == 'target' and ((bullish and level <= reference) or (not bullish and level >= reference)):
+                return {'valid': False, 'reason': 'The approved target is inconsistent with the selected strategy direction.'}
+            if field == 'stop' and ((bullish and level >= reference) or (not bullish and level <= reference)):
+                return {'valid': False, 'reason': 'The approved stop is inconsistent with the selected strategy direction.'}
+
+        multiplier = identity['multiplier']
+        entry_cash_total = round(premium * multiplier * int(quantity), 2)
+        strategy = final_candidate['strategy']
+        strike = identity['strike']
+        if strategy in {'long_call', 'long_put'}:
+            max_loss_total = entry_cash_total
+            max_profit_total = None if strategy == 'long_call' else round(max(strike - premium, 0.0) * multiplier * int(quantity), 2)
+            breakeven = strike + premium if strategy == 'long_call' else strike - premium
+        elif strategy == 'short_put':
+            max_profit_total = entry_cash_total
+            max_loss_total = round(max(strike - premium, 0.0) * multiplier * int(quantity), 2)
+            breakeven = strike - premium
+        else:
+            max_profit_total = entry_cash_total
+            max_loss_total = None
+            breakeven = strike + premium
+
+        applied_fields = set(terms) - {'quantity'}
+        return {
+            'valid': True,
+            'approved_terms': {
+                'quantity': int(quantity),
+                'applied_fields': sorted(applied_fields),
+                'stop': terms.get('stop'),
+                'target': terms.get('target'),
+            },
+            'recomputed_payoff': {
+                'strategy': strategy,
+                'contract_identity': copy.deepcopy(identity),
+                'entry_basis': expected_basis,
+                'entry_premium_per_share': premium,
+                'multiplier': multiplier,
+                'quantity': int(quantity),
+                'entry_cash_total': entry_cash_total,
+                'max_profit_total': max_profit_total,
+                'max_loss_total': max_loss_total,
+                'breakeven': round(breakeven, 4),
+                'calculation_source': 'validated_selected_candidate_recalculation',
+            },
+        }
+
     def _get_recommended_strategy(self, direction: str, confidence: str,
                                    iv_env: str, calculation_results: dict) -> tuple:
         """Resolve the summary strategy with a directional arbitration override."""
         self._summary_strategy_context = {}
         joint = (calculation_results.get('option_candidate_comparison') or {}).get('joint_decision')
-        joint_without_selected_candidate = False
         if isinstance(joint, dict):
-            selected = joint.get('selected_candidate')
-            selection_scope = str(joint.get('selection_scope') or '').strip().lower()
-            self._summary_strategy_context = {
-                'source': 'joint_option_decision',
-                'joint_action': joint.get('action'),
-            }
-            if not selected:
-                if selection_scope == 'independent_strategies':
-                    joint_without_selected_candidate = True
-                    self._summary_strategy_context['joint_no_candidate'] = True
-                else:
-                    return 'Observe / Wait', joint.get('reason') or '四策略共同決策沒有通過品質及正預期損益條件的候選'
-            names = {'long_call': 'Long Call', 'long_put': 'Long Put', 'short_put': 'Short Put', 'short_call': 'Covered Call'}
-            if selected:
-                return names[selected['strategy']], '四策略共用同一標的分布，按預期損益除以有限最大損失排序；屬未校準模型偏好'
+            validation = self._validate_final_joint_candidate(calculation_results)
+            if validation.get('valid'):
+                selected = validation['candidate']
+                self._summary_strategy_context = {
+                    'source': 'joint_option_decision',
+                    'joint_action': joint.get('action'),
+                }
+                names = {'long_call': 'Long Call', 'long_put': 'Long Put', 'short_put': 'Short Put', 'short_call': 'Covered Call'}
+                return names[selected['strategy']], '四策略共同候選已通過合約身份及執行閘門；模型偏好未經歷史校準'
         final_recommendations = calculation_results.get('strategy_recommendations') or []
         if isinstance(final_recommendations, list) and final_recommendations:
             top_rec = final_recommendations[0] or {}
@@ -2316,8 +2859,6 @@ class ReportGenerator:
                 reason = f"{reason}; confidence is low, so size down"
             strategy_source = 'strategy_recommendations'
         else:
-            if joint_without_selected_candidate:
-                return 'NO_TRADE (no joint candidate)', 'NO_TRADE (no joint candidate): 四策略獨立分析沒有共同可執行候選；各策略結果仍保留作方向評估'
             strategy_matrix = {
                 ('Bullish', 'HIGH'): ('Bull Put Spread', 'Bullish plus high IV favors defined-risk premium selling'),
                 ('Bullish', 'LOW'): ('Long Call', 'Bullish plus low IV favors buying calls'),
@@ -2345,20 +2886,6 @@ class ReportGenerator:
             (direction == 'Bullish' and directional_candidate.get('strategy_name') == 'Long Call')
         )
 
-        if observe_like and directional_candidate.get('exists'):
-            if directional_candidate.get('executable') and direction_is_aligned and confidence != 'Low' and direction != 'Neutral':
-                override_reason = (
-                    f"Module 24 points to {directional_candidate['strategy_name']}; "
-                    f"Module 22 provides executable strike ${directional_candidate['strike']['strike']:.2f}; "
-                    "Module 26 action is BUY"
-                )
-                self._summary_strategy_context = {
-                    'source': 'directional_arbitration_override',
-                    'base_strategy': strategy_name,
-                    'directional_candidate': directional_candidate,
-                }
-                return directional_candidate['strategy_name'], override_reason
-
         blockers = directional_candidate.get('blockers', [])
         if blockers and (observe_like or direction_is_aligned):
             reason = f"{reason}; Directional setup exists but is blocked: {'; '.join(blockers)}"
@@ -2367,7 +2894,6 @@ class ReportGenerator:
             'source': strategy_source,
             'base_strategy': strategy_name,
             'directional_candidate': directional_candidate,
-            'joint_no_candidate': joint_without_selected_candidate,
         }
         return strategy_name, reason
 
@@ -2672,68 +3198,26 @@ class ReportGenerator:
         """Return {'strike': float, 'score': float, 'reason': str} or None."""
         if not strategy:
             return None
-        joint = (calculation_results.get('option_candidate_comparison') or {}).get('joint_decision')
-        if isinstance(joint, dict):
-            selected = joint.get('selected_candidate')
-            if not selected or any(word in strategy.upper() for word in ('OBSERVE', 'WAIT')):
-                return None
-            return {'strike': selected.get('strike'), 'expiration': selected.get('expiration'),
-                    'score': None, 'reason': '????????????????????????',
-                    'selection_source': 'joint_option_decision', 'joint_metrics': selected.get('joint_metrics')}
-        strategy_upper = strategy.upper()
-        if 'OBSERVE' in strategy_upper or 'WAIT' in strategy_upper:
+        validation = self._validate_final_joint_candidate(calculation_results)
+        if not validation.get('valid') or any(word in strategy.upper() for word in ('OBSERVE', 'WAIT')):
             return None
-
-        condor = self._resolve_module32_structure(strategy, calculation_results)
-        if condor:
-            module22 = calculation_results.get('module22_optimal_strike', {}) or {}
-            return {
-                'structure': condor.get('description') or condor.get('name') or strategy,
-                'score': condor.get('score'),
-                'reason': 'Module 32 best current-chain multi-leg structure',
-                'execution_mode': module22.get('execution_mode'),
-                'session_type': module22.get('session_type'),
-            }
-
-        module22 = calculation_results.get('module22_optimal_strike', {}) or {}
-        strategy_mapping = {
-            'Long Call': 'long_call',
-            'Bull Call Spread': 'long_call',
-            'Covered Call': 'short_call',
-            'Long Put': 'long_put',
-            'Bear Put Spread': 'long_put',
-            'Short Put': 'short_put',
-            'Bull Put Spread': 'short_put',
-            'Short Call': 'short_call',
-            'Bear Call Spread': 'short_call',
-        }
-        strategy_key = next((value for key, value in strategy_mapping.items() if key in strategy), None)
-        if not strategy_key:
+        selected = validation['candidate']
+        labels = {'long_call': 'Long Call', 'long_put': 'Long Put', 'short_put': 'Short Put', 'short_call': 'Covered Call'}
+        selected_strategy = labels.get(validation['strategy'])
+        if strategy != selected_strategy:
             return None
-
-        strategy_data = module22.get(strategy_key, {}) or {}
-        top_recommendations = strategy_data.get('top_recommendations') or []
-        if not top_recommendations:
-            return None
-
-        best = top_recommendations[0]
         return {
-            'strike': best.get('strike', 0),
-            'score': best.get('composite_score', 0),
-            'reason': best.get('reason', 'Module 22 best recommendation'),
-            'execution_mode': module22.get('execution_mode'),
-            'session_type': module22.get('session_type'),
+            'strike': validation['identity']['strike'],
+            'expiration': validation['identity']['expiration'],
+            'contract_identity': validation['identity'],
+            'score': None,
+            'reason': 'Exact contract selected by the validated joint decision.',
+            'selection_source': 'joint_option_decision',
+            'joint_metrics': copy.deepcopy(selected.get('joint_metrics') or {}),
         }
 
     def _resolve_module32_structure(self, strategy: str, calculation_results: dict) -> dict | None:
-        """Return the best currently executable multi-leg structure for supported strategies."""
-        module32 = calculation_results.get('module32_complex_strategies', {}) or {}
-        if 'Iron Condor' in str(strategy):
-            candidates = module32.get('iron_condors') or module32.get('iron_condor') or []
-            if candidates:
-                best = candidates[0]
-                if isinstance(best, dict):
-                    return best
+        """Module 32 structures remain diagnostics until every leg has a final gate."""
         return None
 
     def _get_expiry_choice_recommendation(self, strategy: str, calculation_results: dict) -> dict | None:
@@ -2993,6 +3477,9 @@ class ReportGenerator:
             return 'NO_TRADE', '; '.join(reasons_no_trade)
         if reasons_caution:
             return 'CAUTION', '; '.join(reasons_caution)
+        final_candidate = self._validate_final_joint_candidate(calculation_results)
+        if not final_candidate.get('valid'):
+            return 'NO_TRADE', final_candidate.get('reason') or 'No validated joint candidate is available.'
         return 'TRADE', 'No major blockers remain; follow the recommended structure with risk control'
 
     def _format_decision_summary(self, ticker: str, raw_data: dict, calculation_results: dict, api_status=None) -> str:
@@ -7382,6 +7869,8 @@ class ReportGenerator:
 
     def _build_strike_selection_final_decision(self, calculation_results: dict) -> dict | None:
         summary = self._build_report_summary({}, calculation_results or {})
+        if summary.get('trade_recommendation') != 'TRADE':
+            return None
         strategy_name = summary.get('recommended_strategy')
         if not strategy_name:
             recommendations = calculation_results.get('strategy_recommendations') or []
@@ -8018,12 +8507,24 @@ class ReportGenerator:
         """
         from output_layer.web_telegram_formatter import WebFormatter
 
-        structured_data = self.get_structured_output(calculation_results)
+        normalized = self._normalize_report_calibration(calculation_results or {}, {})
+        summary = self._build_report_summary({}, normalized, audit=False)
+        if summary.get('trade_recommendation') != 'TRADE':
+            normalized = self._reclassify_non_trade_calculations(normalized, summary)
+            summary = self._build_report_summary({}, normalized, audit=False)
+        plan = summary.get('final_trade_plan') or {}
+        structured_data = self.get_structured_output(
+            normalized,
+            final_status=summary.get('trade_recommendation', 'NO_TRADE'),
+            execution_ready=plan.get('execution_ready') is True,
+            final_strategy=summary.get('recommended_strategy'),
+        )
         html_data = WebFormatter.format_for_html(structured_data)
 
         return {
             'ticker': ticker,
             'timestamp': datetime.now().isoformat(),
+            'report_context': structured_data['report_context'],
             'structured_data': structured_data,
             'html_data': html_data
         }
@@ -8037,7 +8538,18 @@ class ReportGenerator:
         """
         from output_layer.web_telegram_formatter import TelegramFormatter
 
-        structured_data = self.get_structured_output(calculation_results)
+        normalized = self._normalize_report_calibration(calculation_results or {}, {})
+        summary = self._build_report_summary({}, normalized, audit=False)
+        if summary.get('trade_recommendation') != 'TRADE':
+            normalized = self._reclassify_non_trade_calculations(normalized, summary)
+            summary = self._build_report_summary({}, normalized, audit=False)
+        plan = summary.get('final_trade_plan') or {}
+        structured_data = self.get_structured_output(
+            normalized,
+            final_status=summary.get('trade_recommendation', 'NO_TRADE'),
+            execution_ready=plan.get('execution_ready') is True,
+            final_strategy=summary.get('recommended_strategy'),
+        )
         messages = TelegramFormatter.format_for_telegram(structured_data, ticker)
 
         return messages
@@ -12043,6 +12555,77 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
         self, raw_data or {}, normalized, api_status=api_status
     )
 
+    final_candidate = self._validate_final_joint_candidate(normalized)
+    if not final_candidate.get('valid'):
+        diagnostic_strategy = summary.get('recommended_strategy')
+        existing_trade_reason = str(summary.get('trade_reason') or '').strip()
+        summary['diagnostic_strategy_candidate'] = diagnostic_strategy
+        summary['recommended_strategy'] = 'Observe / Wait'
+        summary['strategy_source'] = 'final_execution_gate'
+        summary['strategy_reason'] = final_candidate.get('reason')
+        summary['trade_recommendation'] = 'NO_TRADE'
+        summary['trade_reason'] = '; '.join(dict.fromkeys(
+            item for item in (existing_trade_reason, final_candidate.get('reason')) if item
+        ))
+        summary['recommended_strike'] = None
+        summary['risk_analysis'] = None
+        self._summary_trade_context = {
+            'recommended_strike': None,
+            'data_quality': {
+                'status': summary.get('data_quality_status'),
+                'reasons': summary.get('data_quality_reasons') or [],
+            },
+            'strategy_context': {
+                'source': 'final_execution_gate',
+                'diagnostic_strategy_candidate': diagnostic_strategy,
+            },
+        }
+
+    review = normalized.get('review_reference') or {}
+    review = review if isinstance(review, dict) else {}
+    review_record = review.get('record') if isinstance(review.get('record'), dict) else review
+    review_record = review_record if isinstance(review_record, dict) else {}
+    review_status = str(review_record.get('status') or review.get('status') or '').strip().lower()
+    review_validation = {'valid': True, 'reason': None}
+    if review_status in {'pending_review', ''} and review:
+        review_validation = {'valid': False, 'reason': 'Manual review is still pending.'}
+    elif review_status in {'approved', 'modified'}:
+        review_validation = self._validate_approved_review_terms(
+            review_record=review_record,
+            final_candidate=final_candidate,
+            raw_data=raw_data or {},
+            api_status=api_status,
+        )
+    elif review_status in {'rejected', 'declined'}:
+        review_validation = {'valid': False, 'reason': f'Manual review was {review_status}.'}
+    elif review_status:
+        review_validation = {'valid': False, 'reason': 'Manual review status is unrecognized.'}
+    if not review_validation.get('valid'):
+        summary['trade_recommendation'] = 'NO_TRADE'
+        summary['trade_reason'] = review_validation.get('reason') or 'Manual review terms could not be validated.'
+        summary['recommended_strike'] = None
+        summary['risk_analysis'] = None
+
+    if summary.get('trade_recommendation') != 'TRADE':
+        if summary.get('recommended_strategy') not in (None, 'Observe / Wait'):
+            summary['diagnostic_strategy_candidate'] = summary.get('recommended_strategy')
+        if summary.get('recommended_strike'):
+            summary['diagnostic_recommended_strike'] = copy.deepcopy(summary['recommended_strike'])
+        if summary.get('risk_analysis'):
+            summary['diagnostic_risk_analysis'] = copy.deepcopy(summary['risk_analysis'])
+        summary['recommended_strategy'] = 'Observe / Wait'
+        summary['strategy_source'] = 'final_execution_gate'
+        summary['recommended_strike'] = None
+        summary['risk_analysis'] = None
+        summary['trade_reason'] = self._compose_observe_wait_reason(
+            summary.get('trade_reason'),
+            summary.get('gate_snapshot') or {},
+            {'source': 'final_execution_gate'},
+            final_strategy='Observe / Wait',
+            final_confidence=summary.get('direction_confidence'),
+            current_price=(raw_data or {}).get('current_price'),
+        )
+
     governance = dict(summary.get('analysis_governance') or {})
     governance['module22_execution_mode_scope'] = 'candidate_ranking_only'
     ranking_note = '模組 22 僅表示候選排序已可用，不代表交易可執行。'
@@ -12067,15 +12650,9 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
         if not timing_blockers:
             timing_blockers = ['entry_timing_not_ready']
 
-    review = normalized.get('review_reference') or {}
-    review_record = review.get('record') if isinstance(review, dict) else None
-    if not isinstance(review_record, dict):
-        review_record = review if isinstance(review, dict) else {}
-    review_status = str(review_record.get('status') or (review.get('status') if isinstance(review, dict) else '') or '').lower()
+    review_record = review_record if isinstance(review_record, dict) else {}
     reviewer = review_record.get('reviewer') or (review.get('reviewer') if isinstance(review, dict) else None)
-    review_blocker = None
-    if review_status in {'rejected', 'declined'}:
-        review_blocker = f"Manual review was {review_status}"
+    review_blocker = review_validation.get('reason') if not review_validation.get('valid') else None
 
     blockers = []
     if portfolio_blockers:
@@ -12111,21 +12688,26 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
         plan['status'] = 'NO_TRADE'
         plan['execution_ready'] = False
         plan['action'] = 'WAIT'
-    elif review_status == 'approved':
-        approved_terms = review_record.get('approved_terms') or {}
-        applied = []
-        for source, target in (
-            ('strike', 'strike'), ('stop', 'stop_loss'), ('target', 'take_profit'),
-            ('quantity', 'quantity'),
-        ):
-            value = approved_terms.get(source)
-            if value is not None:
-                plan[target] = value
-                if target in {'take_profit', 'stop_loss'}:
-                    plan.setdefault('level_basis_by_field', {})[target] = 'unverified_review_input'
-                applied.append(source)
-        if applied:
-            plan['review_applied'] = applied
+    elif review_status in {'approved', 'modified'}:
+        applied_terms = review_validation.get('approved_terms') or {}
+        plan['quantity'] = applied_terms['quantity']
+        plan['review_applied'] = sorted(applied_terms.get('applied_fields') or [])
+        plan['review_recomputed_payoff'] = copy.deepcopy(review_validation['recomputed_payoff'])
+        payoff = review_validation['recomputed_payoff']
+        plan['entry_basis'] = payoff['entry_basis']
+        if payoff['entry_basis'] == 'ask':
+            plan['entry_cost'] = payoff['entry_cash_total']
+        else:
+            plan['entry_type'] = 'credit'
+            plan['entry_cost'] = payoff['entry_cash_total']
+        plan['breakeven'] = f"${payoff['breakeven']:.2f}"
+        plan['max_profit'] = payoff['max_profit_total']
+        plan['max_loss'] = payoff['max_loss_total']
+        for source, target in (('stop', 'stop_loss'), ('target', 'take_profit')):
+            if source in applied_terms:
+                plan[target] = applied_terms[source]
+                plan.setdefault('level_basis_by_field', {})[target] = 'underlying_price'
+        plan['execution_ready'] = summary.get('trade_recommendation') == 'TRADE'
 
     margin_snapshot = portfolio_risk.get('ibkr_margin_snapshot')
     if isinstance(margin_snapshot, dict):
@@ -12136,6 +12718,13 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
             'timing_blockers': timing_blockers,
         }
     summary['final_trade_plan'] = plan
+    summary['final_execution_gate'] = {
+        'status': 'pass' if summary.get('trade_recommendation') == 'TRADE' and final_candidate.get('valid') else 'blocked',
+        'candidate_identity': copy.deepcopy(final_candidate.get('identity')) if final_candidate.get('valid') else None,
+        'reason': None if summary.get('trade_recommendation') == 'TRADE' and final_candidate.get('valid') else (
+            review_validation.get('reason') or final_candidate.get('reason') or summary.get('trade_reason')
+        ),
+    }
     if audit:
         summary['consistency_checks'] = self._evaluate_report_consistency(summary, normalized, raw_data=raw_data)
     return summary
@@ -12171,8 +12760,12 @@ def _report_generator_format_live_final_gates(self, summary: dict, comparison: d
         candidate = (
             data.get('best_risk_adjusted_candidate')
             or data.get('best_model_candidate')
+            or data.get('diagnostic_best_risk_adjusted_candidate')
+            or data.get('diagnostic_best_model_candidate')
             or data.get('highest_credit_candidate')
             or data.get('lowest_debit_candidate')
+            or data.get('diagnostic_highest_credit_candidate')
+            or data.get('diagnostic_lowest_debit_candidate')
         )
         label = labels[strategy]
         if not isinstance(candidate, dict):
@@ -12190,11 +12783,11 @@ def _report_generator_format_live_final_gates(self, summary: dict, comparison: d
         lines.append(line + '。')
 
     joint = comparison.get('joint_decision') or summary.get('joint_option_decision')
-    if isinstance(joint, dict) and joint.get('selected_candidate'):
-        selected = joint.get('selected_candidate') or {}
+    if isinstance(joint, dict) and (joint.get('selected_candidate') or joint.get('diagnostic_selected_candidate')):
+        selected = joint.get('selected_candidate') or joint.get('diagnostic_selected_candidate') or {}
         lines.append(
             '  H2 最終閘門：共同決策已產生候選，'
-            f"策略={labels.get(selected.get('strategy'), selected.get('strategy', '未提供'))}，可否交易仍須通過執行條件。"
+            f"策略={labels.get(selected.get('strategy'), selected.get('strategy', '未提供'))}，候選仍須通過最終身份、報價及覆核條件。"
         )
     else:
         lines.append('  H2 最終閘門：共同決策未產生候選，最終狀態為暫不交易。')
@@ -12278,6 +12871,10 @@ def _final_module22_report(self, results: dict) -> str:
 
     results = results if isinstance(results, dict) else {}
     lines = [self._format_module_header(22, "最佳行使價排名")]
+    context = results.get('report_context') or {}
+    final_status = str(context.get('final_status') or '').upper()
+    if final_status and final_status != 'TRADE':
+        lines.append('本節只供候選比較，最終狀態為暫不交易。')
     lines.append(f"執行模式：{results.get('execution_mode', '未知')}")
     lines.append(f"交易時段：{results.get('session_type', '未知')}")
     explicit_completeness = results.get('data_completeness_score')
@@ -12330,6 +12927,10 @@ def _final_module22_report(self, results: dict) -> str:
             lines.append("")
             continue
         best = recs[0]
+        if final_status and final_status != 'TRADE':
+            lines.append('  候選已隱藏在最終決策之外。')
+            lines.append('')
+            continue
         try:
             strike = float(best.get('strike'))
         except (TypeError, ValueError):

@@ -28,6 +28,67 @@ def _build_generator(tmp_path):
     return generator
 
 
+def _install_valid_joint_candidate(
+    calculations,
+    *,
+    strategy='long_call',
+    strike=100.0,
+    expiration='2026-12-18',
+    premium=1.0,
+    multiplier=100,
+    currency='USD',
+    execution_gate='pass',
+    blockers=None,
+):
+    right = 'C' if strategy.endswith('call') else 'P'
+    identity = {
+        'conId': 12345,
+        'right': right,
+        'strike': strike,
+        'expiration': expiration,
+        'multiplier': multiplier,
+        'currency': currency,
+    }
+    entry_side = 'ask' if strategy.startswith('long') else 'bid'
+    row = {
+        'strategy': strategy,
+        **identity,
+        'contract_multiplier': multiplier,
+        'entry_premium_per_share': premium,
+        'entry_price_source': entry_side,
+        'execution_gate': execution_gate,
+        'execution_blockers': list(blockers or []),
+        'execution_review_reasons': [],
+        'joint_metrics': {'selection_blockers': list(blockers or [])},
+        'contract_identity': dict(identity),
+    }
+    calculations['option_candidate_comparison'] = {
+        'candidates': [dict(row)],
+        'joint_decision': {
+            'action': 'MODEL_PREFERENCE',
+            'selection_scope': 'joint_comparison',
+            'selected_candidate': dict(row),
+        },
+    }
+    return row
+
+
+def _install_full_joint_candidate(calculations, **kwargs):
+    row = _install_valid_joint_candidate(calculations, **kwargs)
+    calculations['module22_optimal_strike'] = {
+        'execution_mode': 'live_ready',
+        'session_type': 'primary',
+        'long_call' if row['strategy'] == 'long_call' else row['strategy']: {
+            'top_recommendations': [{
+                'strike': row['strike'],
+                'composite_score': 90.0,
+                'reason': 'validated contract candidate',
+            }],
+        },
+    }
+    return row
+
+
 
 def _build_inputs():
     raw_data = {
