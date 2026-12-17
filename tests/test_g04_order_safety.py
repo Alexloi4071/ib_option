@@ -19,9 +19,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _production_python_files():
-    excluded = {"tests", "output", "__pycache__", ".git", ".venv", "venv"}
+    excluded = {"tests", "output", "__pycache__", ".git", "option"}
     for path in REPO_ROOT.rglob("*.py"):
-        if any(part in excluded for part in path.relative_to(REPO_ROOT).parts):
+        parts = path.relative_to(REPO_ROOT).parts
+        if any(
+            part in excluded or part.startswith('.venv') or part.startswith('venv')
+            for part in parts
+        ):
             continue
         yield path
 

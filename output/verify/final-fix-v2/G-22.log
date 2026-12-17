@@ -1,0 +1,20 @@
+﻿FINAL-V2 G-22 test-suite trust batch
+Tested commit: 6ccb26cdebed63c04fa33294ac8323c8afd8fbde
+Session: offline only. The opt-in IBKR Paper integration smoke was not enabled and was reported skipped; no Gateway connection or order/cancel/placeOrder call occurred.
+Commands:
+python -m pytest tests/test_american_vs_european.py tests/test_american_option_pricer.py tests/test_model_benchmarks.py tests/test_option_entry_price_policy.py tests/test_module22_priority_a3.py tests/test_pipeline_option_diagnostics.py tests/test_g04_order_safety.py tests/test_g22_suite_trust.py tests/test_full_analysis_smoke_test.py tests/test_g09_meta_labeling.py tests/test_report_review_reference.py tests/test_g13_web_killswitch.py tests/test_web_review_api.py -q --tb=short
+python -m py_compile tests/test_american_vs_european.py tests/test_full_analysis_smoke_test.py tests/test_g04_order_safety.py tests/test_g22_suite_trust.py tests/conftest.py
+git diff --check
+Result: 155 passed, 0 failed, 1 skipped, 6 warnings.
+
+Changes accepted:
+- Replaced the print-only American/European comparison script with pricing assertions against an independent European formula and early-exercise/dividend invariants.
+- Added perturbation checks proving the benchmark suite detects incorrect production American and European pricing, plus explicit percentage-IV conversion through the pricing model.
+- Added a non-ATM preferred-strike contract-path assertion. Selection at the requested 105 strike is retained even with a 100 ATM quote present.
+- Paper smoke now has a shared complete-result assertion and requires successful Module 27 expiry analysis with at least one analyzed expiry. No malformed/missing result is reinterpreted as partial success.
+- G-04's source scan excludes only the tests/artifacts/vendor roots. The test confirms `.venv*`, `venv*`, and the checked-in `option/` vendor tree are excluded, while still scanning project source.
+- Added pytest testpaths and excluded vendor environment/output trees via pytest.ini. Replaced a current-directory-dependent fixture path with tmp_path and anchored module-identity discovery at the repository root.
+- Added and used a synthetic Paper account fixture. Report provenance assertion confirms G-18 redacts the fabricated account identifier.
+- Existing web API tests exercise the actual FastAPI application, and existing G-13 tests exercise the web kill switches. Repository search found no Python test that imports a missing web renderer API and no color-hard-coded renderer test. No replacement UI was introduced because G-13 keeps web entries disabled.
+
+The one skipped test is the full read-only Paper Gateway smoke, which runs only with explicit `RUN_IBKR_INTEGRATION_TESTS=1` and a stated Paper session. Six warnings are third-party deprecations.

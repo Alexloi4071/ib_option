@@ -33,8 +33,9 @@ def test_short_option_pnl_uses_entry_minus_exit_and_unknown_when_missing():
     assert unknown["outcome"]["strategy_suitable"] is None
 
 
-def test_blank_manual_label_matches_no_snapshot():
-    snapshot_path = Path("output/AAPL/snapshot.json")
+def test_blank_manual_label_matches_no_snapshot(tmp_path):
+    snapshot_path = tmp_path / "output" / "AAPL" / "snapshot.json"
+    snapshot_path.parent.mkdir(parents=True)
     snapshot = {"feature_record": _record()}
     assert find_label_for_record([{}], snapshot_path, snapshot, snapshot["feature_record"]) is None
 

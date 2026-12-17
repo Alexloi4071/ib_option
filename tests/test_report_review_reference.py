@@ -15,7 +15,7 @@ def test_report_json_defaults_to_pending_review(tmp_path):
     assert report["metadata"]["review_reference"]["status"] == "pending_review"
 
 
-def test_report_json_preserves_ibkr_session_provenance(tmp_path):
+def test_report_json_preserves_ibkr_session_provenance(tmp_path, synthetic_account_id):
     generator = ReportGenerator(output_dir=tmp_path)
     client = SimpleNamespace(
         mode="live",
@@ -38,7 +38,7 @@ def test_report_json_preserves_ibkr_session_provenance(tmp_path):
             "portfolio_risk": {
                 "ibkr_margin_snapshot": {
                     "base_currency": "HKD",
-                    "values": {"NetLiquidation": {"account": "U7825368"}},
+                    "values": {"NetLiquidation": {"account": synthetic_account_id}},
                 }
             }
         },
@@ -46,7 +46,8 @@ def test_report_json_preserves_ibkr_session_provenance(tmp_path):
     )
     provenance = report["metadata"]["market_data_provenance"]
     assert provenance["mode"] == "live"
-    assert provenance["account"] == "U7825368"
+    assert provenance["account"] == "***REDACTED***"
+    assert synthetic_account_id != provenance["account"]
     assert provenance["market_data_type"] == 1
     assert provenance["market_data_type_name"] == "Live"
     assert provenance["is_rth"] is True

@@ -11,11 +11,8 @@ This is the final integration test that confirms all three bug fixes work togeth
 """
 
 import pytest
-import sys
 import os
-
-# Add project root to path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from pathlib import Path
 
 from main import OptionsAnalysisSystem
 from calculation_layer.workflow_config import TOTAL_ANALYSIS_STEPS
@@ -77,6 +74,29 @@ def _resolve_paper_smoke_target(environ):
     if expected_target['mode'] != 'paper' or expected_target['host'] != expected_host:
         raise AssertionError('G-04 smoke target does not match the stated Paper session')
     return expected_target
+
+
+def _assert_complete_smoke_result(result):
+    assert isinstance(result, dict), 'Paper smoke result must be a mapping'
+    assert result.get('status') not in {'error', 'partial', 'blocked'}, result
+    analysis_results = result.get('analysis_results')
+    assert isinstance(analysis_results, dict) and analysis_results, result
+
+    required_modules = (
+        'module1_support_resistance',
+        'module2_fair_value',
+        'module15_black_scholes',
+        'module16_greeks',
+        'module27_multi_expiry_comparison',
+    )
+    missing_modules = [module for module in required_modules if module not in analysis_results]
+    assert not missing_modules, f"Smoke result missing required modules: {missing_modules}"
+
+    expiry_result = analysis_results['module27_multi_expiry_comparison']
+    assert isinstance(expiry_result, dict), expiry_result
+    assert expiry_result.get('status') == 'success', expiry_result
+    assert expiry_result.get('expirations_analyzed', 0) > 0, expiry_result
+    assert 'strike_diff' not in str(expiry_result).lower()
 
 
 def test_full_analysis_smoke_test():
@@ -147,6 +167,8 @@ def test_full_analysis_smoke_test():
             progress_callback=tracker.callback
         )
 
+        _assert_complete_smoke_result(result)
+
         # Once the explicitly opted-in smoke starts, unavailable, empty, and
         # partial results are failures.  They must never be converted to a
         # passing skip because the safety contract is the point of this test.
@@ -196,22 +218,7 @@ def test_full_analysis_smoke_test():
         # ===================================================================
         logger.info("\n[VERIFICATION 2] Checking DataFrame schema immutability (BR-02)...")
         
-        # Check if Module 27 results exist
-        module27_result = result.get('analysis_results', {}).get('module27_multi_expiry_comparison')
-        
-        if module27_result:
-            logger.info("Module 27 executed successfully")
-            
-            # Check that no temporary columns leaked into results
-            # Module 27 should not expose 'strike_diff' or other temporary fields
-            result_str = str(module27_result)
-            
-            assert 'strike_diff' not in result_str.lower(), \
-                "Temporary column 'strike_diff' found in Module 27 results!"
-            
-            logger.info("No temporary columns found in Module 27 results")
-        else:
-            logger.warning("Module 27 results not found (may be skipped due to data availability)")
+        logger.info("Module 27 completed and no temporary columns were found")
         
         # ===================================================================
         # VERIFICATION 3: Import Resolution (BR-03)
@@ -233,14 +240,14 @@ def test_full_analysis_smoke_test():
             pytest.fail(f"Failed to import module32_complex_strategies: {e}")
         
         # Verify no duplicate module32 files exist
-        import glob
-        calc_layer_files = glob.glob('calculation_layer/module32*.py')
+        calculation_layer = Path(__file__).resolve().parents[1] / 'calculation_layer'
+        calc_layer_files = list(calculation_layer.glob('module32*.py'))
         
         # Should only have module32_complex_strategies.py
         assert len(calc_layer_files) == 1, \
             f"Multiple module32 files found: {calc_layer_files}"
         
-        assert 'module32_complex_strategies.py' in calc_layer_files[0], \
+        assert calc_layer_files[0].name == 'module32_complex_strategies.py', \
             f"Expected module32_complex_strategies.py, found {calc_layer_files}"
         
         logger.info("No duplicate module32 numbering detected")
@@ -251,33 +258,10 @@ def test_full_analysis_smoke_test():
         logger.info("\n[VERIFICATION 4] Checking functional completeness...")
         
         # Check that result contains expected keys
-        assert 'status' in result or 'analysis_results' in result or 'ticker' in result, \
-            "Result missing expected structure"
-        
-        # Check that analysis_results exists (even if status is error, some results may be generated)
-        # The result structure may vary - check both possible locations
-        analysis_results = result.get('analysis_results', {})
-        if not analysis_results and isinstance(result, dict):
-            # Sometimes the entire result IS the analysis results
-            # Check if result has module keys directly
-            module_keys = [k for k in result.keys() if k.startswith('module')]
-            if module_keys:
-                analysis_results = result
-                logger.info(f"Found {len(module_keys)} module results in top-level result")
-        
-        # If status is error, this is acceptable for data availability issues
-        # but not for import or structural errors
+        analysis_results = result['analysis_results']
         assert len(analysis_results) > 0
         logger.info(f"Generated {len(analysis_results)} analysis results")
 
-        expected_modules = [
-            'module1_support_resistance',
-            'module2_fair_value',
-            'module15_black_scholes',
-            'module16_greeks',
-        ]
-        missing_modules = [module for module in expected_modules if module not in analysis_results]
-        assert not missing_modules, f"Smoke result missing required modules: {missing_modules}"
         
         # ===================================================================
         # FINAL SUMMARY
