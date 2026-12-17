@@ -12,6 +12,7 @@ from pathlib import Path
 import logging
 import copy
 import math
+import re
 
 # 導入專門的導出器
 from output_layer.csv_exporter import CSVExporter
@@ -73,6 +74,32 @@ class ReportGenerator:
         except (TypeError, ValueError, OverflowError):
             return None
         return number if math.isfinite(number) else None
+
+    _ACCOUNT_ID_KEYS = {
+        'account', 'account_id', 'accountid', 'ibkr_account', 'ibkr_account_id',
+        'account_number', 'accountnumber', 'managed_account', 'managed_accounts',
+        'acct',
+    }
+
+    @classmethod
+    def _redact_account_identifiers(cls, value):
+        """Redact account identifiers before data reaches any report format."""
+        if isinstance(value, dict):
+            redacted = {}
+            for key, item in value.items():
+                normalized_key = str(key).strip().lower().replace('-', '_')
+                if normalized_key in cls._ACCOUNT_ID_KEYS:
+                    redacted[key] = '***REDACTED***'
+                else:
+                    redacted[key] = cls._redact_account_identifiers(item)
+            return redacted
+        if isinstance(value, list):
+            return [cls._redact_account_identifiers(item) for item in value]
+        if isinstance(value, tuple):
+            return tuple(cls._redact_account_identifiers(item) for item in value)
+        if isinstance(value, str):
+            return re.sub(r'\b(?:DU|DF|U|F)\d{5,}\b', '***REDACTED***', value, flags=re.IGNORECASE)
+        return value
 
     def get_structured_output(
         self,
@@ -291,13 +318,15 @@ class ReportGenerator:
             # Reuse it for every other format so a single run cannot expose
             # raw actions in CSV/TXT after JSON has withheld them.
             report_calculations = json_report.get('calculations') or {}
+            report_raw_data = json_report.get('raw_data') or {}
+            report_api_status = self._redact_account_identifiers(api_status)
 
             # 2. 生成CSV報告
-            self._generate_csv_report_to_path(report_calculations, csv_path, api_status)
+            self._generate_csv_report_to_path(report_calculations, csv_path, report_api_status)
 
             # 3. 生成純文本報告
             self._generate_text_report_to_path(
-                ticker, analysis_date, raw_data, report_calculations, text_path, api_status, delta_report,
+                ticker, analysis_date, report_raw_data, report_calculations, text_path, report_api_status, delta_report,
                 summary=json_report.get('report_summary'),
             )
 
@@ -359,6 +388,10 @@ class ReportGenerator:
             'final_status': summary.get('trade_recommendation', 'NO_TRADE'),
             'final_strategy': summary.get('recommended_strategy'),
             'execution_ready': final_plan.get('execution_ready') is True,
+            'consistency_status': (summary.get('consistency_checks') or {}).get('status'),
+            'final_gate_matrix': copy.deepcopy(
+                (summary.get('consistency_checks') or {}).get('final_gate_matrix')
+            ),
         }
         structured_output = self.get_structured_output(
             normalized_calculations,
@@ -410,7 +443,7 @@ class ReportGenerator:
         if api_status:
             report_data['api_status'] = api_status
 
-        return report_data
+        return self._redact_account_identifiers(report_data)
 
     def _save_json(self, data, filename):
         """
@@ -478,11 +511,31 @@ class ReportGenerator:
         """準備 CSV 數據行（增強版 - 支持深度嵌套）"""
         csv_rows = []
 
+        def percentage_unit(metric: str) -> str | None:
+            normalized = metric.lower()
+            if 'probability' in normalized or normalized.startswith('prob_'):
+                return 'decimal probability (0 to 1)'
+            if (
+                'percent' in normalized or '_pct' in normalized
+                or normalized.endswith('_pct')
+                or normalized in {'iv_rank', 'iv_percentile'}
+            ):
+                return 'percentage points (100 means 100%)'
+            return None
+
+        def append_metric(module: str, metric: str, value):
+            csv_rows.append({'模塊': module, '指標': metric, '數值': value})
+            unit = percentage_unit(metric)
+            if unit is not None:
+                csv_rows.append({'模塊': module, '指標': f'{metric}.unit', '數值': unit})
+
         def flatten_dict(data, prefix=''):
             """遞歸展平嵌套字典"""
             rows = []
             if isinstance(data, dict):
                 for key, value in data.items():
+                    if key == 'report_context':
+                        continue
                     new_prefix = f"{prefix}.{key}" if prefix else key
                     if isinstance(value, dict):
                         # 對於特定的大型嵌套結構，只提取關鍵信息
@@ -499,8 +552,8 @@ class ReportGenerator:
                             if key == 'top_recommendations' and len(value) > 0:
                                 # 記錄最佳推薦
                                 best = value[0]
-                                rows.append((new_prefix + '_best_strike', best.get('strike', 'N/A')))
-                                rows.append((new_prefix + '_best_score', best.get('composite_score', 'N/A')))
+                                rows.append((new_prefix + '_best_strike', best.get('strike')))
+                                rows.append((new_prefix + '_best_score', best.get('composite_score')))
                         else:
                             rows.append((new_prefix, str(value)[:200]))  # 限制長度
                     else:
@@ -521,7 +574,11 @@ class ReportGenerator:
                 })
                 for key, value in module_data['report_context'].items():
                     if key not in {'scope', 'final_strategy'}:
-                        csv_rows.append({'模塊': module_name, '指標': f'report_context.{key}', '數值': value})
+                        if isinstance(value, dict):
+                            for metric, nested_value in flatten_dict(value, f'report_context.{key}'):
+                                append_metric(module_name, metric, None if nested_value is None else str(nested_value))
+                        else:
+                            append_metric(module_name, f'report_context.{key}', value)
             if isinstance(module_data, dict):
                 # 特殊處理 module22（最佳行使價分析）
                 if module_name == 'module22_optimal_strike':
@@ -532,111 +589,81 @@ class ReportGenerator:
                         if strategy_key in module_data:
                             strategy_data = module_data[strategy_key]
                             # 提取關鍵信息
-                            csv_rows.append({
-                                '模塊': f"{module_name}_{strategy_key}",
-                                '指標': 'diagnostic_best_strike' if diagnostic_scope else 'best_strike',
-                                '數值': str(
+                            append_metric(
+                                f"{module_name}_{strategy_key}",
+                                'diagnostic_best_strike' if diagnostic_scope else 'best_strike',
+                                (
                                     strategy_data.get('diagnostic_best_strike')
                                     if diagnostic_scope and strategy_data.get('diagnostic_best_strike') is not None
-                                    else strategy_data.get('best_strike', 'N/A')
-                                    if not diagnostic_scope
-                                    else '未提供'
-                                )
-                            })
-                            csv_rows.append({
-                                '模塊': f"{module_name}_{strategy_key}",
-                                '指標': 'total_analyzed',
-                                '數值': str(strategy_data.get('total_analyzed', 0))
-                            })
-                            csv_rows.append({
-                                '模塊': f"{module_name}_{strategy_key}",
-                                '指標': 'analysis_summary',
-                                '數值': str(strategy_data.get('analysis_summary', 'N/A'))
-                            })
+                                    else strategy_data.get('best_strike')
+                                    if not diagnostic_scope and strategy_data.get('best_strike') is not None
+                                    else None
+                                ),
+                            )
+                            append_metric(
+                                f"{module_name}_{strategy_key}",
+                                'total_analyzed',
+                                (
+                                    str(strategy_data.get('total_analyzed'))
+                                    if strategy_data.get('total_analyzed') is not None
+                                    else None
+                                ),
+                            )
+                            append_metric(
+                                f"{module_name}_{strategy_key}",
+                                'analysis_summary',
+                                strategy_data.get('analysis_summary'),
+                            )
 
                             # 波動率微笑關鍵數據
                             smile = strategy_data.get('volatility_smile')
                             if smile is not None and isinstance(smile, dict):
+                                append_metric(f"{module_name}_{strategy_key}_smile", 'atm_iv', smile.get('atm_iv'))
                                 csv_rows.append({
                                     '模塊': f"{module_name}_{strategy_key}_smile",
-                                    '指標': 'atm_iv',
-                                    '數值': str(smile.get('atm_iv', 'N/A'))
+                                    '指標': 'atm_iv.unit',
+                                    '數值': 'percentage points (100 means 100%)',
                                 })
+                                append_metric(f"{module_name}_{strategy_key}_smile", 'skew', smile.get('skew'))
                                 csv_rows.append({
                                     '模塊': f"{module_name}_{strategy_key}_smile",
-                                    '指標': 'skew',
-                                    '數值': str(smile.get('skew', 'N/A'))
+                                    '指標': 'skew.unit',
+                                    '數值': 'percentage points (100 means 100%)',
                                 })
-                                csv_rows.append({
-                                    '模塊': f"{module_name}_{strategy_key}_smile",
-                                    '指標': 'smile_shape',
-                                    '數值': str(smile.get('smile_shape', 'N/A'))
-                                })
+                                append_metric(f"{module_name}_{strategy_key}_smile", 'smile_shape', smile.get('smile_shape'))
 
                             # Parity 驗證關鍵數據
                             parity = strategy_data.get('parity_validation')
                             if parity is not None and isinstance(parity, dict):
-                                csv_rows.append({
-                                    '模塊': f"{module_name}_{strategy_key}_parity",
-                                    '指標': 'deviation_pct',
-                                    '數值': str(parity.get('deviation_pct', 'N/A'))
-                                })
-                                csv_rows.append({
-                                    '模塊': f"{module_name}_{strategy_key}_parity",
-                                    '指標': 'arbitrage_opportunity',
-                                    '數值': str(parity.get('arbitrage_opportunity', False))
-                                })
+                                append_metric(f"{module_name}_{strategy_key}_parity", 'deviation_pct', parity.get('deviation_pct'))
+                                append_metric(f"{module_name}_{strategy_key}_parity", 'arbitrage_opportunity', parity.get('arbitrage_opportunity'))
                 else:
                     # 一般模塊處理
                     flattened = flatten_dict(module_data)
                     for key, value in flattened:
-                        csv_rows.append({
-                            '模塊': module_name,
-                            '指標': key,
-                            '數值': None if value is None else str(value)
-                        })
+                        append_metric(module_name, key, None if value is None else str(value))
             elif isinstance(module_data, list):
                 for i, item in enumerate(module_data, 1):
                     if isinstance(item, dict):
                         for key, value in item.items():
-                            csv_rows.append({
-                                '模塊': f"{module_name}_場景{i}",
-                                '指標': key,
-                                '數值': str(value)
-                            })
+                            append_metric(f"{module_name}_場景{i}", key, None if value is None else str(value))
 
         # 添加 IV Rank 和 IV Percentile 到 CSV（如果存在）
         module18_data = calculation_results.get('module18_historical_volatility', {})
         if module18_data.get('iv_rank') is not None:
-            csv_rows.append({
-                '模塊': 'IV_Analysis',
-                '指標': 'iv_rank',
-                '數值': str(module18_data.get('iv_rank'))
-            })
+            append_metric('IV_Analysis', 'iv_rank', str(module18_data.get('iv_rank')))
         if module18_data.get('iv_percentile') is not None:
-            csv_rows.append({
-                '模塊': 'IV_Analysis',
-                '指標': 'iv_percentile',
-                '數值': str(module18_data.get('iv_percentile'))
-            })
+            append_metric('IV_Analysis', 'iv_percentile', str(module18_data.get('iv_percentile')))
         if module18_data.get('iv_recommendation'):
             rec = module18_data['iv_recommendation']
-            csv_rows.append({
-                '模塊': 'IV_Analysis',
-                '指標': 'iv_recommendation_action',
-                '數值': str(rec.get('action', 'N/A'))
-            })
-            csv_rows.append({
-                '模塊': 'IV_Analysis',
-                '指標': 'iv_recommendation_reason',
-                '數值': str(rec.get('reason', 'N/A'))
-            })
+            append_metric('IV_Analysis', 'iv_recommendation_action', rec.get('action'))
+            append_metric('IV_Analysis', 'iv_recommendation_reason', rec.get('reason'))
 
         if api_status:
             csv_rows.append({'模塊': '', '指標': '', '數值': ''})
             csv_rows.append({'模塊': 'API狀態', '指標': '數據源', '數值': ''})
-            csv_rows.append({'模塊': 'API狀態', '指標': 'IBKR啟用', '數值': str(api_status.get('ibkr_enabled', False))})
-            csv_rows.append({'模塊': 'API狀態', '指標': 'IBKR連接', '數值': str(api_status.get('ibkr_connected', False))})
+            append_metric('API狀態', 'IBKR啟用', api_status.get('ibkr_enabled'))
+            append_metric('API狀態', 'IBKR連接', api_status.get('ibkr_connected'))
 
             if api_status.get('fallback_used'):
                 for data_type, sources in api_status['fallback_used'].items():
@@ -1589,6 +1616,8 @@ class ReportGenerator:
                 final_levels['swing_take_profit'] = base_levels.get('take_profit')
             if base_levels.get('stop_loss') is not None:
                 final_levels['swing_stop_loss'] = base_levels.get('stop_loss')
+            if base_levels.get('level_source'):
+                plan['swing_level_source'] = base_levels.get('level_source')
 
         for key, value in final_levels.items():
             if value not in (None, ''):
@@ -2216,6 +2245,126 @@ class ReportGenerator:
                 result['account'] = account
         return result
 
+    @staticmethod
+    def _build_final_gate_matrix(summary: dict, calculation_results: dict) -> dict:
+        """Return one explicit gate row for each independent option strategy."""
+        comparison = (calculation_results or {}).get('option_candidate_comparison') or {}
+        strategy_summary = comparison.get('strategy_summary') or {}
+        candidate_audit_rows = (calculation_results or {}).get('candidate_audit_rows') or []
+
+        def candidate_identity(candidate: dict) -> dict:
+            contract = candidate.get('contract_identity') or {}
+            result = {
+                key: candidate.get(key, contract.get(key))
+                for key in ('ticker', 'expiration', 'strike', 'right')
+                if candidate.get(key, contract.get(key)) is not None
+            }
+            con_id = (
+                candidate.get('conId') or candidate.get('con_id')
+                or contract.get('conId') or contract.get('con_id')
+            )
+            if con_id is not None:
+                result['conId'] = con_id
+            return result
+
+        def matches_identity(left: dict, right: dict) -> bool:
+            left_identity = candidate_identity(left)
+            right_identity = candidate_identity(right)
+            comparable = [key for key in ('ticker', 'expiration', 'strike', 'right', 'conId')
+                          if key in left_identity and key in right_identity]
+            if not comparable:
+                return False
+            for key in comparable:
+                if left_identity[key] != right_identity[key]:
+                    return False
+            return True
+
+        rows = {}
+        for strategy in ('long_call', 'long_put', 'short_call', 'short_put'):
+            data = strategy_summary.get(strategy) or {}
+            candidate = next(
+                (
+                    data.get(field) for field in (
+                        'best_risk_adjusted_candidate', 'best_model_candidate',
+                        'highest_credit_candidate', 'lowest_debit_candidate',
+                        'diagnostic_best_risk_adjusted_candidate',
+                        'diagnostic_best_model_candidate',
+                        'diagnostic_highest_credit_candidate',
+                        'diagnostic_lowest_debit_candidate',
+                    ) if isinstance(data.get(field), dict)
+                ),
+                None,
+            )
+            if candidate is None:
+                rows[strategy] = {
+                    'status': 'UNAVAILABLE',
+                    'candidate_identity': None,
+                    'execution_gate': 'unavailable',
+                    'provider_evidence': 'UNAVAILABLE',
+                    'blockers': [],
+                }
+                continue
+            audit_row = next(
+                (
+                    row for row in candidate_audit_rows
+                    if isinstance(row, dict)
+                    and row.get('strategy') == strategy
+                    and matches_identity(candidate, row)
+                ),
+                {},
+            )
+            gates = candidate.get('gates') or audit_row.get('gates') or []
+            provider_gate = next(
+                (gate for gate in gates if isinstance(gate, dict) and gate.get('gate') == 'provider_evidence'),
+                None,
+            )
+            execution_gate = str(
+                candidate.get('execution_gate') or candidate.get('execution_gate_status') or 'unavailable'
+            ).lower()
+            blockers = list(candidate.get('execution_blockers') or [])
+            blockers.extend(candidate.get('execution_review_reasons') or [])
+            blockers.extend(audit_row.get('execution_block_reasons') or [])
+            provider_warnings = list(audit_row.get('quote_quality_warnings') or [])
+            provider_warnings.extend(audit_row.get('provider_evidence_warnings') or [])
+            rows[strategy] = {
+                'status': execution_gate.upper() if execution_gate in {'pass', 'review_required', 'blocked'} else 'UNAVAILABLE',
+                'candidate_identity': candidate_identity(candidate),
+                'execution_gate': execution_gate,
+                'provider_evidence': (
+                    'PASS' if provider_gate and provider_gate.get('passed') is True
+                    else 'WARN' if provider_gate or provider_warnings else 'UNAVAILABLE'
+                ),
+                'provider_evidence_warnings': list(dict.fromkeys(str(item) for item in provider_warnings if item)),
+                'direction_family': 'bullish' if strategy in {'long_call', 'short_put'} else 'bearish',
+                'premium_style': 'long' if strategy.startswith('long_') else 'short',
+                'blockers': list(dict.fromkeys(str(item) for item in blockers if item)),
+            }
+        final_gate = summary.get('final_execution_gate') or {}
+        joint = summary.get('joint_option_decision') or comparison.get('joint_decision') or {}
+        selected = joint.get('selected_candidate') or {}
+        selected_strategy = selected.get('strategy')
+        if selected_strategy not in rows:
+            selected_strategy = {
+                'Long Call': 'long_call', 'Long Put': 'long_put',
+                'Short Call': 'short_call', 'Covered Call': 'short_call',
+                'Short Put': 'short_put',
+            }.get(summary.get('recommended_strategy'))
+        if selected_strategy in rows and final_gate.get('status') == 'pass':
+            rows[selected_strategy]['status'] = 'PASS'
+            rows[selected_strategy]['execution_gate'] = 'pass'
+            if not rows[selected_strategy]['candidate_identity']:
+                rows[selected_strategy]['candidate_identity'] = candidate_identity(selected)
+        return {
+            'strategies': rows,
+            'final_status': summary.get('trade_recommendation') or 'NO_TRADE',
+            'final_execution_gate': final_gate.get('status') or 'unavailable',
+            'selected_strategy': selected_strategy,
+            'selected_candidate_identity': candidate_identity(selected) or copy.deepcopy(
+                final_gate.get('candidate_identity') or {}
+            ),
+            'provider_evidence_is_separate_from_execution': True,
+        }
+
     def _evaluate_report_consistency(
         self, summary: dict, calculation_results: dict, raw_data: dict = None
     ) -> dict:
@@ -2484,8 +2633,17 @@ class ReportGenerator:
                     f'ATM IV repricing input {atm_iv_used:.6f}'
                 )
 
+        final_gate_matrix = self._build_final_gate_matrix(summary or {}, calculation_results or {})
+        if summary.get('trade_recommendation') == 'TRADE':
+            selected_gate = final_gate_matrix['strategies'].get(final_gate_matrix.get('selected_strategy'))
+            if final_gate_matrix.get('final_execution_gate') != 'pass' or not selected_gate:
+                warnings.append('Final trade status lacks a matching selected-strategy gate')
+            elif selected_gate.get('status') != 'PASS':
+                warnings.append('Final trade status conflicts with the selected-strategy execution gate')
+
         return {
             **audits,
+            'final_gate_matrix': final_gate_matrix,
             'status': 'PASS' if not warnings else 'WARN',
             'passed_checks': list(dict.fromkeys(passed)),
             'warnings': list(dict.fromkeys(warnings)),
@@ -10044,74 +10202,97 @@ def _report_generator_format_shareholder_structure_comparator(self, results: dic
     return localized
 
 
-def _report_generator_override_calculate_module22_data_completeness(self, results: dict) -> float:
-    coverage_audit = results.get('coverage_audit') or {}
-    overall = coverage_audit.get('overall') or {}
-    completeness = overall.get('completeness_score_pct')
-    if completeness is not None:
-        try:
-            return float(completeness)
-        except (TypeError, ValueError):
-            pass
+def _report_generator_override_calculate_module22_data_completeness(self, results: dict) -> float | None:
+    """Return coverage only when both option sides and the score reconcile."""
+    if not isinstance(results, dict):
+        return None
+    coverage_audit = results.get('coverage_audit')
+    if not isinstance(coverage_audit, dict):
+        return None
+    overall = coverage_audit.get('overall')
+    calls = coverage_audit.get('calls')
+    puts = coverage_audit.get('puts')
+    if not isinstance(overall, dict) or not isinstance(calls, dict) or not isinstance(puts, dict):
+        return None
 
-    total_score = 0.0
-    strategy_keys = ['long_call', 'long_put', 'short_call', 'short_put']
-    valid_strategies = sum(1 for key in strategy_keys if key in results)
-    total_score += (valid_strategies / 4.0) * 25.0
+    coverage_fields = (
+        'market_price_coverage_pct',
+        'bid_ask_coverage_pct',
+        'open_interest_positive_rate_pct',
+        'volume_positive_rate_pct',
+    )
+    side_values = []
+    for side in (calls, puts):
+        total_contracts = side.get('total_contracts')
+        if isinstance(total_contracts, bool) or not isinstance(total_contracts, int) or total_contracts <= 0:
+            return None
+        values = []
+        for field in coverage_fields:
+            raw_value = side.get(field)
+            if isinstance(raw_value, bool):
+                return None
+            value = self._safe_float(raw_value)
+            if value is None or not 0 <= value <= 100:
+                return None
+            values.append(value)
+        raw_atm_count = side.get('atm_executable_count')
+        if isinstance(raw_atm_count, bool) or not isinstance(raw_atm_count, int) or raw_atm_count < 0:
+            return None
+        side_values.append((values, raw_atm_count))
 
-    total_recommendations = 0
-    max_recommendations = 0
-    for key in strategy_keys:
-        if key in results:
-            recs = results[key].get('top_recommendations', [])
-            total_recommendations += len(recs)
-            max_recommendations += 3
-    if max_recommendations > 0:
-        total_score += (total_recommendations / max_recommendations) * 25.0
+    overall_fields = (
+        'avg_market_price_coverage_pct',
+        'avg_bid_ask_coverage_pct',
+        'avg_open_interest_positive_rate_pct',
+        'avg_volume_positive_rate_pct',
+    )
+    overall_values = []
+    for index, field in enumerate(overall_fields):
+        raw_value = overall.get(field)
+        if isinstance(raw_value, bool):
+            return None
+        value = self._safe_float(raw_value)
+        if value is None or not 0 <= value <= 100:
+            return None
+        expected = (side_values[0][0][index] + side_values[1][0][index]) / 2.0
+        if abs(value - expected) > 0.03:
+            return None
+        overall_values.append(value)
 
-    greeks_complete = 0
-    greeks_total = 0
-    for key in strategy_keys:
-        if key in results:
-            recs = results[key].get('top_recommendations', [])
-            for rec in recs:
-                greeks_total += 4
-                if rec.get('delta', 0) != 0:
-                    greeks_complete += 1
-                if rec.get('gamma', 0) != 0:
-                    greeks_complete += 1
-                if rec.get('theta', 0) != 0:
-                    greeks_complete += 1
-                if rec.get('vega', 0) != 0:
-                    greeks_complete += 1
-    if greeks_total > 0:
-        total_score += (greeks_complete / greeks_total) * 25.0
+    raw_atm_count = overall.get('atm_executable_count')
+    raw_reported_score = overall.get('completeness_score_pct')
+    if isinstance(raw_atm_count, bool) or not isinstance(raw_atm_count, int):
+        return None
+    if isinstance(raw_reported_score, bool):
+        return None
+    atm_count = self._safe_float(raw_atm_count)
+    reported_score = self._safe_float(raw_reported_score)
+    expected_atm_count = side_values[0][1] + side_values[1][1]
+    if atm_count is None or atm_count != expected_atm_count or reported_score is None or not 0 <= reported_score <= 100:
+        return None
+    expected_score = (
+        overall_values[0] * 0.35
+        + overall_values[1] * 0.25
+        + min(100.0, atm_count * 20.0) * 0.20
+        + overall_values[2] * 0.10
+        + overall_values[3] * 0.10
+    )
+    if abs(expected_score - reported_score) > 0.03:
+        return None
+    return expected_score
 
-    liquidity_complete = 0
-    liquidity_total = 0
-    for key in strategy_keys:
-        if key in results:
-            recs = results[key].get('top_recommendations', [])
-            for rec in recs:
-                liquidity_total += 3
-                if rec.get('volume', 0) > 0:
-                    liquidity_complete += 1
-                if rec.get('open_interest', 0) > 0:
-                    liquidity_complete += 1
-                if rec.get('bid_ask_spread_pct', -1) >= 0:
-                    liquidity_complete += 1
-    if liquidity_total > 0:
-        total_score += (liquidity_complete / liquidity_total) * 25.0
-
-    return min(100.0, max(0.0, total_score))
-
-
-def _report_generator_override_get_module22_confidence_level(self, data_completeness: float, results: dict) -> str:
+def _report_generator_override_get_module22_confidence_level(self, data_completeness: float | None, results: dict) -> str:
     execution_mode = str(results.get('execution_mode') or '').strip().lower()
     if execution_mode in ('unavailable', 'quote_only'):
         return 'Low'
     if execution_mode == 'frozen_provisional':
         return 'Medium'
+    if execution_mode not in {'full_chain', 'primary', 'rth', 'live_ready'}:
+        return 'Low'
+    if str(results.get('session_type') or '').strip().lower() != 'primary':
+        return 'Low'
+    if data_completeness is None:
+        return 'Low'
     if data_completeness >= 70:
         return 'High'
     if data_completeness >= 50:
@@ -10241,6 +10422,10 @@ def _report_generator_override_format_decision_summary(self, ticker: str, raw_da
                     basis = level_types.get(field, final_trade_plan.get('level_basis'))
                     unit = '標的股價／股' if basis == 'underlying_price' else '價格基準未確認'
                     report += f"  {label}：${level:.2f}（{unit}）\n"
+            if final_trade_plan.get('level_source') == 'reference_range_heuristic':
+                report += '  價位來源：止盈／止蝕為技術參考區間推算，屬啟發式參考，並非校準結果。\n'
+            elif final_trade_plan.get('swing_level_source') == 'reference_range_heuristic':
+                report += '  波段參考價位：由技術參考區間推算，屬啟發式參考，並非校準結果。\n'
             time_stop = final_trade_plan.get('time_stop') or {}
             if time_stop:
                 status = {
@@ -12738,26 +12923,30 @@ ReportGenerator._build_report_summary = _report_generator_build_summary_with_fin
 
 
 def _report_generator_format_live_final_gates(self, summary: dict, comparison: dict) -> str:
-    """Render execution evidence from the comparator used by this report."""
+    """Render per-strategy execution gates and provider evidence separately."""
     labels = {
-        'long_call': '看漲買入',
-        'long_put': '看跌買入',
-        'short_call': '看漲賣出',
-        'short_put': '賣出看跌',
+        'long_call': '\u770b\u6f32\u8cb7\u5165',
+        'long_put': '\u770b\u8dcc\u8cb7\u5165',
+        'short_call': '\u770b\u6f32\u8ce3\u51fa',
+        'short_put': '\u770b\u8dcc\u8ce3\u51fa',
     }
     gate_labels = {
-        'pass': '通過',
-        'review_required': '需要覆核',
-        'blocked': '受阻',
+        'pass': '\u901a\u904e',
+        'review_required': '\u9700\u8981\u8986\u6838',
+        'blocked': '\u53d7\u963b',
     }
     reason_labels = {
-        'short_put_assignment_capital_unknown': '賣出看跌期權指派資金未知',
-        'standard_or_adjusted_deliverable_status_unknown': '合約交付狀態未知',
-        'short_put_assignment_capital_insufficient': '賣出看跌期權指派資金不足',
-        'naked_short_call_not_authorized': '裸賣看漲期權未獲授權',
+        'short_put_assignment_capital_unknown': '\u8ce3\u51fa\u770b\u8dcc\u6307\u6d3e\u8cc7\u91d1\u672a\u77e5',
+        'standard_or_adjusted_deliverable_status_unknown': '\u5408\u7d04\u4ea4\u4ed8\u72c0\u614b\u672a\u77e5',
+        'short_put_assignment_capital_insufficient': '\u8ce3\u51fa\u770b\u8dcc\u6307\u6d3e\u8cc7\u91d1\u4e0d\u8db3',
+        'naked_short_call_not_authorized': '\u88f8\u8ce3\u770b\u6f32\u671f\u6b0a\u672a\u7372\u6388\u6b0a',
     }
-
-    lines = ['\n交易條件檢查（Final Gates）：']
+    matrix = ((summary.get('consistency_checks') or {}).get('final_gate_matrix') or {})
+    strategy_rows = matrix.get('strategies') or {}
+    provider_labels = {
+        'PASS': '\u5b8c\u6574', 'WARN': '\u6709\u9650', 'UNAVAILABLE': '\u672a\u63d0\u4f9b',
+    }
+    lines = ['\n\u4ea4\u6613\u689d\u4ef6\u6aa2\u67e5\uff08Final Gates\uff09\uff1a']
     strategy_summary = comparison.get('strategy_summary') or {}
     for strategy in ('long_call', 'long_put', 'short_call', 'short_put'):
         data = strategy_summary.get(strategy) or {}
@@ -12772,31 +12961,39 @@ def _report_generator_format_live_final_gates(self, summary: dict, comparison: d
             or data.get('diagnostic_lowest_debit_candidate')
         )
         label = labels[strategy]
+        provider_state = str(
+            (strategy_rows.get(strategy) or {}).get('provider_evidence') or 'UNAVAILABLE'
+        ).upper()
+        provider_label = provider_labels.get(provider_state, '\u672a\u63d0\u4f9b')
         if not isinstance(candidate, dict):
-            lines.append(f'  {label}：沒有可供 Final Gates 檢查的候選。')
+            lines.append(
+                f'  {label}\uff1a\u6c92\u6709\u53ef\u4f9b Final Gates \u6aa2\u67e5\u7684\u5019\u9078'
+                f'\uff1b\u4f9b\u61c9\u5546\u8b49\u64da={provider_label}\u3002'
+            )
             continue
         gate = str(candidate.get('execution_gate') or 'unavailable').lower()
-        gate_text = gate_labels.get(gate, '未確認')
+        gate_text = gate_labels.get(gate, '\u672a\u78ba\u8a8d')
         reasons = list(candidate.get('execution_review_reasons') or [])
         reasons.extend(candidate.get('execution_blockers') or [])
-        reason_text = '；'.join(reason_labels.get(str(item), str(item)) for item in reasons if item)
+        reason_text = '\uff1b'.join(reason_labels.get(str(item), str(item)) for item in reasons if item)
         hypothesis_prefix = 'H1 ' if 'short_put_assignment_capital_unknown' in reasons else ''
-        line = f'  {hypothesis_prefix}{label}：執行條件={gate_text}（{gate}）'
+        line = f'  {hypothesis_prefix}{label}\uff1a\u57f7\u884c\u689d\u4ef6={gate_text}\uff08{gate}\uff09'
         if reason_text:
-            line += f'；觸發原因：{reason_text}'
-        lines.append(line + '。')
+            line += f'\uff1b\u89f8\u767c\u539f\u56e0\uff1a{reason_text}'
+        line += f'\uff1b\u4f9b\u61c9\u5546\u8b49\u64da={provider_label}'
+        lines.append(line + '\u3002')
 
     joint = comparison.get('joint_decision') or summary.get('joint_option_decision')
     if isinstance(joint, dict) and (joint.get('selected_candidate') or joint.get('diagnostic_selected_candidate')):
         selected = joint.get('selected_candidate') or joint.get('diagnostic_selected_candidate') or {}
         lines.append(
-            '  H2 最終閘門：共同決策已產生候選，'
-            f"策略={labels.get(selected.get('strategy'), selected.get('strategy', '未提供'))}，候選仍須通過最終身份、報價及覆核條件。"
+            '  H2 \u6700\u7d42\u95b8\u9580\uff1a\u5171\u540c\u6c7a\u7b56\u5df2\u7522\u751f\u5019\u9078\uff0c'
+            f"\u7b56\u7565={labels.get(selected.get('strategy'), selected.get('strategy', '\u672a\u63d0\u4f9b'))}\uff0c"
+            '\u5019\u9078\u4ecd\u9808\u901a\u904e\u6700\u7d42\u8eab\u4efd\u3001\u5831\u50f9\u53ca\u8986\u6838\u689d\u4ef6\u3002'
         )
     else:
-        lines.append('  H2 最終閘門：共同決策未產生候選，最終狀態為暫不交易。')
+        lines.append('  H2 \u6700\u7d42\u95b8\u9580\uff1a\u5171\u540c\u6c7a\u7b56\u672a\u7522\u751f\u5019\u9078\uff0c\u6700\u7d42\u72c0\u614b\u70ba\u66ab\u4e0d\u4ea4\u6613\u3002')
     return '\n'.join(lines) + '\n'
-
 
 _report_generator_localized_summary_before_final_fields = ReportGenerator._format_decision_summary
 
@@ -12843,6 +13040,30 @@ def _report_generator_localized_summary_with_final_fields(self, ticker, raw_data
         if portfolio_text:
             report += f'投資組合風險阻擋原因：{portfolio_text}\n'
 
+    gate_matrix = ((summary.get('consistency_checks') or {}).get('final_gate_matrix') or {})
+    strategy_rows = gate_matrix.get('strategies') or {}
+    if strategy_rows:
+        labels = {
+            'long_call': '\u770b\u6f32\u8cb7\u5165',
+            'long_put': '\u770b\u8dcc\u8cb7\u5165',
+            'short_call': '\u770b\u6f32\u8ce3\u51fa',
+            'short_put': '\u770b\u8dcc\u8ce3\u51fa',
+        }
+        gate_labels = {
+            'PASS': '\u901a\u904e', 'REVIEW_REQUIRED': '\u9700\u8981\u8986\u6838',
+            'BLOCKED': '\u53d7\u963b', 'UNAVAILABLE': '\u672a\u63d0\u4f9b',
+        }
+        provider_labels = {'PASS': '\u5b8c\u6574', 'WARN': '\u6709\u9650', 'UNAVAILABLE': '\u672a\u63d0\u4f9b'}
+        report += '\u56db\u7b56\u7565\u57f7\u884c\u689d\u4ef6\u77e9\u9663\uff08\u8b49\u64da\u5be9\u6838\uff09\uff1a\n'
+        for strategy, label in labels.items():
+            row = strategy_rows.get(strategy) or {}
+            gate = gate_labels.get(str(row.get('status') or 'UNAVAILABLE').upper(), '\u672a\u63d0\u4f9b')
+            provider = provider_labels.get(str(row.get('provider_evidence') or 'UNAVAILABLE').upper(), '\u672a\u63d0\u4f9b')
+            report += f"  {label}\uff1a\u57f7\u884c\u689d\u4ef6={gate}\uff1b\u4f9b\u61c9\u5546\u8b49\u64da={provider}\n"
+        selected = gate_matrix.get('selected_strategy')
+        if selected:
+            report += f"  \u6700\u7d42\u5165\u9078\uff1a{labels.get(selected, selected)}\n"
+
     import re
     report = report.replace('Alternate expiration candidate:', '替代到期日候選：')
     report = report.replace('Expiration note:', '到期日說明：')
@@ -12885,7 +13106,7 @@ def _final_module22_report(self, results: dict) -> str:
     if 'data_completeness_score' in results and explicit_completeness is None:
         completeness = None
         confidence_label = '低'
-        lines.append("數據完整度：未提供")
+        lines.append("資料覆蓋率：未提供（不是交易信心或勝率）")
     else:
         try:
             completeness = float(
@@ -12897,13 +13118,13 @@ def _final_module22_report(self, results: dict) -> str:
             completeness = None
         if completeness is None:
             confidence_label = '低'
-            lines.append("數據完整度：未提供")
+            lines.append("資料覆蓋率：未提供（不是交易信心或勝率）")
         else:
             confidence_label = self._display_confidence_label(
                 self._get_module22_confidence_level(completeness, results)
             )
-            lines.append(f"數據完整度：{completeness:.1f}%")
-    lines.append(f"信心度：{self._display_confidence_label(confidence_label)}")
+            lines.append(f"資料覆蓋率：{completeness:.1f}%（不是交易信心或勝率）")
+    lines.append(f"可計算性級別：{self._display_confidence_label(confidence_label)}（依資料覆蓋率及交易時段；不是交易勝率）")
 
     strategy_labels = {
         'long_call': '看漲買入（看漲買入）',

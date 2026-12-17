@@ -6,6 +6,7 @@ The audit Markdown remains the place for feature scores and source diagnostics.
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
@@ -821,13 +822,20 @@ def _gate_scalar_text(value: Any) -> str:
 
 def _gate_value_text(value: Any) -> str:
     if isinstance(value, dict):
-        return "；".join(
-            f"{key}={_gate_value_text(item)}" for key, item in value.items()
-        ) or "未提供"
+        account_keys = {
+            "account", "account_id", "accountid", "ibkr_account", "ibkr_account_id",
+            "account_number", "accountnumber", "managed_account", "managed_accounts", "acct",
+        }
+        parts = []
+        for key, item in value.items():
+            normalized_key = str(key).lower().replace('-', '_')
+            rendered = "***REDACTED***" if normalized_key in account_keys else _gate_value_text(item)
+            parts.append(f"{key}={rendered}")
+        return "\uFF1B".join(parts) or "\u672A\u63D0\u4F9B"
     if isinstance(value, (list, tuple)):
-        return "、".join(_gate_value_text(item) for item in value) or "未提供"
-    return _gate_scalar_text(value)
-
+        return "\u3001".join(_gate_value_text(item) for item in value) or "\u672A\u63D0\u4F9B"
+    text = _gate_scalar_text(value)
+    return re.sub(r"\b(?:DU|DF|U|F)\d{5,}\b", "***REDACTED***", text, flags=re.IGNORECASE)
 
 def _event_gate_text(context: dict, expiry: str) -> str:
     event = context.get("earnings") or {}
@@ -885,6 +893,7 @@ def _final_gate_lines(result: dict, ticker: str, expiry: str, decision: dict) ->
             )
 
         append_gate("direction")
+        append_gate("provider_evidence")
         append_gate("quote")
         append_gate("execution")
         lines.append(f"    財報跨期檢查：{_event_gate_text(context, expiry)}。")

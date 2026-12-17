@@ -399,6 +399,61 @@ def _formula_arithmetic_audit(calculations: dict, raw_data: dict) -> tuple[dict,
     return audit, warnings
 
 
+def _strategy_alignment_audit(summary: dict) -> tuple[dict, list[str]]:
+    """Describe direction and volatility-fit mismatches without changing gates."""
+    strategy = summary.get('recommended_strategy')
+    if strategy in {None, 'Observe / Wait'}:
+        strategy = summary.get('diagnostic_strategy_candidate')
+    strategy_text = str(strategy or '').strip().lower()
+    strategy_direction = None
+    premium_style = None
+    if strategy_text in {'long call', 'long_call', 'short put', 'short_put'}:
+        strategy_direction = 'bullish'
+    elif strategy_text in {'long put', 'long_put', 'short call', 'short_call', 'covered call'}:
+        strategy_direction = 'bearish'
+    if strategy_text in {'long call', 'long_call', 'long put', 'long_put'}:
+        premium_style = 'long'
+    elif strategy_text in {'short call', 'short_call', 'short put', 'short_put', 'covered call'}:
+        premium_style = 'short'
+
+    direction = str(summary.get('direction') or '').strip().lower()
+    iv_environment = str(summary.get('iv_environment') or '').strip().lower()
+    direction_mismatch = (
+        direction in {'bullish', 'bearish'}
+        and strategy_direction is not None
+        and direction != strategy_direction
+    )
+    iv_mismatch = (
+        (iv_environment == 'high' and premium_style == 'long')
+        or (iv_environment == 'low' and premium_style == 'short')
+    )
+    warnings = []
+    if direction_mismatch:
+        warnings.append(
+            f"Selected strategy direction ({strategy_direction}) differs from the assessed underlying direction ({direction}); direction remains an assessment, not a selection gate"
+        )
+    if iv_mismatch:
+        warnings.append(
+            f"Selected {premium_style}-premium strategy is not aligned with the reported {iv_environment} IV regime"
+        )
+    status = 'WARN' if warnings else (
+        'PASS' if strategy_direction is not None and premium_style is not None
+        and direction in {'bullish', 'bearish', 'neutral'}
+        and iv_environment in {'high', 'low', 'normal', 'neutral'}
+        else 'UNAVAILABLE'
+    )
+    return {
+        'status': status,
+        'strategy': strategy,
+        'strategy_direction': strategy_direction,
+        'assessed_direction': direction or None,
+        'premium_style': premium_style,
+        'iv_environment': iv_environment or None,
+        'direction_is_a_gate': False,
+        'mismatches': warnings,
+    }, warnings
+
+
 def build_report_audits(summary: dict, calculations: dict, raw_data: dict) -> tuple[dict, list[str], list[str]]:
     """Return supplemental audits, warnings, and passed checks."""
     option_data, option_warnings = _option_data_audit(calculations, raw_data)
@@ -407,6 +462,7 @@ def build_report_audits(summary: dict, calculations: dict, raw_data: dict) -> tu
     reconciliation, reconciliation_warnings = _reconciliation_audit(calculations)
     historical = _historical_lineage_audit(raw_data)
     formula_arithmetic, formula_warnings = _formula_arithmetic_audit(calculations, raw_data)
+    strategy_alignment, strategy_alignment_warnings = _strategy_alignment_audit(summary)
 
     audits = {
         "option_data_consistency_audit": option_data,
@@ -415,9 +471,13 @@ def build_report_audits(summary: dict, calculations: dict, raw_data: dict) -> tu
         "reconciliation_audit": reconciliation,
         "historical_data_lineage_audit": historical,
         "formula_arithmetic_audit": formula_arithmetic,
+        "strategy_alignment_audit": strategy_alignment,
         "verification_scope": "PASS applies only to the listed consistency checks. Formula arithmetic is independently recomputed when persisted candidates are available. This does not prove provider quote correctness, timestamp truth, contract mapping without matching identifiers, model assumptions, or empirical probability calibration.",
     }
-    warnings = option_warnings + probability_warnings + expiration_warnings + reconciliation_warnings + formula_warnings
+    warnings = (
+        option_warnings + probability_warnings + expiration_warnings
+        + reconciliation_warnings + formula_warnings + strategy_alignment_warnings
+    )
     if historical["status"] != "PASS":
         warnings.append("Historical market bars do not have complete provider and timestamp lineage")
     passed = []
@@ -429,6 +489,8 @@ def build_report_audits(summary: dict, calculations: dict, raw_data: dict) -> tu
         passed.append("Cross-model probability estimates are labeled and aligned within the review threshold")
     if formula_arithmetic.get("status") == "PASS":
         passed.append("Persisted option-candidate payoff arithmetic passed an independent recomputation")
+    if strategy_alignment.get('status') == 'PASS':
+        passed.append('Selected strategy direction and premium style were compared with the reported direction and IV regime')
     return audits, warnings, passed
 
 
