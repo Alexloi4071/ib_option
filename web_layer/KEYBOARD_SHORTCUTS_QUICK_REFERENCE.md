@@ -1,5 +1,7 @@
 # Keyboard Shortcuts Quick Reference
 
+> Status as of 2026-12-17. This is a historical Web UI reference. Keyboard and assistive-technology behavior has not been validated on the current repository, and this page is not evidence of WCAG conformance.
+
 ## 🎯 Most Used Shortcuts
 
 | Shortcut | Action |
@@ -88,7 +90,7 @@ All keyboard shortcuts:
 - ✅ Work with screen readers
 - ✅ Provide visual feedback
 - ✅ Announce actions to assistive technology
-- ✅ Follow WCAG 2.1 AA guidelines
+- WCAG 2.1 AA alignment was a design target. Current conformance is unverified.
 - ✅ Support high contrast mode
 - ✅ Respect reduced motion preferences
 

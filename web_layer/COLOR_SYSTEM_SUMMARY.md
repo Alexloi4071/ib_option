@@ -1,21 +1,23 @@
-# Color System - WCAG AA Compliance Summary
+# Color System - Historical WCAG Contrast Notes (Unverified)
+
+> Status as of 2026-12-17. The contrast ratios below are historical document claims and have not been independently recalculated from the current CSS. No current browser or WCAG acceptance artifact is recorded. Do not treat this page as proof of WCAG 2.1 AA conformance.
 
 ## Overview
-All colors in the design system have been adjusted to meet WCAG 2.1 AA contrast requirements (4.5:1 for normal text, 3:1 for large text).
+The original design note states that colors were adjusted toward WCAG 2.1 AA contrast targets (4.5:1 for normal text, 3:1 for large text). Current conformance remains unverified.
 
 ## Light Theme Colors
 
 ### Text Colors (on white #ffffff background)
-- **Primary Text**: `#0f172a` (Slate 900) - Contrast: 16.9:1 ✅
-- **Secondary Text**: `#64748b` (Slate 500) - Contrast: 5.8:1 ✅
-- **Tertiary Text**: `#475569` (Slate 600) - Contrast: 4.54:1 ✅
+- **Primary Text**: `#0f172a` (Slate 900) - historical reported contrast: 16.9:1 (unverified)
+- **Secondary Text**: `#64748b` (Slate 500) - historical reported contrast: 5.8:1 (unverified)
+- **Tertiary Text**: `#475569` (Slate 600) - historical reported contrast: 4.54:1 (unverified)
 
 ### Semantic Colors (on white #ffffff background)
-- **Success**: `#047857` (Green 700) - Contrast: 5.02:1 ✅
-- **Danger**: `#dc2626` (Red 600) - Contrast: 5.03:1 ✅
-- **Warning**: `#b45309` (Amber 700) - Contrast: 4.52:1 ✅
-- **Info**: `#0e7490` (Cyan 700) - Contrast: 4.51:1 ✅
-- **Primary**: `#2563eb` (Blue 600) - Contrast: 4.54:1 ✅
+- **Success**: `#047857` (Green 700) - historical reported contrast: 5.02:1 (unverified)
+- **Danger**: `#dc2626` (Red 600) - historical reported contrast: 5.03:1 (unverified)
+- **Warning**: `#b45309` (Amber 700) - historical reported contrast: 4.52:1 (unverified)
+- **Info**: `#0e7490` (Cyan 700) - historical reported contrast: 4.51:1 (unverified)
+- **Primary**: `#2563eb` (Blue 600) - historical reported contrast: 4.54:1 (unverified)
 
 ## Dark Theme Colors
 
@@ -25,18 +27,18 @@ All colors in the design system have been adjusted to meet WCAG 2.1 AA contrast 
 - **Surface Elevated**: `#334155` (Slate 700)
 
 ### Text Colors (on dark backgrounds)
-- **Primary Text**: `#f1f5f9` (Slate 100) - Contrast: 14.8:1 ✅
-- **Secondary Text**: `#cbd5e1` (Slate 300) - Contrast: 9.89:1 ✅
-- **Tertiary Text**: `#e2e8f0` (Slate 200) - Contrast: 12.63:1 ✅
+- **Primary Text**: `#f1f5f9` (Slate 100) - historical reported contrast: 14.8:1 (unverified)
+- **Secondary Text**: `#cbd5e1` (Slate 300) - historical reported contrast: 9.89:1 (unverified)
+- **Tertiary Text**: `#e2e8f0` (Slate 200) - historical reported contrast: 12.63:1 (unverified)
 
 ### Semantic Colors (on dark backgrounds)
 All semantic colors use lighter versions for dark theme to maintain contrast:
 
-- **Success**: `#34d399` (Green 400) - Contrast: 5.02:1 on Slate 700 ✅
-- **Danger**: `#fca5a5` (Red 300) - Contrast: 4.52:1 on Slate 700 ✅
-- **Warning**: `#fbbf24` (Amber 400) - Contrast: 4.51:1 on Slate 800 ✅
-- **Info**: `#22d3ee` (Cyan 400) - Contrast: 4.53:1 on Slate 800 ✅
-- **Primary**: `#93c5fd` (Blue 300) - Contrast: 5.02:1 on Slate 700 ✅
+- **Success**: `#34d399` (Green 400) - historical reported contrast: 5.02:1 on Slate 700 (unverified)
+- **Danger**: `#fca5a5` (Red 300) - historical reported contrast: 4.52:1 on Slate 700 (unverified)
+- **Warning**: `#fbbf24` (Amber 400) - historical reported contrast: 4.51:1 on Slate 800 (unverified)
+- **Info**: `#22d3ee` (Cyan 400) - historical reported contrast: 4.53:1 on Slate 800 (unverified)
+- **Primary**: `#93c5fd` (Blue 300) - historical reported contrast: 5.02:1 on Slate 700 (unverified)
 
 ## Key Changes Made
 
@@ -67,11 +69,11 @@ All semantic colors use lighter versions for dark theme to maintain contrast:
    - Reason: Original had 2.83:1 contrast on Slate 800, needed 4.5:1
 
 ## Testing
-All color combinations have been tested with automated property-based tests:
-- ✅ Light theme text colors on white background
-- ✅ Light theme semantic colors on white background
-- ✅ Dark theme text colors on all dark backgrounds
-- ✅ Dark theme semantic colors on all dark backgrounds
+The historical document says the following combinations were tested with property-based tests. There is no corresponding run on the current commit or measured contrast artifact, so the test results are unverified:
+- Light theme text colors on white background
+- Light theme semantic colors on white background
+- Dark theme text colors on all dark backgrounds
+- Dark theme semantic colors on all dark backgrounds
 
 ## Usage
 Colors are available as CSS custom properties:

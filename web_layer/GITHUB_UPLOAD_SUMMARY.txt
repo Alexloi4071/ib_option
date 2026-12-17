@@ -1,6 +1,8 @@
 GitHub 上傳摘要報告
 ===================
 
+狀態（2026-12-17）：本文件是 2026-01-20 的歷史上傳摘要，不代表目前主分支或 Web UI 已通過驗收。文中的 WCAG、6/6 瀏覽器及 99.4%／158/159 數值均未以目前 HEAD 重新驗證；99.4% 是歷史測試通過率，不是程式碼覆蓋率。
+
 上傳日期: 2026-01-20
 提交 ID: 31cf25a
 分支: main
@@ -148,10 +150,10 @@ GitHub 上傳摘要報告
 - Add all 28 analysis modules with modern card styles
 - Implement responsive layouts (mobile, tablet, desktop)
 - Add comprehensive animation system with reduced motion support
-- Implement accessibility features (WCAG 2.1 AA compliant)
+- Implement accessibility features (historical WCAG 2.1 AA claim, unverified)
 - Add performance optimizations (lazy loading, virtual scrolling, debouncing)
 - Implement error handling and fallback systems
-- Add 18 test files with 158+ unit tests (99.4% pass rate)
+- Add 18 test files with 158+ unit tests (historical pass-rate claim, unverified)
 - Add 36 property-based tests (100+ iterations each)
 - Fix JavaScript file imports in index.html
 - Update main.js with modern UI integration
@@ -164,11 +166,11 @@ GitHub 上傳摘要報告
 ✅ 主題系統: 淺色/深色模式切換，localStorage 持久化
 ✅ 動畫系統: 流暢過渡效果，支持 reduced motion
 ✅ 響應式設計: 移動端、平板、桌面完全適配
-✅ 可訪問性: WCAG 2.1 AA 合規，鍵盤導航
+未驗證歷史聲明: WCAG 2.1 AA 合規及鍵盤導航
 ✅ 性能優化: 懶加載、虛擬滾動、防抖
 ✅ 錯誤處理: CSS 回退、模塊錯誤恢復
-✅ 測試覆蓋: 99.4% 通過率 (158/159 測試)
-✅ 瀏覽器兼容: Chrome, Firefox, Safari, Edge, Mobile
+未驗證歷史測試通過率: 99.4% (158/159)，並非程式碼覆蓋率
+未驗證歷史聲明: 支持 Chrome, Firefox, Safari, Edge 和 Mobile 瀏覽器
 
 ---
 
@@ -176,10 +178,10 @@ GitHub 上傳摘要報告
 --------
 
 代碼質量: 95/100
-測試覆蓋率: 99.4%
+歷史文件所列測試通過率: 99.4%，未於目前 HEAD 重跑
 性能評分: A+ (< 1s 頁面加載)
-可訪問性: WCAG 2.1 AA
-瀏覽器支持: 6/6 目標瀏覽器
+可訪問性: WCAG 2.1 AA 合規狀態未驗證
+瀏覽器支持: 歷史文件列 6/6，現況未驗證
 
 ---
 

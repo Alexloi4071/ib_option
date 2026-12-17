@@ -185,7 +185,9 @@ The design system includes comprehensive utility classes:
 
 ## Accessibility
 
-The design system follows WCAG 2.1 AA standards:
+> Status as of 2026-12-17. The statements in this section describe historical design intent. No current WCAG 2.1 AA contrast measurement or browser acceptance artifact is recorded.
+
+The design system was documented as targeting WCAG 2.1 AA standards. Current conformance has not been verified:
 
 - All color combinations meet minimum contrast ratios (4.5:1 for normal text, 3:1 for large text)
 - Respects `prefers-reduced-motion` media query

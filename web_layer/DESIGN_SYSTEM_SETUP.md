@@ -1,4 +1,6 @@
-# Design System Foundation - Setup Complete
+# Design System Foundation - Historical Setup Notes
+
+> Status as of 2026-12-17. This is historical setup documentation. Accessibility and production claims below have not been verified against the current web assets.
 
 ## Overview
 
@@ -97,7 +99,7 @@ This implementation satisfies the following requirements:
 ✅ All spacing values are multiples of 8px (4px, 8px, 12px, 16px, 24px, 32px, etc.)
 
 ### Requirement 1.5: Professional Color Schemes with Proper Contrast
-✅ Color palette designed for WCAG AA compliance
+Unverified design intent: color palette was designed with WCAG AA targets in mind. No current contrast measurement is available.
 ✅ Separate color schemes for light and dark themes
 
 ## Design Tokens Summary
@@ -257,7 +259,7 @@ To verify the setup is working correctly:
 
 - The SCSS compiler shows deprecation warnings about `@import` vs `@use`, but this is non-critical and the build works correctly
 - All design tokens follow the 8px grid system for consistency
-- The color palette is designed for WCAG AA compliance
+- The historical color palette was intended to follow WCAG AA guidance; current contrast compliance is unverified.
 - Animations respect `prefers-reduced-motion` for accessibility
 - The system is fully responsive with mobile-first breakpoints
 

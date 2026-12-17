@@ -14,11 +14,12 @@ Date: 2026-12-17
 
 ## Verification
 
-- Focused G-28 and affected-writer regression set: 130 passed, 0 failed, 2 third-party deprecation warnings.
+- Final G-28 tested commit: `89814877032d4b5f2751c1fec94615de6d5ea8db`.
+- The checkpoint, saved-RTH-audit, and G-28 atomic-write regressions passed: 65 passed, 0 failed, 2 third-party deprecation warnings. This includes launching the saved-RTH audit from outside the repository and confirming replacement failure preserves the previous checkpoint.
 - `compileall` passed for `data_layer`, `output_layer`, `calculation_layer`, `scripts`, and `tests`. `git diff --check` passed.
 - No Gateway, provider API, or web service was contacted.
 
 ## Remaining Regression Findings
 
-- Broader report/scanner regressions had 15 failures. Fourteen are report-summary, Module 22 formatter, and Module 28 sizing assertions in `tests/test_report_summary_consistency.py`. One is `tests/test_scanner_phase7_workflow.py::test_phase7_workflow_preserves_screening_and_ibkr_provenance`, where a `diagnostic_only` row has `execution_blocked=False`. These strategy/report gate behaviors are outside G-28's CLI and persistence scope and remain for G-30 to record accurately.
+- The final full-suite result and remaining failures are recorded in the G-30 evidence log. Strategy/report gate failures were not changed as part of G-28's CLI and persistence scope.
 - Web launchers remain unchanged. This work did not run or connect them.

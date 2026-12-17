@@ -1,6 +1,14 @@
 # WP0 修復及驗收記錄
 
-更新於 2026-12-03（澳門時間）
+WP0-R 舊紀錄最後更新於 2026-12-03（澳門時間）。目前 V2 登記更新於 2026-12-17（澳門時間）。
+
+## 2026-12-17 Final Fix Spec V2 更新
+
+- G-27 編碼、設定與 Supabase schema 的離線驗收記錄見 [G-27 FIX_LOG](FIX_LOG_G27.md) 及 [G-27 證據](../output/verify/final-fix-v2/G-27.log)。遠端 Supabase schema 未套用。
+- G-28 CLI、路徑安全及原子寫入已提交。針對性回歸為 130 passed；較廣的報告與掃描回歸另有 15 項失敗，逐項見 [G-28 FIX_LOG](FIX_LOG_G28.md) 及 [G-28 證據](../output/verify/final-fix-v2/G-28.log)。
+- G-29 將 Web UI 的 production-ready、測試通過率及 WCAG 文件聲明降為未驗證歷史內容。`output_layer/USAGE_GUIDE.md` 已改為目前報告與工作階段規則。
+- Web 狀態維持 `web not used — deferred`。M-09 依使用者決定跳過，沒有執行瀏覽器或 WCAG 驗收。
+- G-30 最終 HEAD 全套測試及最終驗收仍待執行。本登記不把局部通過數字當成整體 PASS。
 
 **WP0-R 的 24 項均已執行（100% task execution），但驗收並非全數 PASS。** R-24 結果為 PARTIAL：離線全套測試為 1,121 passed、3 failed、1 skipped、5 warnings，NVDA 保存快照重評已提交；T-36 使用者端撤銷／輪替及 Git 歷史清理仍未完成。Live 驗收按使用者要求未執行。請見 [逐項對照及本輪證據](#2026-12-03-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 

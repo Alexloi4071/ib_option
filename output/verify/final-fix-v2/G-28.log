@@ -1,0 +1,14 @@
+FINAL-V2 G-28 exit codes, argument validation, path safety, and atomic writes
+Tested commit: 89814877032d4b5f2751c1fec94615de6d5ea8db
+Session: offline. No IBKR Gateway, external provider, or web connection.
+
+Commands:
+.venv3135/Scripts/python.exe -m pytest tests/test_cross_ticker_rank_runner.py tests/test_saved_rth_acceptance_audit.py tests/test_g28_cli_safety.py -q --tb=short
+.venv3135/Scripts/python.exe -m compileall -q data_layer output_layer calculation_layer scripts tests
+git diff --check
+
+Results:
+- Targeted G-28 atomic-write, checkpoint, and saved-RTH-audit regression set: 65 passed, 0 failed, 2 third-party deprecation warnings, in 27.91 seconds.
+- compileall and git diff checks passed.
+- The saved-RTH CLI ran successfully from a working directory outside the repository, and the checkpoint test confirmed that an injected atomic replace failure preserves prior file contents.
+- First G-30 full-suite run at the prior G-29 candidate exposed the import-order regression and a stale Path.replace fault-injection boundary. Both are corrected in the tested G-28 commit above. See G-30 logs for the complete regression result.

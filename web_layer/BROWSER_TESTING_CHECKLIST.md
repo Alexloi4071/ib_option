@@ -1,19 +1,21 @@
 # Browser Testing Checklist
 
+> Status as of 2026-12-17. This document is an uncompleted test checklist, not browser-support or WCAG acceptance evidence. Browser targets and contrast checks must be run against the current build before being reported as passed.
+
 ## Overview
 This document provides a comprehensive checklist for testing the Options Analysis System WebUI across all target browsers and devices.
 
 ## Target Browsers
 
 ### Desktop Browsers
-- ✅ Chrome (latest 2 versions)
-- ✅ Firefox (latest 2 versions)
-- ✅ Safari (latest 2 versions)
-- ✅ Edge (latest 2 versions)
+- [ ] Chrome (latest 2 versions)
+- [ ] Firefox (latest 2 versions)
+- [ ] Safari (latest 2 versions)
+- [ ] Edge (latest 2 versions)
 
 ### Mobile Browsers
-- ✅ Mobile Safari (iOS 14+)
-- ✅ Chrome Mobile (Android 10+)
+- [ ] Mobile Safari (iOS 14+)
+- [ ] Chrome Mobile (Android 10+)
 
 ## Testing Categories
 

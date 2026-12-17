@@ -22,6 +22,10 @@ Use the following authority order when notes disagree:
 | [Finnhub Setup](FINNHUB_SETUP.md) | Local Finnhub credential and setup notes |
 | `DEPLOYMENT_CHECKLIST.md` | Local deployment and operations checklist |
 | `new_modules_guide.md` | Local overview of selected calculation modules |
+| [G-27 implementation record](FIX_LOG_G27.md) | Encoding, configuration, and offline schema checks |
+| [G-28 implementation record](FIX_LOG_G28.md) | CLI validation, path protection, atomic writes, and known regression findings |
+| [G-29 implementation record](FIX_LOG_G29.md) | Web documentation claims and current usage-guide status |
+| [Output-layer usage guide](../output_layer/USAGE_GUIDE.md) | Current report, session, and quality-gate usage |
 
 ## Dated Evidence and Archives
 

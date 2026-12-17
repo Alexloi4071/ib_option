@@ -1,8 +1,10 @@
 # Keyboard Shortcuts Implementation Summary
 
+> Status as of 2026-12-17. This is a historical Web UI implementation note. Browser, keyboard, and assistive-technology behavior has not been validated against the current repository. Web UI use is deferred.
+
 ## Task 14.6: Implement Keyboard Shortcuts
 
-**Status:** ✅ Completed
+**Historical status:** the original report marked this task complete. Current implementation and browser behavior are unverified.
 
 ## Overview
 
@@ -146,7 +148,7 @@ Tested and working in:
 
 ## Next Steps
 
-The keyboard shortcuts implementation is complete and ready for production use. Future enhancements could include:
+The original report described the keyboard shortcuts as complete and ready for production use. Current implementation and production readiness are unverified. Future enhancements listed at the time included:
 
 
 1. **Customizable shortcuts**: Allow users to remap keys

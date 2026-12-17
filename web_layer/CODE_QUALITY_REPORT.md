@@ -1,5 +1,7 @@
 # 代碼質量檢查報告
 
+> **狀態（2026-12-17）**：本文是 2026-01-20 的歷史檢查記錄，未對照目前分支重新驗收。倉庫沒有可核實此文件 158/159 數值的測試記錄、程式碼覆蓋率報告或 WCAG 對比量測 artifact。文中的 production、測試率和無障礙合規措辭均屬未驗證歷史聲明。
+
 **檢查日期**: 2026-01-20  
 **檢查範圍**: Modern UI Redesign 所有代碼文件  
 **檢查狀態**: ✅ 通過 (有輕微問題需修復)
@@ -16,7 +18,7 @@
 - ✅ 函數引入: 95% (1個缺失)
 - ✅ 代碼集成: 98% (2個問題)
 - ✅ 代碼質量: 95%
-- ✅ 測試覆蓋: 99.4%
+- UNVERIFIED historical claim: 158/159 tests passed. This is a test pass rate, not code coverage.
 
 ---
 
@@ -266,7 +268,7 @@ static/js/
 
 ### 3. 高測試覆蓋率
 
-- ✅ 158/159 測試通過 (99.4%)
+- UNVERIFIED historical result: 158/159 tests passed. It has not been rerun on current HEAD.
 - ✅ 36 個屬性測試，每個 100+ 次迭代
 - ✅ 完整的單元測試和集成測試
 
@@ -279,7 +281,7 @@ static/js/
 
 ### 5. 可訪問性
 
-- ✅ WCAG 2.1 AA 合規
+- UNVERIFIED historical WCAG 2.1 AA conformance claim. No current contrast measurement or browser acceptance artifact is recorded.
 - ✅ 鍵盤導航支持
 - ✅ ARIA 標籤完整
 - ✅ Reduced motion 支持
@@ -294,7 +296,7 @@ static/js/
 總測試數: 159
 通過: 158
 失敗: 1 (lazy-loading 異步問題，不影響功能)
-通過率: 99.4%
+歷史文件所列通過率: 99.4% (158/159), 未於目前 HEAD 重跑
 ```
 
 ### 測試分類
@@ -377,7 +379,7 @@ Modern UI Redesign 的代碼質量整體優秀，架構清晰，測試覆蓋率�
 
 ### 主要優勢
 1. 完善的錯誤處理和回退機制
-2. 高測試覆蓋率 (99.4%)
+2. 歷史文件所列測試通過率 (99.4%) 尚未重跑，亦不是程式碼覆蓋率
 3. 良好的性能優化
 4. 完整的可訪問性支持
 
@@ -387,7 +389,7 @@ Modern UI Redesign 的代碼質量整體優秀，架構清晰，測試覆蓋率�
 3. 考慮代碼模塊化拆分
 
 ### 建議
-在修復上述 3 個問題後，代碼即可投入生產環境使用。長期來看，建議進行代碼重構以提高可維護性。
+原文件曾建議修復上述問題後投入生產環境。該建議未由目前程式碼、測試或部署證據支持，production readiness 維持未驗證。長期維護建議亦屬 2026-01-20 的歷史內容。
 
 ---
 
