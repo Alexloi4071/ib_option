@@ -458,7 +458,8 @@ def test_candidates_preserve_full_contract_identity_for_replay():
     assert row['localSymbol'] == 'AAPL  261120C00100000'
     assert row['tradingClass'] == 'AAPL'
     assert row['contract_identity']['conId'] == 12345
-    assert row['contract_identity']['right'] is None
+    assert row['contract_identity']['right'] == 'C'
+    assert row['contract_identity']['currency'] == 'USD'
 
 
 def test_candidates_use_legacy_open_interest_alias_when_canonical_is_none():
@@ -1052,12 +1053,14 @@ def test_scan_wires_all_four_single_leg_directions():
     result = scan_and_rank(Fetcher(), ['AAPL'], ['2099-11-20'], current_prices={'AAPL': 100.0}, limit=4)
     by_strategy = {row['strategy']: row for row in result['ranked']}
     assert set(by_strategy) == {'long_call', 'short_call', 'long_put', 'short_put'}
-    assert all(row['expected_value_diagnostics']['status'] == 'available' for row in by_strategy.values())
+    assert all(row['execution_blocked'] is True for row in by_strategy.values())
+    assert all(row['ranking_eligibility'] == 'diagnostic_only' for row in by_strategy.values())
+    assert all(row['expected_value_diagnostics']['status'] == 'unavailable' for row in by_strategy.values())
     assert by_strategy['long_call']['entry_basis'] == 'ask'
     assert by_strategy['long_put']['entry_basis'] == 'ask'
     assert by_strategy['short_call']['entry_basis'] == 'bid'
     assert by_strategy['short_put']['entry_basis'] == 'bid'
-    assert all(row['probability_of_profit'] is not None for row in by_strategy.values())
+    assert all(row['probability_of_profit'] is None for row in by_strategy.values())
     assert by_strategy['long_call']['comparison_cost_per_contract'] == 220.0
     assert by_strategy['long_call']['comparison_cost_label'] == 'premium_debit'
     assert by_strategy['short_put']['comparison_cost_per_contract'] == 10000.0

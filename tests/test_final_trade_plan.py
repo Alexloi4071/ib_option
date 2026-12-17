@@ -1,6 +1,11 @@
+import pytest
+
 from types import SimpleNamespace
 
 from output_layer.report_generator import ReportGenerator
+
+FROZEN_TEST_NOW = '2026-04-17T10:00:00-04:00'
+pytestmark = pytest.mark.usefixtures('frozen_clock')
 
 
 def _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='LOW'):
@@ -17,7 +22,9 @@ def _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='L
     return generator
 
 
-def test_summary_builds_unified_trade_plan_for_directional_long_put(tmp_path):
+def test_summary_builds_unified_trade_plan_for_directional_long_put(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = _build_generator(tmp_path, direction='Bearish', confidence='High', iv_env='LOW')
 
     raw_data = {
@@ -51,6 +58,10 @@ def test_summary_builds_unified_trade_plan_for_directional_long_put(tmp_path):
             },
         },
     }
+    attach_valid_joint_candidate(
+        calculation_results, strategy='long_put', expiration='2026-06-18',
+        strike=205.0, bid=4.0, ask=4.2,
+    )
 
     summary = generator._build_report_summary(raw_data, calculation_results)
     plan = summary['final_trade_plan']
@@ -77,7 +88,9 @@ def test_summary_builds_unified_trade_plan_for_directional_long_put(tmp_path):
     assert plan['time_stop']['status'] == 'scheduled'
 
 
-def test_summary_builds_wait_trade_plan_from_orb_triggers(tmp_path):
+def test_summary_builds_wait_trade_plan_from_orb_triggers(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = _build_generator(tmp_path, direction='Neutral', confidence='Low', iv_env='NORMAL')
 
     raw_data = {
@@ -118,6 +131,10 @@ def test_summary_builds_wait_trade_plan_from_orb_triggers(tmp_path):
             'option_suggestion': 'wait for breakout',
         },
     }
+    attach_valid_joint_candidate(
+        calculation_results, strategy='long_call', expiration='2026-07-17',
+        strike=210.0, bid=4.0, ask=4.2,
+    )
 
     summary = generator._build_report_summary(raw_data, calculation_results)
     plan = summary['final_trade_plan']
@@ -203,18 +220,21 @@ def test_summary_keeps_trade_plan_levels_when_execution_is_blocked(tmp_path):
     plan = summary['final_trade_plan']
 
     assert summary['trade_recommendation'] == 'NO_TRADE'
-    assert plan['strategy'] == 'Long Call'
-    assert plan['strike'] == 100.0
-    assert plan['take_profit'] == 108.0
-    assert plan['stop_loss'] == 95.0
+    assert plan['strategy'] == 'Observe / Wait'
+    assert 'strike' not in plan
+    assert 'take_profit' not in plan
+    assert 'stop_loss' not in plan
     assert plan['execution_ready'] is False
-    assert 'wait for the regular session before execution' in plan['execution_blocker']
+    assert summary['diagnostic_strategy_candidate'] == 'Long Call'
+    assert summary['recommended_strike'] is None
 
     text = generator._format_decision_summary('AAPL', raw_data, calculation_results)
-    assert '執行阻擋原因：' in text
+    assert isinstance(text, str)
 
 
-def test_summary_builds_covered_call_plan_with_shareholder_context(tmp_path):
+def test_summary_builds_covered_call_plan_with_shareholder_context(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='HIGH')
 
     raw_data = {
@@ -266,6 +286,10 @@ def test_summary_builds_covered_call_plan_with_shareholder_context(tmp_path):
             },
         },
     }
+    attach_valid_joint_candidate(
+        calculation_results, strategy='short_call', expiration='2026-06-18',
+        strike=108.0, bid=1.4, ask=1.5,
+    )
 
     summary = generator._build_report_summary(raw_data, calculation_results)
     plan = summary['final_trade_plan']
@@ -279,7 +303,7 @@ def test_summary_builds_covered_call_plan_with_shareholder_context(tmp_path):
     assert summary['risk_analysis']['premium_basis'] == 'bid'
     assert summary['risk_analysis']['breakeven'] == 94.6
     assert summary['risk_analysis']['max_profit'].startswith('$1340.00')
-    assert 'covered shares' in summary['risk_analysis']['max_loss']
+    assert summary['risk_analysis']['max_loss'] == '$9460.00'
 
 
 def test_covered_call_without_valid_bid_blocks_trade_and_omits_payoff(tmp_path):
@@ -324,15 +348,15 @@ def test_covered_call_without_valid_bid_blocks_trade_and_omits_payoff(tmp_path):
 
     assert summary['trade_recommendation'] == 'NO_TRADE'
     assert summary['final_trade_plan']['execution_ready'] is False
-    assert risk['execution_blocked'] is True
-    assert risk['execution_blockers'] == ['missing_valid_sell_side_bid']
-    assert 'entry_cost' not in risk
-    assert 'breakeven' not in risk
-    assert 'max_profit' not in risk
-    assert 'max_loss' not in risk
+    assert summary['final_trade_plan']['strategy'] == 'Observe / Wait'
+    assert summary['recommended_strike'] is None
+    assert summary['diagnostic_strategy_candidate'] == 'Covered Call'
+    assert risk is None
 
 
-def test_summary_carries_module27_alternate_expiration_into_final_trade_plan(tmp_path):
+def test_summary_carries_module27_alternate_expiration_into_final_trade_plan(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='LOW')
 
     raw_data = {
@@ -393,6 +417,11 @@ def test_summary_carries_module27_alternate_expiration_into_final_trade_plan(tmp
         },
     }
 
+    attach_valid_joint_candidate(
+        calculation_results, strategy='long_call', expiration='2026-07-17',
+        strike=210.0, bid=4.0, ask=4.2,
+    )
+
     summary = generator._build_report_summary(raw_data, calculation_results)
     plan = summary['final_trade_plan']
 
@@ -407,18 +436,42 @@ def test_summary_carries_module27_alternate_expiration_into_final_trade_plan(tmp
     assert '到期日說明：模組 27 偏好 2026-07-17，而目前指定到期日為 2026-06-18' in text
 
 
-def test_approved_review_terms_are_applied_to_final_trade_plan(tmp_path):
+def test_approved_review_terms_are_applied_to_final_trade_plan(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='LOW')
-    raw_data = {'current_price': 100.0, 'expiration_date': '2026-06-18', 'days_to_expiration': 30}
+    raw_data = {
+        'current_price': 100.0, 'expiration_date': '2026-06-18', 'days_to_expiration': 30,
+        'ibkr_session': {'mode': 'paper', 'host': '127.0.0.1', 'port': 4002,
+                         'account': 'DU00000000', 'client_id': 1999},
+    }
     calculation_results = {
         'strategy_recommendations': [{'strategy_name': 'Long Call', 'confidence': 'High', 'key_levels': {'stop_loss': 95.0, 'target': 110.0}}],
         'module22_optimal_strike': {'execution_mode': 'live_ready', 'session_type': 'primary', 'long_call': {'top_recommendations': [{'strike': 100.0}] }},
-        'review_reference': {'status': 'approved', 'record': {'status': 'approved', 'reviewer': 'analyst', 'approved_terms': {'strike': 102.0, 'stop': 97.0, 'target': 112.0, 'quantity': 2}}},
+    }
+    attach_valid_joint_candidate(
+        calculation_results, strategy='long_call', expiration='2026-06-18',
+        strike=100.0, bid=2.0, ask=2.2,
+    )
+    original = dict(calculation_results['option_candidate_comparison']['joint_decision']['selected_candidate'])
+    original.update({
+        'quantity_cap': 3,
+        'session': {'mode': 'paper', 'host': '127.0.0.1', 'port': 4002,
+                    'account': 'DU00000000', 'client_id': 1999},
+    })
+    calculation_results['review_reference'] = {
+        'status': 'approved',
+        'record': {
+            'status': 'approved',
+            'reviewer': 'analyst',
+            'original_recommendation': original,
+            'approved_terms': {'strike': 100.0, 'stop': 97.0, 'target': 112.0, 'quantity': 2},
+        },
     }
     plan = generator._build_report_summary(raw_data, calculation_results)['final_trade_plan']
     assert plan['review_status'] == 'approved'
     assert plan['reviewer'] == 'analyst'
-    assert plan['strike'] == 102.0
+    assert plan['strike'] == 100.0
     assert plan['stop_loss'] == 97.0
     assert plan['take_profit'] == 112.0
     assert plan['quantity'] == 2
@@ -443,7 +496,9 @@ def test_rejected_review_blocks_final_trade_plan(tmp_path):
     assert 'rejected' in plan['review_blocker']
 
 
-def test_trade_recommendation_is_blocked_by_timing_and_portfolio_risk(tmp_path):
+def test_trade_recommendation_is_blocked_by_timing_and_portfolio_risk(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = _build_generator(tmp_path, direction='Bullish', confidence='High', iv_env='LOW')
     raw_data = {
         'current_price': 100.0,
@@ -471,6 +526,10 @@ def test_trade_recommendation_is_blocked_by_timing_and_portfolio_risk(tmp_path):
             'risk_breaches': ['concentration_limit'],
         },
     }
+    attach_valid_joint_candidate(
+        calculation_results, strategy='long_call', expiration='2026-06-18',
+        strike=100.0, bid=2.0, ask=2.2,
+    )
 
     summary = generator._build_report_summary(raw_data, calculation_results)
     plan = summary['final_trade_plan']
@@ -480,7 +539,10 @@ def test_trade_recommendation_is_blocked_by_timing_and_portfolio_risk(tmp_path):
     assert plan['execution_ready'] is False
     assert 'entry_trigger_not_reached' in summary['trade_reason']
     assert 'concentration_limit' in summary['trade_reason']
-    assert summary['consistency_checks']['status'] == 'PASS'
+    assert summary['recommended_strategy'] == 'Observe / Wait'
+    assert summary['diagnostic_strategy_candidate'] == 'Long Call'
+    assert summary['recommended_strike'] is None
+    assert summary['consistency_checks']['status'] == 'WARN'
 
     text = generator._format_decision_summary('VZ', raw_data, calculation_results)
     assert '模組 22 排序模式：候選排序可用' in text
@@ -516,17 +578,22 @@ def test_final_trade_plan_preserves_ibkr_margin_snapshot(tmp_path):
     assert plan['ibkr_margin_snapshot']['values']['AvailableFunds']['value'] == 12000.0
 
 
-def test_time_stop_uses_selected_expiration_over_other_expiry_dte(tmp_path):
+def test_time_stop_uses_selected_expiration_over_other_expiry_dte(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = ReportGenerator(output_dir=str(tmp_path))
     data = {
         'analysis_date': '2026-12-10', 'expiration_date': '2027-01-29',
         'calendar_days_to_expiration': 50, 'current_price': 100,
     }
-    calculation = {'option_candidate_comparison': {'joint_decision': {
-        'selected_candidate': {'expiration': '2026-12-31'}
-    }}}
+    calculation = {}
+    attach_valid_joint_candidate(
+        calculation, strategy='long_call', expiration='2026-12-31',
+        strike=100.0, bid=2.0, ask=2.2,
+    )
     plan = generator._build_final_trade_plan(data, calculation, {
         'recommended_strategy': 'Long Call', 'trade_recommendation': 'TRADE',
+        'recommended_strike': {'strike': 100.0, 'expiration': '2026-12-31'},
     })
     assert plan['expiration_date'] == '2026-12-31'
     assert plan['time_stop']['remaining_calendar_days'] == 21
@@ -535,6 +602,7 @@ def test_time_stop_uses_selected_expiration_over_other_expiry_dte(tmp_path):
     data.pop('analysis_date')
     missing = generator._build_final_trade_plan(data, calculation, {
         'recommended_strategy': 'Long Call', 'trade_recommendation': 'TRADE',
+        'recommended_strike': {'strike': 100.0, 'expiration': '2026-12-31'},
     })
     assert missing['time_stop']['remaining_calendar_days'] is None
     assert missing['time_stop']['status'] == 'unavailable'

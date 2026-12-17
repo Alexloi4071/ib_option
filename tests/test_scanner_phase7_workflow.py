@@ -2,8 +2,13 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+import pytest
+
 from scanner_service import ScannerService, _scanner_calendar_days, _select_scanner_expiration
 from config.strategy_profiles import StrategyCriteria, StrategyProfile
+
+FROZEN_TEST_NOW = '2026-11-16T10:00:00-05:00'
+pytestmark = pytest.mark.usefixtures('frozen_clock')
 
 
 class _Finviz:
@@ -171,7 +176,7 @@ def test_phase7_requires_explicit_expirations_and_does_not_fetch():
 def test_phase7_collects_raw_finviz_rows_when_screening_is_omitted():
     service = _service()
     result = service.run_cross_ticker_rank_scan(
-        _Fetcher(), expirations=["2026-01-01"]
+        _Fetcher(), expirations=["2026-01-02"]
     )
 
     assert result["screening_collection"]["provider"] == "finviz"

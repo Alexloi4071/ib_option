@@ -1,11 +1,16 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator
 from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
 from calculation_layer.module32_complex_strategies import ComplexStrategyAnalyzer
 from output_layer.report_generator import ReportGenerator
+
+FROZEN_TEST_NOW = '2026-04-18T10:00:00-04:00'
+pytestmark = pytest.mark.usefixtures('frozen_clock')
 
 
 def _build_report_generator(tmp_path):
@@ -111,6 +116,16 @@ def _build_priority_a1_call_chain():
     ]
     for contract in calls + puts:
         contract['multiplier'] = 100
+        contract['bid_size'] = 10
+        contract['ask_size'] = 10
+        contract['market_data_type'] = 1
+        contract['data_source'] = 'IBKR option snapshot'
+        contract['exchange'] = 'CBOE'
+        contract['quote_condition'] = 'firm'
+        contract['quote_condition_available'] = True
+        contract['quote_condition_source'] = 'ibkr_ticker'
+        contract['quote_observed_at'] = datetime.now(timezone.utc).isoformat()
+        contract['observed_at'] = contract['quote_observed_at']
     return {'calls': calls, 'puts': puts}
 
 
@@ -194,7 +209,9 @@ def test_module32_bear_call_spread_includes_short_leg_assignment_summary():
     assert bear_call['assignment_risk_summary']['short_legs'][0]['assignment_risk_score'] > 0
 
 
-def test_report_summary_exposes_assignment_score_and_carry_note(tmp_path):
+def test_report_summary_exposes_assignment_score_and_carry_note(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = _build_report_generator(tmp_path)
 
     raw_data = {
@@ -235,13 +252,17 @@ def test_report_summary_exposes_assignment_score_and_carry_note(tmp_path):
             },
         },
     }
+    attach_valid_joint_candidate(
+        calculation_results, strategy='short_call', expiration='2026-04-23',
+        strike=100.0, bid=10.0, ask=10.1,
+    )
 
     summary = generator._build_report_summary(raw_data, calculation_results)
-    assignment_risk = summary['risk_analysis']['assignment_risk']
+    assignment_risk = summary['diagnostic_risk_analysis']['assignment_risk']
     text = generator._format_decision_summary('META', raw_data, calculation_results)
 
     assert assignment_risk['assignment_risk_score'] > 0
     assert assignment_risk['carry_vs_exercise_note']
-    assert summary['final_trade_plan']['assignment_risk_score'] > 0
-    assert '風險分數：' in text
-    assert '持有成本與行使比較：' in text
+    assert summary['final_trade_plan']['execution_ready'] is False
+    assert 'assignment_risk_score' not in summary['final_trade_plan']
+    assert 'H2' in text

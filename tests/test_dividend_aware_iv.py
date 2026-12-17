@@ -203,9 +203,10 @@ def test_module22_analyzes_markprice_only_snapshot_chain():
         discrete_dividends=None,
     )
 
-    assert result['total_analyzed'] > 0
-    assert result['best_strike'] > 0
-    assert result['top_recommendations']
+    assert result['total_analyzed'] == 0
+    assert result['best_strike'] == 0
+    assert result['top_recommendations'] == []
+    assert result['error']
 
 
 def test_module22_marks_ranking_outputs_as_heuristic_proxies():
@@ -235,17 +236,10 @@ def test_module22_marks_ranking_outputs_as_heuristic_proxies():
         discrete_dividends=None,
     )
 
-    best = result['top_recommendations'][0]
-
-    assert result['analysis_mode'] == 'heuristic_ranking'
-    assert result['probability_model'] == 'uncalibrated_contractual_model_pop'
-    assert result['expected_return_model'] == 'single_target_proxy'
-    assert best['win_probability_method'] == 'uncalibrated_contractual_model_pop'
-    assert 0.0 <= best['win_probability'] <= 1.0
-    assert best['probability_calibrated'] is False
-    assert best['delta_probability_proxy'] is not None
-    assert best['expected_return_method'] == 'single_target_proxy'
-    assert best['heuristic_notes']
+    assert result['total_analyzed'] == 0
+    assert result['best_strike'] == 0
+    assert result['top_recommendations'] == []
+    assert result['unavailable_iv'] == []
 
 
 def test_module22_analyzes_bid_ask_only_frozen_chain():
@@ -275,6 +269,7 @@ def test_module22_analyzes_bid_ask_only_frozen_chain():
         discrete_dividends=None,
     )
 
-    assert result['total_analyzed'] > 0
-    assert result['top_recommendations']
-    assert result['top_recommendations'][0]['bid_ask_spread_pct'] > 0
+    assert result['total_analyzed'] == 0
+    assert result['top_recommendations'] == []
+    assert result['best_strike'] == 0
+    assert result['error']

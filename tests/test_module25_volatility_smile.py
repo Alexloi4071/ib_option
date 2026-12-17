@@ -5,6 +5,9 @@ import pytest
 from calculation_layer.module25_volatility_smile import VolatilitySmileAnalyzer
 from calculation_layer.module22_optimal_strike import OptimalStrikeCalculator
 
+FROZEN_TEST_NOW = '2026-01-05T10:00:00-05:00'
+pytestmark = pytest.mark.usefixtures('frozen_clock')
+
 
 def test_volatility_smile_reports_valid_data_points_on_success():
     analyzer = VolatilitySmileAnalyzer()
@@ -114,6 +117,11 @@ def test_unconverged_iv_does_not_create_a_ranked_contract(monkeypatch):
     ))
     monkeypatch.setattr(calc, '_get_iv_calculator', lambda: solver)
     quote = {'strike': 100, 'bid': 2.0, 'ask': 2.1, 'openInterest': 150, 'volume': 50,
+             'bid_size': 2, 'ask_size': 2, 'market_data_type': 1,
+             'data_source': 'IBKR option snapshot', 'exchange': 'CBOE',
+             'quote_condition': 'firm', 'quote_condition_available': True,
+             'quote_observed_at': '2026-01-05T15:00:00+00:00',
+             'observed_at': '2026-01-05T15:00:00+00:00',
              'iv_source': 'default', 'implied_volatility_decimal': .30}
     result = calc.analyze_strikes('TEST', 100, {'calls': [quote], 'puts': []}, 'long_call', 30)
 

@@ -8,6 +8,7 @@ estimate as a historical win rate.
 from __future__ import annotations
 
 import math
+from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from calculation_layer.expected_value_engine import ExpectedValueEngine
@@ -202,6 +203,7 @@ class OptionCandidateComparator:
         fallback_volatility_unit: str = "decimal",
         limit_per_strategy: int = 3,
         account_context: Optional[Mapping[str, Any]] = None,
+        evaluation_time: Any = None,
     ) -> Dict[str, Any]:
         """Return all contract evaluations plus compact per-strategy leaders."""
         # Older callers used the Module 24 labels ``Call``/``Put``.  Normalize
@@ -214,6 +216,7 @@ class OptionCandidateComparator:
         # contractual EV used to compare strikes or strategies.
         model_direction_bias = 'neutral'
         model_direction_strength = None
+        comparison_time = evaluation_time or datetime.now(timezone.utc)
         price = self._positive_float(current_price)
         if price is None:
             return {"status": "unavailable", "reason": "current underlying price is unavailable"}
@@ -273,6 +276,7 @@ class OptionCandidateComparator:
                         fallback_volatility=fallback_volatility,
                         fallback_volatility_unit=fallback_volatility_unit,
                         account_context=account_context,
+                        evaluation_time=comparison_time,
                     )
                     if candidate is None:
                         skipped[strategy] += 1
@@ -561,6 +565,7 @@ class OptionCandidateComparator:
         fallback_volatility: Optional[float],
         fallback_volatility_unit: str,
         account_context: Optional[Mapping[str, Any]],
+        evaluation_time: Any,
     ) -> Optional[Dict[str, Any]]:
         strike = self._positive_float(contract.get("strike", contract.get("strike_price")))
         if strike is None:
@@ -668,7 +673,7 @@ class OptionCandidateComparator:
             execution_reasons.append(
                 f"volume/open interest below {self.MIN_VOLUME}/{self.MIN_OPEN_INTEREST} liquidity screen"
             )
-        quote_quality = assess_ibkr_quote(dict(contract))
+        quote_quality = assess_ibkr_quote(dict(contract), now=evaluation_time)
         quote_warnings = set(quote_quality.get("warnings") or [])
         blocking_quality_warnings = {
             "estimated_bid_ask", "invalid_quote_value", "stale_quote",
@@ -952,13 +957,22 @@ class OptionCandidateComparator:
             "open_interest": open_interest,
             "spread_pct": spread_pct,
             "contract_identity": {
-                key: contract.get(key)
-                for key in (
-                    "conId", "con_id", "localSymbol", "local_symbol",
-                    "tradingClass", "trading_class", "multiplier", "currency",
-                    "right", "contract_identity",
-                )
-                if contract.get(key) is not None
+                **{
+                    key: contract.get(key)
+                    for key in (
+                        "conId", "con_id", "localSymbol", "local_symbol",
+                        "tradingClass", "trading_class",
+                    )
+                    if contract.get(key) is not None
+                },
+                "right": str(
+                    contract.get("right")
+                    or ("C" if option_type == "call" else "P")
+                ).upper(),
+                "strike": strike,
+                "expiration": expiration,
+                "multiplier": multiplier,
+                "currency": contract.get("currency"),
             },
             "execution_gate": execution_gate,
             "execution_blockers": execution_reasons,

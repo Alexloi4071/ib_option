@@ -1532,7 +1532,16 @@ class OptionsAnalysisSystem:
         total_capital = getattr(self, 'total_capital', None)
         currency = getattr(self, 'currency', None)
         if total_capital is None or currency is None:
-            return {'status': 'unavailable', 'reason': 'capital_or_currency_unavailable'}
+            return {
+                'status': 'unavailable',
+                'reason': 'capital_or_currency_unavailable',
+                'capital_summary': {
+                    'total_capital': total_capital,
+                    'currency': currency,
+                    'total_capital_usd': None,
+                    'option_budget_usd': None,
+                },
+            }
         calculator = PositionCalculator(total_capital=total_capital, currency=currency)
         result = calculator.calculate_position(
             option_premium=premium,
@@ -5668,6 +5677,7 @@ class OptionsAnalysisSystem:
                                 direction_bias=candidate_direction,
                                 direction_strength=confidence_strength,
                                 fallback_volatility=fallback_volatility,
+                                evaluation_time=datetime.now(EASTERN),
                                 account_context={
                                     **(analysis_data.get('account_context') or {}),
                                     **({'shares_available': int(shares_owned)} if shares_owned and int(shares_owned) > 0 else {}),

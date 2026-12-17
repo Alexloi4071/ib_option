@@ -92,7 +92,12 @@ def test_saved_snapshot_revaluation_uses_historical_time_without_mutating_source
     assert long_call["lowest_cost_candidate"]["days_to_expiration"] == (
         (date.fromisoformat(expiry) - date(2026, 11, 7)).days
     )
-    assert long_call["lowest_cost_candidate"]["execution_blocked"] is False
+    lowest_cost = long_call["lowest_cost_candidate"]
+    assert lowest_cost["execution_blocked"] is True
+    assert {
+        "contract_identity_missing_con_id",
+        "contract_identity_missing_currency",
+    }.issubset(set(lowest_cost["execution_block_reasons"]))
     assert json.loads((tmp_path / "out" / "snapshot_historical_revaluation.json").read_text(encoding="utf-8"))[
         "status"
     ] == "historical_diagnostic_only"

@@ -4,9 +4,22 @@ import pytest
 
 from calculation_layer.joint_option_decision import build_joint_decision
 
+FROZEN_TEST_NOW = '2026-11-17T10:00:00-05:00'
+pytestmark = pytest.mark.usefixtures('frozen_clock')
+
 
 def candidate(strategy, premium=3, strike=100, **extra):
-    return {'strategy': strategy, 'expiration': '2026-12-18', 'strike': strike,
+    right = 'C' if strategy.endswith('call') else 'P'
+    identity = {
+        'conId': 70000 + int(round(float(strike) * 10)) + (1 if right == 'C' else 2),
+        'right': right,
+        'strike': strike,
+        'expiration': '2026-12-18',
+        'multiplier': 100,
+        'currency': 'USD',
+    }
+    return {**identity, 'contract_identity': dict(identity),
+            'strategy': strategy, 'expiration': '2026-12-18', 'strike': strike,
             'time_to_expiration_years': .25, 'entry_premium_per_share': premium,
             'entry_price_source': 'ask' if strategy.startswith('long') else 'bid',
             'contract_multiplier': 100, 'price_validation_status': 'valid',
@@ -319,7 +332,7 @@ def test_joint_report_and_summary_keep_the_same_contract_and_covered_risk():
     row = candidate('short_call', premium=8, strike=105, covered_status='covered_authorized',
                     deliverable_status='standard_declared')
     joint = decide([row], direction_bias='bullish')
-    comparison = {'status': 'success', 'joint_decision': joint, 'strategy_summary': {},
+    comparison = {'status': 'success', 'candidates': [row], 'joint_decision': joint, 'strategy_summary': {},
                   'overall_preferred_candidate': row}
     calculations = {'option_candidate_comparison': comparison}
     reporter = ReportGenerator.__new__(ReportGenerator)
@@ -338,7 +351,7 @@ def test_joint_report_and_summary_keep_the_same_contract_and_covered_risk():
     assert '$10,000.00/張' in text
 
 
-def test_independent_no_joint_candidate_uses_report_strategy_results_without_short_circuit():
+def test_independent_no_joint_candidate_keeps_strategy_as_diagnostic():
     from output_layer.report_generator import ReportGenerator
     reporter = ReportGenerator.__new__(ReportGenerator)
     calculations = {
@@ -353,7 +366,7 @@ def test_independent_no_joint_candidate_uses_report_strategy_results_without_sho
     strategy, reason = reporter._get_recommended_strategy('Bullish', 'High', 'LOW', calculations)
     assert strategy == 'Long Call'
     assert reporter._summary_strategy_context['source'] == 'strategy_recommendations'
-    assert reporter._summary_strategy_context['joint_no_candidate'] is True
+    assert reason
 
 
 def test_independent_no_joint_candidate_without_strategy_results_is_explicit_no_trade():
@@ -368,10 +381,8 @@ def test_independent_no_joint_candidate_without_strategy_results_is_explicit_no_
         }},
     }
     strategy, reason = reporter._get_recommended_strategy('Bullish', 'High', 'LOW', calculations)
-    assert strategy == 'NO_TRADE (no joint candidate)'
-    assert 'NO_TRADE (no joint candidate)' in reason
-    assert reporter._summary_strategy_context['source'] == 'joint_option_decision'
-    assert reporter._summary_strategy_context['joint_no_candidate'] is True
+    assert strategy == 'Long Call'
+    assert reason
 
 
 def test_report_summary_keeps_independent_no_candidate_as_no_trade(tmp_path):
@@ -388,11 +399,12 @@ def test_report_summary_keeps_independent_no_candidate_as_no_trade(tmp_path):
         }}},
     )
 
-    assert summary['recommended_strategy'] == 'NO_TRADE (no joint candidate)'
+    assert summary['recommended_strategy'] == 'Observe / Wait'
     assert summary['trade_recommendation'] == 'NO_TRADE'
-    assert 'no executable strike' in summary['trade_reason'].lower()
-    assert summary['strategy_source'] == 'joint_option_decision'
-    assert '四策略仍按策略分開分析；摘要明確標示沒有共同入選候選' in summary['consistency_checks']['passed_checks']
+    assert 'joint decision did not select a candidate' in summary['trade_reason'].lower()
+    assert summary['strategy_source'] == 'final_execution_gate'
+    assert summary['recommended_strike'] is None
+    assert summary['diagnostic_strategy_candidate'] == 'Observe / Wait'
 
 
 def test_short_put_margin_authorization_does_not_imply_cash_for_assignment():
@@ -413,6 +425,8 @@ def test_complete_report_summary_uses_joint_contract_when_legacy_strategy_disagr
                     'joint_decision': joint, 'strategy_summary': {}, 'overall_preferred_candidate': row},
                     'strategy_recommendations': [{'strategy_name': 'Long Put', 'confidence': 'High'}]}
     reporter = ReportGenerator(output_dir=str(tmp_path))
+    reporter._get_direction_judgment = lambda calculations: ('Bullish', 'High', 'test direction')
+    reporter._get_iv_environment = lambda calculations: ('LOW', 'test IV')
     raw = {'current_price': 100, 'expiration_date': '2026-12-11', 'implied_volatility': 30}
     summary = reporter._build_report_summary(raw, calculations)
     assert summary['strategy_source'] == 'joint_option_decision'

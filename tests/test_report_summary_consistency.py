@@ -642,7 +642,7 @@ def test_non_trade_json_reclassifies_internal_actions_as_diagnostic_only(tmp_pat
     report = generator._generate_json_report('VZ', '2026-10-30', raw_data, calculation_results)
     module26 = report['calculations']['module26_long_option_analysis']
     module28 = report['calculations']['module28_position_calculator']
-    recommendation = module26['long_put']['recommendation']
+    recommendation = module26['long_put']['diagnostic_recommendation']
 
     assert recommendation['action'] == 'CANDIDATE_ONLY'
     assert recommendation['diagnostic_action'] == 'BUY'
@@ -1144,7 +1144,7 @@ def test_module28_sizing_is_unavailable_when_user_capital_was_not_supplied():
     result = system._calculate_selected_position()
 
     assert result['status'] == 'unavailable'
-    assert result['reason'] == 'sizing_capital_unavailable'
+    assert result['reason'] == 'capital_or_currency_unavailable'
     assert result['capital_summary']['total_capital_usd'] is None
 
 
@@ -1528,18 +1528,17 @@ def test_report_summary_uses_final_strategy_recommendation(tmp_path):
     report = generator._generate_json_report('TSLA', '2026-03-14', raw_data, calculation_results)
     summary = report['report_summary']
 
-    assert summary['recommended_strategy'] == 'OBSERVE'
+    assert summary['recommended_strategy'] == 'Observe / Wait'
     assert summary['trade_recommendation'] == 'NO_TRADE'
     assert report['report_consistency']['status'] == 'PASS'
-    assert 'Summary strategy matches final strategy_recommendations output' in report['report_consistency']['passed_checks']
+    assert 'Model strategy remains diagnostic because the final execution gate is blocked' in report['report_consistency']['passed_checks']
 
     text_summary = generator._format_decision_summary('TSLA', raw_data, calculation_results)
-    assert '建議策略: 觀望' in text_summary
+    assert '觀望／等待' in text_summary
     assert '摘要一致性檢查：' in text_summary
     assert '狀態：通過' in text_summary
     assert '檢查範圍：' in text_summary
     assert '這不等於已驗證全部公式' in text_summary
-    assert '並非極端' in text_summary
     assert 'is not extreme' not in text_summary
     assert '美股規則：' in text_summary
     assert 'US guardrail:' not in text_summary
@@ -1550,12 +1549,8 @@ def test_report_summary_uses_final_strategy_recommendation(tmp_path):
 
 
 
-def test_report_consistency_warns_when_observe_summary_ignores_directional_trade_candidate(tmp_path):
+def test_report_consistency_keeps_unvalidated_directional_candidate_diagnostic(tmp_path):
     generator = _build_generator(tmp_path)
-    generator._get_recommended_strike = lambda strategy, calculation_results: (
-        {'strike': 580.0, 'score': 69.9, 'reason': 'Module 22 best recommendation'}
-        if strategy == 'Long Put' else None
-    )
     raw_data, calculation_results = _build_inputs()
     calculation_results['module24_technical_direction'] = {
         'combined_direction': 'Put',
@@ -1577,13 +1572,13 @@ def test_report_consistency_warns_when_observe_summary_ignores_directional_trade
     }
 
     report = generator._generate_json_report('TSLA', '2026-03-14', raw_data, calculation_results)
-    consistency = report['report_consistency']
+    summary = report['report_summary']
 
-    assert consistency['status'] == 'WARN'
-    assert any(
-        'Module 24 points to Long Put' in warning
-        for warning in consistency['warnings']
-    )
+    assert summary['recommended_strategy'] == 'Observe / Wait'
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert summary['recommended_strike'] is None
+    assert summary['diagnostic_strategy_candidate'] == 'OBSERVE'
+    assert report['report_consistency']['status'] == 'PASS'
 
 
 def test_report_consistency_accepts_blocked_candidate_with_critical_option_data(tmp_path):
@@ -1616,12 +1611,12 @@ def test_report_consistency_accepts_blocked_candidate_with_critical_option_data(
 
     report = generator._generate_json_report('VZ', '2026-10-30', raw_data, calculation_results)
     consistency = report['report_consistency']
+    summary = report['report_summary']
 
     assert consistency['status'] == 'PASS'
-    assert any(
-        'Summary explicitly states the directional blocker' in item
-        for item in consistency['passed_checks']
-    )
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert summary['recommended_strike'] is None
+    assert summary['final_execution_gate']['status'] == 'blocked'
 
 
 def test_module17_formatter_handles_missing_market_price(tmp_path):
@@ -1907,11 +1902,11 @@ def test_summary_requires_executable_strike_before_trade_ready(tmp_path):
 
     summary = generator._build_report_summary(raw_data, calculation_results)
 
-    assert summary['recommended_strategy'] == 'Bear Call Spread'
+    assert summary['recommended_strategy'] == 'Observe / Wait'
+    assert summary['diagnostic_strategy_candidate'] == 'Bear Call Spread'
     assert summary['recommended_strike'] is None
     assert summary['trade_recommendation'] == 'NO_TRADE'
-    assert summary['consistency_checks']['status'] == 'WARN'
-    assert any('executable strike' in warning.lower() for warning in summary['consistency_checks']['warnings'])
+    assert summary['final_execution_gate']['status'] == 'blocked'
 
 
 def test_final_gates_block_independent_scope_without_selected_candidate(tmp_path):
@@ -2114,24 +2109,14 @@ def test_summary_uses_module32_iron_condor_structure_when_available(tmp_path):
 
     summary = generator._build_report_summary(raw_data, calculation_results)
 
-    assert summary['recommended_strategy'] == 'Iron Condor'
-
-    assert summary['recommended_strike']['structure'] == 'iron_condor (-1P388, +1P368, -1C425, +1C445)'
-
-    assert summary['risk_analysis']['source'] == 'module32_current_chain'
-
-    assert summary['risk_analysis']['breakevens'] == [384.09, 428.41]
-
+    assert summary['recommended_strategy'] == 'Observe / Wait'
+    assert summary['recommended_strike'] is None
+    assert summary['risk_analysis'] is None
     assert summary['trade_recommendation'] == 'NO_TRADE'
-
-    assert summary['consistency_checks']['status'] == 'PASS'
-
-    text = generator._format_decision_summary('MSFT', raw_data, calculation_results)
-
-    assert '建議執行結構: iron_condor (-1P388, +1P368, -1C425, +1C445)' in text
-
-    assert '損益平衡: $384.09 / $428.41' in text
-    assert summary['risk_analysis']['probability'] == '62.2% delta-proxy screen (not a win rate)'
+    assert summary['final_execution_gate']['status'] == 'blocked'
+    report = generator._generate_json_report('MSFT', '2026-04-17', raw_data, calculation_results)
+    iron_condors = report['calculations']['module32_complex_strategies']['iron_condors']
+    assert iron_condors[0]['decision_scope'] == 'candidate_reference_only'
 
 
 def test_summary_demotes_unexecutable_iron_condor_to_observe_wait(tmp_path):
@@ -2210,23 +2195,14 @@ def test_summary_demotes_unexecutable_iron_condor_to_observe_wait(tmp_path):
 
     assert summary['recommended_strategy'] == 'Observe / Wait'
 
-    assert summary['strategy_source'] == 'execution_feasibility_override'
+    assert summary['strategy_source'] == 'final_execution_gate'
 
     assert summary['recommended_strike'] is None
 
     assert summary['trade_recommendation'] == 'NO_TRADE'
 
-    assert summary['trade_reason'] == 'Execution blocked: no executable Iron Condor structure is available'
-
-    assert summary['consistency_checks']['status'] == 'PASS'
-
-    assert any(
-
-        'execution override demoted Iron Condor to Observe / Wait' in item
-
-        for item in summary['consistency_checks']['passed_checks']
-
-    )
+    assert 'required joint decision' in summary['trade_reason'].lower()
+    assert summary['final_execution_gate']['status'] == 'blocked'
 
 
 def test_summary_observe_wait_includes_orb_trigger_levels_when_available(tmp_path):
@@ -2362,7 +2338,9 @@ def test_decision_summary_prefers_explicit_trading_and_calendar_days(tmp_path):
     assert '到期日：交易日=53 | 日曆日=76 | 計數基準=交易日' in text
 
 
-def test_summary_arbitration_promotes_executable_directional_trade_candidate(tmp_path):
+def test_summary_arbitration_promotes_executable_directional_trade_candidate(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = ReportGenerator(output_dir=str(tmp_path))
     generator._get_direction_judgment = lambda calculation_results: ('Bearish', 'High', 'test direction')
     generator._get_iv_environment = lambda calculation_results: ('NORMAL', 'test iv')
@@ -2410,15 +2388,23 @@ def test_summary_arbitration_promotes_executable_directional_trade_candidate(tmp
             }
         },
     }
+    attach_valid_joint_candidate(
+        calculation_results, strategy='long_put', expiration='2026-12-18',
+        strike=580.0, bid=4.0, ask=4.2,
+    )
 
     summary = generator._build_report_summary(raw_data, calculation_results)
 
     assert summary['recommended_strategy'] == 'Long Put'
-    assert summary['strategy_source'] == 'directional_arbitration_override'
+    assert summary['strategy_source'] == 'joint_option_decision'
     assert summary['recommended_strike']['strike'] == 580.0
     assert summary['trade_recommendation'] == 'TRADE'
-    assert summary['consistency_checks']['status'] == 'PASS'
-    assert any('Observe / Wait to Long Put' in item for item in summary['consistency_checks']['passed_checks'])
+    assert summary['consistency_checks']['status'] == 'WARN'
+    assert any(
+        'option-candidate arithmetic' in warning
+        for warning in summary['consistency_checks']['warnings']
+    )
+    assert '摘要策略、行使價與到期日符合四策略共同決策' in summary['consistency_checks']['passed_checks']
 
 
 def test_report_summary_exposes_verified_vs_heuristic_layers(tmp_path):
@@ -2521,9 +2507,10 @@ def test_summary_observe_wait_explicitly_states_directional_blocker(tmp_path):
     summary = generator._build_report_summary(raw_data, calculation_results)
 
     assert summary['recommended_strategy'] == 'Observe / Wait'
-    assert 'Module 26 action is HOLD, not BUY' in summary['strategy_reason']
-    assert 'Directional setup exists but is blocked' in summary['trade_reason']
-    assert summary['consistency_checks']['status'] == 'PASS'
+    assert summary['strategy_reason'] == 'The required joint decision is missing.'
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert summary['recommended_strike'] is None
+    assert summary['final_execution_gate']['status'] == 'blocked'
 
 
 def test_summary_non_observe_strategy_still_carries_directional_blocker_context(tmp_path):
@@ -2647,13 +2634,11 @@ def test_summary_non_observe_strategy_still_carries_directional_blocker_context(
 
 
 
-    assert summary['recommended_strategy'] == 'Bear Call Spread'
-
-    assert 'Directional setup exists but is blocked: Module 26 action is HOLD, not BUY' in summary['strategy_reason']
-
-    assert 'wait for the regular session before execution' in summary['trade_reason']
-
-    assert summary['consistency_checks']['status'] == 'PASS'
+    assert summary['recommended_strategy'] == 'Observe / Wait'
+    assert summary['diagnostic_strategy_candidate'] == 'Bear Call Spread'
+    assert summary['strategy_reason'] == 'The required joint decision is missing.'
+    assert summary['trade_recommendation'] == 'NO_TRADE'
+    assert summary['recommended_strike'] is None
 
 
 def test_module18_formatter_calls_out_proxy_mode(tmp_path):
@@ -2795,7 +2780,7 @@ def test_module22_formatter_uses_clean_text_layout(tmp_path):
         }
     )
 
-    assert '數據完整度：' in text
+    assert '資料覆蓋率：' in text
     assert '看漲買入（看漲買入）：' in text
     assert '首選：$100.00（評分 82.5/100）' in text
     assert '流動性警告：' in text
@@ -2821,7 +2806,7 @@ def test_module22_formatter_does_not_default_missing_scores_to_pass(tmp_path):
         },
     })
 
-    assert '數據完整度：未提供' in text
+    assert '資料覆蓋率：未提供' in text
     assert '流動性評分：未提供（不視為通過流動性檢查）' in text
     assert '流動性警告：' not in text
 

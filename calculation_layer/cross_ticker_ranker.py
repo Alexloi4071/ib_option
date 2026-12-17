@@ -664,22 +664,53 @@ def _summarize_underlying_price_lineage(candidates: Iterable[Dict[str, Any]]) ->
     return dict(sorted(grouped.items()))
 
 
-def _contract_identity(contract: Dict[str, Any], *, ticker: str, expiry: str) -> Dict[str, Any]:
+def _contract_identity(
+    contract: Dict[str, Any], *, ticker: str, expiry: str, right: str
+) -> Dict[str, Any]:
     """Return stable broker identity fields for replay and reconciliation."""
     existing = contract.get("contract_identity")
     identity = dict(existing) if isinstance(existing, dict) else {}
-    identity.setdefault("conId", contract.get("conId", contract.get("con_id")))
-    identity.setdefault("localSymbol", contract.get("localSymbol", contract.get("local_symbol")))
-    identity.setdefault("tradingClass", contract.get("tradingClass", contract.get("trading_class")))
-    identity.setdefault("currency", contract.get("currency") or "USD")
+    for name, value in (
+        ("conId", contract.get("conId", contract.get("con_id"))),
+        ("localSymbol", contract.get("localSymbol", contract.get("local_symbol"))),
+        ("tradingClass", contract.get("tradingClass", contract.get("trading_class"))),
+        ("currency", contract.get("currency")),
+    ):
+        if identity.get(name) in (None, "") and value not in (None, ""):
+            identity[name] = value
     multiplier, multiplier_status = resolve_contract_multiplier(contract)
     identity["multiplier"] = multiplier if multiplier_status == "valid" else None
     identity["multiplier_status"] = multiplier_status
-    identity.setdefault("ticker", ticker)
-    identity.setdefault("expiration", expiry)
-    identity.setdefault("strike", contract.get("strike"))
-    identity.setdefault("right", contract.get("right"))
+    for name, value in (
+        ("ticker", ticker),
+        ("expiration", expiry),
+        ("strike", contract.get("strike")),
+        ("right", contract.get("right") or right),
+    ):
+        if identity.get(name) in (None, "") and value not in (None, ""):
+            identity[name] = value
     return identity
+
+
+def _contract_identity_gaps(identity: Dict[str, Any], *, expected_right: str) -> List[str]:
+    """List missing or inconsistent fields required for a selected contract."""
+    gaps = []
+    con_id = _safe_float(identity.get("conId"))
+    strike = _safe_float(identity.get("strike"))
+    multiplier = _safe_float(identity.get("multiplier"))
+    if con_id is None or con_id <= 0:
+        gaps.append("contract_identity_missing_con_id")
+    if str(identity.get("right") or "").upper() != expected_right:
+        gaps.append("contract_identity_missing_or_mismatched_right")
+    if strike is None or strike <= 0:
+        gaps.append("contract_identity_missing_strike")
+    if not str(identity.get("expiration") or "").strip():
+        gaps.append("contract_identity_missing_expiration")
+    if multiplier is None or multiplier <= 0:
+        gaps.append("contract_identity_missing_multiplier")
+    if not str(identity.get("currency") or "").strip():
+        gaps.append("contract_identity_missing_currency")
+    return gaps
 
 
 def _expected_value_diagnostics(row: Dict[str, Any]) -> Dict[str, Any]:
@@ -1258,6 +1289,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
         if not isinstance(payload, dict):
             continue
         for side, strategies in (("calls", ("long_call", "short_call")), ("puts", ("long_put", "short_put"))):
+            contract_right = "C" if side == "calls" else "P"
             for contract in option_chain_rows(payload.get(side)):
                 if not isinstance(contract, dict):
                     continue
@@ -1293,6 +1325,12 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                     if contract.get("expected_value_per_contract") is not None
                     else contract.get("expected_value")
                 )
+                contract_identity = _contract_identity(
+                    contract, ticker=ticker, expiry=expiry, right=contract_right
+                )
+                identity_gaps = _contract_identity_gaps(
+                    contract_identity, expected_right=contract_right
+                )
                 base = {"ticker": ticker, "expiration": expiry,
                          "strike": contract.get("strike"), "status": "priced" if mid is not None and mid > 0 else "available",
                          "conId": contract.get("conId", contract.get("con_id")),
@@ -1301,8 +1339,9 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                          "local_symbol": contract.get("local_symbol", contract.get("localSymbol")),
                          "tradingClass": contract.get("tradingClass", contract.get("trading_class")),
                          "trading_class": contract.get("trading_class", contract.get("tradingClass")),
-                         "contract_identity": _contract_identity(contract, ticker=ticker, expiry=expiry),
-                         "currency": contract.get("currency") or "USD",
+                         "contract_identity": contract_identity,
+                         "contract_identity_gaps": identity_gaps,
+                         "currency": _safe_text(contract.get("currency")),
                          "assignment_context": assignment_context,
                          "multiplier": (
                              resolve_contract_multiplier(contract)[0]
@@ -1565,6 +1604,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                 execution_block_reasons = [
                     item for item in quality_warnings if item in execution_gate_warnings
                 ]
+                execution_block_reasons.extend(identity_gaps)
                 if str(base.get('data_quality') or '').lower() in {'poor', 'low_liquidity'}:
                     execution_block_reasons.append('data_quality_degraded')
                 if base.get('market_data_type') in (2, 3, 4, '2', '3', '4'):
@@ -1575,6 +1615,7 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                 base['execution_blocked'] = (
                     str(base.get('data_quality') or '').lower() in {'poor', 'low_liquidity'}
                     or base.get('market_data_type') in (2, 3, 4, '2', '3', '4')
+                    or bool(identity_gaps)
                     or bool(execution_block_reasons)
                     or bid is None or ask is None or bid <= 0 or ask <= 0 or ask < bid
                 )
@@ -1667,14 +1708,14 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
         # strategy row turns a 602-contract replay into 1,204 calendar builds.
         try:
             horizon = time_to_option_expiration_years(rows[0].get('expiration'), now=parse_timestamp(evaluation_time))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, RuntimeError):
             horizon = None
         for row in rows:
             premium = _safe_float(row.get('entry_premium'))
             multiplier = _safe_float(row.get('multiplier'))
             contract_spot = _safe_float(row.get('current_price'))
             strike = _safe_float(row.get('strike'))
-            valid_inputs = all(value is not None for value in (premium, multiplier, contract_spot, horizon, strike))
+            valid_inputs = all(value is not None for value in (premium, multiplier, contract_spot, strike))
             assignment = OptionCandidateComparator._assess_assignment_context(
                 contract=row, strategy=row['strategy'], stock_price=contract_spot,
                 strike_price=strike, premium=premium,

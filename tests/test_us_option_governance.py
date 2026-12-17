@@ -1,8 +1,12 @@
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 
 from output_layer.report_generator import ReportGenerator
+
+FROZEN_TEST_NOW = '2026-04-18T10:00:00-04:00'
+pytestmark = pytest.mark.usefixtures('frozen_clock')
 
 
 def _build_generator(tmp_path):
@@ -81,7 +85,9 @@ def test_summary_adds_us_option_market_convention_and_hv_proxy_warning(tmp_path)
     assert any('proxy' in warning.lower() for warning in market['warnings'])
 
 
-def test_summary_downgrades_trade_when_short_american_leg_has_high_assignment_risk(tmp_path):
+def test_summary_downgrades_trade_when_short_american_leg_has_high_assignment_risk(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = _build_generator(tmp_path)
     generator._get_trade_recommendation = lambda direction, confidence, iv_env, calculation_results, recommended_strategy=None: (
         'TRADE',
@@ -128,18 +134,24 @@ def test_summary_downgrades_trade_when_short_american_leg_has_high_assignment_ri
             },
         },
     }
+    attach_valid_joint_candidate(
+        calculation_results, strategy='short_call', expiration='2026-04-23',
+        strike=100.0, bid=10.0, ask=10.1,
+    )
 
     summary = generator._build_report_summary(raw_data, calculation_results)
-    assignment_risk = summary['risk_analysis']['assignment_risk']
+    assignment_risk = summary['diagnostic_risk_analysis']['assignment_risk']
 
     assert assignment_risk['level'] == 'High'
     assert assignment_risk['early_exercise_relevant'] is True
     assert summary['trade_recommendation'] == 'CAUTION'
     assert 'assignment' in summary['trade_reason'].lower()
-    assert summary['final_trade_plan']['assignment_risk_level'] == 'High'
+    assert summary['final_trade_plan']['execution_ready'] is False
 
 
-def test_decision_summary_text_shows_us_option_convention_and_assignment_sections(tmp_path):
+def test_decision_summary_text_shows_us_option_convention_and_assignment_sections(
+    tmp_path, attach_valid_joint_candidate
+):
     generator = _build_generator(tmp_path)
     generator._get_trade_recommendation = lambda direction, confidence, iv_env, calculation_results, recommended_strategy=None: (
         'TRADE',
@@ -186,10 +198,13 @@ def test_decision_summary_text_shows_us_option_convention_and_assignment_section
             },
         },
     }
+    attach_valid_joint_candidate(
+        calculation_results, strategy='short_call', expiration='2026-04-23',
+        strike=100.0, bid=10.0, ask=10.1,
+    )
 
     text = generator._format_decision_summary('META', raw_data, calculation_results)
 
     assert '美股期權慣例：' in text
     assert '期權形式：美式' in text
-    assert '指派／提早行使風險：' in text
-    assert '級別：高' in text
+    assert 'H2' in text

@@ -1,17 +1,26 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from calculation_layer.option_candidate_comparator import (
     OptionCandidateComparator,
     resolve_canonical_candidates,
 )
 
+FROZEN_TEST_NOW = '2026-11-01T10:00:00-05:00'
+pytestmark = pytest.mark.usefixtures('frozen_clock')
+
 
 def _contract(strike, bid, ask, iv=0.30):
     return {
+        "conId": 12345,
         "strike": strike,
         "multiplier": 100,
+        "currency": "USD",
         "bid": bid,
+        "bid_size": 10,
         "ask": ask,
+        "ask_size": 10,
         "markPrice": (bid + ask) / 2,
         "lastPrice": (bid + ask) / 2,
         # Canonical chain fields use percent points; the explicit decimal
@@ -526,6 +535,38 @@ def test_recent_live_ibkr_observation_without_provider_asof_can_pass_freshness_g
     assert call["quote_quality"]["quote_freshness"] == "observed_recent"
     assert call["execution_gate"] == "pass"
     assert result["strategy_summary"]["long_call"]["executable_quote_count"] == 1
+
+
+def test_comparator_uses_one_explicit_evaluation_time_for_quote_quality(monkeypatch):
+    import calculation_layer.option_candidate_comparator as comparator_module
+
+    observed_times = []
+    original_assess = comparator_module.assess_ibkr_quote
+
+    def assess_at_shared_time(contract, *, now=None):
+        observed_times.append(now)
+        return original_assess(contract, now=now)
+
+    monkeypatch.setattr(
+        comparator_module, "assess_ibkr_quote", assess_at_shared_time
+    )
+    evaluation_time = datetime(2026, 11, 1, 16, 0, tzinfo=timezone.utc)
+    result = OptionCandidateComparator().compare(
+        expiration_data=[{
+            "expiration": "2026-12-01",
+            "calendar_days": 30,
+            "time_to_expiration_years": 30 / 365,
+            "calls": [_contract(100, 2.0, 2.2)],
+            "puts": [],
+        }],
+        current_price=100.0,
+        fallback_volatility=0.30,
+        evaluation_time=evaluation_time,
+    )
+
+    assert result["candidates"]
+    assert observed_times
+    assert all(observed == evaluation_time for observed in observed_times)
 
 
 def test_provider_evidence_defects_are_review_required_until_all_three_resolve():

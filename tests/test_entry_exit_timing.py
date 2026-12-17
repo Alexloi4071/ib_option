@@ -9,6 +9,9 @@ from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
 from calculation_layer.option_candidate_comparator import OptionCandidateComparator
 from calculation_layer.pipeline_option_diagnostics import OptionPipelineDiagnostics
 
+FROZEN_TEST_NOW = '2026-12-07T10:00:00-05:00'
+pytestmark = pytest.mark.usefixtures('frozen_clock')
+
 def test_timing_waits_for_event_and_wide_spread():
     result = evaluate_entry_exit_timing(spread_pct=12, event_days=1, iv_crush_risk="high")
     assert result["status"] == "wait"
@@ -58,12 +61,33 @@ def test_breakeven_outside_expected_move_only_waits_for_longs():
 def test_entry_triggers_use_strategy_direction(strategy, direction, status):
     option_type = strategy.split("_")[1]
     strike = 110 if option_type == "call" else 100
-    contract = {"strike": strike, "entry_trigger": 100, "bid": 2.0, "ask": 2.05, "multiplier": 100}
+    right = "C" if option_type == "call" else "P"
+    observed_at = datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc).isoformat()
+    identity = {
+        "conId": 12345, "right": right, "strike": strike,
+        "expiration": "2026-12-31", "multiplier": 100, "currency": "USD",
+    }
+    contract = {
+        **identity,
+        "contract_identity": dict(identity),
+        "entry_trigger": 100,
+        "bid": 2.0, "bid_size": 10, "ask": 2.05, "ask_size": 10,
+        "multiplier": 100, "market_data_type": 1,
+        "quote_freshness": "observed_recent", "quote_quality_warnings": [],
+        "data_source": "IBKR option snapshot", "exchange": "CBOE",
+        "quote_condition": "firm", "quote_condition_available": True,
+        "quote_condition_source": "ibkr_ticker", "outside_rth": False,
+        "quote_observed_at": observed_at, "observed_at": observed_at,
+        "open_interest": 1000, "open_interest_as_of": "2026-12-04T16:00:00-05:00",
+        "open_interest_as_of_source": "saved_local_oi_history",
+        "open_interest_age_days": 1,
+    }
     direct = evaluate_entry_exit_timing(direction=strategy, current_price=105, entry_trigger=100)
     ranker = _candidate_timing(contract, strategy, "2026-12-31", current_price=105,
                                spread_pct=2.5, evaluation_time=datetime(2026, 12, 7, tzinfo=timezone.utc))
     payoff = OptionPipelineDiagnostics()._build_single_leg_payoff(
-        strategy, option_type, [contract], 105, {}
+        strategy, option_type, [contract], 105,
+        {strategy: {"top_recommendations": [{"strike": strike}]}},
     )
     for timing in (direct, ranker, payoff["entry_exit_timing"]):
         assert timing["entry_trigger"]["direction"] == direction
@@ -80,15 +104,30 @@ def test_short_assignment_penalty_reduces_ev_for_both_signs(monkeypatch, contrac
     engine.evaluate_option_trade.return_value = {
         "status": "available",
         "expected_value_per_contract": contractual_ev,
+        "contractual_expected_value_per_contract": contractual_ev,
         "expected_value_before_overlays_per_contract": contractual_ev,
     }
+    observed_at = datetime.now(timezone.utc).isoformat()
     comparison = OptionCandidateComparator(expected_value_engine=engine).compare(
         expiration_data=[{"expiration": "2026-12-31", "calendar_days": 31,
                           "time_to_expiration_years": 31/365,
                           "puts": [{"strike": 95, "bid": 2, "ask": 2.1, "multiplier": 100,
+                                    "conId": 12345, "currency": "USD", "is_adjusted": False,
+                                    "bid_size": 10, "ask_size": 10,
+                                    "market_data_type": 1, "data_source": "IBKR option snapshot",
+                                    "exchange": "CBOE", "quote_condition": "firm",
+                                    "quote_condition_available": True,
+                                    "quote_condition_source": "ibkr_ticker",
+                                    "quote_observed_at": observed_at,
+                                    "observed_at": observed_at,
+                                    "openInterest": 1000,
+                                    "open_interest_as_of": "2026-12-04T16:00:00-05:00",
+                                    "open_interest_as_of_source": "saved_local_oi_history",
+                                    "open_interest_age_days": 1,
                                     "implied_volatility_decimal": .30}], "calls": []}],
         current_price=100,
         fallback_volatility=.30,
+        account_context={"cash_secured": True, "assignment_capital_available": 10000},
     )
     candidate = next(row for row in comparison["candidates"] if row["strategy"] == "short_put")
     assert candidate["assignment_adjusted_expected_value_per_contract"] == pytest.approx(adjusted_ev)

@@ -35,6 +35,13 @@ def test_g07_all_provider_inputs_unavailable_remain_unavailable(tmp_path):
         {'status': 'skipped', 'reason': 'historical data unavailable', 'momentum_score': None}
     )
     assert '動量得分: 未提供' in summary_text
+    assert '預設中性' not in summary_text
+
+    missing_score_text = report_generator._format_module21_momentum_filter(
+        {'status': 'available', 'momentum_score': None, 'recommendation': 'BUY'}
+    )
+    assert '動量得分: 未提供' in missing_score_text
+    assert '系統建議: BUY' not in missing_score_text
 
     generator = ReportGenerator(output_dir=str(tmp_path))
     text = generator._format_module20_fundamental_health(

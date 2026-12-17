@@ -1484,6 +1484,10 @@ class ReportGenerator:
             trade_recommendation = 'NO_TRADE'
             strike_info = {}
             risk_info = {}
+        elif trade_recommendation != 'TRADE':
+            strategy = 'Observe / Wait'
+            strike_info = {}
+            risk_info = {}
         else:
             identity = final_candidate['identity']
             strike_matches = self._safe_float(strike_info.get('strike')) == identity['strike']
@@ -1496,7 +1500,7 @@ class ReportGenerator:
                 final_candidate = {'valid': False, 'reason': 'The final plan contract does not match the validated joint candidate.'}
             else:
                 expiration_date = identity['expiration']
-        requested_expiration = raw_data.get('requested_expiration')
+        requested_expiration = raw_data.get('requested_expiration') or raw_data.get('expiration_date')
         expiry_choice = (
             self._get_expiry_choice_recommendation(strategy, calculation_results)
             if final_candidate.get('valid') and trade_recommendation == 'TRADE'
@@ -1529,7 +1533,12 @@ class ReportGenerator:
             plan['expiry_choice'] = expiry_choice
             best_expiration = expiry_choice.get('best_expiration')
             if best_expiration and expiration_date:
-                if str(best_expiration) == str(expiration_date):
+                preferred_matches_selected = str(best_expiration) == str(expiration_date)
+                preferred_differs_from_request = bool(
+                    requested_expiration
+                    and str(best_expiration) != str(requested_expiration)
+                )
+                if preferred_matches_selected and not preferred_differs_from_request:
                     plan['expiration_alignment'] = 'matched'
                     plan['expiration_note'] = (
                         f"Module 27 confirms {best_expiration} as the preferred expiry for {strategy}."
@@ -1538,7 +1547,8 @@ class ReportGenerator:
                     plan['expiration_alignment'] = 'alternative_candidate'
                     plan['alternate_expiration_candidate'] = best_expiration
                     plan['expiration_note'] = (
-                        f"Module 27 favors {best_expiration} over the currently requested {expiration_date}; "
+                        f"Module 27 favors {best_expiration} over the currently requested "
+                        f"{requested_expiration or expiration_date}; "
                         "treat it as the preferred expiry candidate before execution."
                     )
 
@@ -1557,6 +1567,8 @@ class ReportGenerator:
             plan['entry_basis'] = entry_basis
         if risk_info.get('entry_cost') and plan['execution_ready']:
             plan['entry_cost'] = risk_info.get('entry_cost')
+        if risk_info.get('entry_credit') and plan['execution_ready']:
+            plan['entry_credit'] = risk_info.get('entry_credit')
         if risk_info.get('credit_or_debit') and plan['execution_ready']:
             plan['entry_type'] = risk_info.get('credit_or_debit')
         if risk_info.get('max_profit') and plan['execution_ready']:
@@ -2524,15 +2536,23 @@ class ReportGenerator:
             else:
                 if final_trade_plan.get('strategy') != summary.get('recommended_strategy'):
                     warnings.append('Final trade plan strategy does not match summary recommended_strategy')
-                elif summary.get('recommended_strike') and not (
+                elif (
+                    summary.get('trade_recommendation') == 'TRADE'
+                    and summary.get('recommended_strike')
+                    and not (
                     final_trade_plan.get('strike') is not None or final_trade_plan.get('structure')
+                    )
                 ):
                     warnings.append('Final trade plan is missing strike/structure details')
                 else:
                     passed.append('Final trade plan is aligned with the summary strategy payload')
 
         directional_candidate = self._resolve_directional_candidate(calculation_results)
-        if directional_candidate.get('exists') and not joint_applied:
+        if blocked_final_decision and directional_candidate.get('exists') and not joint_applied:
+            passed.append(
+                'Unvalidated directional candidate remains diagnostic because the final execution gate is blocked'
+            )
+        elif directional_candidate.get('exists') and not joint_applied:
             if directional_candidate.get('executable'):
                 if summary.get('strategy_source') == 'directional_arbitration_override':
                     passed.append(
@@ -3363,12 +3383,23 @@ class ReportGenerator:
         selected = validation['candidate']
         labels = {'long_call': 'Long Call', 'long_put': 'Long Put', 'short_put': 'Short Put', 'short_call': 'Covered Call'}
         selected_strategy = labels.get(validation['strategy'])
+        if validation['strategy'] == 'short_call' and strategy in {'Short Call', 'Covered Call'}:
+            selected_strategy = strategy
         if strategy != selected_strategy:
             return None
         return {
             'strike': validation['identity']['strike'],
             'expiration': validation['identity']['expiration'],
             'contract_identity': validation['identity'],
+            'bid': self._safe_float(selected.get('bid')),
+            'ask': self._safe_float(selected.get('ask')),
+            'mark_price': self._safe_float(selected.get('mark_price', selected.get('markPrice'))),
+            'last_price': self._safe_float(selected.get('last_price', selected.get('lastPrice'))),
+            'entry_premium_per_share': self._safe_float(
+                selected.get('entry_premium_per_share', selected.get('entry_premium'))
+            ),
+            'entry_price_source': selected.get('entry_price_source'),
+            'multiplier': validation['identity']['multiplier'],
             'score': None,
             'reason': 'Exact contract selected by the validated joint decision.',
             'selection_source': 'joint_option_decision',
@@ -3470,13 +3501,69 @@ class ReportGenerator:
             if not selected:
                 return {}
             m = selected.get('joint_metrics') or {}
-            return {'source': 'joint_option_decision', 'selection_source': 'joint_option_decision',
-                    'max_loss': self._format_payoff_limit(m.get('max_loss_per_contract')),
-                    'max_profit': self._format_payoff_limit(m.get('max_profit_per_contract')),
-                    'breakeven': m.get('breakeven'), 'quote_source': selected.get('entry_price_source'),
-                    'premium_basis': selected.get('entry_price_source'),
-                    'probability_calibrated': False, 'position_basis': m.get('position_basis'),
-                    'capital_required_per_contract': m.get('capital_required_per_contract')}
+            strategy_key = str(selected.get('strategy') or '').strip().lower()
+            expected_basis = 'ask' if strategy_key.startswith('long_') else 'bid'
+            premium_basis = str(selected.get('entry_price_source') or '').strip().lower()
+            premium = self._safe_float(
+                selected.get('entry_premium_per_share', selected.get('entry_premium'))
+            )
+            identity = selected.get('contract_identity') or {}
+            multiplier = self._safe_float(
+                selected.get('contract_multiplier')
+                or selected.get('multiplier')
+                or identity.get('multiplier')
+            )
+            result = {
+                'source': 'joint_option_decision',
+                'selection_source': 'joint_option_decision',
+                'max_loss': self._format_payoff_limit(m.get('max_loss_per_contract')),
+                'max_profit': self._format_payoff_limit(m.get('max_profit_per_contract')),
+                'breakeven': m.get('breakeven'),
+                'quote_source': premium_basis,
+                'premium_basis': premium_basis,
+                'probability_calibrated': False,
+                'position_basis': m.get('position_basis'),
+                'capital_required_per_contract': m.get('capital_required_per_contract'),
+            }
+            if (
+                premium_basis == expected_basis
+                and premium is not None
+                and multiplier is not None
+                and multiplier > 0
+            ):
+                amount = f"${premium * multiplier:.2f}"
+                if expected_basis == 'ask':
+                    result['credit_or_debit'] = 'debit'
+                    result['entry_cost'] = amount
+                else:
+                    result['credit_or_debit'] = 'credit'
+                    result['entry_credit'] = amount
+                    shareholder_context = _report_generator_resolve_shareholder_context(
+                        raw_data or {}, calculation_results or {}
+                    )
+                    share_basis = self._safe_float(
+                        shareholder_context.get('share_cost_basis')
+                    )
+                    covered_shares = self._safe_float(
+                        shareholder_context.get('covered_shares')
+                    )
+                    if (
+                        strategy_key == 'short_call'
+                        and share_basis is not None
+                        and share_basis > 0
+                        and covered_shares is not None
+                        and covered_shares > 0
+                    ):
+                        result['breakeven'] = max(0.0, share_basis - premium)
+                        strike = self._safe_float(
+                            selected.get('strike') or identity.get('strike')
+                        )
+                        if strike is not None and strike > 0:
+                            max_loss = max(0.0, share_basis - premium) * covered_shares
+                            max_profit = (strike - share_basis + premium) * covered_shares
+                            result['max_loss'] = self._format_payoff_limit(max_loss)
+                            result['max_profit'] = self._format_payoff_limit(max_profit)
+            return result
         quote_payoff = self._resolve_quote_based_payoff(strategy, calculation_results)
         if quote_payoff:
             result = {
@@ -3699,6 +3786,8 @@ class ReportGenerator:
                     report += f"  Premium basis: {risk_info['premium_basis']}\n"
                 if risk_info.get('entry_cost'):
                     report += f"  Entry cost: {risk_info['entry_cost']}\n"
+                if risk_info.get('entry_credit'):
+                    report += f"  Entry credit: {risk_info['entry_credit']}\n"
                 if risk_info.get('max_profit'):
                     report += f"  Max profit: {risk_info['max_profit']}\n"
                 if risk_info.get('max_loss'):
@@ -5675,8 +5764,12 @@ class ReportGenerator:
 
         if results.get('status') == 'skipped':
             lines.append("狀態: 跳過執行")
-            lines.append(f"原因: {results.get('reason', 'N/A')}")
-            lines.append(f"動量得分: {results.get('momentum_score', 0.5):.4f}（預設中性）")
+            reason = results.get('reason')
+            if reason:
+                lines.append(f"原因: {reason}")
+            momentum_score = self._safe_float(results.get('momentum_score'))
+            score_text = f"{momentum_score:.4f}" if momentum_score is not None else "未提供"
+            lines.append(f"動量得分: {score_text}")
             if results.get('note'):
                 lines.append(f"補充說明: {results.get('note')}")
             return report + "\n".join(lines) + "\n"
@@ -5686,8 +5779,16 @@ class ReportGenerator:
             lines.append(f"原因: {results.get('reason', 'N/A')}")
             return report + "\n".join(lines) + "\n"
 
-        momentum_score = results.get('momentum_score', 0.0)
-        recommendation = results.get('recommendation', 'N/A')
+        momentum_score = self._safe_float(results.get('momentum_score'))
+        if momentum_score is None:
+            lines.append("狀態: 動量分數不可用")
+            lines.append("動量得分: 未提供")
+            reason = results.get('reason')
+            if reason:
+                lines.append(f"原因: {reason}")
+            return report + "\n".join(lines) + "\n"
+
+        recommendation = results.get('recommendation') or '未提供'
         confidence = results.get('confidence')
         details = results.get('details', {}) if isinstance(results.get('details'), dict) else {}
         price_change_1m = results.get('price_change_1m', details.get('price_change_1m'))
@@ -5718,17 +5819,23 @@ class ReportGenerator:
         ):
             lines.append("動量組成:")
             if 'price_momentum' in results:
-                lines.append(f"  - 價格動量（50%）: {results.get('price_momentum', 0):.4f}")
+                component_score = self._safe_float(results.get('price_momentum'))
+                component_text = f"{component_score:.4f}" if component_score is not None else "未提供"
+                lines.append(f"  - 價格動量（50%）: {component_text}")
             if price_change_1m is not None:
                 lines.append(f"    1 個月變化: {price_change_1m:+.2f}%")
             if price_change_3m is not None:
                 lines.append(f"    3 個月變化: {price_change_3m:+.2f}%")
             if 'volume_momentum' in results:
-                lines.append(f"  - 成交量動量（30%）: {results.get('volume_momentum', 0):.4f}")
+                component_score = self._safe_float(results.get('volume_momentum'))
+                component_text = f"{component_score:.4f}" if component_score is not None else "未提供"
+                lines.append(f"  - 成交量動量（30%）: {component_text}")
             if volume_trend is not None:
                 lines.append(f"    成交量趨勢: {volume_trend:+.2f}")
             if 'relative_strength' in results:
-                lines.append(f"  - 相對強度（20%）: {results.get('relative_strength', 0):.4f}")
+                component_score = self._safe_float(results.get('relative_strength'))
+                component_text = f"{component_score:.4f}" if component_score is not None else "未提供"
+                lines.append(f"  - 相對強度（20%）: {component_text}")
             if rs_vs_spy is not None:
                 lines.append(f"    相對 SPY 強弱: {rs_vs_spy:+.2f}")
             lines.append("")
@@ -8085,13 +8192,24 @@ class ReportGenerator:
     ) -> dict | None:
         module30 = calculation_results.get('module30_unusual_activity', {}) or {}
         option_type = self._strategy_key_to_option_type((final_decision or {}).get('strategy_key'))
-        signal_key = 'calls' if option_type == 'call' else 'puts' if option_type == 'put' else None
-        if not signal_key:
+        if option_type:
+            signal_key = 'calls' if option_type == 'call' else 'puts'
+            signal_rows = [
+                (option_type, signal)
+                for signal in (module30.get(signal_key, []) or [])
+            ]
+            option_type_label = 'Call' if option_type == 'call' else 'Put'
+        else:
+            signal_rows = [
+                (side, signal)
+                for side in ('call', 'put')
+                for signal in (module30.get(f'{side}s', []) or [])
+            ]
+            option_type_label = 'Call / Put（僅供觀察）'
+        if not signal_rows:
             return None
-
-        raw_signals = module30.get(signal_key, []) or []
         lines = []
-        for signal in raw_signals[:5]:
+        for side, signal in signal_rows[:5]:
             strike_label = self._safe_format(signal.get('strike'), prefix='$')
             signal_type = signal.get('signal_type', 'N/A')
             metrics = signal.get('metrics', {}) or {}
@@ -8107,10 +8225,13 @@ class ReportGenerator:
             ratio = metrics.get('ratio')
             if ratio is not None:
                 detail_parts.append(f"Vol/OI={float(ratio):.2f}x")
-            lines.append(f"{strike_label}: {signal_type} ({', '.join(detail_parts)})")
+            side_label = f"{side.title()} " if not final_decision else ''
+            lines.append(
+                f"{side_label}{strike_label}: {signal_type} ({', '.join(detail_parts)})"
+            )
 
         return {
-            'option_type_label': 'Call' if option_type == 'call' else 'Put',
+            'option_type_label': option_type_label,
             'lines': lines,
         }
 
@@ -10367,6 +10488,8 @@ def _report_generator_override_format_decision_summary(self, ticker: str, raw_da
                 report += f"  進場型態: {risk_info['credit_or_debit']}\n"
             if risk_info.get('entry_cost'):
                 report += f"  進場成本: {risk_info['entry_cost']}\n"
+            if risk_info.get('entry_credit'):
+                report += f"  收取權利金: {risk_info['entry_credit']}\n"
             report += '風險摘要:\n'
             if risk_info.get('max_profit'):
                 report += f"  最大獲利: {risk_info['max_profit']}\n"
@@ -12867,6 +12990,21 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
         summary['trade_recommendation'] = 'NO_TRADE'
         existing_reason = str(summary.get('trade_reason') or '').strip()
         summary['trade_reason'] = '; '.join(dict.fromkeys([existing_reason, *blockers])).strip('; ')
+        if summary.get('recommended_strategy') not in (None, 'Observe / Wait'):
+            summary['diagnostic_strategy_candidate'] = summary.get('recommended_strategy')
+        if summary.get('recommended_strike'):
+            summary['diagnostic_recommended_strike'] = copy.deepcopy(
+                summary['recommended_strike']
+            )
+        if summary.get('risk_analysis'):
+            summary['diagnostic_risk_analysis'] = copy.deepcopy(
+                summary['risk_analysis']
+            )
+        summary['recommended_strategy'] = 'Observe / Wait'
+        summary['strategy_source'] = 'final_execution_gate'
+        summary['strategy_reason'] = '; '.join(str(item) for item in blockers)
+        summary['recommended_strike'] = None
+        summary['risk_analysis'] = None
 
     plan = self._build_final_trade_plan(raw_data or {}, normalized, summary)
     if review_status:
@@ -12988,12 +13126,12 @@ def _report_generator_format_live_final_gates(self, summary: dict, comparison: d
     if isinstance(joint, dict) and (joint.get('selected_candidate') or joint.get('diagnostic_selected_candidate')):
         selected = joint.get('selected_candidate') or joint.get('diagnostic_selected_candidate') or {}
         lines.append(
-            '  H2 \u6700\u7d42\u95b8\u9580\uff1a\u5171\u540c\u6c7a\u7b56\u5df2\u7522\u751f\u5019\u9078\uff0c'
+            '  H2 \u6700\u7d42\u9598\u9580\uff1a\u5171\u540c\u6c7a\u7b56\u5df2\u7522\u751f\u5019\u9078\uff0c'
             f"\u7b56\u7565={labels.get(selected.get('strategy'), selected.get('strategy', '\u672a\u63d0\u4f9b'))}\uff0c"
             '\u5019\u9078\u4ecd\u9808\u901a\u904e\u6700\u7d42\u8eab\u4efd\u3001\u5831\u50f9\u53ca\u8986\u6838\u689d\u4ef6\u3002'
         )
     else:
-        lines.append('  H2 \u6700\u7d42\u95b8\u9580\uff1a\u5171\u540c\u6c7a\u7b56\u672a\u7522\u751f\u5019\u9078\uff0c\u6700\u7d42\u72c0\u614b\u70ba\u66ab\u4e0d\u4ea4\u6613\u3002')
+        lines.append('  H2 \u6700\u7d42\u9598\u9580\uff1a\u5171\u540c\u6c7a\u7b56\u672a\u7522\u751f\u5019\u9078\uff0c\u6700\u7d42\u72c0\u614b\u70ba\u66ab\u4e0d\u4ea4\u6613\u3002')
     return '\n'.join(lines) + '\n'
 
 _report_generator_localized_summary_before_final_fields = ReportGenerator._format_decision_summary

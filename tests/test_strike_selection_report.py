@@ -77,13 +77,14 @@ def test_strike_selection_report_separates_reference_decision_and_market_context
 
     assert '通用參考行使價（非最終交易建議）' in text
     assert 'A. 最終交易決策（Strategy Recommendation / Module 22）' in text
-    assert '建議行使價: $675.00' in text
-    assert '策略: Long Call' in text
-    assert '策略來源: strategy_recommendations' in text
-    assert '行使價來源: module22_best_strike' in text
-    assert 'Runner-up: $700.00 (81.3/100)' in text
+    assert '無最終策略建議資料' in text
+    assert '建議行使價: $675.00' not in text
+    assert '策略: Long Call' not in text
+    assert '行使價來源: module22_best_strike' not in text
+    assert 'Runner-up: $700.00 (81.3/100)' not in text
     assert 'B. 異動觀察（Module 30）' in text
-    assert '$672.50: smart_money (Vol: 407, OI: 22)' in text
+    assert 'Call / Put（僅供觀察）' in text
+    assert 'Call $672.50: smart_money (Vol: 407, OI: 22)' in text
     assert 'C. 市場結構參考（Module 31）' in text
     assert '結構信號等級: 僅供參考（premarket）' in text
     assert 'PCR 情緒: 偏多（基礎: open_interest）' in text
