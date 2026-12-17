@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 
@@ -83,8 +83,9 @@ class MetaLabeler:
         direction = MetaLabeler._strategy_direction(selected_strategy)
         pnl_basis = None
         if realized_pnl is None and entry_option is not None and exit_option is not None:
-            realized_pnl = exit_option - entry_option
-            pnl_basis = "option_price"
+            is_short = str(selected_strategy).strip().lower().startswith("short")
+            realized_pnl = (entry_option - exit_option) if is_short else (exit_option - entry_option)
+            pnl_basis = "option_price_short" if is_short else "option_price_long"
         elif realized_pnl is not None:
             pnl_basis = "explicit"
         elif (
@@ -123,7 +124,9 @@ class MetaLabeler:
                     max_favorable = max_px - direction_entry
 
         if strategy_suitable is None and not underlying_proxy_label:
-            strategy_suitable = realized_pnl_float is not None and realized_pnl_float > 0
+            strategy_suitable = (
+                realized_pnl_float > 0 if realized_pnl_float is not None else None
+            )
         elif strategy_suitable is None and underlying_proxy_label:
             strategy_suitable = None
             if "Underlying-only label is not used as an option-strategy suitability target." not in notes_list:
@@ -133,11 +136,14 @@ class MetaLabeler:
 
         outcome = {
             "status": "labeled",
-            "label_timestamp": label_timestamp or datetime.now().isoformat(),
+            "label_timestamp": label_timestamp or datetime.now(timezone.utc).isoformat(),
             "label_method": label_method,
             "label_confidence": label_confidence,
             "horizon_trading_days": int(horizon_trading_days) if horizon_trading_days is not None else None,
             "outcome_end_timestamp": outcome_end_timestamp,
+            "horizon_complete": bool(
+                outcome_end_timestamp and horizon_trading_days is not None
+            ),
             "entry_price": entry,
             "exit_price": exit_px,
             "entry_underlying_price": entry_underlying,
@@ -166,6 +172,8 @@ class MetaLabeler:
             "event_window_outcome": dict(event_window_outcome or {}),
             "notes": notes_list,
         }
+        if outcome["horizon_complete"] is False:
+            outcome["trade_outcome_quality"] = trade_outcome_quality or "incomplete_horizon"
         record["outcome"] = outcome
         return record
 

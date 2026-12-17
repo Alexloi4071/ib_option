@@ -143,6 +143,20 @@ class MomentumFilter:
             if historical_data is None or len(historical_data) < 30:
                 logger.warning(f"! {ticker} 歷史數據不足，使用默認中性動量")
                 return self._create_neutral_result(ticker, calculation_date)
+
+            # A supplied frame is still bounded by the requested as-of date.
+            # This prevents later rows from leaking into a historical label.
+            if as_of_date is not None:
+                cutoff = pd.Timestamp(as_of_date).tz_localize(None).normalize()
+                bounded = historical_data.copy()
+                index = pd.to_datetime(bounded.index, errors='coerce')
+                if getattr(index, 'tz', None) is not None:
+                    index = index.tz_localize(None)
+                bounded.index = index
+                bounded = bounded[~bounded.index.isna()]
+                historical_data = bounded[bounded.index <= cutoff]
+                if len(historical_data) < 30:
+                    return self._create_neutral_result(ticker, calculation_date)
             
             # 計算各個組成部分
             price_momentum = self._calculate_price_momentum(historical_data)

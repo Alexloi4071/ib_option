@@ -320,10 +320,23 @@ class OptionQuoteReplayLabeler:
 
     @staticmethod
     def _same_contract_identity(entry: Dict[str, Any], exit: Dict[str, Any]) -> bool:
+        # Replay is only valid for the identical listed contract.  When a
+        # provider omits both identity aliases, the already matched expiry,
+        # right, and strike remain the available contract key. A one-sided
+        # identity is never accepted.
         for keys in (("conId", "con_id"), ("localSymbol", "local_symbol")):
             entry_value = next((entry.get(key) for key in keys if entry.get(key) not in (None, "")), None)
             exit_value = next((exit.get(key) for key in keys if exit.get(key) not in (None, "")), None)
-            if entry_value is not None and exit_value is not None and str(entry_value) != str(exit_value):
+            if (entry_value is None) != (exit_value is None):
+                return False
+            if entry_value is not None and str(entry_value) != str(exit_value):
+                return False
+        for key in ("expiration", "strike", "option_type", "right", "multiplier", "currency"):
+            entry_value = entry.get(key)
+            exit_value = exit.get(key)
+            if entry_value in (None, "") or exit_value in (None, ""):
+                continue
+            if str(entry_value) != str(exit_value):
                 return False
         return True
 

@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
+import tempfile
 import sys
 from copy import deepcopy
 from datetime import datetime
@@ -131,7 +133,7 @@ def main() -> int:
         if before != after:
             changed += 1
             if args.apply:
-                snapshot_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False), encoding="utf-8")
+                _atomic_write_json_with_backup(snapshot_path, snapshot)
 
         print(
             f"{'APPLY' if args.apply else 'DRY'} {snapshot_path} "
@@ -221,12 +223,34 @@ def find_label_for_record(
         label_ticker = str(label.get("ticker") or "").upper()
         label_timestamp = str(label.get("analysis_timestamp") or "")
         label_strategy = str(label.get("selected_strategy") or "").lower()
+        # A blank CSV row has no identity and must never match every snapshot.
+        if not (label_path or label_ticker or label_timestamp or label_strategy):
+            continue
         ticker_matches = not label_ticker or label_ticker == record_ticker
         timestamp_matches = not label_timestamp or label_timestamp == record_timestamp
         strategy_matches = not label_strategy or label_strategy == record_strategy
         if ticker_matches and timestamp_matches and strategy_matches:
             return label
     return None
+
+
+def _atomic_write_json_with_backup(path: Path, payload: Dict[str, Any]) -> None:
+    """Write a labelled snapshot atomically and retain the previous bytes."""
+    path = Path(path)
+    backup = path.with_suffix(path.suffix + ".bak")
+    if path.exists():
+        backup.write_bytes(path.read_bytes())
+    data = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def find_exit_snapshot_for_quote_replay(

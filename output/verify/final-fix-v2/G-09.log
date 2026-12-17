@@ -1,0 +1,16 @@
+Task: G-09 meta-labeler, outcome labelling, lookahead controls
+Tested commit: pending commit
+Session: offline only. No Gateway, market-data subscription, order or placeOrder.
+
+Changes:
+- Short option quote replay and manual option labels use entry premium minus exit premium for short legs.
+- Missing realized PnL keeps strategy_suitable=None. Underlying-only labels remain direction diagnostics and cannot become option suitability targets.
+- Labels expose horizon_complete and mark incomplete outcomes instead of treating a partial horizon as a complete result.
+- Quote replay checks entry/exit expiration, strike/right, and available contract identity fields. One-sided identity or mismatches are unavailable.
+- Blank manual CSV rows match no snapshot. Apply mode writes a backup and replaces JSON atomically.
+- Supplied momentum history is truncated at as_of_date before features are calculated.
+
+Command:
+python -m pytest tests/test_g09_meta_labeling.py tests/test_meta_labeler_backtester.py tests/test_option_quote_replay_labeler.py -q --tb=short
+
+Result: 16 passed, 0 failed.
