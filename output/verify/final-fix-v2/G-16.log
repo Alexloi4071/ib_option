@@ -1,0 +1,14 @@
+Task: G-16 subscription ownership, pacing and leak pairing
+Tested commit: pending commit
+Session: offline only. No Gateway or trading operation.
+
+Changes:
+- Added an ownership/refcount manager keyed by conId, tick type and account, with consumer ownership and shared request tokens.
+- Duplicate acquisition by the same consumer is reference counted. A request is cancellable only after its final owner releases it.
+- Wrong-account releases are ignored, capacity is enforced atomically, and consumer cleanup returns only that consumer's requests.
+- Existing IBKR temporary quote paths retain their explicit finally cancellation and stock monitor ownership behavior.
+
+Command:
+python -m pytest tests/test_g16_subscription_manager.py tests/test_ibkr_stock_quote_monitor.py tests/test_rth_option_evidence_session.py tests/test_ibkr_margin_snapshot.py -q --tb=short
+
+Result: 46 passed, 1 warning, 0 failed.

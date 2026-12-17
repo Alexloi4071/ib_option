@@ -16,7 +16,7 @@ IBKR API Limits:
 
 import logging
 import time
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 from dataclasses import dataclass, field
 from datetime import datetime
 from queue import Queue
@@ -327,3 +327,77 @@ class StreamManager:
     def __len__(self) -> int:
         """Return number of active streams"""
         return len(self._active_streams)
+
+
+@dataclass(frozen=True)
+class SubscriptionKey:
+    """Identity of one IBKR market-data subscription."""
+    con_id: str
+    tick_type: str
+    account: str = ""
+
+
+@dataclass
+class SubscriptionLease:
+    key: SubscriptionKey
+    consumer: str
+    request_token: str
+    references: int = 1
+
+
+class SubscriptionManager:
+    """Own market-data requests by contract, tick type, account and consumer.
+
+    Shared consumers receive the same request token. A broker cancellation is
+    returned only when the final owner releases the lease.
+    """
+
+    def __init__(self, max_concurrent: int = MAX_CONCURRENT_STREAMS):
+        self.max_concurrent = max_concurrent
+        self._leases: Dict[Tuple[SubscriptionKey, str], SubscriptionLease] = {}
+        self._lock = Lock()
+
+    def acquire(self, con_id: str, tick_type: str, consumer: str, *, account: str = "", request_token: str | None = None) -> SubscriptionLease:
+        key = SubscriptionKey(str(con_id), str(tick_type), str(account))
+        owner = str(consumer)
+        with self._lock:
+            existing = self._leases.get((key, owner))
+            if existing:
+                existing.references += 1
+                return SubscriptionLease(existing.key, existing.consumer, existing.request_token, existing.references)
+            if len({lease.key for lease in self._leases.values()}) >= self.max_concurrent:
+                raise RuntimeError("market_data_subscription_capacity_reached")
+            lease = SubscriptionLease(key, owner, request_token or f"{key.con_id}:{key.tick_type}:{key.account}")
+            self._leases[(key, owner)] = lease
+            return SubscriptionLease(lease.key, lease.consumer, lease.request_token, lease.references)
+
+    def release(self, con_id: str, tick_type: str, consumer: str, *, account: str = "") -> tuple[bool, str | None]:
+        key = SubscriptionKey(str(con_id), str(tick_type), str(account))
+        owner = str(consumer)
+        with self._lock:
+            lease = self._leases.get((key, owner))
+            if lease is None:
+                return False, None
+            lease.references -= 1
+            if lease.references > 0:
+                return False, lease.request_token
+            del self._leases[(key, owner)]
+            return True, lease.request_token
+
+    def release_consumer(self, consumer: str) -> list[str]:
+        owner = str(consumer)
+        cancelled: list[str] = []
+        with self._lock:
+            for identity, lease in list(self._leases.items()):
+                if lease.consumer == owner:
+                    cancelled.append(lease.request_token)
+                    del self._leases[identity]
+        return cancelled
+
+    def active_count(self) -> int:
+        with self._lock:
+            return len({lease.key for lease in self._leases.values()})
+
+    def active_leases(self) -> list[SubscriptionLease]:
+        with self._lock:
+            return [SubscriptionLease(item.key, item.consumer, item.request_token, item.references) for item in self._leases.values()]
