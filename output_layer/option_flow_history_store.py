@@ -3,13 +3,17 @@ from __future__ import annotations
 import json
 import logging
 import math
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from zoneinfo import ZoneInfo
 
 from output_layer.output_manager import OutputPathManager
-from calculation_layer.ibkr_quote_quality import is_verified_saved_open_interest
+from calculation_layer.ibkr_quote_quality import assess_ibkr_quote, is_verified_saved_open_interest
+from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
+_EASTERN = ZoneInfo("America/New_York")
 
 
 class OptionFlowHistoryStore:
@@ -130,17 +134,50 @@ class OptionFlowHistoryStore:
         previous_snapshot: Dict[str, Any] | None = None,
         source_snapshot_file: str | None = None,
     ) -> Dict[str, Any]:
+        previous_snapshot_status = 'unavailable'
+        if isinstance(previous_snapshot, dict):
+            if (
+                self._snapshot_is_strictly_earlier(timestamp, previous_snapshot)
+                and self._snapshot_ticker_matches(ticker, snapshot, previous_snapshot)
+            ):
+                previous_snapshot_status = 'verified_earlier'
+            else:
+                previous_snapshot = None
+                previous_snapshot_status = 'not_comparable_or_timestamp_unavailable'
         metadata = snapshot.get("metadata", {}) or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
         market_context = snapshot.get("market_context", {}) or {}
+        if not isinstance(market_context, dict):
+            market_context = {}
         contracts = snapshot.get("contracts") or []
-        previous_lookup = self._build_contract_lookup(previous_snapshot)
-
-        records = []
+        current_contracts: List[Dict[str, Any]] = []
+        current_key_counts: Dict[str, int] = {}
         for contract in contracts:
             if not isinstance(contract, dict):
                 continue
-            previous = previous_lookup.get(self._contract_lookup_key(contract))
-            record = self._build_contract_record(contract, previous)
+            normalized_contract = dict(contract)
+            if not normalized_contract.get("ticker"):
+                normalized_contract["ticker"] = market_context.get("ticker") or ticker
+            if not normalized_contract.get("expiration"):
+                normalized_contract["expiration"] = (
+                    market_context.get("expiration_date") or market_context.get("requested_expiration")
+                )
+            current_contracts.append(normalized_contract)
+            key = self._contract_lookup_key(normalized_contract)
+            if key is not None:
+                current_key_counts[key] = current_key_counts.get(key, 0) + 1
+        previous_lookup = self._build_contract_lookup(previous_snapshot)
+
+        records = []
+        for normalized_contract in current_contracts:
+            key = self._contract_lookup_key(normalized_contract)
+            previous = (
+                previous_lookup.get(key)
+                if key is not None and current_key_counts.get(key) == 1
+                else None
+            )
+            record = self._build_contract_record(normalized_contract, previous)
             if record:
                 records.append(record)
 
@@ -163,6 +200,7 @@ class OptionFlowHistoryStore:
                     if isinstance(previous_snapshot, dict)
                     else None
                 ),
+                "previous_snapshot_status": previous_snapshot_status,
             },
             "market_context": {
                 "ticker": market_context.get("ticker") or ticker,
@@ -210,21 +248,83 @@ class OptionFlowHistoryStore:
         if strike is None or option_type not in {"call", "put"}:
             return None
 
+        current_identity = current.get('contract_identity') if isinstance(current.get('contract_identity'), dict) else {}
+        def first_identity_value(*names: str):
+            for source in (current, current_identity):
+                for name in names:
+                    value = source.get(name)
+                    if value is not None and str(value).strip():
+                        return value
+            return None
+
+        multiplier, multiplier_status = resolve_contract_multiplier(current, current_identity)
+        is_adjusted = current.get('is_adjusted', current.get('adjusted', current_identity.get('is_adjusted')))
+        deliverable = current.get(
+            'deliverable', current.get('deliverables', current_identity.get('deliverable'))
+        )
+        underlying_shares = self._safe_float(
+            current.get('underlying_shares_per_contract', current_identity.get('underlying_shares_per_contract'))
+        )
+        deliverable_status = current.get('deliverable_status', current_identity.get('deliverable_status'))
+        if deliverable_status is None:
+            if is_adjusted is True and deliverable is None and underlying_shares is None:
+                deliverable_status = 'missing_for_adjusted'
+            elif deliverable is not None or underlying_shares is not None:
+                deliverable_status = 'present'
+            elif is_adjusted is False:
+                deliverable_status = 'standard_declared'
+            else:
+                deliverable_status = 'unknown'
+        bid = self._positive_price(current.get('bid'))
+        ask = self._positive_price(current.get('ask'))
+        bid_size = self._safe_float(current.get('bid_size', current.get('bidSize')))
+        ask_size = self._safe_float(current.get('ask_size', current.get('askSize')))
+        quote_quality = assess_ibkr_quote(current)
+        quote_freshness = quote_quality.get('quote_freshness')
+        executable_warnings = {
+            'invalid_quote_value', 'invalid_quote_age', 'stale_quote',
+            'invalid_quote_timestamp', 'quote_freshness_unknown',
+            'delayed_or_frozen_market_data', 'outside_rth',
+            'non_executable_quote_condition', 'one_sided_or_missing_quote',
+            'crossed_market', 'quote_size_unavailable', 'estimated_bid_ask',
+        }
+        quote_is_executable = bool(
+            bid is not None
+            and ask is not None
+            and ask >= bid
+            and current.get('bid_ask_estimated') is False
+            and str(quote_freshness or '').strip().lower() in {'fresh', 'observed_recent'}
+            and str(current.get('quote_freshness') or current.get('freshness') or '').strip().lower()
+            in {'fresh', 'observed_recent'}
+            and current.get('market_data_type') in (1, '1', 'Live', 'live')
+            and not executable_warnings.intersection(quote_quality.get('warnings') or [])
+            and bid_size is not None
+            and bid_size > 0
+            and ask_size is not None
+            and ask_size > 0
+        )
+
         record = {
             "contract_key": self._contract_lookup_key(current),
             "contract_symbol": current.get("contract_symbol"),
             "contract_identity": current.get("contract_identity"),
-            "conId": current.get("conId", current.get("con_id")),
-            "localSymbol": current.get("localSymbol", current.get("local_symbol")),
-            "tradingClass": current.get("tradingClass", current.get("trading_class")),
-            "currency": current.get("currency"),
-            "multiplier": current.get("multiplier", current.get("contract_multiplier")),
+            "identity_status": current.get("identity_status"),
+            "conId": first_identity_value("conId", "con_id"),
+            "localSymbol": first_identity_value("localSymbol", "local_symbol"),
+            "tradingClass": first_identity_value("tradingClass", "trading_class"),
+            "currency": first_identity_value("currency"),
+            "multiplier": multiplier,
+            "multiplier_status": multiplier_status,
+            "deliverable": deliverable,
+            "deliverable_status": deliverable_status,
+            "underlying_shares_per_contract": underlying_shares,
+            "is_adjusted": is_adjusted,
             "right": current.get("right") or ("C" if option_type == "call" else "P"),
             "expiration": expiration,
             "option_type": option_type,
             "strike": strike,
-            "bid": self._safe_float(current.get("bid")),
-            "ask": self._safe_float(current.get("ask")),
+            "bid": bid,
+            "ask": ask,
             "mid_price": self._safe_float(current.get("mid_price")),
             "mark_price": self._safe_float(current.get("mark_price")),
             "last_price": self._safe_float(current.get("last_price")),
@@ -241,6 +341,8 @@ class OptionFlowHistoryStore:
             "volume": self._safe_float(current.get("volume")),
             "implied_volatility": self._safe_float(current.get("implied_volatility")),
             "delta": self._safe_float(current.get("delta")),
+            "delta_source": current.get("delta_source"),
+            "delta_observed_at": current.get("delta_observed_at"),
             "gamma": self._safe_float(current.get("gamma")),
             "theta": self._safe_float(current.get("theta")),
             "vega": self._safe_float(current.get("vega")),
@@ -263,26 +365,40 @@ class OptionFlowHistoryStore:
             "quote_condition_status": current.get("quote_condition_status"),
             "quote_provenance": current.get("quote_provenance"),
             "quote_quality_warnings": list(current.get("quote_quality_warnings") or []),
+            "long_entry_premium": ask if quote_is_executable else None,
+            "long_entry_premium_source": "ask" if quote_is_executable else None,
+            "short_entry_premium": bid if quote_is_executable else None,
+            "short_entry_premium_source": "bid" if quote_is_executable else None,
+            "bid_size": quote_quality.get('bid_size', bid_size),
+            "ask_size": quote_quality.get('ask_size', ask_size),
+            "quote_freshness": quote_freshness,
+            "quote_freshness_reason": quote_quality.get('quote_freshness_reason'),
+            "quote_execution_status": current.get('quote_execution_status'),
+            "bid_ask_estimated": current.get('bid_ask_estimated'),
+            "bid_ask_source": current.get('bid_ask_source'),
             "data_quality": current.get("data_quality"),
             "greeks_source": current.get("greeks_source"),
             "warnings": list(current.get("warnings") or []),
         }
 
-        allow_oi_comparison = self._oi_comparison_allowed(current, previous)
+        allow_oi_comparison = (
+            self._oi_comparison_allowed(current, previous)
+            and self._contract_terms_compatible(current, previous)
+        )
         self._attach_change_fields(record, previous, allow_oi_comparison=allow_oi_comparison)
         record["volume_oi_ratio"] = self._ratio(record.get("volume"), record.get("open_interest"))
         record["flow_score"] = self._flow_score(record)
         record["flow_classification"] = self._classify_flow(
             record,
-            previous is not None and allow_oi_comparison,
+            previous is not None,
         )
         record["flow_notes"] = self._build_flow_notes(
             record,
-            previous is not None and allow_oi_comparison,
+            previous is not None,
         )
         if not allow_oi_comparison and previous is not None:
             record["flow_notes"].append(
-                "OI comparison withheld because both observations lack verified saved OI history."
+                "OI comparison withheld because contract identity, terms, or verified saved OI history did not match."
             )
         return record
 
@@ -388,7 +504,7 @@ class OptionFlowHistoryStore:
         if record.get("open_interest") is None:
             notes.append("Current open interest missing.")
         if record.get("delta") is None:
-            notes.append("Delta missing; directional score uses a conservative fallback.")
+            notes.append("Delta missing; flow score is unavailable and excluded from directional scoring.")
         return notes
 
     def _build_summary(
@@ -412,14 +528,24 @@ class OptionFlowHistoryStore:
         call_closing = [r for r in closing if r.get("option_type") == "call"]
         put_closing = [r for r in closing if r.get("option_type") == "put"]
 
-        bullish_score = self._sum_flow_score(call_opening) + self._sum_flow_score(put_closing) * 0.5
-        bearish_score = self._sum_flow_score(put_opening) + self._sum_flow_score(call_closing) * 0.5
+        bullish_score = self._combine_flow_scores(
+            self._sum_flow_score(call_opening),
+            self._sum_flow_score(put_closing),
+            secondary_weight=0.5,
+        )
+        bearish_score = self._combine_flow_scores(
+            self._sum_flow_score(put_opening),
+            self._sum_flow_score(call_closing),
+            secondary_weight=0.5,
+        )
+        unscored_material_flow = [record for record in material_flow if record.get("flow_score") is None]
         directional = self._directional_bias(
             bullish_score,
             bearish_score,
             comparable,
             volume_supported_flow=volume_supported_flow,
             material_flow=material_flow,
+            unscored_material_flow=unscored_material_flow,
             market_context=market_context,
         )
         warnings = self._summary_warnings(records, market_context, execution_quality, previous_snapshot)
@@ -435,9 +561,16 @@ class OptionFlowHistoryStore:
             "call_closing_flow_count": len(call_closing),
             "put_closing_flow_count": len(put_closing),
             "volume_supported_flow_count": len(volume_supported_flow),
-            "bullish_flow_score": round(bullish_score, 4),
-            "bearish_flow_score": round(bearish_score, 4),
-            "net_flow_score": round(bullish_score - bearish_score, 4),
+            "bullish_flow_score": self._round_or_none(bullish_score, 4),
+            "bearish_flow_score": self._round_or_none(bearish_score, 4),
+            "net_flow_score": self._round_or_none(
+                bullish_score - bearish_score
+                if bullish_score is not None and bearish_score is not None
+                else None,
+                4,
+            ),
+            "directional_status": "unavailable" if directional["bias"] is None else "available",
+            "unscored_material_flow_count": len(unscored_material_flow),
             "directional_bias": directional["bias"],
             "confidence": directional["confidence"],
             "confidence_reason": directional["reason"],
@@ -461,12 +594,27 @@ class OptionFlowHistoryStore:
         volume_supported_flow: List[Dict[str, Any]],
         material_flow: List[Dict[str, Any]],
         market_context: Dict[str, Any],
-    ) -> Dict[str, str]:
+        unscored_material_flow: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
         if not comparable:
             return {
                 "bias": "insufficient_history",
                 "confidence": "none",
                 "reason": "No previous matching contract OI is available.",
+            }
+
+        if unscored_material_flow:
+            return {
+                "bias": None,
+                "confidence": None,
+                "reason": "Delta is unavailable for one or more material OI flows; directional assessment is unavailable.",
+            }
+
+        if bullish_score is None or bearish_score is None:
+            return {
+                "bias": None,
+                "confidence": None,
+                "reason": "No contract has a complete OI-change and Delta score.",
             }
 
         total = bullish_score + bearish_score
@@ -569,35 +717,240 @@ class OptionFlowHistoryStore:
             )
         return summary
 
-    def _flow_score(self, record: Dict[str, Any]) -> float:
+    def _flow_score(self, record: Dict[str, Any]) -> Optional[float]:
         oi_change = record.get("oi_change")
-        if oi_change is None:
-            return 0.0
-        delta = abs(record.get("delta") if record.get("delta") is not None else 0.5)
+        delta = record.get("delta")
+        if oi_change is None or delta is None:
+            return None
+        delta = abs(delta)
         market_price = record.get("market_price")
         price_weight = max(float(market_price), 1.0) if market_price is not None else 1.0
         return round(abs(float(oi_change)) * delta * price_weight, 4)
 
     @staticmethod
-    def _sum_flow_score(records: List[Dict[str, Any]]) -> float:
-        return sum(float(record.get("flow_score") or 0.0) for record in records)
+    def _sum_flow_score(records: List[Dict[str, Any]]) -> Optional[float]:
+        if not records:
+            return 0.0
+        scores = [
+            float(record["flow_score"])
+            for record in records
+            if record.get("flow_score") is not None
+        ]
+        return sum(scores) if scores else None
+
+    @staticmethod
+    def _combine_flow_scores(
+        primary: Optional[float],
+        secondary: Optional[float],
+        *,
+        secondary_weight: float,
+    ) -> Optional[float]:
+        if primary is None and secondary is None:
+            return None
+        return (primary or 0.0) + (secondary or 0.0) * secondary_weight
 
     def _build_contract_lookup(self, snapshot: Dict[str, Any] | None) -> Dict[str, Dict[str, Any]]:
         lookup: Dict[str, Dict[str, Any]] = {}
+        duplicates: set[str] = set()
         if not isinstance(snapshot, dict):
             return lookup
+        metadata = snapshot.get("metadata") or {}
+        market_context = snapshot.get("market_context") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        if not isinstance(market_context, dict):
+            market_context = {}
+        ticker = market_context.get("ticker") or metadata.get("ticker")
+        expiration = market_context.get("expiration_date") or market_context.get("requested_expiration")
         for contract in snapshot.get("contracts") or []:
             if not isinstance(contract, dict):
                 continue
-            lookup[self._contract_lookup_key(contract)] = contract
-        return lookup
+            normalized_contract = dict(contract)
+            if not normalized_contract.get("ticker"):
+                normalized_contract["ticker"] = ticker
+            if not normalized_contract.get("expiration"):
+                normalized_contract["expiration"] = expiration
+            key = self._contract_lookup_key(normalized_contract)
+            if key is not None:
+                if key in lookup:
+                    duplicates.add(key)
+                lookup[key] = normalized_contract
+        return {key: contract for key, contract in lookup.items() if key not in duplicates}
 
-    def _contract_lookup_key(self, contract: Dict[str, Any]) -> str:
-        expiration = contract.get("expiration") or "unknown"
-        option_type = str(contract.get("option_type") or "").lower() or "unknown"
-        strike = self._safe_float(contract.get("strike"))
+    @staticmethod
+    def _contract_lookup_key(contract: Dict[str, Any]) -> str | None:
+        """Build an identity-aware key without merging adjusted contracts."""
+        nested = contract.get("contract_identity")
+        nested = nested if isinstance(nested, dict) else {}
+
+        def first(*names):
+            for source in (contract, nested):
+                for name in names:
+                    value = source.get(name)
+                    if value is not None and str(value).strip():
+                        return value
+            return None
+
+        expiration = first("expiration", "expiry") or "unknown"
+        option_type = str(first("option_type", "right") or "unknown").lower()
+        strike = OptionFlowHistoryStore._safe_float(first("strike"))
+        multiplier, multiplier_status = resolve_contract_multiplier(contract, nested)
+        is_adjusted = first("is_adjusted", "adjusted")
+        deliverable = first("deliverable", "deliverables", "underlying_deliverable")
+        underlying_shares = first("underlying_shares_per_contract")
+        if (
+            multiplier_status != "valid"
+            or not isinstance(is_adjusted, bool)
+            or (is_adjusted is True and deliverable is None and underlying_shares is None)
+            or expiration == "unknown"
+            or option_type not in {"call", "put", "c", "p"}
+            or strike is None
+        ):
+            return None
+
+        con_id = first("conId", "con_id")
+        local_symbol = first("localSymbol", "local_symbol", "contract_symbol")
+        if con_id is not None:
+            return f"conId::{con_id}"
+        if local_symbol is not None:
+            return f"localSymbol::{local_symbol}"
+
+        trading_class = first("tradingClass", "trading_class")
+        currency = first("currency")
+        ticker = first("ticker", "symbol")
+        legacy_key = contract.get("contract_key")
+        if (
+            not all((ticker, trading_class, currency, multiplier is not None, is_adjusted is not None))
+            or (is_adjusted is True and deliverable is None and underlying_shares is None)
+        ):
+            return str(legacy_key) if legacy_key and contract.get('identity_status') == 'legacy_verified' else None
+        if expiration == "unknown" or option_type not in {"call", "put", "c", "p"} or strike is None:
+            return None
         strike_text = f"{strike:.4f}" if strike is not None else "unknown"
-        return f"{expiration}::{option_type}::{strike_text}"
+        terms = (
+            expiration,
+            ticker,
+            option_type,
+            strike_text,
+            trading_class,
+            currency,
+            multiplier,
+            is_adjusted,
+            first("deliverable_status") or "unknown",
+            deliverable or underlying_shares or "unknown",
+        )
+        return "terms::" + "::".join(str(item) for item in terms)
+
+    @staticmethod
+    def _contract_terms_compatible(current: Dict[str, Any], previous: Dict[str, Any] | None) -> bool:
+        if not isinstance(previous, dict):
+            return False
+        current_key = OptionFlowHistoryStore._contract_lookup_key(current)
+        previous_key = OptionFlowHistoryStore._contract_lookup_key(previous)
+        if current_key is None or current_key != previous_key:
+            return False
+        current_identity = current.get('contract_identity') if isinstance(current.get('contract_identity'), dict) else {}
+        previous_identity = previous.get('contract_identity') if isinstance(previous.get('contract_identity'), dict) else {}
+        aliases = (
+            ('expiration', 'expiry'), ('right', 'option_type'), ('strike',),
+            ('ticker', 'symbol'),
+            ('multiplier', 'contract_multiplier'), ('currency',),
+            ('tradingClass', 'trading_class'), ('is_adjusted', 'adjusted'),
+            ('deliverable_status',),
+            ('deliverable', 'deliverables', 'underlying_deliverable'),
+            ('underlying_shares_per_contract',),
+        )
+        for names in aliases:
+            left = next((source.get(name) for source in (current, current_identity) for name in names if source.get(name) is not None), None)
+            right = next((source.get(name) for source in (previous, previous_identity) for name in names if source.get(name) is not None), None)
+            if left is not None and right is not None and str(left) != str(right):
+                return False
+        return True
+
+    @staticmethod
+    def _timestamp_order_key(value: Any) -> datetime | None:
+        if value is None:
+            return None
+        text = str(value).strip()
+        try:
+            parsed = datetime.strptime(text, '%Y%m%d_%H%M%S')
+        except ValueError:
+            try:
+                parsed = datetime.fromisoformat(text.replace('Z', '+00:00'))
+            except ValueError:
+                return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=_EASTERN)
+        return parsed.astimezone(ZoneInfo('UTC'))
+
+    @staticmethod
+    def _snapshot_ticker_matches(
+        ticker: str,
+        current_snapshot: Dict[str, Any],
+        previous_snapshot: Dict[str, Any],
+    ) -> bool:
+        def snapshot_ticker(snapshot: Dict[str, Any]) -> str:
+            metadata = snapshot.get("metadata") or {}
+            market_context = snapshot.get("market_context") or {}
+            if not isinstance(metadata, dict):
+                metadata = {}
+            if not isinstance(market_context, dict):
+                market_context = {}
+            values = {
+                str(value).strip().upper()
+                for value in (market_context.get("ticker"), metadata.get("ticker"))
+                if value is not None and str(value).strip()
+            }
+            return next(iter(values)) if len(values) == 1 else ""
+
+        expected = str(ticker or "").strip().upper()
+        current_ticker = snapshot_ticker(current_snapshot)
+        previous_ticker = snapshot_ticker(previous_snapshot)
+        current_context = current_snapshot.get("market_context") or {}
+        previous_context = previous_snapshot.get("market_context") or {}
+        if not isinstance(current_context, dict):
+            current_context = {}
+        if not isinstance(previous_context, dict):
+            previous_context = {}
+        def snapshot_expiry(context: Dict[str, Any]) -> str:
+            values = {
+                str(value).strip()
+                for value in (
+                    context.get("expiration_date"),
+                    context.get("requested_expiration"),
+                )
+                if value is not None and str(value).strip()
+            }
+            return next(iter(values)) if len(values) == 1 else ""
+
+        current_expiry = snapshot_expiry(current_context)
+        previous_expiry = snapshot_expiry(previous_context)
+        return bool(
+            expected
+            and current_ticker == expected
+            and previous_ticker == expected
+            and current_expiry
+            and current_expiry == previous_expiry
+        )
+
+    @classmethod
+    def _positive_price(cls, value: Any) -> Optional[float]:
+        number = cls._safe_float(value)
+        return number if number is not None and number > 0 else None
+
+    @classmethod
+    def _snapshot_is_strictly_earlier(cls, current_timestamp: Any, previous_snapshot: Dict[str, Any]) -> bool:
+        previous_metadata = previous_snapshot.get('metadata') or {}
+        if not isinstance(previous_metadata, dict):
+            return False
+        previous_timestamp = (
+            previous_metadata.get('snapshot_timestamp')
+            or previous_metadata.get('report_timestamp')
+            or previous_metadata.get('generated_at')
+        )
+        current_key = cls._timestamp_order_key(current_timestamp)
+        previous_key = cls._timestamp_order_key(previous_timestamp)
+        return current_key is not None and previous_key is not None and previous_key < current_key
 
     def _write_json(self, path_text: str, payload: Any) -> None:
         path = Path(path_text)
@@ -637,6 +990,11 @@ class OptionFlowHistoryStore:
         if math.isnan(number) or math.isinf(number):
             return None
         return number
+
+    @staticmethod
+    def _round_or_none(value: Any, digits: int) -> Optional[float]:
+        number = OptionFlowHistoryStore._safe_float(value)
+        return round(number, digits) if number is not None else None
 
     @staticmethod
     def _change(current_value: Any, previous_value: Any) -> Optional[float]:

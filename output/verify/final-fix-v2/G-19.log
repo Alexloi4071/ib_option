@@ -1,0 +1,19 @@
+﻿FINAL-V2 G-19 snapshot, flow, and surface provenance
+Tested commit: 9a2d083695bd2aba92a6bc691a72222bbda24e42
+Session: offline only. No Gateway, network request, order, cancel, or placeOrder call.
+Commands:
+python -m pytest tests/test_option_flow_history_store.py tests/test_option_snapshot_store.py tests/test_strike_surface_analyzer.py tests/test_module30_unusual_activity.py tests/test_pipeline_option_diagnostics.py -q --tb=short
+python -m py_compile output_layer/option_flow_history_store.py output_layer/option_snapshot_store.py output_layer/strike_surface_analyzer.py calculation_layer/module30_unusual_activity.py
+git diff --check
+Result: 85 passed, 0 failed, 2 warnings.
+
+Changes accepted:
+- Snapshot and flow records retain contract identity, multiplier status, adjusted terms, deliverable status, OI effective-date/source/observation time, quote observation/provenance, and explicit long-ask versus short-bid entry fields.
+- Previous flow snapshots require the same ticker and expiration and a strictly earlier timestamp. Duplicate or ambiguous identities do not compare.
+- Surface history requires same ticker/expiration, a strictly earlier report, verified saved OI history, and identity/terms matching. It no longer pairs rows by strike alone.
+- OI concentration, OI changes, volume/OI, and unusual activity are unavailable when identity or verified OI provenance is absent. Inferred OI remains liquidity-only.
+- Missing Delta produces no flow score and cannot create a directional bias.
+- Premium diagnostics use only a fresh, two-sided, sized, uncrossed, non-estimated quote. Long entry is ask and short entry is bid. Missing multiplier or adjusted deliverable does not get assumed.
+- Module 30 premium sizing uses the verified contract multiplier and carries identity and provenance evidence.
+
+No paper or live acceptance was run because this task was offline provenance work.

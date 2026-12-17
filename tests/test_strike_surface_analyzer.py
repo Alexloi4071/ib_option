@@ -30,6 +30,14 @@ def _option_row(
         'theta': -0.05,
         'vega': 0.12,
         'rho': 0.03,
+        'tradingClass': 'TEST',
+        'currency': 'USD',
+        'multiplier': '100',
+        'is_adjusted': False,
+        'deliverable_status': 'standard_declared',
+        'quote_observed_at': '2026-04-14T10:00:00-04:00',
+        'exchange': 'SMART',
+        'quote_condition': 'regular',
         'open_interest_as_of': '2026-04-14T16:00:00-04:00',
         'open_interest_as_of_source': 'saved_local_oi_history',
     }
@@ -142,6 +150,15 @@ def test_strike_surface_reports_oi_build_and_unusual_activity_from_previous_snap
 
     call_signal_types = [signal['signal_type'] for signal in audit['unusual_activity_signals']['calls']]
     assert 'opening_build' in call_signal_types
+    opening_signal = next(
+        signal for signal in audit['unusual_activity_signals']['calls']
+        if signal['signal_type'] == 'opening_build'
+    )
+    assert opening_signal['contract_identity_key']
+    assert opening_signal['contract_identity']['tradingClass'] == 'TEST'
+    assert opening_signal['metrics']['contract_multiplier'] == 100
+    assert opening_signal['metrics']['quote_observed_at'] == '2026-04-14T10:00:00-04:00'
+    assert opening_signal['metrics']['quote_condition'] == 'regular'
 
 
 def test_strike_surface_resolves_previous_report_from_history_index(tmp_path: Path):
@@ -169,3 +186,77 @@ def test_strike_surface_resolves_previous_report_from_history_index(tmp_path: Pa
 
     resolved = analyzer.resolve_previous_report_path(current_path)
     assert resolved == previous_path.resolve()
+
+
+def test_surface_rejects_previous_report_for_another_ticker_or_expiry():
+    analyzer = StrikeSurfaceAnalyzer()
+    calls = [_option_row(100, 5.8, 6.2, 6.0, 180, 25, 25.0, 0.52)]
+    current = _build_report('2026-04-14T10:00:00-04:00', calls, [])
+
+    other_ticker = _build_report('2026-04-13T10:00:00-04:00', calls, [])
+    other_ticker['raw_data']['ticker'] = 'OTHER'
+    other_expiry = _build_report('2026-04-13T10:00:00-04:00', calls, [])
+    other_expiry['raw_data']['expiration_date'] = '2026-06-19'
+
+    for previous in (other_ticker, other_expiry):
+        audit = analyzer.analyze_report(current, previous)
+        assert audit['comparison_available'] is False
+        assert audit['matched_contract_count'] == 0
+        assert not audit['sides']['call']['top_changes']
+
+
+def test_surface_rejects_future_or_equal_previous_report_time():
+    analyzer = StrikeSurfaceAnalyzer()
+    row = _option_row(100, 5.8, 6.2, 6.0, 180, 25, 25.0, 0.52)
+    current = _build_report('2026-04-14T10:00:00-04:00', [row], [])
+
+    for timestamp in ('2026-04-14T10:00:00-04:00', '2026-04-15T10:00:00-04:00'):
+        previous = _build_report(timestamp, [dict(row)], [])
+        audit = analyzer.analyze_report(current, previous)
+        assert audit['comparison_available'] is False
+        assert audit['comparison_status'] == 'previous_report_not_strictly_earlier'
+
+
+def test_surface_does_not_pair_adjusted_and_standard_contracts_at_same_strike():
+    analyzer = StrikeSurfaceAnalyzer()
+    previous_row = _option_row(100, 5.8, 6.2, 6.0, 100, 25, 25.0, 0.52)
+    current_row = _option_row(100, 5.8, 6.2, 6.0, 260, 25, 25.0, 0.52)
+    current_row.update({
+        'is_adjusted': True,
+        'deliverable': {'shares': 50, 'cash': 500},
+        'deliverable_status': 'present',
+    })
+    previous_row['open_interest_as_of'] = '2026-04-13T16:00:00-04:00'
+    current_row['open_interest_as_of'] = '2026-04-14T16:00:00-04:00'
+    current = _build_report('2026-04-14T10:00:00-04:00', [current_row], [])
+    previous = _build_report('2026-04-13T10:00:00-04:00', [previous_row], [])
+
+    audit = analyzer.analyze_report(current, previous)
+
+    assert audit['comparison_available'] is False
+    assert audit['comparison_status'] == 'no_identity_matched_contracts'
+    assert audit['sides']['call']['matched_contract_count'] == 0
+    assert audit['sides']['call']['focus_rows'][0]['change'] == {}
+
+
+def test_surface_matches_saved_oi_history_by_contract_identity_and_keeps_provenance():
+    analyzer = StrikeSurfaceAnalyzer()
+    previous_row = _option_row(100, 5.8, 6.2, 6.0, 100, 25, 25.0, 0.52)
+    current_row = _option_row(100, 6.0, 6.4, 6.2, 260, 25, 25.0, 0.52)
+    previous_row['open_interest_as_of'] = '2026-04-13T16:00:00-04:00'
+    current_row['open_interest_as_of'] = '2026-04-14T16:00:00-04:00'
+    current = _build_report('2026-04-14T10:00:00-04:00', [current_row], [])
+    previous = _build_report('2026-04-13T10:00:00-04:00', [previous_row], [])
+
+    audit = analyzer.analyze_report(current, previous)
+    row = audit['sides']['call']['focus_rows'][0]
+
+    assert audit['comparison_available'] is True
+    assert row['change']['oi_change'] == 160.0
+    assert row['contract_identity_key']
+    assert row['open_interest_as_of_source'] == 'saved_local_oi_history'
+    assert row['oi_signal_provenance'] == 'verified_saved_history'
+    assert row['change']['oi_change_status'] == 'available'
+    assert row['quote_observed_at'] == '2026-04-14T10:00:00-04:00'
+    assert row['exchange'] == 'SMART'
+    assert row['quote_condition'] == 'regular'

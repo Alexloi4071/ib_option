@@ -10,6 +10,8 @@ from typing import Any, Dict, List, Optional
 
 from output_layer.output_manager import OutputPathManager
 from calculation_layer.module63_feature_store import RecommendationFeatureStore
+from utils.option_contract_terms import resolve_contract_multiplier
+from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
 from output_layer.option_flow_history_store import OptionFlowHistoryStore
 
 logger = logging.getLogger(__name__)
@@ -100,6 +102,9 @@ class OptionSnapshotStore:
         for record in reversed(candidates):
             snapshot = self.load_snapshot(record.get("file_path"))
             if snapshot:
+                metadata = snapshot.get("metadata")
+                if isinstance(metadata, dict):
+                    metadata.setdefault("snapshot_timestamp", record.get("timestamp"))
                 return snapshot
         return None
 
@@ -119,12 +124,17 @@ class OptionSnapshotStore:
                 before_timestamp=timestamp,
             )
 
-        snapshot_path = self.get_snapshot_path(ticker, timestamp)
-        self._write_json(snapshot_path, payload)
+        snapshot_payload = copy.deepcopy(payload)
+        metadata = snapshot_payload.setdefault("metadata", {})
+        if isinstance(metadata, dict):
+            metadata["snapshot_timestamp"] = timestamp
 
-        market_context = payload.get("market_context", {}) or {}
-        metadata = payload.get("metadata", {}) or {}
-        report_reference = payload.get("report_reference", {}) or {}
+        snapshot_path = self.get_snapshot_path(ticker, timestamp)
+        self._write_json(snapshot_path, snapshot_payload)
+
+        market_context = snapshot_payload.get("market_context", {}) or {}
+        metadata = snapshot_payload.get("metadata", {}) or {}
+        report_reference = snapshot_payload.get("report_reference", {}) or {}
 
         index = [
             item
@@ -149,7 +159,7 @@ class OptionSnapshotStore:
             self.flow_history_store.save_observation(
                 ticker=ticker,
                 timestamp=timestamp,
-                snapshot=payload,
+                snapshot=snapshot_payload,
                 previous_snapshot=previous_snapshot,
                 source_snapshot_file=snapshot_path,
             )
@@ -626,31 +636,121 @@ class OptionSnapshotStore:
         market_price = self._pick_market_price(mark_price, mid_price, last_price)
 
         expiration = self._normalize_expiration_text(row.get("expiration")) or default_expiration
-
-        return {
-            "contract_key": f"{expiration or 'unknown'}::{option_type}::{strike:.4f}",
-            "contract_symbol": row.get("contractSymbol", row.get("contract_symbol")),
-            "contract_identity": copy.deepcopy(row.get("contract_identity"))
-            if isinstance(row.get("contract_identity"), dict) else {
+        contract_identity = (
+            copy.deepcopy(row.get("contract_identity"))
+            if isinstance(row.get("contract_identity"), dict)
+            else {
                 key: row.get(key)
                 for key in (
                     "conId", "con_id", "localSymbol", "local_symbol",
                     "tradingClass", "trading_class", "currency", "multiplier",
-                    "right", "ticker", "symbol", "expiration", "expiry", "strike",
+                    "contract_multiplier", "right", "ticker", "symbol", "expiration",
+                    "expiry", "strike", "is_adjusted", "adjusted", "deliverable",
+                    "deliverables", "deliverable_status", "underlying_shares_per_contract",
                 )
                 if row.get(key) is not None
-            },
-            "conId": row.get("conId", row.get("con_id")),
-            "localSymbol": row.get("localSymbol", row.get("local_symbol")),
-            "tradingClass": row.get("tradingClass", row.get("trading_class")),
-            "currency": row.get("currency"),
-            "multiplier": row.get("multiplier", row.get("contract_multiplier")),
-            "right": row.get("right") or ("C" if option_type == "call" else "P"),
+            }
+        )
+        multiplier, multiplier_status = resolve_contract_multiplier(row, contract_identity)
+        bid_size = self._safe_float(row.get('bid_size', row.get('bidSize')))
+        ask_size = self._safe_float(row.get('ask_size', row.get('askSize')))
+        quote_quality = assess_ibkr_quote(row)
+        quote_freshness = quote_quality.get('quote_freshness')
+        reported_freshness = str(row.get('quote_freshness') or row.get('freshness') or '').strip().lower()
+        executable_warnings = {
+            'invalid_quote_value', 'invalid_quote_age', 'stale_quote',
+            'invalid_quote_timestamp', 'quote_freshness_unknown',
+            'delayed_or_frozen_market_data', 'outside_rth',
+            'non_executable_quote_condition', 'one_sided_or_missing_quote',
+            'crossed_market', 'quote_size_unavailable', 'estimated_bid_ask',
+        }
+        quote_is_executable = bool(
+            bid is not None
+            and ask is not None
+            and bid > 0
+            and ask >= bid
+            and row.get('bid_ask_estimated') is False
+            and str(quote_freshness or '').strip().lower() in {'fresh', 'observed_recent'}
+            and reported_freshness in {'fresh', 'observed_recent'}
+            and row.get('market_data_type') in (1, '1', 'Live', 'live')
+            and not executable_warnings.intersection(quote_quality.get('warnings') or [])
+            and bid_size is not None
+            and bid_size > 0
+            and ask_size is not None
+            and ask_size > 0
+        )
+        is_adjusted = row.get(
+            'is_adjusted', row.get('adjusted', contract_identity.get('is_adjusted', contract_identity.get('adjusted')))
+        )
+        deliverable = row.get(
+            'deliverable',
+            row.get(
+                'deliverables',
+                row.get('underlying_deliverable', contract_identity.get('deliverable', contract_identity.get('deliverables'))),
+            ),
+        )
+        underlying_shares = self._safe_float(
+            row.get('underlying_shares_per_contract', contract_identity.get('underlying_shares_per_contract'))
+        )
+        deliverable_status = row.get('deliverable_status', contract_identity.get('deliverable_status'))
+        if deliverable_status is None:
+            if is_adjusted is True and deliverable is None and underlying_shares is None:
+                deliverable_status = 'missing_for_adjusted'
+            elif deliverable is not None or underlying_shares is not None:
+                deliverable_status = 'present'
+            elif is_adjusted is False:
+                deliverable_status = 'standard_declared'
+            else:
+                deliverable_status = 'unknown'
+
+        def first_value(*names: str):
+            for source in (row, contract_identity):
+                for name in names:
+                    value = source.get(name)
+                    if value is not None and str(value).strip():
+                        return value
+            return None
+
+        con_id = first_value('conId', 'con_id')
+        local_symbol = first_value('localSymbol', 'local_symbol')
+        trading_class = first_value('tradingClass', 'trading_class')
+        currency = first_value('currency')
+        identity_status = row.get('identity_status')
+        if identity_status is None:
+            if con_id is not None:
+                identity_status = 'con_id'
+            elif local_symbol is not None:
+                identity_status = 'local_symbol'
+            elif trading_class and currency and multiplier is not None and isinstance(is_adjusted, bool):
+                identity_status = 'terms'
+            else:
+                identity_status = 'unavailable'
+
+        return {
+            "contract_key": f"{expiration or 'unknown'}::{option_type}::{strike:.4f}",
+            "contract_symbol": row.get("contractSymbol", row.get("contract_symbol")),
+            "contract_identity": contract_identity,
+            "identity_status": identity_status,
+            "conId": con_id,
+            "localSymbol": local_symbol,
+            "tradingClass": trading_class,
+            "currency": currency,
+            "multiplier": multiplier,
+            "multiplier_status": multiplier_status,
+            "is_adjusted": is_adjusted,
+            "deliverable": copy.deepcopy(deliverable),
+            "deliverable_status": deliverable_status,
+            "underlying_shares_per_contract": underlying_shares,
+            "right": row.get("right", contract_identity.get("right")) or ("C" if option_type == "call" else "P"),
             "expiration": expiration,
             "option_type": option_type,
             "strike": strike,
             "bid": bid,
             "ask": ask,
+            "long_entry_premium": ask if quote_is_executable else None,
+            "long_entry_premium_source": 'ask' if quote_is_executable else None,
+            "short_entry_premium": bid if quote_is_executable else None,
+            "short_entry_premium_source": 'bid' if quote_is_executable else None,
             "mid_price": mid_price,
             "mark_price": mark_price,
             "last_price": last_price,
@@ -680,6 +780,13 @@ class OptionSnapshotStore:
             "observed_at": row.get("observed_at") or row.get("quote_observed_at"),
             "quote_observed_at": row.get("quote_observed_at") or row.get("observed_at"),
             "quote_age_seconds": self._safe_float(row.get("quote_age_seconds")),
+            "quote_freshness": quote_quality.get('quote_freshness'),
+            "quote_freshness_reason": quote_quality.get('quote_freshness_reason'),
+            "quote_execution_status": row.get('quote_execution_status'),
+            "bid_ask_estimated": row.get('bid_ask_estimated'),
+            "bid_ask_source": row.get('bid_ask_source'),
+            "bid_size": quote_quality.get('bid_size'),
+            "ask_size": quote_quality.get('ask_size'),
             "market_data_type": row.get("market_data_type"),
             "outside_rth": row.get("outside_rth"),
             "exchange": row.get("exchange") or row.get("primaryExchange"),

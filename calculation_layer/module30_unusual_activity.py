@@ -15,6 +15,7 @@ from calculation_layer.ibkr_quote_quality import (
     SAVED_OPEN_INTEREST_AS_OF_SOURCE,
     is_verified_saved_open_interest,
 )
+from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,11 @@ class UnusualActivitySignal:
     strength: float
     description: str
     metrics: Dict[str, Any]
+    contract_identity_key: Optional[str] = None
+    contract_identity: Optional[Dict[str, Any]] = None
+    open_interest_as_of: Optional[str] = None
+    open_interest_as_of_source: Optional[str] = None
+    open_interest_observed_at: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         payload: Dict[str, Any] = {
@@ -36,6 +42,11 @@ class UnusualActivitySignal:
             'strength': float(self.strength),
             'description': self.description,
             'metrics': {},
+            'contract_identity_key': self.contract_identity_key,
+            'contract_identity': self.contract_identity,
+            'open_interest_as_of': self.open_interest_as_of,
+            'open_interest_as_of_source': self.open_interest_as_of_source,
+            'open_interest_observed_at': self.open_interest_observed_at,
         }
         for key, value in self.metrics.items():
             if isinstance(value, (int, float)):
@@ -147,6 +158,8 @@ class UnusualActivityAnalyzer:
             for row in oi_rows
         ):
             return 'inferred'
+        if any(cls._contract_identity_key(row) is None for row in oi_rows):
+            return 'unverified'
         if all(is_verified_saved_open_interest(row) for row in oi_rows):
             return 'verified_saved_history'
         return 'unverified'
@@ -163,7 +176,11 @@ class UnusualActivityAnalyzer:
                 continue
             for row in frame.to_dict('records'):
                 oi = row.get('openInterest', row.get('open_interest'))
-                if UnusualActivityAnalyzer._safe_float(oi) is not None:
+                if (
+                    UnusualActivityAnalyzer._safe_float(oi) is not None
+                    and is_verified_saved_open_interest(row)
+                    and UnusualActivityAnalyzer._contract_identity_key(row) is not None
+                ):
                     current_rows.append(row)
 
         previous_rows = [
@@ -174,8 +191,15 @@ class UnusualActivityAnalyzer:
             and UnusualActivityAnalyzer._safe_float(
                 row.get('openInterest', row.get('open_interest'))
             ) is not None
+            and is_verified_saved_open_interest(row)
+            and UnusualActivityAnalyzer._contract_identity_key(row) is not None
         ]
         if not current_rows or not previous_rows:
+            return False
+
+        current_keys = {UnusualActivityAnalyzer._contract_identity_key(row) for row in current_rows}
+        previous_keys = {UnusualActivityAnalyzer._contract_identity_key(row) for row in previous_rows}
+        if not current_keys.intersection(previous_keys):
             return False
 
         source = 'saved_local_oi_history'
@@ -255,10 +279,11 @@ class UnusualActivityAnalyzer:
             # no OI at all may still expose a volume/premium diagnostic, but
             # they can never produce an OI ratio or OI-zero signal.
             row_oi_verified = is_verified_saved_open_interest(row)
+            contract_identity_key = self._contract_identity_key(row.to_dict())
             if oi is not None and not row_oi_verified:
                 continue
 
-            if allow_oi_derived_signals and row_oi_verified and oi is not None and oi > 0:
+            if allow_oi_derived_signals and row_oi_verified and contract_identity_key is not None and oi is not None and oi > 0:
                 ratio = vol / oi
                 if ratio >= self.HIGH_VOL_OI_RATIO and vol > 50:
                     strength = min(100.0, 35.0 + ratio * 15.0)
@@ -273,10 +298,12 @@ class UnusualActivityAnalyzer:
                                 'volume': vol,
                                 'open_interest': oi,
                                 'ratio': ratio,
+                                **self._oi_provenance_metrics(row.to_dict(), {}),
                             },
+                            **self._signal_identity_fields(row.to_dict()),
                         )
                     )
-            elif allow_oi_derived_signals and row_oi_verified and oi == 0 and vol > 50:
+            elif allow_oi_derived_signals and row_oi_verified and contract_identity_key is not None and oi == 0 and vol > 50:
                 signals.append(
                     UnusualActivitySignal(
                         strike=strike,
@@ -288,12 +315,15 @@ class UnusualActivityAnalyzer:
                             'volume': vol,
                             'open_interest': 0.0,
                             'ratio': None,
+                            **self._oi_provenance_metrics(row.to_dict(), {}),
                         },
+                        **self._signal_identity_fields(row.to_dict()),
                     )
                 )
 
-            total_premium = price * vol * 100.0
-            if total_premium >= self.MIN_PREMIUM:
+            multiplier, multiplier_status = resolve_contract_multiplier(row.to_dict())
+            total_premium = price * vol * multiplier if multiplier is not None else None
+            if total_premium is not None and total_premium >= self.MIN_PREMIUM:
                 strength = min(100.0, 50.0 + total_premium / self.MIN_PREMIUM * 20.0)
                 signals.append(
                     UnusualActivitySignal(
@@ -307,7 +337,11 @@ class UnusualActivityAnalyzer:
                             'volume': vol,
                             'price': price,
                             'open_interest': oi,
+                            'contract_multiplier': multiplier,
+                            'multiplier_status': multiplier_status,
+                            **self._oi_provenance_metrics(row.to_dict(), {}),
                         },
+                        **self._signal_identity_fields(row.to_dict()),
                     )
                 )
 
@@ -330,7 +364,7 @@ class UnusualActivityAnalyzer:
         self,
         current_df: pd.DataFrame,
         option_type: str,
-        previous_lookup: Dict[float, Dict[str, float]],
+        previous_lookup: Dict[str, Dict[str, Any]],
     ) -> List[UnusualActivitySignal]:
         signals: List[UnusualActivitySignal] = []
         if current_df is None or current_df.empty or not previous_lookup:
@@ -342,7 +376,8 @@ class UnusualActivityAnalyzer:
             current_vol = self._safe_float(row.get('volume'))
             if strike is None or current_oi is None:
                 continue
-            previous = previous_lookup.get(strike)
+            contract_identity_key = self._contract_identity_key(row.to_dict())
+            previous = previous_lookup.get(contract_identity_key) if contract_identity_key else None
             if not previous:
                 continue
 
@@ -387,7 +422,9 @@ class UnusualActivityAnalyzer:
                             'oi_change_ratio': oi_change_ratio,
                             'volume': current_vol,
                             'opening_ratio_estimate': change_vs_vol if current_vol > 0 else None,
+                            **self._oi_provenance_metrics(row.to_dict(), previous),
                         },
+                        **self._signal_identity_fields(row.to_dict()),
                     )
                 )
             elif oi_change < 0 and current_vol > 0 and change_vs_vol <= self.CLOSING_FLOW_RATIO:
@@ -408,26 +445,107 @@ class UnusualActivityAnalyzer:
                             'oi_change_ratio': oi_change_ratio,
                             'volume': current_vol,
                             'opening_ratio_estimate': change_vs_vol,
+                            **self._oi_provenance_metrics(row.to_dict(), previous),
                         },
+                        **self._signal_identity_fields(row.to_dict()),
                     )
                 )
 
         return signals
 
     @staticmethod
-    def _build_history_lookup(rows: Optional[List[Dict[str, Any]]]) -> Dict[float, Dict[str, float]]:
-        lookup: Dict[float, Dict[str, float]] = {}
+    def _build_history_lookup(rows: Optional[List[Dict[str, Any]]]) -> Dict[str, Dict[str, Any]]:
+        lookup: Dict[str, Dict[str, Any]] = {}
         for row in rows or []:
-            strike = UnusualActivityAnalyzer._safe_float(row.get('strike'))
-            if strike is None:
+            identity_key = UnusualActivityAnalyzer._contract_identity_key(row)
+            if identity_key is None:
                 continue
             oi = row.get('openInterest', row.get('open_interest'))
             volume = row.get('volume')
-            lookup[strike] = {
+            lookup[identity_key] = {
                 'open_interest': UnusualActivityAnalyzer._safe_float(oi),
                 'volume': UnusualActivityAnalyzer._safe_float(volume),
+                **UnusualActivityAnalyzer._oi_provenance_metrics(row, {}),
             }
         return lookup
+
+    @staticmethod
+    def _contract_identity_key(row: Dict[str, Any]) -> Optional[str]:
+        identity = row.get('contract_identity')
+        identity = identity if isinstance(identity, dict) else {}
+
+        def first(*names: str) -> Any:
+            for source in (row, identity):
+                for name in names:
+                    value = source.get(name)
+                    if value is not None and str(value).strip():
+                        return value
+            return None
+
+        ticker = str(first('ticker', 'symbol') or '').strip().upper()
+        expiration = str(first('expiration', 'expiry') or '').strip()
+        right = str(first('right', 'option_type') or '').strip().upper()
+        strike = UnusualActivityAnalyzer._safe_float(first('strike'))
+        trading_class = first('tradingClass', 'trading_class')
+        currency = first('currency')
+        multiplier, multiplier_status = resolve_contract_multiplier(row, identity)
+        is_adjusted = first('is_adjusted', 'adjusted')
+        deliverable = first('deliverable', 'deliverables', 'underlying_deliverable')
+        shares = first('underlying_shares_per_contract')
+        if (
+            not ticker or not expiration or right not in {'C', 'P', 'CALL', 'PUT'}
+            or strike is None or not trading_class or not currency
+            or multiplier_status != 'valid' or not isinstance(is_adjusted, bool)
+            or (is_adjusted is True and deliverable is None and shares is None)
+        ):
+            return None
+        con_id = first('conId', 'con_id')
+        local_symbol = first('localSymbol', 'local_symbol')
+        terms = '::'.join(map(str, (
+            ticker, expiration, right, f'{strike:.8f}', trading_class, currency,
+            multiplier, is_adjusted, deliverable if deliverable is not None else shares or 'unknown',
+        )))
+        if con_id is not None:
+            return f'conId::{con_id}::{terms}'
+        if local_symbol is not None:
+            return f'localSymbol::{local_symbol}::{terms}'
+        return 'terms::' + terms
+
+    @staticmethod
+    def _signal_identity_fields(row: Dict[str, Any]) -> Dict[str, Any]:
+        identity = row.get('contract_identity')
+        identity = identity if isinstance(identity, dict) else {}
+        return {
+            'contract_identity_key': UnusualActivityAnalyzer._contract_identity_key(row),
+            'contract_identity': identity or None,
+            'open_interest_as_of': row.get('open_interest_as_of') or row.get('openInterestAsOf'),
+            'open_interest_as_of_source': row.get('open_interest_as_of_source'),
+            'open_interest_observed_at': row.get('open_interest_observed_at'),
+        }
+
+    @staticmethod
+    def _oi_provenance_metrics(current: Dict[str, Any], previous: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            'current_open_interest_as_of': current.get('open_interest_as_of') or current.get('openInterestAsOf'),
+            'current_open_interest_as_of_source': current.get('open_interest_as_of_source'),
+            'current_open_interest_observed_at': current.get('open_interest_observed_at'),
+            'previous_open_interest_as_of': previous.get('open_interest_as_of'),
+            'previous_open_interest_as_of_source': previous.get('open_interest_as_of_source'),
+            'previous_open_interest_observed_at': previous.get('open_interest_observed_at'),
+            'contract_identity_key': UnusualActivityAnalyzer._contract_identity_key(current),
+            'contract_identity': current.get('contract_identity'),
+            'contract_multiplier': current.get('contract_multiplier', current.get('multiplier')),
+            'multiplier_status': resolve_contract_multiplier(current)[1],
+            'quote_source_timestamp': current.get('source_timestamp') or current.get('quote_source_timestamp'),
+            'quote_observed_at': current.get('quote_observed_at') or current.get('observed_at'),
+            'exchange': current.get('exchange') or current.get('primaryExchange'),
+            'bid_exchange': current.get('bid_exchange'),
+            'ask_exchange': current.get('ask_exchange'),
+            'quote_condition': current.get('quote_condition') or current.get('quote_conditions'),
+            'quote_condition_source': current.get('quote_condition_source'),
+            'quote_condition_status': current.get('quote_condition_status'),
+            'quote_provenance': current.get('quote_provenance'),
+        }
 
     @staticmethod
     def _safe_float(value: Any) -> Optional[float]:

@@ -5,8 +5,10 @@ import logging
 import math
 import os
 import statistics
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -15,6 +17,7 @@ from calculation_layer.ibkr_quote_quality import (
     INFERRED_OPEN_INTEREST_AS_OF_SOURCE,
     is_verified_saved_open_interest,
 )
+from utils.option_contract_terms import resolve_contract_multiplier
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +91,9 @@ class StrikeSurfaceAnalyzer:
         raw_data = current_report.get('raw_data', {})
         spot = self._safe_float(raw_data.get('current_price'))
         expiration = raw_data.get('expiration_date')
+        comparison_status = self._previous_report_status(current_report, previous_report)
+        if comparison_status != 'verified_earlier_same_ticker_expiry':
+            previous_report = None
         current_calls = self._normalize_chain_rows(raw_data, 'call')
         current_puts = self._normalize_chain_rows(raw_data, 'put')
 
@@ -134,13 +140,25 @@ class StrikeSurfaceAnalyzer:
 
         unusual_activity = self._build_unusual_activity(current_calls, current_puts, previous_calls, previous_puts)
 
+        matched_contracts = (
+            call_side.get('matched_contract_count', 0)
+            + put_side.get('matched_contract_count', 0)
+        )
         return {
             'ticker': raw_data.get('ticker') or current_report.get('metadata', {}).get('ticker'),
             'expiration_date': expiration,
             'current_report_generated_at': current_report.get('metadata', {}).get('generated_at'),
             'previous_report_generated_at': previous_report.get('metadata', {}).get('generated_at') if previous_report else None,
             'underlying_price': self._round_or_none(spot, 4),
-            'comparison_available': previous_report is not None,
+            'comparison_available': matched_contracts > 0,
+            'comparison_status': (
+                'available_identity_matched_history'
+                if matched_contracts > 0
+                else 'no_identity_matched_contracts'
+                if comparison_status == 'verified_earlier_same_ticker_expiry'
+                else comparison_status
+            ),
+            'matched_contract_count': matched_contracts,
             'selection_policy': {
                 'nearby_strikes_each_side': int(max(0, nearby_strikes)),
                 'extra_top_open_interest_strikes': int(max(0, top_oi)),
@@ -294,7 +312,8 @@ class StrikeSurfaceAnalyzer:
             return {
                 'atm_strike': None,
                 'total_rows': 0,
-                'total_open_interest': 0.0,
+                'total_open_interest': None,
+                'matched_contract_count': 0,
                 'focus_rows': [],
                 'top_open_interest': [],
                 'top_changes': [],
@@ -302,10 +321,17 @@ class StrikeSurfaceAnalyzer:
             }
 
         rows = [dict(row) for row in current_rows]
-        previous_lookup = {row['strike']: row for row in previous_rows if row.get('strike') is not None}
-
-        total_oi = sum((row.get('open_interest') or 0.0) for row in rows)
-        positive_oi = [row.get('open_interest') for row in rows if (row.get('open_interest') or 0.0) > 0]
+        previous_lookup = self._unique_identity_lookup(previous_rows)
+        verified_oi_rows = [
+            row for row in rows
+            if row.get('open_interest') is not None
+            and row.get('oi_signal_provenance') == 'verified_saved_history'
+            and row.get('contract_identity_key') is not None
+        ]
+        total_oi = sum((row.get('open_interest') or 0.0) for row in verified_oi_rows)
+        if not verified_oi_rows:
+            total_oi = None
+        positive_oi = [row.get('open_interest') for row in verified_oi_rows if (row.get('open_interest') or 0.0) > 0]
         oi_mean = statistics.fmean(positive_oi) if positive_oi else 0.0
         oi_stdev = statistics.pstdev(positive_oi) if len(positive_oi) >= 2 else 0.0
         oi_change_available = self._oi_comparison_available(rows, previous_rows)
@@ -316,8 +342,16 @@ class StrikeSurfaceAnalyzer:
             atm_idx = min(range(len(rows)), key=lambda idx: abs(rows[idx]['strike'] - spot))
         atm_strike = rows[atm_idx]['strike']
 
+        matched_contract_count = 0
         for idx, row in enumerate(rows):
-            oi_signal_available = row.get('oi_signal_provenance') == 'verified_saved_history'
+            identity_key = row.get('contract_identity_key')
+            previous_row = previous_lookup.get(identity_key) if identity_key else None
+            if previous_row is not None:
+                matched_contract_count += 1
+            oi_signal_available = (
+                row.get('oi_signal_provenance') == 'verified_saved_history'
+                and row.get('contract_identity_key') is not None
+            )
             local_oi_ratio = (
                 self._compute_local_oi_ratio(rows, idx, oi_mean)
                 if oi_signal_available else None
@@ -325,7 +359,7 @@ class StrikeSurfaceAnalyzer:
             oi_value = row.get('open_interest') or 0.0
             oi_share_percent = (
                 (oi_value / total_oi * 100.0)
-                if oi_signal_available and total_oi > 0 else None
+                if oi_signal_available and total_oi is not None and total_oi > 0 else None
             )
             oi_zscore = (
                 ((oi_value - oi_mean) / oi_stdev)
@@ -381,8 +415,13 @@ class StrikeSurfaceAnalyzer:
             row['flags'] = self._build_surface_flags(row)
             row['change'] = self._build_change_payload(
                 row,
-                previous_lookup.get(row['strike']),
-                allow_oi_change=oi_change_available,
+                previous_row,
+                allow_oi_change=(
+                    oi_change_available
+                    and previous_row is not None
+                    and is_verified_saved_open_interest(row)
+                    and is_verified_saved_open_interest(previous_row)
+                ),
                 allow_iv_change=iv_change_available,
             )
 
@@ -394,6 +433,7 @@ class StrikeSurfaceAnalyzer:
             'atm_strike': self._round_or_none(atm_strike, 4),
             'total_rows': len(rows),
             'total_open_interest': self._round_or_none(total_oi, 0),
+            'matched_contract_count': matched_contract_count,
             'focus_rows': focus_rows,
             'top_open_interest': top_open_interest,
             'top_changes': top_changes,
@@ -437,6 +477,123 @@ class StrikeSurfaceAnalyzer:
             and next(iter(current_dates)) > next(iter(previous_dates))
         )
 
+    @classmethod
+    def _previous_report_status(
+        cls,
+        current_report: Dict[str, Any],
+        previous_report: Optional[Dict[str, Any]],
+    ) -> str:
+        if not isinstance(previous_report, dict):
+            return 'no_previous_report'
+        current_raw = current_report.get('raw_data') or {}
+        previous_raw = previous_report.get('raw_data') or {}
+        current_metadata = current_report.get('metadata') or {}
+        previous_metadata = previous_report.get('metadata') or {}
+        current_ticker = str(
+            current_raw.get('ticker') or current_metadata.get('ticker') or ''
+        ).strip().upper()
+        previous_ticker = str(
+            previous_raw.get('ticker') or previous_metadata.get('ticker') or ''
+        ).strip().upper()
+        if not current_ticker or current_ticker != previous_ticker:
+            return 'ticker_mismatch_or_unavailable'
+        current_expiration = str(current_raw.get('expiration_date') or '').strip()
+        previous_expiration = str(previous_raw.get('expiration_date') or '').strip()
+        if not current_expiration or current_expiration != previous_expiration:
+            return 'expiry_mismatch_or_unavailable'
+        current_time = cls._report_timestamp_key(
+            current_metadata.get('generated_at') or current_raw.get('generated_at')
+        )
+        previous_time = cls._report_timestamp_key(
+            previous_metadata.get('generated_at') or previous_raw.get('generated_at')
+        )
+        if current_time is None or previous_time is None:
+            return 'report_timestamp_unavailable'
+        if previous_time >= current_time:
+            return 'previous_report_not_strictly_earlier'
+        return 'verified_earlier_same_ticker_expiry'
+
+    @staticmethod
+    def _report_timestamp_key(value: Any) -> Optional[datetime]:
+        if value is None:
+            return None
+        text = str(value).strip()
+        try:
+            parsed = datetime.fromisoformat(text.replace('Z', '+00:00'))
+        except ValueError:
+            return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=ZoneInfo('America/New_York'))
+        return parsed.astimezone(ZoneInfo('UTC'))
+
+    @classmethod
+    def _unique_identity_lookup(cls, rows: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+        matches: Dict[str, Dict[str, Any]] = {}
+        duplicates: set[str] = set()
+        for row in rows:
+            key = cls._contract_identity_key(row)
+            if key is None:
+                continue
+            if key in matches:
+                duplicates.add(key)
+            matches[key] = row
+        return {key: row for key, row in matches.items() if key not in duplicates}
+
+    @staticmethod
+    def _contract_identity_key(row: Dict[str, Any]) -> Optional[str]:
+        identity = row.get('contract_identity')
+        identity = identity if isinstance(identity, dict) else {}
+
+        def first(*names: str) -> Any:
+            for source in (row, identity):
+                for name in names:
+                    value = source.get(name)
+                    if value is not None and str(value).strip():
+                        return value
+            return None
+
+        ticker = str(first('ticker', 'symbol') or '').strip().upper()
+        expiration = str(first('expiration', 'expiry') or '').strip()
+        right = str(first('right', 'option_type') or '').strip().upper()
+        strike = StrikeSurfaceAnalyzer._safe_float(first('strike'))
+        trading_class = first('tradingClass', 'trading_class')
+        currency = first('currency')
+        multiplier, multiplier_status = resolve_contract_multiplier(row, identity)
+        is_adjusted = first('is_adjusted', 'adjusted')
+        deliverable = first('deliverable', 'deliverables', 'underlying_deliverable')
+        underlying_shares = first('underlying_shares_per_contract')
+        if (
+            not ticker
+            or not expiration
+            or right not in {'C', 'P', 'CALL', 'PUT'}
+            or strike is None
+            or not trading_class
+            or not currency
+            or multiplier_status != 'valid'
+            or not isinstance(is_adjusted, bool)
+            or (is_adjusted is True and deliverable is None and underlying_shares is None)
+        ):
+            return None
+        con_id = first('conId', 'con_id')
+        if con_id is not None:
+            return f'conId::{con_id}'
+        local_symbol = first('localSymbol', 'local_symbol')
+        if local_symbol is not None:
+            return f'localSymbol::{local_symbol}'
+        terms = (
+            ticker,
+            expiration,
+            right,
+            f'{strike:.8f}',
+            str(trading_class),
+            str(currency),
+            str(multiplier),
+            str(is_adjusted),
+            str(first('deliverable_status') or 'unknown'),
+            str(deliverable if deliverable is not None else underlying_shares or 'unknown'),
+        )
+        return 'terms::' + '::'.join(terms)
+
     def _normalize_chain_rows(self, raw_data: Dict[str, Any], option_type: str) -> List[Dict[str, Any]]:
         option_chain = raw_data.get('option_chain') or {}
         key = 'calls' if option_type == 'call' else 'puts'
@@ -460,10 +617,53 @@ class StrikeSurfaceAnalyzer:
             open_interest = self._safe_float(row.get('openInterest', row.get('open_interest')))
             volume = self._safe_float(row.get('volume'))
 
-            normalized_rows.append(
-                {
+            contract_identity = row.get('contract_identity')
+            contract_identity = contract_identity if isinstance(contract_identity, dict) else {}
+            contract = {**contract_identity, **row}
+            identity_fields = (
+                'conId', 'con_id', 'localSymbol', 'local_symbol', 'tradingClass',
+                'trading_class', 'currency', 'multiplier', 'contract_multiplier',
+                'right', 'ticker', 'symbol', 'expiration', 'expiry', 'strike',
+                'is_adjusted', 'adjusted', 'deliverable', 'deliverables',
+                'underlying_deliverable', 'underlying_shares_per_contract',
+            )
+            normalized_identity = {
+                key: contract[key]
+                for key in identity_fields
+                if contract.get(key) is not None
+            }
+            multiplier, multiplier_status = resolve_contract_multiplier(row, contract_identity)
+            is_adjusted = contract.get('is_adjusted', contract.get('adjusted'))
+            deliverable = contract.get('deliverable', contract.get('deliverables', contract.get('underlying_deliverable')))
+            underlying_shares = self._safe_float(contract.get('underlying_shares_per_contract'))
+            if contract.get('deliverable_status') is not None:
+                deliverable_status = contract['deliverable_status']
+            elif is_adjusted is True and deliverable is None and underlying_shares is None:
+                deliverable_status = 'missing_for_adjusted'
+            elif deliverable is not None or underlying_shares is not None:
+                deliverable_status = 'present'
+            elif is_adjusted is False:
+                deliverable_status = 'standard_declared'
+            else:
+                deliverable_status = 'unknown'
+            normalized = {
                     'strike': strike,
                     'option_type': option_type,
+                    'right': contract.get('right') or ('C' if option_type == 'call' else 'P'),
+                    'expiration': contract.get('expiration') or contract.get('expiry') or raw_data.get('expiration_date'),
+                    'ticker': contract.get('ticker') or contract.get('symbol') or raw_data.get('ticker'),
+                    'conId': contract.get('conId', contract.get('con_id')),
+                    'localSymbol': contract.get('localSymbol', contract.get('local_symbol')),
+                    'tradingClass': contract.get('tradingClass', contract.get('trading_class')),
+                    'currency': contract.get('currency'),
+                    'multiplier': multiplier,
+                    'multiplier_status': multiplier_status,
+                    'is_adjusted': is_adjusted,
+                    'deliverable': deliverable,
+                    'deliverable_status': deliverable_status,
+                    'underlying_shares_per_contract': underlying_shares,
+                    'contract_symbol': row.get('contractSymbol', row.get('contract_symbol')),
+                    'contract_identity': normalized_identity,
                     'bid': self._round_or_none(bid, 4),
                     'ask': self._round_or_none(ask, 4),
                     'spread': self._round_or_none((ask - bid) if bid is not None and ask is not None else None, 4),
@@ -472,6 +672,7 @@ class StrikeSurfaceAnalyzer:
                     'last_price': self._round_or_none(last_price, 4),
                     'market_price': self._round_or_none(market_price, 4),
                     'open_interest': self._round_or_none(open_interest, 4),
+                    'open_interest_source': row.get('open_interest_source') or row.get('openInterestSource'),
                     'volume': self._round_or_none(volume, 4),
                     'market_iv': implied_volatility,
                     'delta': self._round_or_none(self._safe_float(row.get('delta')), 6),
@@ -480,7 +681,22 @@ class StrikeSurfaceAnalyzer:
                     'vega': self._round_or_none(self._safe_float(row.get('vega')), 6),
                     'rho': self._round_or_none(self._safe_float(row.get('rho')), 6),
                     'open_interest_as_of': row.get('open_interest_as_of') or row.get('openInterestAsOf'),
+                    'open_interest_as_of_status': row.get('open_interest_as_of_status'),
                     'open_interest_as_of_source': row.get('open_interest_as_of_source'),
+                    'open_interest_observed_at': row.get('open_interest_observed_at'),
+                    'source_timestamp': row.get('source_timestamp') or row.get('quote_source_timestamp'),
+                    'observed_at': row.get('observed_at') or row.get('quote_observed_at'),
+                    'quote_observed_at': row.get('quote_observed_at') or row.get('observed_at'),
+                    'exchange': row.get('exchange') or row.get('primaryExchange'),
+                    'primaryExchange': row.get('primaryExchange'),
+                    'bid_exchange': row.get('bid_exchange'),
+                    'ask_exchange': row.get('ask_exchange'),
+                    'quote_condition': row.get('quote_condition') or row.get('quote_conditions'),
+                    'quote_condition_source': row.get('quote_condition_source'),
+                    'quote_condition_available': row.get('quote_condition_available'),
+                    'quote_condition_status': row.get('quote_condition_status'),
+                    'quote_provenance': row.get('quote_provenance'),
+                    'quote_quality_warnings': list(row.get('quote_quality_warnings') or []),
                     'oi_signal_provenance': (
                         'verified_saved_history'
                         if is_verified_saved_open_interest(row)
@@ -490,7 +706,14 @@ class StrikeSurfaceAnalyzer:
                     ),
                     'contract_symbol': row.get('contractSymbol', row.get('contract_symbol')),
                 }
+            normalized['identity_status'] = row.get('identity_status') or (
+                'con_id' if normalized['conId'] is not None
+                else 'local_symbol' if normalized['localSymbol']
+                else 'terms' if all((normalized['tradingClass'], normalized['currency'], normalized['multiplier'] is not None, is_adjusted is not None))
+                else 'unavailable'
             )
+            normalized['contract_identity_key'] = self._contract_identity_key(normalized)
+            normalized_rows.append(normalized)
 
         normalized_rows.sort(key=lambda item: item['strike'])
         return normalized_rows
@@ -544,7 +767,12 @@ class StrikeSurfaceAnalyzer:
                 notes.append(f'{label} surface is empty in the current snapshot')
                 continue
 
-            positive_oi_rows = [row for row in rows if (row.get('open_interest') or 0.0) > 0]
+            positive_oi_rows = [
+                row for row in rows
+                if (row.get('open_interest') or 0.0) > 0
+                and row.get('oi_signal_provenance') == 'verified_saved_history'
+                and row.get('contract_identity_key') is not None
+            ]
             if not positive_oi_rows:
                 notes.append(
                     f'{label} surface has no positive open interest in the current snapshot; '
@@ -603,8 +831,17 @@ class StrikeSurfaceAnalyzer:
         for row in positive_oi_rows[: max(0, top_oi)]:
             summary.append(
                 {
+                    'contract_identity_key': row.get('contract_identity_key'),
+                    'contract_identity': row.get('contract_identity'),
                     'strike': row['strike'],
                     'open_interest': self._round_or_none(row.get('open_interest'), 0),
+                    'open_interest_as_of': row.get('open_interest_as_of'),
+                    'open_interest_as_of_source': row.get('open_interest_as_of_source'),
+                    'open_interest_observed_at': row.get('open_interest_observed_at'),
+                    'quote_observed_at': row.get('quote_observed_at'),
+                    'quote_condition': row.get('quote_condition'),
+                    'quote_provenance': row.get('quote_provenance'),
+                    'oi_signal_provenance': row.get('oi_signal_provenance'),
                     'oi_share_percent': self._round_or_none(row.get('oi_share_percent'), 4),
                     'oi_zscore': self._round_or_none(row.get('oi_zscore'), 4),
                     'oi_local_ratio': self._round_or_none(row.get('oi_local_ratio'), 4),
@@ -636,9 +873,18 @@ class StrikeSurfaceAnalyzer:
             change = row.get('change') or {}
             summary.append(
                 {
+                    'contract_identity_key': row.get('contract_identity_key'),
+                    'contract_identity': row.get('contract_identity'),
                     'strike': row['strike'],
                     'oi_change': self._round_or_none(change.get('oi_change'), 0),
                     'oi_change_ratio': self._round_or_none(change.get('oi_change_ratio'), 4),
+                    'open_interest_as_of': row.get('open_interest_as_of'),
+                    'open_interest_as_of_source': row.get('open_interest_as_of_source'),
+                    'open_interest_observed_at': row.get('open_interest_observed_at'),
+                    'quote_observed_at': row.get('quote_observed_at'),
+                    'quote_condition': row.get('quote_condition'),
+                    'quote_provenance': row.get('quote_provenance'),
+                    'oi_signal_provenance': row.get('oi_signal_provenance'),
                     'market_price_change': self._round_or_none(change.get('market_price_change'), 4),
                     'iv_change_percent_points': self._round_or_none(change.get('iv_change_percent_points'), 4),
                     'flags': list(change.get('flags') or []),
@@ -764,7 +1010,9 @@ class StrikeSurfaceAnalyzer:
         previous_calls: List[Dict[str, Any]],
         previous_puts: List[Dict[str, Any]],
     ) -> Dict[str, Any]:
-        if not previous_calls and not previous_puts:
+        call_pairs = self._matched_unique_strike_rows(current_calls, previous_calls)
+        put_pairs = self._matched_unique_strike_rows(current_puts, previous_puts)
+        if not call_pairs and not put_pairs:
             return {
                 'calls': [],
                 'puts': [],
@@ -772,11 +1020,13 @@ class StrikeSurfaceAnalyzer:
                 'oi_change_reason': 'no_oi_history',
             }
 
+        matched_previous_calls = [pair[1] for pair in call_pairs]
+        matched_previous_puts = [pair[1] for pair in put_pairs]
         current_calls_df = pd.DataFrame(self._to_uoa_rows(current_calls))
         current_puts_df = pd.DataFrame(self._to_uoa_rows(current_puts))
         history_payload = {
-            'calls': self._to_uoa_rows(previous_calls),
-            'puts': self._to_uoa_rows(previous_puts),
+            'calls': self._to_uoa_rows(matched_previous_calls),
+            'puts': self._to_uoa_rows(matched_previous_puts),
         }
         current_sources = [
             row.get('open_interest_as_of_source')
@@ -785,7 +1035,7 @@ class StrikeSurfaceAnalyzer:
         ]
         previous_sources = [
             row.get('open_interest_as_of_source')
-            for row in (*previous_calls, *previous_puts)
+            for row in (*matched_previous_calls, *matched_previous_puts)
             if row.get('open_interest_as_of_source')
         ]
         if current_sources:
@@ -810,16 +1060,102 @@ class StrikeSurfaceAnalyzer:
         for row in rows:
             payload.append(
                 {
+                    'ticker': row.get('ticker'),
+                    'expiration': row.get('expiration'),
+                    'right': row.get('right'),
+                    'tradingClass': row.get('tradingClass'),
+                    'currency': row.get('currency'),
                     'strike': row.get('strike'),
-                    'volume': row.get('volume') or 0.0,
-                    'openInterest': row.get('open_interest') or 0.0,
-                    'lastPrice': row.get('last_price') or row.get('market_price') or 0.0,
+                    'volume': row.get('volume'),
+                    'openInterest': row.get('open_interest'),
+                    'lastPrice': row.get('last_price') or row.get('market_price'),
+                    'contract_multiplier': row.get('multiplier'),
+                    'is_adjusted': row.get('is_adjusted'),
+                    'deliverable': row.get('deliverable'),
+                    'deliverable_status': row.get('deliverable_status'),
+                    'underlying_shares_per_contract': row.get('underlying_shares_per_contract'),
+                    'contract_identity_key': row.get('contract_identity_key'),
+                    'contract_identity': row.get('contract_identity'),
                     'open_interest_as_of': row.get('open_interest_as_of'),
                     'open_interest_as_of_source': row.get('open_interest_as_of_source'),
+                    'open_interest_observed_at': row.get('open_interest_observed_at'),
+                    'source_timestamp': row.get('source_timestamp'),
+                    'observed_at': row.get('observed_at'),
+                    'quote_observed_at': row.get('quote_observed_at'),
+                    'exchange': row.get('exchange'),
+                    'primaryExchange': row.get('primaryExchange'),
+                    'bid_exchange': row.get('bid_exchange'),
+                    'ask_exchange': row.get('ask_exchange'),
+                    'quote_condition': row.get('quote_condition'),
+                    'quote_condition_source': row.get('quote_condition_source'),
+                    'quote_condition_available': row.get('quote_condition_available'),
+                    'quote_condition_status': row.get('quote_condition_status'),
+                    'quote_provenance': row.get('quote_provenance'),
                     'oi_signal_provenance': row.get('oi_signal_provenance'),
                 }
             )
         return payload
+
+    @classmethod
+    def _matched_unique_strike_rows(
+        cls,
+        current_rows: List[Dict[str, Any]],
+        previous_rows: List[Dict[str, Any]],
+    ) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
+        previous_lookup = cls._unique_identity_lookup(previous_rows)
+        current_lookup = cls._unique_identity_lookup(current_rows)
+        pairs = [
+            (current, previous_lookup[key])
+            for key, current in current_lookup.items()
+            if key in previous_lookup
+            and cls._contract_terms_compatible(current, previous_lookup[key])
+        ]
+        current_strike_counts: Dict[float, int] = {}
+        previous_strike_counts: Dict[float, int] = {}
+        for current, previous in pairs:
+            current_strike_counts[current['strike']] = current_strike_counts.get(current['strike'], 0) + 1
+            previous_strike_counts[previous['strike']] = previous_strike_counts.get(previous['strike'], 0) + 1
+        return [
+            (current, previous)
+            for current, previous in pairs
+            if current['strike'] == previous['strike']
+            and current_strike_counts[current['strike']] == 1
+            and previous_strike_counts[previous['strike']] == 1
+        ]
+
+    @staticmethod
+    def _contract_terms_compatible(
+        current: Dict[str, Any],
+        previous: Dict[str, Any],
+    ) -> bool:
+        current_identity = current.get('contract_identity')
+        previous_identity = previous.get('contract_identity')
+        current_identity = current_identity if isinstance(current_identity, dict) else {}
+        previous_identity = previous_identity if isinstance(previous_identity, dict) else {}
+        aliases = (
+            ('ticker', 'symbol'),
+            ('expiration', 'expiry'),
+            ('right', 'option_type'),
+            ('strike',),
+            ('tradingClass', 'trading_class'),
+            ('currency',),
+            ('multiplier', 'contract_multiplier'),
+            ('is_adjusted', 'adjusted'),
+            ('deliverable', 'deliverables', 'underlying_deliverable'),
+            ('underlying_shares_per_contract',),
+        )
+        for names in aliases:
+            left = next(
+                (source.get(name) for source in (current, current_identity) for name in names if source.get(name) is not None),
+                None,
+            )
+            right = next(
+                (source.get(name) for source in (previous, previous_identity) for name in names if source.get(name) is not None),
+                None,
+            )
+            if left is not None and right is not None and str(left) != str(right):
+                return False
+        return True
 
     def _compute_local_oi_ratio(
         self,
@@ -830,8 +1166,14 @@ class StrikeSurfaceAnalyzer:
         neighbors: List[float] = []
         for neighbor_idx in (idx - 1, idx + 1):
             if 0 <= neighbor_idx < len(rows):
-                neighbor_oi = rows[neighbor_idx].get('open_interest')
-                if neighbor_oi is not None and neighbor_oi > 0:
+                neighbor = rows[neighbor_idx]
+                neighbor_oi = neighbor.get('open_interest')
+                if (
+                    neighbor.get('oi_signal_provenance') == 'verified_saved_history'
+                    and neighbor.get('contract_identity_key') is not None
+                    and neighbor_oi is not None
+                    and neighbor_oi > 0
+                ):
                     neighbors.append(neighbor_oi)
 
         baseline = statistics.fmean(neighbors) if neighbors else oi_mean
