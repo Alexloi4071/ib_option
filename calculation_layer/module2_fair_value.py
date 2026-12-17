@@ -72,6 +72,7 @@ class FairValueResult:
                 if self.time_to_expiration_years is not None else None
             ),
             'expected_dividend': round(self.expected_dividend, 2),
+            'expected_dividend_basis': 'present_value_at_valuation',
             'time_factor': round(self.time_factor, 4),
             'fair_value': round(self.fair_value, 2),
             'forward_price': round(self.fair_value, 2),

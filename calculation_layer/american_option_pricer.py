@@ -244,7 +244,9 @@ class AmericanOptionPricer:
             # 3. Theta: 取 t=2 推至 t=0
             # Theta per year = (f2_1 - f0) / (2 * dt)
             theta_annual = (f2_1 - f0) / (2 * dt) if dt != 0 else 0
-            theta_daily = theta_annual / 252.0  # 轉換為每日衰減 ($/天)
+            # Theta is reported on the same actual/365 calendar-day basis as
+            # the rest of the option pricing pipeline.
+            theta_daily = theta_annual / 365.0
             
         except Exception as e:
             logger.warning(f"⚠ Extracting Greeks from Binomial Tree failed. Using 0s. Error: {e}")

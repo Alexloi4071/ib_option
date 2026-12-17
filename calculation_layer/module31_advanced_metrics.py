@@ -388,7 +388,8 @@ class AdvancedMetricsAnalyzer:
                 gamma = float(row['gamma'])
                 oi = float(row['openInterest'])
                 shares_per_contract = float(row['underlying_shares_per_contract'])
-                gex = gamma * oi * shares_per_contract * current_price
+                # Gamma exposure is USD change for a 1% underlying move.
+                gex = gamma * oi * shares_per_contract * (current_price ** 2) * 0.01
                 total_gex += gex
                 gex_profile[strike] = gex_profile.get(strike, 0.0) + gex
 
@@ -397,7 +398,7 @@ class AdvancedMetricsAnalyzer:
                 gamma = float(row['gamma'])
                 oi = float(row['openInterest'])
                 shares_per_contract = float(row['underlying_shares_per_contract'])
-                gex = -(gamma * oi * shares_per_contract * current_price)
+                gex = -(gamma * oi * shares_per_contract * (current_price ** 2) * 0.01)
                 total_gex += gex
                 gex_profile[strike] = gex_profile.get(strike, 0.0) + gex
 

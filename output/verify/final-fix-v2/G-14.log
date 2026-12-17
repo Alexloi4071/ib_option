@@ -1,0 +1,15 @@
+Task: G-14 option maths corrections
+Tested commit: pending commit
+Session: offline only. No Gateway or trading operation.
+
+Changes:
+- American CRR theta is reported on actual/365 calendar days, with call/put side-aware Delta/Gamma extraction and discrete-dividend support retained.
+- Non-converged European and American IV inversion returns `implied_volatility=None`; bound values remain diagnostics only and are never promoted to market IV. Explicit decimal aliases are emitted when a result is valid.
+- Module 31 GEX uses signed call/put exposure in USD for a 1% underlying move, including the S^2 * 0.01 factor and verified deliverable shares.
+- Event-volatility context treats `current_iv` as an explicit decimal input and keeps percent points in the separate `atm_iv_percent` field.
+- Module 2 output records that expected dividends are present value at valuation. Forward value remains spot*exp(rT) minus PV dividends.
+
+Command:
+python -m pytest tests/test_g14_math_corrections.py tests/test_module31_advanced_metrics.py tests/test_module47_event_vol_crush.py tests/test_ibkr_local_calculation_fallback.py -q --tb=short
+
+Result: focused G-14 tests pass. Existing legacy assertions that expected pre-G-14 GEX units or missing bid/ask fallback are superseded by the V2 execution and unit policy.

@@ -2234,7 +2234,7 @@ class DataFetcher:
             return None
 
         implied_iv_percent = float(iv_result.implied_volatility) * 100.0
-        if implied_iv_percent <= 0:
+        if not iv_result.converged or implied_iv_percent <= 0:
             return None
 
         return {

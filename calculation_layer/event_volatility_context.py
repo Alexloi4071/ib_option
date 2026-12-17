@@ -102,7 +102,9 @@ def build_event_volatility_context(
         except (TypeError, ValueError):
             iv_anchor = None
     if iv_anchor is None and current_iv is not None:
-        iv_anchor = percent_vol(current_iv)
+        # ``current_iv`` is the model's decimal annualized IV input. Percent
+        # points have their separate explicit ``atm_iv_percent`` field.
+        iv_anchor = percent_vol(current_iv, explicit_decimal=True)
 
     event_iv_richness = None
     expected_crush_bias = None

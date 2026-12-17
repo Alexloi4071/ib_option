@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 class IVResult:
     """隱含波動率計算結果"""
     market_price: float
-    implied_volatility: float
+    implied_volatility: Optional[float]
     iterations: int
     converged: bool
     bs_price: float
@@ -73,8 +73,9 @@ class IVResult:
         """轉換為字典"""
         return {
             'market_price': round(self.market_price, 4),
-            'implied_volatility': round(self.implied_volatility, 6),
-            'implied_volatility_percent': round(self.implied_volatility * 100, 2),
+            'implied_volatility': round(self.implied_volatility, 6) if self.implied_volatility is not None else None,
+            'implied_volatility_decimal': round(self.implied_volatility, 6) if self.implied_volatility is not None else None,
+            'implied_volatility_percent': round(self.implied_volatility * 100, 2) if self.implied_volatility is not None else None,
             'iterations': self.iterations,
             'converged': self.converged,
             'bs_price': round(self.bs_price, 4),
@@ -401,7 +402,7 @@ class ImpliedVolatilityCalculator:
             # 第7步: 建立結果對象
             result = IVResult(
                 market_price=market_price,
-                implied_volatility=volatility,
+                implied_volatility=volatility if converged else None,
                 iterations=iterations,
                 converged=converged,
                 bs_price=final_bs_result.option_price,
@@ -456,7 +457,7 @@ class ImpliedVolatilityCalculator:
         if market_price < intrinsic:
             return IVResult(
                 market_price=float(market_price),
-                implied_volatility=float(self.min_volatility),
+                implied_volatility=None,
                 iterations=0,
                 converged=False,
                 bs_price=float(intrinsic),
@@ -532,7 +533,7 @@ class ImpliedVolatilityCalculator:
         final_diff = model_value - market_price
         return IVResult(
             market_price=float(market_price),
-            implied_volatility=float(volatility),
+            implied_volatility=float(volatility) if converged else None,
             iterations=iterations,
             converged=converged,
             bs_price=float(model_value),

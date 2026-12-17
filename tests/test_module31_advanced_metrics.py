@@ -111,7 +111,7 @@ def test_module31_normalizes_open_interest_alias_and_computes_valid_metrics():
     assert result['max_pain_status'] == 'available'
     assert result['gex_status'] == 'available'
     assert result['max_pain'] == 100.0
-    assert result['total_gex'] == 6630.0
+    assert result['total_gex'] == 6763.0
     assert result['warnings'] == []
 
 
@@ -136,7 +136,7 @@ def test_module31_marks_partial_open_interest_as_degraded_but_keeps_real_values(
     assert result['max_pain_status'] == 'degraded'
     assert result['gex_status'] == 'degraded'
     assert result['max_pain'] == 100.0
-    assert result['total_gex'] == 29580.0
+    assert result['total_gex'] == 30172.0
     assert any('partial open interest data' in warning.lower() for warning in result['warnings'])
 
 
