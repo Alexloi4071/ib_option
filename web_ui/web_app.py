@@ -151,5 +151,7 @@ async def get_ai_report(ticker: str):
         return JSONResponse(status_code=500, content={"message": str(e)})
 
 if __name__ == "__main__":
+    if os.environ.get('OPTION_WEB_ENABLE') != '1':
+        raise SystemExit('Web entry disabled by default. Set OPTION_WEB_ENABLE=1 only for an explicit local review.')
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8000)

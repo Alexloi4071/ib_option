@@ -1,0 +1,14 @@
+Task: G-13 Web kill-switch
+Tested commit: pending commit
+Session: offline only. No Gateway or trading operation.
+
+Changes:
+- Both web entry points refuse to start unless `OPTION_WEB_ENABLE=1` is explicitly set.
+- Flask debug mode and `0.0.0.0` binding were removed. The opt-in Flask bind is localhost with debug disabled.
+- Removed the mock data store, mock query branch, and fabricated `_generate_strategy_recommendations` path.
+- No Web UI authentication, CSS, or renderer work was added.
+
+Command:
+python -m pytest tests/test_g13_web_killswitch.py -q --tb=short
+
+Result: 2 passed, 0 failed.

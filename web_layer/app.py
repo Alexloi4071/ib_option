@@ -45,56 +45,6 @@ analysis_system = OptionsAnalysisSystem()
 # 進度追蹤存儲
 progress_store = {}
 
-# MOCK DATA STORE
-MOCK_DATA = {
-    "raw_data": {
-        "analysis_date": "2024-03-20",
-        "current_price": 175.50,
-        "implied_volatility": 24.5,
-        "risk_free_rate": 0.045
-    },
-    "calculations": {
-        "module1_support_resistance": {
-            "support_level": 168.50,
-            "resistance_level": 182.30
-        },
-        "module15_16_black_scholes_greeks": {
-            "bs_data": {
-                "call": {"option_price": 5.40},
-                "put": {"option_price": 4.20}
-            },
-            "greeks_data": {
-                "call": {"delta": 0.55, "gamma": 0.02, "theta": -0.15, "vega": 0.12, "rho": 0.05},
-                "put": {"delta": -0.45, "gamma": 0.02, "theta": -0.14, "vega": 0.12, "rho": -0.04}
-            }
-        },
-        "module20_fundamental_health": {
-            "status": "success",
-            "health_score": 85,
-            "grade": "A",
-            "metrics": {"pe_ratio": 28.5, "profit_margin": 0.25}
-        },
-        "module2_fair_value": {
-            "fair_value": 178.20,
-            "upside": 1.54
-        },
-        "module4_pe_valuation": {
-            "pe_ratio": 28.5,
-            "valuation": "Fair",
-            "fair_pe": 30.0
-        },
-        "module7_long_call": {
-            "scenarios": [],
-            "current_pnl": {"pnl": 120.50, "pnl_percent": 15.2}
-        },
-        "module8_long_put": {
-            "scenarios": [],
-            "current_pnl": {"pnl": -50.20, "pnl_percent": -8.5}
-        }
-    }
-}
-
-
 @app.route('/')
 def index():
     """主頁面"""
@@ -118,15 +68,6 @@ def analyze():
     }
     """
     try:
-        if request.args.get('mock') == 'true':
-            # 模擬延遲以測試 UI Grid Loading
-            time.sleep(1.0)
-            return jsonify({
-                "status": "success", 
-                "data": MOCK_DATA,
-                "message": "Mock Analysis Complete"
-            })
-
         data = request.json
         if not data or ((not data.get('ticker')) and (not data.get('target_date') and not data.get('expiration'))):
              # 兼容 target_date 或 expiration 字段
@@ -248,9 +189,6 @@ def analyze():
                      serializable_results['raw_data'] = convert_to_serializable(results['raw_data'])
 
                 # 4. 生成策略推薦 (如果沒有的話)
-                if 'recommendations' not in serializable_results:
-                    serializable_results['recommendations'] = _generate_strategy_recommendations(serializable_results)
-
                 # 5. 最終序列化檢查
                 # 使用 json.dumps 測試是否真的可序列化，如果有 NaN/Infinity 會被處理
                 json_str = json.dumps(serializable_results, allow_nan=False, default=str)
@@ -331,79 +269,6 @@ def get_expirations():
         logger.error(f"獲取到期日失敗: {e}")
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
-def _generate_strategy_recommendations(data):
-    """
-    生成基本策略推薦
-    """
-    recommendations = []
-    
-    try:
-        raw_data = data.get('raw_data', {})
-        calculations = data.get('calculations', {})
-        
-        # 基本數據
-        current_price = raw_data.get('current_price', 0)
-        iv = raw_data.get('implied_volatility', 0)
-        
-        # Module 18 IV Rank
-        module18 = calculations.get('module18_historical_volatility', {})
-        iv_rank = module18.get('iv_rank', 50)
-        
-        # Module 1 支撐阻力
-        module1 = calculations.get('module1_support_resistance_multi', {})
-        conf90 = module1.get('results', {}).get('90%', {})
-        
-        # 生成推薦邏輯
-        if iv_rank > 70:
-            # 高IV環境 - 推薦賣出策略
-            recommendations.append({
-                'strategy': 'Short Put Credit Spread',
-                'rationale': f'高IV環境 ({iv_rank:.0f}% Rank)，適合賣出波動率收取權利金',
-                'confidence': 'HIGH'
-            })
-        elif iv_rank < 30:
-            # 低IV環境 - 推薦買入策略  
-            recommendations.append({
-                'strategy': 'Long Call',
-                'rationale': f'低IV環境 ({iv_rank:.0f}% Rank)，買入期權成本相對較低',
-                'confidence': 'MEDIUM'
-            })
-        else:
-            # 正常IV環境
-            recommendations.append({
-                'strategy': 'Iron Condor',
-                'rationale': f'正常IV環境 ({iv_rank:.0f}% Rank)，可用中性策略收取時間價值',
-                'confidence': 'MEDIUM'
-            })
-        
-        # 第二推薦基於技術面
-        if conf90 and current_price:
-            support = conf90.get('support', 0)
-            resistance = conf90.get('resistance', 0)
-            
-            if current_price > support * 1.05:  # 價格接近阻力位
-                recommendations.append({
-                    'strategy': 'Bear Call Spread',
-                    'rationale': f'股價接近阻力位 (${resistance:.2f})，適合看漲價差',
-                    'confidence': 'MEDIUM'
-                })
-            elif current_price < resistance * 0.95:  # 價格接近支持位
-                recommendations.append({
-                    'strategy': 'Bull Put Spread', 
-                    'rationale': f'股價接近支持位 (${support:.2f})，適合牛市價差',
-                    'confidence': 'MEDIUM'
-                })
-        
-    except Exception as e:
-        logger.error(f"策略推薦生成失敗: {e}")
-        recommendations = [{
-            'strategy': '觀望',
-            'rationale': '數據不足，建議觀望',
-            'confidence': 'LOW'
-        }]
-    
-    return recommendations
-
 @app.route('/api/system_status', methods=['GET'])
 def system_status():
     """獲取系統狀態"""
@@ -431,10 +296,6 @@ def system_status():
     return jsonify(status)
 
 if __name__ == '__main__':
-    # 開發模式運行
-    print("\n" + "="*70)
-    print("Web GUI 服務已啟動！")
-    print("請在瀏覽器中訪問: http://127.0.0.1:5000")
-    print("按 Ctrl+C 停止服務")
-    print("="*70 + "\n")
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    if os.environ.get('OPTION_WEB_ENABLE') != '1':
+        raise SystemExit('Web entry disabled by default. Set OPTION_WEB_ENABLE=1 only for an explicit local review.')
+    app.run(debug=False, host='127.0.0.1', port=5000)
