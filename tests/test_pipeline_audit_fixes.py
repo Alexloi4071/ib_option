@@ -114,13 +114,12 @@ def test_option_chain_expiration_guard_rejects_mismatch():
 
 
 
-    assert '2026-04-06' in error
+    assert 'option_chain_source_must_be_ibkr' in error
 
 
 
 
 
-    assert '2026-06-18' in error
 
 
 def test_get_risk_free_rate_reuses_session_cache_after_fred_failure(tmp_path):

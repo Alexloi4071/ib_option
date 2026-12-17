@@ -789,5 +789,5 @@ def test_finalize_option_chain_result_ignores_yfinance_last_trade_date_as_expira
         'yfinance',
     )
 
-    assert error is None
-    assert result['expiration'] == '2026-04-13'
+    assert result is None
+    assert 'option_chain_source_must_be_ibkr' in error

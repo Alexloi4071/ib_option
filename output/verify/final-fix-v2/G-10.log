@@ -1,0 +1,14 @@
+Task: G-10 sentinel, unit, and option-chain authority validation
+Tested commit: pending commit
+Session: offline only. No Gateway or trading operation.
+
+Changes:
+- Added finite/range validation for quote and strike fields. Boolean, NaN, infinity, negative, zero and crossed executable quotes are unavailable at the boundary.
+- Added explicit volatility conversion that accepts only declared decimal or percentage units. Unitless 4.5/6.0 is rejected by the strict boundary helper.
+- DataValidator now rejects option chains without an IBKR source and validates both sides before acceptance.
+- DataFetcher finalization rejects RapidAPI, Yahoo and other external option-chain sources even when a legacy fallback flag is supplied.
+
+Command:
+python -m pytest tests/test_g10_field_validation.py tests/test_ibkr_only_option_data.py tests/test_pipeline_audit_fixes.py tests/test_yfinance_resilience.py tests/test_pipeline_option_diagnostics.py -q --tb=short
+
+Result: 100 passed, 1 warning, 0 failed.

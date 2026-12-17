@@ -6,6 +6,7 @@
 import pandas as pd
 import logging
 from datetime import datetime
+from .field_validation import finite_number, validate_option_chain_source, validate_quote_fields
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +108,13 @@ class DataValidator:
         if option_chain is None:
             logger.error("x 期權鏈為None")
             return False
+
+        source_ok, source_reason = validate_option_chain_source(
+            option_chain.get('data_source') or option_chain.get('option_chain_source')
+        )
+        if not source_ok:
+            logger.error("x option chain rejected: %s", source_reason)
+            return False
         
         required_keys = ['calls', 'puts', 'expiration']
         if not all(k in option_chain for k in required_keys):
@@ -125,12 +133,19 @@ class DataValidator:
             return False
         
         # 檢查必需列
-        required_columns = ['strike', 'lastPrice', 'impliedVolatility']
+        required_columns = ['strike']
         
         for col in required_columns:
             if col not in calls.columns or col not in puts.columns:
                 logger.error(f"x 期權鏈缺少列: {col}")
                 return False
+
+        for frame in (calls, puts):
+            for row in frame.to_dict('records'):
+                valid, _errors = validate_quote_fields(row)
+                if not valid:
+                    logger.error("x invalid option row: %s", _errors)
+                    return False
         
         logger.info(f"* 期權鏈數據驗證通過")
         logger.info(f"  Calls: {len(calls)} 個")

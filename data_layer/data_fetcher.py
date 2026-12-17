@@ -5909,6 +5909,13 @@ class DataFetcher:
         if option_chain is None:
             return None, "Option chain result is None"
 
+        from data_layer.field_validation import validate_option_chain_source
+        source_ok, source_reason = validate_option_chain_source(
+            option_chain.get('data_source') or source_name
+        )
+        if not source_ok:
+            return None, f"Option chain rejected: {source_reason}"
+
         normalized_requested_expiration = (
             self._normalize_expiration_value(requested_expiration) or requested_expiration
         )
