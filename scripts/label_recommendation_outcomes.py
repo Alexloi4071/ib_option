@@ -12,8 +12,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import os
-import tempfile
+import math
 import sys
 from copy import deepcopy
 from datetime import datetime
@@ -30,6 +29,37 @@ import yfinance as yf
 from calculation_layer.module68_underlying_outcome_labeler import UnderlyingOutcomeLabeler
 from calculation_layer.module69_option_quote_replay_labeler import OptionQuoteReplayLabeler
 from calculation_layer.module64_meta_labeler import MetaLabeler, parse_optional_bool as _parse_optional_bool
+from output_layer.output_manager import write_text_atomic
+
+
+def positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
+def non_negative_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be zero or greater")
+    return number
+
+
+def non_negative_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a number") from exc
+    if not math.isfinite(number) or number < 0:
+        raise argparse.ArgumentTypeError("must be finite and zero or greater")
+    return number
 
 
 def parse_args() -> argparse.Namespace:
@@ -45,20 +75,20 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Auto-label by replaying saved entry and later exit option quotes.",
     )
-    parser.add_argument("--horizon-days", type=int, default=None, help="Default label horizon in trading days.")
-    parser.add_argument("--exit-after-days", type=int, default=None, help="Minimum calendar days after entry for quote replay exit snapshot.")
-    parser.add_argument("--commission-per-contract", type=float, default=0.0, help="Commission cost deducted per contract.")
-    parser.add_argument("--slippage-per-contract", type=float, default=0.0, help="Slippage cost deducted per contract.")
+    parser.add_argument("--horizon-days", type=positive_int, default=None, help="Default label horizon in trading days.")
+    parser.add_argument("--exit-after-days", type=non_negative_int, default=None, help="Minimum calendar days after entry for quote replay exit snapshot.")
+    parser.add_argument("--commission-per-contract", type=non_negative_float, default=0.0, help="Commission cost deducted per contract.")
+    parser.add_argument("--slippage-per-contract", type=non_negative_float, default=0.0, help="Slippage cost deducted per contract.")
     parser.add_argument("--apply", action="store_true", help="Write labels back to snapshot JSON files.")
-    parser.add_argument("--limit", type=int, default=None, help="Maximum matching snapshots to process.")
-    return parser.parse_args()
+    parser.add_argument("--limit", type=non_negative_int, default=None, help="Maximum matching snapshots to process.")
+    args = parser.parse_args()
+    if not args.manual_csv and not args.auto_underlying and not args.auto_option_quote_replay:
+        parser.error("--manual-csv, --auto-underlying, or --auto-option-quote-replay is required")
+    return args
 
 
 def main() -> int:
     args = parse_args()
-    if not args.manual_csv and not args.auto_underlying and not args.auto_option_quote_replay:
-        raise SystemExit("--manual-csv, --auto-underlying, or --auto-option-quote-replay is required")
-
     labels = load_manual_labels(args.manual_csv) if args.manual_csv else []
     auto_labeler = (
         UnderlyingOutcomeLabeler(price_provider=yfinance_underlying_price_provider)
@@ -236,21 +266,8 @@ def find_label_for_record(
 
 def _atomic_write_json_with_backup(path: Path, payload: Dict[str, Any]) -> None:
     """Write a labelled snapshot atomically and retain the previous bytes."""
-    path = Path(path)
-    backup = path.with_suffix(path.suffix + ".bak")
-    if path.exists():
-        backup.write_bytes(path.read_bytes())
     data = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
-    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    write_text_atomic(path, data, backup_existing=True)
 
 
 def find_exit_snapshot_for_quote_replay(

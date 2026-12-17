@@ -8,6 +8,7 @@ from pathlib import Path
 import json
 from calculation_layer.paper_rth_scheduler import load_collection_batch, merge_collection_batches
 from calculation_layer.ibkr_quote_quality import is_degraded_market_data
+from output_layer.output_manager import write_text_atomic
 from utils.option_contract_terms import resolve_contract_multiplier
 
 
@@ -524,8 +525,11 @@ def label_paper_snapshot(snapshot: Dict[str, Any], *, exit_quote: Dict[str, Any]
 
 def save_paper_snapshot(snapshot: Dict[str, Any], path: str | Path) -> str:
     target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(deepcopy(snapshot), indent=2, ensure_ascii=False), encoding="utf-8")
+    write_text_atomic(
+        target,
+        json.dumps(deepcopy(snapshot), indent=2, ensure_ascii=False) + "\n",
+        backup_existing=True,
+    )
     return str(target)
 
 def load_paper_snapshot(path: str | Path) -> Dict[str, Any]:
@@ -641,9 +645,8 @@ def build_report_from_collection_batches(paths: list[str | Path], *, minimum_sam
 def write_empirical_validation_report(report: Dict[str, Any], output_path: str | Path) -> str:
     """Persist a Paper empirical report as JSON or concise Markdown."""
     target = Path(output_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
     if target.suffix.lower() == ".json":
-        target.write_text(json.dumps(deepcopy(report), indent=2, ensure_ascii=False), encoding="utf-8")
+        write_text_atomic(target, json.dumps(deepcopy(report), indent=2, ensure_ascii=False) + "\n")
     else:
         dataset = report.get("dataset", {})
         collection = report.get("collection", {})
@@ -661,5 +664,5 @@ def write_empirical_validation_report(report: Dict[str, Any], output_path: str |
                  f"- Theta/IV-crush/roll coverage: {timing.get('theta_exit_rule_count', 0)}/{timing.get('iv_crush_exit_rule_count', 0)}/{timing.get('roll_rule_count', 0)}",
                  f"- Calibration: {report.get('calibration_status', 'not_calibrated')}",
                  f"- Readiness: {readiness.get('status', 'unknown')}"]
-        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        write_text_atomic(target, "\n".join(lines) + "\n")
     return str(target)

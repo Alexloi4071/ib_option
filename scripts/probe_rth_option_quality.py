@@ -27,6 +27,37 @@ from data_layer.data_policy import option_chain_rows
 from data_layer.ibkr_client import IBKRClient, normalize_ibkr_expiration, validate_ibkr_session_target
 from calculation_layer.module41_volatility_surface import VolatilitySurface
 from calculation_layer.volatility_units import decimal_vol, percent_field_to_decimal
+from output_layer.output_manager import write_text_atomic
+
+
+def positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
+def positive_finite_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a number") from exc
+    if not math.isfinite(number) or number <= 0:
+        raise argparse.ArgumentTypeError("must be finite and greater than zero")
+    return number
+
+
+def valid_port(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if not 1 <= number <= 65535:
+        raise argparse.ArgumentTypeError("must be between 1 and 65535")
+    return number
 
 
 def parse_args() -> argparse.Namespace:
@@ -34,12 +65,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ranking", required=True, help="Ranking artifact produced by run_cross_ticker_rank_scan.py")
     parser.add_argument("--output", required=True, help="Output JSON path")
     parser.add_argument("--tickers", nargs="+", default=[])
-    parser.add_argument("--top-contracts", type=int, default=12)
-    parser.add_argument("--condition-timeout", type=float, default=1.0)
+    parser.add_argument("--top-contracts", type=positive_int, default=12)
+    parser.add_argument("--condition-timeout", type=positive_finite_float, default=1.0)
     parser.add_argument("--ibkr-mode", choices=("live", "paper"), default=None)
     parser.add_argument("--ibkr-host", default=None)
-    parser.add_argument("--ibkr-port", type=int, default=None)
-    return parser.parse_args()
+    parser.add_argument("--ibkr-port", type=valid_port, default=None)
+    args = parser.parse_args()
+    if Path(args.ranking).resolve() == Path(args.output).resolve():
+        parser.error("--output must be separate from the ranking input")
+    return args
 
 
 def _json_safe(value: Any) -> Any:
@@ -423,7 +457,7 @@ def main() -> int:
     result = _json_safe(run(args))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    write_text_atomic(output, json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
     print(f"output={output}")
     print(f"status={result.get('status')} rth={(result.get('rth_gate') or {}).get('accepted')}")
     return 0 if result.get("status") == "completed" else 2

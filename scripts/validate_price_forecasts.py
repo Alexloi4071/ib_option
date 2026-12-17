@@ -7,6 +7,7 @@ prospectively saved forecast or verified option fill.
 from __future__ import annotations
 
 import argparse
+import math
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -21,6 +22,44 @@ from calculation_layer.forecast_outcome_validation import (
     aware_time, build_forecast_validation_records, evaluate_forecast_record, summarize_forecast_outcomes,
 )
 from calculation_layer.paper_rth_scheduler import _json_safe
+from output_layer.output_manager import write_text_atomic
+
+
+def positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
+def valid_port(value: str) -> int:
+    number = positive_int(value)
+    if number > 65535:
+        raise argparse.ArgumentTypeError("must be between 1 and 65535")
+    return number
+
+
+def valid_client_id(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if not 0 <= number <= 2147483647:
+        raise argparse.ArgumentTypeError("must be between 0 and 2147483647")
+    return number
+
+
+def non_negative_finite_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a number") from exc
+    if not math.isfinite(number) or number < 0:
+        raise argparse.ArgumentTypeError("must be finite and zero or greater")
+    return number
 
 
 def collect_daily_history(
@@ -164,14 +203,16 @@ def main() -> int:
     parser.add_argument('--collect-ibkr-history', action='store_true')
     parser.add_argument('--ibkr-mode', choices=('live', 'paper'), default=None)
     parser.add_argument('--ibkr-host', default=None)
-    parser.add_argument('--ibkr-port', type=int, default=None)
-    parser.add_argument('--client-id', type=int, default=1506)
+    parser.add_argument('--ibkr-port', type=valid_port, default=None)
+    parser.add_argument('--client-id', type=valid_client_id, default=1506)
     parser.add_argument('--as-of', default=None)
-    parser.add_argument('--total-cost-per-contract', type=float, default=None)
+    parser.add_argument('--total-cost-per-contract', type=non_negative_finite_float, default=None)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if bool(args.history_json) == args.collect_ibkr_history:
         parser.error('Choose exactly one of --history-json or --collect-ibkr-history')
+    if args.collect_ibkr_history and args.ibkr_mode is None:
+        parser.error('--collect-ibkr-history requires a stated --paper or --live mode')
     protected = {path.resolve() for path in args.sources}
     if args.history_json:
         protected.add(args.history_json.resolve())
@@ -180,7 +221,8 @@ def main() -> int:
     outputs = (args.output, report_path, history_path) if args.collect_ibkr_history else (args.output, report_path)
     if any(path.resolve() in protected for path in outputs):
         parser.error('Output paths must be separate from source evidence')
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    if len({path.resolve() for path in outputs}) != len(outputs):
+        parser.error('JSON, text, and history output paths must be separate')
     if args.collect_ibkr_history:
         tickers = set()
         for source in args.sources:
@@ -191,14 +233,14 @@ def main() -> int:
             sorted(tickers), client_id=args.client_id, ibkr_mode=args.ibkr_mode,
             ibkr_host=args.ibkr_host, ibkr_port=args.ibkr_port,
         )
-        history_path.write_text(json.dumps(_json_safe(history), ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
+        write_text_atomic(history_path, json.dumps(_json_safe(history), ensure_ascii=False, indent=2, allow_nan=False) + '\n')
     else:
         history = json.loads(args.history_json.read_text(encoding='utf-8-sig'))
     result = validate_sources(args.sources, history=history,
                               as_of=args.as_of or datetime.now(timezone.utc).isoformat(),
                               total_cost_per_contract=args.total_cost_per_contract)
-    args.output.write_text(json.dumps(_json_safe(result), ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
-    report_path.write_text(render_validation(result), encoding='utf-8')
+    write_text_atomic(args.output, json.dumps(_json_safe(result), ensure_ascii=False, indent=2, allow_nan=False) + '\n')
+    write_text_atomic(report_path, render_validation(result))
     print(json.dumps({'output': str(args.output), 'report': str(report_path),
                       'summary': result['summary']}, ensure_ascii=False, indent=2))
     return 0

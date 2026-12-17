@@ -8,6 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from output_layer.output_manager import write_text_atomic
+
 
 FEATURE_SCHEMA_VERSION = "recommendation_feature_v1"
 
@@ -168,8 +170,7 @@ class RecommendationFeatureStore:
 
     def save_record(self, path: str | Path, record: Dict[str, Any]) -> str:
         target = Path(path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+        write_text_atomic(target, json.dumps(record, indent=2, ensure_ascii=False) + "\n")
         return str(target)
 
     def load_record(self, path: str | Path) -> Dict[str, Any]:

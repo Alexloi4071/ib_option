@@ -19,6 +19,8 @@ import subprocess
 import sys
 from typing import Any
 
+from output_layer.output_manager import write_text_atomic
+
 
 def _number(value: Any) -> float | None:
     if value is None or isinstance(value, bool):
@@ -256,9 +258,12 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--run-log", type=Path)
     args = parser.parse_args()
+    run_log = args.run_log or args.output.with_suffix(".run.log")
+    protected_paths = (args.source, args.output, run_log)
+    if len({path.resolve() for path in protected_paths}) != len(protected_paths):
+        parser.error("source, output, and run-log paths must be separate")
     raw = args.source.read_bytes()
     result = audit_snapshot(json.loads(raw.decode("utf-8")))
-    run_log = args.run_log or args.output.with_suffix(".run.log")
     result.update(
         source_file=str(args.source.resolve()),
         source_sha256=hashlib.sha256(raw).hexdigest(),
@@ -270,14 +275,13 @@ def main() -> int:
         },
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    run_log.parent.mkdir(parents=True, exist_ok=True)
-    run_log.write_text(
+    write_text_atomic(args.output, json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
+    write_text_atomic(
+        run_log,
         f"tested_commit={result['provenance']['tested_commit']}\n"
         f"command={result['provenance']['command']}\n"
         f"artifact={args.output.resolve()}\n"
         f"status={result['status']}\n",
-        encoding="utf-8",
     )
     print(json.dumps({key: result[key] for key in ("status", "counts", "error_counts", "limitation_counts",
                                                   "stock_option_observation_gap_seconds")}, ensure_ascii=True, indent=2))

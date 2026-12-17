@@ -22,6 +22,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from calculation_layer.paper_rth_scheduler import load_collection_batch, merge_collection_batches
+from output_layer.output_manager import write_text_atomic
 from utils.options_calendar import previous_trading_day
 
 _EASTERN = ZoneInfo("America/New_York")
@@ -436,6 +437,14 @@ def main() -> int:
     parser.add_argument("--empirical-report", default=None,
                         help="Empirical report whose observation count is checked against the merged batch.")
     args = parser.parse_args()
+    protected_paths = [Path(args.output)]
+    protected_paths.extend(Path(path) for path in (args.source_collection or []))
+    protected_paths.extend(
+        Path(path) for path in (args.canonical_merged, args.empirical_report) if path
+    )
+    resolved_paths = [path.resolve() for path in protected_paths]
+    if len(set(resolved_paths)) != len(resolved_paths):
+        parser.error("--output must be separate from every source artifact")
     result = build_reconciliation(
         args.repo_root,
         source_collection_paths=args.source_collection,
@@ -443,8 +452,7 @@ def main() -> int:
         empirical_report_path=args.empirical_report,
     )
     target = Path(args.output)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_text_atomic(target, json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     print(json.dumps({"output": str(target), "status": result["status"], "observations": result["observation_count"], "labeled": result["labeled_count"], "mismatches": result["mismatches"]}, ensure_ascii=False))
     return 0 if result["status"] == "consistent" else 2
 

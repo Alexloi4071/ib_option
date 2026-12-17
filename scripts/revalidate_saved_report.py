@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
+from output_layer.output_manager import OutputPathManager
 from output_layer.report_generator import ReportGenerator
 
 
@@ -50,6 +51,15 @@ def revalidate_saved_report(
         "note": "\u6b64\u5831\u544a\u7531\u5df2\u4fdd\u5b58\u7684\u6b77\u53f2\u5feb\u7167\u96e2\u7dda\u91cd\u65b0\u7522\u751f\uff0c\u672a\u9023\u7dda\u66f4\u65b0\u5e02\u5834\u8cc7\u6599\uff0c\u4e0d\u80fd\u8996\u70ba\u5373\u6642\u76e4\u4e2d\u8cc7\u6599\u3002",
     }
     report_timestamp = timestamp or f"{resolved_ticker}_revalidated"
+    expected_json_path = Path(
+        OutputPathManager(str(output_dir)).get_output_path(
+            resolved_ticker,
+            "json",
+            f"report_{resolved_ticker}_{report_timestamp}.json",
+        )
+    )
+    if source_path.resolve() == expected_json_path.resolve():
+        raise ValueError("revalidation output must be separate from the source report")
     generator = ReportGenerator(output_dir=str(output_dir))
     return generator.generate(
         ticker=resolved_ticker,
@@ -76,16 +86,21 @@ def main() -> int:
         help="Re-render the saved snapshot without claiming a live refresh was attempted",
     )
     args = parser.parse_args()
-    result = revalidate_saved_report(
-        args.source,
-        output_dir=args.output_dir,
-        ticker=args.ticker,
-        timestamp=args.timestamp,
-        ibkr_mode=args.ibkr_mode,
-        live_refresh_error=args.live_refresh_error,
-        fallback_status=args.fallback_status,
-        snapshot_only=args.snapshot_only,
-    )
+    try:
+        result = revalidate_saved_report(
+            args.source,
+            output_dir=args.output_dir,
+            ticker=args.ticker,
+            timestamp=args.timestamp,
+            ibkr_mode=args.ibkr_mode,
+            live_refresh_error=args.live_refresh_error,
+            fallback_status=args.fallback_status,
+            snapshot_only=args.snapshot_only,
+        )
+    except ValueError as exc:
+        if str(exc) == "revalidation output must be separate from the source report":
+            parser.error(str(exc))
+        raise
     artifact_summary = {
         key: result.get(key)
         for key in ("timestamp", "json_file", "csv_file", "text_file")

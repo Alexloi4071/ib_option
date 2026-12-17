@@ -20,6 +20,17 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from calculation_layer.module63_feature_store import RecommendationFeatureStore
+from output_layer.output_manager import write_text_atomic
+
+
+def non_negative_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be zero or greater")
+    return number
 
 
 def parse_args() -> argparse.Namespace:
@@ -29,7 +40,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", default="output", help="Root output folder containing snapshot indexes.")
     parser.add_argument("--ticker", default=None, help="Optional ticker filter.")
     parser.add_argument("--apply", action="store_true", help="Write feature records back to snapshot JSON files.")
-    parser.add_argument("--limit", type=int, default=None, help="Maximum snapshots to backfill.")
+    parser.add_argument("--limit", type=non_negative_int, default=None, help="Maximum snapshots to backfill.")
     return parser.parse_args()
 
 
@@ -58,7 +69,11 @@ def main() -> int:
         snapshot["outcome_placeholder"] = deepcopy(record.get("outcome") or {})
         changed += 1
         if args.apply:
-            snapshot_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False), encoding="utf-8")
+            write_text_atomic(
+                snapshot_path,
+                json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n",
+                backup_existing=True,
+            )
 
         print(
             f"{'APPLY' if args.apply else 'DRY'} {snapshot_path} "

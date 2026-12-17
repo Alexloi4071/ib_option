@@ -31,6 +31,7 @@ from calculation_layer.cross_ticker_ranker import screen_and_rank
 from data_layer.ibkr_client import IBKRClient, resolve_ibkr_connection_target # Import Client Wrapper
 from data_layer.sqlite_manager import SQLiteManager
 from main import OptionsAnalysisSystem # Import System
+from output_layer.output_manager import write_text_atomic
 
 # 配置日誌
 logging.basicConfig(
@@ -1035,8 +1036,10 @@ class ScannerService:
 
                     # Save to file as backup
                     try:
-                        with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
-                            json.dump(clean_opps, f, default=str, indent=4, ensure_ascii=False)
+                        write_text_atomic(
+                            OUTPUT_FILE,
+                            json.dumps(clean_opps, default=str, indent=4, ensure_ascii=False) + "\n",
+                        )
                         # Save to SQLite
                         self.db.bulk_insert(clean_opps)
                     except Exception as e:
@@ -1046,8 +1049,7 @@ class ScannerService:
                     self.status_message = "Scan Complete. No opportunities found."
                     logger.info("本輪掃描未發現高分機會。")
                     try:
-                        with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
-                            json.dump([], f, ensure_ascii=False)
+                        write_text_atomic(OUTPUT_FILE, "[]\n")
                     except Exception as e:
                         logger.error(f"Failed to clear results file: {e}")
                     
@@ -1216,8 +1218,10 @@ class ScannerService:
                         logger.error(f"Failed to auto-trigger deep analysis in tech loop: {e}")
 
                     try:
-                        with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
-                            json.dump(clean_opps, f, default=str, indent=4, ensure_ascii=False)
+                        write_text_atomic(
+                            OUTPUT_FILE,
+                            json.dumps(clean_opps, default=str, indent=4, ensure_ascii=False) + "\n",
+                        )
                         self.db.bulk_insert(clean_opps)
                     except Exception as e:
                         logger.error(f"Failed to save results: {e}")
@@ -1226,8 +1230,7 @@ class ScannerService:
                     self.status_message = "Tech Scan Complete. No opportunities found."
                     logger.info("本輪技術面掃描未發現符合條件機會。")
                     try:
-                        with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
-                            json.dump([], f, ensure_ascii=False)
+                        write_text_atomic(OUTPUT_FILE, "[]\n")
                     except Exception as e:
                         logger.error(f"Failed to clear results file: {e}")
 

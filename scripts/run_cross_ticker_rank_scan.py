@@ -36,7 +36,7 @@ from data_layer.ibkr_client import (
     resolve_ibkr_connection_target,
     validate_ibkr_session_target,
 )
-from output_layer.output_manager import OutputPathManager
+from output_layer.output_manager import OutputPathManager, write_text_atomic
 from output_layer.option_decision_report import (
     build_ibkr_session_metadata,
     render_expiry_fallback_note,
@@ -44,6 +44,26 @@ from output_layer.option_decision_report import (
 )
 from scanner_service import ScannerService
 from utils.options_calendar import EASTERN, select_listed_expirations
+
+
+def positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
+def valid_port(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if not 1 <= number <= 65535:
+        raise argparse.ArgumentTypeError("must be between 1 and 65535")
+    return number
 
 
 def parse_args() -> argparse.Namespace:
@@ -65,7 +85,7 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument("--screening-json", help="Optional JSON list/object containing screening rows.")
-    parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument("--limit", type=positive_int, default=20)
     parser.add_argument("--output", default="output/cross_ticker_rankings/latest.json")
     parser.add_argument(
         "--user-report-dir", default=None,
@@ -90,8 +110,19 @@ def parse_args() -> argparse.Namespace:
     mode_group.add_argument("--live", action="store_const", const="live", dest="ibkr_mode")
     mode_group.add_argument("--paper", action="store_const", const="paper", dest="ibkr_mode")
     parser.add_argument("--ibkr-host", default=None)
-    parser.add_argument("--ibkr-port", type=int, default=None)
-    return parser.parse_args()
+    parser.add_argument("--ibkr-port", type=valid_port, default=None)
+    args = parser.parse_args()
+    if not args.dry_run and args.ibkr_mode is None:
+        parser.error("a stated --paper or --live mode is required unless --dry-run is explicit")
+    output_path = Path(args.output).resolve()
+    protected_paths = [output_path, output_path.with_suffix(".md")]
+    if args.collection_batch_output:
+        protected_paths.append(Path(args.collection_batch_output).resolve())
+    if args.screening_json:
+        protected_paths.append(Path(args.screening_json).resolve())
+    if len(set(protected_paths)) != len(protected_paths):
+        parser.error("ranking, Markdown, collection, and screening paths must be separate")
+    return args
 
 
 def load_screening(path: str | None) -> List[Any] | None:
@@ -180,13 +211,11 @@ def _write_snapshot_checkpoint(
         'execution_blocked': True,
         'order_submission': 'disabled',
     }
-    output.parent.mkdir(parents=True, exist_ok=True)
-    temporary = output.with_name(output.name + '.tmp')
-    temporary.write_text(
+    write_text_atomic(
+        output,
         json.dumps(_json_safe(checkpoint), indent=2, ensure_ascii=False,
-                   allow_nan=False, default=str), encoding='utf-8',
+                   allow_nan=False, default=str) + "\n",
     )
-    temporary.replace(output)
 
 
 def render_markdown(result: Dict[str, Any]) -> str:
@@ -1322,9 +1351,7 @@ def publish_user_report(
     path = Path(manager.get_output_path(ticker, "txt", f"report_{ticker}_{stamp}.txt"))
     text = render_option_decision_report(_json_safe(result), ticker=tickers[0], source_path=ranking_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
+    write_text_atomic(path, text)
     return str(path)
 
 
@@ -1356,16 +1383,15 @@ def main() -> int:
     result.setdefault("metadata", {})
     result["metadata"].setdefault("schema_version", "option_scan_report_v1")
     result["metadata"]["ibkr_session"] = session_metadata
-    output.parent.mkdir(parents=True, exist_ok=True)
     result["artifacts"] = {"ranking": str(output), "ranking_markdown": str(output.with_suffix('.md'))}
-    output.write_text(json.dumps(_json_safe(result), indent=2, ensure_ascii=False, allow_nan=False, default=str), encoding="utf-8")
+    write_text_atomic(output, json.dumps(_json_safe(result), indent=2, ensure_ascii=False, allow_nan=False, default=str) + "\n")
     markdown = output.with_suffix(".md")
-    markdown.write_text(render_markdown(result), encoding="utf-8")
+    write_text_atomic(markdown, render_markdown(result))
     user_report = publish_user_report(result, output, report_root=args.user_report_dir)
     if user_report:
         result["user_report"] = user_report
         result["artifacts"]["user_report"] = user_report
-        output.write_text(json.dumps(_json_safe(result), indent=2, ensure_ascii=False, allow_nan=False, default=str), encoding="utf-8")
+        write_text_atomic(output, json.dumps(_json_safe(result), indent=2, ensure_ascii=False, allow_nan=False, default=str) + "\n")
         print(f"user_report={user_report}")
     print(f"json={output}")
     print(f"markdown={markdown}")

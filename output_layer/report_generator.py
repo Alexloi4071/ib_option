@@ -17,7 +17,7 @@ import re
 # 導入專門的導出器
 from output_layer.csv_exporter import CSVExporter
 from output_layer.json_exporter import JSONExporter
-from output_layer.output_manager import OutputPathManager
+from output_layer.output_manager import OutputPathManager, write_text_atomic
 from output_layer.strategy_scenario_generator import StrategyScenarioGenerator
 from output_layer.module_consistency_checker import ModuleConsistencyChecker
 
@@ -707,11 +707,12 @@ class ReportGenerator:
         self.output_manager.ensure_directory_exists(os.path.dirname(filepath))
 
         try:
-            with open(filepath, 'w', encoding='utf-8', newline='') as f:
-                if csv_rows:
-                    writer = csv.DictWriter(f, fieldnames=['模塊', '指標', '數值'])
-                    writer.writeheader()
-                    writer.writerows(csv_rows)
+            buffer = StringIO(newline='')
+            if csv_rows:
+                writer = csv.DictWriter(buffer, fieldnames=['模塊', '指標', '數值'])
+                writer.writeheader()
+                writer.writerows(csv_rows)
+            write_text_atomic(filepath, buffer.getvalue())
             logger.info(f"* CSV報告已保存: {filepath}")
         except Exception as e:
             logger.error(f"x CSV報告保存失敗: {filepath} - {e}")
@@ -13643,7 +13644,7 @@ def _final_write_text_report(self, filepath, ticker, analysis_date, raw_data, ca
     text = text.replace('IV 排名變化：不適用 -> 不適用 (差值 不適用)', 'IV 排名變化： 不適用 -> 不適用 (差值 不適用)')
     text = text.replace('價格變化：$384.00 -> $391.20 (+1.88%)', '價格變化： $384.00 -> $391.20 (+1.88%)')
     text = text.replace('策略變化：買入看漲期權 -> 觀望／等待', '策略變化： 買入看漲期權 -> 觀望／等待')
-    Path(filepath).write_text(text, encoding='utf-8')
+    write_text_atomic(filepath, text)
 
 
 ReportGenerator._write_text_report = _final_write_text_report

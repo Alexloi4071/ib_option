@@ -1,80 +1,71 @@
 @echo off
+setlocal
 chcp 65001 >nul
+cd /d "%~dp0"
+
+set "PYTHON_EXE=%~dp0.venv3135\Scripts\python.exe"
+if not exist "%PYTHON_EXE%" set "PYTHON_EXE=%~dp0.venv\Scripts\python.exe"
+if not exist "%PYTHON_EXE%" set "PYTHON_EXE=python"
+
 echo ========================================
 echo 期權分析系統 - 快速開始
 echo ========================================
 echo.
 echo 請選擇操作:
-echo.
-echo 1. 分析 AAPL (Apple)
-echo 2. 分析 MSFT (Microsoft)
-echo 3. 分析 TSLA (Tesla)
-echo 4. 分析 NVDA (NVIDIA)
+echo 1. 分析 AAPL
+echo 2. 分析 MSFT
+echo 3. 分析 TSLA
+echo 4. 分析 NVDA
 echo 5. 自定義股票代碼
 echo 6. 查看幫助
 echo 7. 退出
 echo.
-set /p choice="請輸入選項 (1-7): "
+set /p "choice=請輸入選項 (1-7): "
 
-if "%choice%"=="1" (
-    echo.
-    echo 正在分析 AAPL...
-    python main.py --ticker AAPL
-    goto end
-)
+if "%choice%"=="1" goto AAPL
+if "%choice%"=="2" goto MSFT
+if "%choice%"=="3" goto TSLA
+if "%choice%"=="4" goto NVDA
+if "%choice%"=="5" goto CUSTOM
+if "%choice%"=="6" goto HELP
+if "%choice%"=="7" exit /b 0
+goto INVALID
 
-if "%choice%"=="2" (
-    echo.
-    echo 正在分析 MSFT...
-    python main.py --ticker MSFT
-    goto end
-)
+:AAPL
+"%PYTHON_EXE%" main.py --ticker AAPL
+goto FINISH
 
-if "%choice%"=="3" (
-    echo.
-    echo 正在分析 TSLA...
-    python main.py --ticker TSLA
-    goto end
-)
+:MSFT
+"%PYTHON_EXE%" main.py --ticker MSFT
+goto FINISH
 
-if "%choice%"=="4" (
-    echo.
-    echo 正在分析 NVDA...
-    python main.py --ticker NVDA
-    goto end
-)
+:TSLA
+"%PYTHON_EXE%" main.py --ticker TSLA
+goto FINISH
 
-if "%choice%"=="5" (
-    echo.
-    set /p ticker="請輸入股票代碼 (例: AAPL): "
-    echo.
-    echo 正在分析 %ticker%...
-    python main.py --ticker %ticker%
-    goto end
-)
+:NVDA
+"%PYTHON_EXE%" main.py --ticker NVDA
+goto FINISH
 
-if "%choice%"=="6" (
-    echo.
-    python main.py --help
-    goto end
-)
+:CUSTOM
+set "ticker="
+set /p "ticker=請輸入股票代碼 (例: AAPL): "
+if not defined ticker goto INVALID
+"%PYTHON_EXE%" main.py --ticker "%ticker%"
+goto FINISH
 
-if "%choice%"=="7" (
-    echo.
-    echo 再見！
-    exit /b 0
-)
+:HELP
+"%PYTHON_EXE%" main.py --help
+goto FINISH
 
+:INVALID
+echo 無效的選項或股票代碼。
+exit /b 2
+
+:FINISH
+set "RESULT=%ERRORLEVEL%"
 echo.
-echo 無效的選項，請重新運行。
-
-:end
-echo.
-echo ========================================
-echo 分析完成！
-echo ========================================
-echo.
-echo 報告文件位置: output/ 資料夾
-echo 日誌文件位置: logs/ 資料夾
-echo.
+echo 報告文件位置: output 資料夾
+echo 日誌文件位置: logs 資料夾
 pause
+exit /b %RESULT%

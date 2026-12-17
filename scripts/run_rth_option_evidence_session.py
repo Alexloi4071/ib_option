@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
+from output_layer.output_manager import write_text_atomic
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -27,6 +29,26 @@ from calculation_layer.paper_snapshot_collector import (
 )
 
 
+def positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
+def positive_finite_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a number") from exc
+    if not math.isfinite(number) or number <= 0:
+        raise argparse.ArgumentTypeError("must be finite and greater than zero")
+    return number
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run a read-only Paper/RTH option evidence session.")
     parser.add_argument("--tickers", nargs="+", default=["AAPL", "MSFT", "SKYH"])
@@ -34,18 +56,21 @@ def parse_args() -> argparse.Namespace:
         "--expiration", nargs="+", required=False, default=None,
         help="Optional explicit expirations; when omitted, select IBKR-listed expirations 30–90 calendar days out.",
     )
-    parser.add_argument("--limit", type=int, default=40)
+    parser.add_argument("--limit", type=positive_int, default=40)
     parser.add_argument("--output-dir", default="output/rth_evidence_sessions")
     parser.add_argument("--ranking-output-dir", default="output/cross_ticker_rankings")
     parser.add_argument("--collection-output-dir", default="output/paper_rth")
     parser.add_argument("--user-report-dir", default=None,
                         help="Optional root for the single-ticker TXT report; normally output/.")
-    parser.add_argument("--child-timeout", type=float, default=1800.0)
+    parser.add_argument("--child-timeout", type=positive_finite_float, default=1800.0)
     parser.add_argument("--dry-run", action="store_true")
     mode_group = parser.add_mutually_exclusive_group()
     mode_group.add_argument("--live", action="store_const", const="live", dest="ibkr_mode")
     mode_group.add_argument("--paper", action="store_const", const="paper", dest="ibkr_mode")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.ibkr_mode is None and not args.dry_run:
+        parser.error("a stated --paper or --live mode is required unless --dry-run is explicit")
+    return args
 
 
 def _tail(text: str | bytes | None, limit: int = 20) -> List[str]:
@@ -467,8 +492,8 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / f"rth_option_evidence_session_{session['session_id']}.json"
     md_path = json_path.with_suffix(".md")
-    json_path.write_text(json.dumps(session, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-    md_path.write_text(render_session_markdown(session), encoding="utf-8")
+    write_text_atomic(json_path, json.dumps(session, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+    write_text_atomic(md_path, render_session_markdown(session))
     print(f"session_json={json_path}")
     print(f"session_md={md_path}")
     if session["artifacts"].get("user_report"):

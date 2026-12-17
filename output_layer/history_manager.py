@@ -14,7 +14,7 @@ import json
 import logging
 from typing import Dict, List, Optional, Any
 from datetime import datetime
-from output_layer.output_manager import OutputPathManager
+from output_layer.output_manager import OutputPathManager, write_text_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -71,9 +71,7 @@ class HistoryManager:
         # 保存回文件
         path = self._get_history_path(ticker)
         try:
-            self.output_manager.ensure_directory_exists(os.path.dirname(path))
-            with open(path, 'w', encoding='utf-8') as f:
-                json.dump(index, f, indent=2, ensure_ascii=False)
+            write_text_atomic(path, json.dumps(index, indent=2, ensure_ascii=False) + "\n")
             logger.info(f"已更新歷史索引: {ticker}")
         except Exception as e:
             logger.error(f"保存歷史索引失敗 {ticker}: {e}")

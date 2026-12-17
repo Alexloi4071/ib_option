@@ -6939,7 +6939,8 @@ class DataFetcher:
                 curve = loader(as_of=valuation_day)
                 try:
                     curve_file.parent.mkdir(parents=True, exist_ok=True)
-                    curve_file.write_text(json.dumps(curve), encoding='utf-8')
+                    from output_layer.output_manager import write_text_atomic
+                    write_text_atomic(curve_file, json.dumps(curve) + "\n")
                 except OSError:
                     pass
             except Exception as exc:
@@ -7033,7 +7034,8 @@ class DataFetcher:
                 'timestamp': datetime.now().isoformat(),
                 'source': 'FRED',
             }
-            cache_file.write_text(json.dumps(payload), encoding='utf-8')
+            from output_layer.output_manager import write_text_atomic
+            write_text_atomic(cache_file, json.dumps(payload) + "\n")
         except Exception as cache_exc:
             logger.debug("Risk-free rate cache write failed: %s", cache_exc)
 

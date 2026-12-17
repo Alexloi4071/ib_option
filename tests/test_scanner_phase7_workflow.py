@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from scanner_service import ScannerService, _scanner_calendar_days, _select_scanner_expiration
@@ -130,17 +130,18 @@ def test_scanner_does_not_turn_close_only_snapshot_into_zero_gap_call_signal():
 def test_phase7_workflow_preserves_screening_and_ibkr_provenance():
     service = _service()
     fetcher = _Fetcher()
+    expiration = (datetime.now(timezone.utc).date() + timedelta(days=45)).isoformat()
     result = service.run_cross_ticker_rank_scan(
         fetcher,
         screening_results=[{"symbol": "aapl"}, {"ticker": "AAPL"}, {"symbol": "MSFT"}],
-        expirations=["2026/01/01", "20260101"],
+        expirations=[expiration.replace("-", "/"), expiration.replace("-", "")],
         current_prices={"AAPL": 200.0},
     )
 
     assert result["screening"]["tickers"] == ["AAPL", "MSFT"]
     assert result["screening"]["rows"][0]["screening_row"]["symbol"] == "aapl"
     assert result["requested_count"] == 2
-    assert result["fetch_counts"]["AAPL:2026-01-01"] == 1
+    assert result["fetch_counts"][f"AAPL:{expiration}"] == 1
     assert fetcher.kwargs[0]["current_price"] == 200.0
     assert fetcher.kwargs[0]["stock_info"] == {"current_price": 200.0}
     assert result["fetch_errors"][0]["ticker"] == "MSFT"

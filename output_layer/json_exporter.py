@@ -5,6 +5,7 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 import traceback
 from utils.serialization import CustomJSONEncoder, convert_to_serializable
+from output_layer.output_manager import write_text_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -86,12 +87,15 @@ class JSONExporter:
             export_data['data'] = results
             export_data = convert_to_serializable(export_data)
             
-            # 寫入JSON
-            with open(filepath, 'w', encoding='utf-8') as f:
-                if pretty:
-                    json.dump(export_data, f, ensure_ascii=False, indent=2, cls=CustomJSONEncoder, allow_nan=False)
-                else:
-                    json.dump(export_data, f, ensure_ascii=False, cls=CustomJSONEncoder, allow_nan=False)
+            # Replace the complete export only after serialization succeeds.
+            serialized = json.dumps(
+                export_data,
+                ensure_ascii=False,
+                indent=2 if pretty else None,
+                cls=CustomJSONEncoder,
+                allow_nan=False,
+            )
+            write_text_atomic(filepath, serialized + "\n")
             
             logger.info(f"* JSON導出成功: {filepath}")
             return True

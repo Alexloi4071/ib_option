@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from output_layer.output_manager import write_text_atomic
+
 
 EASTERN = ZoneInfo("America/New_York")
 NUMERIC_FIELDS = (
@@ -333,15 +335,15 @@ def main() -> int:
     parser.add_argument("--followup-date", required=True, help="Later US Eastern calendar date, YYYY-MM-DD")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.output.resolve() == args.source.resolve():
+        parser.error("--output must be separate from the source collection")
     payload = json.loads(args.source.read_text(encoding="utf-8"))
     result = build_comparison(
         payload, ticker=args.ticker, expiration=args.expiration,
         baseline_date=args.baseline_date, followup_date=args.followup_date,
     )
     result["source_file"] = str(args.source.resolve())
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-                           encoding="utf-8")
+    write_text_atomic(args.output, json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
     print(json.dumps({"output": str(args.output), "status": result["status"],
                       "counts": result["counts"], "limitations": result["limitations"]},
                      ensure_ascii=True, indent=2))

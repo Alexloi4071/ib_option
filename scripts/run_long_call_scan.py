@@ -21,6 +21,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from config.settings import settings
 from main import OptionsAnalysisSystem
+from output_layer.output_manager import write_text_atomic
 from utils.options_calendar import next_standard_monthly_expiration
 
 
@@ -94,8 +95,8 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / f"long_call_scan_{timestamp}.json"
     md_path = output_dir / f"long_call_scan_{timestamp}.md"
-    json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    md_path.write_text(render_markdown(payload), encoding="utf-8")
+    write_text_atomic(json_path, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+    write_text_atomic(md_path, render_markdown(payload))
     print(f"json={json_path}")
     print(f"md={md_path}")
     return 0

@@ -74,8 +74,10 @@ def test_backfill_legacy_feature_records_dry_run_and_apply(tmp_path, monkeypatch
             "--apply",
         ],
     )
+    original_bytes = snapshot_path.read_bytes()
     assert backfill_main() == 0
     applied_payload = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    assert snapshot_path.with_suffix(snapshot_path.suffix + ".bak").read_bytes() == original_bytes
     record = applied_payload["feature_record"]
     assert record["schema_version"] == "recommendation_feature_v1"
     assert record["selected_strategy"] == "Long Call"

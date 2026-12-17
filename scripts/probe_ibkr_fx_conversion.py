@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 import sys
 from datetime import datetime, timezone
@@ -20,6 +21,27 @@ from calculation_layer.portfolio_risk_evaluator import (
     normalize_ibkr_positions,
 )
 from data_layer.ibkr_client import IBKRClient, validate_ibkr_session_target
+from output_layer.output_manager import write_text_atomic
+
+
+def positive_finite_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a number") from exc
+    if not math.isfinite(number) or number <= 0:
+        raise argparse.ArgumentTypeError("must be finite and greater than zero")
+    return number
+
+
+def valid_port(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if not 1 <= number <= 65535:
+        raise argparse.ArgumentTypeError("must be between 1 and 65535")
+    return number
 
 
 def parse_args() -> argparse.Namespace:
@@ -27,10 +49,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--base-currency", default=None)
     parser.add_argument("--currencies", nargs="*", default=None)
     parser.add_argument("--output", default="output/paper_rth/ibkr_fx_conversion_probe.json")
-    parser.add_argument("--timeout", type=float, default=4.0)
+    parser.add_argument("--timeout", type=positive_finite_float, default=4.0)
     parser.add_argument("--ibkr-mode", choices=("live", "paper"), default=None)
     parser.add_argument("--ibkr-host", default=None)
-    parser.add_argument("--ibkr-port", type=int, default=None)
+    parser.add_argument("--ibkr-port", type=valid_port, default=None)
     return parser.parse_args()
 
 
@@ -170,8 +192,7 @@ def main() -> int:
     args = parse_args()
     result = _json_safe(run(args))
     output = Path(args.output)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    write_text_atomic(output, json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
     print(f"output={output}")
     print(f"status={result.get('status')} fx_status={(result.get('fx_conversion') or {}).get('status')}")
     return 0 if result.get("status") == "available" else 2

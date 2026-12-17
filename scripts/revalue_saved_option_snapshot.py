@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from calculation_layer.cross_ticker_ranker import joint_decisions_from_rank_rows, scan_and_rank
 from data_layer.freshness import parse_timestamp
 from calculation_layer.snapshot_model_details import build_snapshot_model_details
+from output_layer.output_manager import write_text_atomic
 
 
 _REPORT_FIELDS = (
@@ -199,7 +200,9 @@ def revalue_snapshot(source: str | Path, output_dir: str | Path, *, report_root:
     destination.mkdir(parents=True, exist_ok=True)
     json_path = destination / f"{stem}.json"
     markdown_path = destination / f"{stem}.md"
-    json_path.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    if source_path.resolve() in {json_path.resolve(), markdown_path.resolve()}:
+        raise ValueError("revaluation output must be separate from the source snapshot")
+    write_text_atomic(json_path, json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
 
     lines = [
         "# 歷史 IBKR 期權快照重評",
@@ -283,21 +286,20 @@ def revalue_snapshot(source: str | Path, output_dir: str | Path, *, report_root:
             lines.append(f"  - {names.get(strategy, strategy)}：{details.get('eligible_count', 0)}／{details.get('candidate_count', 0)} 通過。")
             for reason, count in (details.get('selection_blocker_counts') or {}).items():
                 lines.append(f"    {reason}：{count}。")
-    markdown_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    write_text_atomic(markdown_path, "\n".join(lines).rstrip() + "\n")
     # Persist the full recalculated evidence beside the compact summary so the
     # TXT can be audited against its actual inputs, not a different source run.
     from scripts.run_cross_ticker_rank_scan import _json_safe, render_markdown
     from output_layer.option_decision_report import render_option_decision_report
     analysis_path = destination / f'{stem}_analysis.json'
-    analysis_path.write_text(json.dumps(_json_safe(ranked), ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
-    analysis_path.with_suffix('.md').write_text(render_markdown(ranked), encoding='utf-8')
+    write_text_atomic(analysis_path, json.dumps(_json_safe(ranked), ensure_ascii=False, indent=2, allow_nan=False) + '\n')
+    write_text_atomic(analysis_path.with_suffix('.md'), render_markdown(ranked))
     report_files = []
     for ticker in ranked['tickers']:
         match = re.search(r'(\d{8}_\d{6})', source_path.stem)
         stamp = match.group(1) if match else source_path.stem
         report_path = Path(report_root or destination) / ticker / f'report_{ticker}_{stamp}_integrated.txt'
-        report_path.parent.mkdir(parents=True, exist_ok=True)
-        report_path.write_text(render_option_decision_report(ranked, ticker=ticker, source_path=analysis_path), encoding='utf-8')
+        write_text_atomic(report_path, render_option_decision_report(ranked, ticker=ticker, source_path=analysis_path))
         report_files.append(str(report_path))
     return {"json_file": str(json_path), "markdown_file": str(markdown_path),
             'analysis_file': str(analysis_path), 'report_files': report_files, "result": result}
@@ -309,6 +311,11 @@ def main() -> int:
     parser.add_argument("--output-dir", default="output/cross_ticker_rankings")
     parser.add_argument('--user-report-dir', default=None, help='Root for per-ticker integrated TXT reports')
     args = parser.parse_args()
+    source_path = Path(args.source).resolve()
+    output_json = Path(args.output_dir) / f"{Path(args.source).stem}_historical_revaluation.json"
+    output_markdown = output_json.with_suffix(".md")
+    if source_path in {output_json.resolve(), output_markdown.resolve()}:
+        parser.error("revaluation outputs must be separate from the source snapshot")
     result = revalue_snapshot(args.source, args.output_dir, report_root=args.user_report_dir)
     print(json.dumps({key: value for key, value in result.items() if key != "result"}, ensure_ascii=False))
     return 0

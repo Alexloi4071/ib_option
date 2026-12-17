@@ -15,6 +15,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from output_layer.output_manager import write_text_atomic
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -22,6 +24,16 @@ if str(REPO_ROOT) not in sys.path:
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def valid_port(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if not 1 <= number <= 65535:
+        raise argparse.ArgumentTypeError("must be between 1 and 65535")
+    return number
 
 
 def probe_finviz() -> dict:
@@ -172,7 +184,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ibkr-mode", choices=("live", "paper"), default=None)
     parser.add_argument("--ibkr-host", default=None)
-    parser.add_argument("--ibkr-port", type=int, default=None)
+    parser.add_argument("--ibkr-port", type=valid_port, default=None)
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)
     started = time.monotonic()
@@ -195,8 +207,7 @@ def main() -> int:
     result["ibkr"]["elapsed_seconds"] = round(time.monotonic() - probe_start, 3)
     result["elapsed_seconds"] = round(time.monotonic() - started, 3)
     result["completed_at"] = utc_now()
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_text_atomic(args.output, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(result, ensure_ascii=True, indent=2))
     return 0
 

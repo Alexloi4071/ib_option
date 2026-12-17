@@ -22,6 +22,7 @@ import time
 import json
 import os
 from datetime import datetime, timedelta
+from output_layer.output_manager import write_text_atomic
 from typing import Dict, Optional, Any, List
 from utils.secret_sanitizer import sanitize_text
 
@@ -121,8 +122,10 @@ class AlphaVantageClient:
                 'updated_at': datetime.now().isoformat()
             }
             
-            with open(ALPHA_VANTAGE_COUNT_FILE, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
+            write_text_atomic(
+                ALPHA_VANTAGE_COUNT_FILE,
+                json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+            )
             
             logger.debug(f"  保存 Alpha Vantage 計數: {self.daily_request_count}")
         except Exception as e:

@@ -1,6 +1,8 @@
 import logging
 import csv
+from io import StringIO
 from pathlib import Path
+from output_layer.output_manager import write_text_atomic
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 import traceback
@@ -73,15 +75,15 @@ class CSVExporter:
             fieldnames = list(results[0].keys())
             logger.debug(f"  表頭字段: {fieldnames}")
             
-            # 寫入CSV
-            with open(filepath, 'w', newline='', encoding='utf-8') as f:
-                writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter=delimiter)
-                writer.writeheader()
-                
-                for i, row in enumerate(results, 1):
-                    writer.writerow(row)
-                    if i % 100 == 0:
-                        logger.debug(f"  已寫入 {i} 行")
+            buffer = StringIO(newline="")
+            writer = csv.DictWriter(buffer, fieldnames=fieldnames, delimiter=delimiter)
+            writer.writeheader()
+
+            for i, row in enumerate(results, 1):
+                writer.writerow(row)
+                if i % 100 == 0:
+                    logger.debug(f"  已寫入 {i} 行")
+            write_text_atomic(filepath, buffer.getvalue())
             
             logger.info(f"* CSV導出成功: {filepath}")
             logger.info(f"  總行數: {len(results)}")

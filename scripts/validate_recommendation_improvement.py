@@ -13,6 +13,33 @@ if str(REPO_ROOT) not in sys.path:
 from calculation_layer.module67_validation_report import RecommendationValidationReport
 
 
+def positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
+def non_negative_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be zero or greater")
+    return number
+
+
+def minimum_two(value: str) -> int:
+    number = positive_int(value)
+    if number < 2:
+        raise argparse.ArgumentTypeError("must be at least two")
+    return number
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Validate recommendation quality from labeled option feature snapshots."
@@ -20,9 +47,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", default="output", help="Root output folder containing ticker snapshot indexes.")
     parser.add_argument("--report-dir", default="docs/validation", help="Folder where validation reports are written.")
     parser.add_argument("--sample-id", default="snapshot_feature_records", help="Stable label for the validation sample.")
-    parser.add_argument("--min-samples", type=int, default=5, help="Minimum labeled records required for available status.")
-    parser.add_argument("--n-splits", type=int, default=3, help="Purged CV fold count.")
-    parser.add_argument("--embargo-days", type=int, default=1, help="Purged CV embargo window in days.")
+    parser.add_argument("--min-samples", type=positive_int, default=5, help="Minimum labeled records required for available status.")
+    parser.add_argument("--n-splits", type=minimum_two, default=3, help="Purged CV fold count.")
+    parser.add_argument("--embargo-days", type=non_negative_int, default=1, help="Purged CV embargo window in days.")
     return parser.parse_args()
 
 

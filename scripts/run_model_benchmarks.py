@@ -12,6 +12,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from calculation_layer.model_benchmarks import run_model_benchmarks
+from output_layer.output_manager import write_text_atomic
 
 
 def _markdown(result: dict) -> str:
@@ -44,17 +45,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", type=Path, help="寫入 JSON 結果檔")
     parser.add_argument("--markdown", type=Path, help="寫入 Markdown 結果檔")
     args = parser.parse_args(argv)
+    if args.json is not None and args.markdown is not None and args.json.resolve() == args.markdown.resolve():
+        parser.error("--json and --markdown paths must be separate")
 
     result = run_model_benchmarks()
     rendered = json.dumps(result, ensure_ascii=False, indent=2)
     print(rendered)
 
     if args.json:
-        args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(rendered + "\n", encoding="utf-8")
+        write_text_atomic(args.json, rendered + "\n")
     if args.markdown:
-        args.markdown.parent.mkdir(parents=True, exist_ok=True)
-        args.markdown.write_text(_markdown(result), encoding="utf-8")
+        write_text_atomic(args.markdown, _markdown(result))
     return 0 if result.get("status") == "pass" else 1
 
 

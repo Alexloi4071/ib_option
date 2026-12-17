@@ -4,8 +4,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 from pathlib import Path
 import json
-import os
-import tempfile
+from output_layer.output_manager import write_text_atomic
 
 REVIEW_STATES = {"pending_review", "approved", "rejected", "modified"}
 
@@ -26,8 +25,7 @@ def create_review_record(recommendation: Dict[str, Any], *, decision: str = "pen
 def save_review_record(record: Dict[str, Any], path: str | Path) -> str:
     """Persist an immutable review record as UTF-8 JSON."""
     target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(deepcopy(record), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_text_atomic(target, json.dumps(deepcopy(record), indent=2, ensure_ascii=False) + "\n")
     return str(target)
 
 def load_review_record(path: str | Path) -> Dict[str, Any]:
@@ -177,13 +175,9 @@ def apply_review_to_saved_report(report_path: str | Path, record: Dict[str, Any]
     summary = report.setdefault("report_summary", {})
     if isinstance(summary.get("final_trade_plan"), dict):
         summary["final_trade_plan"] = _apply_review_terms_to_plan(summary["final_trade_plan"], record)
-    fd, temp_name = tempfile.mkstemp(prefix=f"{target.stem}_", suffix=".tmp", dir=str(target.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(report, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
-        os.replace(temp_name, target)
-    finally:
-        if os.path.exists(temp_name):
-            os.unlink(temp_name)
+    write_text_atomic(
+        target,
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+        backup_existing=True,
+    )
     return {"status": "updated", "report_path": str(target), "review_status": record.get("status")}

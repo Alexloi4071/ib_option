@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from output_layer.output_manager import OutputPathManager
+from output_layer.output_manager import OutputPathManager, write_text_atomic
 from calculation_layer.module63_feature_store import RecommendationFeatureStore
 from utils.option_contract_terms import resolve_contract_multiplier
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote
@@ -430,7 +430,7 @@ class OptionSnapshotStore:
             ensure_ascii=False,
             allow_nan=False,
         )
-        path.write_text(serialized, encoding="utf-8")
+        write_text_atomic(path, serialized)
 
     @classmethod
     def _json_safe(cls, value: Any) -> Any:

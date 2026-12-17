@@ -23,6 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from output_layer.output_manager import write_text_atomic
 from calculation_layer.cross_ticker_ranker import (
     _candidate_gate_audit,
     candidates_from_snapshots,
@@ -688,20 +689,22 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--run-log", type=Path)
     args = parser.parse_args()
-    if args.output.resolve() in {path.resolve() for path in (args.source, args.report) if path}:
-        parser.error("--output must be separate from the source evidence and report")
     run_log = args.run_log or args.output.with_suffix(".run.log")
+    protected_paths = [args.source, args.output, run_log]
+    if args.report is not None:
+        protected_paths.append(args.report)
+    if len({path.resolve() for path in protected_paths}) != len(protected_paths):
+        parser.error("source, report, output, and run-log paths must be separate")
     result = audit(args.source, report=args.report)
     result["provenance"] = _provenance(run_log=run_log)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    run_log.parent.mkdir(parents=True, exist_ok=True)
-    run_log.write_text(
+    write_text_atomic(args.output, json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
+    write_text_atomic(
+        run_log,
         "tested_commit=" + str(result["provenance"]["tested_commit"]) + "\n"
         + "command=" + result["provenance"]["command"] + "\n"
         + "artifact=" + str(args.output.resolve()) + "\n"
         + "status=" + str(result["status"]) + "\n",
-        encoding="utf-8",
     )
     print(json.dumps({
         "status": result["status"],

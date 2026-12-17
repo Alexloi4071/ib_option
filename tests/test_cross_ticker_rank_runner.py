@@ -35,15 +35,20 @@ def test_runner_dry_run_is_read_only_and_does_not_connect(tmp_path):
 def test_atomic_checkpoint_preserves_prior_file_on_replace_error(tmp_path, monkeypatch):
     from pathlib import Path
     import pytest
+    from output_layer import output_manager
     from scripts.run_cross_ticker_rank_scan import _write_snapshot_checkpoint
 
     output = tmp_path / 'ranking.partial.json'
     output.write_text('{"prior": true}', encoding='utf-8')
 
-    def fail_replace(self, target):
-        raise PermissionError('file locked')
+    real_replace = output_manager.os.replace
 
-    monkeypatch.setattr(Path, 'replace', fail_replace)
+    def fail_replace(source, destination):
+        if Path(destination) == output:
+            raise PermissionError('file locked')
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(output_manager.os, 'replace', fail_replace)
     with pytest.raises(PermissionError, match='file locked'):
         _write_snapshot_checkpoint(output, {'snapshots': {}}, {})
     assert json.loads(output.read_text(encoding='utf-8')) == {'prior': True}

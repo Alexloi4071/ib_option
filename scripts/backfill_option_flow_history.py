@@ -13,6 +13,17 @@ if str(REPO_ROOT) not in sys.path:
 
 from output_layer.option_snapshot_store import OptionSnapshotStore
 from output_layer.output_manager import OutputPathManager
+from output_layer.output_manager import write_bytes_atomic
+
+
+def non_negative_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be zero or greater")
+    return number
 
 
 def parse_args() -> argparse.Namespace:
@@ -23,7 +34,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ticker", default=None, help="Optional ticker filter, e.g. NVDA or QQQ.")
     parser.add_argument("--apply", action="store_true", help="Write flow-history files. Default is dry-run.")
     parser.add_argument("--overwrite", action="store_true", help="Overwrite existing option_flow_*.json files.")
-    parser.add_argument("--limit", type=int, default=None, help="Maximum snapshots to process after filtering.")
+    parser.add_argument("--limit", type=non_negative_int, default=None, help="Maximum snapshots to process after filtering.")
     return parser.parse_args()
 
 
@@ -116,6 +127,18 @@ def backfill_option_flow_history(
                 summary["would_write"] += 1
                 try:
                     if apply:
+                        flow_file = Path(flow_path)
+                        if exists:
+                            write_bytes_atomic(
+                                str(flow_file) + ".bak",
+                                flow_file.read_bytes(),
+                            )
+                        index_file = Path(store.flow_history_store.get_index_path(ticker_symbol))
+                        if index_file.exists():
+                            write_bytes_atomic(
+                                str(index_file) + ".bak",
+                                index_file.read_bytes(),
+                            )
                         store.flow_history_store.save_observation(
                             ticker=ticker_symbol,
                             timestamp=timestamp,

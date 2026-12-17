@@ -10,11 +10,58 @@ import os
 import re
 import shutil
 import logging
+import tempfile
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
+
+
+def write_bytes_atomic(path: str, content: bytes, *, backup_existing: bool = False) -> str:
+    """Replace a file atomically and optionally preserve its previous bytes."""
+    target = os.fspath(path)
+    parent = os.path.dirname(os.path.abspath(target))
+    os.makedirs(parent, exist_ok=True)
+    if backup_existing and os.path.exists(target):
+        with open(target, "rb") as source:
+            old_content = source.read()
+        backup_path = target + ".bak"
+        _replace_bytes_atomically(backup_path, old_content)
+    _replace_bytes_atomically(target, content)
+    return target
+
+
+def write_text_atomic(
+    path: str,
+    content: str,
+    *,
+    encoding: str = "utf-8",
+    backup_existing: bool = False,
+) -> str:
+    """Write text through a same-directory temporary file and atomic replace."""
+    return write_bytes_atomic(
+        path,
+        content.encode(encoding),
+        backup_existing=backup_existing,
+    )
+
+
+def _replace_bytes_atomically(path: str, content: bytes) -> None:
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    descriptor, temporary_path = tempfile.mkstemp(
+        prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=parent,
+    )
+    try:
+        with os.fdopen(descriptor, "wb") as temporary:
+            temporary.write(content)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
 
 
 @dataclass
@@ -203,9 +250,7 @@ class OutputPathManager:
         # 確保目錄存在
         self.ensure_directory_exists(os.path.dirname(output_path))
         
-        # 保存檔案
-        with open(output_path, 'w', encoding=encoding) as f:
-            f.write(content)
+        write_text_atomic(output_path, content, encoding=encoding)
         
         logger.info(f"Saved file: {output_path}")
         return output_path

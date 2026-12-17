@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
-from output_layer.output_manager import OutputPathManager
+from output_layer.output_manager import OutputPathManager, write_text_atomic
 from calculation_layer.ibkr_quote_quality import assess_ibkr_quote, is_verified_saved_open_interest
 from utils.option_contract_terms import resolve_contract_multiplier
 
@@ -962,7 +962,7 @@ class OptionFlowHistoryStore:
             ensure_ascii=False,
             allow_nan=False,
         )
-        path.write_text(serialized, encoding="utf-8")
+        write_text_atomic(path, serialized)
 
     @classmethod
     def _json_safe(cls, value: Any) -> Any:

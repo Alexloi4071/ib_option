@@ -46,6 +46,7 @@ def test_review_decision_updates_linked_saved_report(tmp_path):
         'calculations': {'review_reference': {'status': 'pending_review', 'path': str(review_path)}},
         'report_summary': {'final_trade_plan': {'action': 'Long Call', 'execution_ready': True, 'strike': 100}},
     }), encoding='utf-8')
+    original_report = report_path.read_bytes()
     attach_review_report(review_path, report_path, ticker='AAPL', analysis_date='2026-09-26')
     updated = decide_review_record(review_path, decision='modified', reviewer='analyst', modifications={'strike': 102})
     assert updated['report_update']['status'] == 'updated'
@@ -54,6 +55,7 @@ def test_review_decision_updates_linked_saved_report(tmp_path):
     assert plan['review_status'] == 'modified'
     assert plan['strike'] == 102
     assert report['metadata']['review_reference']['record']['reviewer'] == 'analyst'
+    assert report_path.with_suffix(report_path.suffix + '.bak').read_bytes() == original_report
 
 def test_default_review_path_is_ticker_scoped(tmp_path):
     assert str(default_review_path(tmp_path, 'aapl', timestamp='20260101_010101')).endswith('AAPL\\reviews\\review_AAPL_20260101_010101.json')

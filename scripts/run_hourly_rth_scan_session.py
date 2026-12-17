@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 import time
@@ -15,6 +16,8 @@ from datetime import datetime, time as dt_time, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
+
+from output_layer.output_manager import write_text_atomic
 
 # The scheduled runner is often launched from a Windows cp950 console.  Keep
 # child-process output readable when it contains symbols or Chinese diagnostics
@@ -43,6 +46,46 @@ EASTERN = ZoneInfo("America/New_York")
 NYSE_CALENDAR = market_calendars.get_calendar("NYSE") if market_calendars is not None else None
 
 
+def positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
+def non_negative_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be zero or greater")
+    return number
+
+
+def positive_finite_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a number") from exc
+    if not math.isfinite(number) or number <= 0:
+        raise argparse.ArgumentTypeError("must be finite and greater than zero")
+    return number
+
+
+def non_negative_finite_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a number") from exc
+    if not math.isfinite(number) or number < 0:
+        raise argparse.ArgumentTypeError("must be finite and zero or greater")
+    return number
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run hourly IBKR paper long-call scans during the current RTH session."
@@ -50,15 +93,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tickers", nargs="+", default=DEFAULT_TICKERS)
     parser.add_argument("--expiration", default=None,
                         help="Option expiry; defaults to the next standard monthly expiry.")
-    parser.add_argument("--interval-minutes", type=float, default=60.0)
-    parser.add_argument("--max-runs", type=int, default=None)
+    parser.add_argument("--interval-minutes", type=positive_finite_float, default=60.0)
+    parser.add_argument("--max-runs", type=positive_int, default=None)
     parser.add_argument("--output-dir", default="output/hourly_rth_sessions")
     parser.add_argument("--scan-output-dir", default="output/long_call_scans")
     parser.add_argument("--output-root", default="output")
     parser.add_argument("--collection-batch", nargs="*", default=[], help="Paper collection batch JSON files for empirical report")
-    parser.add_argument("--horizon-days", type=int, default=3)
-    parser.add_argument("--quote-replay-after-minutes", type=float, default=60.0)
-    parser.add_argument("--quote-replay-limit", type=int, default=20)
+    parser.add_argument("--horizon-days", type=positive_int, default=3)
+    parser.add_argument("--quote-replay-after-minutes", type=non_negative_finite_float, default=60.0)
+    parser.add_argument("--quote-replay-limit", type=positive_int, default=20)
     parser.add_argument("--wait-for-open", action="store_true", help="Wait until today's RTH open instead of exiting.")
     parser.add_argument("--run-outside-rth", action="store_true", help="Allow scans outside RTH; useful for tests.")
     parser.add_argument("--dry-run", action="store_true", help="Print commands and write a session summary without executing.")
@@ -76,14 +119,14 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Skip validation report regeneration when the session exits after RTH close.",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.ibkr_mode is None and not args.dry_run and not args.no_ibkr:
+        parser.error("a stated --paper or --live mode is required for an IBKR run")
+    return args
 
 
 def main() -> int:
     args = parse_args()
-    if args.ibkr_mode is None and not args.dry_run and not args.no_ibkr:
-        print("no IBKR mode stated — use --live or --paper")
-        return 2
     if not args.expiration:
         args.expiration = next_standard_monthly_expiration(
             reference_date=datetime.now(EASTERN).date(),
@@ -393,8 +436,8 @@ def write_session_summary(output_dir: Path, session_id: str, session: Dict[str, 
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / f"hourly_rth_session_{session_id}.json"
     md_path = output_dir / f"hourly_rth_session_{session_id}.md"
-    json_path.write_text(json.dumps(session, indent=2, ensure_ascii=False), encoding="utf-8")
-    md_path.write_text(render_markdown(session), encoding="utf-8")
+    write_text_atomic(json_path, json.dumps(session, indent=2, ensure_ascii=False) + "\n")
+    write_text_atomic(md_path, render_markdown(session))
     return {"json": json_path, "markdown": md_path}
 
 

@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from output_layer.output_manager import write_text_atomic
 from calculation_layer.module65_purged_cv_backtester import PurgedCVBacktester
 from calculation_layer.module64_meta_labeler import parse_optional_bool
 from calculation_layer.module66_probability_calibration import ProbabilityCalibrator
@@ -122,11 +123,10 @@ class RecommendationValidationReport:
 
     def write_report(self, report: Dict[str, Any], output_path: str | Path) -> str:
         path = Path(output_path)
-        path.parent.mkdir(parents=True, exist_ok=True)
         if path.suffix.lower() == ".json":
-            path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            write_text_atomic(path, json.dumps(report, indent=2, ensure_ascii=False) + "\n")
         else:
-            path.write_text(self.format_markdown(report), encoding="utf-8")
+            write_text_atomic(path, self.format_markdown(report))
         return str(path)
 
     def format_markdown(self, report: Dict[str, Any]) -> str:

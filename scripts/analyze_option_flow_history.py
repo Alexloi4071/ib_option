@@ -16,6 +16,16 @@ from output_layer.option_flow_history_store import OptionFlowHistoryStore
 from output_layer.output_manager import OutputPathManager
 
 
+def positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a whole number") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Inspect saved contract-level option flow history without fetching new market data."
@@ -23,7 +33,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", default="output", help="Root output folder containing ticker reports.")
     parser.add_argument("--ticker", required=True, help="Ticker to inspect, e.g. NVDA or QQQ.")
     parser.add_argument("--timestamp", default=None, help="Optional flow observation timestamp.")
-    parser.add_argument("--expirations", type=int, default=5, help="Limit summary to the first N expirations.")
+    parser.add_argument("--expirations", type=positive_int, default=5, help="Limit summary to the first N expirations.")
     parser.add_argument("--json", action="store_true", help="Print JSON instead of text.")
     return parser.parse_args()
 

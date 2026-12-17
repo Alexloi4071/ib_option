@@ -1,5 +1,6 @@
 import json
 import sys
+from pathlib import Path
 
 from scripts.label_ranking_collection import main
 
@@ -14,14 +15,15 @@ def test_label_ranking_collection_cli_defaults_to_preview(tmp_path, monkeypatch,
     assert not (tmp_path / "labeled.json").exists()
 
 
-def test_label_ranking_collection_cli_requires_output_for_apply(tmp_path, monkeypatch):
+def test_label_ranking_collection_cli_requires_output_for_apply(tmp_path, monkeypatch, capsys):
     source = tmp_path / "batch.json"
     source.write_text(json.dumps({"captured": []}), encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["label_ranking_collection.py", str(source), "--apply"])
     try:
         main()
     except SystemExit as exc:
-        assert "--output is required" in str(exc)
+        assert exc.code == 2
+        assert "--output is required" in capsys.readouterr().err
     else:
         raise AssertionError("expected missing output failure")
 
@@ -93,3 +95,20 @@ def test_label_ranking_collection_cli_writes_full_statuses_separately(tmp_path, 
     assert "status_output=" in output
     assert '"statuses": [' not in output
     assert json.loads(status_output.read_text(encoding="utf-8")) == []
+
+
+def test_label_ranking_apply_backs_up_existing_destination(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "batch.json"
+    output = tmp_path / "labeled.json"
+    source.write_text(json.dumps({"captured": []}), encoding="utf-8")
+    original_output = b"previous output\n"
+    output.write_bytes(original_output)
+    monkeypatch.setattr(sys, "argv", [
+        "label_ranking_collection.py", str(source), "--apply", "--output", str(output),
+    ])
+
+    assert main() == 0
+
+    assert Path(str(output) + ".bak").read_bytes() == original_output
+    assert json.loads(output.read_text(encoding="utf-8"))["captured"] == []
+    assert "dry_run=false" in capsys.readouterr().out

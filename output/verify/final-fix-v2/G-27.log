@@ -1,0 +1,18 @@
+FINAL-V2 G-27 encoding, help, and configuration
+Tested commit: a1820bf1284362240543423af7f6133b379fdea3
+Session: offline. No IBKR Gateway, provider API, or remote Supabase connection.
+
+Commands:
+.venv3135/Scripts/python.exe -m pytest tests/test_option_calculation_units.py tests/test_g27_repo_hygiene.py -q --tb=short
+.venv3135/Scripts/python.exe -m py_compile data_layer/alpha_vantage_client.py output_layer/report_generator.py output_layer/csv_exporter.py scanner_service.py scripts/revalue_saved_option_snapshot.py scripts/run_cross_ticker_rank_scan.py scripts/validate_price_forecasts.py tests/test_cli_help_output.py tests/test_report_summary_consistency.py tests/test_option_calculation_units.py tests/test_g27_repo_hygiene.py
+git diff --check
+AST inventory of literal environment-variable names against .env.example
+Static Supabase schema/client-column mapping and migration guardrail tests
+
+Results:
+- Focused pytest: 58 passed, 0 failed, 2 third-party deprecation warnings.
+- Python compilation and git diff whitespace checks passed.
+- CLI help snapshot matches `main.py --help`; targeted text, report, JSON, and CSV checks decode as UTF-8 without BOM.
+- The environment inventory found 53 literal keys. All application keys are in `.env.example`; the only excluded operating-system key is `SystemRoot`.
+- Supabase client insert fields map to declared columns. Static tests confirm forced RLS, role revocations, constraints, trigger, and canonical IV identity for C/CALL and P/PUT.
+- The schema was not parsed or applied by a PostgreSQL server. Remote database state remains unverified.
