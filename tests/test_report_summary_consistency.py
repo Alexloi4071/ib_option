@@ -1,4 +1,3 @@
-import codecs
 import csv
 import json
 from datetime import datetime, timezone
@@ -1686,15 +1685,15 @@ def test_module1_formatter_uses_clean_text_layout(tmp_path):
     assert '│' not in text
     assert '💡' not in text
 
-def test_text_report_uses_utf8_sig_and_marks_missing_iv_fields(tmp_path):
+def test_text_report_uses_utf8_without_bom_and_marks_missing_iv_fields(tmp_path):
     generator = _build_generator(tmp_path)
     raw_data, calculation_results = _build_inputs()
     filepath = Path(tmp_path) / 'report_TSLA_test.txt'
 
     generator._write_text_report(str(filepath), 'TSLA', '2026-03-14', raw_data, calculation_results)
 
-    assert filepath.read_bytes().startswith(codecs.BOM_UTF8)
-    text = filepath.read_text(encoding='utf-8-sig')
+    assert not filepath.read_bytes().startswith(b'\xef\xbb\xbf')
+    text = filepath.read_text(encoding='utf-8')
     assert 'IV 排名: 不適用 (歷史 IV 資料不足)' in text
     assert 'IV 百分位： 不適用' in text
 

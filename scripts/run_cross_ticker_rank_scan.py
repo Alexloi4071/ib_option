@@ -1323,7 +1323,7 @@ def publish_user_report(
     text = render_option_decision_report(_json_safe(result), ticker=tickers[0], source_path=ranking_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8-sig")
+    temporary.write_text(text, encoding="utf-8")
     temporary.replace(path)
     return str(path)
 

@@ -74,7 +74,7 @@ class CSVExporter:
             logger.debug(f"  表頭字段: {fieldnames}")
             
             # 寫入CSV
-            with open(filepath, 'w', newline='', encoding='utf-8-sig') as f:
+            with open(filepath, 'w', newline='', encoding='utf-8') as f:
                 writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter=delimiter)
                 writer.writeheader()
                 

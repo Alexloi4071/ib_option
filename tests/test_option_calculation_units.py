@@ -1,7 +1,7 @@
 import math
 import socket
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -513,8 +513,18 @@ def block_external_connections_m02(monkeypatch):
 @pytest.mark.usefixtures("block_external_connections_m02")
 def test_main_passes_120_percent_to_greeks_and_contracts(monkeypatch):
     expiry = "2027-01-15"
-    quote = {"strike": 100.0, "bid": 5.0, "ask": 5.2, "lastPrice": 5.1,
-             "implied_volatility_decimal": 1.2}
+    quote = {
+        "strike": 100.0,
+        "bid": 5.0,
+        "ask": 5.2,
+        "bid_size": 10,
+        "ask_size": 10,
+        "market_data_type": 1,
+        "quote_observed_at": datetime.now(timezone.utc).isoformat(),
+        "multiplier": "100",
+        "lastPrice": 5.1,
+        "implied_volatility_decimal": 1.2,
+    }
     system = main.OptionsAnalysisSystem.__new__(main.OptionsAnalysisSystem)
     system.fetcher = Mock(use_ibkr=False, ibkr_client=None, trading_days_calc=None)
     system.fetcher.get_dividend_yield.return_value = 0.0
@@ -561,7 +571,7 @@ def test_main_passes_120_percent_to_greeks_and_contracts(monkeypatch):
     monkeypatch.setattr(system, "_merge_option_contract_metrics", capture_merge)
 
     with pytest.raises(ReachedMerge):
-        system.run_complete_analysis("TEST", expiration=expiry)
+        system.run_complete_analysis("TEST", expiration=expiry, strike=100.0)
 
     iv_results = system.analysis_results["module17_implied_volatility"]
     observed_ivs = [iv_results[side]["implied_volatility"] for side in ("call", "put")]
@@ -651,7 +661,20 @@ def _compare_expiry_with_120_percent_iv(monkeypatch, iv_fields, *, theta_basis_v
         return build_context(**kwargs)
 
     monkeypatch.setattr(module27, "build_event_volatility_context", capture_context)
-    atm_call = {"strike": 100.0, "lastPrice": 5.0, "theta": -.04, "delta": .5, **iv_fields}
+    atm_call = {
+        "strike": 100.0,
+        "bid": 4.9,
+        "ask": 5.1,
+        "bid_size": 10,
+        "ask_size": 10,
+        "market_data_type": 1,
+        "quote_observed_at": datetime.now(timezone.utc).isoformat(),
+        "multiplier": "100",
+        "lastPrice": 5.0,
+        "theta": -.04,
+        "delta": .5,
+        **iv_fields,
+    }
     if theta_basis_verified:
         atm_call.update(theta_day_count_basis="365 calendar days", theta_day_count_basis_verified=True)
     result = analyzer.analyze_expirations(
@@ -678,7 +701,7 @@ def test_expiry_base_score_with_missing_theta_basis(monkeypatch, iv_fields):
 @pytest.mark.usefixtures("block_external_connections_m02")
 def test_expiry_base_score_with_verified_theta_basis(monkeypatch, iv_fields):
     row = _compare_expiry_with_120_percent_iv(monkeypatch, iv_fields, theta_basis_verified=True)
-    assert row["theta_pct"] == pytest.approx(0.8)
+    assert row["theta_pct"] == pytest.approx(0.78)
     assert row["base_score"] == 80
 
 

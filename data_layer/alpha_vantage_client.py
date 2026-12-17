@@ -86,7 +86,7 @@ class AlphaVantageClient:
         """
         try:
             if os.path.exists(ALPHA_VANTAGE_COUNT_FILE):
-                with open(ALPHA_VANTAGE_COUNT_FILE, 'r') as f:
+                with open(ALPHA_VANTAGE_COUNT_FILE, 'r', encoding='utf-8') as f:
                     data = json.load(f)
                     saved_date = datetime.strptime(data.get('date', ''), '%Y-%m-%d').date()
                     today = datetime.now().date()
@@ -121,8 +121,8 @@ class AlphaVantageClient:
                 'updated_at': datetime.now().isoformat()
             }
             
-            with open(ALPHA_VANTAGE_COUNT_FILE, 'w') as f:
-                json.dump(data, f, indent=2)
+            with open(ALPHA_VANTAGE_COUNT_FILE, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
             
             logger.debug(f"  保存 Alpha Vantage 計數: {self.daily_request_count}")
         except Exception as e:

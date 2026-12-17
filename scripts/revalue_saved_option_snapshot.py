@@ -297,7 +297,7 @@ def revalue_snapshot(source: str | Path, output_dir: str | Path, *, report_root:
         stamp = match.group(1) if match else source_path.stem
         report_path = Path(report_root or destination) / ticker / f'report_{ticker}_{stamp}_integrated.txt'
         report_path.parent.mkdir(parents=True, exist_ok=True)
-        report_path.write_text(render_option_decision_report(ranked, ticker=ticker, source_path=analysis_path), encoding='utf-8-sig')
+        report_path.write_text(render_option_decision_report(ranked, ticker=ticker, source_path=analysis_path), encoding='utf-8')
         report_files.append(str(report_path))
     return {"json_file": str(json_path), "markdown_file": str(markdown_path),
             'analysis_file': str(analysis_path), 'report_files': report_files, "result": result}

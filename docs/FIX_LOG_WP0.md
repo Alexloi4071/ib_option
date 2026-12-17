@@ -281,7 +281,7 @@ EV 輸出 **UNVERIFIED**。舊紀錄曾列排名引擎 `ensemble_expected_value`
 ### R-21 T-36 repository-side security — PARTIAL
 
 - 工作樹掃描結果為 `.env` 不存在、`.env.example` 存在，沒有找到硬編碼 credential assignment。掃描只輸出路徑和行號，不輸出秘密值。`項目初始化.txt` 只保留欄位名稱和佔位符指引。
-- `supabase_schema.sql` 已為 `iv_surface_history`、`module_run_log`、`ibkr_scanner_alerts`、`trade_decisions` 四張表啟用 RLS，且沒有 `CREATE POLICY`、匿名 `GRANT` 或 `TO public/anon` 設定。沒有在資料庫 schema 中自行增加匿名存取。
+- R-21 當時的 `supabase_schema.sql` 僅啟用 RLS，沒有政策或匿名授權。後續 G-27 加入 FORCE RLS、明確撤銷 `PUBLIC`／`anon`／`authenticated` 權限、限制 `service_role` 為應用端寫入角色，並加資料檢查、唯一鍵及 `updated_at` trigger；G-27 驗收是離線檢查，尚未在遠端 Supabase 執行 schema。
 - `data_layer/data_logger.py` 只呼叫四個 `insert_*` 方法；本次檢查的資料庫模組沒有匿名讀取路徑。完整離線結果見 [R-21.log](../output/verify/wp0-r/R-21.log)。
 - **未完成且不能由本機 clone 證明。** Finnhub、RapidAPI、Yahoo OAuth、NVIDIA、Alpha Vantage、Massive、Supabase 等供應商 key 的撤銷／輪替 proof 尚未提供；Git 歷史清理也未執行。T-36 維持「部分完成，安全驗收未完成」，沒有把 R-21 當成秘密已撤銷或歷史已清理的證明。
 

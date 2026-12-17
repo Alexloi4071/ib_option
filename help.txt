@@ -1,7 +1,10 @@
 usage: main.py [-h] --ticker TICKER [--expiration EXPIRATION]
                [--confidence {1.0,1.28,1.645,2.0}] [--strike STRIKE]
-               [--premium PREMIUM] [--type {C,P,c,p}] [--use-ibkr] [--live]
-               [--paper] [--monthly-only] [--dark-pool] [--position POSITION]
+               [--premium PREMIUM] [--type {C,P,c,p}] [--use-ibkr] [--live |
+               --paper] [--monthly-only] [--dark-pool] [--position POSITION]
+               [--position-side {long,short}]
+               [--position-take-profit-pct POSITION_TAKE_PROFIT_PCT]
+               [--position-roll-dte POSITION_ROLL_DTE]
                [--shares-owned SHARES_OWNED]
                [--share-cost-basis SHARE_COST_BASIS] [--manual] [--hybrid]
                [--stock-price STOCK_PRICE] [--iv IV] [--bid BID] [--ask ASK]
@@ -29,8 +32,13 @@ options:
                         127.0.0.1:4002)
   --monthly-only        只顯示標準月度期權到期日（每月第三個星期五）
   --dark-pool           [Phase 5] 自動攔截 IBKR Dark Pool Ticks (約需60秒) 以獲取機構建倉數據
-  --position POSITION   [Phase 5] 輸入特定持倉 (例: "VZ 2026-06-18 49.5 P") 以獲取
-                        Hold/Roll/Close 建議
+  --position POSITION   持倉分析，例如 "VZ 2026-06-18 49.5 P"。--premium 為實際入場權利金
+  --position-side {long,short}
+                        持倉方向（既有 --position 輸入預設為 long）
+  --position-take-profit-pct POSITION_TAKE_PROFIT_PCT
+                        止盈門檻，相對入場權利金的百分比
+  --position-roll-dte POSITION_ROLL_DTE
+                        剩餘日曆天數達門檻時，提示評估轉倉
   --shares-owned SHARES_OWNED
                         現有正股股數；>=100 時會啟用 covered-call / 持股管理比較
   --share-cost-basis SHARE_COST_BASIS

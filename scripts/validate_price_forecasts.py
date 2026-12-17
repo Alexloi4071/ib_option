@@ -198,7 +198,7 @@ def main() -> int:
                               as_of=args.as_of or datetime.now(timezone.utc).isoformat(),
                               total_cost_per_contract=args.total_cost_per_contract)
     args.output.write_text(json.dumps(_json_safe(result), ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
-    report_path.write_text(render_validation(result), encoding='utf-8-sig')
+    report_path.write_text(render_validation(result), encoding='utf-8')
     print(json.dumps({'output': str(args.output), 'report': str(report_path),
                       'summary': result['summary']}, ensure_ascii=False, indent=2))
     return 0

@@ -141,7 +141,6 @@ codex_tmp_pytest_run_*/
 # Local rollout helpers and captured live logs
 codex_live_logs/
 run_batch_resume.ps1
-docs/book_option_knowledge_audit.txt
 
 # Local agent/session scratch files
 .ascii_summary_check.txt

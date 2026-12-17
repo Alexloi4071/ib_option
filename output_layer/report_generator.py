@@ -13643,7 +13643,7 @@ def _final_write_text_report(self, filepath, ticker, analysis_date, raw_data, ca
     text = text.replace('IV 排名變化：不適用 -> 不適用 (差值 不適用)', 'IV 排名變化： 不適用 -> 不適用 (差值 不適用)')
     text = text.replace('價格變化：$384.00 -> $391.20 (+1.88%)', '價格變化： $384.00 -> $391.20 (+1.88%)')
     text = text.replace('策略變化：買入看漲期權 -> 觀望／等待', '策略變化： 買入看漲期權 -> 觀望／等待')
-    Path(filepath).write_text(text, encoding='utf-8-sig')
+    Path(filepath).write_text(text, encoding='utf-8')
 
 
 ReportGenerator._write_text_report = _final_write_text_report

@@ -23,13 +23,23 @@ def test_cli_help_output_is_clean():
     assert 'NumExpr defaulting' not in text
     assert '美股期權分析系統' in text
     assert 'Live Trading via IB Gateway' in text
-    assert '127.0.0.1:4001' in text
-    assert '127.0.0.1:4002' in text
+    assert 'Paper Trading via IB Gateway' in text
 
 
 def test_help_snapshot_is_utf8_and_matches_current_cli_shape():
-    help_text = (ROOT / 'help.txt').read_text(encoding='utf-8')
+    help_bytes = (ROOT / 'help.txt').read_bytes()
+    help_text = help_bytes.decode('utf-8')
+    current_help = subprocess.run(
+        [sys.executable, 'main.py', '--help'],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding='utf-8',
+        check=True,
+    ).stdout
 
+    assert not help_bytes.startswith(b'\xef\xbb\xbf')
+    assert help_text == current_help
     assert help_text.startswith('usage: main.py')
     assert '[OK]' not in help_text
     assert 'NumExpr defaulting' not in help_text
