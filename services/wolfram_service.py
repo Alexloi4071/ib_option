@@ -6,9 +6,9 @@ Wolfram Alpha Service
 
 import os
 import requests
-import urllib.parse
 import logging
 from dotenv import load_dotenv
+from utils.secret_sanitizer import sanitize_text
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +16,7 @@ class WolframService:
     def __init__(self):
         load_dotenv()
         self.app_id = os.environ.get("WOLFRAM_APP_ID")
-        self.base_url = "http://api.wolframalpha.com/v1/result"
+        self.base_url = "https://api.wolframalpha.com/v1/result"
         self.is_configured = bool(self.app_id)
         
         if self.is_configured:
@@ -32,24 +32,22 @@ class WolframService:
         if not self.is_configured:
             return "Error: Wolfram API not configured."
             
-        params = {
-            "appid": self.app_id,
-            "i": query
-        }
+        params = {"i": sanitize_text(query, extra_secrets=(self.app_id,))}
+        headers = {"X-Wolfram-App-ID": self.app_id}
         
         try:
-            response = requests.get(self.base_url, params=params, timeout=10)
+            response = requests.get(self.base_url, params=params, headers=headers, timeout=10)
             if response.status_code == 200:
-                answer = response.text.strip()
-                logger.debug(f"Wolfram 查詢: '{query}' -> '{answer}'")
+                answer = sanitize_text(response.text.strip(), extra_secrets=(self.app_id,))
+                logger.debug("Wolfram request completed")
                 return answer
             elif response.status_code == 501:
                 return "Wolfram: 無法理解或計算此查詢"
             else:
                 return f"Wolfram API Error: HTTP {response.status_code}"
         except Exception as e:
-            logger.error(f"Wolfram 查詢失敗: {e}")
-            return f"Error: Request failed - {str(e)}"
+            logger.error("Wolfram request failed: %s", sanitize_text(e, extra_secrets=(self.app_id,)))
+            return "Error: Wolfram request failed."
 
     def verify_black_scholes(self, S: float, K: float, T: float, r: float, v: float, is_call: bool = True) -> str:
         """

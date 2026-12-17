@@ -23,6 +23,7 @@ import json
 import os
 from datetime import datetime, timedelta
 from typing import Dict, Optional, Any, List
+from utils.secret_sanitizer import sanitize_text
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +101,7 @@ class AlphaVantageClient:
                         logger.debug(f"  新的一天，重置 Alpha Vantage 計數")
                         return 0, today
         except Exception as e:
-            logger.debug(f"  加載 Alpha Vantage 計數失敗: {e}")
+            logger.debug("Alpha Vantage counter load failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
         
         return 0, datetime.now().date()
     
@@ -125,7 +126,7 @@ class AlphaVantageClient:
             
             logger.debug(f"  保存 Alpha Vantage 計數: {self.daily_request_count}")
         except Exception as e:
-            logger.warning(f"! 保存 Alpha Vantage 計數失敗: {e}")
+            logger.warning("Alpha Vantage counter save failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
     
     def _rate_limit(self):
         """速率限制"""
@@ -166,14 +167,22 @@ class AlphaVantageClient:
         """
         try:
             self._rate_limit()
-            
-            params['apikey'] = self.api_key
-            
+            headers = {'X-Alpha-Vantage-Key': self.api_key}
+            request_params = dict(params)
+            if any(str(key).strip().lower() in {
+                'apikey', 'api_key', 'api-key', 'token', 'access_token', 'authorization',
+            } for key in request_params):
+                logger.error('Alpha Vantage request rejected because credential fields are not query parameters')
+                return None
+            if self.api_key in str(request_params):
+                logger.error('Alpha Vantage request rejected because a credential was placed in a query field')
+                return None
             logger.debug(f"  請求 Alpha Vantage: {params.get('function', 'unknown')}")
             
             response = requests.get(
                 self.BASE_URL,
-                params=params,
+                params=request_params,
+                headers=headers,
                 timeout=30
             )
             
@@ -182,25 +191,31 @@ class AlphaVantageClient:
             
             # 檢查錯誤響應
             if 'Error Message' in data:
-                logger.error(f"x Alpha Vantage 錯誤: {data['Error Message']}")
+                from utils.secret_sanitizer import sanitize_text
+                logger.error("x Alpha Vantage error: %s", sanitize_text(data['Error Message'], extra_secrets=(self.api_key,)))
                 return None
             
             if 'Note' in data:
                 # API 限制警告
-                logger.warning(f"! Alpha Vantage 警告: {data['Note']}")
+                from utils.secret_sanitizer import sanitize_text
+                logger.warning("! Alpha Vantage warning: %s", sanitize_text(data['Note'], extra_secrets=(self.api_key,)))
                 return None
             
             if 'Information' in data:
-                logger.warning(f"! Alpha Vantage 信息: {data['Information']}")
+                from utils.secret_sanitizer import sanitize_text
+                logger.warning("! Alpha Vantage information: %s", sanitize_text(data['Information'], extra_secrets=(self.api_key,)))
                 return None
             
-            return data
+            from utils.secret_sanitizer import sanitize_payload
+            return sanitize_payload(data, extra_secrets=(self.api_key,))
             
         except requests.exceptions.RequestException as e:
-            logger.error(f"x Alpha Vantage 請求失敗: {e}")
+            from utils.secret_sanitizer import sanitize_text
+            logger.error("x Alpha Vantage request failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
         except Exception as e:
-            logger.error(f"x Alpha Vantage 錯誤: {e}")
+            from utils.secret_sanitizer import sanitize_text
+            logger.error("x Alpha Vantage request failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
 
     # ==================== 股票價格數據 ====================
@@ -256,7 +271,7 @@ class AlphaVantageClient:
             return df
             
         except Exception as e:
-            logger.error(f"x 獲取 {ticker} 價格數據失敗: {e}")
+            logger.error("Alpha Vantage price request failed for %s: %s", ticker, sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
     
     def get_quote(self, ticker: str) -> Optional[Dict[str, Any]]:
@@ -304,7 +319,7 @@ class AlphaVantageClient:
             return result
             
         except Exception as e:
-            logger.error(f"x 獲取 {ticker} 報價失敗: {e}")
+            logger.error("Alpha Vantage quote request failed for %s: %s", ticker, sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
     
     # ==================== 技術指標 ====================
@@ -371,7 +386,7 @@ class AlphaVantageClient:
             return result
             
         except Exception as e:
-            logger.error(f"x 獲取 {ticker} ATR 失敗: {e}")
+            logger.error("Alpha Vantage ATR request failed for %s: %s", ticker, sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
     
     def get_rsi(
@@ -452,7 +467,7 @@ class AlphaVantageClient:
             return result
             
         except Exception as e:
-            logger.error(f"x 獲取 {ticker} RSI 失敗: {e}")
+            logger.error("Alpha Vantage RSI request failed for %s: %s", ticker, sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
 
     def get_sma(
@@ -508,7 +523,7 @@ class AlphaVantageClient:
             return result
             
         except Exception as e:
-            logger.error(f"x 獲取 {ticker} SMA 失敗: {e}")
+            logger.error("Alpha Vantage SMA request failed for %s: %s", ticker, sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
     
     def get_ema(
@@ -554,7 +569,7 @@ class AlphaVantageClient:
             return result
             
         except Exception as e:
-            logger.error(f"x 獲取 {ticker} EMA 失敗: {e}")
+            logger.error("Alpha Vantage EMA request failed for %s: %s", ticker, sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
     
     # ==================== 基本面數據 ====================
@@ -639,7 +654,7 @@ class AlphaVantageClient:
             return result
             
         except Exception as e:
-            logger.error(f"x 獲取 {ticker} 公司概況失敗: {e}")
+            logger.error("Alpha Vantage company overview failed for %s: %s", ticker, sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
     
     # ==================== 批量獲取 ====================
@@ -698,7 +713,7 @@ class AlphaVantageClient:
                         results['ema_data'] = data
                 
             except Exception as e:
-                logger.warning(f"! 獲取 {indicator} 失敗: {e}")
+                logger.warning("Alpha Vantage indicator %s failed: %s", indicator, sanitize_text(e, extra_secrets=(self.api_key,)))
                 results[indicator] = None
         
         logger.info(f"* 批量獲取完成: {len([k for k in results if k not in ['ticker', 'data_source', 'timestamp']])} 個指標")

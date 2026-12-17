@@ -6,19 +6,41 @@ Supabase PostgreSQL Connector
 import os
 import logging
 import requests
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
+from utils.secret_sanitizer import allowlisted_fields, sanitize_text
 
 logger = logging.getLogger(__name__)
 
 class DatabaseManager:
     """Supabase DB Manager using PostgREST API"""
+
+    ALLOWED_TABLES = frozenset({
+        'iv_surface_history', 'module_run_log',
+        'ibkr_scanner_alerts', 'trade_decisions',
+    })
+    TABLE_FIELDS = {
+        'iv_surface_history': (
+            'ticker', 'record_date', 'expiration_date', 'strike_price',
+            'option_type', 'implied_volatility', 'delta',
+        ),
+        'module_run_log': (
+            'run_id', 'ticker', 'analysis_date', 'module_name', 'score', 'signal', 'raw_data',
+        ),
+        'ibkr_scanner_alerts': ('ticker', 'alert_time', 'alert_type', 'message', 'data'),
+        'trade_decisions': (
+            'decision_id', 'ticker', 'decision_time', 'strategy_name', 'action',
+            'underlying_price', 'option_details', 'ai_confidence_score',
+            'ai_reasoning', 'status', 'realized_pnl',
+        ),
+    }
     
     def __init__(self):
         load_dotenv()
         self.supabase_url = os.environ.get("SUPABASE_URL")
         self.supabase_key = os.environ.get("SUPABASE_KEY")
         
-        self.is_configured = bool(self.supabase_url and self.supabase_key)
+        self.is_configured = self._valid_supabase_url(self.supabase_url) and bool(self.supabase_key)
         
         if self.is_configured:
             # Clean up URL to ensure no trailing slash
@@ -31,12 +53,45 @@ class DatabaseManager:
             }
             logger.info("✓ Supabase REST API Configuration loaded")
         else:
-            logger.warning("! Supabase credentials missing from environment. DatabaseManager disabled.")
+            logger.warning("Supabase URL or credentials are missing/invalid. DatabaseManager disabled.")
+
+    @staticmethod
+    def _valid_supabase_url(value):
+        if not isinstance(value, str) or not value.strip():
+            return False
+        try:
+            parsed = urlsplit(value.strip())
+            return bool(
+                parsed.scheme.lower() == 'https'
+                and parsed.hostname
+                and not parsed.username
+                and not parsed.password
+                and not parsed.query
+                and not parsed.fragment
+            )
+        except ValueError:
+            return False
 
     def _insert(self, table: str, data: dict) -> bool:
         """Helper to insert data into a Supabase table via REST"""
-        if not self.is_configured:
+        if not self.is_configured or table not in self.ALLOWED_TABLES:
             return False
+
+        safe_data = allowlisted_fields(data or {}, self.TABLE_FIELDS[table])
+        nested_fields = {
+            'module_run_log': ('status', 'score', 'confidence', 'signal', 'trend', 'source', 'provider', 'units', 'reason_codes', 'warnings'),
+            'ibkr_scanner_alerts': ('status', 'score', 'confidence', 'signal', 'trend', 'source', 'provider', 'units', 'reason_codes', 'warnings'),
+            'trade_decisions': ('strategy', 'expiration', 'strike', 'right', 'quantity', 'premium', 'max_loss', 'breakeven', 'currency'),
+        }
+        nested_key = {
+            'module_run_log': 'raw_data',
+            'ibkr_scanner_alerts': 'data',
+            'trade_decisions': 'option_details',
+        }.get(table)
+        if nested_key and isinstance(safe_data.get(nested_key), dict):
+            safe_data[nested_key] = allowlisted_fields(
+                safe_data[nested_key], nested_fields[table]
+            )
             
         endpoint = f"{self.supabase_url}/rest/v1/{table}"
         
@@ -44,7 +99,7 @@ class DatabaseManager:
             response = requests.post(
                 endpoint, 
                 headers=self.headers, 
-                json=data,
+                json=safe_data,
                 timeout=5
             )
             response.raise_for_status()
@@ -54,10 +109,19 @@ class DatabaseManager:
             if e.response.status_code == 404:
                 logger.error(f"Table '{table}' not found. Please run the Supabase schema setup script.")
             else:
-                logger.error(f"Supabase HTTPError ({e.response.status_code}) on {table}: {e.response.text}")
+                logger.error(
+                    "Supabase HTTPError (%s) on %s: %s",
+                    e.response.status_code,
+                    table,
+                    sanitize_text(e.response.text, extra_secrets=(self.supabase_key,)),
+                )
             return False
         except Exception as e:
-            logger.error(f"Failed to insert into {table}: {str(e)}")
+            logger.error(
+                "Failed to insert into %s: %s",
+                table,
+                sanitize_text(e, extra_secrets=(self.supabase_key,)),
+            )
             return False
 
     def insert_iv_history(self, ticker: str, record_date: str, expiration_date: str, 
@@ -86,7 +150,10 @@ class DatabaseManager:
             "module_name": module_name,
             "score": score,
             "signal": signal,
-            "raw_data": raw_data or {}
+            "raw_data": allowlisted_fields(raw_data or {}, (
+                'status', 'score', 'confidence', 'signal', 'trend',
+                'source', 'provider', 'units',
+            ))
         }
         return self._insert("module_run_log", data)
 
@@ -97,8 +164,11 @@ class DatabaseManager:
             "ticker": ticker,
             "alert_time": alert_time,
             "alert_type": alert_type,
-            "message": message,
-            "data": data or {}
+            "message": sanitize_text(message),
+            "data": allowlisted_fields(data or {}, (
+                'status', 'score', 'confidence', 'signal', 'trend',
+                'source', 'provider', 'units',
+            ))
         }
         return self._insert("ibkr_scanner_alerts", payload)
 
@@ -115,9 +185,12 @@ class DatabaseManager:
             "strategy_name": strategy_name,
             "action": action,
             "underlying_price": underlying_price,
-            "option_details": option_details or {},
+            "option_details": allowlisted_fields(option_details or {}, (
+                'strategy', 'expiration', 'strike', 'right', 'quantity',
+                'premium', 'max_loss', 'breakeven', 'currency',
+            )),
             "ai_confidence_score": ai_confidence_score,
-            "ai_reasoning": ai_reasoning,
+            "ai_reasoning": sanitize_text(ai_reasoning) if ai_reasoning else None,
             "status": status,
             "realized_pnl": realized_pnl
         }

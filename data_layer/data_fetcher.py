@@ -147,6 +147,7 @@ class SensitiveDataFilter(logging.Filter):
         self.api_key_names = [
             'FRED_API_KEY', 'FINNHUB_API_KEY', 'RAPIDAPI_KEY',
             'ALPHA_VANTAGE_API_KEY', 'MASSIVE_API_KEY', 'NVIDIA_API_KEY',
+            'WOLFRAM_APP_ID',
             'SUPABASE_KEY', 'SUPABASE_DB_PASSWORD',
             'YAHOO_CLIENT_SECRET', 'YAHOO_OAUTH_CLIENT_SECRET', 'YAHOO_OAUTH_TOKEN',
         ]
@@ -186,28 +187,15 @@ class SensitiveDataFilter(logging.Filter):
         """
         if not message:
             return message
+        from utils.secret_sanitizer import sanitize_text
 
-        result = message
-
-        configured_values = {
+        configured_values = tuple(
             value
             for name in self.api_key_names
             for value in (os.environ.get(name), getattr(settings, name, None))
             if isinstance(value, str) and value
-        }
-        for value in sorted(configured_values, key=len, reverse=True):
-            result = result.replace(value, '***')
-
-        # Keep the URL and adjacent diagnostics while masking the entire value.
-        result = re.sub(
-            r"""([?&](?:token|access_token|api[_-]?key|key|password|passwd|pwd)=)[^&\s'"<>\\#)\],]+""",
-            r'\1***', result, flags=re.IGNORECASE,
         )
-        result = re.sub(
-            r"""(\b(?:X-Finnhub-Token|X-API-Key|X-RapidAPI-Key)['"]?\s*[:=]\s*['"]?)[^\s'"<>,}\]]+""",
-            r'\1***', result, flags=re.IGNORECASE,
-        )
-        return re.sub(r'(Bearer\s+)[a-zA-Z0-9._-]+', r'\1***', result, flags=re.IGNORECASE)
+        return sanitize_text(message, extra_secrets=configured_values)
 
 
 # 應用 SensitiveDataFilter 到所有日誌處理器（Task 21.2）

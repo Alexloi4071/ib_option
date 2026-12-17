@@ -8,12 +8,28 @@ import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
+from utils.secret_sanitizer import allowlisted_fields, sanitize_text
 
 logger = logging.getLogger(__name__)
 
 
 class DataLogger:
     """數據日誌記錄類"""
+
+    FETCH_DETAIL_FIELDS = (
+        'provider', 'response_status', 'status_code', 'data_age_seconds',
+        'quote_freshness', 'rows_received', 'field_count', 'source',
+        'endpoint_name', 'error_type', 'warning_codes', 'fallback_reason',
+        'data_status', 'request_id',
+    )
+    CALCULATION_FIELDS = (
+        'status', 'score', 'confidence', 'signal', 'trend', 'source',
+        'provider', 'units', 'reason_codes', 'warnings',
+    )
+    ALERT_DATA_FIELDS = (
+        'status', 'score', 'confidence', 'signal', 'trend', 'source',
+        'provider', 'units', 'reason_codes', 'warnings',
+    )
     
     def __init__(self, log_dir='logs/data/'):
         """
@@ -51,12 +67,12 @@ class DataLogger:
         """
         log_entry = {
             'timestamp': datetime.now().isoformat(),
-            'ticker': ticker,
-            'data_type': data_type,
-            'status': status,
-            'data_source': data_source,
+            'ticker': sanitize_text(ticker),
+            'data_type': sanitize_text(data_type),
+            'status': sanitize_text(status),
+            'data_source': sanitize_text(data_source) if data_source else None,
             'fallback_used': fallback_used,
-            'details': details or {}
+            'details': allowlisted_fields(details or {}, self.FETCH_DETAIL_FIELDS)
         }
         
         # 寫入日誌文件
@@ -66,12 +82,16 @@ class DataLogger:
             with open(log_file, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(log_entry, ensure_ascii=False) + '\n')
             
-            source_info = f" ({data_source})" if data_source else ""
+            source_info = f" ({sanitize_text(data_source)})" if data_source else ""
             fallback_info = " [降級]" if fallback_used else ""
-            logger.info(f"數據獲取日誌已記錄: {ticker} - {data_type} - {status}{source_info}{fallback_info}")
+            logger.info(
+                "數據獲取日誌已記錄: %s - %s - %s%s%s",
+                sanitize_text(ticker), sanitize_text(data_type), sanitize_text(status),
+                source_info, fallback_info,
+            )
             
         except Exception as e:
-            logger.error(f"記錄數據獲取日誌失敗: {e}")
+            logger.error("記錄數據獲取日誌失敗: %s", sanitize_text(e))
     
     def log_api_failure(self, api_name: str, error_message: str, 
                        context: Dict[str, Any] = None):
@@ -85,9 +105,9 @@ class DataLogger:
         """
         log_entry = {
             'timestamp': datetime.now().isoformat(),
-            'api_name': api_name,
-            'error_message': error_message,
-            'context': context or {}
+            'api_name': sanitize_text(api_name),
+            'error_message': sanitize_text(error_message),
+            'context': allowlisted_fields(context or {}, ('provider', 'endpoint_name', 'error_type', 'request_id', 'response_status'))
         }
         
         log_file = self.log_dir / f"api_failures_{datetime.now().strftime('%Y%m%d')}.jsonl"
@@ -96,10 +116,10 @@ class DataLogger:
             with open(log_file, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(log_entry, ensure_ascii=False) + '\n')
             
-            logger.warning(f"API 故障已記錄: {api_name} - {error_message}")
+            logger.warning("API 故障已記錄: %s - %s", sanitize_text(api_name), sanitize_text(error_message))
             
         except Exception as e:
-            logger.error(f"記錄 API 故障日誌失敗: {e}")
+            logger.error("記錄 API 故障日誌失敗: %s", sanitize_text(e))
     
     def log_calculation(self, ticker: str, module: str, 
                        status: str, result: Dict[str, Any] = None):
@@ -115,10 +135,10 @@ class DataLogger:
         timestamp = datetime.now().isoformat()
         log_entry = {
             'timestamp': timestamp,
-            'ticker': ticker,
-            'module': module,
-            'status': status,
-            'result': result or {}
+            'ticker': sanitize_text(ticker),
+            'module': sanitize_text(module),
+            'status': sanitize_text(status),
+            'result': allowlisted_fields(result or {}, self.CALCULATION_FIELDS)
         }
         
         log_file = self.log_dir / f"calculations_{datetime.now().strftime('%Y%m%d')}.jsonl"
@@ -127,7 +147,10 @@ class DataLogger:
             with open(log_file, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(log_entry, ensure_ascii=False, default=str) + '\n')
             
-            logger.info(f"計算日誌已記錄: {ticker} - {module} - {status}")
+            logger.info(
+                "計算日誌已記錄: %s - %s - %s",
+                sanitize_text(ticker), sanitize_text(module), sanitize_text(status),
+            )
             
             # 同步寫入 Supabase
             if hasattr(self, 'db') and self.db and self.db.is_configured:
@@ -147,11 +170,11 @@ class DataLogger:
                     module_name=module,
                     score=float(score) if score is not None else None,
                     signal=str(signal) if signal is not None else None,
-                    raw_data=result or {}
+                    raw_data=allowlisted_fields(result or {}, self.CALCULATION_FIELDS)
                 )
                 
         except Exception as e:
-            logger.error(f"記錄計算日誌失敗: {e}")
+            logger.error("記錄計算日誌失敗: %s", sanitize_text(e))
             
     def log_iv_surface(self, ticker: str, expiration_date: str, 
                        strike_price: float, option_type: str, 
@@ -170,7 +193,7 @@ class DataLogger:
                     delta=delta
                 )
             except Exception as e:
-                logger.error(f"寫入 IV 歷史資料庫失敗: {e}")
+                logger.error("寫入 IV 歷史資料庫失敗: %s", sanitize_text(e))
 
     def log_scanner_alert(self, ticker: str, alert_type: str, message: str, data: dict = None):
         """記錄 IBKR 掃描器觸發的 Alerts"""
@@ -181,11 +204,11 @@ class DataLogger:
                     ticker=ticker,
                     alert_time=alert_time,
                     alert_type=alert_type,
-                    message=message,
-                    data=data or {}
+                    message=sanitize_text(message),
+                    data=allowlisted_fields(data or {}, self.ALERT_DATA_FIELDS)
                 )
             except Exception as e:
-                logger.error(f"寫入掃描器 Alert 到資料庫失敗: {e}")
+                logger.error("寫入掃描器 Alert 到資料庫失敗: %s", sanitize_text(e))
 
     def log_trade_decision(self, ticker: str, action: str, 
                            strategy_name: str = None, 
@@ -205,10 +228,10 @@ class DataLogger:
                     strategy_name=strategy_name,
                     option_details=option_details,
                     ai_confidence_score=ai_confidence_score,
-                    ai_reasoning=ai_reasoning
+                    ai_reasoning=sanitize_text(ai_reasoning) if ai_reasoning else None
                 )
             except Exception as e:
-                logger.error(f"寫入交易決策至資料庫失敗: {e}")
+                logger.error("寫入交易決策至資料庫失敗: %s", sanitize_text(e))
     
     def log_validation(self, ticker: str, validation_type: str, 
                       status: str, errors: list = None):
@@ -223,10 +246,10 @@ class DataLogger:
         """
         log_entry = {
             'timestamp': datetime.now().isoformat(),
-            'ticker': ticker,
-            'validation_type': validation_type,
-            'status': status,
-            'errors': errors or []
+            'ticker': sanitize_text(ticker),
+            'validation_type': sanitize_text(validation_type),
+            'status': sanitize_text(status),
+            'errors': [sanitize_text(item) for item in (errors or [])]
         }
         
         log_file = self.log_dir / f"validations_{datetime.now().strftime('%Y%m%d')}.jsonl"
@@ -235,10 +258,13 @@ class DataLogger:
             with open(log_file, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(log_entry, ensure_ascii=False) + '\n')
             
-            logger.info(f"驗證日誌已記錄: {ticker} - {validation_type} - {status}")
+            logger.info(
+                "驗證日誌已記錄: %s - %s - %s",
+                sanitize_text(ticker), sanitize_text(validation_type), sanitize_text(status),
+            )
             
         except Exception as e:
-            logger.error(f"記錄驗證日誌失敗: {e}")
+            logger.error("記錄驗證日誌失敗: %s", sanitize_text(e))
     
     def log_error(self, error_type: str, error_message: str, 
                   context: Dict[str, Any] = None):
@@ -252,9 +278,9 @@ class DataLogger:
         """
         log_entry = {
             'timestamp': datetime.now().isoformat(),
-            'error_type': error_type,
-            'error_message': error_message,
-            'context': context or {}
+            'error_type': sanitize_text(error_type),
+            'error_message': sanitize_text(error_message),
+            'context': allowlisted_fields(context or {}, ('provider', 'endpoint_name', 'error_type', 'request_id', 'response_status'))
         }
         
         log_file = self.log_dir / f"errors_{datetime.now().strftime('%Y%m%d')}.jsonl"
@@ -263,10 +289,10 @@ class DataLogger:
             with open(log_file, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(log_entry, ensure_ascii=False) + '\n')
             
-            logger.error(f"錯誤日誌已記錄: {error_type} - {error_message}")
+            logger.error("錯誤日誌已記錄: %s - %s", sanitize_text(error_type), sanitize_text(error_message))
             
         except Exception as e:
-            logger.error(f"記錄錯誤日誌失敗: {e}")
+            logger.error("記錄錯誤日誌失敗: %s", sanitize_text(e))
     
     def get_daily_summary(self, date: str = None) -> Dict[str, Any]:
         """

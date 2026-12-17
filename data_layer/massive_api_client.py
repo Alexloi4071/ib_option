@@ -121,13 +121,15 @@ class MassiveAPIClient:
             
             # 檢查錯誤響應
             if 'error' in data:
-                logger.error(f"x Massive API 錯誤: {data['error']}")
+                from utils.secret_sanitizer import sanitize_text
+                logger.error("x Massive API error: %s", sanitize_text(data['error'], extra_secrets=(self.api_key,)))
                 return None
             
             return data
             
         except requests.exceptions.RequestException as e:
-            logger.error(f"x Massive API 請求失敗: {e}")
+            from utils.secret_sanitizer import sanitize_text
+            logger.error("x Massive API request failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
         except Exception as e:
             logger.error(f"x Massive API 錯誤: {e}")

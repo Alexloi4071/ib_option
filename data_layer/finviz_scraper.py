@@ -230,7 +230,7 @@ class FinvizScraper:
         # 如果使用 Elite 版本，設置 cookies
         if use_elite and elite_cookies:
             for name, value in elite_cookies.items():
-                self.session.cookies.set(name, value)
+                self.session.cookies.set(name, value, domain='finviz.com', path='/')
             logger.info("* Finviz Elite 抓取器已初始化（使用 cookies 認證）")
         else:
             logger.info("* Finviz 抓取器已初始化（免費版，基本面首選）")

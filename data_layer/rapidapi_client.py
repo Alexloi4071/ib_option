@@ -14,9 +14,11 @@ Requirements: 提供完整的期權鏈數據，包括 lastPrice、bid、ask、IV
 import time
 import logging
 import requests
+import re
 import pandas as pd
 from typing import Optional, Dict, Any, List
 from datetime import datetime
+from utils.secret_sanitizer import sanitize_text
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +77,11 @@ class RapidAPIClient:
     
     提供 Yahoo Finance 數據的備用訪問方式。
     """
+
+    ALLOWED_HOSTS = frozenset({
+        'yahoo-finance127.p.rapidapi.com',
+        'yahoo-finance15.p.rapidapi.com',
+    })
     
     def __init__(
         self,
@@ -92,8 +99,13 @@ class RapidAPIClient:
             request_delay: 請求間隔（秒）
             monthly_limit: 月度請求限制
         """
-        self.api_key = api_key
-        self.host = host
+        normalized_host = str(host or '').strip().lower().rstrip('.')
+        if normalized_host not in self.ALLOWED_HOSTS or not re.fullmatch(r'[a-z0-9.-]+', normalized_host):
+            raise ValueError('RapidAPI host is not allowlisted')
+        if not isinstance(api_key, str) or not api_key.strip():
+            raise ValueError('RapidAPI credential is missing')
+        self.api_key = api_key.strip()
+        self.host = normalized_host
         self.request_delay = request_delay
         self.last_request_time = 0
         
@@ -140,14 +152,34 @@ class RapidAPIClient:
         
         self._rate_limit_delay()
         
+        if (
+            not isinstance(endpoint, str)
+            or not endpoint.startswith('/')
+            or endpoint.startswith('//')
+            or '?' in endpoint
+            or '#' in endpoint
+            or '\\' in endpoint
+            or '..' in endpoint.split('/')
+        ):
+            logger.error('RapidAPI endpoint rejected by path validation')
+            return None
+        safe_params = dict(params or {})
+        if any(str(key).strip().lower() in {
+            'apikey', 'api_key', 'api-key', 'token', 'access_token', 'authorization',
+        } for key in safe_params):
+            logger.error('RapidAPI request rejected because credential fields are not query parameters')
+            return None
+        if self.api_key in endpoint or any(self.api_key in str(value) for value in safe_params.values()):
+            logger.error('RapidAPI request rejected because a credential was placed in a URL field')
+            return None
         url = f"https://{self.host}{endpoint}"
         
         try:
-            logger.debug(f"RapidAPI request: {url}")
+            logger.debug("RapidAPI request host=%s endpoint=%s", self.host, endpoint)
             response = requests.get(
                 url,
                 headers=self.headers,
-                params=params,
+                params=safe_params,
                 timeout=10
             )
             response.raise_for_status()
@@ -163,13 +195,13 @@ class RapidAPIClient:
             return response.json()
             
         except requests.exceptions.HTTPError as e:
-            logger.error(f"x RapidAPI HTTP error: {e}")
+            logger.error("x RapidAPI HTTP error: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
         except requests.exceptions.Timeout:
             logger.error("x RapidAPI request timeout")
             return None
         except Exception as e:
-            logger.error(f"x RapidAPI request failed: {e}")
+            logger.error("x RapidAPI request failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
     
     def get_quote(self, ticker: str) -> Optional[Dict[str, Any]]:
@@ -514,7 +546,7 @@ class RapidAPIClient:
             }
             
         except Exception as e:
-            logger.error(f"[x] 解析 RapidAPI 期權數據失敗: {e}")
+            logger.error("RapidAPI option parsing failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
             import traceback
             logger.debug(traceback.format_exc())
             return None
@@ -606,7 +638,7 @@ class RapidAPIClient:
             }
             
         except Exception as e:
-            logger.error(f"[x] 解析期權響應失敗: {e}")
+            logger.error("RapidAPI option response parsing failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
     
     def _validate_option_data(self, data: Dict[str, Any]) -> bool:
@@ -691,7 +723,7 @@ class RapidAPIClient:
             return expirations
             
         except Exception as e:
-            logger.error(f"[x] 解析期權到期日失敗: {e}")
+            logger.error("RapidAPI expiration parsing failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
             return None
 
 

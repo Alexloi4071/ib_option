@@ -1,0 +1,19 @@
+﻿FINAL-V2 G-21 secrets in transit and logging
+Tested commit: f0b8423fd26e03f2b19081959cb70d6e3fef63ae
+Session: offline only. No external provider requests, Gateway connection, order, cancel, or placeOrder call.
+Commands:
+python -m pytest tests/test_g21_secret_transport.py tests/test_finviz_scraper_policy.py tests/test_g15_freshness_cache.py tests/test_data_fetch_ledger.py -q --tb=short
+python -m py_compile utils/secret_sanitizer.py services/wolfram_service.py data_layer/alpha_vantage_client.py data_layer/rapidapi_client.py data_layer/database_manager.py data_layer/data_logger.py data_layer/data_fetcher.py data_layer/finviz_scraper.py data_layer/massive_api_client.py
+git diff --check
+Result: 33 passed, 0 failed, 2 warnings.
+
+Changes accepted:
+- Wolfram uses HTTPS and sends its credential in a request header, not query parameters. Query text and returned/error text are scrubbed.
+- Alpha Vantage credentials are sent in a request header. Credential parameter names or values in query inputs are rejected. Request errors and provider diagnostics are sanitized.
+- RapidAPI restricts hosts to the two configured Yahoo Finance hosts, validates path-only endpoints, rejects credential query parameters, and keeps the key in its header.
+- Supabase rejects non-HTTPS URLs, limits writes to known tables and field schemas, stores only allowlisted nested diagnostic fields, and redacts response errors.
+- Finviz Elite cookies are scoped to `finviz.com`.
+- DataLogger JSONL and Supabase paths retain allowlisted diagnostics instead of arbitrary result payloads. Error messages, contexts, identifiers, and values use shared credential redaction.
+- The sanitizer covers environment credentials, URL query credentials, JSON/header credentials, and Bearer values. Canaries were absent from generated test logs.
+
+Provider header compatibility for Wolfram and Alpha Vantage was not verified against external services because G-21 acceptance here was offline. Their local transport shape and secret exclusion are tested.
