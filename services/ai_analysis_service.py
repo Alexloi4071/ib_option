@@ -24,24 +24,40 @@ class AIAnalysisService:
         self.model = getattr(SETTINGS, 'NVIDIA_MODEL', self.MODEL) or self.MODEL
         self._cache = {}  # Fix 3: {ticker: (result, timestamp)} 帶時間戳的緩存
 
-    def _is_cache_valid(self, ticker: str) -> bool:
+    def _is_cache_valid(self, cache_key: str) -> bool:
         """Fix 3: 檢查緩存是否在 TTL 內有效"""
-        if ticker not in self._cache:
+        if cache_key not in self._cache:
             return False
-        _, ts = self._cache[ticker]
+        _, ts = self._cache[cache_key]
         age = time.time() - ts
         if age > self.CACHE_TTL_SECONDS:
             logger.info(f"AI 緩存已過期 ({age:.0f}秒 > {self.CACHE_TTL_SECONDS}秒): {ticker}")
             return False
         return True
 
+    @staticmethod
+    def _cache_key(ticker: str, setup_data: Dict[str, Any]) -> str:
+        context = setup_data or {}
+        selected = context.get('selected_candidate') or context.get('recommended_strike') or {}
+        summary = context.get('report_summary') or {}
+        return json.dumps({
+            'ticker': str(ticker or '').upper(),
+            'expiration': context.get('expiration') or context.get('expiration_date') or selected.get('expiration'),
+            'strike': selected.get('strike'),
+            'strategy': context.get('strategy') or summary.get('recommended_strategy'),
+            'final_status': context.get('final_status') or summary.get('trade_recommendation'),
+            'execution_gate': selected.get('execution_gate'),
+            'session': context.get('ibkr_session') or context.get('session_type'),
+        }, sort_keys=True, default=str, ensure_ascii=True)
+
     def generate_analysis(self, ticker: str, setup_data: Dict[str, Any]) -> str:
         """
         Generate a qualitative analysis report for a given trade setup (Synchronous).
         Fix 3: Uses TTL-aware cache (5 minutes) to avoid stale intraday data.
         """
-        if self._is_cache_valid(ticker):
-            result, _ = self._cache[ticker]
+        cache_key = self._cache_key(ticker, setup_data)
+        if self._is_cache_valid(cache_key):
+            result, _ = self._cache[cache_key]
             logger.info(f"使用緩存的 AI 分析結果: {ticker} (TTL内有效)")
             return result
 
@@ -50,7 +66,7 @@ class AIAnalysisService:
 
         try:
             result = self._call_nvidia_api(prompt)
-            self._cache[ticker] = (result, time.time())  # Fix 3: 存储结果和时间戳
+            self._cache[cache_key] = (result, time.time())  # Fix 3: 存储结果和时间戳
             return result
         except Exception as e:
             logger.error(f"AI 分析生成失敗: {e}")
@@ -61,8 +77,9 @@ class AIAnalysisService:
         Generate a qualitative analysis report for a given trade setup (Asynchronous).
         Fix 3: Uses TTL-aware cache (5 minutes) to avoid stale intraday data.
         """
-        if self._is_cache_valid(ticker):
-            result, _ = self._cache[ticker]
+        cache_key = self._cache_key(ticker, setup_data)
+        if self._is_cache_valid(cache_key):
+            result, _ = self._cache[cache_key]
             logger.info(f"使用緩存的 AI 分析結果: {ticker} (TTL内有效)")
             return result
 
@@ -71,7 +88,7 @@ class AIAnalysisService:
 
         try:
             result = await self._call_nvidia_api_async(prompt)
-            self._cache[ticker] = (result, time.time())  # Fix 3: 存储结果和时间戳
+            self._cache[cache_key] = (result, time.time())  # Fix 3: 存储结果和时间戳
             return result
         except Exception as e:
             logger.error(f"AI 分析生成失敗 (Async): {e}")

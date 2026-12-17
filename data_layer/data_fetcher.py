@@ -582,6 +582,7 @@ class DataFetcher:
         self._runtime_option_curve_cache = {}
         self._dividend_events_by_ticker = {}
         self._runtime_historical_iv_cache = {}
+        self._runtime_cache_written_at = {}
         self._runtime_fetch_ledger = {}
         self._runtime_quote_source_observations = []
 
@@ -737,6 +738,20 @@ class DataFetcher:
         cache = getattr(self, cache_name, None) or {}
         if cache_key not in cache:
             return None
+        written = getattr(self, '_runtime_cache_written_at', {}).get((cache_name, cache_key))
+        if written is not None:
+            import time as _time
+            ttl_by_cache = {
+                '_runtime_stock_info_cache': getattr(settings, 'CACHE_DURATION_STOCK_INFO', 300),
+                '_runtime_option_chain_cache': getattr(settings, 'CACHE_DURATION_OPTION_CHAIN', 60),
+                '_runtime_historical_cache': getattr(settings, 'CACHE_DURATION_HISTORICAL', 3600),
+                '_runtime_expiration_cache': getattr(settings, 'CACHE_DURATION_OPTION_CHAIN', 60),
+            }
+            ttl = max(0, int(ttl_by_cache.get(cache_name, 900)))
+            if _time.time() - written > ttl:
+                cache.pop(cache_key, None)
+                getattr(self, '_runtime_cache_written_at', {}).pop((cache_name, cache_key), None)
+                return None
         self._record_runtime_fetch(
             f"{cache_name}:{cache_key}",
             event='cache_hit',
@@ -753,6 +768,11 @@ class DataFetcher:
             cache = {}
             setattr(self, cache_name, cache)
         cache[cache_key] = self._clone_runtime_payload(payload)
+        import time as _time
+        written_at = getattr(self, '_runtime_cache_written_at', None)
+        if written_at is None:
+            written_at = self._runtime_cache_written_at = {}
+        written_at[(cache_name, cache_key)] = _time.time()
 
     def _cache_and_return_runtime_payload(
         self,

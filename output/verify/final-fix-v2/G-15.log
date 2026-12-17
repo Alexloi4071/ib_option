@@ -1,0 +1,14 @@
+Task: G-15 freshness, cache, stale-data honesty
+Tested commit: pending commit
+Session: offline only. No Gateway or trading operation.
+
+Changes:
+- Provider timestamps remain separate from local observation timestamps. The 900-second realtime rule marks a one-hour-old quote stale and unusable for execution.
+- Runtime caches now track write time, enforce per-cache TTLs for quote/chain/history/expiry caches, and keep cloned payloads.
+- AI analysis cache keys include ticker, expiry, strike, strategy, final status, execution gate, and session so separate contracts cannot share a result.
+- Existing quote policy continues to reject stale, frozen, mark-only, and unknown freshness for execution.
+
+Command:
+python -m pytest tests/test_g15_freshness_cache.py tests/test_freshness.py tests/test_data_fetch_ledger.py tests/test_report_data_freshness.py -q --tb=short
+
+Result: 27 passed, 1 warning, 0 failed.
