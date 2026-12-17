@@ -1,0 +1,15 @@
+Task: G-11 dead entry points, contract identity and session-skip overlay
+Tested commit: pending commit
+Session: offline only. No Gateway or trading operation.
+
+Changes:
+- Manual option inputs normalize C/Call and P/Put once and reject unknown rights.
+- Manual exact-strike analysis refuses a requested strike when the required call/put row is missing. It does not silently substitute ATM or a nearest strike.
+- Module 22 remains skipped during overnight/premarket. The Module 32 coverage overlay cannot rerun a skipped ranking during those sessions.
+- VIX is initialized from the current analysis payload before Module 23 uses it.
+- Review paths remain restricted to <ticker>/reviews/*.json and traversal or unrelated paths are rejected.
+
+Command:
+python -m pytest tests/test_g11_entry_points.py tests/test_manual_review_audit.py tests/test_option_candidate_scan.py -q --tb=short
+
+Result: 14 passed, 1 warning, 0 failed.

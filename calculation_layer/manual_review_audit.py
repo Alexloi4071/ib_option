@@ -27,7 +27,7 @@ def save_review_record(record: Dict[str, Any], path: str | Path) -> str:
     """Persist an immutable review record as UTF-8 JSON."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(deepcopy(record), indent=2, ensure_ascii=False), encoding="utf-8")
+    target.write_text(json.dumps(deepcopy(record), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return str(target)
 
 def load_review_record(path: str | Path) -> Dict[str, Any]:

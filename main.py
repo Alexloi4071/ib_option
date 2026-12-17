@@ -715,6 +715,15 @@ class OptionsAnalysisSystem:
             return None
         return number
 
+    @staticmethod
+    def _normalize_manual_option_type(value):
+        normalized = str(value or '').strip().upper()
+        if normalized in {'C', 'CALL'}:
+            return 'C'
+        if normalized in {'P', 'PUT'}:
+            return 'P'
+        raise ValueError('option_type must be C/Call or P/Put')
+
     @classmethod
     def _safe_int(cls, value, default=None):
         number = cls._safe_float(value)
@@ -2384,6 +2393,8 @@ class OptionsAnalysisSystem:
             atm_call = selected_call or {}
             atm_put = selected_put or {}
             atm_strike = requested_strike if selected_call or selected_put else None
+            if requested_strike is not None and (selected_call is None or selected_put is None):
+                raise ValueError('requested strike is unavailable for both option rights')
 
             call_bid = self._safe_float(atm_call.get('bid')) or 0.0
             call_ask = self._safe_float(atm_call.get('ask')) or 0.0
@@ -4570,6 +4581,7 @@ class OptionsAnalysisSystem:
             logger.info("\n→ 運行 Module 23: 動態IV閾值計算...")
             iv_environment = None
             iv_trading_suggestion = None
+            vix_value = analysis_data.get('vix')
             try:
                 dynamic_iv_calc = DynamicIVThresholdCalculator()
                 
@@ -4832,8 +4844,8 @@ class OptionsAnalysisSystem:
                         }
 
                     needs_rerun = (
-                        _current_session in ('overnight', 'premarket')
-                        or module22_overlay.get('status') in ('skipped', 'error')
+                        _current_session not in ('overnight', 'premarket')
+                        and module22_overlay.get('status') in ('skipped', 'error')
                     )
 
                     if not option_chain_converted['calls'] and not option_chain_converted['puts']:
@@ -6949,7 +6961,7 @@ class OptionsAnalysisSystem:
             strike = manual_data['strike']
             expiration = manual_data['expiration']
             premium = manual_data.get('premium', 0)
-            option_type = manual_data.get('option_type', 'C')
+            option_type = self._normalize_manual_option_type(manual_data.get('option_type', 'C'))
             iv = manual_data.get('iv')
             bid = manual_data.get('bid', 0)
             ask = manual_data.get('ask', 0)
