@@ -9,8 +9,11 @@ its market data, provider source, or probability estimate is valid today.
 ## Current V2 acceptance records
 
 `verify/final-fix-v2/G-01.log` through `G-30.log` are the sequential V2 task
-acceptance records. During implementation, logs for unfinished tasks are not yet
-present. The G-25 local evidence hash inventory is
+acceptance records. The final integrated offline suite was PARTIAL, with 1,388
+passed, 50 failed, 1 skipped, and 6 warnings on tested commit
+`8847dd931b506de4adb300834edfbd1fa9374a82`. The complete output and failed test
+names are in `verify/final-fix-v2/G-30-pytest.log`. See `docs/FIX_LOG_G30.md`
+for the result and artifact hashes. The G-25 local evidence hash inventory is
 `verify/final-fix-v2/G-25-local-artifacts.json`.
 
 ## Historical and superseded records

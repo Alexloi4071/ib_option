@@ -12,7 +12,7 @@ Use the following authority order when notes disagree:
 | Document | Use |
 | --- | --- |
 | [FIX_LOG_WP0.md](FIX_LOG_WP0.md) | Consolidated implementation register and current handoff |
-| `FIX_LOG_G01.md`–`FIX_LOG_G30.md` | V2 task scope, code/document changes, and acceptance records |
+| G-01 through G-30 acceptance logs | V2 task scope and command results in `output/verify/final-fix-v2/`; supporting `FIX_LOG_Gxx.md` documents are linked individually where present |
 | [Output artifact index](../output/INDEX.md) | Current V2 evidence, dated historical output, large artifact handling, and local-only evidence inventory |
 | [Manual read-only probes](../tools/manual_probes/README.md) | Explicit mode, port validation, and timestamped evidence output |
 | [Data Sources and Freshness](DATA_SOURCES_AND_FRESHNESS.md) | Provider roles, free-source limits, 15-minute rule, and quote eligibility |
@@ -25,6 +25,7 @@ Use the following authority order when notes disagree:
 | [G-27 implementation record](FIX_LOG_G27.md) | Encoding, configuration, and offline schema checks |
 | [G-28 implementation record](FIX_LOG_G28.md) | CLI validation, path protection, atomic writes, and known regression findings |
 | [G-29 implementation record](FIX_LOG_G29.md) | Web documentation claims and current usage-guide status |
+| [G-30 final acceptance record](FIX_LOG_G30.md) | Full-suite result, named failures, tested commit, and output hashes |
 | [Output-layer usage guide](../output_layer/USAGE_GUIDE.md) | Current report, session, and quality-gate usage |
 
 ## Dated Evidence and Archives

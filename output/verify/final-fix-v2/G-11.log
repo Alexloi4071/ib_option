@@ -1,5 +1,5 @@
 Task: G-11 dead entry points, contract identity and session-skip overlay
-Tested commit: pending commit
+Tested commit: 2d8b1a4e189b2d6f571cd76c577c91a7ef1b4077
 Session: offline only. No Gateway or trading operation.
 
 Changes:

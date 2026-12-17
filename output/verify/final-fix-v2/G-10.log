@@ -1,5 +1,5 @@
 Task: G-10 sentinel, unit, and option-chain authority validation
-Tested commit: pending commit
+Tested commit: 1141151cc4ddd7db0e6cc74147fdca88db991510
 Session: offline only. No Gateway or trading operation.
 
 Changes:

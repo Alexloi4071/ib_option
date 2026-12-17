@@ -1,5 +1,5 @@
 Task: G-16 subscription ownership, pacing and leak pairing
-Tested commit: pending commit
+Tested commit: f61ede811bf5a4c441d5ee444dcabf31f41d1d70
 Session: offline only. No Gateway or trading operation.
 
 Changes:

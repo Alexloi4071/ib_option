@@ -1,0 +1,442 @@
+...........F.F.......................................................... [  5%]
+.....F.................................................................. [ 10%]
+..............................................FFF........FFFFFF......... [ 15%]
+...........F..FFFFF.F.F...............................s................. [ 20%]
+.................F...................................................... [ 25%]
+........................................................................ [ 30%]
+........................................................................ [ 35%]
+........................................................................ [ 40%]
+..........................................FFFF.F........................ [ 45%]
+..................................................................F..... [ 50%]
+........................................................................ [ 55%]
+................................................FF.......FFF.....F...... [ 60%]
+........................................................................ [ 65%]
+........................................................................ [ 70%]
+........................................................................ [ 75%]
+........................................................................ [ 80%]
+............................F................F..............F........FFF [ 85%]
+.........F...FF..F.FF....FF............................................. [ 90%]
+........FF..........F........F.......................................... [ 95%]
+.....................FF................................................  [100%]
+================================== FAILURES ===================================
+_________ test_module22_short_call_outputs_assignment_penalty_fields __________
+tests\test_assignment_risk_priority_a1.py:161: in test_module22_short_call_outputs_assignment_penalty_fields
+    itm_call = analyzed_by_strike[100.0]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 100.0
+------------------------------ Captured log call ------------------------------
+WARNING  calculation_layer.module22_optimal_strike:module22_optimal_strike.py:1297 ! �S���ŦX���󪺦�ϻ�
+_________ test_report_summary_exposes_assignment_score_and_carry_note _________
+tests\test_assignment_risk_priority_a1.py:240: in test_report_summary_exposes_assignment_score_and_carry_note
+    assignment_risk = summary['risk_analysis']['assignment_risk']
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: 'NoneType' object is not subscriptable
+________ test_atomic_checkpoint_preserves_prior_file_on_replace_error _________
+tests\test_cross_ticker_rank_runner.py:47: in test_atomic_checkpoint_preserves_prior_file_on_replace_error
+    with pytest.raises(PermissionError, match='file locked'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'PermissionError'>
+____________ test_module22_analyzes_markprice_only_snapshot_chain _____________
+tests\test_dividend_aware_iv.py:206: in test_module22_analyzes_markprice_only_snapshot_chain
+    assert result['total_analyzed'] > 0
+E   assert 0 > 0
+------------------------------ Captured log call ------------------------------
+WARNING  calculation_layer.module22_optimal_strike:module22_optimal_strike.py:1297 ! �S���ŦX���󪺦�ϻ�
+__________ test_module22_marks_ranking_outputs_as_heuristic_proxies ___________
+tests\test_dividend_aware_iv.py:238: in test_module22_marks_ranking_outputs_as_heuristic_proxies
+    best = result['top_recommendations'][0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   IndexError: list index out of range
+------------------------------ Captured log call ------------------------------
+WARNING  calculation_layer.module22_optimal_strike:module22_optimal_strike.py:1297 ! �S���ŦX���󪺦�ϻ�
+______________ test_module22_analyzes_bid_ask_only_frozen_chain _______________
+tests\test_dividend_aware_iv.py:278: in test_module22_analyzes_bid_ask_only_frozen_chain
+    assert result['total_analyzed'] > 0
+E   assert 0 > 0
+------------------------------ Captured log call ------------------------------
+WARNING  calculation_layer.module22_optimal_strike:module22_optimal_strike.py:1297 ! �S���ŦX���󪺦�ϻ�
+____ test_entry_triggers_use_strategy_direction[long_call-above-triggered] ____
+tests\test_entry_exit_timing.py:68: in test_entry_triggers_use_strategy_direction
+    for timing in (direct, ranker, payoff["entry_exit_timing"]):
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'entry_exit_timing'
+_____ test_entry_triggers_use_strategy_direction[long_put-below-waiting] ______
+tests\test_entry_exit_timing.py:68: in test_entry_triggers_use_strategy_direction
+    for timing in (direct, ranker, payoff["entry_exit_timing"]):
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'entry_exit_timing'
+____ test_entry_triggers_use_strategy_direction[short_put-above-triggered] ____
+tests\test_entry_exit_timing.py:68: in test_entry_triggers_use_strategy_direction
+    for timing in (direct, ranker, payoff["entry_exit_timing"]):
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'entry_exit_timing'
+____ test_entry_triggers_use_strategy_direction[short_call-below-waiting] _____
+tests\test_entry_exit_timing.py:68: in test_entry_triggers_use_strategy_direction
+    for timing in (direct, ranker, payoff["entry_exit_timing"]):
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'entry_exit_timing'
+_ test_short_assignment_penalty_reduces_ev_for_both_signs[-500.0--600.0-1.2] __
+tests\test_entry_exit_timing.py:94: in test_short_assignment_penalty_reduces_ev_for_both_signs
+    assert candidate["assignment_adjusted_expected_value_per_contract"] == pytest.approx(adjusted_ev)
+E   assert None == -600.0 �� 6.0e-04
+E
+E     comparison failed
+E     Obtained: None
+E     Expected: -600.0 �� 6.0e-04
+__ test_short_assignment_penalty_reduces_ev_for_both_signs[500.0-400.0-0.8] ___
+tests\test_entry_exit_timing.py:94: in test_short_assignment_penalty_reduces_ev_for_both_signs
+    assert candidate["assignment_adjusted_expected_value_per_contract"] == pytest.approx(adjusted_ev)
+E   assert None == 400.0 �� 4.0e-04
+E
+E     comparison failed
+E     Obtained: None
+E     Expected: 400.0 �� 4.0e-04
+_______ test_summary_builds_unified_trade_plan_for_directional_long_put _______
+tests\test_final_trade_plan.py:58: in test_summary_builds_unified_trade_plan_for_directional_long_put
+    assert summary['trade_recommendation'] == 'TRADE'
+E   AssertionError: assert 'NO_TRADE' == 'TRADE'
+E
+E     - TRADE
+E     + NO_TRADE
+E     ? +++
+_______ test_summary_keeps_trade_plan_levels_when_execution_is_blocked ________
+tests\test_final_trade_plan.py:206: in test_summary_keeps_trade_plan_levels_when_execution_is_blocked
+    assert plan['strategy'] == 'Long Call'
+E   AssertionError: assert 'Observe / Wait' == 'Long Call'
+E
+E     - Long Call
+E     + Observe / Wait
+_______ test_summary_builds_covered_call_plan_with_shareholder_context ________
+tests\test_final_trade_plan.py:273: in test_summary_builds_covered_call_plan_with_shareholder_context
+    assert summary['recommended_strategy'] == 'Covered Call'
+E   AssertionError: assert 'Observe / Wait' == 'Covered Call'
+E
+E     - Covered Call
+E     + Observe / Wait
+______ test_covered_call_without_valid_bid_blocks_trade_and_omits_payoff ______
+tests\test_final_trade_plan.py:327: in test_covered_call_without_valid_bid_blocks_trade_and_omits_payoff
+    assert risk['execution_blocked'] is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: 'NoneType' object is not subscriptable
+__ test_summary_carries_module27_alternate_expiration_into_final_trade_plan ___
+tests\test_final_trade_plan.py:399: in test_summary_carries_module27_alternate_expiration_into_final_trade_plan
+    assert summary['trade_recommendation'] == 'TRADE'
+E   AssertionError: assert 'NO_TRADE' == 'TRADE'
+E
+E     - TRADE
+E     + NO_TRADE
+E     ? +++
+_________ test_approved_review_terms_are_applied_to_final_trade_plan __________
+tests\test_final_trade_plan.py:421: in test_approved_review_terms_are_applied_to_final_trade_plan
+    assert plan['strike'] == 102.0
+           ^^^^^^^^^^^^^^
+E   KeyError: 'strike'
+______ test_trade_recommendation_is_blocked_by_timing_and_portfolio_risk ______
+tests\test_final_trade_plan.py:481: in test_trade_recommendation_is_blocked_by_timing_and_portfolio_risk
+    assert 'entry_trigger_not_reached' in summary['trade_reason']
+E   AssertionError: assert 'entry_trigger_not_reached' in 'No executable strike is available for the recommended strategy; The required joint decision is missing.; portfolio risk: concentration_limit'
+________ test_time_stop_uses_selected_expiration_over_other_expiry_dte ________
+tests\test_final_trade_plan.py:531: in test_time_stop_uses_selected_expiration_over_other_expiry_dte
+    assert plan['expiration_date'] == '2026-12-31'
+E   AssertionError: assert '2027-01-29' == '2026-12-31'
+E
+E     - 2026-12-31
+E     + 2027-01-29
+_________ test_g07_all_provider_inputs_unavailable_remain_unavailable _________
+tests\test_g07_no_fabricated_defaults.py:34: in test_g07_all_provider_inputs_unavailable_remain_unavailable
+    summary_text = report_generator._format_module21_momentum_filter(
+output_layer\report_generator.py:5679: in _format_module21_momentum_filter
+    lines.append(f"�ʶq�o��: {results.get('momentum_score', 0.5):.4f}�]�w�]���ʡ^")
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: unsupported format string passed to NoneType.__format__
+------------------------------ Captured log call ------------------------------
+ERROR    calculation_layer.module21_momentum_filter:module21_momentum_filter.py:203 x �ʶq�p�⥢��: �ݭn����historical_data��data_fetcher
+____ test_joint_report_and_summary_keep_the_same_contract_and_covered_risk ____
+tests\test_joint_option_decision.py:327: in test_joint_report_and_summary_keep_the_same_contract_and_covered_risk
+    assert name == 'Covered Call'
+E   AssertionError: assert 'Bull Put Spread' == 'Covered Call'
+E
+E     - Covered Call
+E     + Bull Put Spread
+_ test_independent_no_joint_candidate_uses_report_strategy_results_without_short_circuit _
+tests\test_joint_option_decision.py:356: in test_independent_no_joint_candidate_uses_report_strategy_results_without_short_circuit
+    assert reporter._summary_strategy_context['joint_no_candidate'] is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'joint_no_candidate'
+_ test_independent_no_joint_candidate_without_strategy_results_is_explicit_no_trade _
+tests\test_joint_option_decision.py:371: in test_independent_no_joint_candidate_without_strategy_results_is_explicit_no_trade
+    assert strategy == 'NO_TRADE (no joint candidate)'
+E   AssertionError: assert 'Long Call' == 'NO_TRADE (no...nt candidate)'
+E
+E     - NO_TRADE (no joint candidate)
+E     + Long Call
+_______ test_report_summary_keeps_independent_no_candidate_as_no_trade ________
+tests\test_joint_option_decision.py:391: in test_report_summary_keeps_independent_no_candidate_as_no_trade
+    assert summary['recommended_strategy'] == 'NO_TRADE (no joint candidate)'
+E   AssertionError: assert 'Observe / Wait' == 'NO_TRADE (no...nt candidate)'
+E
+E     - NO_TRADE (no joint candidate)
+E     + Observe / Wait
+_ test_complete_report_summary_uses_joint_contract_when_legacy_strategy_disagrees _
+tests\test_joint_option_decision.py:418: in test_complete_report_summary_uses_joint_contract_when_legacy_strategy_disagrees
+    assert summary['strategy_source'] == 'joint_option_decision'
+E   AssertionError: assert 'final_execution_gate' == 'joint_option_decision'
+E
+E     - joint_option_decision
+E     + final_execution_gate
+____________ test_unconverged_iv_does_not_create_a_ranked_contract ____________
+tests\test_module25_volatility_smile.py:121: in test_unconverged_iv_does_not_create_a_ranked_contract
+    assert result['unavailable_iv'] == [{'strike': 100, 'iv': None, 'reason': 'iv_inversion_not_converged'}]
+E   AssertionError: assert [] == [{'iv': None,...strike': 100}]
+E
+E     Right contains one more item: {'iv': None, 'reason': 'iv_inversion_not_converged', 'strike': 100}
+E     Use -v to get more diff
+------------------------------ Captured log call ------------------------------
+WARNING  calculation_layer.module22_optimal_strike:module22_optimal_strike.py:1297 ! �S���ŦX���󪺦�ϻ�
+__ test_short_legs_require_explicit_assignment_authorization_and_deliverable __
+tests\test_option_candidate_comparator.py:288: in test_short_legs_require_explicit_assignment_authorization_and_deliverable
+    assert short_call["execution_gate"] == "review_required"
+E   AssertionError: assert 'blocked' == 'review_required'
+E
+E     - review_required
+E     + blocked
+______ test_authorized_short_put_can_pass_only_with_standard_deliverable ______
+tests\test_option_candidate_comparator.py:313: in test_authorized_short_put_can_pass_only_with_standard_deliverable
+    assert short_put["execution_gate"] == "pass"
+E   AssertionError: assert 'blocked' == 'pass'
+E
+E     - pass
+E     + blocked
+_ test_quote_without_live_or_freshness_evidence_is_review_required_not_actionable _
+tests\test_option_candidate_comparator.py:502: in test_quote_without_live_or_freshness_evidence_is_review_required_not_actionable
+    assert call["execution_gate"] == "review_required"
+E   AssertionError: assert 'blocked' == 'review_required'
+E
+E     - review_required
+E     + blocked
+_ test_recent_live_ibkr_observation_without_provider_asof_can_pass_freshness_gate _
+tests\test_option_candidate_comparator.py:527: in test_recent_live_ibkr_observation_without_provider_asof_can_pass_freshness_gate
+    assert call["execution_gate"] == "pass"
+E   AssertionError: assert 'blocked' == 'pass'
+E
+E     - pass
+E     + blocked
+_ test_provider_evidence_defects_are_review_required_until_all_three_resolve __
+tests\test_option_candidate_comparator.py:552: in test_provider_evidence_defects_are_review_required_until_all_three_resolve
+    assert review["execution_gate"] == "review_required"
+E   AssertionError: assert 'blocked' == 'review_required'
+E
+E     - review_required
+E     + blocked
+____ test_comparator_keeps_reference_below_intrinsic_as_review_diagnostic _____
+tests\test_option_candidate_comparator.py:737: in test_comparator_keeps_reference_below_intrinsic_as_review_diagnostic
+    assert call["execution_gate"] == "review_required"
+E   AssertionError: assert 'blocked' == 'review_required'
+E
+E     - review_required
+E     + blocked
+___________ test_live_report_generator_final_gates_names_h1_and_h2 ____________
+tests\test_report_summary_consistency.py:188: in test_live_report_generator_final_gates_names_h1_and_h2
+    assert 'H2 �̲׹h���G�@�P�M�������ͭԿ�' in text
+E   AssertionError: assert 'H2 �̲׹h���G�@�P�M�������ͭԿ�' in '======================================================================\n�M���K�n\n=======================================...�}�]�Ҿڼf�֡^�G\n  �ݺ��R�J�G�������=�����ѡF�������Ҿ�=������\n  �ݶ^�R�J�G�������=�q�L�F�������Ҿ�=������\n  �ݺ���X�G�������=�����ѡF�������Ҿ�=������\n  �ݶ^��X�G�������=�ݭn�Ю֡F�������Ҿ�=������\n'
+____ test_non_trade_json_reclassifies_internal_actions_as_diagnostic_only _____
+tests\test_report_summary_consistency.py:645: in test_non_trade_json_reclassifies_internal_actions_as_diagnostic_only
+    recommendation = module26['long_put']['recommendation']
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'recommendation'
+___ test_module28_sizing_is_unavailable_when_user_capital_was_not_supplied ____
+tests\test_report_summary_consistency.py:1147: in test_module28_sizing_is_unavailable_when_user_capital_was_not_supplied
+    assert result['reason'] == 'sizing_capital_unavailable'
+E   AssertionError: assert 'capital_or_c...y_unavailable' == 'sizing_capital_unavailable'
+E
+E     - sizing_capital_unavailable
+E     + capital_or_currency_unavailable
+___________ test_report_summary_uses_final_strategy_recommendation ____________
+tests\test_report_summary_consistency.py:1531: in test_report_summary_uses_final_strategy_recommendation
+    assert summary['recommended_strategy'] == 'OBSERVE'
+E   AssertionError: assert 'Observe / Wait' == 'OBSERVE'
+E
+E     - OBSERVE
+E     + Observe / Wait
+_ test_report_consistency_warns_when_observe_summary_ignores_directional_trade_candidate _
+tests\test_report_summary_consistency.py:1583: in test_report_consistency_warns_when_observe_summary_ignores_directional_trade_candidate
+    assert any(
+E   assert False
+E    +  where False = any(<generator object test_report_consistency_warns_when_observe_summary_ignores_directional_trade_candidate.<locals>.<genexpr> at 0x0000020DF5DC7780>)
+_ test_report_consistency_accepts_blocked_candidate_with_critical_option_data _
+tests\test_report_summary_consistency.py:1621: in test_report_consistency_accepts_blocked_candidate_with_critical_option_data
+    assert any(
+E   assert False
+E    +  where False = any(<generator object test_report_consistency_accepts_blocked_candidate_with_critical_option_data.<locals>.<genexpr> at 0x0000020DF75379F0>)
+_________ test_summary_requires_executable_strike_before_trade_ready __________
+tests\test_report_summary_consistency.py:1910: in test_summary_requires_executable_strike_before_trade_ready
+    assert summary['recommended_strategy'] == 'Bear Call Spread'
+E   AssertionError: assert 'Observe / Wait' == 'Bear Call Spread'
+E
+E     - Bear Call Spread
+E     + Observe / Wait
+_______ test_summary_uses_module32_iron_condor_structure_when_available _______
+tests\test_report_summary_consistency.py:2117: in test_summary_uses_module32_iron_condor_structure_when_available
+    assert summary['recommended_strategy'] == 'Iron Condor'
+E   AssertionError: assert 'Observe / Wait' == 'Iron Condor'
+E
+E     - Iron Condor
+E     + Observe / Wait
+________ test_summary_demotes_unexecutable_iron_condor_to_observe_wait ________
+tests\test_report_summary_consistency.py:2213: in test_summary_demotes_unexecutable_iron_condor_to_observe_wait
+    assert summary['strategy_source'] == 'execution_feasibility_override'
+E   AssertionError: assert 'final_execution_gate' == 'execution_fe...lity_override'
+E
+E     - execution_feasibility_override
+E     + final_execution_gate
+__ test_summary_arbitration_promotes_executable_directional_trade_candidate ___
+tests\test_report_summary_consistency.py:2416: in test_summary_arbitration_promotes_executable_directional_trade_candidate
+    assert summary['recommended_strategy'] == 'Long Put'
+E   AssertionError: assert 'Observe / Wait' == 'Long Put'
+E
+E     - Long Put
+E     + Observe / Wait
+_______ test_summary_observe_wait_explicitly_states_directional_blocker _______
+tests\test_report_summary_consistency.py:2524: in test_summary_observe_wait_explicitly_states_directional_blocker
+    assert 'Module 26 action is HOLD, not BUY' in summary['strategy_reason']
+E   AssertionError: assert 'Module 26 action is HOLD, not BUY' in 'The required joint decision is missing.'
+_ test_summary_non_observe_strategy_still_carries_directional_blocker_context _
+tests\test_report_summary_consistency.py:2650: in test_summary_non_observe_strategy_still_carries_directional_blocker_context
+    assert summary['recommended_strategy'] == 'Bear Call Spread'
+E   AssertionError: assert 'Observe / Wait' == 'Bear Call Spread'
+E
+E     - Bear Call Spread
+E     + Observe / Wait
+_______________ test_module22_formatter_uses_clean_text_layout ________________
+tests\test_report_summary_consistency.py:2798: in test_module22_formatter_uses_clean_text_layout
+    assert '�ƾڧ���סG' in text
+E   AssertionError: assert '�ƾڧ���סG' in '\n=== �Ҳ� 22�G�̨Φ�ϻ��ƦW ===\n����Ҧ��G����\n����ɬq�G����\n����л\�v�G�����ѡ]���O����H�ߩγӲv�^\n�i�p��ʯŧO�G�C�]�̸���л\�v�Υ���ɬq�F���O����Ӳv�^\n�ݺ��R�J�]�ݺ��R�J�^�G\n  ����G$100...n�ݺ���X�]�ݺ���X�^�G\n  �S���q�L������󪺦�ϻ��C\n\n�ݶ^��X�]�ݶ^��X�^�G\n  �S���q�L������󪺦�ϻ��C\n\nIV ��Ҥ��R�]�Ӧ� �Ҳ� 23�^�G\n  ��ҡG�C IV\n  ������ܡG�C IV ���V�R�赦��\n\n'
+_______ test_module22_formatter_does_not_default_missing_scores_to_pass _______
+tests\test_report_summary_consistency.py:2824: in test_module22_formatter_does_not_default_missing_scores_to_pass
+    assert '�ƾڧ���סG������' in text
+E   AssertionError: assert '�ƾڧ���סG������' in '\n=== �Ҳ� 22�G�̨Φ�ϻ��ƦW ===\n����Ҧ��Glive_ready\n����ɬq�Grth\n����л\�v�G�����ѡ]���O����H�ߩγӲv�^\n�i�p��ʯŧO�G�C�]�̸���л\�v�Υ���ɬq�F���O����Ӳv�^\n�ݺ��R�J�]�ݺ��R�J�^�G\n...�����G�����ѡ]�������q�L�y�ʩ��ˬd�^\n\n�ݶ^�R�J�]�ݶ^�R�J�^�G\n  �S���q�L������󪺦�ϻ��C\n\n�ݺ���X�]�ݺ���X�^�G\n  �S���q�L������󪺦�ϻ��C\n\n�ݶ^��X�]�ݶ^��X�^�G\n  �S���q�L������󪺦�ϻ��C\n\n'
+______ test_saved_ranking_audit_script_runs_from_outside_repository_root ______
+tests\test_saved_rth_acceptance_audit.py:385: in test_saved_ranking_audit_script_runs_from_outside_repository_root
+    assert completed.returncode == 2, completed.stderr
+E   AssertionError: Traceback (most recent call last):
+E       File "D:\option_trading_system\scripts\audit_saved_rth_acceptance.py", line 22, in <module>
+E         from output_layer.output_manager import write_text_atomic
+E     ModuleNotFoundError: No module named 'output_layer'
+E
+E   assert 1 == 2
+E    +  where 1 = CompletedProcess(args=['D:\\option_trading_system\\.venv3135\\Scripts\\python.exe', 'D:\\option_trading_system\\script...   from output_layer.output_manager import write_text_atomic\nModuleNotFoundError: No module named \'output_layer\'\n').returncode
+____ test_saved_ranking_audit_artifact_records_commit_command_and_run_log _____
+tests\test_saved_rth_acceptance_audit.py:404: in test_saved_ranking_audit_artifact_records_commit_command_and_run_log
+    assert completed.returncode == 2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = CompletedProcess(args=['D:\\option_trading_system\\.venv3135\\Scripts\\python.exe', 'D:\\option_trading_system\\script...   from output_layer.output_manager import write_text_atomic\nModuleNotFoundError: No module named \'output_layer\'\n').returncode
+________ test_phase7_workflow_preserves_screening_and_ibkr_provenance _________
+tests\test_scanner_phase7_workflow.py:153: in test_phase7_workflow_preserves_screening_and_ibkr_provenance
+    assert result["ranked"][0]["execution_blocked"] is True
+E   assert False is True
+_ test_strike_selection_report_separates_reference_decision_and_market_context _
+tests\test_strike_selection_report.py:80: in test_strike_selection_report_separates_reference_decision_and_market_context
+    assert '��ĳ��ϻ�: $675.00' in text
+E   AssertionError: assert '��ĳ��ϻ�: $675.00' in '\n======================================================================\n���v�������R - ��ϻ����\n===========================...�C\n\n�W������:\n  - ATM�]�����^: ��ϻ������e�ѻ��]��$2.50�^\n  - ITM�]�����^: Call ��ϻ��C���e�ѻ��A�w�����b����\n  - OTM�]���~�^: Call ��ϻ������e�ѻ��A�|�L���b����\n\n'
+_ test_summary_downgrades_trade_when_short_american_leg_has_high_assignment_risk _
+tests\test_us_option_governance.py:133: in test_summary_downgrades_trade_when_short_american_leg_has_high_assignment_risk
+    assignment_risk = summary['risk_analysis']['assignment_risk']
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: 'NoneType' object is not subscriptable
+_ test_decision_summary_text_shows_us_option_convention_and_assignment_sections _
+tests\test_us_option_governance.py:194: in test_decision_summary_text_shows_us_option_convention_and_assignment_sections
+    assert '������������ϭ��I�G' in text
+E   AssertionError: assert '������������ϭ��I�G' in '======================================================================\n�M���K�n\n=======================================...�}�]�Ҿڼf�֡^�G\n  �ݺ��R�J�G�������=�����ѡF�������Ҿ�=������\n  �ݶ^�R�J�G�������=�����ѡF�������Ҿ�=������\n  �ݺ���X�G�������=�����ѡF�������Ҿ�=������\n  �ݶ^��X�G�������=�����ѡF�������Ҿ�=������\n'
+============================== warnings summary ===============================
+.venv3135\Lib\site-packages\pytz\tzinfo.py:27
+  D:\option_trading_system\.venv3135\Lib\site-packages\pytz\tzinfo.py:27: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    _epoch = datetime.utcfromtimestamp(0)
+
+.venv3135\Lib\site-packages\eventkit\util.py:21
+  D:\option_trading_system\.venv3135\Lib\site-packages\eventkit\util.py:21: DeprecationWarning: There is no current event loop
+    return asyncio.get_event_loop_policy().get_event_loop()
+
+web_ui\web_app.py:40
+  D:\option_trading_system\web_ui\web_app.py:40: DeprecationWarning:
+          on_event is deprecated, use lifespan event handlers instead.
+
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+
+    @app.on_event("startup")
+
+.venv3135\Lib\site-packages\fastapi\applications.py:4598
+.venv3135\Lib\site-packages\fastapi\applications.py:4598
+  D:\option_trading_system\.venv3135\Lib\site-packages\fastapi\applications.py:4598: DeprecationWarning:
+          on_event is deprecated, use lifespan event handlers instead.
+
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+web_ui\web_app.py:45
+  D:\option_trading_system\web_ui\web_app.py:45: DeprecationWarning:
+          on_event is deprecated, use lifespan event handlers instead.
+
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_assignment_risk_priority_a1.py::test_module22_short_call_outputs_assignment_penalty_fields
+FAILED tests/test_assignment_risk_priority_a1.py::test_report_summary_exposes_assignment_score_and_carry_note
+FAILED tests/test_cross_ticker_rank_runner.py::test_atomic_checkpoint_preserves_prior_file_on_replace_error
+FAILED tests/test_dividend_aware_iv.py::test_module22_analyzes_markprice_only_snapshot_chain
+FAILED tests/test_dividend_aware_iv.py::test_module22_marks_ranking_outputs_as_heuristic_proxies
+FAILED tests/test_dividend_aware_iv.py::test_module22_analyzes_bid_ask_only_frozen_chain
+FAILED tests/test_entry_exit_timing.py::test_entry_triggers_use_strategy_direction[long_call-above-triggered]
+FAILED tests/test_entry_exit_timing.py::test_entry_triggers_use_strategy_direction[long_put-below-waiting]
+FAILED tests/test_entry_exit_timing.py::test_entry_triggers_use_strategy_direction[short_put-above-triggered]
+FAILED tests/test_entry_exit_timing.py::test_entry_triggers_use_strategy_direction[short_call-below-waiting]
+FAILED tests/test_entry_exit_timing.py::test_short_assignment_penalty_reduces_ev_for_both_signs[-500.0--600.0-1.2]
+FAILED tests/test_entry_exit_timing.py::test_short_assignment_penalty_reduces_ev_for_both_signs[500.0-400.0-0.8]
+FAILED tests/test_final_trade_plan.py::test_summary_builds_unified_trade_plan_for_directional_long_put
+FAILED tests/test_final_trade_plan.py::test_summary_keeps_trade_plan_levels_when_execution_is_blocked
+FAILED tests/test_final_trade_plan.py::test_summary_builds_covered_call_plan_with_shareholder_context
+FAILED tests/test_final_trade_plan.py::test_covered_call_without_valid_bid_blocks_trade_and_omits_payoff
+FAILED tests/test_final_trade_plan.py::test_summary_carries_module27_alternate_expiration_into_final_trade_plan
+FAILED tests/test_final_trade_plan.py::test_approved_review_terms_are_applied_to_final_trade_plan
+FAILED tests/test_final_trade_plan.py::test_trade_recommendation_is_blocked_by_timing_and_portfolio_risk
+FAILED tests/test_final_trade_plan.py::test_time_stop_uses_selected_expiration_over_other_expiry_dte
+FAILED tests/test_g07_no_fabricated_defaults.py::test_g07_all_provider_inputs_unavailable_remain_unavailable
+FAILED tests/test_joint_option_decision.py::test_joint_report_and_summary_keep_the_same_contract_and_covered_risk
+FAILED tests/test_joint_option_decision.py::test_independent_no_joint_candidate_uses_report_strategy_results_without_short_circuit
+FAILED tests/test_joint_option_decision.py::test_independent_no_joint_candidate_without_strategy_results_is_explicit_no_trade
+FAILED tests/test_joint_option_decision.py::test_report_summary_keeps_independent_no_candidate_as_no_trade
+FAILED tests/test_joint_option_decision.py::test_complete_report_summary_uses_joint_contract_when_legacy_strategy_disagrees
+FAILED tests/test_module25_volatility_smile.py::test_unconverged_iv_does_not_create_a_ranked_contract
+FAILED tests/test_option_candidate_comparator.py::test_short_legs_require_explicit_assignment_authorization_and_deliverable
+FAILED tests/test_option_candidate_comparator.py::test_authorized_short_put_can_pass_only_with_standard_deliverable
+FAILED tests/test_option_candidate_comparator.py::test_quote_without_live_or_freshness_evidence_is_review_required_not_actionable
+FAILED tests/test_option_candidate_comparator.py::test_recent_live_ibkr_observation_without_provider_asof_can_pass_freshness_gate
+FAILED tests/test_option_candidate_comparator.py::test_provider_evidence_defects_are_review_required_until_all_three_resolve
+FAILED tests/test_option_candidate_comparator.py::test_comparator_keeps_reference_below_intrinsic_as_review_diagnostic
+FAILED tests/test_report_summary_consistency.py::test_live_report_generator_final_gates_names_h1_and_h2
+FAILED tests/test_report_summary_consistency.py::test_non_trade_json_reclassifies_internal_actions_as_diagnostic_only
+FAILED tests/test_report_summary_consistency.py::test_module28_sizing_is_unavailable_when_user_capital_was_not_supplied
+FAILED tests/test_report_summary_consistency.py::test_report_summary_uses_final_strategy_recommendation
+FAILED tests/test_report_summary_consistency.py::test_report_consistency_warns_when_observe_summary_ignores_directional_trade_candidate
+FAILED tests/test_report_summary_consistency.py::test_report_consistency_accepts_blocked_candidate_with_critical_option_data
+FAILED tests/test_report_summary_consistency.py::test_summary_requires_executable_strike_before_trade_ready
+FAILED tests/test_report_summary_consistency.py::test_summary_uses_module32_iron_condor_structure_when_available
+FAILED tests/test_report_summary_consistency.py::test_summary_demotes_unexecutable_iron_condor_to_observe_wait
+FAILED tests/test_report_summary_consistency.py::test_summary_arbitration_promotes_executable_directional_trade_candidate
+FAILED tests/test_report_summary_consistency.py::test_summary_observe_wait_explicitly_states_directional_blocker
+FAILED tests/test_report_summary_consistency.py::test_summary_non_observe_strategy_still_carries_directional_blocker_context
+FAILED tests/test_report_summary_consistency.py::test_module22_formatter_uses_clean_text_layout
+FAILED tests/test_report_summary_consistency.py::test_module22_formatter_does_not_default_missing_scores_to_pass
+FAILED tests/test_saved_rth_acceptance_audit.py::test_saved_ranking_audit_script_runs_from_outside_repository_root
+FAILED tests/test_saved_rth_acceptance_audit.py::test_saved_ranking_audit_artifact_records_commit_command_and_run_log
+FAILED tests/test_scanner_phase7_workflow.py::test_phase7_workflow_preserves_screening_and_ibkr_provenance
+FAILED tests/test_strike_selection_report.py::test_strike_selection_report_separates_reference_decision_and_market_context
+FAILED tests/test_us_option_governance.py::test_summary_downgrades_trade_when_short_american_leg_has_high_assignment_risk
+FAILED tests/test_us_option_governance.py::test_decision_summary_text_shows_us_option_convention_and_assignment_sections
+53 failed, 1385 passed, 1 skipped, 6 warnings in 254.87s (0:04:14)

@@ -1,5 +1,5 @@
 Task: G-15 freshness, cache, stale-data honesty
-Tested commit: pending commit
+Tested commit: 4c9ad98b88daad8ba630e08164914535f3786345
 Session: offline only. No Gateway or trading operation.
 
 Changes:

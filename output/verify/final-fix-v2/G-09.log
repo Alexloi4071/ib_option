@@ -1,5 +1,5 @@
 Task: G-09 meta-labeler, outcome labelling, lookahead controls
-Tested commit: pending commit
+Tested commit: ad65de7d8b7d46f7dce06cc01c235387292f9a60
 Session: offline only. No Gateway, market-data subscription, order or placeOrder.
 
 Changes:

@@ -1,0 +1,16 @@
+FINAL-V2 G-29 documentation claims and usage guide
+Tested commit: 8847dd931b506de4adb300834edfbd1fa9374a82
+Session: offline. Web use remains deferred; no browser, Web UI, accessibility, Gateway, or provider tests were run.
+
+Commands:
+git diff --check
+.venv3135/Scripts/python.exe main.py --help
+.venv3135/Scripts/python.exe scripts/run_cross_ticker_rank_scan.py --help
+rg -n -i 'production.?ready|ready for production|ready for deployment|99\.4\s*%|158\s*/\s*159|158\s+of\s+159|158 tests|WCAG|contrast\s*[:=]|compliant' web_layer --glob '*.md' --glob '*.txt'
+
+Results:
+- git diff --check passed.
+- Both CLI help commands exited 0. Their documented entry points and expiry/session options are present.
+- Searched matching Web documentation claims and reviewed their context. Historical test pass rates, browser counts, contrast ratios, WCAG status, and production-readiness statements are identified as unverified. The browser target checklist is unchecked.
+- Usage-guide checks confirmed NO_TRADE/final-gate, missing-data, 30?90 day expiry, explicit session, and `web not used ? deferred` notes. Linked output/document references exist.
+- No browser or accessibility acceptance was performed. M-09 remains deferred as specified.

@@ -1,0 +1,43 @@
+FINAL-V2 G-30 final offline acceptance
+Tested code commit: 8847dd931b506de4adb300834edfbd1fa9374a82
+Result: PARTIAL
+Session: offline. No IBKR Gateway, provider API, browser, web service, or order operation was used.
+
+Command:
+.venv3135/Scripts/python.exe -m pytest -q --tb=short
+
+Full-suite result:
+50 failed, 1388 passed, 1 skipped, 6 warnings in 256.66s (0:04:16)
+
+The only skip is the explicitly opt-in Paper Gateway smoke test in tests/test_full_analysis_smoke_test.py. No Paper session was stated for this run and no IBKR connection was made.
+
+Failure counts by test module:
+- `tests/test_assignment_risk_priority_a1.py` — 2 failures
+- `tests/test_dividend_aware_iv.py` — 3 failures
+- `tests/test_entry_exit_timing.py` — 6 failures
+- `tests/test_final_trade_plan.py` — 8 failures
+- `tests/test_g07_no_fabricated_defaults.py` — 1 failure
+- `tests/test_joint_option_decision.py` — 5 failures
+- `tests/test_module25_volatility_smile.py` — 1 failure
+- `tests/test_option_candidate_comparator.py` — 6 failures
+- `tests/test_report_summary_consistency.py` — 14 failures
+- `tests/test_scanner_phase7_workflow.py` — 1 failure
+- `tests/test_strike_selection_report.py` — 1 failure
+- `tests/test_us_option_governance.py` — 2 failures
+
+All 50 failed test identifiers and tracebacks are preserved in G-30-pytest.log. The saved console captures normalize line endings to LF and strip only trailing spaces and tabs.
+
+Prior full-suite diagnostic:
+The initial diagnostic run at pre-correction commit 71884f9 is preserved in G-30-first-run-pytest.log. It was superseded after exposing two G-28 issues. Those issues were corrected in G-28, and the focused atomic-write/checkpoint/saved-audit suite then passed 65 tests. The final run above is on corrected code commit 8847dd9.
+
+Other verification:
+- G-28 focused regression: 65 passed, 0 failed, 2 third-party deprecation warnings.
+- compileall for data_layer, output_layer, calculation_layer, scripts, and tests: passed.
+- G-29 CLI help, documentation references, claim search, and git diff checks: passed.
+- V2 acceptance logs G-01 through G-29 exist. Commit/base fields resolve in the Git object database. No `pending commit` placeholder remains.
+- Paper RTH is conditional on an explicit Paper session statement and was not run. M-09 remains `web not used — deferred`.
+
+Artifact SHA-256:
+- G-28.log: f9581f121ebf90ba337f1d69bd437bb76b170e70e069f6b08b07d5d2b631231f
+- G-29.log: 8a928cf0c241716cb3fbe09a4ccbfe746ba1552aa8409fde4c9f227b488a30c7
+- G-30-pytest.log: 76b7d2123f973243aebc00bfb62485ced6ce16ef4287b37fb0f9540caeeaaf3f

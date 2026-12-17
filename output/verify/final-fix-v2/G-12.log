@@ -1,5 +1,5 @@
 Task: G-12 single clock, expiration horizon, calendar fail-closed
-Tested commit: pending commit
+Tested commit: 1a139bd6676ff257075b0d806f66f067d38f7467
 Session: offline only. No Gateway or trading operation.
 
 Changes:

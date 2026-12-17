@@ -1,5 +1,5 @@
 Task: G-13 Web kill-switch
-Tested commit: pending commit
+Tested commit: 0563389b59abca2e6d78ad83738e63a91469d683
 Session: offline only. No Gateway or trading operation.
 
 Changes:
