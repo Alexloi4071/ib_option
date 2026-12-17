@@ -1,6 +1,6 @@
 # WP0 修復及驗收記錄
 
-WP0-R 舊紀錄最後更新於 2026-12-03（澳門時間）。目前 V2 登記更新於 2026-12-17（澳門時間）。
+WP0-R 舊紀錄最後更新於 2026-12-03（澳門時間）。目前 V2 登記更新於 2026-12-18（澳門時間）。
 
 ## 2026-12-17 Final Fix Spec V2 更新
 
@@ -8,8 +8,8 @@ WP0-R 舊紀錄最後更新於 2026-12-03（澳門時間）。目前 V2 登記�
 - G-28 CLI、路徑安全及原子寫入已提交。修正後的 checkpoint、saved-RTH audit 及原子寫入回歸為 65 passed、0 failed。最終全套測試的失敗項目見 G-30 證據。
 - G-29 將 Web UI 的 production-ready、測試通過率及 WCAG 文件聲明降為未驗證歷史內容。`output_layer/USAGE_GUIDE.md` 已改為目前報告與工作階段規則。
 - Web 狀態維持 `web not used — deferred`。M-09 依使用者決定跳過，沒有執行瀏覽器或 WCAG 驗收。
-- G-30 在最終程式碼提交 `8847dd931b506de4adb300834edfbd1fa9374a82` 執行全套離線 pytest，結果為 PARTIAL：1,388 passed、50 failed、1 skipped、6 warnings。50 項失敗的測試名稱見 [G-30 原始輸出](../output/verify/final-fix-v2/G-30-pytest.log) 及 [G-30 FIX_LOG](FIX_LOG_G30.md)。沒有連接 IBKR Gateway。
-- G-01 至 G-30 的任務及驗收紀錄已建立。此狀態表示任務執行完成，不表示全套驗收 PASS 或勝率已校準。
+- G-30 final integrated commit `c11b9313ab47ab9d81189b8a80c4fbe2f019e8df` passed the full offline pytest suite: 1,439 passed, 1 skipped, and 6 warnings. The earlier 50-failure diagnostic at `8847dd931b506de4adb300834edfbd1fa9374a82` remains in `G-30-pytest.log` as a superseded baseline. The latest raw output is [G-30-final-pytest.log](../output/verify/final-fix-v2/G-30-final-pytest.log), with details in [G-30 FIX_LOG](FIX_LOG_G30.md). No IBKR Gateway connection was used.
+- G-01 through G-30 task records are present, and the latest offline regression passes. This does not establish current provider data validity or out-of-sample win-rate calibration.
 
 **WP0-R 的 24 項均已執行（100% task execution），但驗收並非全數 PASS。** R-24 結果為 PARTIAL：離線全套測試為 1,121 passed、3 failed、1 skipped、5 warnings，NVDA 保存快照重評已提交；T-36 使用者端撤銷／輪替及 Git 歷史清理仍未完成。Live 驗收按使用者要求未執行。請見 [逐項對照及本輪證據](#2026-12-03-wp0-r-驗收)。以下原有 WP0 數字與舊驗收敘述標為歷史紀錄，缺少倉庫內證據的部分列為未驗證。
 
