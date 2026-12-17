@@ -1,4 +1,4 @@
-﻿FINAL-V2 G-19 snapshot, flow, and surface provenance
+FINAL-V2 G-19 snapshot, flow, and surface provenance
 Tested commit: 9a2d083695bd2aba92a6bc691a72222bbda24e42
 Session: offline only. No Gateway, network request, order, cancel, or placeOrder call.
 Commands:

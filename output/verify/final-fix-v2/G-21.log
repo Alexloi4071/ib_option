@@ -1,4 +1,4 @@
-﻿FINAL-V2 G-21 secrets in transit and logging
+FINAL-V2 G-21 secrets in transit and logging
 Tested commit: f0b8423fd26e03f2b19081959cb70d6e3fef63ae
 Session: offline only. No external provider requests, Gateway connection, order, cancel, or placeOrder call.
 Commands:

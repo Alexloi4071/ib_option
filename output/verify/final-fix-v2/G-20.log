@@ -1,4 +1,4 @@
-﻿FINAL-V2 G-20 AI/controller and margin what-if safety
+FINAL-V2 G-20 AI/controller and margin what-if safety
 Tested commit: 805cf0b399e8221d1fab07a7dce003da03138ed1
 Session: offline only. No Gateway connection, network request, order, cancel, or placeOrder call.
 Commands:

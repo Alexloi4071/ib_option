@@ -1,4 +1,4 @@
-﻿FINAL-V2 G-23 product-layer prerequisites
+FINAL-V2 G-23 product-layer prerequisites
 Tested commit: 3e719e00d101d5da9a5b49b2677e02d180df71bb
 Scope: documentation-only. No product code or test behavior changed.
 Inspection: checked the existing G-08 ranking policy and FIX_LOG_WP0 A-1.8/A-1.10 records, then recorded ranking-score display rules, uncalibrated-probability wording, and the per-direction best-strike decision still pending Alex.

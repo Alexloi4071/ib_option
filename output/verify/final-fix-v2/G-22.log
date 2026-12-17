@@ -1,4 +1,4 @@
-﻿FINAL-V2 G-22 test-suite trust batch
+FINAL-V2 G-22 test-suite trust batch
 Tested commit: 6ccb26cdebed63c04fa33294ac8323c8afd8fbde
 Session: offline only. The opt-in IBKR Paper integration smoke was not enabled and was reported skipped; no Gateway connection or order/cancel/placeOrder call occurred.
 Commands:
