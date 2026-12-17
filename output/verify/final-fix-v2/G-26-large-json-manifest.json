@@ -1,0 +1,65 @@
+{
+  "schema_version": "g26_large_json_manifest_v1",
+  "created_for": "FINAL-V2 G-26",
+  "file_count": 8,
+  "total_size_bytes": 96574480,
+  "hash": "SHA-256 over the complete original JSON bytes before Git LFS clean filtering",
+  "files": [
+    {
+      "path": "output/verify/wp0-r/R-24-acceptance-NVDA.json",
+      "size_bytes": 1743808,
+      "sha256": "2c384a26b2c44bec1e66d6bbbd350638d6bfcad9a5efb12422c96852d10577df",
+      "classification": "historical_acceptance_or_snapshot",
+      "storage": "git_lfs"
+    },
+    {
+      "path": "output/verify/wp0-r/R-24-nvda/paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json",
+      "size_bytes": 14515269,
+      "sha256": "b040b44214caa09d80141e98aaf9c25d4e5bd67771dc498beffc4a281f16b864",
+      "classification": "historical_acceptance_or_snapshot",
+      "storage": "git_lfs"
+    },
+    {
+      "path": "output/verify/wp1-min/M-10-rerun-nvda/paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json",
+      "size_bytes": 14771787,
+      "sha256": "cdc671ddc3b65bcddcd6979ca37f6ffa3ff70015ab4525558d86b7746971faf5",
+      "classification": "historical_acceptance_or_snapshot",
+      "storage": "git_lfs"
+    },
+    {
+      "path": "output/verify/wp1-reacc/RA-05-nvda/paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json",
+      "size_bytes": 15339756,
+      "sha256": "7f3a40a5f8968d19e0d54998a171ebc8abf597e1060f4b641cfb8518bacb5a74",
+      "classification": "historical_acceptance_or_snapshot",
+      "storage": "git_lfs"
+    },
+    {
+      "path": "output/verify/wp1-reacc/RA-06-paper-20261215-GOOG.json",
+      "size_bytes": 9795940,
+      "sha256": "147ffb2e826f958117487a8291d4dd02f01f58676f335d6888afb089330bc700",
+      "classification": "historical_acceptance_or_snapshot",
+      "storage": "git_lfs"
+    },
+    {
+      "path": "output/verify/wp1-reacc/RA-06-paper-20261215-KO.json",
+      "size_bytes": 6956623,
+      "sha256": "5f0d8ba372aa43dfe41431b39d6888c5625e7e1ae638895d9ea161c7dafa9bd6",
+      "classification": "historical_acceptance_or_snapshot",
+      "storage": "git_lfs"
+    },
+    {
+      "path": "output/verify/wp1-reacc/RA-06-paper-20261215-META.json",
+      "size_bytes": 20171856,
+      "sha256": "697fe8f2b66dae5aaf96d1ac3ae6c9cc72f318c978091705c51472923123d94f",
+      "classification": "historical_acceptance_or_snapshot",
+      "storage": "git_lfs"
+    },
+    {
+      "path": "output/verify/wp1-reacc/RA-06-paper-20261215-NVDA.json",
+      "size_bytes": 13279441,
+      "sha256": "75a81d274e988bb525266c948d612593a420f6ba82ca6b2c04d3fba9148d2a04",
+      "classification": "historical_acceptance_or_snapshot",
+      "storage": "git_lfs"
+    }
+  ]
+}

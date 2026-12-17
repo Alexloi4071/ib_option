@@ -154,7 +154,7 @@ OI 每日更新的數值、行情接收時間及來源 as-of 是三件事。成�
 - 重複讀取股息事件各一次，沒有新增 market-data request ID，也沒有新增 client。
 - 標準 Ticker 仍沒有 OI as-of 和報價條件。
 
-可重跑來源：`output/verify/source_review_20261117/probe_paper_capabilities.py`；結果同名 `.json`。本批已結束連線；重跑探測只應安排在需要新證據時。
+歷史探測來源現位於 `tools/manual_probes/probe_paper_capabilities.py`。此版本要求明確聲明 session mode，輸出檔名包含 mode 和 UTC 時間戳；歷史結果仍按本批原始記錄解讀。需要新證據時才應手動執行。
 
 ## 驗證與保存證據
 

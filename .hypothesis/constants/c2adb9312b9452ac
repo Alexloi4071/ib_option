@@ -1,4 +1,0 @@
-# file: D:\option_trading_system\option_trading_system\option_trading_system\config\api_config.py
-# hypothesis_version: 6.141.1
-
-[120, 500, 'Alpha Vantage', 'FRED', 'Finnhub', 'OAuth2', 'RapidAPI', 'TWS/Gateway', 'alpha_vantage', 'atr', 'auth_type', 'basic_financials', 'beta', 'bid_ask_spread', 'company_news', 'company_overview', 'company_profile', 'daily_limit', 'dividend_calendar', 'dividend_date', 'dividends', 'earnings_calendar', 'earnings_date', 'economic_data', 'ema', 'eps', 'fallback_on_error', 'finnhub', 'finviz', 'free', 'freemium', 'fundamentals', 'historical_data', 'ibkr', 'implied_volatility', 'name', 'news', 'official', 'open_interest', 'option_chain', 'option_greeks', 'pe_ratio', 'premium', 'provides', 'rapidapi', 'rate_limit', 'real_time_quote', 'requires_auth', 'requires_tws', 'risk_free_rate', 'rsi', 'sma', 'stock_price', 'type', 'vix', 'volume', 'yahoo_v2', 'yfinance']

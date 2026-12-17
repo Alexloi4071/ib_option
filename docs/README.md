@@ -14,6 +14,7 @@ Use the following authority order when notes disagree:
 | [FIX_LOG_WP0.md](FIX_LOG_WP0.md) | Consolidated implementation register and current handoff |
 | `FIX_LOG_G01.md`–`FIX_LOG_G30.md` | V2 task scope, code/document changes, and acceptance records |
 | [Output artifact index](../output/INDEX.md) | Current V2 evidence, dated historical output, large artifact handling, and local-only evidence inventory |
+| [Manual read-only probes](../tools/manual_probes/README.md) | Explicit mode, port validation, and timestamped evidence output |
 | [Data Sources and Freshness](DATA_SOURCES_AND_FRESHNESS.md) | Provider roles, free-source limits, 15-minute rule, and quote eligibility |
 | [報告與驗收資料位置](REPORT_OUTPUT_LAYOUT.md) | 股票 TXT 報告、排名及 RTH 證據資料夾的對應關係 |
 | [Option Decision System Execution Plan](OPTION_DECISION_SYSTEM_EXECUTION_PLAN_2026-09-09.md) | Historical status and implementation evidence through 2026-11-19 |

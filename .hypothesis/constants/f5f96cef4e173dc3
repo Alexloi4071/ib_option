@@ -1,4 +1,0 @@
-# file: D:\option_trading_system\data_layer\retry_strategy.py
-# hypothesis_version: 6.141.1
-
-[0.0, 10.0, 400, 429, 500, 600]

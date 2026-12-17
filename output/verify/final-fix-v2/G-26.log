@@ -1,0 +1,15 @@
+FINAL-V2 G-26 repository bloat and probe governance
+Tested commit: cb4081f7ce408ee429f143e62b95b2fdc2909ba4
+Session: offline. Neither probe was executed against IBKR. No market data or order operation.
+Commands:
+python -m pytest tests/test_g26_manual_probe_governance.py tests/test_validation_report.py -q --tb=short
+python -m py_compile tools/manual_probes/probe_targeted_monitor.py tools/manual_probes/probe_paper_capabilities.py tests/test_g26_manual_probe_governance.py calculation_layer/module67_validation_report.py tests/test_validation_report.py
+Inline LFS manifest, Git index, and probe entry-point assertions
+ git diff --check
+Results:
+- Focused regressions: 17 passed, 0 failed, 1 existing eventkit deprecation warning.
+- Both probes import without parsing arguments or connecting. Omitting mode exits 2 before creating output. Paper mode with Live port 4001 is rejected before connection or output. Output names contain mode and a UTC timestamp.
+- All eight JSON files >1 MB (96,574,480 source bytes) are represented by LFS pointers. Their original byte length and SHA-256 match the G-26 manifest and the pointer OID/size.
+- 150 tracked .hypothesis files and 10 tracked option virtual-environment files removed from the index. Both local directories and contents preserved. option/ and .hypothesis/ are ignored.
+- Two probes moved from output/ to tools/manual_probes/. The root fix_report.py mutator was removed.
+- No Gateway connection, market-data request, external API, or trading operation.

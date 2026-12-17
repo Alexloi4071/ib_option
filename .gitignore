@@ -131,6 +131,7 @@ analysis_cache*.json
 
 # Local reference corpus and pytest scratch directories
 book/
+option/
 .tmp_pytest/
 .tmp_pytest_run/
 codex_pytest_tmp/

@@ -1,4 +1,12 @@
 # Acceptance artifacts are hashed over the bytes committed to Git.
 # Keep Git from rewriting line endings for persisted evidence.
+output/verify/wp0-r/R-24-acceptance-NVDA.json filter=lfs diff=lfs merge=lfs -text
+output/verify/wp0-r/R-24-nvda/paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json filter=lfs diff=lfs merge=lfs -text
+output/verify/wp1-min/M-10-rerun-nvda/paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json filter=lfs diff=lfs merge=lfs -text
+output/verify/wp1-reacc/RA-05-nvda/paper_20261125_224305_NVDA_20261231_rth_historical_revaluation_analysis.json filter=lfs diff=lfs merge=lfs -text
+output/verify/wp1-reacc/RA-06-paper-20261215-GOOG.json filter=lfs diff=lfs merge=lfs -text
+output/verify/wp1-reacc/RA-06-paper-20261215-KO.json filter=lfs diff=lfs merge=lfs -text
+output/verify/wp1-reacc/RA-06-paper-20261215-META.json filter=lfs diff=lfs merge=lfs -text
+output/verify/wp1-reacc/RA-06-paper-20261215-NVDA.json filter=lfs diff=lfs merge=lfs -text
 output/** -text
 output/verify/** -text

@@ -21,8 +21,8 @@ present. The G-25 local evidence hash inventory is
 | `verify/wp1-min/` | Historical WP1-minimal offline and Paper acceptance records |
 | `verify/wp1-reacc/` | Historical WP1 reacceptance records, including saved Paper snapshots |
 | `verify/p1c_offline_audit_20261117/` and other dated P1 folders | Historical audits of the named saved dataset and code state |
-| `verify/p2b_targeted_monitor_local_probe_20261116.py` | Historical manual Paper read-only probe. G-26 moves probes out of `output/` |
-| `verify/source_review_20261117/probe_paper_capabilities.py` | Historical manual Paper read-only probe. G-26 moves probes out of `output/` |
+| `../tools/manual_probes/probe_targeted_monitor.py` | Manual read-only probe. It requires a stated session mode and validates any supplied port |
+| `../tools/manual_probes/probe_paper_capabilities.py` | Manual read-only probe. It requires a stated session mode and validates any supplied port |
 
 The WP0/WP1 files retain the test and evidence snapshots from their recorded
 dates. Current policy and V2 acceptance status are maintained in `docs/README.md`,
@@ -34,9 +34,10 @@ with available SHA-256 values, are listed in
 ## Large artifacts
 
 JSON files larger than 1 MB are historical snapshots or revaluation analyses,
-not current market feeds. Their final Git LFS or artifact-manifest disposition
-is recorded by G-26. Do not treat a checked-in snapshot as a new market-data
-observation.
+not current market feeds. G-26 tracks those eight files with Git LFS and records
+their sizes and SHA-256 values in
+`verify/final-fix-v2/G-26-large-json-manifest.json`. Do not treat a checked-in
+snapshot as a new market-data observation.
 
 ## Excluded stale runtime output
 
