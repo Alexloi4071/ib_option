@@ -132,7 +132,7 @@ def test_saved_ranking_audit_accepts_consistent_four_strategy_copies_and_bom_rep
 
     result = audit(source, report=report)
 
-    assert result["status"] == "PASS"
+    assert result["status"] == "PARTIAL"
     assert result["internal_consistency"]["four_strategies_in_saved_rankings"] == {
         strategy: True for strategy in STRATEGIES
     }
@@ -161,7 +161,7 @@ def test_full_candidate_audit_rebuilds_persisted_layered_gates(tmp_path):
 
     result = audit(source, report=report)
 
-    assert result["status"] == "PASS"
+    assert result["status"] == "PARTIAL"
     assert result["internal_consistency"]["full_candidate_arithmetic"]["status"] == "PASS"
 
 
@@ -262,7 +262,7 @@ def test_full_candidate_audit_treats_null_assignment_evidence_as_missing(tmp_pat
     result = audit(source, report=report)
 
     full_candidate = result["internal_consistency"]["full_candidate_arithmetic"]
-    assert result["status"] == "PASS"
+    assert result["status"] == "PARTIAL"
     assert full_candidate["status"] == "PASS"
     assert full_candidate["compared_persisted_rows"] == 4
     assert result["internal_consistency"]["lineage"]["limitation_counts"]["share_deliverable_unverified"] == 1
@@ -277,7 +277,7 @@ def test_full_candidate_audit_treats_null_invalid_quote_fields_as_empty(tmp_path
     result = audit(source, report=report)
 
     full_candidate = result["internal_consistency"]["full_candidate_arithmetic"]
-    assert result["status"] == "PASS"
+    assert result["status"] == "PARTIAL"
     assert full_candidate["status"] == "PASS"
     assert full_candidate["compared_persisted_rows"] == 4
 
@@ -288,7 +288,7 @@ def test_full_candidate_audit_ignores_duplicate_warning_but_detects_a_new_warnin
     assert warnings
     warnings.append(warnings[0])
     source, report = _write_inputs(tmp_path, payload)
-    assert audit(source, report=report)["status"] == "PASS"
+    assert audit(source, report=report)["status"] == "PARTIAL"
 
     warnings.append("unexpected_warning")
     source, report = _write_inputs(tmp_path, payload)
@@ -362,11 +362,11 @@ def test_saved_ranking_audit_cli_writes_parseable_json_with_real_final_newline(t
         "--output", str(output),
     ])
 
-    assert audit_saved_rth_acceptance.main() == 0
+    assert audit_saved_rth_acceptance.main() == 2
     raw = output.read_bytes()
     assert raw.endswith(b"\n")
     assert not raw.endswith(b"}\\n")
-    assert json.loads(raw.decode("utf-8"))["status"] == "PASS"
+    assert json.loads(raw.decode("utf-8"))["status"] == "PARTIAL"
 
 
 def test_saved_ranking_audit_script_runs_from_outside_repository_root(tmp_path):
@@ -382,5 +382,30 @@ def test_saved_ranking_audit_script_runs_from_outside_repository_root(tmp_path):
         check=False,
     )
 
-    assert completed.returncode == 0, completed.stderr
-    assert json.loads(output.read_text(encoding="utf-8"))["status"] == "PASS"
+    assert completed.returncode == 2, completed.stderr
+    assert json.loads(output.read_text(encoding="utf-8"))["status"] == "PARTIAL"
+
+
+def test_saved_ranking_audit_artifact_records_commit_command_and_run_log(tmp_path):
+    source, report = _write_inputs(tmp_path, _evidence())
+    output = tmp_path / "audit.json"
+    run_log = tmp_path / "audit.log"
+    script = Path(__file__).resolve().parents[1] / "scripts" / "audit_saved_rth_acceptance.py"
+
+    completed = subprocess.run(
+        [sys.executable, str(script), str(source), "--report", str(report),
+         "--output", str(output), "--run-log", str(run_log)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 2
+    artifact = json.loads(output.read_text(encoding="utf-8"))
+    provenance = artifact["provenance"]
+    assert len(provenance["tested_commit"]) == 40
+    assert "audit_saved_rth_acceptance.py" in provenance["command"]
+    assert provenance["run_log"] == str(run_log.resolve())
+    assert run_log.exists()
+    assert f"tested_commit={provenance['tested_commit']}" in run_log.read_text(encoding="utf-8")

@@ -1,0 +1,4 @@
+# Acceptance artifacts are hashed over the bytes committed to Git.
+# Keep Git from rewriting line endings for persisted evidence.
+output/** -text
+output/verify/** -text

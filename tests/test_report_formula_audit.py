@@ -241,3 +241,17 @@ def test_formula_audit_warns_when_source_contract_identity_is_unavailable():
     assert audit["status"] == "WARN"
     assert audit["primary_chain_quote_matched_count"] == 1
     assert audit["source_contract_identity_unverified_count"] == 1
+
+
+def test_formula_audit_marks_crossed_quotes_and_out_of_range_probabilities():
+    candidate = _candidate("long_call", spot=100, strike=100, bid=5.2, ask=4.8)
+    candidate.update({
+        "probability_of_profit_at_expiry": 1.2,
+        "probability_of_touch_strike": -0.1,
+    })
+
+    audit = audit_option_candidates([candidate], source_chains=_source_chain(candidate))
+
+    assert audit["status"] == "WARN"
+    assert audit["arithmetic_mismatches_by_field"]["crossed_quote"] == 1
+    assert audit["arithmetic_mismatches_by_field"]["probability_range"] == 1

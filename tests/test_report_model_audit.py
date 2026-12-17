@@ -80,6 +80,16 @@ def test_report_consistency_reconciles_module26_and_module27_contract_identity(t
     assert not any("differs from canonical contract" in warning for warning in consistency["warnings"])
 
 
+def test_empty_formula_and_option_evidence_is_unavailable_not_pass(tmp_path):
+    generator = ReportGenerator(output_dir=str(tmp_path))
+
+    consistency = generator._evaluate_report_consistency(_summary(), {}, {})
+
+    assert consistency["formula_arithmetic_audit"]["status"] == "UNAVAILABLE"
+    assert consistency["option_data_consistency_audit"]["status"] == "UNAVAILABLE"
+    assert consistency["option_data_consistency_audit"]["contract_value_audit"]["status"] == "UNAVAILABLE"
+
+
 def test_report_consistency_flags_stale_module26_contract_after_normalization(tmp_path):
     generator = ReportGenerator(output_dir=str(tmp_path))
     calculations = {

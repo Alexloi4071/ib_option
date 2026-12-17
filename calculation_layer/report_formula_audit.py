@@ -199,6 +199,8 @@ def audit_option_candidates(
 
         bid = _number(row.get("bid"))
         ask = _number(row.get("ask"))
+        if bid is not None and ask is not None and ask < bid:
+            mismatches["crossed_quote"] += 1
         entry_source = str(row.get("entry_price_source") or "")
         expected_entry = ask if is_long else bid
         if expected_entry is not None and expected_entry > 0:
@@ -297,6 +299,7 @@ def audit_option_candidates(
             model_probability_rows += 1
             if any(value is None or value < 0 or value > 1 for value in available_probabilities):
                 invalid_probability_rows += 1
+                mismatches["probability_range"] += 1
             if row.get("probability_calibrated") is True:
                 mismatches["unsupported_calibrated_probability_claim"] += 1
         if not model_valid and any(

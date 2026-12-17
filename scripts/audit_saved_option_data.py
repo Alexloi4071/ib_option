@@ -14,6 +14,9 @@ import json
 import math
 from pathlib import Path
 import re
+import shlex
+import subprocess
+import sys
 from typing import Any
 
 
@@ -25,6 +28,21 @@ def _number(value: Any) -> float | None:
     except (TypeError, ValueError, OverflowError):
         return None
     return result if math.isfinite(result) else None
+
+
+def _tested_commit() -> str | None:
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=Path(__file__).resolve().parents[1],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    value = completed.stdout.strip()
+    return value if len(value) == 40 else None
 
 
 def _aware_time(value: Any) -> datetime | None:
@@ -236,12 +254,31 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--run-log", type=Path)
     args = parser.parse_args()
     raw = args.source.read_bytes()
     result = audit_snapshot(json.loads(raw.decode("utf-8")))
-    result.update(source_file=str(args.source.resolve()), source_sha256=hashlib.sha256(raw).hexdigest())
+    run_log = args.run_log or args.output.with_suffix(".run.log")
+    result.update(
+        source_file=str(args.source.resolve()),
+        source_sha256=hashlib.sha256(raw).hexdigest(),
+        provenance={
+            "tested_commit": _tested_commit(),
+            "command": shlex.join(sys.argv),
+            "run_log": str(run_log.resolve()),
+            "hash_basis": "raw committed bytes; output/** is marked -text in .gitattributes",
+        },
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    run_log.parent.mkdir(parents=True, exist_ok=True)
+    run_log.write_text(
+        f"tested_commit={result['provenance']['tested_commit']}\n"
+        f"command={result['provenance']['command']}\n"
+        f"artifact={args.output.resolve()}\n"
+        f"status={result['status']}\n",
+        encoding="utf-8",
+    )
     print(json.dumps({key: result[key] for key in ("status", "counts", "error_counts", "limitation_counts",
                                                   "stock_option_observation_gap_seconds")}, ensure_ascii=True, indent=2))
     return 1 if result["error_counts"] else 0

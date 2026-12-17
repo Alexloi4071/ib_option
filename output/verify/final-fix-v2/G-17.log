@@ -1,0 +1,15 @@
+FINAL-V2 G-17 audit honesty and provenance
+Tested commit: 0ccf7c8a2e5b491460dcd62fe97ba9df706d1e3b
+Session: offline only. No Gateway, network request, order, cancel, or placeOrder call.
+Command: python -m pytest tests/test_report_formula_audit.py tests/test_report_model_audit.py tests/test_saved_rth_acceptance_audit.py tests/test_saved_option_data_audit.py tests/test_rth_repair_batch_audit.py -q --tb=short
+Result: 53 passed, 0 failed, 1 warning.
+
+Changes accepted:
+- Empty option and formula evidence is UNAVAILABLE instead of an implied PASS.
+- Formula audit records crossed bid/ask and probability values outside 0..1.
+- Saved RTH audit keeps deterministic_status separate from top-level evidence status.
+- Provider price truth, quote condition/OI as-of, and empirical probabilities remain false unless evidence supplies them. Such replay is PARTIAL.
+- Saved audit artifacts record tested_commit, command, run_log, and raw committed-byte hash basis.
+- .gitattributes marks output/** as -text so SHA-256 is over committed bytes without line-ending conversion.
+
+Limitations: this focused run does not establish provider truth, quote freshness, OI effective dates, or empirical win-rate calibration.

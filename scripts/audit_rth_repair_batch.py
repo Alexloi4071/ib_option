@@ -11,6 +11,9 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import shlex
+import subprocess
+import sys
 
 
 def audit(payload: dict, *, ranking_rows: list[dict] | None = None) -> dict:
@@ -97,16 +100,50 @@ def audit(payload: dict, *, ranking_rows: list[dict] | None = None) -> dict:
             'empirical_probability_verified': False, 'external_requests': 0}
 
 
+def _tested_commit() -> str | None:
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=Path(__file__).resolve().parents[1],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    value = completed.stdout.strip()
+    return value if len(value) == 40 else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--run-log', type=Path)
     args = parser.parse_args()
     raw = args.source.read_bytes()
     result = audit(json.loads(raw.decode('utf-8')))
-    result.update(source_file=str(args.source.resolve()), source_sha256=hashlib.sha256(raw).hexdigest())
+    run_log = args.run_log or args.output.with_suffix('.run.log')
+    result.update(
+        source_file=str(args.source.resolve()),
+        source_sha256=hashlib.sha256(raw).hexdigest(),
+        provenance={
+            'tested_commit': _tested_commit(),
+            'command': shlex.join(sys.argv),
+            'run_log': str(run_log.resolve()),
+            'hash_basis': 'raw committed bytes; output/** is marked -text in .gitattributes',
+        },
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
+    run_log.parent.mkdir(parents=True, exist_ok=True)
+    run_log.write_text(
+        f"tested_commit={result['provenance']['tested_commit']}\n"
+        f"command={result['provenance']['command']}\n"
+        f"artifact={args.output.resolve()}\n"
+        f"status={result['status']}\n",
+        encoding='utf-8',
+    )
     print(json.dumps(result, ensure_ascii=True, indent=2))
     return 1 if result['errors'] else 0
 

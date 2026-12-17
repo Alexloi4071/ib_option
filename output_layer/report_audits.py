@@ -123,7 +123,16 @@ def _contract_value_audit(raw_data: dict) -> tuple[dict, list[str]]:
         warnings.append(f"{counts['greek_unit_unverified']} 張合約的 Theta 日基準未經提供者核實，不可視為單位驗收通過。")
     if counts["greeks_source_lineage_issues"]:
         warnings.append(f"Greeks source lineage is inconsistent on {counts['greeks_source_lineage_issues']} contract rows")
-    result = {"status": "WARN" if mismatches or counts['greek_unit_unverified'] else "PASS", "counts": counts, "mismatches": mismatches}
+    result = {
+        "status": (
+            "UNAVAILABLE"
+            if not rows
+            else "WARN" if mismatches or counts['greek_unit_unverified'] else "PASS"
+        ),
+        "counts": counts,
+        "mismatches": mismatches,
+        "evidence_scope": "saved contract values only; empty input is unavailable",
+    }
     return result, warnings
 
 
@@ -172,7 +181,11 @@ def _option_data_audit(calculations: dict, raw_data: dict) -> tuple[dict, list[s
 
     all_rows = rows_by_side["calls"] + rows_by_side["puts"]
     option_audit = {
-        "status": "WARN" if mismatches else "PASS",
+        "status": (
+            "UNAVAILABLE"
+            if not all_rows
+            else "WARN" if mismatches else "PASS"
+        ),
         "source_contract_counts": {"selected_expiration": len(all_rows), **expected_counts},
         "checks": checks,
         "mismatches": mismatches,
@@ -180,7 +193,9 @@ def _option_data_audit(calculations: dict, raw_data: dict) -> tuple[dict, list[s
     contract_audit, contract_warnings = _contract_value_audit(raw_data)
     option_audit["contract_value_audit"] = contract_audit
     warnings.extend(contract_warnings)
-    if contract_audit["status"] != "PASS":
+    if contract_audit["status"] == "UNAVAILABLE" and not all_rows and not mismatches:
+        option_audit["status"] = "UNAVAILABLE"
+    elif contract_audit["status"] != "PASS":
         option_audit["status"] = "WARN"
     return option_audit, warnings
 
@@ -372,6 +387,15 @@ def _formula_arithmetic_audit(calculations: dict, raw_data: dict) -> tuple[dict,
         warnings.append(
             "Independent option-candidate arithmetic or saved-source reconciliation found mismatches or missing evidence; inspect formula_arithmetic_audit details"
         )
+    elif not candidates:
+        # No persisted candidate rows is an evidence gap, not a successful
+        # formula verification.  Keep this local to the audit section so the
+        # surrounding report can still describe unrelated consistency checks.
+        audit = {
+            **audit,
+            "status": "UNAVAILABLE",
+            "evidence_scope": "no persisted option candidates were supplied",
+        }
     return audit, warnings
 
 

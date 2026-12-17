@@ -14,6 +14,8 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import shlex
+import subprocess
 import sys
 from typing import Any, Iterable
 
@@ -48,6 +50,32 @@ COPY_FIELDS = (
     "execution_blocked", "ranking_eligibility", "quality_gate_status",
     *VENUE_FIELDS,
 )
+
+
+def _tested_commit() -> str | None:
+    """Return the actual repository commit used for an audit, if available."""
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=PROJECT_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    value = completed.stdout.strip()
+    return value if len(value) == 40 else None
+
+
+def _provenance(*, command: str | None = None, run_log: Path | None = None) -> dict[str, Any]:
+    """Describe the code and invocation that produced a saved audit artifact."""
+    return {
+        "tested_commit": _tested_commit(),
+        "command": command or shlex.join(sys.argv),
+        "run_log": str(run_log.resolve()) if run_log else None,
+        "hash_basis": "raw committed bytes; output/** is marked -text in .gitattributes",
+    }
 
 
 def _number(value: Any) -> float | None:
@@ -578,10 +606,29 @@ def audit(source: Path, *, report: Path | None = None) -> dict[str, Any]:
         else "PARTIAL" if full_candidate.get("status") == "PARTIAL"
         else "PASS"
     )
-    overall_status = (
+    deterministic_status = (
         "FAIL" if internal_errors or report_audit["status"] not in {"PASS", "not_requested"}
         else "PARTIAL" if internal_status == "PARTIAL"
         else "PASS"
+    )
+    # Deterministic replay does not establish provider truth, executable quote
+    # freshness, OI effective dates, or empirical win rates.  Keep that gap in
+    # the top-level status so a successful arithmetic replay cannot be read as
+    # a complete market-data acceptance.
+    evidence_complete = all(
+        result is True
+        for result in (
+            payload.get("provider_price_truth_verified"),
+            payload.get("empirical_probabilities_verified"),
+            payload.get("quote_condition_and_oi_asof_verified"),
+        )
+    )
+    overall_status = (
+        deterministic_status
+        if deterministic_status == "FAIL"
+        else deterministic_status
+        if deterministic_status == "PARTIAL"
+        else "PASS" if evidence_complete else "PARTIAL"
     )
     if full_candidate["status"] == "FAIL":
         full_row_interpretation = "Full candidate-row comparison found discrepancies."
@@ -600,6 +647,7 @@ def audit(source: Path, *, report: Path | None = None) -> dict[str, Any]:
     return {
         "schema_version": "saved_rth_acceptance_audit_v1",
         "status": overall_status,
+        "deterministic_status": deterministic_status,
         "audited_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": str(source.resolve()),
         "source_sha256": hashlib.sha256(raw).hexdigest(),
@@ -625,6 +673,11 @@ def audit(source: Path, *, report: Path | None = None) -> dict[str, Any]:
             "inputs, and checks TXT disclosures when requested. It does not authenticate provider prices or "
             "validate quote conditions, OI effective dates, or empirical win rates."
         ),
+        "evidence_status": (
+            "complete"
+            if evidence_complete
+            else "unavailable_or_unverified_provider_and_empirical_evidence"
+        ),
     }
 
 
@@ -633,14 +686,26 @@ def main() -> int:
     parser.add_argument("source", type=Path)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--run-log", type=Path)
     args = parser.parse_args()
     if args.output.resolve() in {path.resolve() for path in (args.source, args.report) if path}:
         parser.error("--output must be separate from the source evidence and report")
+    run_log = args.run_log or args.output.with_suffix(".run.log")
     result = audit(args.source, report=args.report)
+    result["provenance"] = _provenance(run_log=run_log)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    run_log.parent.mkdir(parents=True, exist_ok=True)
+    run_log.write_text(
+        "tested_commit=" + str(result["provenance"]["tested_commit"]) + "\n"
+        + "command=" + result["provenance"]["command"] + "\n"
+        + "artifact=" + str(args.output.resolve()) + "\n"
+        + "status=" + str(result["status"]) + "\n",
+        encoding="utf-8",
+    )
     print(json.dumps({
         "status": result["status"],
+        "deterministic_status": result["deterministic_status"],
         "internal_consistency": result["internal_consistency"]["status"],
         "report_disclosure": result["report_disclosure"]["status"],
         "unique_ranked_rows": result["internal_consistency"]["ranked_rows"]["unique_ranked_rows"],
@@ -648,6 +713,7 @@ def main() -> int:
         "empirical_probabilities_verified": result["empirical_probabilities_verified"],
         "quote_condition_and_oi_asof_verified": result["quote_condition_and_oi_asof_verified"],
         "output": str(args.output),
+        "run_log": str(run_log),
     }, ensure_ascii=False, indent=2))
     return {"PASS": 0, "PARTIAL": 2, "FAIL": 1}[result["status"]]
 
