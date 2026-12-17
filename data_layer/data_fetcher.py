@@ -2361,7 +2361,17 @@ class DataFetcher:
             expiration_text = expiration_text[:10]
         expiration_date = datetime.strptime(expiration_text, '%Y-%m-%d').date()
 
-        valuation_time = now or datetime.now(EASTERN)
+        if now is None:
+            import utils.options_calendar as _calendar
+            clock_type = getattr(_calendar, 'datetime', datetime)
+            clock_now = clock_type.now(EASTERN)
+            # Keep compatibility with callers that inject this module's clock
+            # while allowing the shared calendar clock to drive expiry tests.
+            if getattr(clock_type, '__module__', 'datetime') == 'datetime' and datetime is not clock_type:
+                clock_now = datetime.now(EASTERN)
+            valuation_time = clock_now
+        else:
+            valuation_time = now
         if valuation_time.tzinfo is None:
             valuation_time = valuation_time.replace(tzinfo=EASTERN)
         else:

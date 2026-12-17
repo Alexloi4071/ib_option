@@ -102,12 +102,7 @@ def time_to_option_expiration_years(
     valuation_time = valuation_time.astimezone(EASTERN)
 
     if market_calendar is None:
-        try:
-            import pandas_market_calendars as calendars
-
-            market_calendar = calendars.get_calendar("NYSE")
-        except Exception:
-            market_calendar = None
+        market_calendar = _get_nyse_calendar()
 
     expiry_close = None
     if market_calendar is not None:
@@ -124,9 +119,7 @@ def time_to_option_expiration_years(
             expiry_close = None
 
     if expiry_close is None:
-        # A valid option expiration is a session date. The fallback keeps this
-        # utility usable where the exchange-calendar dependency is unavailable.
-        expiry_close = datetime.combine(expiry_day, time(16, 0), tzinfo=EASTERN)
+        raise RuntimeError("NYSE calendar could not provide an expiration close")
     elif expiry_close.tzinfo is None:
         expiry_close = expiry_close.replace(tzinfo=EASTERN)
     else:
@@ -160,12 +153,7 @@ def remaining_trading_sessions(
         return 0
 
     if market_calendar is None:
-        try:
-            import pandas_market_calendars as calendars
-
-            market_calendar = calendars.get_calendar("NYSE")
-        except Exception:
-            market_calendar = None
+        market_calendar = _get_nyse_calendar()
 
     if market_calendar is not None:
         try:
@@ -182,18 +170,8 @@ def remaining_trading_sessions(
                     close = close.astimezone(EASTERN)
                 count += close > valuation_time
             return int(count)
-        except Exception:
-            pass
-
-    # Dependency-free approximation; holidays cannot be excluded here.
-    count = 0
-    current_day = valuation_time.date()
-    while current_day <= expiry_day:
-        if current_day.weekday() < 5:
-            session_close = datetime.combine(current_day, time(16, 0), tzinfo=EASTERN)
-            count += session_close > valuation_time
-        current_day += timedelta(days=1)
-    return count
+        except Exception as exc:
+            raise RuntimeError("NYSE calendar could not provide trading sessions") from exc
 
 
 def select_listed_expirations(
@@ -329,12 +307,7 @@ def next_standard_monthly_expiration(
         today = datetime.now(EASTERN).date()
 
     if market_calendar is None:
-        try:
-            import pandas_market_calendars as calendars
-
-            market_calendar = calendars.get_calendar("NYSE")
-        except Exception:
-            market_calendar = None
+        market_calendar = _get_nyse_calendar()
 
     year, month = today.year, today.month
     for _ in range(24):
@@ -353,8 +326,8 @@ def next_standard_monthly_expiration(
                     continue
                 last_session = valid_days[-1]
                 expiration = last_session.date() if hasattr(last_session, "date") else last_session
-            except Exception:
-                expiration = third_friday
+            except Exception as exc:
+                raise RuntimeError("NYSE calendar could not validate monthly expiration") from exc
 
         if expiration > today:
             return expiration.isoformat()

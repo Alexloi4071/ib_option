@@ -1,0 +1,14 @@
+Task: G-12 single clock, expiration horizon, calendar fail-closed
+Tested commit: pending commit
+Session: offline only. No Gateway or trading operation.
+
+Changes:
+- Expiration context now reads the shared calendar clock when no explicit valuation time is supplied, while preserving explicit test/application clocks.
+- NYSE calendar failures no longer fall back to a weekday/16:00 approximation. Expiration close and remaining-session calculations fail closed.
+- Same-day expiry remains available before the listed session close and becomes zero after the close.
+- Default expiry selection remains the nearest listed 30–90 calendar-day expiry and skips unavailable or expired sessions.
+
+Command:
+python -m pytest tests/test_g12_single_clock_calendar.py tests/test_data_fetcher_default_expiry_integration.py tests/test_options_calendar.py -q --tb=short
+
+Result: 21 passed, 1 warning, 0 failed.
