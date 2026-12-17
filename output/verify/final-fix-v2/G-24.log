@@ -1,0 +1,11 @@
+FINAL-V2 G-24 authority chain and superseded-document status
+Tested commit: c3e32abc74e5f828ff1ec63320a176c91b5c9e0b
+Command: python -m pytest tests/test_validation_report.py -q --tb=short
+Result: 7 passed, 0 failed.
+Command: python -m py_compile calculation_layer/module67_validation_report.py tests/test_validation_report.py
+Result: PASS.
+Command: git diff --check
+Result: PASS.
+Document check: authority references current FIX_LOG, requires explicit --paper/--live for RTH, marks the dated plan historical, and preserves all 75 prior Kiro specification files in the archive.
+Validation metric check: strategy_precision remains 0.944444, n=36; the report identifies its auto_underlying basis and explicitly states it is not option P/L or a trading win rate.
+No Gateway connection, market-data request, external API, or trading operation was used.

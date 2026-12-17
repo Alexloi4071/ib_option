@@ -2266,12 +2266,12 @@ Paper client 完成正股訂閱、期權鏈、模型及盤中品質檢查，斷�
 
 | 標的 | 正股參照價（美元） | 期權合約 | 雙邊報價 | 四策略候選列 | 通過報價品質 | 報告 |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| NVDA | 141.705 | 128 | 84 | 256 | 0 | [TXT](../output/NVDA/report_NVDA_20261125_224305.txt) |
-| PLTR | 152.59 | 70 | 68 | 140 | 0 | [TXT](../output/PLTR/report_PLTR_20261125_224305.txt) |
-| QQQ | 608.82 | 566 | 472 | 1,132 | 0 | [TXT](../output/QQQ/report_QQQ_20261125_224305.txt) |
-| GOOG | 261.965 | 92 | 86 | 184 | 0 | [TXT](../output/GOOG/report_GOOG_20261125_224305.txt) |
-| SKHY | 102.4998 | 124 | 121 | 248 | 0 | [TXT](../output/SKHY/report_SKHY_20261125_224305.txt) |
-| META | 574.92 | 212 | 192 | 424 | 0 | [TXT](../output/META/report_META_20261125_224305.txt) |
+| NVDA | 141.705 | 128 | 84 | 256 | 0 | TXT (local-only; SHA-256 `2b83f2f7f1cae1798ee29b1514533e3d032b124336a504e1c7bec5ed0907d783`; `output/NVDA/report_NVDA_20261125_224305.txt`) |
+| PLTR | 152.59 | 70 | 68 | 140 | 0 | TXT (local-only; SHA-256 `f19b0875bcb2a29d911bcaac512b410f0654e9b992d9d87a4429c6cc2e5874fd`; `output/PLTR/report_PLTR_20261125_224305.txt`) |
+| QQQ | 608.82 | 566 | 472 | 1,132 | 0 | TXT (local-only; SHA-256 `6cefce03a5926c2f69a924d06f1160103e90d17483340cb8cf5a78ac4c96317b`; `output/QQQ/report_QQQ_20261125_224305.txt`) |
+| GOOG | 261.965 | 92 | 86 | 184 | 0 | TXT (local-only; SHA-256 `c062e5a323adcbe869d7e07a3b48d3e592ab5ba792c0b27136b2b96478e571ff`; `output/GOOG/report_GOOG_20261125_224305.txt`) |
+| SKHY | 102.4998 | 124 | 121 | 248 | 0 | TXT (local-only; SHA-256 `6daf6f3f9c27962ec7499e43e0e1109a0f5e2edd55a3f4600f1b4e0338907bf8`; `output/SKHY/report_SKHY_20261125_224305.txt`) |
+| META | 574.92 | 212 | 192 | 424 | 0 | TXT (local-only; SHA-256 `88dcb547df15aa374768af52a22cdeefa2ae734072ac1eac067c73a37624eebf`; `output/META/report_META_20261125_224305.txt`) |
 | 合計 |  | 1,192 | 1,023 | 2,384 | 0 |  |
 
 ### 已修復並驗證
@@ -2286,7 +2286,7 @@ Paper client 完成正股訂閱、期權鏈、模型及盤中品質檢查，斷�
   已讓即時檢查只產生一項警告，保存稽核可辨識歷史輸出中的重複項及保留真正的欄位差異。
 - 到期日查詢與合約鏈查詢在同一連線內重用有效的 `reqSecDefOptParams` 結果。
   盤中以 PLTR 核實，列出到期日並取得 35 Call、35 Put，合約定義請求只有一次。
-  [PLTR 合約定義重用驗證](../output/verify/paper_20261125_pltr_secdef_reuse.json)
+  PLTR 合約定義重用驗證 (local-only; SHA-256 `877459bc53861adbb39e886c5a1a2792d956b2348c394489bc6cbec86e5329f1`; `output/verify/paper_20261125_pltr_secdef_reuse.json`)
 - 修改完成後的全套 pytest 為 **1050 passed、1 skipped**，有 5 項相依套件棄用警告。
 
 ### 稽核結果與待跟進
@@ -2294,17 +2294,17 @@ Paper client 完成正股訂閱、期權鏈、模型及盤中品質檢查，斷�
 六檔的 TXT 揭露檢查通過。保存稽核逐列比對了全部 2,384 列，合約身份、數值來源及 14,700
 項可重算的公式欄位沒有發現差異。284 列缺必要報價輸入，判為 `PARTIAL`。稽核範圍包含每張
 合約損益兩平、權利金及最大損益等確定性計算。供應商報價真值與樣本外勝率仍待驗證。
-[NVDA](../output/verify/paper_20261125_224305_NVDA_rth_acceptance_recheck.json)、
-[PLTR](../output/verify/paper_20261125_224305_PLTR_rth_acceptance_recheck.json)、
-[QQQ](../output/verify/paper_20261125_224305_QQQ_rth_acceptance_recheck.json)、
-[GOOG](../output/verify/paper_20261125_224305_GOOG_rth_acceptance_recheck.json)、
-[SKHY](../output/verify/paper_20261125_224305_SKHY_rth_acceptance_recheck.json)、
-[META](../output/verify/paper_20261125_224305_META_rth_acceptance_recheck.json)
+NVDA (local-only; SHA-256 `ecfdc398ff3b145ff85364ce3bd91ad4791b39172e0952f2a83f461b02032232`; `output/verify/paper_20261125_224305_NVDA_rth_acceptance_recheck.json`)、
+PLTR (local-only; SHA-256 `80d56ef5ad1dbadd32bc45f2ffa7786af2f10979cc3f2df68f324bd09fd3f7ce`; `output/verify/paper_20261125_224305_PLTR_rth_acceptance_recheck.json`)、
+QQQ (local-only; SHA-256 `f08353a43b04c1ad3cd5e8149f8e87311b554a99aafd436d3814bed06b29a6de`; `output/verify/paper_20261125_224305_QQQ_rth_acceptance_recheck.json`)、
+GOOG (local-only; SHA-256 `d083692f96d4eea5952c482fd5a6b9886de245e5e5bfc9dd97932b4c08dfcb01`; `output/verify/paper_20261125_224305_GOOG_rth_acceptance_recheck.json`)、
+SKHY (local-only; SHA-256 `d7d51fa508259af106835a60ea6a40ddc69815954ea6a2aa27125455db663996`; `output/verify/paper_20261125_224305_SKHY_rth_acceptance_recheck.json`)、
+META (local-only; SHA-256 `8afc7501f7177f392469bcc312c19fa65cb710aa1d1ff83306dddd67a0941f34`; `output/verify/paper_20261125_224305_META_rth_acceptance_recheck.json`)
 
 1. 先追查交易所來源欄位的供應差異。這三輪的原始買賣盤交易所欄位均為空，11/24 NVDA 保存批次
    曾取得來源。另在本次盤中抽查 NVDA、PLTR 各兩張合約，8 秒內四張均收到即時買賣盤，IBKR 的
    32、33、84 回調沒有收到非空交易所代碼。後續可核對不同交易時段和 IBKR 資料權限下的行為。
-   [原始回調抽查](../output/verify/paper_20261125_option_exchange_callback_sample.json)
+   原始回調抽查 (local-only; SHA-256 `2694f9d03e15b50f8cbd96a11504fe2f8818986061fe6668f1033eb9eeb4e48e`; `output/verify/paper_20261125_option_exchange_callback_sample.json`)
 2. 核實 OI 生效日與報價條件的供應方式。此次 1,050 張合約有 OI 數值，全部缺 OI 生效日期，
    1,192 張均缺可驗證的報價條件及交易所來源。三項缺失已足以阻擋本批所有候選。
 3. 核對正股與期權模型使用的參照價和快照時間。本批另有 244 列在 PLTR、QQQ、SKHY 觸發一致

@@ -1,0 +1,396 @@
+{
+  "schema_version": "g25_local_evidence_manifest_v1",
+  "created_for": "FINAL-V2 G-25",
+  "note": "Hashes identify bytes found in existing local worktrees. They do not mean the artifacts are tracked or included in this repository.",
+  "artifacts": [
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2269,
+      "label": "TXT",
+      "artifact_path": "output/NVDA/report_NVDA_20261125_224305.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "2b83f2f7f1cae1798ee29b1514533e3d032b124336a504e1c7bec5ed0907d783",
+      "size_bytes": 43154
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2270,
+      "label": "TXT",
+      "artifact_path": "output/PLTR/report_PLTR_20261125_224305.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "f19b0875bcb2a29d911bcaac512b410f0654e9b992d9d87a4429c6cc2e5874fd",
+      "size_bytes": 44647
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2271,
+      "label": "TXT",
+      "artifact_path": "output/QQQ/report_QQQ_20261125_224305.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "6cefce03a5926c2f69a924d06f1160103e90d17483340cb8cf5a78ac4c96317b",
+      "size_bytes": 43110
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2272,
+      "label": "TXT",
+      "artifact_path": "output/GOOG/report_GOOG_20261125_224305.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "c062e5a323adcbe869d7e07a3b48d3e592ab5ba792c0b27136b2b96478e571ff",
+      "size_bytes": 43000
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2273,
+      "label": "TXT",
+      "artifact_path": "output/SKHY/report_SKHY_20261125_224305.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "6daf6f3f9c27962ec7499e43e0e1109a0f5e2edd55a3f4600f1b4e0338907bf8",
+      "size_bytes": 44090
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2274,
+      "label": "TXT",
+      "artifact_path": "output/META/report_META_20261125_224305.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "88dcb547df15aa374768af52a22cdeefa2ae734072ac1eac067c73a37624eebf",
+      "size_bytes": 43065
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2289,
+      "label": "PLTR 合約定義重用驗證",
+      "artifact_path": "output/verify/paper_20261125_pltr_secdef_reuse.json",
+      "status": "local_only_verified_hash",
+      "sha256": "877459bc53861adbb39e886c5a1a2792d956b2348c394489bc6cbec86e5329f1",
+      "size_bytes": 486
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2297,
+      "label": "NVDA",
+      "artifact_path": "output/verify/paper_20261125_224305_NVDA_rth_acceptance_recheck.json",
+      "status": "local_only_verified_hash",
+      "sha256": "ecfdc398ff3b145ff85364ce3bd91ad4791b39172e0952f2a83f461b02032232",
+      "size_bytes": 59042
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2298,
+      "label": "PLTR",
+      "artifact_path": "output/verify/paper_20261125_224305_PLTR_rth_acceptance_recheck.json",
+      "status": "local_only_verified_hash",
+      "sha256": "80d56ef5ad1dbadd32bc45f2ffa7786af2f10979cc3f2df68f324bd09fd3f7ce",
+      "size_bytes": 60947
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2299,
+      "label": "QQQ",
+      "artifact_path": "output/verify/paper_20261125_224305_QQQ_rth_acceptance_recheck.json",
+      "status": "local_only_verified_hash",
+      "sha256": "f08353a43b04c1ad3cd5e8149f8e87311b554a99aafd436d3814bed06b29a6de",
+      "size_bytes": 59751
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2300,
+      "label": "GOOG",
+      "artifact_path": "output/verify/paper_20261125_224305_GOOG_rth_acceptance_recheck.json",
+      "status": "local_only_verified_hash",
+      "sha256": "d083692f96d4eea5952c482fd5a6b9886de245e5e5bfc9dd97932b4c08dfcb01",
+      "size_bytes": 58795
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2301,
+      "label": "SKHY",
+      "artifact_path": "output/verify/paper_20261125_224305_SKHY_rth_acceptance_recheck.json",
+      "status": "local_only_verified_hash",
+      "sha256": "d7d51fa508259af106835a60ea6a40ddc69815954ea6a2aa27125455db663996",
+      "size_bytes": 60707
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2302,
+      "label": "META",
+      "artifact_path": "output/verify/paper_20261125_224305_META_rth_acceptance_recheck.json",
+      "status": "local_only_verified_hash",
+      "sha256": "8afc7501f7177f392469bcc312c19fa65cb710aa1d1ff83306dddd67a0941f34",
+      "size_bytes": 58888
+    },
+    {
+      "document": "docs/BUG_FIX_LOG_2026-10-30.md",
+      "line": 2307,
+      "label": "原始回調抽查",
+      "artifact_path": "output/verify/paper_20261125_option_exchange_callback_sample.json",
+      "status": "local_only_verified_hash",
+      "sha256": "2694f9d03e15b50f8cbd96a11504fe2f8818986061fe6668f1033eb9eeb4e48e",
+      "size_bytes": 2126
+    },
+    {
+      "document": "docs/BUG_REPORT_TRADING_CONTENT_2026-11-18.md",
+      "line": 34,
+      "label": "`report_NVDA_20261118_004745.txt`",
+      "artifact_path": "output/NVDA/report_NVDA_20261118_004745.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "d501543178d1162da3437187dd3a4c153a492ee55b566eb96f27f6ddf8ee911f",
+      "size_bytes": 4541
+    },
+    {
+      "document": "docs/BUG_REPORT_TRADING_CONTENT_2026-11-18.md",
+      "line": 53,
+      "label": "`nvda_report_publication_20261118.json`",
+      "artifact_path": "output/verify/nvda_report_publication_20261118.json",
+      "status": "local_only_verified_hash",
+      "sha256": "f33ec7192e1afcf634813348ff24c52a637c5d0a00922151c38385cda48fd87e",
+      "size_bytes": 1861
+    },
+    {
+      "document": "docs/BUG_REPORT_TRADING_CONTENT_2026-11-18.md",
+      "line": 143,
+      "label": "NVDA 交易報告",
+      "artifact_path": "output/NVDA/report_NVDA_20261118_224705.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "2dfa88d75ee9a05a2e3e1cd98f245fef336cf87a1e63a641e1b3b9f318438759",
+      "size_bytes": 6242
+    },
+    {
+      "document": "docs/BUG_REPORT_TRADING_CONTENT_2026-11-18.md",
+      "line": 145,
+      "label": "RTH 驗收核對",
+      "artifact_path": "output/verify/nvda_rth_acceptance_20261118_224705.json",
+      "status": "local_only_verified_hash",
+      "sha256": "821653d9fab96e8f5760482ad1037550facd067eef6b7c8dcd81ab5f118c2370",
+      "size_bytes": 20730
+    },
+    {
+      "document": "docs/BUG_REPORT_TRADING_CONTENT_2026-11-18.md",
+      "line": 147,
+      "label": "RTH 工作階段紀錄",
+      "artifact_path": "output/rth_evidence_sessions/rth_option_evidence_session_20261118_224705.md",
+      "status": "local_only_verified_hash",
+      "sha256": "bca5ced441ad0fe67f77f3d990f1914c07c2b4d015d53fef01fabcaa413a3e05",
+      "size_bytes": 1658
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 781,
+      "label": "基線指令及日誌",
+      "artifact_path": "output/verify/wp1-min/M-10-affected-baseline.log",
+      "status": "missing_unverified",
+      "sha256": null,
+      "size_bytes": null
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 782,
+      "label": "全套測試日誌",
+      "artifact_path": "output/verify/wp1-min/M-10-isolated-full.log",
+      "status": "local_only_verified_hash",
+      "sha256": "41c618255b8fd50700e49f2d33c84ccc70562fab17016c7dd6b6cf05096cd283",
+      "size_bytes": 5814
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 783,
+      "label": "重評指令與輸出",
+      "artifact_path": "output/verify/wp1-min/M-10-nvda-revalue.log",
+      "status": "local_only_verified_hash",
+      "sha256": "d94f4d1f71ebf18bd9c1cb8db74f1ebebab35a0a56b979465bf75bb0987cc397",
+      "size_bytes": 1567
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 783,
+      "label": "重評報告",
+      "artifact_path": "output/verify/wp1-min/M-10-nvda/NVDA/report_NVDA_20261125_224305_integrated.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "e607817d78575e8791ba7740b07736071f05669cd0208e88c4c7d33bbcab84ec",
+      "size_bytes": 49155
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 784,
+      "label": "H1/H2 判定證據",
+      "artifact_path": "output/verify/wp1-min/M-10-nvda/K115-gates.json",
+      "status": "local_only_verified_hash",
+      "sha256": "b54a996dce6211e8224b0144c40928bb47d88cbae32125e76ae98d93b0aa520f",
+      "size_bytes": 3381
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 785,
+      "label": "稽核指令",
+      "artifact_path": "output/verify/wp1-min/M-10-nvda-acceptance.log",
+      "status": "local_only_verified_hash",
+      "sha256": "329798bcfa460c4046a06765e6363010c29c61f70ac39b8cefb49fe35e1ea70d",
+      "size_bytes": 697
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 785,
+      "label": "稽核 JSON",
+      "artifact_path": "output/verify/wp1-min/M-10-nvda/acceptance.json",
+      "status": "local_only_verified_hash",
+      "sha256": "1253651c0157c2c9472952e77578d7c3627570460c8cbf2f3757d4ce048d2d8f",
+      "size_bytes": 65781
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 786,
+      "label": "重現輸入與結果",
+      "artifact_path": "output/verify/wp1-min/M-10-oi-rule.log",
+      "status": "local_only_verified_hash",
+      "sha256": "0d86c6b1894797bca67ca1af0bac468d2913568c2374433c534aa4c8d5f8ef7f",
+      "size_bytes": 1763
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 787,
+      "label": "重評報告首段",
+      "artifact_path": "output/verify/wp1-min/M-10-nvda/NVDA/report_NVDA_20261125_224305_integrated.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "e607817d78575e8791ba7740b07736071f05669cd0208e88c4c7d33bbcab84ec",
+      "size_bytes": 49155
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 788,
+      "label": "重評判定證據",
+      "artifact_path": "output/verify/wp1-min/M-10-nvda/K115-gates.json",
+      "status": "local_only_verified_hash",
+      "sha256": "b54a996dce6211e8224b0144c40928bb47d88cbae32125e76ae98d93b0aa520f",
+      "size_bytes": 3381
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 792,
+      "label": "M-10 Paper 報告",
+      "artifact_path": "output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.md",
+      "status": "missing_unverified",
+      "sha256": null,
+      "size_bytes": null
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 799,
+      "label": "逾期 OI 驗收",
+      "artifact_path": "output/verify/wp1-min/M-10-oi-rule.log",
+      "status": "local_only_verified_hash",
+      "sha256": "0d86c6b1894797bca67ca1af0bac468d2913568c2374433c534aa4c8d5f8ef7f",
+      "size_bytes": 1763
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 805,
+      "label": "Paper 執行日誌",
+      "artifact_path": "output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.log",
+      "status": "missing_unverified",
+      "sha256": null,
+      "size_bytes": null
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 806,
+      "label": "完整排名 JSON",
+      "artifact_path": "output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.json",
+      "status": "missing_unverified",
+      "sha256": null,
+      "size_bytes": null
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 806,
+      "label": "Markdown 報告",
+      "artifact_path": "output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.md",
+      "status": "missing_unverified",
+      "sha256": null,
+      "size_bytes": null
+    },
+    {
+      "document": "docs/FIX_LOG_WP0.md",
+      "line": 809,
+      "label": "驗收稽核 JSON",
+      "artifact_path": "output/verify/wp1-min/M-10-paper/paper_20261208_223049_NVDA_GOOG_20270115_rth.acceptance.json",
+      "status": "missing_unverified",
+      "sha256": null,
+      "size_bytes": null
+    },
+    {
+      "document": "docs/P1C_OFFLINE_AUDIT_2026-11-17.md",
+      "line": 14,
+      "label": "`paper_20261116_223156_rth_evidence.json`",
+      "artifact_path": "output/cross_ticker_rankings/paper_20261116_223156_rth_evidence.json",
+      "status": "local_only_verified_hash",
+      "sha256": "c75f13bd4d483a8e95b2dfd0e67770a8cbc9a69cc3e5007d570f5cd7250830a2",
+      "size_bytes": 4155871
+    },
+    {
+      "document": "docs/P1C_OFFLINE_AUDIT_2026-11-17.md",
+      "line": 14,
+      "label": "`p1c_offline_audit_20261117`",
+      "artifact_path": "output/verify/p1c_offline_audit_20261117",
+      "status": "local_only_verified_tree_hash",
+      "sha256": "1dff7d97637d90789b03376e821ded7fcf6c79771951dc24af3e2f00524eee29",
+      "size_bytes": 30099,
+      "file_count": 2,
+      "hash_method": "SHA-256 over sorted relative POSIX path, NUL, each file SHA-256, LF"
+    },
+    {
+      "document": "docs/P1C_OFFLINE_AUDIT_2026-11-17.md",
+      "line": 62,
+      "label": "`paper_20261116_223156_rth_evidence_historical_revaluation.json`",
+      "artifact_path": "output/verify/p1c_offline_audit_20261117/paper_20261116_223156_rth_evidence_historical_revaluation.json",
+      "status": "local_only_verified_hash",
+      "sha256": "55fddb4bf904577edae16c456068994f096f397e85dedf602e0270e3fdf3bde0",
+      "size_bytes": 26265
+    },
+    {
+      "document": "docs/P1C_OFFLINE_AUDIT_2026-11-17.md",
+      "line": 63,
+      "label": "`paper_20261116_223156_rth_evidence_historical_revaluation.md`",
+      "artifact_path": "output/verify/p1c_offline_audit_20261117/paper_20261116_223156_rth_evidence_historical_revaluation.md",
+      "status": "local_only_verified_hash",
+      "sha256": "0fe544466b812fa846fbf133c41994a8b4175a49967385c3a1836c2a3b4888f0",
+      "size_bytes": 3834
+    },
+    {
+      "document": "docs/REPORT_OUTPUT_LAYOUT.md",
+      "line": 42,
+      "label": "report_NVDA_20261118_004745.txt",
+      "artifact_path": "output/NVDA/report_NVDA_20261118_004745.txt",
+      "status": "local_only_verified_hash",
+      "sha256": "d501543178d1162da3437187dd3a4c153a492ee55b566eb96f27f6ddf8ee911f",
+      "size_bytes": 4541
+    },
+    {
+      "document": "docs/REPORT_OUTPUT_LAYOUT.md",
+      "line": 43,
+      "label": "paper_20261118_004745_rth_evidence.md",
+      "artifact_path": "output/cross_ticker_rankings/paper_20261118_004745_rth_evidence.md",
+      "status": "local_only_verified_hash",
+      "sha256": "4fdfba52692d541c07d740814c84028a314ab01439c965ab54db00ce6b537cba",
+      "size_bytes": 13194
+    },
+    {
+      "document": "docs/REPORT_OUTPUT_LAYOUT.md",
+      "line": 44,
+      "label": "rth_option_evidence_session_20261118_004745.json",
+      "artifact_path": "output/rth_evidence_sessions/rth_option_evidence_session_20261118_004745.json",
+      "status": "local_only_verified_hash",
+      "sha256": "4ed71655a3a65b4467c37ef1bf887257b675a03d50ff1bc02b5fb0d1f28f8bf1",
+      "size_bytes": 8705
+    },
+    {
+      "document": "docs/REPORT_OUTPUT_LAYOUT.md",
+      "line": 45,
+      "label": "nvda_report_publication_20261118.json",
+      "artifact_path": "output/verify/nvda_report_publication_20261118.json",
+      "status": "local_only_verified_hash",
+      "sha256": "f33ec7192e1afcf634813348ff24c52a637c5d0a00922151c38385cda48fd87e",
+      "size_bytes": 1861
+    }
+  ]
+}

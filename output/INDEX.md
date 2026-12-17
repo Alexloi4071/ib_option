@@ -1,0 +1,47 @@
+# Output artifact index
+
+Updated: 2026-12-17.
+
+This directory contains generated reports and verification artifacts. A checked-in
+artifact documents the specific run that created it. It does not establish that
+its market data, provider source, or probability estimate is valid today.
+
+## Current V2 acceptance records
+
+`verify/final-fix-v2/G-01.log` through `G-30.log` are the sequential V2 task
+acceptance records. During implementation, logs for unfinished tasks are not yet
+present. The G-25 local evidence hash inventory is
+`verify/final-fix-v2/G-25-local-artifacts.json`.
+
+## Historical and superseded records
+
+| Path | Status |
+| --- | --- |
+| `verify/wp0-r/` | Historical WP0-R remediation and saved-snapshot audit evidence |
+| `verify/wp1-min/` | Historical WP1-minimal offline and Paper acceptance records |
+| `verify/wp1-reacc/` | Historical WP1 reacceptance records, including saved Paper snapshots |
+| `verify/p1c_offline_audit_20261117/` and other dated P1 folders | Historical audits of the named saved dataset and code state |
+| `verify/p2b_targeted_monitor_local_probe_20261116.py` | Historical manual Paper read-only probe. G-26 moves probes out of `output/` |
+| `verify/source_review_20261117/probe_paper_capabilities.py` | Historical manual Paper read-only probe. G-26 moves probes out of `output/` |
+
+The WP0/WP1 files retain the test and evidence snapshots from their recorded
+dates. Current policy and V2 acceptance status are maintained in `docs/README.md`,
+`docs/FIX_LOG_WP0.md`, and the G-task records. Some source snapshots cited by
+older logs were held only in local working folders. Missing and local-only paths,
+with available SHA-256 values, are listed in
+`verify/final-fix-v2/G-25-local-artifacts.json`.
+
+## Large artifacts
+
+JSON files larger than 1 MB are historical snapshots or revaluation analyses,
+not current market feeds. Their final Git LFS or artifact-manifest disposition
+is recorded by G-26. Do not treat a checked-in snapshot as a new market-data
+observation.
+
+## Excluded stale runtime output
+
+The repository no longer tracks the expired root `hot_options.json`. Its local
+copy remains on the operator's machine and is ignored by Git. It contains 14
+records dated 2026-03-11 with expirations from 2026-03-27 through 2026-07-17,
+including assumed IV/Delta/PoP and an overstated annualized-return field. Local
+file SHA-256 at G-25 review: `49a87598e69ab9bc52f8138587ddb2920d3298146ed402472858e8f528799076`.

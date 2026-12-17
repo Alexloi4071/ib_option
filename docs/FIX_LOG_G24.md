@@ -18,6 +18,8 @@ Old authority and status → current FIX_LOG/V2 authority with dated evidence la
 
 ## Verification
 
-Focused tests and document-authority checks were run offline. The exact tested commit, commands, and results are recorded in `output/verify/final-fix-v2/G-24.log`.
+Tested commit: `c3e32abc74e5f828ff1ec63320a176c91b5c9e0b`.
+
+`python -m pytest tests/test_validation_report.py -q --tb=short`: 7 passed, 0 failed. `py_compile`, `git diff --check`, and the authority/archive/metric checks passed. The exact evidence is in `output/verify/final-fix-v2/G-24.log`.
 
 No Gateway, market-data request, external API, order, or `placeOrder` call was made.

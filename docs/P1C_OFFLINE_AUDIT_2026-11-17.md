@@ -11,7 +11,7 @@
 
 「0 個候選通過推薦品質閘門」不是模型算出 0% 勝率，也不是 EV 為零。它表示 1,204 列策略候選都沒有通過報價／資料證據閘門；因此報告不能把診斷模型機率稱為已驗證勝率，也不能把診斷 Top 3 稱為可執行建議。
 
-保存來源為 [`paper_20261116_223156_rth_evidence.json`](../output/cross_ticker_rankings/paper_20261116_223156_rth_evidence.json)，SHA-256：`c75f13bd4d483a8e95b2dfd0e67770a8cbc9a69cc3e5007d570f5cd7250830a2`。本次離線重評輸出在 [`p1c_offline_audit_20261117`](../output/verify/p1c_offline_audit_20261117/)。
+保存來源為 `paper_20261116_223156_rth_evidence.json` (local-only; SHA-256 `c75f13bd4d483a8e95b2dfd0e67770a8cbc9a69cc3e5007d570f5cd7250830a2`; `output/cross_ticker_rankings/paper_20261116_223156_rth_evidence.json`)，SHA-256：`c75f13bd4d483a8e95b2dfd0e67770a8cbc9a69cc3e5007d570f5cd7250830a2`。本次離線重評輸出在 `p1c_offline_audit_20261117` (local-only directory; tree SHA-256 `1dff7d97637d90789b03376e821ded7fcf6c79771951dc24af3e2f00524eee29`; 2 files; `output/verify/p1c_offline_audit_20261117`)。
 
 | 指標 | 重播結果 | 解讀 |
 |---|---:|---|
@@ -59,8 +59,8 @@
 
 證據產物：
 
-- [`paper_20261116_223156_rth_evidence_historical_revaluation.json`](../output/verify/p1c_offline_audit_20261117/paper_20261116_223156_rth_evidence_historical_revaluation.json)
-- [`paper_20261116_223156_rth_evidence_historical_revaluation.md`](../output/verify/p1c_offline_audit_20261117/paper_20261116_223156_rth_evidence_historical_revaluation.md)
+- `paper_20261116_223156_rth_evidence_historical_revaluation.json` (local-only; SHA-256 `55fddb4bf904577edae16c456068994f096f397e85dedf602e0270e3fdf3bde0`; `output/verify/p1c_offline_audit_20261117/paper_20261116_223156_rth_evidence_historical_revaluation.json`)
+- `paper_20261116_223156_rth_evidence_historical_revaluation.md` (local-only; SHA-256 `0fe544466b812fa846fbf133c41994a8b4175a49967385c3a1836c2a3b4888f0`; `output/verify/p1c_offline_audit_20261117/paper_20261116_223156_rth_evidence_historical_revaluation.md`)
 
 ## 仍未完成與後續次序
 

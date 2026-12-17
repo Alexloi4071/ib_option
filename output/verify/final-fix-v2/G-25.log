@@ -1,0 +1,14 @@
+FINAL-V2 G-25 stale artifacts and output evidence references
+Tested commit: c3e32abc74e5f828ff1ec63320a176c91b5c9e0b
+Session: offline. No Gateway connection, market-data request, external API, or trading operation.
+Commands:
+python -m pytest tests/test_validation_report.py -q --tb=short
+python -m py_compile calculation_layer/module67_validation_report.py tests/test_validation_report.py
+Inline output-evidence inventory assertions; results below.
+git diff --check
+Results:
+- Focused regression: 7 passed, 0 failed.
+- G-25 inventory checks: PASS. Audited 43 broken output-link references. 36 local files and one local directory tree had verifiable SHA-256 values. Six references to five missing historical artifacts have no available bytes and are explicitly marked missing/unverified. No SHA-256 was invented.
+- Broken Markdown links into output/: 0.
+- hot_options.json: 14 rows dated 2026-03-11, expiry range 2026-03-27 to 2026-07-17. Removed from Git index; local 81,851-byte file preserved and ignored. Local SHA-256 49a87598e69ab9bc52f8138587ddb2920d3298146ed402472858e8f528799076.
+- Output index covers the historical WP0/WP1 and P1 artifacts and identifies >1 MB JSON files for G-26.

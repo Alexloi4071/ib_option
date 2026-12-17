@@ -31,7 +31,7 @@
 ## 前次 NVDA 交付（歷史快照）
 
 仍使用同一路徑：
-[`report_NVDA_20261118_004745.txt`](../output/NVDA/report_NVDA_20261118_004745.txt)。
+`report_NVDA_20261118_004745.txt` (local-only; SHA-256 `d501543178d1162da3437187dd3a4c153a492ee55b566eb96f27f6ddf8ee911f`; `output/NVDA/report_NVDA_20261118_004745.txt`)。
 初版交易版由 132 行／13,604 bytes 改為 68 行／4,112 bytes；續修後離線重建檔為 77 行／4,541 bytes，
 新增技術資料及事件缺項的明確說明，主要內容仍為交易比較。
 原版本保存在 `output/verify/nvda_report_before_trading_layout_20261118.txt` 供追溯。
@@ -50,7 +50,7 @@
 沒有新增市場資料請求。新掃描會按同次資料輸出可用的技術上下文。
 
 離線核對及前次補產紀錄：
-[`nvda_report_publication_20261118.json`](../output/verify/nvda_report_publication_20261118.json)。
+`nvda_report_publication_20261118.json` (local-only; SHA-256 `f33ec7192e1afcf634813348ff24c52a637c5d0a00922151c38385cda48fd87e`; `output/verify/nvda_report_publication_20261118.json`)。
 
 ## 2026-11-18 續修：技術、事件及重複取數
 
@@ -140,11 +140,11 @@ OI 日期缺失 172、報價條件未核實 172、交易所來源缺失 44、入
 
 交付檔案：
 
-- [NVDA 交易報告](../output/NVDA/report_NVDA_20261118_224705.txt)，SHA-256：
+- NVDA 交易報告 (local-only; SHA-256 `2dfa88d75ee9a05a2e3e1cd98f245fef336cf87a1e63a641e1b3b9f318438759`; `output/NVDA/report_NVDA_20261118_224705.txt`)，SHA-256：
   `2dfa88d75ee9a05a2e3e1cd98f245fef336cf87a1e63a641e1b3b9f318438759`。
-- [RTH 驗收核對](../output/verify/nvda_rth_acceptance_20261118_224705.json)，65 項呈現、
+- RTH 驗收核對 (local-only; SHA-256 `821653d9fab96e8f5760482ad1037550facd067eef6b7c8dcd81ab5f118c2370`; `output/verify/nvda_rth_acceptance_20261118_224705.json`)，65 項呈現、
   數值及流程檢查通過；明確保留行情來源及機率校準限制。
-- [RTH 工作階段紀錄](../output/rth_evidence_sessions/rth_option_evidence_session_20261118_224705.md)，
+- RTH 工作階段紀錄 (local-only; SHA-256 `bca5ced441ad0fe67f77f3d990f1914c07c2b4d015d53fef01fabcaa413a3e05`; `output/rth_evidence_sessions/rth_option_evidence_session_20261118_224705.md`)，
   狀態為部分完成或受阻，原因包含帳戶集中度閘門。
 - 本次保存的 ranking JSON，SHA-256：
   `91fdaa4934a32a227d0d888f1db2df2950ad95e69d26791ecbb20dcd1e9bbdce`。

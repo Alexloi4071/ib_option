@@ -39,10 +39,10 @@ TXT 使用既有共同決策及原合約 ID 核對的報價，不重新取數、
 ## 本次 NVDA 報告
 
 - 到期日：2026-12-31。
-- 使用者報告：[report_NVDA_20261118_004745.txt](../output/NVDA/report_NVDA_20261118_004745.txt)。
-- 原排名：[paper_20261118_004745_rth_evidence.md](../output/cross_ticker_rankings/paper_20261118_004745_rth_evidence.md)。
-- 工作階段：[rth_option_evidence_session_20261118_004745.json](../output/rth_evidence_sessions/rth_option_evidence_session_20261118_004745.json)。
-- 補產核對：[nvda_report_publication_20261118.json](../output/verify/nvda_report_publication_20261118.json)。
+- 使用者報告：report_NVDA_20261118_004745.txt (local-only; SHA-256 `d501543178d1162da3437187dd3a4c153a492ee55b566eb96f27f6ddf8ee911f`; `output/NVDA/report_NVDA_20261118_004745.txt`)。
+- 原排名：paper_20261118_004745_rth_evidence.md (local-only; SHA-256 `4fdfba52692d541c07d740814c84028a314ab01439c965ab54db00ce6b537cba`; `output/cross_ticker_rankings/paper_20261118_004745_rth_evidence.md`)。
+- 工作階段：rth_option_evidence_session_20261118_004745.json (local-only; SHA-256 `4ed71655a3a65b4467c37ef1bf887257b675a03d50ff1bc02b5fb0d1f28f8bf1`; `output/rth_evidence_sessions/rth_option_evidence_session_20261118_004745.json`)。
+- 補產核對：nvda_report_publication_20261118.json (local-only; SHA-256 `f33ec7192e1afcf634813348ff24c52a637c5d0a00922151c38385cda48fd87e`; `output/verify/nvda_report_publication_20261118.json`)。
 
 檔名沿用原工作階段的香港時間 2026-11-18 00:47；資料採集在美東
 2026-11-17 盤中。TXT 是從保存結果離線補產及重排呈現，沒有新行情或重新運算排名；
