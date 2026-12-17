@@ -72,7 +72,7 @@ INTRADAY_MODULES = [
 ]
 
 
-class AnalysisController:
+class Module16GreeksController:
     """
     期權分析統一調度控制器 (Fix 10)
 
@@ -135,7 +135,8 @@ class AnalysisController:
             'option_type': option_type,
             'current_price': current_price,
             'analysis_timestamp': datetime.now().isoformat(),
-            'controller_version': 'v1.0_fix10',
+            'controller_version': 'module16-greeks-v2',
+            'orchestration_scope': 'module16_greeks',
         }
 
         # ── Step 1: Fix 11 - 獲取 IBKR 完整股票數據 ─────────────
@@ -241,12 +242,19 @@ class AnalysisController:
         # ── Step 6: Fix 3/9 - AI 分析 ────────────────────────────
         if self.ai:
             try:
-                ai_report = self.ai.generate_analysis(ticker, results)
-                results['ai_analysis'] = ai_report
-                logger.info("  Fix 3/9 ✅ AI 分析完成")
+                attestation = self.ai.sign_final_gate_result(ticker, results)
+                if attestation is None:
+                    results['ai_analysis'] = None
+                    results['ai_analysis_status'] = 'withheld_no_passed_final_gate'
+                else:
+                    results['final_gate_attestation'] = attestation
+                    results['ai_analysis'] = self.ai.generate_analysis(ticker, results)
+                    results['ai_analysis_status'] = 'available'
+                    logger.info(" AI analysis completed after final-gate validation")
             except Exception as e:
-                logger.warning(f"  AI 分析失敗: {e}")
+                logger.warning("AI analysis unavailable: %s", type(e).__name__)
                 results['ai_analysis'] = None
+                results['ai_analysis_status'] = 'unavailable'
 
         elapsed = time.time() - start_time
         results['total_elapsed_seconds'] = round(elapsed, 2)
@@ -294,6 +302,7 @@ class AnalysisController:
                     logger.warning(f"  ⚠️ {module_name} 失敗: {e}")
 
         return results
+
 
     def _run_module16(self, price, strike, expiry, option_type, calc_data):
         """運行 module16 Greeks（帶 Fix 1/2/6 的修復版本）"""
@@ -415,6 +424,9 @@ class AnalysisController:
         logger.info("  重型模塊（串行模式，待升級為 ProcessPoolExecutor）")
         return results
 
+
+# Preserve the historical import while exposing the actual module scope.
+AnalysisController = Module16GreeksController
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 快速測試

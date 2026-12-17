@@ -49,13 +49,14 @@ def test_margin_snapshot_does_not_choose_arbitrary_currency_when_base_missing():
 
 
 @pytest.mark.parametrize('candidate', [
-    {'ticker': 'AAPL', 'strategy': 'long_call'},
     {
         'ticker': 'AAPL', 'expiration': '2026-11-20', 'strike': 340,
         'strategy': 'short_put', 'bid': 2.5, 'quantity': 1,
+        'side': 'SELL', 'security_type': 'OPT', 'order_type': 'MARKET',
+        'right': 'P', 'conId': 1234, 'account_id': 'DU1', 'currency': 'USD',
     },
 ])
-def test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr(candidate):
+def test_margin_what_if_does_not_connect_or_call_ibkr_for_incomplete_or_disconnected_candidate(candidate):
     class FakeIB:
         def __getattr__(self, name):
             raise AssertionError(f'IBKR method must not be called: {name}')
@@ -63,8 +64,8 @@ def test_margin_what_if_is_disabled_without_connecting_or_calling_ibkr(candidate
     client = IBKRClient.__new__(IBKRClient)
     client.ib = FakeIB()
     client.is_connected = lambda: False
-
     client.connect = lambda: False
+    client.account_id = 'DU1'
     result = client.get_margin_what_if(candidate)
 
     assert result['status'] == 'unavailable'
@@ -84,6 +85,7 @@ def test_margin_what_if_is_read_only_and_preserves_broker_delta():
 
         def qualifyContracts(self, contract):
             self.calls.append(('qualify', contract))
+            contract.conId = 1234
             return [contract]
 
         def whatIfOrder(self, contract, order):
@@ -97,15 +99,19 @@ def test_margin_what_if_is_read_only_and_preserves_broker_delta():
     client = IBKRClient.__new__(IBKRClient)
     client.ib = FakeIB()
     client.is_connected = lambda: True
+    client.account_id = 'DU1'
     result = client.get_margin_what_if({
         'ticker': 'AAPL', 'expiration': '2026-11-20', 'strike': 340,
         'strategy': 'short_put', 'bid': 2.5, 'quantity': 1,
+        'side': 'SELL', 'security_type': 'OPT', 'order_type': 'MARKET',
+        'right': 'P', 'conId': 1234, 'account_id': 'DU1', 'currency': 'USD',
     })
     assert result['status'] == 'available'
     assert result['read_only'] is True
     assert result['order_submitted'] is False
     assert result['values']['init_margin_change'] == 1250.0
     assert result['contract']['action'] == 'SELL'
+    assert result['contract']['conId'] == 1234
     assert client.ib.calls[1][2].whatIf is True
 
 
@@ -113,9 +119,10 @@ def test_margin_what_if_blocks_incomplete_candidate_without_api_call():
     client = IBKRClient.__new__(IBKRClient)
     client.ib = SimpleNamespace()
     client.is_connected = lambda: True
+    client.account_id = 'DU1'
     result = client.get_margin_what_if({'ticker': 'AAPL', 'strategy': 'long_call'})
     assert result['status'] == 'unavailable'
-    assert 'candidate_contract_incomplete' in result['warnings']
+    assert 'candidate_side_type_or_contract_invalid' in result['warnings']
 
 
 def test_margin_what_if_classifies_options_permission_rejection():
@@ -123,6 +130,7 @@ def test_margin_what_if_classifies_options_permission_rejection():
 
     class FakeIB:
         def qualifyContracts(self, contract):
+            contract.conId = 1234
             return [contract]
 
         def whatIfOrder(self, contract, order):
@@ -133,15 +141,72 @@ def test_margin_what_if_classifies_options_permission_rejection():
     client = IBKRClient.__new__(IBKRClient)
     client.ib = FakeIB()
     client.is_connected = lambda: True
+    client.account_id = 'DU1'
     client._last_ib_error_code = None
     client._last_ib_error_message = ''
     result = client.get_margin_what_if({
         'ticker': 'AAPL', 'expiration': '2026-11-20', 'strike': 250,
         'strategy': 'short_call', 'bid': 2.5, 'quantity': 1,
+        'side': 'SELL', 'security_type': 'OPT', 'order_type': 'MARKET',
+        'right': 'C', 'conId': 1234, 'account_id': 'DU1', 'currency': 'USD',
     })
     assert result['error_code'] == 201
     assert result['broker_rejection_reason'] == 'options_strategy_permission_denied'
     assert 'options_strategy_permission_denied' in result['warnings']
+
+
+@pytest.mark.parametrize('overrides, expected_warning', [
+    ({'side': None}, 'candidate_side_type_or_contract_invalid'),
+    ({'security_type': None}, 'candidate_side_type_or_contract_invalid'),
+    ({'order_type': None}, 'candidate_order_type_invalid_or_missing'),
+    ({'quantity': 1.5}, 'candidate_quantity_invalid_or_missing'),
+    ({'quantity': float('nan')}, 'candidate_quantity_invalid_or_missing'),
+    ({'conId': None}, 'candidate_con_id_invalid_or_missing'),
+    ({'account_id': 'DU2'}, 'candidate_account_invalid_or_mismatched'),
+    ({'currency': None}, 'candidate_currency_missing'),
+    ({'side': 'UNKNOWN'}, 'candidate_side_type_or_contract_invalid'),
+])
+def test_margin_what_if_rejects_unknown_terms_before_ibkr_call(overrides, expected_warning):
+    class FakeIB:
+        def __getattr__(self, name):
+            raise AssertionError(f'IBKR must not be called for invalid candidate: {name}')
+
+    candidate = {
+        'ticker': 'AAPL', 'expiration': '2026-11-20', 'strike': 340,
+        'strategy': 'long_call', 'side': 'BUY', 'security_type': 'OPT',
+        'order_type': 'MARKET', 'right': 'C', 'quantity': 1,
+        'conId': 1234, 'account_id': 'DU1', 'currency': 'USD',
+    }
+    candidate.update(overrides)
+    client = IBKRClient.__new__(IBKRClient)
+    client.ib = FakeIB()
+    client.account_id = 'DU1'
+    client.is_connected = lambda: False
+    result = client.get_margin_what_if(candidate)
+
+    assert result['status'] == 'unavailable'
+    assert expected_warning in result['warnings']
+
+
+def test_margin_what_if_rejects_qualified_contract_identity_mismatch():
+    class FakeIB:
+        def qualifyContracts(self, contract):
+            contract.conId = 9999
+            return [contract]
+
+    client = IBKRClient.__new__(IBKRClient)
+    client.ib = FakeIB()
+    client.account_id = 'DU1'
+    client.is_connected = lambda: True
+    result = client.get_margin_what_if({
+        'ticker': 'AAPL', 'expiration': '2026-11-20', 'strike': 340,
+        'strategy': 'long_call', 'side': 'BUY', 'security_type': 'OPT',
+        'order_type': 'MARKET', 'right': 'C', 'quantity': 1,
+        'conId': 1234, 'account_id': 'DU1', 'currency': 'USD',
+    })
+
+    assert result['status'] == 'unavailable'
+    assert 'qualified_contract_identity_mismatch' in result['warnings']
 
 
 def test_snapshot_provenance_values_are_json_safe():

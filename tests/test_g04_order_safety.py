@@ -80,6 +80,7 @@ def test_margin_path_uses_shared_fake_and_allows_only_what_if_and_market_data_cl
     client = IBKRClient.__new__(IBKRClient)
     client.ib = fake
     client.is_connected = lambda: True
+    client.account_id = "DU1"
     result = client.get_margin_what_if(
         {
             "ticker": "AAPL",
@@ -89,6 +90,12 @@ def test_margin_path_uses_shared_fake_and_allows_only_what_if_and_market_data_cl
             "strategy": "long_call",
             "ask": 2.0,
             "quantity": 1,
+            "side": "BUY",
+            "security_type": "OPT",
+            "order_type": "MARKET",
+            "conId": 1234,
+            "account_id": "DU1",
+            "currency": "USD",
         }
     )
     assert result["read_only"] is True

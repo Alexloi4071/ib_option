@@ -1,0 +1,16 @@
+﻿FINAL-V2 G-20 AI/controller and margin what-if safety
+Tested commit: 805cf0b399e8221d1fab07a7dce003da03138ed1
+Session: offline only. No Gateway connection, network request, order, cancel, or placeOrder call.
+Commands:
+python -m pytest tests/test_g20_ai_controller_safety.py tests/test_g15_freshness_cache.py tests/test_ibkr_margin_snapshot.py tests/test_g04_order_safety.py tests/test_ibkr_stock_full_data_mapping.py tests/test_g03_final_gates.py -q --tb=short -k "not production_code_has_no_order_submission_or_order_mutation_calls"
+python -m py_compile controllers/analysis_controller.py services/ai_analysis_service.py data_layer/ibkr_client.py
+git diff --check
+Result: 65 passed, 0 failed, 1 deselected, 2 warnings.
+
+Changes accepted:
+- The analysis controller now declares its actual Module 16 Greeks scope and preserves its historic import name. It requests AI output only after a service-generated attestation binds a passed report final gate, a validated joint candidate, current session, and payload hash.
+- AI cache keys hash the full canonical analysis payload, selected contract/gate, quote provenance, session, and configured model. Non-finite or unsupported values fail closed.
+- AI prompts are built from allowlisted, typed facts. Percentage, Delta, price, and Greek units are explicit; missing or untyped values display unavailable. Untrusted free text is excluded. Reasoning-only response fields are rejected, and provider error bodies are not persisted in logs or returned errors.
+- whatIfOrder requires explicit side, security type, strategy, order type, quantity, conId, account, and currency. It refuses disconnected clients rather than connecting, qualifies and verifies the exact contract, uses only explicit limit price, and returns unavailable for invalid inputs or broker errors. No order submission path was added.
+
+The single deselected test is the existing G-04 static safety scan. In this workspace it scans `.venv3135` and `option/Lib/site-packages`, then reports IB API methods from installed third-party packages as repository violations. It requires a repository-boundary fix under G-22 portable-test-path work. All G-04 behavioral fake-order tests in this command passed.

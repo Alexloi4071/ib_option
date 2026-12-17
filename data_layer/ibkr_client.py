@@ -18,6 +18,7 @@ import time
 import os
 import re
 import math
+import re
 import socket
 from typing import Dict, Optional, Any, Iterable, List, TypedDict
 from datetime import datetime, date as dt_date, time as dt_time, timezone
@@ -3372,56 +3373,115 @@ class IBKRClient:
         if not isinstance(candidate, dict):
             result['warnings'].append('candidate_missing')
             return result
-        if not self.is_connected() and not self.connect():
-            result['warnings'].append('ibkr_not_connected')
-            return result
-        ticker = str(candidate.get('ticker') or candidate.get('symbol') or '').upper()
-        strike = candidate.get('strike', candidate.get('suggested_strike'))
+        ticker = str(candidate.get('ticker') or candidate.get('symbol') or '').strip().upper()
+        strike = candidate.get('strike')
         expiry = candidate.get('expiration') or candidate.get('expiry')
         strategy = str(candidate.get('strategy') or '').lower()
-        right = str(candidate.get('right') or candidate.get('option_type') or '').upper()
-        if right in {'CALL', 'LONG_CALL', 'SHORT_CALL'}:
-            right = 'C'
-        elif right in {'PUT', 'LONG_PUT', 'SHORT_PUT'}:
-            right = 'P'
-        if not right and strategy.endswith('call'):
-            right = 'C'
-        if not right and strategy.endswith('put'):
-            right = 'P'
+        right = str(candidate.get('right') or '').upper()
+        side = str(candidate.get('side') or '').upper()
+        security_type = str(candidate.get('security_type') or '').upper()
+        order_type = str(candidate.get('order_type') or '').upper()
+        order_type = {'LMT': 'LIMIT', 'MKT': 'MARKET'}.get(order_type, order_type)
+        account_id = str(candidate.get('account_id') or '').strip()
+        currency = str(candidate.get('currency') or '').strip().upper()
+        raw_con_id = candidate.get('conId', candidate.get('con_id'))
+        raw_quantity = candidate.get('quantity')
         try:
+            if isinstance(strike, bool):
+                raise ValueError
             strike = float(strike)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             strike = None
-        price = candidate.get('limit_price', candidate.get('entry_price'))
-        if price is None:
-            price = candidate.get('ask') if not strategy.startswith('short_') else candidate.get('bid')
         try:
-            price = float(price)
-        except (TypeError, ValueError):
+            if isinstance(raw_con_id, bool):
+                raise ValueError
+            con_id_number = float(raw_con_id)
+            con_id = int(con_id_number) if math.isfinite(con_id_number) and con_id_number > 0 and con_id_number.is_integer() else None
+        except (TypeError, ValueError, OverflowError):
+            con_id = None
+        try:
+            if isinstance(raw_quantity, bool):
+                raise ValueError
+            quantity_number = float(raw_quantity)
+            quantity = int(quantity_number) if math.isfinite(quantity_number) and quantity_number > 0 and quantity_number.is_integer() else None
+        except (TypeError, ValueError, OverflowError):
+            quantity = None
+        raw_price = candidate.get('limit_price')
+        try:
+            if isinstance(raw_price, bool):
+                raise ValueError
+            price = float(raw_price) if raw_price is not None else None
+        except (TypeError, ValueError, OverflowError):
             price = None
-        order_type = str(candidate.get('order_type') or 'market').lower()
-        if not ticker or strike is None or not expiry or right not in {'C', 'P'}:
-            result['warnings'].append('candidate_contract_incomplete')
+        if (
+            not re.fullmatch(r'[A-Z0-9.^-]{1,20}', ticker)
+            or strike is None or not math.isfinite(strike) or strike <= 0
+            or not expiry or right not in {'C', 'P'}
+            or side not in {'BUY', 'SELL'} or security_type != 'OPT'
+            or strategy not in {'long_call', 'long_put', 'short_call', 'short_put'}
+            or (strategy.startswith('long_') and side != 'BUY')
+            or (strategy.startswith('short_') and side != 'SELL')
+            or right != ('C' if strategy.endswith('call') else 'P')
+        ):
+            result['warnings'].append('candidate_side_type_or_contract_invalid')
             return result
-        if order_type == 'limit' and (price is None or not math.isfinite(price) or price <= 0):
+        if con_id is None:
+            result['warnings'].append('candidate_con_id_invalid_or_missing')
+            return result
+        if quantity is None:
+            result['warnings'].append('candidate_quantity_invalid_or_missing')
+            return result
+        configured_account = str(getattr(self, 'account_id', None) or '').strip()
+        if not account_id or not configured_account or account_id != configured_account:
+            result['warnings'].append('candidate_account_invalid_or_mismatched')
+            return result
+        if not currency:
+            result['warnings'].append('candidate_currency_missing')
+            return result
+        if order_type not in {'LIMIT', 'MARKET'}:
+            result['warnings'].append('candidate_order_type_invalid_or_missing')
+            return result
+        if order_type == 'LIMIT' and (price is None or not math.isfinite(price) or price <= 0):
             result['warnings'].append('candidate_limit_price_missing')
+            return result
+        if order_type == 'MARKET' and price is not None:
+            result['warnings'].append('market_what_if_must_not_carry_limit_price')
             return result
         try:
             normalized_expiry = normalize_ibkr_expiration(expiry)
+        except (TypeError, ValueError, KeyError):
+            result['warnings'].append('candidate_expiration_invalid')
+            return result
+
+        if not self.is_connected():
+            result['warnings'].append('ibkr_not_connected')
+            return result
+        try:
             from ib_insync import LimitOrder, MarketOrder
-            contract = Option(ticker, normalized_expiry['ibkr'], strike, right, 'SMART', currency='USD')
+            contract = Option(ticker, normalized_expiry['ibkr'], strike, right, 'SMART', currency=currency)
+            contract.conId = con_id
             qualified = self.ib.qualifyContracts(contract) or []
-            if qualified:
-                contract = qualified[0]
-            action = 'SELL' if strategy.startswith('short_') else 'BUY'
-            quantity = max(1, int(float(candidate.get('quantity') or 1)))
-            if order_type == 'limit':
-                if price is None or not math.isfinite(price) or price <= 0:
-                    result['warnings'].append('candidate_limit_price_missing')
-                    return result
-                order = LimitOrder(action, quantity, price, tif='DAY')
+            if not qualified or getattr(qualified[0], 'conId', None) != con_id:
+                result['warnings'].append('qualified_contract_identity_mismatch')
+                return result
+            contract = qualified[0]
+            qualified_expiry = str(getattr(contract, 'lastTradeDateOrContractMonth', '') or '')
+            qualified_expiry = normalize_ibkr_expiration(qualified_expiry).get('canonical') if qualified_expiry else None
+            qualified_matches = (
+                str(getattr(contract, 'symbol', '') or '').upper() == ticker
+                and qualified_expiry == normalized_expiry['canonical']
+                and float(getattr(contract, 'strike', float('nan'))) == strike
+                and str(getattr(contract, 'right', '') or '').upper() == right
+                and str(getattr(contract, 'currency', '') or '').upper() == currency
+            )
+            if not qualified_matches:
+                result['warnings'].append('qualified_contract_terms_mismatch')
+                return result
+            if order_type == 'LIMIT':
+                order = LimitOrder(side, quantity, price, tif='DAY')
             else:
-                order = MarketOrder(action, quantity, tif='DAY')
+                order = MarketOrder(side, quantity, tif='DAY')
+            order.account = account_id
             order.whatIf = True
             self._last_ib_error_code = None
             self._last_ib_error_message = ''
@@ -3430,7 +3490,7 @@ class IBKRClient:
             request_error_message = getattr(self, '_last_ib_error_message', '')
             if request_error_code is not None:
                 result['error_code'] = request_error_code
-                result['error'] = request_error_message
+                result['error'] = 'IBKR rejected the read-only margin estimate.'
                 result['warnings'].append(f'ibkr_error_{request_error_code}')
                 if request_error_code == 201 and 'permission' in request_error_message.lower():
                     result['broker_rejection_reason'] = 'options_strategy_permission_denied'
@@ -3449,18 +3509,21 @@ class IBKRClient:
                     value = float(value) if value not in (None, '') else None
                 except (TypeError, ValueError):
                     value = None
+                if value is not None and not math.isfinite(value):
+                    value = None
                 result['values'][output_name] = value
             result['contract'] = {
                 'ticker': ticker, 'expiration': normalized_expiry['canonical'],
-                'strike': strike, 'right': right, 'action': action,
-                'quantity': quantity, 'order_type': order_type,
-                'limit_price': price if order_type == 'limit' else None,
+                'conId': con_id, 'right': right, 'action': side,
+                'quantity': quantity, 'order_type': order_type.lower(),
+                'limit_price': price if order_type == 'LIMIT' else None,
+                'account_id': account_id, 'currency': currency,
             }
             result['status'] = 'available' if any(value is not None for value in result['values'].values()) else 'unavailable'
             if result['status'] != 'available':
                 result['warnings'].append('what_if_margin_fields_missing')
         except Exception as exc:
-            result['warnings'].append(f'what_if_margin_api_error:{exc}')
+            result['warnings'].append(f'what_if_margin_api_error:{type(exc).__name__}')
         return result
 
     def _get_option_quote_conditions_snapshot(

@@ -77,6 +77,8 @@ class MarginReadOnlyFakeIB(ReadOnlyFakeIB):
         return [SimpleNamespace(tag="AvailableFunds", value="1000", currency="USD", account="DU1")]
 
     def qualifyContracts(self, contract):
+        if not getattr(contract, 'conId', None):
+            contract.conId = 1234
         self.calls.append(("qualifyContracts", (contract,), {}))
         return [contract]
 
