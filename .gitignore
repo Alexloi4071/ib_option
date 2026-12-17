@@ -111,6 +111,7 @@ coverage.xml
 !docs/validation/
 !docs/validation/BOOK_SYSTEM_VALIDATION_REPORT.md
 !tools/
+!tools/SKILL.md
 !tools/codex_skills/
 !tools/codex_skills/**/
 !tools/codex_skills/**/*.md

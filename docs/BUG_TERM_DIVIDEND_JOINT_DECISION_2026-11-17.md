@@ -1,5 +1,9 @@
 # BUG 跟進：行情訂閱、期限利率、股息與四策略共同決策
 
+> Historical analysis and acceptance record. Apply later G-task records for current
+> OI, direction, quote-quality, and recommendation policy. Counts below refer to
+> the saved samples and are not current market-data coverage or win-rate evidence.
+
 更新日期：2026-11-17（香港／澳門時間）。本文件接續 `P1C_OFFLINE_AUDIT_2026-11-17.md`；該文件的原始稽核數字屬歷史證據，不應刪除。本批完成首批程式整合、盤外重播及一次 Paper 欄位探測，並未完成跨日 RTH 驗收或勝率校準。
 
 ## 追加 RTH 修補結果（2026-11-17 23:32–23:34 香港／澳門時間）

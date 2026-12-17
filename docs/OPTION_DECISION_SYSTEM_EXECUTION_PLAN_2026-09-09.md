@@ -1,12 +1,16 @@
 # Option Decision System Execution Plan
 
-## Current US Options Status 2026-11-19
+> Historical project record through 2026-11-19. The status register and operational
+> instructions in this document are superseded. Use [docs/README.md](README.md),
+> [FIX_LOG_WP0.md](FIX_LOG_WP0.md), and the sequential G-task records for current
+> implementation status and policy.
 
-Document control: this block is the only authoritative current status. All
-dated checkpoints below are historical archive/reference material and must not
-be read as current acceptance.
+## Historical US Options Status 2026-11-19
 
-### Current Handoff 2026-11-19 (RTH Collection Preservation Follow-up)
+The dated observations below record the state and acceptance evidence captured
+at that time. They do not state current system status.
+
+### Historical Handoff 2026-11-19 (RTH Collection Preservation Follow-up)
 
 2026-11-18 美東 13:31（香港 2026-11-19 02:31）已用單一 Paper Gateway
 `127.0.0.1:4002` 完成 NVDA `2026-12-31` 唯讀 RTH 擷取；連線約 22 秒後正常斷開，
@@ -44,7 +48,7 @@ be read as current acceptance.
 
 ### Next Execution Order
 
-1. 下一個不同美東交易日 RTH 以一個 Paper client 執行 NVDA `2026-12-31` 只讀擷取；使用 `python scripts/run_rth_option_evidence_session.py --tickers NVDA --expiration 2026-12-31 --limit 40`。執行前確認 Gateway Paper listener 仍在 `4002`，且沒有其他掃描程序；runner 的報價品質與帳戶探測由同一次排名連線內嵌執行。
+1. 當時的下一個不同美東交易日 RTH 以一個 Paper client 執行 NVDA `2026-12-31` 只讀擷取；命令為 `python scripts/run_rth_option_evidence_session.py --paper --tickers NVDA --expiration 2026-12-31 --limit 40`。此命令是歷史記錄，不是現行工作安排。
 2. 確認新產物使用 `full_ranked_candidate_rows_v1` 且 collection 保存完整候選；對照同一 `conId` 的兩個不同美東交易日，檢查欄位、身份、公式及跳過原因。保留舊格式只有 12 個 11/17 排名觀察的限制，不把重建副本當成歷史原始結果。
 3. 取得具明確生效日期的 OI、可保存的 OPRA 報價條件及合約交付內容證據；缺少時維持品質閘門封鎖。
 4. 核對供應商價格真值、Greeks／IV 來源、期限利率及離散股息適用性。

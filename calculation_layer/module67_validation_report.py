@@ -75,6 +75,10 @@ class RecommendationValidationReport:
             "sample_id": sample_id,
             "status": status,
             "minimum_required_labeled_samples": self.min_samples,
+            "interpretation_notice": (
+                "Validation metrics describe their recorded target labels. "
+                "Underlying-price labels do not measure option-contract P/L, fills, or a trading win rate."
+            ),
             "sample": {
                 "total_records": len(all_records),
                 "labeled_records": len(labeled),
@@ -130,6 +134,8 @@ class RecommendationValidationReport:
         metrics = report.get("metrics") or {}
         lines = [
             "# Book-System Validation Report",
+            "",
+            f"> Interpretation: {report.get('interpretation_notice')}",
             "",
             f"Schema: `{report.get('schema_version')}`",
             f"Status: `{report.get('status')}`",

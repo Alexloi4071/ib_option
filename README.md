@@ -1,7 +1,8 @@
 # Options Trading System
 
 This repository contains a Python options-analysis system with data adapters,
-pricing and volatility models, report generation, a scanner, and a review UI.
+pricing and volatility models, report generation, and a scanner. Web UI use is
+deferred and the web entry points are disabled by default under G-13.
 Start with the project map in [docs/README.md](docs/README.md).
 
 ## Data Policy
@@ -43,7 +44,7 @@ used as the source of project documentation.
 ## Common Entry Points
 
 - Main analysis: `main.py`
-- Web UI launcher: `run_web_ui.bat`
+- Web UI: deferred and disabled by default under G-13; it is not a current entry point.
 - CLI scanner: `run_cli_scanner.py`
 - Cross-ticker read-only ranking: `python scripts/run_cross_ticker_rank_scan.py --tickers AAPL MSFT --expiration 2026-11-20 --dry-run`
 - Test suite: `python -m pytest -q`
@@ -54,7 +55,7 @@ The cross-ticker ranking command is read-only and has order submission disabled.
 ## Document Authority
 
 `docs/README.md` identifies the current policy documents and labels dated
-reports as historical evidence. The current option-system status is maintained
-at the top of
-[the execution plan](docs/OPTION_DECISION_SYSTEM_EXECUTION_PLAN_2026-09-09.md);
-dated checkpoints below that block are archive material.
+reports as historical evidence. The current implementation register is
+[FIX_LOG_WP0.md](docs/FIX_LOG_WP0.md), read together with the sequential
+[G-01 to G-30 task records](docs/README.md). The 2026-09-09 execution plan is
+historical and is not the current status register.

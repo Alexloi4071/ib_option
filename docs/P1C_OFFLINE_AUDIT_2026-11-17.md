@@ -1,5 +1,10 @@
 # P1-C 盤外資料與策略排序稽核
 
+> Historical audit captured 2026-11-17. Its OI and quote-condition counts describe
+> that saved dataset and its then-current gates. Apply the later G-06 OI provenance
+> policy for current behavior. This audit does not establish current market-data
+> coverage or an empirical option win rate.
+
 更新：2026-11-17（香港時間）。本批只重播已保存的 IBKR 快照，沒有連接 Gateway、沒有發送訂單，也沒有修改來源快照。
 
 ## 核心結論

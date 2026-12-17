@@ -360,7 +360,7 @@ npm test ticker-validation.test.js
 - 實現代碼: `option_trading_system/web_layer/static/js/main.js` (行 ~110-150)
 - HTML 模板: `option_trading_system/web_layer/templates/index.html` (行 ~130-145)
 - 單元測試: `option_trading_system/web_layer/tests/ticker-validation.test.js`
-- 任務列表: `.kiro/specs/md-review-improvements/tasks.md` (任務 4.3.4)
+- 歷史任務列表: `docs/archive/legacy-kiro-specs-2026-12-17/md-review-improvements/tasks.md` (任務 4.3.4)
 
 ---
 

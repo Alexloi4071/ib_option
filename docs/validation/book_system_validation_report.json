@@ -258,5 +258,6 @@
     "Target-labeled sample is below the practical 50-record threshold; treat metrics as workflow/bootstrap checks.",
     "Target-labeled sample is below 200 records; calibration buckets remain rough guidance.",
     "All validation targets use underlying-price labels only; option quotes, spreads, fills, slippage, assignment, and multi-leg payoff are not replayed."
-  ]
+  ],
+  "interpretation_notice": "Historical report: strategy_precision=0.944444 (n=36) uses auto_underlying target labels. It measures underlying-price label precision only, not option-contract P/L or a trading win rate."
 }

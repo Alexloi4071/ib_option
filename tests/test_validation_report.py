@@ -155,4 +155,8 @@ def test_validation_report_writes_markdown_and_json(tmp_path):
 
     assert "report.json" in json_path
     assert "report.md" in md_path
-    assert "Book-System Validation Report" in (tmp_path / "report.md").read_text(encoding="utf-8")
+    markdown = (tmp_path / "report.md").read_text(encoding="utf-8")
+    written_json = (tmp_path / "report.json").read_text(encoding="utf-8")
+    assert "Book-System Validation Report" in markdown
+    assert "do not measure option-contract P/L" in markdown
+    assert '"interpretation_notice"' in written_json

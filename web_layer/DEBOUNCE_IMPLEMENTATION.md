@@ -208,9 +208,9 @@ Potential improvements for future iterations:
 
 ## References
 
-- **Requirements Document**: `.kiro/specs/modern-ui-redesign/requirements.md` (Requirement 13.4)
-- **Design Document**: `.kiro/specs/modern-ui-redesign/design.md`
-- **Task List**: `.kiro/specs/modern-ui-redesign/tasks.md` (Task 15.2)
+- **Historical requirements reference**: `docs/archive/legacy-kiro-specs-2026-12-17/modern-ui-redesign/requirements.md` (Requirement 13.4)
+- **Historical design reference**: `docs/archive/legacy-kiro-specs-2026-12-17/modern-ui-redesign/design.md`
+- **Historical task reference**: `docs/archive/legacy-kiro-specs-2026-12-17/modern-ui-redesign/tasks.md` (Task 15.2)
 - **Implementation**: `option_trading_system/web_layer/static/js/debounce-utility.js`
 - **Tests**: `option_trading_system/web_layer/tests/debounce-utility.test.js`
 

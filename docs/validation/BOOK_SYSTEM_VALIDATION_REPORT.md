@@ -1,5 +1,10 @@
 # Book-System Validation Report
 
+> Historical bootstrap report. `strategy_precision=0.944444` comes from 36
+> `auto_underlying` target labels. It measures underlying-price label precision,
+> not option-contract P/L or trading win rate. These labels do not replay option
+> quotes, spreads, fills, slippage, assignment, or multi-leg payoffs.
+
 Schema: `recommendation_validation_v1`
 Status: `available`
 Sample: `current_output_snapshots`

@@ -1,10 +1,13 @@
 # Option Decision System Progress Handoff
 
+> Historical engineering handoff. The status in this document is dated and
+> superseded. Use `docs/README.md`, `docs/FIX_LOG_WP0.md`, and the current G-task
+> records for present policy and implementation status.
+
 ## Prior Handoff 2026-11-16 (Historical checkpoint)
 
-最新狀態以本段及
-[`P1B_P2B_RTH_RESULTS_2026-11-16.md`](P1B_P2B_RTH_RESULTS_2026-11-16.md) 為準；下方
-歷史數目和「已完成」宣稱不可當作本日驗收。
+本文件記錄 2026-11-16 的工作快照。下方連結和結果是當時證據，不代表現行狀態；
+現行登記見 `FIX_LOG_WP0.md` 與當前 G 任務紀錄。下方歷史數目和「已完成」宣稱不可當作本日驗收。
 
 - 本地 22:31:56–22:37:16，以一個唯讀 Paper client 掃描 AAPL：4 個 30–90 日內列出的
   到期日、602 張合約／1204 列策略，650 列有診斷 EV，0 列可覆核／執行推薦。
