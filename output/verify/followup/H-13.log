@@ -1,0 +1,21 @@
+Task: H-13 Freshness/session-scoped cache keys, explicit TTL map, and artifact provenance SHA-256
+Base commit: 1f1f4bd
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- data_layer/data_fetcher.py: runtime cache keys omitted session/mode, account_id, and market_data_type (risking Paper/Live or Delayed/Live cache bleed), and 7 runtime caches bypassed ttl_by_cache -> added _SESSION_SCOPED_CACHES, _RUNTIME_CACHE_TTL_DEFAULTS (covering all 11 runtime caches explicitly), _runtime_session_cache_scope(), and _effective_runtime_cache_key() applied inside _get_runtime_cache_entry() and _set_runtime_cache_entry() while keeping logical ledger keys compatible.
+- utils/provenance.py: added reusable compute_file_sha256(), current_git_commit(), build_artifact_provenance(), and verify_artifact_sha256() helpers for Stage 4/5 artifact verification.
+- Verified data_layer/freshness.py already separates provider timestamp ('fresh') from observation-only ('observed_recent') and rejects future timestamps ('invalid').
+- tests/test_h13_cache_scope_and_provenance.py: tests session/account/market_data_type isolation, TTL map completeness, and SHA-256 tamper detection.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_h13_cache_scope_and_provenance.py tests/test_g15_freshness_cache.py tests/test_data_fetch_ledger.py tests/test_option_pricing_inputs.py
+python -m compileall -q data_layer/data_fetcher.py utils/provenance.py
+git diff --cached --check
+
+Results:
+- pytest: 35 passed, 1 warning (eventkit asyncio DeprecationWarning) in 4.53s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

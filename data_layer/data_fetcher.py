@@ -722,31 +722,72 @@ class DataFetcher:
             return [DataFetcher._clone_runtime_payload(value) for value in payload]
         return copy.deepcopy(payload)
 
+    _SESSION_SCOPED_CACHES = frozenset({
+        '_runtime_stock_info_cache',
+        '_runtime_option_chain_cache',
+        '_runtime_option_curve_cache',
+        '_runtime_expiration_cache',
+        '_runtime_historical_cache',
+        '_runtime_candles_cache',
+        '_runtime_historical_iv_cache',
+    })
+
+    _RUNTIME_CACHE_TTL_DEFAULTS = {
+        '_runtime_stock_info_cache': ('CACHE_DURATION_STOCK_INFO', 300),
+        '_runtime_option_chain_cache': ('CACHE_DURATION_OPTION_CHAIN', 60),
+        '_runtime_option_curve_cache': ('CACHE_DURATION_OPTION_CHAIN', 60),
+        '_runtime_expiration_cache': ('CACHE_DURATION_OPTION_CHAIN', 60),
+        '_runtime_historical_cache': ('CACHE_DURATION_HISTORICAL', 3600),
+        '_runtime_candles_cache': ('CACHE_DURATION_HISTORICAL', 900),
+        '_runtime_historical_iv_cache': ('CACHE_DURATION_HISTORICAL', 3600),
+        '_runtime_dividend_yield_cache': ('CACHE_DURATION_HISTORICAL', 3600),
+        '_runtime_discrete_dividends_cache': ('CACHE_DURATION_HISTORICAL', 3600),
+        '_runtime_earnings_calendar_cache': ('CACHE_DURATION_HISTORICAL', 3600),
+        '_runtime_risk_free_cache': ('CACHE_DURATION_HISTORICAL', 3600),
+    }
+
+    def _runtime_session_cache_scope(self):
+        client = getattr(self, 'ibkr_client', None)
+        mode = getattr(client, 'mode', None) if client is not None else None
+        account_id = getattr(client, 'account_id', None) if client is not None else None
+        mdt = getattr(client, 'market_data_type', None) if client is not None else None
+        if mode is None and account_id is None and mdt is None:
+            return None
+        return (
+            str(mode).lower() if mode is not None else None,
+            str(account_id).strip() if account_id else None,
+            int(mdt) if isinstance(mdt, int) else mdt,
+        )
+
+    def _effective_runtime_cache_key(self, cache_name: str, cache_key):
+        if cache_name in self._SESSION_SCOPED_CACHES:
+            scope = self._runtime_session_cache_scope()
+            if scope is not None:
+                return (cache_key, ('session_scope', *scope))
+        return cache_key
+
     def _get_runtime_cache_entry(self, cache_name: str, cache_key):
         cache = getattr(self, cache_name, None) or {}
-        if cache_key not in cache:
+        scoped_key = self._effective_runtime_cache_key(cache_name, cache_key)
+        if scoped_key not in cache:
             return None
-        written = getattr(self, '_runtime_cache_written_at', {}).get((cache_name, cache_key))
+        written = getattr(self, '_runtime_cache_written_at', {}).get((cache_name, scoped_key))
         if written is not None:
             import time as _time
-            ttl_by_cache = {
-                '_runtime_stock_info_cache': getattr(settings, 'CACHE_DURATION_STOCK_INFO', 300),
-                '_runtime_option_chain_cache': getattr(settings, 'CACHE_DURATION_OPTION_CHAIN', 60),
-                '_runtime_historical_cache': getattr(settings, 'CACHE_DURATION_HISTORICAL', 3600),
-                '_runtime_expiration_cache': getattr(settings, 'CACHE_DURATION_OPTION_CHAIN', 60),
-            }
-            ttl = max(0, int(ttl_by_cache.get(cache_name, 900)))
+            setting_name, fallback_ttl = self._RUNTIME_CACHE_TTL_DEFAULTS.get(cache_name, (None, 900))
+            raw_ttl = getattr(settings, setting_name, fallback_ttl) if setting_name else fallback_ttl
+            ttl = max(0, int(raw_ttl))
             if _time.time() - written > ttl:
-                cache.pop(cache_key, None)
-                getattr(self, '_runtime_cache_written_at', {}).pop((cache_name, cache_key), None)
+                cache.pop(scoped_key, None)
+                getattr(self, '_runtime_cache_written_at', {}).pop((cache_name, scoped_key), None)
                 return None
         self._record_runtime_fetch(
             f"{cache_name}:{cache_key}",
             event='cache_hit',
-            source=(cache[cache_key].get('data_source')
-                    if isinstance(cache[cache_key], dict) else None),
+            source=(cache[scoped_key].get('data_source')
+                    if isinstance(cache[scoped_key], dict) else None),
         )
-        return self._clone_runtime_payload(cache[cache_key])
+        return self._clone_runtime_payload(cache[scoped_key])
 
     def _set_runtime_cache_entry(self, cache_name: str, cache_key, payload) -> None:
         if payload is None:
@@ -755,12 +796,13 @@ class DataFetcher:
         if cache is None:
             cache = {}
             setattr(self, cache_name, cache)
-        cache[cache_key] = self._clone_runtime_payload(payload)
+        scoped_key = self._effective_runtime_cache_key(cache_name, cache_key)
+        cache[scoped_key] = self._clone_runtime_payload(payload)
         import time as _time
         written_at = getattr(self, '_runtime_cache_written_at', None)
         if written_at is None:
             written_at = self._runtime_cache_written_at = {}
-        written_at[(cache_name, cache_key)] = _time.time()
+        written_at[(cache_name, scoped_key)] = _time.time()
 
     def _cache_and_return_runtime_payload(
         self,
