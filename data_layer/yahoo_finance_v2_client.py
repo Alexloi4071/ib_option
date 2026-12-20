@@ -665,77 +665,20 @@ class YahooFinanceV2Client:
         return self._make_request(endpoint, params)
     
     def get_option_chain(
-        self, 
-        symbol: str, 
+        self,
+        symbol: str,
         expiration: Optional[str] = None
     ) -> Dict[str, Any]:
-        """
-        获取期权链
-        
-        Args:
-            symbol: 股票代码
-            expiration: 到期日（可选，格式 YYYY-MM-DD 或 Unix timestamp）
-        
-        Returns:
-            dict: 期权链数据
-        """
-        endpoint = f"{self.API_BASE_URL}{self.OPTIONS_ENDPOINT}/{symbol}"
-        params = {}
-        
-        # 將日期轉換為 Unix 時間戳
-        if expiration:
-            # 如果已經是數字（timestamp），直接使用
-            if isinstance(expiration, (int, float)):
-                params['date'] = int(expiration)
-            elif expiration.isdigit():
-                params['date'] = int(expiration)
-            else:
-                try:
-                    from datetime import datetime
-                    import calendar
-                    # 解析日期
-                    exp_date = datetime.strptime(expiration, '%Y-%m-%d')
-                    # 使用 UTC 時間戳（避免時區問題）
-                    timestamp = calendar.timegm(exp_date.timetuple())
-                    params['date'] = timestamp
-                    logger.debug(f"期權到期日: {expiration} -> Unix timestamp: {timestamp}")
-                except ValueError:
-                    # 如果解析失敗，直接使用原始值
-                    params['date'] = expiration
-        
-        return self._make_request(endpoint, params)
-    
+        """Option chain access via Yahoo Finance V2 is disabled by IBKR-only policy (H-02)."""
+        raise RuntimeError(
+            "Option chain data is IBKR-only; Yahoo Finance V2 option endpoints are disabled by policy."
+        )
+
     def get_available_expirations(self, symbol: str) -> list:
-        """
-        獲取可用的期權到期日列表
-        
-        Args:
-            symbol: 股票代碼
-        
-        Returns:
-            list: 可用的到期日列表（Unix timestamp）
-        """
-        try:
-            endpoint = f"{self.API_BASE_URL}{self.OPTIONS_ENDPOINT}/{symbol}"
-            response = self._make_request(endpoint, {})
-            
-            if not response:
-                return []
-            
-            option_chain = response.get('optionChain', {})
-            result = option_chain.get('result', [])
-            
-            if not result:
-                return []
-            
-            expirations = result[0].get('expirationDates', [])
-            logger.info(f"* 獲取 {symbol} 可用到期日: {len(expirations)} 個")
-            
-            return expirations
-            
-        except Exception as e:
-            logger.error(f"x 獲取 {symbol} 到期日列表失敗: {e}")
-            return []
+        """Option expiration access via Yahoo Finance V2 is disabled by IBKR-only policy (H-02)."""
+        raise RuntimeError(
+            "Option expirations are IBKR-only; Yahoo Finance V2 option endpoints are disabled by policy."
+        )
 
 
 

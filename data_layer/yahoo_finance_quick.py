@@ -73,73 +73,16 @@ class YahooFinanceQuickClient:
             })
     
     def get_option_expirations(self, symbol: str) -> list:
-        """獲取期權到期日列表"""
-        try:
-            self._rate_limit()
-            self._clear_session_if_needed()
-            
-            url = f"{self.API_BASE_URL}{self.OPTIONS_ENDPOINT}/{symbol}"
-            logger.info(f"獲取 {symbol} 到期日...")
-            
-            response = self.session.get(url, timeout=15)
-            
-            if response.status_code == 429:
-                logger.error("x 429 錯誤，清除 session 並重試")
-                self.session.close()
-                time.sleep(20)
-                self.session = requests.Session()
-                response = self.session.get(url, timeout=15)
-            
-            response.raise_for_status()
-            data = response.json()
-            
-            if 'optionChain' in data and data['optionChain']['result']:
-                expirations = data['optionChain']['result'][0]['expirationDates']
-                logger.info(f"✓ 獲取到 {len(expirations)} 個到期日")
-                return expirations
-            
-            logger.warning(f"沒有找到 {symbol} 的期權數據")
-            return []
-            
-        except Exception as e:
-            logger.error(f"獲取 {symbol} 到期日失敗: {e}")
-            return []
-    
+        """Option expiration access via Yahoo Finance Quick is disabled by IBKR-only policy (H-02)."""
+        raise RuntimeError(
+            "Option expirations are IBKR-only; Yahoo Finance Quick option endpoints are disabled by policy."
+        )
+
     def get_option_chain(self, symbol: str, expiration: str = None) -> Optional[Dict]:
-        """獲取期權鏈數據"""
-        try:
-            self._rate_limit()
-            self._clear_session_if_needed()
-            
-            url = f"{self.API_BASE_URL}{self.OPTIONS_ENDPOINT}/{symbol}"
-            params = {}
-            if expiration:
-                params['date'] = expiration
-            
-            logger.info(f"獲取 {symbol} 期權鏈...")
-            
-            response = self.session.get(url, params=params, timeout=15)
-            
-            if response.status_code == 429:
-                logger.error("x 429 錯誤，清除 session 並重試")
-                self.session.close()
-                time.sleep(20)
-                self.session = requests.Session()
-                response = self.session.get(url, params=params, timeout=15)
-            
-            response.raise_for_status()
-            data = response.json()
-            
-            if 'optionChain' in data and data['optionChain']['result']:
-                logger.info(f"✓ 獲取 {symbol} 期權鏈成功")
-                return data
-            
-            logger.warning(f"沒有找到 {symbol} 的期權鏈數據")
-            return None
-            
-        except Exception as e:
-            logger.error(f"獲取 {symbol} 期權鏈失敗: {e}")
-            return None
+        """Option chain access via Yahoo Finance Quick is disabled by IBKR-only policy (H-02)."""
+        raise RuntimeError(
+            "Option chain data is IBKR-only; Yahoo Finance Quick option endpoints are disabled by policy."
+        )
     
     def get_quote_data(self, symbol: str) -> Optional[Dict]:
         """獲取股價數據"""

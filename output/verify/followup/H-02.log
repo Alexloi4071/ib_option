@@ -1,0 +1,21 @@
+Task: H-02 Non-IBKR chains hard-disable
+Base commit: a901cdf
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- data_layer/rapidapi_client.py: get_options, get_option_chain_enhanced, _get_options_yahoo_finance127, get_option_expirations executed external option requests -> raise RuntimeError('IBKR-only... disabled by policy.'). Removed orphaned parsing body.
+- data_layer/yahoo_finance_v2_client.py: get_option_chain, get_available_expirations executed external option requests -> raise RuntimeError('IBKR-only... disabled by policy.').
+- data_layer/yahoo_finance_quick.py: get_option_expirations, get_option_chain executed external option requests -> raise RuntimeError('IBKR-only... disabled by policy.').
+- data_layer/data_fetcher.py: removed unreachable Yahoo V2/yfinance expiration fallback block and deleted _merge_ibkr_opra_with_yahoo (230 lines).
+- tests/test_yfinance_resilience.py: replaced 4 Yahoo bid/ask merge-locking tests with IBKR-only policy test verifying _merge_ibkr_opra_with_yahoo is removed and RapidAPI/Yahoo option endpoints raise RuntimeError.
+
+Commands:
+python -m pytest -q --tb=short tests/test_ibkr_only_option_data.py tests/test_yfinance_resilience.py
+python -m compileall -q data_layer/rapidapi_client.py data_layer/yahoo_finance_v2_client.py data_layer/yahoo_finance_quick.py data_layer/data_fetcher.py
+git diff --cached --check
+
+Results:
+- 28 passed, 1 existing eventkit warning in 2.48s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

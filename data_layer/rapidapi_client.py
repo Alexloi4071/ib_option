@@ -328,229 +328,31 @@ class RapidAPIClient:
             return None
     
     def get_options(self, ticker: str, expiration: str = None) -> Optional[Dict[str, Any]]:
-        """
-        獲取期權鏈數據
-        
-        Args:
-            ticker: 股票代碼
-            expiration: 到期日（可選，格式 YYYY-MM-DD）
-        
-        Returns:
-            期權鏈數據字典，失敗返回 None
-        """
-        logger.info(f"從 RapidAPI 獲取 {ticker} 期權鏈...")
-        
-        # yahoo-finance15 API 端點
-        endpoint = "/api/v1/markets/options"
-        params = {
-            'ticker': ticker
-        }
-        if expiration:
-            params['date'] = expiration
-        
-        response = self._make_request(endpoint, params)
-        
-        if response:
-            logger.info(f"[OK] 成功從 RapidAPI 獲取 {ticker} 期權鏈")
-            return response
-        else:
-            logger.warning(f"[!] RapidAPI 獲取 {ticker} 期權鏈失敗")
-            return None
-    
+        """Option chain access via RapidAPI is disabled by IBKR-only policy (H-02)."""
+        raise RuntimeError(
+            "Option chain data is IBKR-only; RapidAPI option endpoints are disabled by policy."
+        )
+
     def get_option_chain_enhanced(
-        self, 
-        ticker: str, 
+        self,
+        ticker: str,
         expiration: str = None
     ) -> Optional[Dict[str, Any]]:
-        """
-        獲取增強版期權鏈數據（包含完整的市場數據）
-        
-        嘗試多個 API 端點以獲取最完整的數據：
-        1. Yahoo Finance Options API
-        2. 備用端點
-        
-        Args:
-            ticker: 股票代碼
-            expiration: 到期日（格式 YYYY-MM-DD）
-        
-        Returns:
-            標準化的期權鏈數據:
-            {
-                'calls': DataFrame,
-                'puts': DataFrame,
-                'expiration': str,
-                'underlying_price': float,
-                'data_source': str
-            }
-        """
-        logger.info(f"從 RapidAPI 獲取 {ticker} 增強版期權鏈...")
-        
-        # 方案1: 使用 yahoo-finance127 API
-        result = self._get_options_yahoo_finance127(ticker, expiration)
-        if result and self._validate_option_data(result):
-            return result
-        
-        # 方案2: 使用原始 get_options 方法
-        raw_response = self.get_options(ticker, expiration)
-        if raw_response:
-            result = self._parse_yahoo_options_response(raw_response, ticker, expiration)
-            if result and self._validate_option_data(result):
-                return result
-        
-        logger.warning(f"[!] RapidAPI 無法獲取 {ticker} 完整期權數據")
-        return None
-    
+        """Option chain access via RapidAPI is disabled by IBKR-only policy (H-02)."""
+        raise RuntimeError(
+            "Option chain data is IBKR-only; RapidAPI option endpoints are disabled by policy."
+        )
+
     def _get_options_yahoo_finance127(
-        self, 
-        ticker: str, 
+        self,
+        ticker: str,
         expiration: str = None
     ) -> Optional[Dict[str, Any]]:
-        """
-        使用 yahoo-finance15/127 API 獲取期權數據
-        
-        此 API 提供更完整的期權數據，包括：
-        - lastPrice, bid, ask
-        - impliedVolatility
-        - volume, openInterest
-        - Greeks (部分)
-        
-        支持兩種 API Host:
-        - yahoo-finance15.p.rapidapi.com: 使用 /api/v1/markets/options 端點
-        - yahoo-finance127.p.rapidapi.com: 使用 /v6/finance/options 端點
-        """
-        # 根據 host 選擇不同的端點
-        if 'yahoo-finance15' in self.host:
-            # yahoo-finance15 API 端點
-            endpoint = "/api/v1/markets/options"
-            params = {'ticker': ticker}
-            if expiration:
-                params['date'] = expiration
-        else:
-            # yahoo-finance127 API 端點
-            endpoint = f"/v6/finance/options/{ticker}"
-            params = {}
-            if expiration:
-                try:
-                    exp_date = datetime.strptime(expiration, '%Y-%m-%d')
-                    import calendar
-                    params['date'] = calendar.timegm(exp_date.timetuple())
-                except ValueError:
-                    params['date'] = expiration
-        
-        response = self._make_request(endpoint, params)
-        
-        if not response:
-            return None
-        
-        try:
-            # 嘗試解析不同格式的響應
-            # 格式1: yahoo-finance15 格式 (body 是列表)
-            if 'body' in response:
-                body = response['body']
-                
-                # body 可能是列表或字典
-                if isinstance(body, list) and len(body) > 0:
-                    # body 是列表，取第一個元素
-                    item = body[0]
-                    options_list = item.get('options', [])
-                    if options_list and len(options_list) > 0:
-                        option_data = options_list[0]
-                        calls_raw = option_data.get('calls', [])
-                        puts_raw = option_data.get('puts', [])
-                        
-                        # 獲取標的價格
-                        quote = item.get('quote', {})
-                        underlying_price = quote.get('regularMarketPrice', 0)
-                        
-                        # 獲取到期日
-                        exp_timestamp = option_data.get('expirationDate', 0)
-                        if exp_timestamp:
-                            exp_date_str = datetime.fromtimestamp(exp_timestamp).strftime('%Y-%m-%d')
-                        else:
-                            exp_date_str = expiration or 'unknown'
-                    else:
-                        logger.warning(f"[!] RapidAPI body[0] 無 options 數據")
-                        return None
-                elif isinstance(body, dict):
-                    if 'options' in body:
-                        options_data = body['options']
-                        calls_raw = options_data.get('calls', [])
-                        puts_raw = options_data.get('puts', [])
-                        underlying_price = body.get('underlyingSymbol', {}).get('regularMarketPrice', 0)
-                        exp_date_str = expiration or 'unknown'
-                    elif 'calls' in body or 'puts' in body:
-                        calls_raw = body.get('calls', [])
-                        puts_raw = body.get('puts', [])
-                        underlying_price = body.get('underlyingPrice', 0)
-                        exp_date_str = expiration or 'unknown'
-                    else:
-                        logger.warning(f"[!] RapidAPI 響應格式未知 (body dict)")
-                        return None
-                else:
-                    logger.warning(f"[!] RapidAPI 響應格式未知 (body type: {type(body)})")
-                    return None
-            # 格式2: yahoo-finance127 格式 (optionChain.result)
-            elif 'optionChain' in response:
-                option_chain = response.get('optionChain', {})
-                result_list = option_chain.get('result', [])
-                
-                if not result_list:
-                    logger.warning(f"[!] RapidAPI 返回空期權數據")
-                    return None
-                
-                result = result_list[0]
-                quote = result.get('quote', {})
-                options = result.get('options', [])
-                
-                if not options:
-                    logger.warning(f"[!] RapidAPI 無期權合約數據")
-                    return None
-                
-                option_data = options[0]
-                calls_raw = option_data.get('calls', [])
-                puts_raw = option_data.get('puts', [])
-                underlying_price = quote.get('regularMarketPrice', 0)
-                
-                exp_timestamp = option_data.get('expirationDate', 0)
-                if exp_timestamp:
-                    exp_date_str = datetime.fromtimestamp(exp_timestamp).strftime('%Y-%m-%d')
-                else:
-                    exp_date_str = expiration or 'unknown'
-            else:
-                # 嘗試直接解析
-                calls_raw = response.get('calls', [])
-                puts_raw = response.get('puts', [])
-                underlying_price = response.get('underlyingPrice', 0)
-                exp_date_str = expiration or 'unknown'
-            
-            if not calls_raw and not puts_raw:
-                logger.warning(f"[!] RapidAPI 無期權數據")
-                return None
-            
-            # 轉換為 DataFrame
-            calls_df = pd.DataFrame(calls_raw) if calls_raw else pd.DataFrame()
-            puts_df = pd.DataFrame(puts_raw) if puts_raw else pd.DataFrame()
-            
-            # 標準化列名
-            calls_df = self._standardize_option_columns(calls_df)
-            puts_df = self._standardize_option_columns(puts_df)
-            
-            logger.info(f"[OK] RapidAPI 獲取 {ticker} 期權鏈: {len(calls_df)} calls, {len(puts_df)} puts")
-            
-            return {
-                'calls': calls_df,
-                'puts': puts_df,
-                'expiration': exp_date_str,
-                'underlying_price': underlying_price,
-                'data_source': f'RapidAPI ({self.host})'
-            }
-            
-        except Exception as e:
-            logger.error("RapidAPI option parsing failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
-            import traceback
-            logger.debug(traceback.format_exc())
-            return None
-    
+        """Option chain access via RapidAPI is disabled by IBKR-only policy (H-02)."""
+        raise RuntimeError(
+            "Option chain data is IBKR-only; RapidAPI option endpoints are disabled by policy."
+        )
+
     def _standardize_option_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """
         標準化期權數據列名
@@ -682,49 +484,10 @@ class RapidAPIClient:
         return False
     
     def get_option_expirations(self, ticker: str) -> Optional[List[str]]:
-        """
-        獲取可用的期權到期日列表
-        
-        Args:
-            ticker: 股票代碼
-        
-        Returns:
-            到期日列表（格式 YYYY-MM-DD），失敗返回 None
-        """
-        logger.info(f"從 RapidAPI 獲取 {ticker} 期權到期日...")
-        
-        # 使用 yahoo-finance127 API
-        endpoint = f"/v6/finance/options/{ticker}"
-        response = self._make_request(endpoint, {})
-        
-        if not response:
-            return None
-        
-        try:
-            option_chain = response.get('optionChain', {})
-            result_list = option_chain.get('result', [])
-            
-            if not result_list:
-                return None
-            
-            result = result_list[0]
-            exp_timestamps = result.get('expirationDates', [])
-            
-            # 轉換 timestamp 為日期字符串
-            expirations = []
-            for ts in exp_timestamps:
-                try:
-                    date_str = datetime.fromtimestamp(ts).strftime('%Y-%m-%d')
-                    expirations.append(date_str)
-                except:
-                    continue
-            
-            logger.info(f"[OK] 獲取 {ticker} {len(expirations)} 個到期日")
-            return expirations
-            
-        except Exception as e:
-            logger.error("RapidAPI expiration parsing failed: %s", sanitize_text(e, extra_secrets=(self.api_key,)))
-            return None
+        """Option expiration access via RapidAPI is disabled by IBKR-only policy (H-02)."""
+        raise RuntimeError(
+            "Option expirations are IBKR-only; RapidAPI option endpoints are disabled by policy."
+        )
 
 
 # 使用示例
