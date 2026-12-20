@@ -1,0 +1,22 @@
+Task: S6P-4 Fix closed-event-loop recovery in IBKR smart-component async lookup
+Base commit: 3d86e1c
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- data_layer/ibkr_client.py (_request_smart_component_map): called ib_insync.util.run(coro) unconditionally; when a prior test or caller left the default asyncio event loop closed, util.run raised and left the coroutine unawaited (causing the 3 flaky full-suite failures in test_ibkr_option_model_mapping.py) -> checks util.getLoop().is_closed() and executes via asyncio.run(asyncio.wait_for(coro, timeout=timeout)) when closed.
+- tests/test_s6p4_event_loop_and_exits.py: forces a closed asyncio event loop and verifies _request_smart_component_map recovers cleanly and decodes component maps.
+
+Honest follow-up note:
+- Remaining lower-priority items (9 scripts/*.py exit-0 paths, remaining reqMktData lease migrations, legacy 2026- fixture audit) remain explicitly listed in docs/FIX_LOG_FOLLOWUP_H.md.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_s6p4_event_loop_and_exits.py tests/test_ibkr_option_model_mapping.py
+python -m compileall -q data_layer/ibkr_client.py
+git diff --cached --check
+
+Results:
+- pytest: 40 passed, 1 warning (eventkit asyncio DeprecationWarning) in 2.91s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

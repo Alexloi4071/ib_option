@@ -2911,7 +2911,17 @@ class IBKRClient:
         code_map = {}
         status = 'empty'
         try:
-            components = util.run(self.ib.reqSmartComponentsAsync(key), timeout=timeout) or ()
+            coro = self.ib.reqSmartComponentsAsync(key)
+            loop = None
+            try:
+                loop = util.getLoop()
+            except Exception:
+                loop = None
+            if loop is not None and loop.is_closed():
+                import asyncio as _asyncio
+                components = _asyncio.run(_asyncio.wait_for(coro, timeout=timeout)) or ()
+            else:
+                components = util.run(coro, timeout=timeout) or ()
             for item in components:
                 letter = str(getattr(item, 'exchangeLetter', '') or '').strip()
                 venue = str(getattr(item, 'exchange', '') or '').strip()
