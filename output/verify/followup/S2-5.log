@@ -1,0 +1,23 @@
+Task: S2-5 Stage 2 integration regression verification (Stage 2 + Phase A critical suite)
+Base commit: 4095232
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Scope verified:
+- S2-1 (36335fd): lognormal 68% sigma anchor, Breeden-Litzenberger butterfly RND, explicit Net EV after slippage/commission, Greek breakeven diagnostics, joint_option_decision wiring.
+- S2-2 (b30ddd8): externalized config/scoring_weights_v1.json + strict loader, 7 missing abs() proximity fixes in strategy_recommendation.py, Layer-2 synthesize_market_environment().
+- S2-3 (ec33c85): BS/American CRR underlying TP/SL -> option premium translation, short 21-DTE management flags.
+- S2-4 (4095232): GreeksCalculator reuse in module22, CRR discrete dividend PV0 precomputation, tight-bracket American IV solver.
+- Phase A guards: H-01, H-04, H-06, H-09, G-04, G-05, G-08, G-16.
+
+Known pre-existing mismatches left untouched (tracked for H-15):
+- 5 assertions in tests/test_report_summary_consistency.py still expect pre-H-04 strings / fake PASS status (documented in S2-3.log).
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_s21_selection_ev_engine.py tests/test_s22_scoring_and_environment.py tests/test_s23_tp_sl_translation.py tests/test_h01_no_fabricated_defaults.py tests/test_h04_report_gates.py tests/test_h06_oi_wiring.py tests/test_h09_entries.py tests/test_g04_order_safety.py tests/test_g05_session_integrity.py tests/test_g08_direction_ev_comparability.py tests/test_g16_subscription_manager.py tests/test_module1_support_resistance.py tests/test_expected_value_engine_regime.py tests/test_joint_option_decision.py tests/test_entry_exit_timing.py tests/test_american_option_pricer.py tests/test_american_vs_european.py tests/test_dividend_aware_iv.py tests/test_implied_volatility_logging.py
+git diff --cached --check
+
+Results:
+- pytest: 141 passed, 4 existing deprecation warnings in 44.24s.
+- git diff --cached --check: PASS before commit.
