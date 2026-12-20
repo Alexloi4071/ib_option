@@ -274,6 +274,8 @@ def main() -> int:
 
 
 def classify_rth(now_et: datetime) -> str:
+    if NYSE_CALENDAR is None:
+        return "unknown"
     window = rth_window(now_et)
     if window is None:
         return "closed"
@@ -286,16 +288,14 @@ def classify_rth(now_et: datetime) -> str:
 
 
 def rth_window(now_et: datetime) -> Optional[tuple[datetime, datetime]]:
-    if NYSE_CALENDAR is not None:
-        schedule = NYSE_CALENDAR.schedule(start_date=now_et.date(), end_date=now_et.date())
-        if schedule.empty:
-            return None
-        market_open = schedule.iloc[0]["market_open"].to_pydatetime().astimezone(EASTERN)
-        market_close = schedule.iloc[0]["market_close"].to_pydatetime().astimezone(EASTERN)
-        return market_open, market_close
-    if now_et.weekday() >= 5:
+    if NYSE_CALENDAR is None:
         return None
-    return rth_open(now_et), rth_close(now_et)
+    schedule = NYSE_CALENDAR.schedule(start_date=now_et.date(), end_date=now_et.date())
+    if schedule.empty:
+        return None
+    market_open = schedule.iloc[0]["market_open"].to_pydatetime().astimezone(EASTERN)
+    market_close = schedule.iloc[0]["market_close"].to_pydatetime().astimezone(EASTERN)
+    return market_open, market_close
 
 
 def rth_open(now_et: datetime) -> datetime:

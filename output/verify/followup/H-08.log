@@ -1,0 +1,26 @@
+Task: H-08 Labeling exact match, crossed quotes, and unknown session
+Base commit: f5d4d07
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module69_option_quote_replay_labeler.py:
+  - _has_two_sided_quote accepted crossed quotes (ask < bid) -> requires bid > 0 and ask >= bid.
+  - _same_contract_identity returned True when both sides omitted conId/localSymbol and skipped empty core fields -> requires at least one matching primary alias (conId or localSymbol) and non-empty matching expiration/strike/option_type/right/multiplier/currency.
+- scripts/label_recommendation_outcomes.py: find_label_for_record treated empty ticker/timestamp/strategy as wildcards -> requires all three to be non-empty and match exactly when matching without snapshot_path.
+- scripts/run_hourly_rth_scan_session.py: classify_rth/rth_window fell back to weekday 09:30-16:00 ET when NYSE_CALENDAR is None -> classify_rth returns 'unknown' and rth_window returns None.
+- tests/test_option_quote_replay_labeler.py and tests/test_label_recommendation_outcomes_cli.py: added complete contract identity fields to fixtures and added H-08 assertions for crossed quotes, missing primary identity, partial CSV label rejection, and unknown calendar blocking.
+
+Remaining partial items noted honestly for later Stage 3/H-15 polish:
+- Default commission/slippage 0.0 -> None/explicit required and full injected frozen-clock audit across module68/module69/paper_snapshot_collector (+1y faketime check).
+
+Commands:
+python -m pytest -q --tb=short tests/test_g09_meta_labeling.py tests/test_g12_single_clock_calendar.py tests/test_hourly_rth_scan_session.py tests/test_label_ranking_collection.py tests/test_label_recommendation_outcomes_cli.py tests/test_meta_labeler_backtester.py tests/test_option_quote_replay_labeler.py tests/test_underlying_outcome_labeler.py
+python -m pytest -q --tb=short tests/test_label_recommendation_outcomes_cli.py tests/test_option_quote_replay_labeler.py
+python -m compileall -q calculation_layer/module69_option_quote_replay_labeler.py scripts/label_recommendation_outcomes.py scripts/run_hourly_rth_scan_session.py
+git diff --cached --check
+
+Results:
+- Full H-08 suite: 40 passed (+ fixed import in 1 new test -> 9/9 passed on re-run; total 41 unique passed).
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

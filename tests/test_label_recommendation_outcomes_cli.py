@@ -238,10 +238,14 @@ def test_label_recommendation_outcomes_cli_option_quote_replay_apply(tmp_path, m
     entry_payload["feature_record"]["analysis_timestamp"] = "2026-04-19T10:00:00"
     entry_payload["contracts"] = [
         {
+            "conId": 9001,
+            "localSymbol": "AAPL  260618C00100000",
             "expiration": "2026-06-18",
             "option_type": "call",
+            "right": "C",
             "strike": 100.0,
-                "multiplier": 100,
+            "multiplier": 100,
+            "currency": "USD",
             "bid": 1.0,
             "ask": 1.2,
         }
@@ -251,10 +255,14 @@ def test_label_recommendation_outcomes_cli_option_quote_replay_apply(tmp_path, m
     exit_payload["feature_record"]["analysis_timestamp"] = "2026-04-22T10:00:00"
     exit_payload["contracts"] = [
         {
+            "conId": 9001,
+            "localSymbol": "AAPL  260618C00100000",
             "expiration": "2026-06-18",
             "option_type": "call",
+            "right": "C",
             "strike": 100.0,
-                "multiplier": 100,
+            "multiplier": 100,
+            "currency": "USD",
             "bid": 1.8,
             "ask": 2.0,
         }
@@ -305,3 +313,27 @@ def test_label_recommendation_outcomes_cli_option_quote_replay_apply(tmp_path, m
     assert outcome["entry_option_price"] == 1.2
     assert outcome["exit_option_price"] == 1.8
     assert outcome["realized_pnl"] == 0.58
+
+
+def test_h08_partial_csv_label_never_matches_and_unknown_calendar_blocks(tmp_path, monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from scripts.label_recommendation_outcomes import find_label_for_record
+    import scripts.run_hourly_rth_scan_session as hourly
+
+    record = {
+        "ticker": "AAPL",
+        "analysis_timestamp": "2026-04-19T10:00:00",
+        "selected_strategy": "Long Call",
+    }
+    snap_path = tmp_path / "snap.json"
+    assert find_label_for_record([{"ticker": "AAPL"}], snap_path, {}, record) is None
+    assert find_label_for_record([{"ticker": "AAPL", "analysis_timestamp": "2026-04-19T10:00:00"}], snap_path, {}, record) is None
+    assert find_label_for_record([{
+        "ticker": "AAPL",
+        "analysis_timestamp": "2026-04-19T10:00:00",
+        "selected_strategy": "Long Call",
+    }], snap_path, {}, record) is not None
+
+    monkeypatch.setattr(hourly, "NYSE_CALENDAR", None)
+    assert hourly.classify_rth(datetime(2026, 12, 21, 11, 0, tzinfo=ZoneInfo("America/New_York"))) == "unknown"

@@ -253,13 +253,14 @@ def find_label_for_record(
         label_ticker = str(label.get("ticker") or "").upper()
         label_timestamp = str(label.get("analysis_timestamp") or "")
         label_strategy = str(label.get("selected_strategy") or "").lower()
-        # A blank CSV row has no identity and must never match every snapshot.
-        if not (label_path or label_ticker or label_timestamp or label_strategy):
+        # Blank or partial rows must never act as wildcards matching multiple snapshots (H-08).
+        if not (label_ticker and label_timestamp and label_strategy):
             continue
-        ticker_matches = not label_ticker or label_ticker == record_ticker
-        timestamp_matches = not label_timestamp or label_timestamp == record_timestamp
-        strategy_matches = not label_strategy or label_strategy == record_strategy
-        if ticker_matches and timestamp_matches and strategy_matches:
+        if (
+            label_ticker == record_ticker
+            and label_timestamp == record_timestamp
+            and label_strategy == record_strategy
+        ):
             return label
     return None
 

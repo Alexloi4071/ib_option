@@ -314,28 +314,31 @@ class OptionQuoteReplayLabeler:
 
     @staticmethod
     def _has_two_sided_quote(contract: Dict[str, Any]) -> bool:
-        return (OptionQuoteReplayLabeler._safe_float(contract.get("bid")) or 0.0) > 0 and (
-            OptionQuoteReplayLabeler._safe_float(contract.get("ask")) or 0.0
-        ) > 0
+        bid = OptionQuoteReplayLabeler._safe_float(contract.get("bid"))
+        ask = OptionQuoteReplayLabeler._safe_float(contract.get("ask"))
+        return bid is not None and ask is not None and bid > 0 and ask >= bid
 
     @staticmethod
     def _same_contract_identity(entry: Dict[str, Any], exit: Dict[str, Any]) -> bool:
-        # Replay is only valid for the identical listed contract.  When a
-        # provider omits both identity aliases, the already matched expiry,
-        # right, and strike remain the available contract key. A one-sided
-        # identity is never accepted.
+        # Replay requires exact identity on the same listed contract. Reject
+        # crossed/missing aliases, one-sided aliases, and missing core terms.
+        has_primary_alias_match = False
         for keys in (("conId", "con_id"), ("localSymbol", "local_symbol")):
             entry_value = next((entry.get(key) for key in keys if entry.get(key) not in (None, "")), None)
             exit_value = next((exit.get(key) for key in keys if exit.get(key) not in (None, "")), None)
             if (entry_value is None) != (exit_value is None):
                 return False
-            if entry_value is not None and str(entry_value) != str(exit_value):
-                return False
+            if entry_value is not None:
+                if str(entry_value) != str(exit_value):
+                    return False
+                has_primary_alias_match = True
+        if not has_primary_alias_match:
+            return False
         for key in ("expiration", "strike", "option_type", "right", "multiplier", "currency"):
             entry_value = entry.get(key)
             exit_value = exit.get(key)
             if entry_value in (None, "") or exit_value in (None, ""):
-                continue
+                return False
             if str(entry_value) != str(exit_value):
                 return False
         return True

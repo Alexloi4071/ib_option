@@ -32,10 +32,14 @@ def _snapshot(timestamp, bid, ask, strategy="Long Call"):
         },
         "contracts": [
             {
+                "conId": 9001,
+                "localSymbol": "AAPL  260618C00100000",
                 "expiration": "2026-06-18",
                 "option_type": "call",
+                "right": "C",
                 "strike": 100.0,
                 "multiplier": 100,
+                "currency": "USD",
                 "bid": bid,
                 "ask": ask,
             }
@@ -86,3 +90,20 @@ def test_option_quote_replay_requires_two_sided_exit_quote():
 
     assert status["status"] == "unavailable"
     assert "two-sided" in status["reason"]
+
+
+def test_h08_rejects_crossed_quotes_and_missing_primary_identity():
+    labeler = OptionQuoteReplayLabeler()
+    _rec, crossed_status = labeler.label_snapshot_pair(
+        _snapshot("2026-04-19T10:00:00", bid=1.0, ask=1.2),
+        _snapshot("2026-04-22T10:00:00", bid=2.5, ask=2.0),
+    )
+    assert crossed_status["status"] == "unavailable"
+
+    entry_no_id = _snapshot("2026-04-19T10:00:00", bid=1.0, ask=1.2)
+    exit_no_id = _snapshot("2026-04-22T10:00:00", bid=1.8, ask=2.0)
+    for snap in (entry_no_id, exit_no_id):
+        snap["contracts"][0].pop("conId")
+        snap["contracts"][0].pop("localSymbol")
+    _rec2, id_status = labeler.label_snapshot_pair(entry_no_id, exit_no_id)
+    assert id_status["status"] == "unavailable"
