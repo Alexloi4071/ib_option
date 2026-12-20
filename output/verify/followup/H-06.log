@@ -1,0 +1,23 @@
+Task: H-06 OI wiring and uoa_bonus_allowed NameError fix
+Base commit: c377210
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module22_optimal_strike.py: uoa_bonus_allowed was computed locally in analyze_strikes() and referenced in _analyze_single_strike() without being passed -> raised NameError whenever uoa_signals was non-empty. Now passed explicitly as uoa_bonus_allowed: bool = False.
+- scanner_service.py: scan_for_unusual_activity coerced missing OI/volume/lastPrice to 0 and leaked reqMktData subscriptions -> preserves missing values as None and guarantees cancelMktData(opt) in finally.
+- calculation_layer/module14_monitoring_posts.py: post5 compared open_interest < 100 without checking None -> returns '未評估（缺 OI 數據）' when missing.
+- tests/test_h06_oi_wiring.py: regression tests for uoa_bonus_allowed (False -> 0.0 bonus, True -> 16.0 bonus) and Module 14 missing OI.
+
+Remaining partial item tracked for follow-through:
+- Relocating infer_open_interest_as_of / normalize_open_interest_provenance from calculation_layer/ibkr_quote_quality.py into data_layer/ (if strictly required) and adding raw-OI provenance gating in module13_position_analysis.py.
+
+Commands:
+python -m pytest -q --tb=short tests/test_h06_oi_wiring.py tests/test_module14_monitoring_posts.py tests/test_module22_priority_a3.py
+python -m compileall -q calculation_layer/module22_optimal_strike.py calculation_layer/module14_monitoring_posts.py scanner_service.py
+git diff --cached --check
+
+Results:
+- 44 passed, 1 existing eventkit warning in 43.15s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

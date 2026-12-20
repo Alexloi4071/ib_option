@@ -216,7 +216,9 @@ class MonitoringPostsCalculator:
             oi_threshold_recommended = 500
             oi_threshold_minimum = 100
             
-            if open_interest < oi_threshold_minimum:
+            if open_interest is None:
+                post5_status = "未評估（缺 OI 數據）"
+            elif open_interest < oi_threshold_minimum:
                 alerts += 1
                 post5_status = "! 嚴重警報"
                 logger.warning(f"! 崗位5嚴重警報: 未平倉合約極低 ({open_interest} < {oi_threshold_minimum}) - 不建議交易（三不買原則）")

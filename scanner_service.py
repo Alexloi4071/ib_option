@@ -820,21 +820,23 @@ class ScannerService:
             for strike in strikes[:10]:  # 限制 10 個自動計算數，避免超載
                 for right in ('C', 'P'):
                     opt = Option(ticker, target_exp, strike, right, 'SMART')
+                    subscribed = False
                     try:
                         await self.ib.qualifyContractsAsync(opt)
                         self.ib.reqMarketDataType(1)
                         opt_data = self.ib.reqMktData(opt, '100,101', False, False)
+                        subscribed = True
                         await asyncio.sleep(0.2)
-                        
+
                         vol = getattr(opt_data, 'volume', None)
                         oi = getattr(opt_data, 'openInterest', None)
                         last = getattr(opt_data, 'lastPrice', None) or getattr(opt_data, 'close', None)
-                        
+
                         row = {
                             'strike': strike,
-                            'volume': vol if vol and not math.isnan(vol) else 0,
-                            'openInterest': oi if oi and not math.isnan(oi) else 0,
-                            'lastPrice': last if last and not math.isnan(last) else 0,
+                            'volume': vol if vol is not None and not math.isnan(vol) else None,
+                            'openInterest': oi if oi is not None and not math.isnan(oi) else None,
+                            'lastPrice': last if last is not None and not math.isnan(last) else None,
                         }
                         if right == 'C':
                             all_rows_call.append(row)
@@ -842,6 +844,12 @@ class ScannerService:
                             all_rows_put.append(row)
                     except Exception:
                         continue
+                    finally:
+                        if subscribed and hasattr(self.ib, 'cancelMktData'):
+                            try:
+                                self.ib.cancelMktData(opt)
+                            except Exception:
+                                pass
             
             calls_df = pd.DataFrame(all_rows_call) if all_rows_call else pd.DataFrame()
             puts_df = pd.DataFrame(all_rows_put) if all_rows_put else pd.DataFrame()

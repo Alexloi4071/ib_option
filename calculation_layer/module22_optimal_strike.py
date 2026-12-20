@@ -1272,6 +1272,7 @@ class OptimalStrikeCalculator:
                             valuation_date=valuation_date,
                             time_to_expiration_years=time_to_expiration_years,
                             unavailable_iv=unavailable_iv, iv_by_contract=iv_by_contract,
+                            uoa_bonus_allowed=uoa_bonus_allowed,
                         )
 
                         if analysis:
@@ -1897,6 +1898,7 @@ class OptimalStrikeCalculator:
         time_to_expiration_years: Optional[float] = None,
         unavailable_iv: Optional[List[Dict[str, Any]]] = None,
         iv_by_contract: Optional[dict] = None,
+        uoa_bonus_allowed: bool = False,
     ) -> Optional[StrikeAnalysis]:
         """Analyze one strike."""
         try:
