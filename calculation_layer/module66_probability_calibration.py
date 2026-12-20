@@ -193,13 +193,40 @@ class ProbabilityCalibrator:
                 }
             )
 
-        brier = sum((probability - (1.0 if outcome else 0.0)) ** 2 for _, probability, outcome in points)
+        n_total = len(points)
+        brier_mean = sum((probability - (1.0 if outcome else 0.0)) ** 2 for _, probability, outcome in points) / n_total
+        base_rate = sum(1.0 for _, _, outcome in points if outcome) / n_total
+        uncertainty = base_rate * (1.0 - base_rate)
+        reliability = 0.0
+        resolution = 0.0
+        for row in curve:
+            weight = row["sample_count"] / n_total
+            p_k = row["mean_predicted_probability"]
+            o_k = row["observed_success_rate"]
+            reliability += weight * (p_k - o_k) ** 2
+            resolution += weight * (o_k - base_rate) ** 2
+        brier_skill_score = (1.0 - brier_mean / uncertainty) if uncertainty > 0 else None
+        out_of_sample = bool(model.get("out_of_sample_validated", False))
+        calibration_verdict = (
+            "calibrated_oos"
+            if (out_of_sample and n_total >= self.isotonic_min_samples)
+            else "not_calibrated"
+        )
         return {
             "status": "available",
             "evaluation_method": "in_sample_descriptive",
-            "out_of_sample_validated": False,
-            "sample_count": len(points),
-            "brier_score": round(brier / len(points), 6),
+            "out_of_sample_validated": out_of_sample,
+            "calibration_verdict": calibration_verdict,
+            "sample_count": n_total,
+            "base_rate": round(base_rate, 6),
+            "brier_score": round(brier_mean, 6),
+            "murphy_decomposition": {
+                "reliability": round(reliability, 6),
+                "resolution": round(resolution, 6),
+                "uncertainty": round(uncertainty, 6),
+                "brier_check": round(reliability - resolution + uncertainty, 6),
+                "brier_skill_score": round(brier_skill_score, 6) if brier_skill_score is not None else None,
+            },
             "calibration_curve": curve,
         }
 

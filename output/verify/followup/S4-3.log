@@ -1,0 +1,18 @@
+Task: S4-3 Add Murphy decomposition and calibration verdict to module66_probability_calibration
+Base commit: fea3b27
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module66_probability_calibration.py (build_diagnostics): returned raw Brier score only without decomposition or explicit calibration verdict -> added base_rate, murphy_decomposition (reliability, resolution, uncertainty, brier_check, brier_skill_score), and calibration_verdict ('not_calibrated' unless out_of_sample_validated is True and sample_count >= isotonic_min_samples).
+- tests/test_s43_murphy_brier.py: verifies Brier = REL - RES + UNC identity, BSS > 0, and 'not_calibrated' verdict when sample count < isotonic_min_samples.
+
+Commands:
+python -m pytest -q --tb=short tests/test_s43_murphy_brier.py tests/test_probability_calibration.py
+python -m compileall -q calculation_layer/module66_probability_calibration.py
+git diff --cached --check
+
+Results:
+- pytest: 11 passed, 1 warning (eventkit asyncio DeprecationWarning) in 1.99s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.
