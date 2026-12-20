@@ -1,3 +1,5 @@
+> **Historical / Superseded (H-16, 2026-12-20)**: This historical report predates the G-01..G-30 and H-01..H-18 hardening follow-ups. Current engineering status and acceptance evidence live in `docs/FIX_LOG_G05.md` and `output/verify/followup/`.
+
 # 書本理論合規性驗證報告
 
 **生成日期**: 2025-11-17  

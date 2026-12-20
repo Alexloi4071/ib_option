@@ -1,3 +1,5 @@
+> **Historical / Superseded (H-16, 2026-12-20)**: This historical guide predates the G-01..G-30 and H-01..H-18 hardening follow-ups. Verify current module contracts in source and `output/verify/followup/`.
+
 # 新模塊使用指南
 
 **版本**: 2.0  

@@ -1,3 +1,5 @@
+> **Historical / Superseded (H-16, 2026-12-20)**: This historical checklist predates the G-01..G-30 and H-01..H-18 hardening follow-ups. Do not deploy legacy Web UI or unverified sessions; see `output/verify/followup/` for current state.
+
 # Deployment Checklist - IBKR Advanced Data Utilization
 
 ## Pre-Deployment

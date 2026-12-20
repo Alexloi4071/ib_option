@@ -1,0 +1,19 @@
+Task: H-16 Legacy doc authority banners and .env.example deduplication
+Base commit: 1a22e28
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- docs/COMPLETION_REPORT.md, docs/compliance_report.md, docs/DEPLOYMENT_CHECKLIST.md, docs/implementation_report.md, docs/new_modules_guide.md: presented pre-G/pre-H historical claims with no superseding notice -> prepended Historical / Superseded (H-16, 2026-12-20) banners pointing to docs/FIX_LOG_G05.md and output/verify/followup/.
+- .env.example: duplicated MAX_API_FAILURE_RECORDS and API_FAILURE_RETENTION_HOURS (lines 50-51 and 76-77) -> removed duplicate trailing block (lines 75-77).
+
+Honest partial / follow-up note:
+- 18 legacy `????` mojibake comment/log lines remain documented (data_fetcher.py: 9, module22_optimal_strike.py: 5, main.py: 3, report_generator.py: 1); not guessed/rewritten automatically to avoid inventing misleading text or introducing BOM diffs into report_generator.py.
+
+Commands:
+git diff --cached --check
+
+Results:
+- Duplicate keys check in .env.example: 2 duplicates resolved -> 0 duplicates.
+- 5 legacy doc banners added cleanly.
+- git diff --cached --check: PASS before commit.
