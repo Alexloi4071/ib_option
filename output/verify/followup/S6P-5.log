@@ -1,0 +1,24 @@
+Task: S6P-5 Verify web_v3 against real 595 exported records and start loopback preview
+Base commit: cf87df8
+Date: 2026-12-20
+IBKR connection: none (read-only local dashboard; zero orders)
+
+API Verification (FastAPI TestClient against live output/feature_store/):
+- GET /api/overview -> mode='read_only', order_placement_enabled=False, active_weights_version='v1', followup_log_count=33, archive_record_count=595, head_commit='cf87df8e466c66cece6bb65b3255541b9c2a12af'.
+- GET /api/archive -> total=595, matched=595, calibration_verdict='not_calibrated', brier_score=0.049708, sample_count=36.
+- GET /api/archive?ticker=AAPL -> matched=361, first_strategy='Observe / Wait'.
+- GET /api/weights -> [('scoring_weights_v1.json', 'active_baseline')].
+
+Browser Visual Check Status (honest):
+- Live daemon started at http://127.0.0.1:8080.
+- Automated Chrome DevTools verification was BLOCKED because Chrome remote debugging is not enabled (missing C:\Users\jy032\AppData\Local\Google\Chrome\User Data\DevToolsActivePort). User can open http://127.0.0.1:8080 directly, or enable chrome://inspect/#remote-debugging to let the browser verifier resume.
+
+Commands:
+python run_web_v3.py --host 127.0.0.1 --port 8080 (background daemon)
+TestClient checks against /api/overview, /api/archive, /api/archive?ticker=AAPL, /api/weights
+git diff --cached --check
+
+Results:
+- API checks: PASS (real 595 records + AAPL filter + Murphy Brier verified).
+- Browser visual check: PENDING (Chrome remote debugging disabled).
+- git diff --cached --check: PASS before commit.
