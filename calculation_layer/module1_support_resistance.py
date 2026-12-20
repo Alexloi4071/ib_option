@@ -24,6 +24,46 @@ def lognormal_price_bounds(spot: float, horizon_volatility: float, z_score: floa
     return lower, upper
 
 
+def price_distance_in_sigma(spot: float, target_price: float, horizon_volatility: float) -> float:
+    """Signed lognormal sigma distance of ``target_price`` from ``spot`` under E[S_T] = S_0."""
+    if not (math.isfinite(spot) and spot > 0 and math.isfinite(target_price) and target_price > 0):
+        raise ValueError("spot and target_price must be finite and positive")
+    if not (math.isfinite(horizon_volatility) and horizon_volatility > 0):
+        raise ValueError("horizon_volatility must be finite and positive")
+    return (math.log(target_price / spot) + 0.5 * horizon_volatility ** 2) / horizon_volatility
+
+
+def anchor_price_to_range(
+    spot: float,
+    target_price: float,
+    horizon_volatility: float,
+    *,
+    z_threshold: float = 1.0,
+) -> Dict:
+    """Anchor a strike or target price against the lognormal 68% (1-sigma) interval."""
+    z = price_distance_in_sigma(spot, target_price, horizon_volatility)
+    lower, upper = lognormal_price_bounds(spot, horizon_volatility, z_threshold)
+    within = abs(z) <= z_threshold
+    if within:
+        position = "within_1sigma"
+    elif z < 0:
+        position = "below_1sigma"
+    else:
+        position = "above_1sigma"
+    return {
+        "target_price": round(float(target_price), 4),
+        "distance_in_sigma": round(z, 4),
+        "abs_distance_in_sigma": round(abs(z), 4),
+        "within_68_pct": within if abs(z_threshold - 1.0) < 1e-6 else None,
+        "within_threshold": within,
+        "position_label": position,
+        "lower_bound": round(lower, 4),
+        "upper_bound": round(upper, 4),
+        "pct_from_spot": round((target_price / spot - 1.0) * 100.0, 4),
+        "interval_model": "lognormal",
+    }
+
+
 @dataclass
 class SupportResistanceResult:
     """支持/阻力位計算結果"""
@@ -39,6 +79,18 @@ class SupportResistanceResult:
     calculation_date: str
     time_to_expiration_years: Optional[float] = None
     
+    def anchor_price(self, target_price: float, *, z_threshold: float = 1.0) -> Dict:
+        """Return signed sigma distance and 68% interval anchor for ``target_price``."""
+        years = (
+            self.time_to_expiration_years
+            if self.time_to_expiration_years is not None and self.time_to_expiration_years > 0
+            else self.days_to_expiration / 365.0
+        )
+        horizon_vol = (self.implied_volatility / 100.0) * math.sqrt(years)
+        return anchor_price_to_range(
+            self.stock_price, target_price, horizon_vol, z_threshold=z_threshold
+        )
+
     def to_dict(self) -> Dict:
         """轉換為字典"""
         return {

@@ -1,0 +1,21 @@
+Task: S2-1 Upgrade strike selection, lognormal 68% anchor, butterfly RND, Net EV, and Greek diagnostics
+Base commit: f493cbd
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module1_support_resistance.py: computed lognormal 68%/multi-confidence bounds without a helper to anchor arbitrary strikes/targets in sigma -> added price_distance_in_sigma(), anchor_price_to_range(), and SupportResistanceResult.anchor_price() using lognormal E[S_T]=S_0 z-distance.
+- calculation_layer/expected_value_engine.py: lacked market-implied butterfly RND density, explicit Net EV after slippage/commission, and Gamma/Theta breakeven move diagnostics -> added build_butterfly_rnd() (Breeden-Litzenberger discrete butterfly with fail-closed guards for insufficient/non-convex chains), evaluate_ev_from_rnd(), and compute_greek_breakeven_metrics() (sqrt(2*|theta|/gamma), theta/vega % of premium, elevated event IV crush flag); extended evaluate_option_trade() with optional cost/Greek/RND keyword arguments while refusing to fabricate missing cost inputs as 0.0 (cost_basis_status='excluded_missing_cost_inputs').
+- calculation_layer/joint_option_decision.py: build_joint_decision() did not attach 68% sigma distance or optional implied-RND EV alongside forecast-vol and market-IV EV -> added optional anchor_68_bounds and implied_rnd parameters, attaching anchor_68_distance_sigma, within_68_range, ev_at_implied_rnd_per_contract, and implied_rnd_pop per candidate.
+- tests/test_s21_selection_ev_engine.py: added regression tests covering 68% sigma anchor, butterfly RND validity & fail-closed guards, explicit Net EV vs missing costs, Greek breakeven move, and joint decision wiring.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_s21_selection_ev_engine.py tests/test_module1_support_resistance.py tests/test_expected_value_engine_regime.py tests/test_joint_option_decision.py tests/test_g08_direction_ev_comparability.py
+python -m compileall -q calculation_layer/module1_support_resistance.py calculation_layer/expected_value_engine.py calculation_layer/joint_option_decision.py
+git diff --cached --check
+
+Results:
+- pytest: 63 passed, 1 warning (eventkit asyncio DeprecationWarning) in 19.56s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

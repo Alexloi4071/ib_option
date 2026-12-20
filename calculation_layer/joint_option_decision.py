@@ -193,7 +193,9 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                          direction_status: str | None = None,
                          direction_context: dict[str, Any] | None = None,
                          selection_scope: str = 'independent_strategies',
-                         limit: int = 3) -> dict[str, Any]:
+                         limit: int = 3,
+                         anchor_68_bounds: tuple[float, float] | None = None,
+                         implied_rnd: dict[str, Any] | None = None) -> dict[str, Any]:
     """Attach shared-forecast metrics and return a compact common decision.
 
     Per-strike IV, heuristic strategy scores and assignment penalty multipliers
@@ -229,6 +231,13 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
         'direction_bias': normalized_bias, 'direction_status': normalized_status,
         'direction_reason': direction_reason,
         'direction_context': dict(direction_context or {}), 'strategy_summary': {},
+        'anchor_68_bounds': (
+            [round(float(anchor_68_bounds[0]), 4), round(float(anchor_68_bounds[1]), 4)]
+            if anchor_68_bounds and len(anchor_68_bounds) == 2 else None
+        ),
+        'implied_rnd_status': (
+            implied_rnd.get('status', 'unavailable') if isinstance(implied_rnd, dict) else 'unavailable'
+        ),
         'limitations': [
             ('四策略分別分析及排名；不合併 Long Call 與 Short Put，也不產生跨策略優勝者。'
              if independent else '共同分布採用同一個有來源的波動率輸入和零預期股價回報基準；技術方向只作排序背景，不轉成勝率或漂移。'),
@@ -278,6 +287,32 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                 reason = m.get('reason') or '共同模型不可用'
                 reasons[reason] = reasons.get(reason, 0) + 1
                 continue
+            # Anchor strike distance in sigma relative to the shared lognormal 1-sigma horizon.
+            strike_val = _number(row.get('strike'))
+            horizon_val = _number(m.get('horizon_years'))
+            if valid_forecast and strike_val and strike_val > 0 and horizon_val and horizon_val > 0:
+                sigma_t = sigma * math.sqrt(horizon_val)
+                z_dist = (math.log(strike_val / spot) + 0.5 * sigma_t * sigma_t) / sigma_t
+                m['anchor_68_distance_sigma'] = round(z_dist, 4)
+                m['within_68_range'] = abs(z_dist) <= 1.0
+            else:
+                m['anchor_68_distance_sigma'] = None
+                m['within_68_range'] = None
+            if isinstance(implied_rnd, dict) and implied_rnd.get('status') == 'available':
+                from calculation_layer.expected_value_engine import ExpectedValueEngine
+                rnd_eval = ExpectedValueEngine.evaluate_ev_from_rnd(
+                    implied_rnd,
+                    strike=float(row.get('strike')),
+                    premium=float(row.get('entry_premium_per_share')),
+                    option_type='call' if strategy.endswith('call') else 'put',
+                    strategy_type=strategy,
+                    contract_multiplier=int(_number(row.get('contract_multiplier')) or 0) or None,
+                )
+                m['ev_at_implied_rnd_per_contract'] = rnd_eval.get('expected_value_per_contract')
+                m['implied_rnd_pop'] = rnd_eval.get('probability_of_profit_at_expiry')
+            else:
+                m['ev_at_implied_rnd_per_contract'] = None
+                m['implied_rnd_pop'] = None
             if independent or m['expected_return_on_max_loss'] is not None:
                 diagnostics.append(row)
             bullish_position = strategy in {'long_call', 'short_put'} or m.get('position_basis') == 'covered_stock_plus_call'

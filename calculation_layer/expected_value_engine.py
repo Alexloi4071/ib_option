@@ -364,6 +364,183 @@ class ExpectedValueEngine:
             return horizon
         return cls._horizon_years(days_to_expiration, time_basis)
 
+    @staticmethod
+    def compute_greek_breakeven_metrics(
+        *,
+        theta_daily: Optional[float],
+        gamma: Optional[float],
+        vega: Optional[float],
+        premium: Optional[float],
+        spot: Optional[float] = None,
+        iv_rank: Optional[float] = None,
+        days_to_event: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """Compute daily Gamma/Theta breakeven move, Theta burn %, and Vega sensitivity."""
+        theta_v = ExpectedValueEngine._coerce_optional_float(theta_daily)
+        gamma_v = ExpectedValueEngine._coerce_optional_float(gamma)
+        vega_v = ExpectedValueEngine._coerce_optional_float(vega)
+        prem_v = ExpectedValueEngine._coerce_optional_float(premium)
+        spot_v = ExpectedValueEngine._coerce_optional_float(spot)
+        iv_rank_v = ExpectedValueEngine._coerce_optional_float(iv_rank)
+        dte_event_v = ExpectedValueEngine._coerce_optional_float(days_to_event)
+
+        breakeven_move = None
+        breakeven_move_pct = None
+        if theta_v is not None and gamma_v is not None and gamma_v > 0:
+            breakeven_move = math.sqrt(2.0 * abs(theta_v) / gamma_v)
+            if spot_v is not None and spot_v > 0:
+                breakeven_move_pct = breakeven_move / spot_v * 100.0
+
+        theta_pct = (
+            abs(theta_v) / prem_v * 100.0
+            if theta_v is not None and prem_v is not None and prem_v > 0 else None
+        )
+        vega_pct = (
+            abs(vega_v) / prem_v * 100.0
+            if vega_v is not None and prem_v is not None and prem_v > 0 else None
+        )
+        event_crush_flag = bool(
+            (iv_rank_v is not None and iv_rank_v >= 70.0)
+            and (dte_event_v is not None and 0 <= dte_event_v <= 14)
+        )
+        return {
+            "daily_gamma_theta_breakeven_move": round(breakeven_move, 4) if breakeven_move is not None else None,
+            "daily_gamma_theta_breakeven_pct": round(breakeven_move_pct, 4) if breakeven_move_pct is not None else None,
+            "theta_daily_pct_of_premium": round(theta_pct, 4) if theta_pct is not None else None,
+            "vega_pct_of_premium": round(vega_pct, 4) if vega_pct is not None else None,
+            "iv_rank": round(iv_rank_v, 2) if iv_rank_v is not None else None,
+            "days_to_event": round(dte_event_v, 2) if dte_event_v is not None else None,
+            "elevated_event_iv_crush_risk": event_crush_flag if (iv_rank_v is not None or dte_event_v is not None) else None,
+        }
+
+    @staticmethod
+    def build_butterfly_rnd(
+        strikes_and_prices: List[tuple[float, float]],
+        *,
+        option_type: str = "call",
+        risk_free_rate: float = 0.0,
+        horizon_years: Optional[float] = None,
+        min_strikes: int = 5,
+    ) -> Dict[str, Any]:
+        """Estimate discrete risk-neutral probability mass via Breeden-Litzenberger butterflies."""
+        opt = str(option_type or "call").strip().lower()
+        if opt not in {"call", "put"}:
+            return {"status": "unavailable", "reason": "option_type must be call or put"}
+        cleaned: Dict[float, float] = {}
+        for item in strikes_and_prices or []:
+            if not item or len(item) < 2:
+                continue
+            k = ExpectedValueEngine._coerce_optional_float(item[0])
+            p = ExpectedValueEngine._coerce_optional_float(item[1])
+            if k is not None and p is not None and k > 0 and p >= 0:
+                cleaned[k] = p
+        ordered = sorted(cleaned.items(), key=lambda kv: kv[0])
+        if len(ordered) < max(3, int(min_strikes)):
+            return {
+                "status": "unavailable",
+                "reason": "insufficient_liquid_strikes",
+                "strike_count": len(ordered),
+            }
+        discount = 1.0
+        if horizon_years is not None and math.isfinite(horizon_years) and horizon_years > 0:
+            discount = math.exp(float(risk_free_rate) * float(horizon_years))
+
+        raw_points: List[tuple[float, float]] = []
+        negative_butterfly_count = 0
+        for idx in range(1, len(ordered) - 1):
+            k_prev, p_prev = ordered[idx - 1]
+            k_curr, p_curr = ordered[idx]
+            k_next, p_next = ordered[idx + 1]
+            d_left = k_curr - k_prev
+            d_right = k_next - k_curr
+            if d_left <= 0 or d_right <= 0:
+                continue
+            # Divided difference approximation of d^2 C / dK^2 * (avg width) = probability mass at k_curr.
+            slope_right = (p_next - p_curr) / d_right
+            slope_left = (p_curr - p_prev) / d_left
+            mass = discount * (slope_right - slope_left)
+            if mass < -1e-9:
+                negative_butterfly_count += 1
+                raw_points.append((k_curr, 0.0))
+            else:
+                raw_points.append((k_curr, max(0.0, mass)))
+
+        total_mass = sum(m for _, m in raw_points)
+        if total_mass <= 0 or not math.isfinite(total_mass):
+            return {
+                "status": "unavailable",
+                "reason": "non_convex_or_degenerate_chain",
+                "negative_butterfly_count": negative_butterfly_count,
+            }
+        negative_ratio = negative_butterfly_count / max(len(raw_points), 1)
+        if negative_ratio > 0.5:
+            return {
+                "status": "unavailable",
+                "reason": "excessive_butterfly_arbitrage_noise",
+                "negative_butterfly_count": negative_butterfly_count,
+                "negative_butterfly_ratio": round(negative_ratio, 4),
+            }
+        points = [
+            {"strike": k, "probability": round(m / total_mass, 8)}
+            for k, m in raw_points
+            if m > 0
+        ]
+        # Renormalize strictly after rounding
+        norm = sum(pt["probability"] for pt in points) or 1.0
+        for pt in points:
+            pt["probability"] = pt["probability"] / norm
+        expected_spot = sum(pt["strike"] * pt["probability"] for pt in points)
+        return {
+            "status": "available",
+            "method": "breeden_litzenberger_butterfly",
+            "option_type": opt,
+            "strike_count": len(ordered),
+            "interior_point_count": len(raw_points),
+            "negative_butterfly_count": negative_butterfly_count,
+            "negative_butterfly_ratio": round(negative_ratio, 4),
+            "expected_terminal_price": round(expected_spot, 4),
+            "points": points,
+        }
+
+    @staticmethod
+    def evaluate_ev_from_rnd(
+        rnd: Dict[str, Any],
+        *,
+        strike: float,
+        premium: float,
+        option_type: str,
+        strategy_type: str,
+        contract_multiplier: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Compute contractual option EV under a precomputed discrete risk-neutral density."""
+        if not isinstance(rnd, dict) or rnd.get("status") != "available":
+            return {"status": "unavailable", "reason": (rnd or {}).get("reason", "rnd_unavailable")}
+        points = rnd.get("points") or []
+        if not points:
+            return {"status": "unavailable", "reason": "empty_rnd_points"}
+        opt = str(option_type or "").lower()
+        side = "long" if str(strategy_type or "").lower().startswith("long") else "short"
+        exp_payoff = 0.0
+        pop = 0.0
+        for pt in points:
+            s_t = float(pt["strike"])
+            prob = float(pt["probability"])
+            intrinsic = max(s_t - strike, 0.0) if opt == "call" else max(strike - s_t, 0.0)
+            payoff = (intrinsic - premium) if side == "long" else (premium - intrinsic)
+            exp_payoff += prob * payoff
+            if payoff > 0:
+                pop += prob
+        mult = contract_multiplier if (isinstance(contract_multiplier, int) and contract_multiplier > 0) else None
+        return {
+            "status": "available",
+            "method": rnd.get("method", "breeden_litzenberger_butterfly"),
+            "expected_value_per_share": round(exp_payoff, 6),
+            "expected_value_per_contract": round(exp_payoff * mult, 2) if mult is not None else None,
+            "probability_of_profit_at_expiry": round(pop, 4),
+            "expected_terminal_price": rnd.get("expected_terminal_price"),
+            "negative_butterfly_ratio": rnd.get("negative_butterfly_ratio"),
+        }
+
     def evaluate_option_trade(
         self,
         *,
@@ -387,6 +564,13 @@ class ExpectedValueEngine:
         time_basis: str = "calendar_days",
         time_to_expiration_years: Optional[float] = None,
         contractual_only: bool = False,
+        slippage_per_contract: Optional[float] = None,
+        commission_per_contract: Optional[float] = None,
+        theta_daily: Optional[float] = None,
+        gamma: Optional[float] = None,
+        vega: Optional[float] = None,
+        iv_rank: Optional[float] = None,
+        implied_rnd: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Return expected value, probability, and scenario detail for a trade.
 
@@ -723,6 +907,49 @@ class ExpectedValueEngine:
                 "The scenario grid spans six standard deviations in both tails; confidence grades require empirical calibration and are withheld.",
             ],
         }
+        # Executable Net EV after explicit slippage and commission (never fabricate 0.0).
+        slippage_val = self._coerce_optional_float(slippage_per_contract)
+        commission_val = self._coerce_optional_float(commission_per_contract)
+        if has_contract_multiplier and slippage_val is not None and commission_val is not None:
+            total_cost = slippage_val + commission_val
+            net_ev = expected_value_per_contract - total_cost
+            capital_contract = return_capital_per_share * calculation_multiplier if return_capital_per_share > 0 else None
+            result["net_ev_after_costs_per_contract"] = round(net_ev, 2)
+            result["net_expected_return_ratio"] = (
+                round(net_ev / capital_contract, 4) if capital_contract and capital_contract > 0 else None
+            )
+            result["explicit_costs_per_contract"] = round(total_cost, 2)
+            result["cost_basis_status"] = "complete"
+        else:
+            result["net_ev_after_costs_per_contract"] = None
+            result["net_expected_return_ratio"] = None
+            result["explicit_costs_per_contract"] = None
+            result["cost_basis_status"] = "excluded_missing_cost_inputs"
+
+        # Greek diagnostics (daily Gamma/Theta breakeven move, Theta %, Vega sensitivity).
+        days_to_event_val = self._coerce_optional_float((event_volatility_context or {}).get("days_to_event"))
+        result["greek_diagnostics"] = self.compute_greek_breakeven_metrics(
+            theta_daily=theta_daily,
+            gamma=gamma,
+            vega=vega,
+            premium=premium,
+            spot=current_price,
+            iv_rank=iv_rank,
+            days_to_event=days_to_event_val,
+        )
+
+        # Optional market-implied butterfly RND comparison (dual-engine distribution).
+        if isinstance(implied_rnd, dict):
+            result["implied_rnd_comparison"] = self.evaluate_ev_from_rnd(
+                implied_rnd,
+                strike=strike,
+                premium=premium,
+                option_type=option_kind,
+                strategy_type=strategy_type,
+                contract_multiplier=resolved_multiplier if has_contract_multiplier else None,
+            )
+        else:
+            result["implied_rnd_comparison"] = {"status": "unavailable", "reason": "no_implied_rnd_supplied"}
         if holding_horizons_days:
             horizons = []
             days_to_event = self._coerce_optional_float((event_volatility_context or {}).get("days_to_event"))
