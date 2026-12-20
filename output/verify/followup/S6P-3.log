@@ -1,0 +1,18 @@
+Task: S6P-3 Add on-demand manual Paper/offline cycle runner for non-24/7 PCs
+Base commit: da1c000
+Date: 2026-12-20
+IBKR connection: none (offline tests only; --paper enforces port 4002 read-only)
+
+Old behavior -> New behavior:
+- Non-24/7 machines lacked a single manual trigger replacing cron schedules -> added scripts/run_manual_paper_cycle.py supporting --offline (export feature store + regenerate calibration/attribution review report & protected candidate weights) and --paper (strict validate_ibkr_session_target + read-only connectivity probe before offline export/review).
+- tests/test_s6p3_manual_paper_cycle.py: tests end-to-end --offline run and --paper rejection of live port 4001 (exit 2).
+
+Commands:
+python -m pytest -q --tb=short tests/test_s6p3_manual_paper_cycle.py
+python -m compileall -q scripts/run_manual_paper_cycle.py
+git diff --cached --check
+
+Results:
+- pytest: 2 passed in 6.16s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.
