@@ -46,7 +46,7 @@ def _load_records(records_path: Path) -> List[Dict[str, Any]]:
         return payload if isinstance(payload, list) else [payload]
     if records_path.is_dir():
         rows: List[Dict[str, Any]] = []
-        for path in sorted(records_path.glob("*.json")):
+        for path in sorted(records_path.rglob("*.json")):
             obj = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(obj, dict):
                 rows.append(obj)

@@ -1,0 +1,25 @@
+Task: S6P-2 Verify offline export -> calibration -> error attribution -> proposal CLI chain on 595 real records
+Base commit: 45ea5ff
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- scripts/generate_ai_review_proposal.py (_load_records): used non-recursive glob('*.json'), missing nested legacy/<TICKER>/*.json files under output/feature_store/ -> switched to rglob('*.json').
+- calculation_layer/module63_feature_store.py (classify_record_tags): turned 'Observe / Wait' into 'observe_/_wait' -> normalizes ' / ' and '/' cleanly to 'observe_wait'.
+
+Real 595-record dry-run findings:
+- 595 exported records loaded cleanly (214 labeled, 381 unlabeled).
+- Murphy Brier calibration computed on 36 records with valid strategy_suitable: Brier=0.049708 (REL=0.0, RES=0.002762, UNC=0.052469, BSS=0.052632), verdict='not_calibrated' (in-sample only, OOS not validated).
+- Error attribution honestly returned attributed_count=0 (insufficient_count=214) because legacy labeled rows are auto_underlying_no_trade without option entry/exit prices.
+- Output artifacts written to output/verify/followup/s6p2_legacy_proposal.json and s6p2_legacy_review.md (untracked dry-run outputs).
+
+Commands:
+python scripts/export_feature_store_index.py --source-dir output --dest-dir output/feature_store
+python scripts/generate_ai_review_proposal.py --records output/feature_store --proposed-version v2_legacy_dryrun --output-weights output/verify/followup/s6p2_legacy_proposal.json --output-report output/verify/followup/s6p2_legacy_review.md
+python -m pytest -q --tb=short tests/test_s41_categorized_archive.py tests/test_s44_ai_review_proposal.py tests/test_s6p1_export_feature_store.py
+git diff --cached --check
+
+Results:
+- End-to-end CLI: status=ok, exit 0.
+- pytest: 5 passed, 1 warning in 2.00s.
+- git diff --cached --check: PASS before commit.

@@ -186,7 +186,10 @@ class RecommendationFeatureStore:
         else:
             dte_bucket = "long_61_plus"
 
-        strat_norm = str(strategy or "").strip().lower().replace(" ", "_") or "unknown"
+        strat_norm = (
+            str(strategy or "").strip().lower().replace(" / ", "_").replace("/", "_").replace(" ", "_")
+            or "unknown"
+        )
         if iv_hv_ratio is None:
             iv_regime = "unavailable"
         elif iv_hv_ratio >= 1.2:
