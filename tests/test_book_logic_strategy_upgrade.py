@@ -337,7 +337,8 @@ def test_bullish_structure_comparator_formatter_renders_a2_sections(tmp_path):
 
     assert '看漲策略結構比較' in text
     assert '市場判斷：看漲吸納' in text
-    assert '偏好策略結構：賣出看跌' in text
+    # H-04: under NO_TRADE, structure comparator must label preferred structure as diagnostic only.
+    assert 'Preferred structure (diagnostic only - 暫不交易 / 未通過)：賣出看跌期權' in text
     assert '其他策略不優先的原因：' in text
     assert '參考策略結構：' in text
     assert '最終系統決策：觀望／等待；最終動作：暫不交易。' in text

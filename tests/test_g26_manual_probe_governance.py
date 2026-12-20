@@ -51,16 +51,19 @@ def test_probe_requires_explicit_mode_before_connection(probe_path, tmp_path):
     [(probe_path, 4001) for probe_path in PROBES],
 )
 def test_paper_probe_rejects_live_port_before_connecting(probe_path, port, tmp_path):
+    cmd = [
+        sys.executable,
+        str(probe_path),
+        "--paper",
+        "--ibkr-port",
+        str(port),
+        "--output-dir",
+        str(tmp_path),
+    ]
+    if probe_path.name == "probe_targeted_monitor.py":
+        cmd.extend(["--expiration", "2027-07-16", "--strike", "200"])
     result = subprocess.run(
-        [
-            sys.executable,
-            str(probe_path),
-            "--paper",
-            "--ibkr-port",
-            str(port),
-            "--output-dir",
-            str(tmp_path),
-        ],
+        cmd,
         cwd=REPOSITORY_ROOT,
         capture_output=True,
         text=True,

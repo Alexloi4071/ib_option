@@ -484,7 +484,8 @@ def test_option_snapshot_batches_never_exceed_configured_market_data_lines():
         )
     )
 
-    assert [len(batch) for batch in batches] == [80, 80, 21]
+    # H-10 lowered default OPTION_SNAPSHOT_BATCH_SIZE from 80 to 45 (reserving underlying headroom).
+    assert [len(batch) for batch in batches] == [45, 45, 45, 45, 1]
     assert [item.index for batch in batches for item in batch] == list(range(181))
 
 

@@ -161,7 +161,7 @@ def test_paper_runner_uses_actual_connection_in_published_reports(monkeypatch, t
     class PaperClient:
         def __init__(self, *, mode, host, port, client_id):
             assert mode == "paper"
-            assert port == 4006
+            assert port == 4002
             self.host, self.port, self.client_id = host, port, client_id
 
         def connect(self, timeout):
@@ -186,8 +186,8 @@ def test_paper_runner_uses_actual_connection_in_published_reports(monkeypatch, t
             return {"ranked": [], "candidate_count": 0, "read_only": True}
 
     output = tmp_path / "ranking.json"
-    monkeypatch.setenv("IBKR_PORT_PAPER", "4006")
-    monkeypatch.setenv("IBKR_PORT_LIVE", "4005")
+    monkeypatch.setenv("IBKR_PORT_PAPER", "4002")
+    monkeypatch.setenv("IBKR_PORT_LIVE", "4001")
     monkeypatch.setattr(runner, "IBKRClient", PaperClient)
     monkeypatch.setattr(runner, "DataFetcher", lambda **_kwargs: object())
     monkeypatch.setattr(runner, "ScannerService", Scanner)
@@ -205,7 +205,7 @@ def test_paper_runner_uses_actual_connection_in_published_reports(monkeypatch, t
     assert session["ibkr_session_source"] == "user_stated"
     assert session["ibkr_enabled"] is True
     assert session["ibkr_connected"] is True
-    assert session["ibkr_port"] == 4006
+    assert session["ibkr_port"] == 4002
     assert session["market_data_type"] == 1
     assert session["session_mismatch"] is False
     for report in (output.with_suffix(".md"), Path(payload["user_report"])):

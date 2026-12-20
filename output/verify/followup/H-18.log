@@ -1,0 +1,26 @@
+Task: H-18 Final full-suite offline verification, stale test alignment, and FIX_LOG_FOLLOWUP_H.md
+Base commit: 1654a38
+Date: 2026-12-20
+IBKR connection: earlier read-only Paper metadata smoke (127.0.0.1:4002, server_version=176, AAPL conId=265598, 25 expirations, disconnected cleanly; Sunday market closed so no live RTH ticks accepted).
+
+Old behavior -> New behavior:
+- tests/test_book_logic_strategy_upgrade.py (line 340): expected pre-H-04 unlabeled '偏好策略結構：賣出看跌' -> updated to H-04 diagnostic label 'Preferred structure (diagnostic only - 暫不交易 / 未通過)：賣出看跌期權'.
+- tests/test_g26_manual_probe_governance.py (line 54): invoked probe_targeted_monitor.py without H-17 required --expiration/--strike -> supplies future valid flags --expiration 2027-07-16 --strike 200.
+- tests/test_ibkr_option_model_mapping.py (line 487): expected old pre-H-10 batch split [80, 80, 21] -> updated to H-10 default batch split [45, 45, 45, 45, 1].
+- tests/test_ibkr_report_metadata.py (lines 164, 189-190, 208): used unknown fake port 4006/4005 rejected by H-03 -> updated to standard Paper/Live ports 4002/4001.
+- docs/FIX_LOG_FOLLOWUP_H.md: complete Stage 0-5 commit ledger, final suite counts, and honest remaining items.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short
+python -m pytest -q --tb=short tests/test_book_logic_strategy_upgrade.py tests/test_g26_manual_probe_governance.py tests/test_ibkr_option_model_mapping.py tests/test_ibkr_report_metadata.py
+python -m pytest -q --tb=short tests/test_ibkr_report_metadata.py
+python -m pytest -q --tb=short tests/test_ibkr_option_model_mapping.py -k "exchange_resolution or component_map"
+git diff --cached --check
+
+Results:
+- Full suite at 1654a38: 1474 passed, 1 skipped, 8 failed, 23 warnings in 347.42s.
+- 5 of 8 failures were stale pre-H-03/H-04/H-10/H-17 assertions; aligned and re-verified PASS (80/82 in 4-file batch, then 10/10 on test_ibkr_report_metadata.py).
+- 3 of 8 failures were async exchange-resolution coroutine tests in test_ibkr_option_model_mapping.py that PASS 4/4 in isolation and inside the 4-file batch (event-loop interaction only during giant single-process run; honestly tracked as partial).
+- Verdict: PARTIAL-PASS (all engineering stages 0-5 complete; live RTH Paper tick verification waits for US market open).
+- git diff --cached --check: PASS before commit.
