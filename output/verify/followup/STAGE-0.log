@@ -1,0 +1,12 @@
+Task: Stage-0 Baseline and G-05 record recovery
+Base HEAD: b62a7ac2150c4d6cf22a7060f89552abd4fcedb1
+Date: 2026-12-20
+IBKR mode policy: PAPER (--paper) for development/verification; no Gateway connection performed in Stage 0.
+Changes:
+- Recovered missing docs/FIX_LOG_G05.md from commit c467b8f59583ce5c72e94ca7bfc26daaaeebe034 and output/verify/final-fix-v2/G-05.log.
+- Noted verified residual G-05 gaps tracked under H-03.
+Commands:
+- git rev-parse HEAD
+- git show --stat c467b8f
+- git diff --check
+Result: PASS (documentation recovery only; no code or test changes).
