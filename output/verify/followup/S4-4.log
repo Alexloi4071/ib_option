@@ -1,0 +1,21 @@
+Task: S4-4 Offline AI/statistical review report and versioned weight proposal generator CLI
+Base commit: 42f1213
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- scripts/generate_ai_review_proposal.py (new): reads archived module63 JSON/JSONL records offline, runs ProbabilityCalibrator (Brier + Murphy decomposition) and 4-way PnL error attribution, writes Traditional Chinese Markdown review report and candidate versioned weights JSON (`status='proposed_pending_human_approval'`, `approved_by=None`, `requires_oos_brier_improvement=True`); refuses to overwrite `scoring_weights_v1.json` or any `active_baseline` file; returns non-zero exit code on failure.
+- tests/test_s44_ai_review_proposal.py: verifies baseline overwrite guard, no adjustment below min_samples, and conservative +3d event_proximity_days proposal when >= 30% IV crush errors across >= 30 samples.
+
+Honest follow-up note:
+- Optional live LLM narrative enrichment (--use-ai via AIAnalysisService) can be layered later once real labeled RTH samples accumulate during Stage 6; default deterministic mode ensures reproducible, zero-hallucination review artifacts.
+
+Commands:
+python -m pytest -q --tb=short tests/test_s44_ai_review_proposal.py tests/test_s41_categorized_archive.py tests/test_s42_error_attribution.py tests/test_s43_murphy_brier.py
+python -m compileall -q scripts/generate_ai_review_proposal.py
+git diff --cached --check
+
+Results:
+- pytest: 6 passed, 1 warning (eventkit asyncio DeprecationWarning) in 2.10s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.
