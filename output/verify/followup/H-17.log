@@ -1,0 +1,24 @@
+Task: H-17 Script exit codes, sys.path fix, timestamped backup history, and expired probe guard
+Base commit: 79943de
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- scripts/probe_provider_connectivity.py: imported output_layer.output_manager before sys.path.insert(0, str(REPO_ROOT)) (crashing without PYTHONPATH=.) and unconditionally returned 0 even on probe_failed/connection_failed -> moved sys.path setup before local import and returns 1 when any provider probe reports probe_failed or connection_failed.
+- output_layer/output_manager.py (write_bytes_atomic): backup_existing=True overwrote the previous target.bak file -> archives any existing target.bak into target.<UTC_TIMESTAMP>.bak before writing the latest target.bak (preserving full compatibility with callers expecting target.bak).
+- tools/manual_probes/probe_targeted_monitor.py: hardcoded expired AAPL 2026-12-18 360C contract -> requires explicit --expiration and --strike arguments and exits 2 if the expiration is already expired.
+- tests/test_h17_exit_codes_and_backups.py: verifies timestamped backup history, direct invocation of probe_provider_connectivity.py without PYTHONPATH, and expired contract rejection.
+
+Honest follow-up note:
+- 9 remaining scripts/*.py still return 0 unconditionally on AST inspection (backfill_legacy_feature_records, label_ranking_collection, label_recommendation_outcomes, revalidate_saved_report, revalue_saved_option_snapshot, run_hourly_rth_scan_session, strike_surface_audit, validate_price_forecasts, validate_recommendation_improvement); auditing their failure exit semantics without breaking existing CLI contracts remains a clean follow-up item.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_h17_exit_codes_and_backups.py tests/test_g28_cli_safety.py tests/test_backfill_legacy_feature_records.py tests/test_label_ranking_collection.py tests/test_manual_review_audit.py
+python -m compileall -q scripts/probe_provider_connectivity.py output_layer/output_manager.py tools/manual_probes/probe_targeted_monitor.py
+git diff --cached --check
+
+Results:
+- pytest: 39 passed, 2 warnings in 15.25s (subsequently replaced datetime.utcnow() with datetime.now(timezone.utc)).
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

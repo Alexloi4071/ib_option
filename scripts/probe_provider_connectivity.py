@@ -15,11 +15,11 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from output_layer.output_manager import write_text_atomic
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+
+from output_layer.output_manager import write_text_atomic
 
 
 def utc_now() -> str:
@@ -209,7 +209,12 @@ def main() -> int:
     result["completed_at"] = utc_now()
     write_text_atomic(args.output, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(result, ensure_ascii=True, indent=2))
-    return 0
+    failed_statuses = {"probe_failed", "connection_failed"}
+    any_failed = any(
+        isinstance(result.get(key), dict) and result[key].get("status") in failed_statuses
+        for key in ("finviz", "finnhub", "ibkr")
+    )
+    return 1 if any_failed else 0
 
 
 if __name__ == "__main__":

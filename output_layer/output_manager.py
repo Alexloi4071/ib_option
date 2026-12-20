@@ -13,7 +13,7 @@ import logging
 import tempfile
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,12 @@ def write_bytes_atomic(path: str, content: bytes, *, backup_existing: bool = Fal
         with open(target, "rb") as source:
             old_content = source.read()
         backup_path = target + ".bak"
+        if os.path.exists(backup_path):
+            # H-17: Preserve prior backup with a UTC timestamp instead of overwriting history.
+            with open(backup_path, "rb") as prev_bak:
+                prev_content = prev_bak.read()
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            _replace_bytes_atomically(f"{target}.{stamp}.bak", prev_content)
         _replace_bytes_atomically(backup_path, old_content)
     _replace_bytes_atomically(target, content)
     return target

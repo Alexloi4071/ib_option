@@ -32,6 +32,8 @@ def parse_args() -> argparse.Namespace:
     mode_group.add_argument("--paper", action="store_const", const="paper", dest="mode")
     parser.add_argument("--ibkr-host", default=None)
     parser.add_argument("--ibkr-port", type=int, default=None)
+    parser.add_argument("--expiration", required=True, help="Option expiration YYYY-MM-DD (must not be expired)")
+    parser.add_argument("--strike", type=float, required=True, help="Option strike price")
     parser.add_argument("--output-dir", default="output/manual_probes")
     return parser.parse_args()
 
@@ -54,6 +56,12 @@ def _is_valid_quote_number(value: Any) -> bool:
 
 def main() -> int:
     args = parse_args()
+    exp_date = datetime.strptime(args.expiration, "%Y-%m-%d").date()
+    if exp_date < datetime.now(timezone.utc).date():
+        print(f"ERROR: expiration {args.expiration} is already expired (H-17).", file=sys.stderr)
+        return 2
+    exp_compact = exp_date.strftime("%Y%m%d")
+    exp_iso = exp_date.isoformat()
     target = validate_ibkr_session_target(
         mode=args.mode,
         host=args.ibkr_host,
@@ -110,7 +118,7 @@ def main() -> int:
         result["stock_subscription"] = client.start_stock_quote_monitor("AAPL")
 
         option = Option(
-            "AAPL", "20261218", 360, "C", "SMART", currency="USD", multiplier="100"
+            "AAPL", exp_compact, float(args.strike), "C", "SMART", currency="USD", multiplier="100"
         )
         client.ib.qualifyContracts(option)
         ticker = client.ib.reqMktData(option, "100,101,106", False, False)
@@ -128,7 +136,7 @@ def main() -> int:
                 break
 
         raw_snapshot = client._convert_ticker_to_option_snapshot(
-            option, "AAPL", "2026-12-18"
+            option, "AAPL", exp_iso
         )
         result["raw_snapshot"] = raw_snapshot
         result["market_data"] = client.get_market_data_type()
@@ -174,7 +182,7 @@ def main() -> int:
             result["local_counts"] = fetcher._enrich_ibkr_snapshot_calculations(
                 {"calls": [shadow], "puts": [], "data_source": "ibkr_snapshot"},
                 ticker="AAPL",
-                expiration="2026-12-18",
+                expiration=exp_iso,
                 current_price=1.0,
             )
             result["local_calculation_additional_market_requests"] = (
