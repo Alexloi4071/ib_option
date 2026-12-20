@@ -1,0 +1,22 @@
+Task: S6P-1 Export 595 embedded legacy snapshot feature records into output/feature_store/ with S4-1 tags
+Base commit: b32198a
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- output/feature_store/ did not exist even though 595 real module63 feature_records already lived inside 26 ticker option_snapshot_index.json archives -> added read-only scripts/export_feature_store_index.py enriching every record with standardized S4-1 tags plus provenance_scope='legacy_backfill' (never modifying source snapshots).
+- tests/test_s6p1_export_feature_store.py: verifies non-destructive export and tag enrichment.
+
+Real disk export result:
+- exported_count=595, labeled_count=214, unlabeled_count=381, skipped_count=0, ticker_count=26 (note: legacy archive includes a 'TEST' folder; excluded from live claims via provenance_scope='legacy_backfill').
+- output/feature_store/ kept untracked as local runtime data.
+
+Commands:
+python -m pytest -q --tb=short tests/test_s6p1_export_feature_store.py
+python scripts/export_feature_store_index.py --source-dir output --dest-dir output/feature_store
+git diff --cached --check
+
+Results:
+- pytest: 1 passed, 1 warning in 1.84s.
+- export: status=ok, 595 exported (214 labeled, 381 unlabeled).
+- git diff --cached --check: PASS before commit.
