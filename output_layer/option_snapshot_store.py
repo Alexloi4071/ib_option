@@ -223,12 +223,14 @@ class OptionSnapshotStore:
                 "days_to_expiration": self._safe_float(raw_data.get("days_to_expiration")),
                 "trading_days_to_expiration": self._safe_float(raw_data.get("trading_days_to_expiration")),
                 "calendar_days_to_expiration": self._safe_float(raw_data.get("calendar_days_to_expiration")),
-                "implied_volatility": self._normalize_ratio(raw_data.get("implied_volatility")),
+                "implied_volatility": (
+                    self._safe_float(raw_data.get("implied_volatility_decimal"))
+                    if raw_data.get("implied_volatility_decimal") is not None
+                    else self._normalize_ratio(raw_data.get("implied_volatility"))
+                ),
                 "historical_iv_mode": module18.get("historical_iv_mode"),
                 "historical_iv_source": module18.get("historical_iv_source"),
-                "dividend_yield": self._normalize_ratio(
-                    raw_data.get("dividend_yield", raw_data.get("dividend_rate"))
-                ),
+                "dividend_yield": self._resolve_dividend_yield_ratio(raw_data),
                 "annual_dividend": self._safe_float(raw_data.get("annual_dividend")),
                 "ex_dividend_date": raw_data.get("ex_dividend_date") or raw_data.get("next_dividend_date"),
             },
@@ -765,8 +767,10 @@ class OptionSnapshotStore:
             "open_interest_age_trading_days": self._safe_int(row.get("open_interest_age_trading_days")),
             "open_interest_age_severity": row.get("open_interest_age_severity"),
             "volume": self._safe_int(row.get("volume")),
-            "implied_volatility": self._normalize_ratio(
-                row.get("impliedVolatility", row.get("implied_volatility"))
+            "implied_volatility": (
+                self._safe_float(row.get("implied_volatility_decimal"))
+                if row.get("implied_volatility_decimal") is not None
+                else self._normalize_ratio(row.get("impliedVolatility", row.get("implied_volatility")))
             ),
             "delta": self._safe_float(row.get("delta")),
             "gamma": self._safe_float(row.get("gamma")),
@@ -927,6 +931,27 @@ class OptionSnapshotStore:
         if numeric is None:
             return None
         return int(numeric)
+
+    @staticmethod
+    def _resolve_dividend_yield_ratio(raw_data: Dict[str, Any]) -> Optional[float]:
+        """Resolve dividend yield as decimal ratio using explicit unit metadata."""
+        dy = OptionSnapshotStore._safe_float(raw_data.get("dividend_yield"))
+        if dy is not None:
+            return OptionSnapshotStore._normalize_ratio(dy)
+        rate = OptionSnapshotStore._safe_float(raw_data.get("dividend_rate"))
+        if rate is None:
+            return None
+        unit = str(raw_data.get("dividend_rate_unit") or "").strip().lower()
+        if unit == "decimal_ratio":
+            return rate if 0 <= rate <= 1.0 else None
+        if unit == "percent":
+            return (rate / 100.0) if 0 <= rate <= 100.0 else None
+        if unit == "annual_per_share":
+            spot = OptionSnapshotStore._safe_float(raw_data.get("current_price"))
+            if spot is not None and spot > 0 and rate >= 0:
+                return rate / spot
+            return None
+        return None
 
     @staticmethod
     def _normalize_ratio(value: Any) -> Optional[float]:

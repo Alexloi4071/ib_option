@@ -1341,7 +1341,16 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                          # observations can replay entry/exit using the
                          # correct bid/ask basis without refetching history.
                          "bid": bid, "ask": ask,
-                         "last": _safe_float(contract.get("last")), "mark": _safe_float(contract.get("mark")),
+                         "last": _safe_float(
+                             contract.get("last_price")
+                             if contract.get("last_price") is not None
+                             else (contract.get("lastPrice") if contract.get("lastPrice") is not None else contract.get("last"))
+                         ),
+                         "mark": _safe_float(
+                             contract.get("mark_price")
+                             if contract.get("mark_price") is not None
+                             else (contract.get("markPrice") if contract.get("markPrice") is not None else contract.get("mark"))
+                         ),
                           "invalid_quote_fields": list(contract.get("invalid_quote_fields") or []),
                           "volume": _safe_float(contract.get("volume")), "open_interest": _safe_float(
                               contract.get("open_interest")

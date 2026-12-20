@@ -153,7 +153,11 @@ class RecommendationFeatureStore:
                 technical_direction=top_recommendation.get("direction"),
                 weights_version=calculation_results.get("weights_version"),
                 tested_commit=calculation_results.get("tested_commit"),
-                quote_provenance=raw_data.get("option_data_source") or raw_data.get("data_source"),
+                quote_provenance=(
+                    raw_data.get("option_chain_source")
+                    or raw_data.get("option_data_source")
+                    or raw_data.get("data_source")
+                ),
             ),
         )
         return record.to_dict()

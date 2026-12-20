@@ -551,7 +551,11 @@ def normalize_ibkr_percentage_value(value: Any) -> Optional[float]:
 
 
 def normalize_ibkr_model_iv_to_percent(value: Any) -> Optional[float]:
-    """Normalize IBKR option modelGreeks.impliedVol to percent units."""
+    """Normalize IBKR decimal volatility ticks (104/106/411/modelGreeks.impliedVol) to percent.
+
+    Official IBKR TWS API spec: volatility ticks are always decimal ratios
+    (e.g. 0.205 -> 20.5%, 1.08 -> 108.0%), with -1/-2/NaN/DBL_MAX sentinels.
+    """
     if value in (None, ''):
         return None
 
@@ -560,11 +564,9 @@ def normalize_ibkr_model_iv_to_percent(value: Any) -> Optional[float]:
     except (TypeError, ValueError):
         return None
 
-    if numeric_value != numeric_value or numeric_value <= 0:
+    if not math.isfinite(numeric_value) or numeric_value <= 0 or numeric_value >= 1e100:
         return None
 
-    # IBKR option model IV is decimal volatility. Values above 1 are valid
-    # for high-IV options, e.g. 1.08 means 108%, not 1.08%.
     return numeric_value * 100.0
 
 # 嘗試導入 ib_insync（IBKR Python API）
@@ -3356,7 +3358,18 @@ class IBKRClient:
                     'greeks': greeks,
                     'greeks_source': 'ibkr_snapshot' if valid_core else 'ibkr_snapshot_partial',
                     'greeks_reliability': 'ibkr_authoritative' if valid_core else 'degraded',
-                    'implied_volatility': getattr(model, 'impliedVol', None) if model is not None else None,
+                    'implied_volatility': (
+                        normalize_ibkr_model_iv_to_percent(getattr(model, 'impliedVol', None))
+                        if model is not None else None
+                    ),
+                    'implied_volatility_decimal': (
+                        float(getattr(model, 'impliedVol', None))
+                        if model is not None
+                        and isinstance(getattr(model, 'impliedVol', None), (int, float))
+                        and math.isfinite(float(getattr(model, 'impliedVol', None)))
+                        and 0 < float(getattr(model, 'impliedVol', None)) < 1e100
+                        else None
+                    ),
                     'market_data_type': self._current_market_data_type,
                     'outside_rth': not self.is_rth(),
                     'greeks_timestamp': datetime.now().astimezone().isoformat(timespec='seconds'),
@@ -4235,7 +4248,8 @@ class IBKRClient:
         bid_size = optional_int(getattr(t, 'bidSize', None))
         ask_size = optional_int(getattr(t, 'askSize', None))
         last_price = optional_float(t.last if self._is_valid_price(t.last) else None)
-        mark_price = optional_float(getattr(t, 'markPrice', None))
+        raw_mark = getattr(t, 'markPrice', None)
+        mark_price = optional_float(raw_mark if self._is_valid_price(raw_mark) else None)
         delta = optional_float(t.modelGreeks.delta if t.modelGreeks else None)
         gamma = optional_float(t.modelGreeks.gamma if t.modelGreeks else None)
         theta = optional_float(t.modelGreeks.theta if t.modelGreeks else None)
@@ -4400,7 +4414,7 @@ class IBKRClient:
             'market_data_type': self._current_market_data_type,
             'source_timestamp': None,
             'source_timestamp_status': 'unavailable_from_ticker',
-            'quote_observed_at': quote_observed_at or observation_captured_at,
+            'quote_observed_at': quote_observed_at,
             'observed_at': observation_captured_at,
             'quote_timestamp_status': (
                 'ibkr_tick_observation_only' if quote_observed_at else 'timestamp_unavailable'
@@ -4646,7 +4660,7 @@ class IBKRClient:
                 hv = getattr(ticker_data, 'historicalVolatility', None)
             if hv is not None:
                 try:
-                    hv_val = normalize_ibkr_percentage_value(hv)
+                    hv_val = normalize_ibkr_model_iv_to_percent(hv)
                     if hv_val is not None and hv_val > 0:
                         result['historical_volatility_30d'] = hv_val
                         result['historical_volatility'] = hv_val
@@ -4656,14 +4670,14 @@ class IBKRClient:
 
             # ── Tick 106: Implied Volatility 30d ────────────
             # Fix OPRA Review 1.3: 保持 percentage 格式
-            rt_hv = normalize_ibkr_percentage_value(getattr(ticker_data, 'rtHistVolatility', None))
+            rt_hv = normalize_ibkr_model_iv_to_percent(getattr(ticker_data, 'rtHistVolatility', None))
             if rt_hv is not None and rt_hv > 0:
                 result['real_time_historical_volatility'] = rt_hv
 
             iv_30 = getattr(ticker_data, 'impliedVolatility', None)
             if iv_30 is not None:
                 try:
-                    iv_val = normalize_ibkr_percentage_value(iv_30)
+                    iv_val = normalize_ibkr_model_iv_to_percent(iv_30)
                     if iv_val is not None and iv_val > 0:
                         result['implied_volatility_30d'] = iv_val
                         result['implied_volatility'] = iv_val

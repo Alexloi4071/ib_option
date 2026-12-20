@@ -7853,6 +7853,8 @@ class DataFetcher:
                 # 派息數據
                 'annual_dividend': dividends.get('annual_dividend') if dividends else None,
                 'dividend_rate': stock_info.get('dividend_rate'),
+                'dividend_rate_unit': stock_info.get('dividend_rate_unit'),
+                'dividend_yield': stock_info.get('dividend_yield'),
 
                 # ✅ Finviz 額外數據（所有權結構）
                 'insider_own': stock_info.get('insider_own'),

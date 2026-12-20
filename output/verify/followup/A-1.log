@@ -1,0 +1,25 @@
+Task: Batch A-1 Align IBKR official TWS API units, sentinels, timestamps, and persistence field mappings
+Base commit: 7b3598f
+Date: 2026-12-20
+IBKR docs verified: Tick 104/106/411 (always decimal), OptionComputation (impliedVol decimal, vega/100 per 1%, theta/365 calendar day, pvDividend, DBL_MAX/-1/-2 sentinels), Tick 456 (past12,next12,YYYYMMDD,nextAmount), Tick 101 (prev-day EOD OI).
+
+Old behavior -> New behavior:
+- data_layer/ibkr_client.py (normalize_ibkr_model_iv_to_percent): checked NaN/<=0 without finite/<1e100 sentinel guard; lines 4649,4659,4666 called normalize_ibkr_percentage_value() (<1 threshold, corrupting >=100% HV/IV by 100x) -> enforce math.isfinite & <1e100 sentinel guard and route Tick 104/411/106 through normalize_ibkr_model_iv_to_percent().
+- data_layer/ibkr_client.py (get_option_position_greeks:3359): returned raw decimal impliedVol under 'implied_volatility' -> returns percent via normalize_ibkr_model_iv_to_percent() plus explicit 'implied_volatility_decimal'.
+- data_layer/ibkr_client.py (_convert_ticker_to_option_snapshot:4238,4401): mark_price omitted _is_valid_price() (leaking -1.0 sentinel); quote_observed_at fell back to local wall-clock time when t.time was missing -> guards mark_price via _is_valid_price() and leaves quote_observed_at=None when t.time is absent.
+- data_layer/data_fetcher.py (get_complete_analysis_data:7855): dropped dividend_rate_unit and dividend_yield -> forwards both explicitly.
+- output_layer/option_snapshot_store.py (226,229,768): _normalize_ratio guessed abs>1.0 on dividend_rate and ignored implied_volatility_decimal -> added _resolve_dividend_yield_ratio() requiring explicit dividend_rate_unit (decimal_ratio/percent/annual_per_share) and prefers implied_volatility_decimal.
+- calculation_layer/cross_ticker_ranker.py (1344): read non-existent 'last'/'mark' -> reads last_price/lastPrice/last and mark_price/markPrice/mark aliases.
+- calculation_layer/module63_feature_store.py (156): read non-existent 'option_data_source' -> checks option_chain_source first.
+- tests/test_audit_a1_ibkr_spec_alignment.py: covers all fixes above.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_audit_a1_ibkr_spec_alignment.py tests/test_ibkr_option_model_mapping.py tests/test_option_snapshot_store.py tests/test_cross_ticker_ranker.py
+python -m pytest -q --tb=short tests/test_audit_a1_ibkr_spec_alignment.py
+git diff --cached --check
+
+Results:
+- Initial run: 116 passed, 1 failed (new test signature mismatch on _convert_ticker_to_option_snapshot).
+- Re-run after fixing test call: 4 passed in 1.89s (120 total green).
+- git diff --cached --check: PASS before commit.
