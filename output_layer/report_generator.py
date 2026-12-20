@@ -3629,34 +3629,38 @@ class ReportGenerator:
             module7 = calculation_results.get('module7_long_call', {})
             scenarios = module7.get('scenarios', []) if module7 else []
             if scenarios:
-                premium = scenarios[0].get('option_premium', 0)
-                strike = scenarios[0].get('strike_price', 0)
-                result['max_loss'] = f"${premium * 100:.2f} (premium paid)"
-                result['breakeven'] = strike + premium
+                premium = scenarios[0].get('option_premium')
+                strike = scenarios[0].get('strike_price')
+                if premium is not None and strike is not None:
+                    result['max_loss'] = f"${premium * 100:.2f} (premium paid)"
+                    result['breakeven'] = strike + premium
         elif 'Long Put' in strategy:
             module8 = calculation_results.get('module8_long_put', {})
             scenarios = module8.get('scenarios', []) if module8 else []
             if scenarios:
-                premium = scenarios[0].get('option_premium', 0)
-                strike = scenarios[0].get('strike_price', 0)
-                result['max_loss'] = f"${premium * 100:.2f} (premium paid)"
-                result['breakeven'] = strike - premium
+                premium = scenarios[0].get('option_premium')
+                strike = scenarios[0].get('strike_price')
+                if premium is not None and strike is not None:
+                    result['max_loss'] = f"${premium * 100:.2f} (premium paid)"
+                    result['breakeven'] = strike - premium
         elif 'Short Put' in strategy:
             module10 = calculation_results.get('module10_short_put', {})
             scenarios = module10.get('scenarios', []) if module10 else []
             if scenarios:
-                strike = scenarios[0].get('strike_price', 0)
-                premium = scenarios[0].get('option_premium', 0)
-                result['max_loss'] = f"${(strike - premium) * 100:.2f} (stock to zero)"
-                result['breakeven'] = strike - premium
+                strike = scenarios[0].get('strike_price')
+                premium = scenarios[0].get('option_premium')
+                if premium is not None and strike is not None:
+                    result['max_loss'] = f"${(strike - premium) * 100:.2f} (stock to zero)"
+                    result['breakeven'] = strike - premium
         elif 'Short Call' in strategy:
             module9 = calculation_results.get('module9_short_call', {})
             scenarios = module9.get('scenarios', []) if module9 else []
             if scenarios:
-                premium = scenarios[0].get('option_premium', 0)
-                strike = scenarios[0].get('strike_price', 0)
-                result['max_loss'] = 'Unlimited (naked short call)'
-                result['breakeven'] = strike + premium
+                premium = scenarios[0].get('option_premium')
+                strike = scenarios[0].get('strike_price')
+                if premium is not None and strike is not None:
+                    result['max_loss'] = 'Unlimited (naked short call)'
+                    result['breakeven'] = strike + premium
         return result
 
     def _get_trade_recommendation(self, direction: str, confidence: str,
@@ -3707,18 +3711,20 @@ class ReportGenerator:
                 reasons_caution.append(f"{len(consistency_result.conflicts)} module conflicts remain")
         except Exception:
             pass
-        module20 = calculation_results.get('module20_fundamental_health', {})
-        health_score = module20.get('health_score', 100)
-        if health_score < 40:
-            reasons_no_trade.append(f"Fundamental health score is too weak ({health_score}/100)")
-        elif health_score < 60:
-            reasons_caution.append(f"Fundamental health score is below ideal ({health_score}/100)")
-        module21 = calculation_results.get('module21_momentum_filter', {})
-        momentum_score = module21.get('momentum_score', 0.5)
-        if direction == 'Bullish' and momentum_score < 0.3:
-            reasons_caution.append('Bullish view conflicts with weak momentum')
-        elif direction == 'Bearish' and momentum_score > 0.7:
-            reasons_caution.append('Bearish view conflicts with strong momentum')
+        module20 = calculation_results.get('module20_fundamental_health', {}) or {}
+        health_score = module20.get('health_score')
+        if health_score is not None:
+            if health_score < 40:
+                reasons_no_trade.append(f"Fundamental health score is too weak ({health_score}/100)")
+            elif health_score < 60:
+                reasons_caution.append(f"Fundamental health score is below ideal ({health_score}/100)")
+        module21 = calculation_results.get('module21_momentum_filter', {}) or {}
+        momentum_score = module21.get('momentum_score')
+        if momentum_score is not None:
+            if direction == 'Bullish' and momentum_score < 0.3:
+                reasons_caution.append('Bullish view conflicts with weak momentum')
+            elif direction == 'Bearish' and momentum_score > 0.7:
+                reasons_caution.append('Bearish view conflicts with strong momentum')
         if reasons_no_trade:
             return 'NO_TRADE', '; '.join(reasons_no_trade)
         if reasons_caution:
@@ -4017,17 +4023,22 @@ class ReportGenerator:
         days_to_expiry = None
         if 'parameters' in results:
             params = results['parameters']
-            time_to_expiry_years = params.get('time_to_expiration', 0)
-            # 將年化時間轉換為天數 (1年 = 365天)
-            days_to_expiry = time_to_expiry_years * 365
+            time_to_expiry_years = params.get('time_to_expiration')
+            days_to_expiry = time_to_expiry_years * 365 if time_to_expiry_years is not None else None
+            stock_price = params.get('stock_price')
+            strike_price = params.get('strike_price')
+            risk_free_rate = params.get('risk_free_rate')
+            volatility = params.get('volatility')
 
             report += "參數設置:\n"
-            report += f"  股價: ${params.get('stock_price', 0):.2f}\n"
-            report += f"  行使價: ${params.get('strike_price', 0):.2f}\n"
-            report += f"  無風險利率: {params.get('risk_free_rate', 0)*100:.2f}%\n"
-            # 同時顯示天數和年化格式 (Requirements 4.1, 4.2)
-            report += f"  到期時間: {days_to_expiry:.0f} 天 ({time_to_expiry_years:.4f} 年)\n"
-            report += f"  波動率: {params.get('volatility', 0)*100:.2f}%\n"
+            report += f"  股價: ${stock_price:.2f}\n" if stock_price is not None else "  股價: 未提供\n"
+            report += f"  行使價: ${strike_price:.2f}\n" if strike_price is not None else "  行使價: 未提供\n"
+            report += f"  無風險利率: {risk_free_rate*100:.2f}%\n" if risk_free_rate is not None else "  無風險利率: 未提供\n"
+            if days_to_expiry is not None and time_to_expiry_years is not None:
+                report += f"  到期時間: {days_to_expiry:.0f} 天 ({time_to_expiry_years:.4f} 年)\n"
+            else:
+                report += "  到期時間: 未提供\n"
+            report += f"  波動率: {volatility*100:.2f}%\n" if volatility is not None else "  波動率: 未提供\n"
 
             # 短期期權警告 (Requirement 4.3)
             if days_to_expiry is not None and days_to_expiry < 7:
@@ -4038,22 +4049,24 @@ class ReportGenerator:
 
         if 'call' in results:
             call = results['call']
+            call_price = call.get('option_price')
             report += "Call:\n"
-            report += f"  理論價格: ${call.get('option_price', 0):.2f}\n"
-            if 'd1' in call and float(call.get('d1', 0)) != 0.0:
-                report += f"  d1: {call.get('d1', 0):.6f}\n"
-            if 'd2' in call and float(call.get('d2', 0)) != 0.0:
-                report += f"  d2: {call.get('d2', 0):.6f}\n"
+            report += f"  理論價格: ${call_price:.2f}\n" if call_price is not None else "  理論價格: 未提供\n"
+            if call.get('d1') is not None and float(call.get('d1')) != 0.0:
+                report += f"  d1: {call.get('d1'):.6f}\n"
+            if call.get('d2') is not None and float(call.get('d2')) != 0.0:
+                report += f"  d2: {call.get('d2'):.6f}\n"
             report += "\n"
 
         if 'put' in results:
             put = results['put']
+            put_price = put.get('option_price')
             report += "Put:\n"
-            report += f"  理論價格: ${put.get('option_price', 0):.2f}\n"
-            if 'd1' in put and float(put.get('d1', 0)) != 0.0:
-                report += f"  d1: {put.get('d1', 0):.6f}\n"
-            if 'd2' in put and float(put.get('d2', 0)) != 0.0:
-                report += f"  d2: {put.get('d2', 0):.6f}\n"
+            report += f"  理論價格: ${put_price:.2f}\n" if put_price is not None else "  理論價格: 未提供\n"
+            if put.get('d1') is not None and float(put.get('d1')) != 0.0:
+                report += f"  d1: {put.get('d1'):.6f}\n"
+            if put.get('d2') is not None and float(put.get('d2')) != 0.0:
+                report += f"  d2: {put.get('d2'):.6f}\n"
 
         report += "\n說明: Black-Scholes 模型計算的是理論價格。\n"
         return report

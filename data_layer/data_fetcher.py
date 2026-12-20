@@ -7748,28 +7748,30 @@ class DataFetcher:
             stock_info = self.get_stock_info(ticker, include_dark_pool=include_dark_pool)
             if not stock_info:
                 logger.warning(f"! 無法從 API 獲取 {ticker} 基本信息，使用降級方案...")
-                # 降級方案：使用最小化的默認數據結構
+                # 降級方案：缺失欄位保留 None，不偽造數值預設值 (H-01)
                 stock_info = {
                     'ticker': ticker,
-                    'current_price': 0,  # 將在後續步驟中嘗試獲取
-                    'open': 0,
-                    'high': 0,
-                    'low': 0,
-                    'volume': 0,
-                    'market_cap': 0,
-                    'pe_ratio': 25.0,  # 使用市場平均 PE
-                    'dividend_rate': 0,
-                    'eps': 0,
-                    'fifty_two_week_high': 0,
-                    'fifty_two_week_low': 0,
-                    'beta': 1.0,  # 使用市場 beta
+                    'current_price': None,
+                    'open': None,
+                    'high': None,
+                    'low': None,
+                    'volume': None,
+                    'market_cap': None,
+                    'pe_ratio': None,
+                    'dividend_rate': None,
+                    'eps': None,
+                    'fifty_two_week_high': None,
+                    'fifty_two_week_low': None,
+                    'beta': None,
                     'company_name': ticker,
-                    'sector': 'Unknown',
-                    'industry': 'Unknown'
+                    'sector': None,
+                    'industry': None,
+                    'data_source': 'unavailable',
+                    'status': 'unavailable',
                 }
 
-            current_price = stock_info['current_price']
-            current_price_source = stock_info.get('current_price_source') or stock_info.get('data_source') or 'stock_info'
+            current_price = stock_info.get('current_price')
+            current_price_source = stock_info.get('current_price_source') or stock_info.get('data_source') or 'unavailable'
 
             if self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected():
                 try:
@@ -7841,8 +7843,8 @@ class DataFetcher:
                 except Exception as e:
                     logger.warning(f"  ! Finviz 數據補充失敗: {e}")
 
-            # 如果 current_price 為 0，嘗試從歷史數據獲取
-            if current_price == 0:
+            # 如果沒有有效 current_price，嘗試從歷史數據獲取
+            if not current_price or current_price <= 0:
                 logger.info("  嘗試從歷史數據獲取當前價格...")
                 try:
                     hist = self.get_historical_data(ticker, period='1d', interval='1d')
@@ -7860,7 +7862,7 @@ class DataFetcher:
                     logger.warning(f"  從歷史數據獲取價格失敗: {e}")
 
             # 最後檢查：如果還是沒有價格，則無法繼續
-            if current_price == 0:
+            if not current_price or current_price <= 0:
                 raise ValueError(f"{ticker} 無法獲取有效股價，請稍後重試或檢查網絡連接")
 
             # 2. 確定期權到期日

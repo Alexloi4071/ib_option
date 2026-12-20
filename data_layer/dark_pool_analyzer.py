@@ -34,12 +34,12 @@ class DarkPoolSignal:
     Ref: option-data-review.md Section IV.3
     """
     ticker:            str
-    signal_type:       str          # 'neutral' | 'accumulation' | 'distribution' | 'block_alert'
-    confidence:        float        # 0.0 - 1.0
-    dp_ratio:          float        # 最佳 DP ratio (%)
-    dp_volume:         int
-    block_count:       int
-    block_volume:      int
+    signal_type:       str          # 'unavailable' | 'neutral' | 'accumulation' | 'distribution' | 'block_alert'
+    confidence:        Optional[float]        # 0.0 - 1.0 or None when unavailable
+    dp_ratio:          Optional[float]        # 最佳 DP ratio (%) or None when unavailable
+    dp_volume:         Optional[int]
+    block_count:       Optional[int]
+    block_volume:      Optional[int]
     vwap:              Optional[float]
     vwap_deviation:    Optional[float]  # (current_price - vwap) / vwap
     methods_agree:     Optional[bool]
@@ -112,15 +112,34 @@ class DarkPoolAnalyzer:
           上限 = 1.0
         """
         warnings = list(snapshot.get('warnings', []))
-        dp_ratio    = snapshot.get('dp_ratio', 0.0)
-        block_count = snapshot.get('block_count', 0)
-        block_vol   = snapshot.get('block_volume', 0)
+        dp_ratio    = snapshot.get('dp_ratio')
+        block_count = snapshot.get('block_count')
+        block_vol   = snapshot.get('block_volume')
+        dp_volume   = snapshot.get('dp_volume')
         vwap        = snapshot.get('vwap')
         quality     = snapshot.get('data_quality', 'unavailable')
         agree       = snapshot.get('methods_agree')
 
-        if quality == 'unavailable':
-            warnings.append("數據質量 unavailable，訊號不可靠")
+        if quality == 'unavailable' or dp_ratio is None:
+            warnings.append("數據質量 unavailable 或缺少 dp_ratio，無法產生訊號")
+            return DarkPoolSignal(
+                ticker=snapshot.get('ticker', ''),
+                signal_type='unavailable',
+                confidence=None,
+                dp_ratio=dp_ratio,
+                dp_volume=dp_volume,
+                block_count=block_count,
+                block_volume=block_vol,
+                vwap=vwap,
+                vwap_deviation=None,
+                methods_agree=agree,
+                data_quality='unavailable',
+                timestamp=snapshot.get('timestamp', datetime.utcnow().isoformat()),
+                warnings=warnings,
+                raw_snapshot=snapshot,
+            )
+
+        block_count_val = block_count if block_count is not None else 0
 
         # ── VWAP 偏差計算 ───────────────────────────────────
         vwap_dev = None
@@ -134,14 +153,14 @@ class DarkPoolAnalyzer:
             if vwap_dev is not None and vwap_dev > self.vwap_deviation:
                 # 股價在 VWAP 之上且大量 DP → 可能賣壓暗流
                 signal_type = 'distribution'
-            elif block_count >= self.dp_block_alert:
+            elif block_count is not None and block_count_val >= self.dp_block_alert:
                 # 大量 DP + 大單 → 機構累積
                 signal_type = 'accumulation'
             else:
                 # DP 比例高但無大單
                 signal_type = 'accumulation' if dp_ratio >= self.dp_ratio_strong else 'neutral'
 
-        if block_count >= self.dp_block_alert and signal_type == 'neutral':
+        if block_count is not None and block_count_val >= self.dp_block_alert and signal_type == 'neutral':
             # 即使 dp_ratio 不高，大單本身也是訊號
             signal_type = 'block_alert'
 
@@ -151,7 +170,7 @@ class DarkPoolAnalyzer:
             confidence += 0.1
         if quality == 'complete':
             confidence += 0.1
-        if block_count >= self.dp_block_alert:
+        if block_count is not None and block_count_val >= self.dp_block_alert:
             confidence += 0.1
         confidence = min(round(confidence, 2), 1.0)
 
@@ -160,7 +179,7 @@ class DarkPoolAnalyzer:
             signal_type=signal_type,
             confidence=confidence,
             dp_ratio=dp_ratio,
-            dp_volume=snapshot.get('dp_volume', 0),
+            dp_volume=dp_volume,
             block_count=block_count,
             block_volume=block_vol,
             vwap=vwap,

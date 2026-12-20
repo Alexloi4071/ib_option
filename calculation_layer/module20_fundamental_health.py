@@ -6,7 +6,7 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Dict, List
+from typing import Dict, List, Optional
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
@@ -16,37 +16,46 @@ logger = logging.getLogger(__name__)
 class FundamentalHealthResult:
     """基本面健康檢查結果"""
     ticker: str
-    health_score: int
-    max_score: int
+    health_score: Optional[int]
+    max_score: Optional[int]
     grade: str
     warnings: List[str]
     strengths: List[str]
     calculation_date: str
     
     # 詳細指標
-    peg_ratio: float
-    roe: float
-    profit_margin: float
-    debt_eq: float
-    inst_own: float
+    peg_ratio: Optional[float]
+    roe: Optional[float]
+    profit_margin: Optional[float]
+    debt_eq: Optional[float]
+    inst_own: Optional[float]
+    available_metrics: int = 0
+    status: str = 'available'
     
     def to_dict(self) -> Dict:
         """轉換為字典"""
+        score_pct = (
+            round((self.health_score / self.max_score) * 100, 1)
+            if self.health_score is not None and self.max_score and self.max_score > 0
+            else None
+        )
         return {
+            'status': self.status,
+            'available_metrics': self.available_metrics,
             'ticker': self.ticker,
             'health_score': self.health_score,
             'max_score': self.max_score,
             'grade': self.grade,
-            'score_percentage': round((self.health_score / self.max_score) * 100, 1),
+            'score_percentage': score_pct,
             'warnings': self.warnings,
             'strengths': self.strengths,
             'calculation_date': self.calculation_date,
             'details': {
-                'peg_ratio': round(self.peg_ratio, 2) if self.peg_ratio else None,
-                'roe': round(self.roe, 2) if self.roe else None,
-                'profit_margin': round(self.profit_margin, 2) if self.profit_margin else None,
-                'debt_eq': round(self.debt_eq, 2) if self.debt_eq else None,
-                'institutional_ownership': round(self.inst_own, 2) if self.inst_own else None
+                'peg_ratio': round(self.peg_ratio, 2) if self.peg_ratio is not None else None,
+                'roe': round(self.roe, 2) if self.roe is not None else None,
+                'profit_margin': round(self.profit_margin, 2) if self.profit_margin is not None else None,
+                'debt_eq': round(self.debt_eq, 2) if self.debt_eq is not None else None,
+                'institutional_ownership': round(self.inst_own, 2) if self.inst_own is not None else None
             }
         }
 
@@ -216,12 +225,36 @@ class FundamentalHealthCalculator:
             else:
                 logger.warning("⚠ 缺少機構持股數據")
             
-            # 判斷等級
-            if health_score >= 80:
+            available_metrics = sum(
+                value is not None
+                for value in (peg_ratio, roe, profit_margin, debt_eq, inst_own)
+            )
+            if available_metrics == 0:
+                return FundamentalHealthResult(
+                    ticker=ticker,
+                    health_score=None,
+                    max_score=None,
+                    grade="未提供",
+                    warnings=["缺少全部基本面指標，無法評分"],
+                    strengths=[],
+                    calculation_date=calculation_date,
+                    peg_ratio=None,
+                    roe=None,
+                    profit_margin=None,
+                    debt_eq=None,
+                    inst_own=None,
+                    available_metrics=0,
+                    status='unavailable',
+                )
+
+            max_score = available_metrics * 20
+            score_pct = (health_score / max_score) * 100.0
+            # 判斷等級（按實際可用指標比例計算，不將缺值當 0 分 — H-01）
+            if score_pct >= 80:
                 grade = "A - 優秀"
-            elif health_score >= 60:
+            elif score_pct >= 60:
                 grade = "B - 良好"
-            elif health_score >= 40:
+            elif score_pct >= 40:
                 grade = "C - 一般"
             else:
                 grade = "D - 需警惕"
@@ -242,7 +275,9 @@ class FundamentalHealthCalculator:
                 roe=roe,
                 profit_margin=profit_margin,
                 debt_eq=debt_eq,
-                inst_own=inst_own
+                inst_own=inst_own,
+                available_metrics=available_metrics,
+                status='available' if available_metrics == 5 else 'partial',
             )
             
             logger.info(f"✓ 基本面健康檢查完成: {ticker}")

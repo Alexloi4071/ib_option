@@ -303,17 +303,44 @@ class AlphaVantageClient:
             
             quote = data['Global Quote']
             
+            def _opt_float(val):
+                try:
+                    if val in ['None', '-', '', None]:
+                        return None
+                    return float(val)
+                except (ValueError, TypeError):
+                    return None
+
+            def _opt_int(val):
+                try:
+                    if val in ['None', '-', '', None]:
+                        return None
+                    return int(float(val))
+                except (ValueError, TypeError):
+                    return None
+
+            raw_change_pct = quote.get('10. change percent')
+            change_pct = (
+                raw_change_pct.replace('%', '')
+                if isinstance(raw_change_pct, str) and raw_change_pct.strip() not in ('', '-', 'None')
+                else None
+            )
+            current_price = _opt_float(quote.get('05. price'))
+            if current_price is None or current_price <= 0:
+                logger.warning(f"! Alpha Vantage {ticker} 缺少有效價格")
+                return None
+
             result = {
                 'ticker': ticker,
-                'current_price': float(quote.get('05. price', 0)),
-                'open': float(quote.get('02. open', 0)),
-                'high': float(quote.get('03. high', 0)),
-                'low': float(quote.get('04. low', 0)),
-                'volume': int(quote.get('06. volume', 0)),
-                'previous_close': float(quote.get('08. previous close', 0)),
-                'change': float(quote.get('09. change', 0)),
-                'change_percent': quote.get('10. change percent', '0%').replace('%', ''),
-                'latest_trading_day': quote.get('07. latest trading day', ''),
+                'current_price': current_price,
+                'open': _opt_float(quote.get('02. open')),
+                'high': _opt_float(quote.get('03. high')),
+                'low': _opt_float(quote.get('04. low')),
+                'volume': _opt_int(quote.get('06. volume')),
+                'previous_close': _opt_float(quote.get('08. previous close')),
+                'change': _opt_float(quote.get('09. change')),
+                'change_percent': change_pct,
+                'latest_trading_day': quote.get('07. latest trading day') or None,
                 'data_source': 'Alpha Vantage'
             }
             
@@ -601,8 +628,8 @@ class AlphaVantageClient:
                 logger.warning(f"! 未獲取到 {ticker} 的公司概況")
                 return None
             
-            # 安全轉換函數
-            def safe_float(value, default=0.0):
+            # 安全轉換函數（缺失回傳 None，不偽造 0 — H-01）
+            def safe_float(value, default=None):
                 try:
                     if value in ['None', '-', '', None]:
                         return default
@@ -610,7 +637,7 @@ class AlphaVantageClient:
                 except (ValueError, TypeError):
                     return default
             
-            def safe_int(value, default=0):
+            def safe_int(value, default=None):
                 try:
                     if value in ['None', '-', '', None]:
                         return default
@@ -651,8 +678,8 @@ class AlphaVantageClient:
             
             logger.info(f"* 成功獲取 {ticker} 公司概況")
             logger.info(f"  公司: {result['company_name']}")
-            logger.info(f"  PE: {result['pe_ratio']:.2f}")
-            logger.info(f"  EPS: ${result['eps']:.2f}")
+            logger.info(f"  PE: {result['pe_ratio']:.2f}" if result['pe_ratio'] is not None else "  PE: 未提供")
+            logger.info(f"  EPS: ${result['eps']:.2f}" if result['eps'] is not None else "  EPS: 未提供")
             
             return result
             

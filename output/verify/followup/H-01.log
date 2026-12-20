@@ -1,0 +1,27 @@
+Task: H-01 Fabricated defaults purge
+Base commit: 2f755bd
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- data_layer/data_fetcher.py: fallback stock_info used PE=25.0, beta=1.0, OHLC/volume/cap/eps=0, Unknown -> None + status='unavailable' + data_source='unavailable'; updated current_price checks to guard None.
+- data_layer/alpha_vantage_client.py: get_quote and get_company_overview defaulted missing numeric fields to 0/0.0 -> None; guarded None logging.
+- data_layer/massive_api_client.py: get_quote and get_company_info defaulted missing fields to 0 -> None.
+- data_layer/dark_pool_analyzer.py: missing dp_ratio or unavailable quality fabricated 0.0/'neutral'/confidence -> signal_type='unavailable', confidence=None, dp_ratio=None.
+- calculation_layer/module23_dynamic_iv_threshold.py: default vix=20.0 fabricated static thresholds -> vix Optional[float]=None; returns status='unavailable' and None thresholds when missing.
+- calculation_layer/module21_momentum_filter.py: missing 3m fell back to 1m, missing components returned score=0.5/0.0 -> missing components return None and only available weights are combined.
+- calculation_layer/entry_exit_timing.py: all-missing inputs returned status='ready'/'consider_entry' -> status='unavailable'/'unavailable' with reason 'insufficient_timing_inputs'.
+- calculation_layer/module20_fundamental_health.py: all-missing metrics returned 0/100 'D - 需警惕' -> status='unavailable', health_score=None, max_score=None, grade='未提供'; partial metrics scale max_score by available metrics.
+- calculation_layer/module14_monitoring_posts.py: missing VIX fell back to 40.0 (post3) and 'OK 正常' (post12); missing/invalid dividend/earnings/expiration defaulted to 'OK 正常' -> '未評估' with None threshold/days.
+- output_layer/report_generator.py: health_score defaulted to 100, momentum_score defaulted to 0.5, strategy scenario fields defaulted to 0, M15 formatter printed $0.00/0.00% -> None guards and '未提供'.
+
+Commands:
+python -m pytest -q --tb=short tests/test_h01_no_fabricated_defaults.py tests/test_g07_no_fabricated_defaults.py tests/test_entry_exit_timing.py tests/test_module14_monitoring_posts.py tests/test_provider_degradation_governance.py
+python -m compileall -q data_layer/data_fetcher.py data_layer/alpha_vantage_client.py data_layer/massive_api_client.py data_layer/dark_pool_analyzer.py calculation_layer/module23_dynamic_iv_threshold.py calculation_layer/module21_momentum_filter.py calculation_layer/entry_exit_timing.py calculation_layer/module20_fundamental_health.py calculation_layer/module14_monitoring_posts.py output_layer/report_generator.py
+git diff --check
+
+Results:
+- Regression set (g07, entry_exit_timing, module14, provider_degradation_governance): 16 passed.
+- test_h01_no_fabricated_defaults.py (all-providers-down acceptance): 1 passed, 2 deprecation warnings (eventkit, utcnow).
+- compileall: PASS.
+- git diff --check: verified before commit.

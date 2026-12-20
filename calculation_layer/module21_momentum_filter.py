@@ -158,19 +158,26 @@ class MomentumFilter:
                 if len(historical_data) < 30:
                     return self._create_neutral_result(ticker, calculation_date)
             
-            # 計算各個組成部分
+            # 計算各個組成部分（缺失項回傳 None，不填 0.5 或 3m=1m — H-01）
             price_momentum = self._calculate_price_momentum(historical_data)
             volume_momentum = self._calculate_volume_momentum(historical_data)
             relative_strength = self._calculate_relative_strength(
                 historical_data, benchmark_data
             )
-            
-            # 計算總動量得分
-            momentum_score = (
-                price_momentum['score'] * (self.WEIGHTS['price_1m'] + self.WEIGHTS['price_3m']) +
-                volume_momentum['score'] * self.WEIGHTS['volume'] +
-                relative_strength['score'] * self.WEIGHTS['relative_strength']
-            )
+
+            weighted_parts = []
+            if price_momentum.get('score') is not None:
+                weighted_parts.append((price_momentum['score'], self.WEIGHTS['price_1m'] + self.WEIGHTS['price_3m']))
+            if volume_momentum.get('score') is not None:
+                weighted_parts.append((volume_momentum['score'], self.WEIGHTS['volume']))
+            if relative_strength.get('score') is not None:
+                weighted_parts.append((relative_strength['score'], self.WEIGHTS['relative_strength']))
+
+            if not weighted_parts:
+                return self._create_neutral_result(ticker, calculation_date)
+
+            total_weight = sum(weight for _, weight in weighted_parts)
+            momentum_score = sum(val * weight for val, weight in weighted_parts) / total_weight
             
             # 限制在0-1範圍
             momentum_score = max(0.0, min(1.0, momentum_score))
@@ -217,31 +224,35 @@ class MomentumFilter:
         """
         try:
             prices = data['Close']
+            price_now = prices.iloc[-1] if len(prices) > 0 else None
             
             # 1個月變化（約21個交易日）
-            if len(prices) >= 21:
+            if price_now is not None and len(prices) >= 21:
                 price_1m_ago = prices.iloc[-21]
-                price_now = prices.iloc[-1]
                 change_1m = ((price_now - price_1m_ago) / price_1m_ago) * 100
+                score_1m = self._normalize_percentage(change_1m, max_value=30.0)
             else:
-                change_1m = 0.0
+                change_1m = None
+                score_1m = None
             
-            # 3個月變化（約63個交易日）
-            if len(prices) >= 63:
+            # 3個月變化（約63個交易日；不足時保留 None，不以 1M 冒充 — H-01）
+            if price_now is not None and len(prices) >= 63:
                 price_3m_ago = prices.iloc[-63]
                 change_3m = ((price_now - price_3m_ago) / price_3m_ago) * 100
+                score_3m = self._normalize_percentage(change_3m, max_value=30.0)
             else:
-                change_3m = change_1m  # 降級使用1個月數據
+                change_3m = None
+                score_3m = None
             
-            # 轉換為0-1得分
-            # 假設±30%為極端值
-            score_1m = self._normalize_percentage(change_1m, max_value=30.0)
-            score_3m = self._normalize_percentage(change_3m, max_value=30.0)
-            
-            # 加權平均
-            score = score_1m * 0.6 + score_3m * 0.4
-            
-            logger.debug(f"  價格動量: 1M={change_1m:.2f}%, 3M={change_3m:.2f}%, 得分={score:.4f}")
+            # 僅按實際可用項目加權
+            if score_1m is not None and score_3m is not None:
+                score = score_1m * 0.6 + score_3m * 0.4
+            elif score_1m is not None:
+                score = score_1m
+            elif score_3m is not None:
+                score = score_3m
+            else:
+                score = None
             
             return {
                 'score': score,
@@ -251,7 +262,7 @@ class MomentumFilter:
             
         except Exception as e:
             logger.warning(f"! 價格動量計算失敗: {e}")
-            return {'score': 0.5, 'change_1m': 0.0, 'change_3m': 0.0}
+            return {'score': None, 'change_1m': None, 'change_3m': None}
     
     def _calculate_volume_momentum(self, data: pd.DataFrame) -> Dict:
         """
@@ -274,9 +285,9 @@ class MomentumFilter:
                 if previous_avg > 0:
                     volume_ratio = (recent_avg / previous_avg - 1) * 100
                 else:
-                    volume_ratio = 0.0
+                    return {'score': None, 'trend': None}
             else:
-                volume_ratio = 0.0
+                return {'score': None, 'trend': None}
             
             # 轉換為0-1得分
             # 假設±50%為極端值
@@ -291,7 +302,7 @@ class MomentumFilter:
             
         except Exception as e:
             logger.warning(f"! 成交量動量計算失敗: {e}")
-            return {'score': 0.5, 'trend': 0.0}
+            return {'score': None, 'trend': None}
     
     def _calculate_relative_strength(self,
                                      data: pd.DataFrame,
@@ -306,10 +317,10 @@ class MomentumFilter:
             }
         """
         try:
-            # 如果沒有基準數據，返回中性得分
+            # 如果沒有基準數據，返回 None（不偽造 0.5 中性分 — H-01）
             if benchmark_data is None or len(benchmark_data) < 63:
-                logger.debug("  相對強度: 無基準數據，使用中性得分")
-                return {'score': 0.5, 'rs_value': 0.0}
+                logger.debug("  相對強度: 無基準數據，標記為不可用")
+                return {'score': None, 'rs_value': None}
             
             # 計算3個月收益率
             stock_prices = data['Close']
@@ -324,7 +335,7 @@ class MomentumFilter:
                 # 相對強度 = 股票收益 - 基準收益
                 rs_value = stock_return - benchmark_return
             else:
-                rs_value = 0.0
+                return {'score': None, 'rs_value': None}
             
             # 轉換為0-1得分
             # 假設±20%為極端值
@@ -339,7 +350,7 @@ class MomentumFilter:
             
         except Exception as e:
             logger.warning(f"! 相對強度計算失敗: {e}")
-            return {'score': 0.5, 'rs_value': 0.0}
+            return {'score': None, 'rs_value': None}
     
     def _normalize_percentage(self, value: float, max_value: float) -> float:
         """

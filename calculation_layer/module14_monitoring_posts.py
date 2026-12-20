@@ -154,21 +154,26 @@ class MonitoringPostsCalculator:
             post2_status = "未評估（缺比較基準）"
 
             # ========== 崗位3: 隱含波動率監察 ==========
-            # 動態閾值：VIX + 10%（更適合美國市場）
-            # 原因：不同股票的正常IV差異大（科技股30-50%，大盤股20-35%）
-            iv_threshold = vix + 10.0 if vix > 0 else 40.0  # 降級到固定40%
-            if iv > iv_threshold:
-                alerts += 1
-                post3_status = "! 警報"
-                logger.warning(f"! 崗位3警報: IV過高 ({iv:.2f}% > {iv_threshold:.2f}%)")
+            # 動態閾值：VIX + 10%（缺 VIX 不預設固定 40% — H-01）
+            if vix is None or vix <= 0:
+                iv_threshold = None
+                post3_status = "未評估（缺 VIX 基準）"
+                post3_note = "缺少有效 VIX，無法計算動態閾值"
             else:
-                post3_status = "OK 正常"
+                iv_threshold = vix + 10.0
+                if iv > iv_threshold:
+                    alerts += 1
+                    post3_status = "! 警報"
+                    logger.warning(f"! 崗位3警報: IV過高 ({iv:.2f}% > {iv_threshold:.2f}%)")
+                else:
+                    post3_status = "OK 正常"
+                post3_note = f'動態閾值 (VIX {vix:.1f}% + 10%)'
             post_details['post3'] = {
                 'name': '隱含波動率監察',
                 'value': iv,
                 'threshold': iv_threshold,
                 'status': post3_status,
-                'note': f'動態閾值 (VIX {vix:.1f}% + 10%)'
+                'note': post3_note
             }
             
             # Short and long positions use different Delta checks.
@@ -305,7 +310,7 @@ class MonitoringPostsCalculator:
             }
             
             # ========== 崗位9: 派息日期監察 ==========
-            post9_status = "OK 正常"
+            post9_status = "未評估（缺派息日）"
             days_to_dividend = None
             if dividend_date:
                 try:
@@ -316,8 +321,10 @@ class MonitoringPostsCalculator:
                         alerts += 1
                         post9_status = "! 警報"
                         logger.warning(f"! 崗位9警報: {days_to_dividend}天後派息 ({dividend_date})")
-                except:
-                    pass
+                    else:
+                        post9_status = "OK 正常"
+                except (ValueError, TypeError):
+                    post9_status = "未評估（日期無效）"
             post_details['post9'] = {
                 'name': '派息日監察',
                 'value': dividend_date if dividend_date else "N/A",
@@ -327,7 +334,7 @@ class MonitoringPostsCalculator:
             }
             
             # ========== 崗位10: 業績發布日監察 ==========
-            post10_status = "OK 正常"
+            post10_status = "未評估（缺業績日）"
             days_to_earnings = None
             if earnings_date:
                 try:
@@ -338,8 +345,10 @@ class MonitoringPostsCalculator:
                         alerts += 1
                         post10_status = "! 警報"
                         logger.warning(f"! 崗位10警報: {days_to_earnings}天後業績發布 ({earnings_date})")
-                except:
-                    pass
+                    else:
+                        post10_status = "OK 正常"
+                except (ValueError, TypeError):
+                    post10_status = "未評估（日期無效）"
             post_details['post10'] = {
                 'name': '業績公佈監察',
                 'value': earnings_date if earnings_date else "N/A",
@@ -349,7 +358,7 @@ class MonitoringPostsCalculator:
             }
             
             # ========== 崗位11: 到期日監察（三不買原則+金曹建議）==========
-            post11_status = "OK 正常"
+            post11_status = "未評估（缺到期日）"
             days_to_expiration = None
             expiration_category = "未知"
             theta_warning = ""
@@ -390,8 +399,8 @@ class MonitoringPostsCalculator:
                         theta_warning = "時間價值過高，買入成本貴（三不買原則）"
                         logger.warning(f"! 崗位11警報: {days_to_expiration}天後到期 - {theta_warning}")
                     
-                except:
-                    pass
+                except (ValueError, TypeError):
+                    post11_status = "未評估（日期無效）"
             
             post_details['post11'] = {
                 'name': '到期日監察',
@@ -406,7 +415,9 @@ class MonitoringPostsCalculator:
             
             # ========== 崗位12: 市場情緒監察(VIX) ==========
             vix_threshold = 25.0
-            if vix > vix_threshold:
+            if vix is None or vix <= 0:
+                post12_status = "未評估（缺 VIX）"
+            elif vix > vix_threshold:
                 alerts += 1
                 post12_status = "! 警報"
                 logger.warning(f"! 崗位12警報: VIX指數過高 ({vix:.2f})")
@@ -472,7 +483,7 @@ class MonitoringPostsCalculator:
     
     @staticmethod
     def _validate_inputs(stock_price: float, option_premium: float, iv: float, 
-                        delta: Optional[float], volume: int, bid_ask_spread: float, atr: float, vix: float) -> bool:
+                        delta: Optional[float], volume: int, bid_ask_spread: float, atr: float, vix: Optional[float]) -> bool:
         logger.info("驗證輸入參數...")
         
         # 詳細記錄輸入值用於調試
@@ -480,14 +491,17 @@ class MonitoringPostsCalculator:
         logger.debug(f"  delta={delta}, volume={volume}, bid_ask_spread={bid_ask_spread}")
         logger.debug(f"  atr={atr}, vix={vix}")
         
-        params = [stock_price, option_premium, iv, bid_ask_spread, atr, vix]
+        params = [stock_price, option_premium, iv, bid_ask_spread, atr]
         if not all(isinstance(x, (int, float)) for x in params):
             # 找出哪個參數類型錯誤
             for name, val in [('stock_price', stock_price), ('option_premium', option_premium), 
                               ('iv', iv), ('bid_ask_spread', bid_ask_spread),
-                              ('atr', atr), ('vix', vix)]:
+                              ('atr', atr)]:
                 if not isinstance(val, (int, float)):
                     logger.error(f"  x 參數類型錯誤: {name}={val} (type: {type(val).__name__})")
+            return False
+        if vix is not None and (not isinstance(vix, (int, float)) or not math.isfinite(vix)):
+            logger.error(f"  x 參數類型錯誤: vix={vix} (type: {type(vix).__name__})")
             return False
         
         if stock_price <= 0:

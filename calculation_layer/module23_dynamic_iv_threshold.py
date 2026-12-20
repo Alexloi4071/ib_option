@@ -47,39 +47,39 @@ logger = logging.getLogger(__name__)
 @dataclass
 class IVThresholdResult:
     """IV閾值計算結果"""
-    current_iv: float
-    high_threshold: float
-    low_threshold: float
-    median_iv: float
-    status: str  # '高於歷史水平', '低於歷史水平', '正常範圍'
+    current_iv: Optional[float]
+    high_threshold: Optional[float]
+    low_threshold: Optional[float]
+    median_iv: Optional[float]
+    status: str  # '高於歷史水平', '低於歷史水平', '正常範圍', 'unavailable'
     data_quality: str  # 'sufficient', 'limited', 'insufficient'
     historical_days: int
     calculation_date: str
     
     # 額外信息
-    percentile_75: float = 0.0
-    percentile_25: float = 0.0
-    iv_min: float = 0.0
-    iv_max: float = 0.0
+    percentile_75: Optional[float] = None
+    percentile_25: Optional[float] = None
+    iv_min: Optional[float] = None
+    iv_max: Optional[float] = None
     
     # 新增: 可靠性標記和警告 (Requirements 5.1, 5.4)
-    reliability: str = 'unknown'  # 'reliable', 'moderate', 'unreliable'
+    reliability: str = 'unknown'  # 'reliable', 'moderate', 'unreliable', 'unavailable'
     warning: Optional[str] = None  # 數據不足警告
     
     def to_dict(self) -> Dict:
         result = {
-            'current_iv': round(self.current_iv, 2),
-            'high_threshold': round(self.high_threshold, 2),
-            'low_threshold': round(self.low_threshold, 2),
-            'median_iv': round(self.median_iv, 2),
+            'current_iv': round(self.current_iv, 2) if self.current_iv is not None else None,
+            'high_threshold': round(self.high_threshold, 2) if self.high_threshold is not None else None,
+            'low_threshold': round(self.low_threshold, 2) if self.low_threshold is not None else None,
+            'median_iv': round(self.median_iv, 2) if self.median_iv is not None else None,
             'status': self.status,
             'data_quality': self.data_quality,
             'historical_days': self.historical_days,
             'calculation_date': self.calculation_date,
-            'percentile_75': round(self.percentile_75, 2),
-            'percentile_25': round(self.percentile_25, 2),
-            'iv_min': round(self.iv_min, 2),
-            'iv_max': round(self.iv_max, 2),
+            'percentile_75': round(self.percentile_75, 2) if self.percentile_75 is not None else None,
+            'percentile_25': round(self.percentile_25, 2) if self.percentile_25 is not None else None,
+            'iv_min': round(self.iv_min, 2) if self.iv_min is not None else None,
+            'iv_max': round(self.iv_max, 2) if self.iv_max is not None else None,
             'reliability': self.reliability
         }
         if self.warning:
@@ -154,23 +154,37 @@ class DynamicIVThresholdCalculator:
     
     def calculate_thresholds(
         self,
-        current_iv: float,
+        current_iv: Optional[float],
         historical_iv: Optional[Union[pd.Series, List[float], np.ndarray]] = None,
-        vix: float = 20.0
+        vix: Optional[float] = None
     ) -> IVThresholdResult:
         """
         計算動態IV閾值
         
         參數:
-            current_iv: 當前IV（百分比形式，如 25.5 表示 25.5%）
+            current_iv: 當前IV（百分比形式，如 25.5 表示 25.5%）；缺值則回傳 unavailable
             historical_iv: 歷史IV數據（過去252天）
-            vix: VIX指數（用於靜態閾值降級）
+            vix: VIX指數（用於靜態閾值降級；缺值不預設 20.0 — H-01）
         
         返回:
             IVThresholdResult: 閾值計算結果
         """
+        calculation_date = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         try:
             logger.info(f"開始動態IV閾值計算...")
+            if current_iv is None or not is_valid_numeric(current_iv) or float(current_iv) <= 0:
+                return IVThresholdResult(
+                    current_iv=None,
+                    high_threshold=None,
+                    low_threshold=None,
+                    median_iv=None,
+                    status='unavailable',
+                    data_quality='insufficient',
+                    historical_days=0,
+                    calculation_date=calculation_date,
+                    reliability='unavailable',
+                    warning='缺少有效 current_iv，無法計算 IV 閾值',
+                )
             
             # 修復：確保 current_iv 是百分比形式
             # 如果 current_iv < 1.0，則認為是小數形式，轉換為百分比
@@ -179,8 +193,6 @@ class DynamicIVThresholdCalculator:
                 logger.info(f"  當前IV格式轉換: 小數 -> 百分比")
             
             logger.info(f"  當前IV: {current_iv:.2f}%")
-            
-            calculation_date = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             
             # 檢查歷史數據是否存在
             if historical_iv is None or len(historical_iv) == 0:
@@ -281,18 +293,41 @@ class DynamicIVThresholdCalculator:
     
     def _calculate_static_thresholds(
         self,
-        current_iv: float,
-        vix: float,
+        current_iv: Optional[float],
+        vix: Optional[float],
         calculation_date: str
     ) -> IVThresholdResult:
         """
-        計算靜態閾值（基於VIX）
-        
-        修復說明 (2025-12-07):
-        - 原邏輯: 高閾值 = VIX + 10%，低閾值 = VIX - 10%
-        - 問題: 當 VIX=15.41 時，高閾值=25.41%，但個股 IV 可能遠高於 VIX
-        - 修復: 使用 max(VIX, current_iv) 作為基準，確保閾值範圍合理
+        計算靜態閾值（基於VIX）；缺少有效 VIX 時不偽造預設 20.0 (H-01)。
         """
+        if vix is None or not is_valid_numeric(vix) or float(vix) <= 0:
+            warning = "歷史數據不足且缺少有效 VIX，無法計算靜態 IV 閾值"
+            logger.warning(f"  ! {warning}")
+            return IVThresholdResult(
+                current_iv=current_iv,
+                high_threshold=None,
+                low_threshold=None,
+                median_iv=None,
+                status='unavailable',
+                data_quality='insufficient',
+                historical_days=0,
+                calculation_date=calculation_date,
+                reliability='unavailable',
+                warning=warning,
+            )
+        if current_iv is None or not is_valid_numeric(current_iv) or float(current_iv) <= 0:
+            return IVThresholdResult(
+                current_iv=None,
+                high_threshold=None,
+                low_threshold=None,
+                median_iv=None,
+                status='unavailable',
+                data_quality='insufficient',
+                historical_days=0,
+                calculation_date=calculation_date,
+                reliability='unavailable',
+                warning='缺少有效 current_iv，無法計算靜態 IV 閾值',
+            )
         
         # 修復: 使用 VIX 和當前 IV 的較大值作為基準
         # 這樣可以避免高閾值低於當前 IV 的不合理情況
@@ -355,6 +390,13 @@ class DynamicIVThresholdCalculator:
         - 統一處理動態閾值和靜態閾值的狀態判斷
         - 確保狀態和建議一致
         """
+        if result.current_iv is None or result.high_threshold is None or result.low_threshold is None:
+            return {
+                'action': 'Unavailable',
+                'reason': result.warning or '缺少有效 IV 或閾值基準',
+                'strategies': [],
+                'confidence': 'Unavailable',
+            }
         # 統一判斷: 檢查是否高於高閾值或低於低閾值
         is_high = result.current_iv > result.high_threshold
         is_low = result.current_iv < result.low_threshold

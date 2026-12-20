@@ -77,9 +77,24 @@ def evaluate_entry_exit_timing(
         roll.append("near_expiry_review")
     if is_short_premium and crush:
         roll.append("event_iv_crush_or_assignment_review")
+    has_any_input = any(
+        value is not None for value in (
+            spread_pct, days_to_expiration, event_days, expected_move_pct,
+            breakeven_move_pct, trend_confirmation, entry_trigger, rank, iv_rv_ratio,
+            iv_crush_risk,
+        )
+    )
+    if not has_any_input:
+        reasons.append("insufficient_timing_inputs")
+        status = "unavailable"
+        entry_action = "unavailable"
+    else:
+        status = "wait" if wait else "ready"
+        entry_action = "wait" if wait else "consider_entry"
+
     return {
-        "status": "wait" if wait else "ready",
-        "entry_action": "wait" if wait else "consider_entry",
+        "status": status,
+        "entry_action": entry_action,
         "entry_trigger": trigger,
         "trend_confirmation": trend_ok,
         "iv_context": {"rank_or_percentile": rank, "implied_vs_realized_ratio": iv_rv_ratio},

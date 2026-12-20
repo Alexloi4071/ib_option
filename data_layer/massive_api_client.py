@@ -171,21 +171,37 @@ class MassiveAPIClient:
                 logger.warning(f"! Massive API 未獲取到 {ticker} 的報價")
                 return None
             
-            # 解析響應 (根據實際 API 響應格式調整)
+            # 解析響應（缺失保留 None，不偽造 0 — H-01）
+            def _opt_float(val):
+                if val in (None, '', '-'):
+                    return None
+                try:
+                    return float(val)
+                except (ValueError, TypeError):
+                    return None
+
+            def _opt_int(val):
+                if val in (None, '', '-'):
+                    return None
+                try:
+                    return int(float(val))
+                except (ValueError, TypeError):
+                    return None
+
             result = {
                 'ticker': ticker,
-                'current_price': float(data.get('price', data.get('lastPrice', data.get('close', 0)))),
-                'open': float(data.get('open', 0)),
-                'high': float(data.get('high', 0)),
-                'low': float(data.get('low', 0)),
-                'volume': int(data.get('volume', 0)),
-                'previous_close': float(data.get('previousClose', data.get('prevClose', 0))),
-                'change': float(data.get('change', 0)),
-                'change_percent': float(data.get('changePercent', data.get('percentChange', 0))),
+                'current_price': _opt_float(data.get('price', data.get('lastPrice', data.get('close')))),
+                'open': _opt_float(data.get('open')),
+                'high': _opt_float(data.get('high')),
+                'low': _opt_float(data.get('low')),
+                'volume': _opt_int(data.get('volume')),
+                'previous_close': _opt_float(data.get('previousClose', data.get('prevClose'))),
+                'change': _opt_float(data.get('change')),
+                'change_percent': _opt_float(data.get('changePercent', data.get('percentChange'))),
                 'data_source': 'Massive API'
             }
             
-            if result['current_price'] > 0:
+            if result['current_price'] is not None and result['current_price'] > 0:
                 logger.info(f"* 成功獲取 {ticker} 報價: ${result['current_price']:.2f}")
                 return result
             else:
@@ -336,14 +352,14 @@ class MassiveAPIClient:
             
             result = {
                 'ticker': ticker,
-                'company_name': data.get('name', data.get('companyName', '')),
-                'sector': data.get('sector', ''),
-                'industry': data.get('industry', ''),
-                'market_cap': data.get('marketCap', 0),
-                'pe_ratio': data.get('peRatio', data.get('pe', 0)),
-                'eps': data.get('eps', 0),
-                'beta': data.get('beta', 0),
-                'dividend_yield': data.get('dividendYield', 0),
+                'company_name': data.get('name', data.get('companyName')) or None,
+                'sector': data.get('sector') or None,
+                'industry': data.get('industry') or None,
+                'market_cap': data.get('marketCap'),
+                'pe_ratio': data.get('peRatio', data.get('pe')),
+                'eps': data.get('eps'),
+                'beta': data.get('beta'),
+                'dividend_yield': data.get('dividendYield'),
                 'data_source': 'Massive API'
             }
             
