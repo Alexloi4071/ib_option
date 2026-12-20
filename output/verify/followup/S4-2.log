@@ -1,0 +1,18 @@
+Task: S4-2 Four-way option P/L error attribution via Greeks Taylor decomposition
+Base commit: 1836a7b
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/pnl_error_attribution.py (new): decomposes closed option trade P/L into Delta/Gamma/Vega/Theta/Cost contributions and classifies each outcome into direction_miss, magnitude_or_timing_miss, volatility_crush_or_overpay, liquidity_slippage_drag, profit_on_thesis, or insufficient_inputs (fail-closed); summarize_error_attribution() aggregates counts, shares, total net P/L, and breakdowns by strategy/iv_regime/dte_bucket/event_flag.
+- tests/test_s42_error_attribution.py: tests all 4 loss causes, win case, missing-input fail-closed behavior, and tag-grouped summary.
+
+Commands:
+python -m pytest -q --tb=short tests/test_s42_error_attribution.py
+python -m compileall -q calculation_layer/pnl_error_attribution.py
+git diff --cached --check
+
+Results:
+- pytest: 1 passed in 0.39s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.
