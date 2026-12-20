@@ -7,8 +7,14 @@ set "PYTHON_EXE=%~dp0.venv3135\Scripts\python.exe"
 if not exist "%PYTHON_EXE%" set "PYTHON_EXE=%~dp0.venv\Scripts\python.exe"
 if not exist "%PYTHON_EXE%" set "PYTHON_EXE=python"
 
+set "IBKR_MODE=%~1"
+if /I not "%IBKR_MODE%"=="--paper" if /I not "%IBKR_MODE%"=="--live" (
+    echo 請明確指定連線模式：快速開始.bat --paper 或 快速開始.bat --live
+    exit /b 2
+)
+
 echo ========================================
-echo 期權分析系統 - 快速開始
+echo 期權分析系統 - 快速開始 (%IBKR_MODE%)
 echo ========================================
 echo.
 echo 請選擇操作:
@@ -32,26 +38,26 @@ if "%choice%"=="7" exit /b 0
 goto INVALID
 
 :AAPL
-"%PYTHON_EXE%" main.py --ticker AAPL
+"%PYTHON_EXE%" main.py --ticker AAPL %IBKR_MODE%
 goto FINISH
 
 :MSFT
-"%PYTHON_EXE%" main.py --ticker MSFT
+"%PYTHON_EXE%" main.py --ticker MSFT %IBKR_MODE%
 goto FINISH
 
 :TSLA
-"%PYTHON_EXE%" main.py --ticker TSLA
+"%PYTHON_EXE%" main.py --ticker TSLA %IBKR_MODE%
 goto FINISH
 
 :NVDA
-"%PYTHON_EXE%" main.py --ticker NVDA
+"%PYTHON_EXE%" main.py --ticker NVDA %IBKR_MODE%
 goto FINISH
 
 :CUSTOM
 set "ticker="
 set /p "ticker=請輸入股票代碼 (例: AAPL): "
 if not defined ticker goto INVALID
-"%PYTHON_EXE%" main.py --ticker "%ticker%"
+"%PYTHON_EXE%" main.py --ticker "%ticker%" %IBKR_MODE%
 goto FINISH
 
 :HELP

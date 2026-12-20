@@ -28,7 +28,7 @@ from calculation_layer.module30_unusual_activity import UnusualActivityAnalyzer
 from calculation_layer.module24_technical_direction import TechnicalDirectionAnalyzer
 from calculation_layer.module34_volume_profile import VolumeProfileAnalyzer
 from calculation_layer.cross_ticker_ranker import screen_and_rank
-from data_layer.ibkr_client import IBKRClient, resolve_ibkr_connection_target # Import Client Wrapper
+from data_layer.ibkr_client import IBKRClient, validate_ibkr_session_target # Import Client Wrapper
 from data_layer.sqlite_manager import SQLiteManager
 from main import OptionsAnalysisSystem # Import System
 from output_layer.output_manager import write_text_atomic
@@ -207,7 +207,7 @@ class ScannerService:
         if self.ibkr_mode is None:
             logger.error("IBKR session not stated; use --live or --paper before connecting.")
             return False
-        target = resolve_ibkr_connection_target(
+        target = validate_ibkr_session_target(
             mode=self.ibkr_mode,
             host=SETTINGS.IBKR_HOST,
         )

@@ -298,28 +298,21 @@ def validate_ibkr_session_target(
     """Resolve and verify one immutable Gateway/TWS session target.
 
     A mode statement is meaningful only when the selected port belongs to that
-    mode.  A custom port is accepted when it is the explicit mode-specific
-    environment override.  An opposite-mode or otherwise unknown port is
-    rejected before an API client can be constructed.
+    mode.  Opposite-mode and unknown ports are rejected before an API client
+    can be constructed, even if an environment override attempts to alias them.
     """
     target = resolve_ibkr_connection_target(mode=mode, host=host, port=port)
     normalized_mode = target['mode']
     selected_port = int(target['port'])
-    if selected_port in _IBKR_MODE_PORTS[normalized_mode]:
-        target['session_verification'] = 'verified_standard_port'
-        return target
-
-    env_key = 'IBKR_PORT_LIVE' if normalized_mode == 'live' else 'IBKR_PORT_PAPER'
-    configured_port = int(os.getenv(env_key, str(4001 if normalized_mode == 'live' else 4002)))
-    if selected_port == configured_port:
-        target['session_verification'] = 'verified_configured_override'
-        return target
-
     opposite_mode = 'paper' if normalized_mode == 'live' else 'live'
     if selected_port in _IBKR_MODE_PORTS[opposite_mode]:
         raise ValueError(
             f"IBKR port {selected_port} contradicts stated {normalized_mode} mode"
         )
+    if selected_port in _IBKR_MODE_PORTS[normalized_mode]:
+        target['session_verification'] = 'verified_standard_port'
+        return target
+
     raise ValueError(
         f"IBKR port {selected_port} is unknown for stated {normalized_mode} mode"
     )
@@ -671,7 +664,7 @@ class IBKRClient:
         if not IB_INSYNC_AVAILABLE:
             raise ImportError("ib_insync 未安裝，無法使用 IBKR 功能")
         
-        connection_target = resolve_ibkr_connection_target(mode=mode, host=host, port=port)
+        connection_target = validate_ibkr_session_target(mode=mode, host=host, port=port)
         self.host = connection_target['host']
         port = connection_target['port']
         

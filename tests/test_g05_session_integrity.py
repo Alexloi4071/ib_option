@@ -95,3 +95,35 @@ def test_evidence_session_namespaces_explicit_paper_artifacts(tmp_path):
     assert "rankings\\paper\\" in ranking_path or "rankings/paper/" in ranking_path
     assert "collections\\paper\\" in collection_path or "collections/paper/" in collection_path
 
+
+def test_h03_opposite_mode_port_refused_even_with_env_override(monkeypatch):
+    monkeypatch.setenv("IBKR_PORT_PAPER", "4001")
+    monkeypatch.setenv("IBKR_PORT_LIVE", "4002")
+    with pytest.raises(ValueError, match="contradicts stated paper"):
+        validate_ibkr_session_target("paper", host="127.0.0.1", port=4001)
+    with pytest.raises(ValueError, match="contradicts stated live"):
+        validate_ibkr_session_target("live", host="127.0.0.1", port=4002)
+    with pytest.raises(ValueError, match="contradicts stated paper"):
+        IBKRClient(host="127.0.0.1", port=4001, mode="paper", client_id=12)
+    with pytest.raises(ValueError, match="contradicts stated live"):
+        IBKRClient(host="127.0.0.1", port=4002, mode="live", client_id=12)
+
+
+def test_h03_live_evidence_session_never_writes_into_paper_dir(tmp_path):
+    from scripts.run_rth_option_evidence_session import run
+
+    result = run(argparse.Namespace(
+        tickers=["AAPL"], expiration=["2027-01-15"], limit=1,
+        output_dir=str(tmp_path / "sessions"),
+        ranking_output_dir=str(tmp_path / "rankings"),
+        collection_output_dir=str(tmp_path / "paper_rth"),
+        child_timeout=1.0, dry_run=True, live=True, ibkr_mode="live",
+        user_report_dir=None,
+    ))
+    command = result["events"][0]["command"]
+    collection_path = command[command.index("--collection-batch-output") + 1]
+    assert "paper_rth" not in collection_path
+    assert "live_rth" in collection_path
+    assert "paper" not in result["artifacts"]["merged_collection"]
+    assert "live" in result["artifacts"]["merged_collection"]
+

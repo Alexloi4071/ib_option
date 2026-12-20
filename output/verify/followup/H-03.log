@@ -1,0 +1,25 @@
+Task: H-03 Session sealing
+Base commit: 452982f
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- data_layer/ibkr_client.py: validate_ibkr_session_target allowed env-override to alias opposite-mode ports -> opposite-mode ports are rejected FIRST even with IBKR_PORT_PAPER/IBKR_PORT_LIVE overrides; unknown ports rejected before client construction. IBKRClient.__init__ now calls validate_ibkr_session_target (was resolve_ibkr_connection_target).
+- scanner_service.py: _connect_if_needed now imports and calls validate_ibkr_session_target (was resolve_ibkr_connection_target).
+- scripts/run_rth_option_evidence_session.py: --collection-output-dir defaults to mode-appropriate dir (output/live_rth for --live, output/paper_rth for --paper), redirects accidental paper_rth under --live to live_rth, and passes collection_root (not parent collection_dir) to _refresh_collection_rollups.
+- scripts/run_rth_option_evidence_session.bat: passes output\live_rth for --live and output\paper_rth for --paper.
+- run_web_ui.bat and 啟動WebUI.bat: require OPTION_WEB_ENABLE=1 before launching server (exit 2 otherwise).
+- 快速開始.bat: requires explicit --paper or --live argument (exit 2 otherwise) and forwards it to main.py.
+- tests/test_g05_session_integrity.py: added H-03 acceptance tests verifying paper+4001/live+4002 refused even with env override and live never writes into paper_rth.
+
+Note: scripts/wp0_live_batch_20261201.ps1 is a dated 2026-12-01 archive helper and was left untouched in this commit.
+
+Commands:
+python -m pytest -q --tb=short tests/test_g05_session_integrity.py tests/test_ibkr_connection_target.py tests/test_rth_option_evidence_session.py tests/test_scanner_phase7_workflow.py
+python -m compileall -q data_layer/ibkr_client.py scanner_service.py scripts/run_rth_option_evidence_session.py
+git diff --cached --check
+
+Results:
+- 41 passed, 1 existing eventkit warning in 13.59s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

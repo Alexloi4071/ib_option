@@ -1,5 +1,9 @@
 @echo off
 chcp 65001 >nul
+if not "%OPTION_WEB_ENABLE%"=="1" (
+    echo Web UI is disabled by default. Set OPTION_WEB_ENABLE=1 to launch explicitly.
+    exit /b 2
+)
 echo ========================================
 echo 期權分析系統 - Web UI 啟動
 echo ========================================

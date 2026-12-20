@@ -59,7 +59,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--limit", type=positive_int, default=40)
     parser.add_argument("--output-dir", default="output/rth_evidence_sessions")
     parser.add_argument("--ranking-output-dir", default="output/cross_ticker_rankings")
-    parser.add_argument("--collection-output-dir", default="output/paper_rth")
+    parser.add_argument("--collection-output-dir", default=None,
+                        help="Optional root for collection archives; defaults to output/paper_rth for --paper or output/live_rth for --live.")
     parser.add_argument("--user-report-dir", default=None,
                         help="Optional root for the single-ticker TXT report; normally output/.")
     parser.add_argument("--child-timeout", type=positive_finite_float, default=1800.0)
@@ -392,10 +393,17 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
     preview_path = collection_dir / f"label_preview_{stamp}_rth_evidence.json"
     date_stamp = datetime.now().strftime("%Y%m%d")
     merged_path = collection_dir / f"collection_{date_stamp}_all_replay_merged.json"
-    empirical_path = collection_dir / f"empirical_{date_stamp}_all_replay.json"
-    reconciliation_path = collection_dir / f"reconciliation_{stamp}_rth_evidence.json"
-    python = sys.executable
     mode = getattr(args, "ibkr_mode", None)
+    raw_collection_dir = getattr(args, "collection_output_dir", None)
+    if raw_collection_dir:
+        collection_dir = Path(raw_collection_dir)
+        # Never allow --live to write into a paper_rth directory even if passed implicitly.
+        if mode == "live" and collection_dir.name.lower() == "paper_rth":
+            collection_dir = collection_dir.parent / "live_rth"
+    else:
+        collection_dir = Path("output/live_rth" if mode == "live" else "output/paper_rth" if mode == "paper" else "output/unknown_rth")
+    collection_dir.mkdir(parents=True, exist_ok=True)
+    python = sys.executable
     session_root = ranking_dir / (mode or "unknown")
     collection_root = collection_dir / (mode or "unknown")
     session_root.mkdir(parents=True, exist_ok=True)
@@ -471,7 +479,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         session["events"].append({"label": "quote_replay_preview", "status": "skipped_ranking_failed", "read_only": True,
                                   "automatic_label_apply": False})
     session["events"].append(_refresh_collection_rollups(
-        collection_dir, merged_path, empirical_path, dry_run=args.dry_run,
+        collection_root, merged_path, empirical_path, dry_run=args.dry_run,
     ))
     session["events"].append(_run_child("document_reconciliation", audit_command, timeout=300, dry_run=args.dry_run))
     failed = [event for event in session["events"] if event.get("status") in {"failed", "timeout", "error"}]
