@@ -1,0 +1,23 @@
+Task: H-11 Seal legacy Web UI at module top-level (import/WSGI/ASGI) and remove mock/demo hooks
+Base commit: 0037e8b
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- web_layer/app.py: checked OPTION_WEB_ENABLE only inside __main__ (line 299), after constructing Flask app and OptionsAnalysisSystem() at import time -> moved guard right after import os/sys raising RuntimeError before any heavy imports or object construction.
+- web_ui/web_app.py: checked OPTION_WEB_ENABLE only inside __main__ (line 154), after nest_asyncio.apply(), FastAPI(), and ScannerService() -> moved guard right after import os/sys raising RuntimeError before any heavy imports or object construction.
+- web_layer/static/js/main.js: routed MOCK/DEMO/TEST tickers to /api/analyze?mock=true and skipped expirations -> removed mock/demo check; always posts to /api/analyze.
+- web_layer/templates/index.html: displayed clickable MOCK demo button -> replaced with archived legacy UI notice.
+- tests/test_web_review_api.py: previously imported web_ui.web_app unguarded at module top -> updated to opt in via fixture monkeypatch.setenv('OPTION_WEB_ENABLE', '1') and clean up sys.modules afterward.
+- tests/test_h11_web_sealing.py: verifies both web modules raise RuntimeError at import without OPTION_WEB_ENABLE=1 and checks frontend mock/demo strings are removed.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_h11_web_sealing.py tests/test_g13_web_killswitch.py tests/test_web_review_api.py
+python -m compileall -q web_layer/app.py web_ui/web_app.py
+git diff --cached --check
+
+Results:
+- pytest: 8 passed, 17 existing deprecation warnings (FastAPI on_event / asyncio) in 4.80s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

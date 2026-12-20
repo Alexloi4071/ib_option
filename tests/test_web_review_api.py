@@ -1,11 +1,24 @@
+import importlib
 import json
+import sys
 
+import pytest
 from fastapi.testclient import TestClient
-from web_ui.web_app import app
 from calculation_layer.manual_review_audit import attach_review_report, create_review_record, default_review_path, save_review_record
 
 
-def test_review_api_completes_pending_review_and_updates_persisted_report(tmp_path, monkeypatch):
+@pytest.fixture
+def app(monkeypatch):
+    monkeypatch.setenv('OPTION_WEB_ENABLE', '1')
+    sys.modules.pop('web_ui.web_app', None)
+    mod = importlib.import_module('web_ui.web_app')
+    try:
+        yield mod.app
+    finally:
+        sys.modules.pop('web_ui.web_app', None)
+
+
+def test_review_api_completes_pending_review_and_updates_persisted_report(tmp_path, monkeypatch, app):
     from config.settings import settings
     monkeypatch.setattr(settings, 'OUTPUT_DIR', str(tmp_path))
     path = default_review_path(tmp_path, 'AAPL', timestamp='20260926_120000')
@@ -37,7 +50,7 @@ def test_review_api_completes_pending_review_and_updates_persisted_report(tmp_pa
     assert saved_report['report_summary']['final_trade_plan']['review_status'] == 'modified'
 
 
-def test_review_api_rejects_final_decision_without_reviewer(tmp_path, monkeypatch):
+def test_review_api_rejects_final_decision_without_reviewer(tmp_path, monkeypatch, app):
     from config.settings import settings
     monkeypatch.setattr(settings, 'OUTPUT_DIR', str(tmp_path))
     path = default_review_path(tmp_path, 'AAPL', timestamp='20260926_120001')
@@ -46,7 +59,7 @@ def test_review_api_rejects_final_decision_without_reviewer(tmp_path, monkeypatc
     assert response.status_code == 400
 
 
-def test_review_api_lists_pending_records(tmp_path, monkeypatch):
+def test_review_api_lists_pending_records(tmp_path, monkeypatch, app):
     from config.settings import settings
     monkeypatch.setattr(settings, 'OUTPUT_DIR', str(tmp_path))
     path = default_review_path(tmp_path, 'MSFT', timestamp='20260101_010101')
@@ -57,7 +70,7 @@ def test_review_api_lists_pending_records(tmp_path, monkeypatch):
     assert response.json()['reviews'][0]['ticker'] == 'MSFT'
 
 
-def test_review_api_rejects_paths_outside_review_directories(tmp_path, monkeypatch):
+def test_review_api_rejects_paths_outside_review_directories(tmp_path, monkeypatch, app):
     from config.settings import settings
     monkeypatch.setattr(settings, 'OUTPUT_DIR', str(tmp_path))
     arbitrary = tmp_path / 'private.json'

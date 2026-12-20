@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tickerInput = document.getElementById('ticker');
     tickerInput.addEventListener('blur', async () => {
         const ticker = tickerInput.value.trim().toUpperCase();
-        if (!ticker || ticker === 'MOCK' || ticker === 'TEST') return;
+        if (!ticker) return;
 
         const expirationSelect = document.getElementById('expiration');
 
@@ -71,9 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const stockPrice = document.getElementById('stockPrice').value;
         const riskFreeRate = document.getElementById('riskFreeRate').value;
 
-        // Mock Mode Check
-        const isMock = ticker === 'MOCK' || ticker === 'DEMO' || ticker === 'TEST';
-        const apiUrl = isMock ? '/api/analyze?mock=true' : '/api/analyze';
+        const apiUrl = '/api/analyze';
 
         try {
             // Simulated Progress (visual only)

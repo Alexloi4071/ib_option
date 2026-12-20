@@ -6,6 +6,13 @@
 import os
 import sys
 
+# H-11: Seal legacy Flask app at import/WSGI/direct entry before constructing objects.
+if os.environ.get('OPTION_WEB_ENABLE') != '1':
+    raise RuntimeError(
+        'Legacy Flask Web entry is disabled by default (H-11). '
+        'Set OPTION_WEB_ENABLE=1 only for an explicitly approved session.'
+    )
+
 # Prevent Fortran runtime error (MKL library conflict)
 os.environ['KMP_DUPLICATE_LIB_OK'] = 'True'
 

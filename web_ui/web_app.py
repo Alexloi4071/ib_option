@@ -1,5 +1,12 @@
 import os
 import sys
+
+# H-11: Seal legacy FastAPI app at import/ASGI/direct entry before constructing objects.
+if os.environ.get('OPTION_WEB_ENABLE') != '1':
+    raise RuntimeError(
+        'Legacy FastAPI Web entry is disabled by default (H-11). '
+        'Set OPTION_WEB_ENABLE=1 only for an explicitly approved session.'
+    )
 import logging
 import asyncio
 from typing import List, Optional, Dict
