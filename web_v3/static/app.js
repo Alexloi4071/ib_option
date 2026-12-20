@@ -77,6 +77,96 @@ async function fetchJson(url, options) {
   return data;
 }
 
+// 0. Automated Ticker + Expiration Analysis Console
+let _pollTimer = null;
+
+document.getElementById('btn-load-expiries').addEventListener('click', async () => {
+  const ticker = document.getElementById('auto-ticker').value.trim().toUpperCase();
+  const out = document.getElementById('auto-output');
+  const sel = document.getElementById('auto-expiration');
+  if (!ticker) {
+    clear(out);
+    out.appendChild(el('p', { className: 'warn-text' }, '請先輸入股票代碼（例如 AAPL）。'));
+    return;
+  }
+  clear(out);
+  out.appendChild(el('p', { className: 'muted' }, `正在向 IBKR Paper (4002) 查詢 ${ticker} 到期日…`));
+  try {
+    const res = await fetchJson(`/api/analyze/expirations?ticker=${encodeURIComponent(ticker)}`);
+    clear(sel);
+    sel.appendChild(el('option', { value: '' }, '自動挑選到期日'));
+    for (const exp of (res.expirations || [])) {
+      sel.appendChild(el('option', { value: exp }, exp));
+    }
+    clear(out);
+    out.appendChild(kv(`${ticker} 可用到期日數`, (res.expirations || []).length, 'ok-text'));
+  } catch (err) {
+    clear(out);
+    out.appendChild(el('p', { className: 'bad-text' }, `載入到期日失敗：${err.message}`));
+  }
+});
+
+async function pollAnalysisJob(jobId) {
+  const out = document.getElementById('auto-output');
+  const btn = document.getElementById('btn-run-auto');
+  try {
+    const job = await fetchJson(`/api/analyze/status/${encodeURIComponent(jobId)}`);
+    clear(out);
+    out.appendChild(kv('任務 ID', job.job_id));
+    out.appendChild(kv('標的 / 到期日', `${job.ticker} / ${job.expiration || '自動'}`));
+    out.appendChild(kv('狀態', job.status, job.status === 'completed' ? 'ok-text' : (job.status === 'error' ? 'bad-text' : 'warn-text')));
+
+    if (job.status === 'queued' || job.status === 'running') {
+      out.appendChild(el('p', { className: 'muted' }, '正在執行完整分析流程（抓數據 → 68% 區間 → 四方向評分 → Net EV → 自動存檔）…'));
+      _pollTimer = setTimeout(() => pollAnalysisJob(jobId), 2000);
+      return;
+    }
+
+    btn.disabled = false;
+    if (job.status === 'error') {
+      out.appendChild(el('p', { className: 'bad-text' }, job.error || '分析執行失敗'));
+      return;
+    }
+    const r = job.result || {};
+    out.appendChild(kv('目前股價', r.current_price ?? 'unavailable'));
+    out.appendChild(kv('最終決策', r.trade_recommendation || 'NO_TRADE', r.trade_recommendation === 'TRADE' ? 'ok-text' : 'warn-text'));
+    out.appendChild(kv('建議策略', r.recommended_strategy || 'Observe / Wait'));
+    out.appendChild(kv('建議行使價', r.recommended_strike ?? '無（未通過或觀望）'));
+    out.appendChild(kv('理由 / 說明', r.trade_reason || '—'));
+    loadOverview().catch(() => {});
+    loadArchive().catch(() => {});
+  } catch (err) {
+    btn.disabled = false;
+    clear(out);
+    out.appendChild(el('p', { className: 'bad-text' }, `查詢狀態失敗：${err.message}`));
+  }
+}
+
+document.getElementById('form-auto-analyze').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (_pollTimer) clearTimeout(_pollTimer);
+  const ticker = document.getElementById('auto-ticker').value.trim().toUpperCase();
+  const expiration = document.getElementById('auto-expiration').value.trim() || null;
+  const useIbkr = document.getElementById('auto-use-ibkr').checked;
+  const out = document.getElementById('auto-output');
+  const btn = document.getElementById('btn-run-auto');
+  btn.disabled = true;
+  clear(out);
+  out.appendChild(el('p', { className: 'muted' }, `已送出 ${ticker} 自動分析任務…`));
+  try {
+    const res = await fetchJson('/api/analyze/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticker, expiration, use_ibkr: useIbkr }),
+    });
+    pollAnalysisJob(res.job_id);
+  } catch (err) {
+    btn.disabled = false;
+    clear(out);
+    out.appendChild(el('p', { className: 'bad-text' }, err.message));
+  }
+});
+
 // 1. Overview
 async function loadOverview() {
   const data = await fetchJson('/api/overview');

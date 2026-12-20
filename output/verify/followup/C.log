@@ -1,0 +1,19 @@
+Task: Batch C Upgrade web_v3 default tab to one-click automated Ticker+Expiration analysis console
+Base commit: 4c654bc
+Date: 2026-12-20
+IBKR connection: isolated read-only Paper 4002 subprocess (zero orders)
+
+Old behavior -> New behavior:
+- web_v3 default tab previously showed manual calculators requiring stock_price/IV/fundamental inputs instead of calling the automated analysis pipeline -> added isolated subprocess runner scripts/run_web_v3_analysis.py (invokes OptionsAnalysisSystem.run_complete_analysis read-only with PAPER 4002 and auto-refreshes output/feature_store/), added /api/analyze/expirations, /api/analyze/run, and /api/analyze/status/{job_id} in web_v3/app.py with strict ticker/expiry/job-id validation, made '自動分析主控台' (Ticker + Expiration + auto-load from IBKR) the default Tab 1, and moved manual calculators to optional 'What-If 試算' / 'What-If 環境' tabs.
+- tests/test_s7_web_v3.py: verifies default auto-analyze console markup, input validation (400/404), and subprocess CLI help.
+
+Commands:
+python -m pytest -q --tb=short tests/test_s7_web_v3.py
+python -m compileall -q web_v3/app.py scripts/run_web_v3_analysis.py
+git diff --cached --check
+
+Results:
+- pytest: 6 passed, 1 warning (eventkit asyncio DeprecationWarning) in 3.87s.
+- compileall: PASS.
+- Live upgraded server restarted at http://127.0.0.1:8080.
+- git diff --cached --check: PASS before commit.

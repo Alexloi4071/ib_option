@@ -26,14 +26,42 @@
   <main class="shell">
     <div class="tabs">
       <div class="tablist" role="tablist" aria-label="主要功能分頁">
-        <button type="button" role="tab" id="tab-overview" aria-selected="true" data-panel="panel-overview">總覽與狀態</button>
-        <button type="button" role="tab" id="tab-calc" aria-selected="false" data-panel="panel-calc">68% 區間與 TP/SL</button>
-        <button type="button" role="tab" id="tab-env" aria-selected="false" data-panel="panel-env">四方向環境判讀</button>
+        <button type="button" role="tab" id="tab-auto" aria-selected="true" data-panel="panel-auto">自動分析主控台</button>
+        <button type="button" role="tab" id="tab-overview" aria-selected="false" data-panel="panel-overview">系統總覽</button>
         <button type="button" role="tab" id="tab-archive" aria-selected="false" data-panel="panel-archive">分類存檔與歸因</button>
         <button type="button" role="tab" id="tab-weights" aria-selected="false" data-panel="panel-weights">權重版本</button>
+        <button type="button" role="tab" id="tab-calc" aria-selected="false" data-panel="panel-calc">What-If 試算</button>
+        <button type="button" role="tab" id="tab-env" aria-selected="false" data-panel="panel-env">What-If 環境</button>
       </div>
 
-      <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0">
+      <section role="tabpanel" id="panel-auto" aria-labelledby="tab-auto" tabindex="0">
+        <div class="panel-inner">
+          <section class="card">
+            <h2>一鍵全自動期權分析（IBKR Paper 4002 + Finnhub / Finviz）</h2>
+            <p class="muted">只需輸入<strong>股票代碼</strong>與<strong>到期日</strong>（可留空由系統挑選），後端會自動提取報價、Greeks、基本面與技術面，完成 68% 區間、四方向評分、Net EV 並自動歸檔。</p>
+            <form id="form-auto-analyze" class="filter-bar">
+              <label>股票代碼 (Ticker)<input type="text" name="ticker" id="auto-ticker" placeholder="例如 AAPL" required></label>
+              <label>到期日 (YYYY-MM-DD，可留空)
+                <select name="expiration" id="auto-expiration">
+                  <option value="">自動挑選到期日</option>
+                </select>
+              </label>
+              <button type="button" id="btn-load-expiries" class="pill pill-neutral">從 IBKR 載入到期日</button>
+              <label class="checkbox-row"><input type="checkbox" name="use_ibkr" id="auto-use-ibkr" checked> 使用 IBKR Paper (4002)</label>
+              <button type="submit" class="btn-primary" id="btn-run-auto">開始自動分析</button>
+            </form>
+          </section>
+
+          <section class="card">
+            <h2>分析執行狀態與結果</h2>
+            <div id="auto-output" class="result-box" aria-live="polite">
+              <p class="muted">請輸入股票代碼後點擊「開始自動分析」。系統會以獨立唯讀子程序呼叫 <code>OptionsAnalysisSystem.run_complete_analysis()</code>，絕不送出任何下單指令。</p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden="until-found">
         <div class="panel-inner">
           <div class="kpi-grid" id="overview-kpis">
             <article class="card kpi"><span class="label">目前 Commit</span><strong class="value mono" id="kpi-commit">—</strong></article>
@@ -83,7 +111,7 @@
       <section role="tabpanel" id="panel-calc" aria-labelledby="tab-calc" hidden="until-found">
         <div class="panel-inner two-col">
           <section class="card">
-            <h2>68%（1σ）對數常態區間與 σ 錨點</h2>
+            <h2>選用 What-If：68%（1σ）區間與 σ 錨點</h2>
             <form id="form-range" class="form-grid">
               <label>目前股價 (USD)<input type="number" step="0.01" min="0.01" name="stock_price" value="180" required></label>
               <label>隱含波動率 IV (%)<input type="number" step="0.1" min="0.1" max="200" name="implied_volatility_pct" value="28" required></label>

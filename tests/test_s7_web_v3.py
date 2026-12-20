@@ -91,3 +91,25 @@ def test_s7_frontend_has_no_dangerous_dom_sinks():
     js_src = js_path.read_text(encoding="utf-8")
     for sink in ("innerHTML", "outerHTML", "document.write", "eval("):
         assert sink not in js_src
+
+
+def test_s7_auto_analyze_console_and_validation():
+    import subprocess, sys
+    client = TestClient(app)
+    html = client.get("/").text
+    assert 'id="tab-auto" aria-selected="true"' in html
+    assert 'id="form-auto-analyze"' in html
+    assert 'id="btn-load-expiries"' in html
+
+    assert client.get("/api/analyze/expirations", params={"ticker": "BAD TICKER!"}).status_code == 400
+    assert client.post("/api/analyze/run", json={"ticker": "BAD!"}).status_code == 400
+    assert client.post("/api/analyze/run", json={"ticker": "AAPL", "expiration": "not-a-date"}).status_code == 400
+    assert client.get("/api/analyze/status/not-hex").status_code == 400
+    assert client.get("/api/analyze/status/deadbeef1234").status_code == 404
+
+    proc = subprocess.run(
+        [sys.executable, "scripts/run_web_v3_analysis.py", "--help"],
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+    assert proc.returncode == 0
+    assert "--ticker" in proc.stdout

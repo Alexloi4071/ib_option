@@ -10,7 +10,12 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
+import subprocess
 import sys
+import threading
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -325,3 +330,135 @@ async def api_tool_tp_sl_translate(payload: TpSlRequest):
         dividend_yield=payload.dividend_yield_pct / 100.0,
         use_american=payload.use_american,
     )
+
+
+# ---------------------------------------------------------------------------
+# Automated Ticker + Expiration Analysis (isolated Paper read-only subprocess)
+# ---------------------------------------------------------------------------
+_TICKER_RE = re.compile(r"^[A-Z0-9.\-^]{1,15}$")
+_EXPIRY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ANALYSIS_JOBS: Dict[str, Dict[str, Any]] = {}
+_JOBS_LOCK = threading.Lock()
+
+
+class AutoAnalyzeRequest(BaseModel):
+    ticker: str
+    expiration: Optional[str] = None
+    use_ibkr: bool = True
+
+
+@app.get("/api/analyze/expirations")
+def api_analyze_expirations(ticker: str = Query(..., min_length=1, max_length=15)):
+    symbol = ticker.strip().upper()
+    if not _TICKER_RE.match(symbol):
+        raise HTTPException(status_code=400, detail="股票代碼格式無效")
+    code = (
+        "import json, logging, sys; logging.disable(logging.CRITICAL); "
+        "sys.path.insert(0, '.'); "
+        "from data_layer.ibkr_client import IBKRClient; "
+        f"c = IBKRClient(mode='paper', host='127.0.0.1', port=4002, client_id=2811); "
+        "exps = []; "
+        "try:\n"
+        "  if not c.connect(timeout=6): raise RuntimeError('IBKR Paper 4002 連線失敗')\n"
+        f"  exps = list(c.get_option_expirations({symbol!r}) or [])\n"
+        "finally:\n"
+        "  c.disconnect()\n"
+        "print(json.dumps({'status': 'ok', 'expirations': exps}))"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "無法連線至 IBKR Paper 4002").strip().splitlines()[-1]
+        raise HTTPException(status_code=503, detail=detail)
+    try:
+        payload = json.loads(proc.stdout.strip().splitlines()[-1])
+        return {"ticker": symbol, "expirations": payload.get("expirations", []), "source": "ibkr_paper_4002"}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"解析到期日失敗: {type(exc).__name__}") from exc
+
+
+def _execute_analysis_job(job_id: str, ticker: str, expiration: Optional[str], use_ibkr: bool) -> None:
+    job_dir = REPO_ROOT / "output" / "web_v3_jobs"
+    job_dir.mkdir(parents=True, exist_ok=True)
+    out_json = job_dir / f"{job_id}.json"
+    cmd = [
+        sys.executable,
+        "scripts/run_web_v3_analysis.py",
+        "--ticker", ticker,
+        "--output-json", str(out_json),
+    ]
+    if expiration:
+        cmd.extend(["--expiration", expiration])
+    if use_ibkr:
+        cmd.append("--use-ibkr")
+
+    with _JOBS_LOCK:
+        _ANALYSIS_JOBS[job_id]["status"] = "running"
+        _ANALYSIS_JOBS[job_id]["started_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    try:
+        proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=240, check=False)
+        result = _read_json_if_exists(out_json)
+        with _JOBS_LOCK:
+            _ANALYSIS_JOBS[job_id]["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            _ANALYSIS_JOBS[job_id]["returncode"] = proc.returncode
+            if result is not None:
+                _ANALYSIS_JOBS[job_id]["result"] = result
+                _ANALYSIS_JOBS[job_id]["status"] = "completed" if proc.returncode == 0 else "error"
+                if proc.returncode != 0:
+                    _ANALYSIS_JOBS[job_id]["error"] = result.get("message") or "分析執行失敗"
+            else:
+                _ANALYSIS_JOBS[job_id]["status"] = "error"
+                _ANALYSIS_JOBS[job_id]["error"] = (proc.stderr or proc.stdout or "未知錯誤").strip()[-400:]
+    except Exception as exc:
+        with _JOBS_LOCK:
+            _ANALYSIS_JOBS[job_id]["status"] = "error"
+            _ANALYSIS_JOBS[job_id]["error"] = f"{type(exc).__name__}: {exc}"
+            _ANALYSIS_JOBS[job_id]["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@app.post("/api/analyze/run")
+def api_analyze_run(payload: AutoAnalyzeRequest):
+    symbol = payload.ticker.strip().upper()
+    if not _TICKER_RE.match(symbol):
+        raise HTTPException(status_code=400, detail="股票代碼格式無效")
+    exp = payload.expiration.strip() if payload.expiration else None
+    if exp and not _EXPIRY_RE.match(exp):
+        raise HTTPException(status_code=400, detail="到期日格式須為 YYYY-MM-DD")
+
+    job_id = uuid.uuid4().hex[:12]
+    with _JOBS_LOCK:
+        _ANALYSIS_JOBS[job_id] = {
+            "job_id": job_id,
+            "ticker": symbol,
+            "expiration": exp,
+            "use_ibkr": bool(payload.use_ibkr),
+            "status": "queued",
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "result": None,
+            "error": None,
+        }
+    worker = threading.Thread(
+        target=_execute_analysis_job,
+        args=(job_id, symbol, exp, bool(payload.use_ibkr)),
+        daemon=True,
+    )
+    worker.start()
+    return {"job_id": job_id, "status": "queued", "ticker": symbol, "expiration": exp}
+
+
+@app.get("/api/analyze/status/{job_id}")
+def api_analyze_status(job_id: str):
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+        raise HTTPException(status_code=400, detail="無效的任務 ID")
+    with _JOBS_LOCK:
+        job = _ANALYSIS_JOBS.get(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="找不到該分析任務")
+        return dict(job)
