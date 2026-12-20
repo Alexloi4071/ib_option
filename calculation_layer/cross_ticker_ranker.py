@@ -1179,6 +1179,7 @@ def _apply_expected_value(row: Dict[str, Any], contract: Dict[str, Any], *, stra
         'expected_value': contractual_ev if execution_ready else None,
         'expected_value_per_contract': contractual_ev if execution_ready else None,
         'contractual_expected_value_per_contract': contractual_ev if execution_ready else None,
+        'contractual_ev_verified': bool(execution_ready and contractual_ev is not None),
         'expected_value_score': _safe_float(contractual_result.get('score')),
         'expected_value_model': _safe_text(contractual_result.get('model_name')),
         'expected_value_model_version': _safe_text(contractual_result.get('model_version')),
@@ -2672,21 +2673,18 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
         row = _enrich_ranking_features(item)
         explicit_contractual_ev = _safe_float(row.get("contractual_expected_value_per_contract"))
         supplied_ev = _safe_float(row.get("expected_value_per_contract"))
-        if explicit_contractual_ev is None and supplied_ev is not None:
-            # Caller supplied EV has no shared forecast and quote gate proof at
-            # this boundary. Keep it as an auditable diagnostic and refuse to
-            # let it become a contractual ranking input.
-            row["diagnostic_expected_value_per_contract"] = supplied_ev
-            row["diagnostic_supplied_expected_value_per_contract"] = supplied_ev
+        ev_verified = row.get("contractual_ev_verified") is True
+        if not ev_verified and (explicit_contractual_ev is not None or supplied_ev is not None):
+            # Refuse to trust caller-supplied EV (even contractual field names)
+            # without ranker engine provenance (H-07).
+            unverified_value = explicit_contractual_ev if explicit_contractual_ev is not None else supplied_ev
+            row["diagnostic_expected_value_per_contract"] = unverified_value
+            row["diagnostic_supplied_expected_value_per_contract"] = unverified_value
             row["diagnostic_expected_value_source"] = "caller_supplied_unverified"
             row["contractual_expected_value_per_contract"] = None
             row["expected_value_per_contract"] = None
             row["expected_value"] = None
-        raw_ev = row.get("contractual_expected_value_per_contract")
-        if raw_ev is None:
-            raw_ev = row.get("expected_value_per_contract")
-        if raw_ev is None:
-            raw_ev = row.get("expected_value")
+        raw_ev = row.get("contractual_expected_value_per_contract") if ev_verified else None
         ev = _safe_float(raw_ev)
         quality = str(row.get("data_quality") or "partial").lower()
         quality_score = {
@@ -2803,15 +2801,25 @@ def rank_candidates(candidates: Iterable[Dict[str, Any]], limit: int = 20,
     for row in rows:
         grouped.setdefault(str(row.get("strategy_rank_group") or "unknown"), []).append(row)
     for strategy, strategy_rows in grouped.items():
-        strategy_rows.sort(
+        reviewable_rows = [
+            r for r in strategy_rows if r.get("ranking_eligibility") != "diagnostic_only"
+        ]
+        diagnostic_rows = [
+            r for r in strategy_rows if r.get("ranking_eligibility") == "diagnostic_only"
+        ]
+        reviewable_rows.sort(
             key=lambda row: row.get("ranking_score")
             if row.get("ranking_score") is not None else -math.inf,
             reverse=True,
         )
-        for rank, row in enumerate(strategy_rows, 1):
+        for rank, row in enumerate(reviewable_rows, 1):
             row["strategy_rank"] = rank
-            row["strategy_candidate_count"] = len(strategy_rows)
+            row["strategy_candidate_count"] = len(reviewable_rows)
             row["strategy_top_flag"] = rank == 1
+        for row in diagnostic_rows:
+            row["strategy_rank"] = None
+            row["strategy_candidate_count"] = len(reviewable_rows)
+            row["strategy_top_flag"] = False
 
     def _eligibility_priority(row: Dict[str, Any]) -> int:
         # Reviewable rows are shown before diagnostic rows.  Diagnostic rows

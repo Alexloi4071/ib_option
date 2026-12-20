@@ -32,7 +32,10 @@ def _safe_float(value: Any) -> Optional[float]:
 
 
 def decimal_vol(value: Any, *, explicit_percent: bool = False, max_decimal: float = MAX_DECIMAL_VOL) -> Optional[float]:
-    """Return annualized volatility as decimal, e.g. 0.30 or 1.05."""
+    """Return annualized volatility as decimal, e.g. 0.30 or 1.05.
+
+    Out-of-range values return None instead of being silently clamped (H-07).
+    """
     numeric = _safe_float(value)
     if numeric is None:
         return None
@@ -40,9 +43,23 @@ def decimal_vol(value: Any, *, explicit_percent: bool = False, max_decimal: floa
         numeric = numeric / 100.0
     elif numeric > max_decimal:
         numeric = numeric / 100.0
-    if numeric <= 0:
+    if numeric <= 0 or numeric > max_decimal:
         return None
-    return max(0.0001, min(max_decimal, numeric))
+    return numeric
+
+
+def strict_decimal_vol(value: Any, *, unit: str, max_decimal: float = MAX_DECIMAL_VOL) -> Optional[float]:
+    """Explicit-unit-only conversion: rejects unitless inputs and never clamps (H-07)."""
+    if unit not in {"decimal", "percent"}:
+        raise ValueError(f"explicit volatility unit required ('decimal' or 'percent'), got {unit!r}")
+    numeric = _safe_float(value)
+    if numeric is None:
+        return None
+    if unit == "percent":
+        numeric = numeric / 100.0
+    if numeric <= 0 or numeric > max_decimal:
+        return None
+    return numeric
 
 
 def percent_vol(value: Any, *, explicit_decimal: bool = False, max_decimal: float = MAX_DECIMAL_VOL) -> Optional[float]:

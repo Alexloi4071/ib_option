@@ -1,0 +1,26 @@
+Task: H-07 EV, direction, ranker provenance, and volatility units
+Base commit: f853389
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module22_optimal_strike.py: _apply_expected_value_overlay omitted contractual_only -> now passes contractual_only=True.
+- calculation_layer/cross_ticker_ranker.py:
+  - Stamps contractual_ev_verified=True only when computed by the ranker engine itself.
+  - rank_candidates now rejects caller-supplied contractual_expected_value_per_contract (as well as expected_value_per_contract) unless contractual_ev_verified is True, routing unverified values to diagnostic_expected_value_per_contract.
+  - diagnostic_only rows now remain unranked (strategy_rank=None, strategy_top_flag=False); only reviewable rows receive strategy_rank=1..N and strategy_top_flag.
+- calculation_layer/volatility_units.py:
+  - Removed silent clamping in decimal_vol (out-of-range returns None instead of clamping to 0.0001 / max_decimal).
+  - Added strict_decimal_vol(value, *, unit=...) requiring explicit 'decimal' or 'percent' unit and never clamping.
+  - Note: Existing generic callers of decimal_vol/percent_vol still pass compatibility tests; migrating remaining callers to strict_decimal_vol is tracked for H-12/H-15 cleanup.
+- tests/test_g08_direction_ev_comparability.py: added H-07 assertions for unverified contractual field rejection, diagnostic unranked rows, and strict_decimal_vol / no-clamp.
+
+Commands:
+python -m pytest -q --tb=short tests/test_g08_direction_ev_comparability.py tests/test_volatility_units.py tests/test_cross_ticker_ranker.py
+python -m compileall -q calculation_layer/module22_optimal_strike.py calculation_layer/cross_ticker_ranker.py calculation_layer/volatility_units.py
+git diff --cached --check
+
+Results:
+- 72 passed, 1 existing eventkit warning in 18.80s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

@@ -29,6 +29,7 @@ def _complete_row(**overrides):
         "volume": 250,
         "spread_pct": 9.52,
         "contractual_expected_value_per_contract": 12.0,
+        "contractual_ev_verified": True,
         "contractual_expected_return_ratio": 0.05,
         "contractual_probability_of_profit": 0.55,
         "expected_value_per_contract": 12.0,
@@ -96,3 +97,31 @@ def test_incomplete_row_cannot_enter_strategy_top_three():
     assert incomplete_row["ranking_score"] is None
     assert incomplete_row["ranking_eligibility"] == "diagnostic_only"
     assert "liquidity" in incomplete_row["ranking_input_gaps"]
+    assert incomplete_row["strategy_rank"] is None
+    assert incomplete_row["strategy_top_flag"] is False
+
+
+def test_h07_ranker_distrusts_unverified_caller_contractual_field():
+    row = rank_candidates([{
+        "status": "priced",
+        "strategy": "long_call",
+        "contractual_expected_value_per_contract": 777.0,
+        "data_quality": "good",
+    }])[0]
+    assert row["contractual_expected_value_per_contract"] is None
+    assert row["diagnostic_expected_value_per_contract"] == 777.0
+    assert row["ranking_eligibility"] == "diagnostic_only"
+    assert row["strategy_rank"] is None
+    assert row["strategy_top_flag"] is False
+
+
+def test_h07_volatility_units_no_clamp_and_strict_helper():
+    import pytest
+    from calculation_layer.volatility_units import decimal_vol, strict_decimal_vol
+
+    assert decimal_vol(600.0, explicit_percent=True) is None
+    assert strict_decimal_vol(30.0, unit="percent") == pytest.approx(0.30)
+    assert strict_decimal_vol(0.30, unit="decimal") == pytest.approx(0.30)
+    assert strict_decimal_vol(600.0, unit="percent") is None
+    with pytest.raises(ValueError, match="explicit volatility unit required"):
+        strict_decimal_vol(30.0, unit="unknown")

@@ -516,6 +516,7 @@ class OptimalStrikeCalculator:
             surface_dislocation_percent_points=analysis.surface_dislocation_percent_points,
             event_volatility_context=analysis.event_volatility_context,
             volatility_forecast=volatility_forecast,
+            contractual_only=True,
         )
         if ev_result.get('status') != 'available':
             return
