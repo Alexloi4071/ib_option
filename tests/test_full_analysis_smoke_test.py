@@ -16,7 +16,7 @@ from pathlib import Path
 
 from main import OptionsAnalysisSystem
 from calculation_layer.workflow_config import TOTAL_ANALYSIS_STEPS
-from data_layer.ibkr_client import IBKRClient, resolve_ibkr_connection_target
+from data_layer.ibkr_client import IBKRClient, validate_ibkr_session_target
 import logging
 
 # Configure logging
@@ -61,10 +61,15 @@ def _resolve_paper_smoke_target(environ):
     if not raw_port:
         raise AssertionError('G-04 smoke requires IBKR_SMOKE_PORT')
     expected_port = int(raw_port)
-    expected_target = resolve_ibkr_connection_target(
-        mode=stated_mode, host=expected_host, port=expected_port,
-    )
-    configured_target = resolve_ibkr_connection_target(
+    try:
+        expected_target = validate_ibkr_session_target(
+            mode=stated_mode, host=expected_host, port=expected_port,
+        )
+    except ValueError as exc:
+        raise AssertionError(
+            f'G-04 smoke refuses an unknown Paper Gateway port before analysis: {exc}'
+        ) from exc
+    configured_target = validate_ibkr_session_target(
         mode=stated_mode, host=expected_host,
     )
     if expected_port != configured_target['port']:

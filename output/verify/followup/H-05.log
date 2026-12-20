@@ -1,0 +1,17 @@
+Task: H-05 Order traps injected
+Base commit: 636bf3f
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- tests/test_ibkr_margin_snapshot.py: local ad-hoc FakeIB -> subclasses shared MarginReadOnlyFakeIB from _g04_order_safety (raises AssertionError on placeOrder/submitOrder/exercise/liquidate/cancelOrder/modifyOrder).
+- tests/test_scanner_phase7_workflow.py: local _ScannerIB -> subclasses shared ReadOnlyFakeIB from _g04_order_safety.
+- tests/test_full_analysis_smoke_test.py: _resolve_paper_smoke_target now uses validate_ibkr_session_target (converting ValueError to AssertionError before client construction) instead of resolve_ibkr_connection_target.
+
+Commands:
+python -m pytest -q --tb=short tests/test_g04_order_safety.py tests/test_ibkr_margin_snapshot.py tests/test_scanner_phase7_workflow.py tests/test_full_analysis_smoke_test.py
+git diff --cached --check
+
+Results:
+- 56 passed, 1 skipped (opt-in Paper smoke), 1 existing eventkit warning in 18.12s.
+- git diff --cached --check: PASS before commit.

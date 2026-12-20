@@ -66,8 +66,12 @@ def test_scanner_calendar_days_uses_new_york_date_with_aware_time():
     assert _scanner_calendar_days('20261128', now=now) == 30
 
 
-class _ScannerIB:
+from _g04_order_safety import ReadOnlyFakeIB
+
+
+class _ScannerIB(ReadOnlyFakeIB):
     def __init__(self, ticker_data):
+        super().__init__()
         self.ticker_data = ticker_data
         self.requested_market_data_types = []
 

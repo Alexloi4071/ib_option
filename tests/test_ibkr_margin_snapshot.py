@@ -76,12 +76,15 @@ def test_margin_what_if_does_not_connect_or_call_ibkr_for_incomplete_or_disconne
     assert 'ibkr_not_connected' in result['warnings']
 
 
+from _g04_order_safety import MarginReadOnlyFakeIB
+
+
 def test_margin_what_if_is_read_only_and_preserves_broker_delta():
     from ib_insync import Option
 
-    class FakeIB:
+    class FakeIB(MarginReadOnlyFakeIB):
         def __init__(self):
-            self.calls = []
+            super().__init__(connected=True)
 
         def qualifyContracts(self, contract):
             self.calls.append(('qualify', contract))
