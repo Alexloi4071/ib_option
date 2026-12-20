@@ -2217,6 +2217,7 @@ class IBKRClient:
                 currency='USD'
             )
             
+            qualified = []
             try:
                 qualified = self.ib.qualifyContracts(option)
             except Exception as qual_err:
@@ -2847,7 +2848,7 @@ class IBKRClient:
             has_mark = self._is_valid_price(mark)
             has_two_sided_quote = has_bid and has_ask
             has_quote_data = (
-                has_last or has_bid or has_mark or
+                has_last or has_bid or has_ask or has_mark or
                 bool(
                     getattr(ticker_data, 'modelGreeks', None)
                     and self._is_valid_price(ticker_data.modelGreeks.impliedVol)
@@ -3815,9 +3816,9 @@ class IBKRClient:
             
             # 過濾邏輯 (如果提供了 center_strike)
             if center_strike:
-                # 簡單過濾: +/- 25%
-                lower_bound = center_strike * 0.75
-                upper_bound = center_strike * 1.25
+                # Match DataFetcher's default ATM +/- 30% range instead of silently clipping at 25%.
+                lower_bound = center_strike * 0.70
+                upper_bound = center_strike * 1.30
                 
                 valid_calls = [c for c in calls if lower_bound <= c['strike'] <= upper_bound]
                 valid_puts = [c for c in puts if lower_bound <= c['strike'] <= upper_bound]

@@ -1,0 +1,24 @@
+Task: Batch B Fix broken entry paths and eliminate top redundant IBKR/API fetches
+Base commit: 6018dec
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- scanner_service.py:804: undefined `contract` caused NameError (silently swallowed returning []) -> creates & qualifies Stock(ticker, 'SMART', 'USD') with finally cancelMktData.
+- main.py:2146: called nonexistent get_available_expirations -> fixed to get_option_expirations.
+- main.py:6310: bypassed get_intraday_bars_cached() -> uses get_intraday_bars_cached(ticker, bar_size='1 min', duration='1 D').
+- main.py:6478: ignored stock_info['dark_pool'], potentially re-running 30s dark pool stream -> checks analysis_data['stock_info']['dark_pool'] first.
+- data_layer/data_fetcher.py:4690,4758,4820,7547: called get_stock_full_data 2-3x per run (6-24s wasted), lacked is_connected() guard at line 4758, and fabricated open/high/low=price -> tracks ibkr_cached_full_data within get_stock_info, guards is_connected(), forwards '_ibkr_live_data' to get_complete_analysis_data(), and preserves missing OHLC as None.
+- data_layer/ibkr_client.py:2218,2847,3806: initialized qualified=[] before try (prevents UnboundLocalError), added has_ask to _option_snapshot_wait_stats(), aligned snapshot strike range filter from +/-25% to +/-30% matching DataFetcher.
+- tests/test_audit_b_dedupe_and_paths.py: covers reuse, has_ask wait stats, and static broken-path guards.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_audit_b_dedupe_and_paths.py tests/test_ibkr_option_model_mapping.py tests/test_scanner_phase7_workflow.py
+python -m compileall -q scanner_service.py main.py data_layer/data_fetcher.py data_layer/ibkr_client.py
+git diff --cached --check
+
+Results:
+- pytest: 52 passed, 1 warning (eventkit asyncio DeprecationWarning) in 13.38s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

@@ -4686,6 +4686,8 @@ class DataFetcher:
                 self._record_api_failure('Finviz', f"get_stock_info: {e}")
                 self._record_fallback_failure('stock_info', 'Finviz', str(e))
 
+        # Track any IBKR stock snapshot already fetched in this call to avoid duplicate subscriptions.
+        ibkr_cached_full_data = None
         if stock_data:
             stock_data = self._enforce_stock_quote_freshness(stock_data)
 
@@ -4698,6 +4700,7 @@ class DataFetcher:
             try:
                 logger.info("  使用 IBKR 獲取股價與進階Tick...")
                 ibkr_data = self.ibkr_client.get_stock_full_data(ticker)
+                ibkr_cached_full_data = ibkr_data
 
                 if ibkr_data and ibkr_data.get('price') and ibkr_data['price'] > 0:
                     price = ibkr_data['price']
@@ -4709,9 +4712,9 @@ class DataFetcher:
                         'bid': ibkr_data.get('bid'),
                         'ask': ibkr_data.get('ask'),
                         'volume': ibkr_data.get('volume'),
-                        'open': price, # 暫時用當前價代替
-                        'high': price,
-                        'low': price,
+                        'open': ibkr_data.get('open'),
+                        'high': ibkr_data.get('high'),
+                        'low': ibkr_data.get('low'),
                         'dividend_rate': ibkr_data.get('dividend_yield', 0),
                         'dividend_rate_unit': 'decimal_ratio',
                         'historical_volatility': ibkr_data.get('historical_volatility'),
@@ -4755,9 +4758,13 @@ class DataFetcher:
 
         # 最終合併 IBKR 的高級數據防護網 (HV, Dividends, MarkPrice)
         # Task 2.2: Use _merge_with_priority() to preserve high-priority data
-        if stock_data and self.use_ibkr and stock_data.get('data_source') != 'IBKR':
+        if (
+            stock_data and self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected()
+            and stock_data.get('data_source') != 'IBKR'
+        ):
             try:
-                ibkr_data = self.ibkr_client.get_stock_full_data(ticker)
+                ibkr_data = ibkr_cached_full_data if ibkr_cached_full_data is not None else self.ibkr_client.get_stock_full_data(ticker)
+                ibkr_cached_full_data = ibkr_data
                 if ibkr_data:
                     if ibkr_data.get('price') and ibkr_data['price'] > 0:
                         ibkr_quote = self._enforce_stock_quote_freshness({
@@ -4810,6 +4817,8 @@ class DataFetcher:
 
         # 如果前面的主要來源都成功了，返回結果
         stock_data = apply_preferred_fundamentals(stock_data)
+        if stock_data and ibkr_cached_full_data is not None:
+            stock_data['_ibkr_live_data'] = ibkr_cached_full_data
         if stock_data and stock_data.get('quote_usable_for_execution'):
             return self._cache_and_return_runtime_payload(
                 '_runtime_stock_info_cache',
@@ -7544,7 +7553,7 @@ class DataFetcher:
 
             if self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected():
                 try:
-                    ibkr_live_data = self.ibkr_client.get_stock_full_data(ticker)
+                    ibkr_live_data = stock_info.get('_ibkr_live_data') or self.ibkr_client.get_stock_full_data(ticker)
                     ibkr_live_price = self._first_positive_number(
                         ibkr_live_data.get('mark_price') if ibkr_live_data else None,
                         ibkr_live_data.get('price') if ibkr_live_data else None,

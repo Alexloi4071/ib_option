@@ -800,10 +800,18 @@ class ScannerService:
             if not target_exp:
                 return []
             
-            # 獲取股價
+            # 獲取股價 (Fix Batch B: create & qualify stock contract instead of undefined `contract` NameError)
+            contract = Stock(ticker, 'SMART', 'USD')
+            await self.ib.qualifyContractsAsync(contract)
             stk_data = self.ib.reqMktData(contract, '', True, False)
-            await asyncio.sleep(1)
-            current_price = stk_data.last or stk_data.close or 0
+            try:
+                await asyncio.sleep(1)
+                current_price = stk_data.last or stk_data.close or 0
+            finally:
+                try:
+                    self.ib.cancelMktData(contract)
+                except Exception:
+                    pass
             if current_price <= 0:
                 return []
             

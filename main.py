@@ -2143,7 +2143,7 @@ class OptionsAnalysisSystem:
                 # 嘗試獲取可用的到期日列表
                 available_expirations = []
                 try:
-                    available_expirations = self.fetcher.get_available_expirations(ticker)
+                    available_expirations = self.fetcher.get_option_expirations(ticker)
                 except Exception as e:
                     logger.warning(f"無法獲取可用到期日: {e}")
                 
@@ -6307,7 +6307,7 @@ class OptionsAnalysisSystem:
                 # 獲取 1 分鐘 K 線（直接從 IBKR 取得）
                 intraday_df = None
                 if self.fetcher.ibkr_client and self.fetcher.ibkr_client.is_connected():
-                    intraday_df = self.fetcher.ibkr_client.get_intraday_bars(ticker, bar_size='1 min', duration='1 D')
+                    intraday_df = self.fetcher.get_intraday_bars_cached(ticker, bar_size='1 min', duration='1 D')
                     try:
                         from utils.options_calendar import EASTERN
                         session_date = datetime.now(EASTERN).date()
@@ -6475,7 +6475,10 @@ class OptionsAnalysisSystem:
                         or self.analysis_results.get('module21_momentum_filter', {})
                         or {}
                     )
-                    dp_info = self.analysis_results.get('module38_dark_pool')
+                    dp_info = (
+                        self.analysis_results.get('module38_dark_pool')
+                        or (analysis_data.get('stock_info') or {}).get('dark_pool')
+                    )
                     
                     if not dp_info and include_dark_pool:
                         # 嘗試手動獲取
