@@ -1,0 +1,23 @@
+Task: H-09 Dead and broken entries
+Base commit: 9bfbc0b
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- main.py (Module 15): logged f"{volatility_estimate:.4f}" even when None; called DataFetcher.get_option_theoretical_price with unsupported kwarg time_to_expiration and read missing call_price/put_price -> formats 'unavailable' when None, calls real signature separately for option_type='C'/'P', and reads theoretical_price.
+- main.py (run_manual_analysis): passed 'C'/'P' into option_type.lower() == 'call' branches (causing Calls to price as Puts) -> normalizes to 'call'/'put' before pricing and intrinsic calculations.
+- main.py (normal mode CLI): comment claimed user_overrides was honored while silently ignoring it -> refuses loudly with exit code 2 when user_overrides is supplied in normal mode.
+- data_layer/finviz_scraper.py: _fetch_financial_statements_uncached returned empty dicts and logged success -> returns status='unavailable', reason='finviz_statements_parser_not_implemented', and None tables.
+- data_layer/dark_pool_analyzer.py: accepted out-of-range dp_ratio and gave no window warning -> rejects dp_ratio outside [0, 100] as unavailable and warns when window_seconds is absent.
+- scanner_service.py UOA cancelMktData leak was already fixed in H-06 (commit f853389).
+- tests/test_h09_entries.py: added regression tests for manual Call pricing, Finviz statements shell, and dark-pool ratio validation.
+
+Commands:
+python -m compileall -q main.py data_layer/finviz_scraper.py data_layer/dark_pool_analyzer.py
+python -m pytest -q --tb=short tests/test_h09_entries.py
+git diff --cached --check
+
+Results:
+- compileall: PASS.
+- test_h09_entries.py: 3 passed, 3 existing deprecation warnings in 7.29s.
+- git diff --cached --check: PASS before commit.

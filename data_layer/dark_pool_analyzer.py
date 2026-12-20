@@ -120,13 +120,13 @@ class DarkPoolAnalyzer:
         quality     = snapshot.get('data_quality', 'unavailable')
         agree       = snapshot.get('methods_agree')
 
-        if quality == 'unavailable' or dp_ratio is None:
-            warnings.append("數據質量 unavailable 或缺少 dp_ratio，無法產生訊號")
+        if quality == 'unavailable' or dp_ratio is None or not (0.0 <= float(dp_ratio) <= 100.0):
+            warnings.append("數據質量 unavailable、缺少 dp_ratio 或超出 0-100% 範圍，無法產生訊號")
             return DarkPoolSignal(
                 ticker=snapshot.get('ticker', ''),
                 signal_type='unavailable',
                 confidence=None,
-                dp_ratio=dp_ratio,
+                dp_ratio=None if dp_ratio is None or not (0.0 <= float(dp_ratio) <= 100.0) else dp_ratio,
                 dp_volume=dp_volume,
                 block_count=block_count,
                 block_volume=block_vol,
@@ -138,6 +138,9 @@ class DarkPoolAnalyzer:
                 warnings=warnings,
                 raw_snapshot=snapshot,
             )
+
+        if snapshot.get('window_seconds') is None:
+            warnings.append("dp_ratio 缺少計算時間窗口 window_seconds，結果僅供參考")
 
         block_count_val = block_count if block_count is not None else 0
 

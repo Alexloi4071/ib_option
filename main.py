@@ -3210,9 +3210,10 @@ class OptionsAnalysisSystem:
             atm_iv_available = False
             iv_source = "Market IV (initial)"
             
+            vol_display = f"{volatility_estimate:.4f}" if volatility_estimate is not None else "unavailable"
             logger.info(f"共同參數: risk_free_rate={risk_free_rate}, "
                        f"time_to_expiration={time_to_expiration_years:.4f}年, "
-                       f"volatility={volatility_estimate:.4f}")
+                       f"volatility={vol_display}")
             
             # 模塊15: Black-Scholes 期權定價（優先使用 API，失敗時降級到自主計算）
             try:
@@ -3223,27 +3224,32 @@ class OptionsAnalysisSystem:
                     data_source = "API"
                     
                     try:
-                        # 方案1: 嘗試從 API 獲取
-                        api_result = self.fetcher.get_option_theoretical_price(
+                        # 方案1: 使用 DataFetcher 真實簽名分別查詢 Call / Put 理論價 (H-09)
+                        api_call_result = self.fetcher.get_option_theoretical_price(
                             ticker=ticker,
                             strike=strike_price,
                             expiration=analysis_data.get('expiration_date'),
+                            option_type='C',
                             stock_price=current_price,
+                            volatility=volatility_estimate,
                             risk_free_rate=risk_free_rate,
-                            time_to_expiration=time_to_expiration_years,
-                            volatility=volatility_estimate
                         )
-                        
-                        if api_result:
-                            api_call_price = api_result.get('call_price')
-                            api_put_price = api_result.get('put_price')
-                            
-                            # 檢查 API 數據是否有效
-                            if api_call_price and api_call_price > 0 and api_put_price and api_put_price > 0:
-                                logger.info(f"  使用 API 提供的理論價格")
-                            else:
-                                api_call_price = None
-                                api_put_price = None
+                        api_put_result = self.fetcher.get_option_theoretical_price(
+                            ticker=ticker,
+                            strike=strike_price,
+                            expiration=analysis_data.get('expiration_date'),
+                            option_type='P',
+                            stock_price=current_price,
+                            volatility=volatility_estimate,
+                            risk_free_rate=risk_free_rate,
+                        )
+                        api_call_price = api_call_result.get('theoretical_price') if isinstance(api_call_result, dict) else None
+                        api_put_price = api_put_result.get('theoretical_price') if isinstance(api_put_result, dict) else None
+                        if api_call_price and api_call_price > 0 and api_put_price and api_put_price > 0:
+                            logger.info("  使用 API 提供的理論價格")
+                        else:
+                            api_call_price = None
+                            api_put_price = None
                     except Exception as e:
                         logger.debug(f"  API 獲取失敗: {e}，降級到自主計算")
                     
@@ -7096,6 +7102,7 @@ class OptionsAnalysisSystem:
             
             # 模塊15: 理論價計算 (Black-Scholes 或 American BAW)
             is_index = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
+            pricing_option_type = 'call' if str(option_type or '').strip().upper() in {'C', 'CALL'} else 'put'
             if is_index:
                 bs_calc = BlackScholesCalculator()
                 bs_result = bs_calc.calculate_option_price(
@@ -7104,7 +7111,7 @@ class OptionsAnalysisSystem:
                     time_to_expiration=time_to_expiry,
                     risk_free_rate=0.045,
                     volatility=iv / 100.0,
-                    option_type=option_type
+                    option_type=pricing_option_type
                 )
                 self.analysis_results['module15_black_scholes'] = bs_result.to_dict()
                 logger.info("* 模塊15完成: Black-Scholes 理論價")
@@ -7118,17 +7125,18 @@ class OptionsAnalysisSystem:
                         risk_free_rate=0.045,
                         time_to_expiration=time_to_expiry,
                         volatility=iv / 100.0,
-                        option_type=option_type
+                        option_type=pricing_option_type
                     )
+                    intrinsic_val = max(0.0, stock_price - strike if pricing_option_type == 'call' else strike - stock_price)
                     self.analysis_results['module15_black_scholes'] = {
                         'option_price': round(am_result.american_price, 4),
-                        'intrinsic_value': round(max(0.0, stock_price - strike if option_type.lower() == 'call' else strike - stock_price), 4),
-                        'time_value': round(max(0.0, am_result.american_price - max(0.0, stock_price - strike if option_type.lower() == 'call' else strike - stock_price)), 4),
+                        'intrinsic_value': round(intrinsic_val, 4),
+                        'time_value': round(max(0.0, am_result.american_price - intrinsic_val), 4),
                         'early_exercise_premium': round(am_result.early_exercise_premium, 4),
                         'european_price': round(am_result.european_price, 4),
                         'model_used': am_result.model_used
                     }
-                    logger.info("* 模塊15完成: American BAW 理論價")
+                    logger.info("* 模塊15完成: American CRR 理論價")
                 except ImportError as e:
                     logger.warning(f"美式模型載入失敗: {e}，回退使用 Black-Scholes")
                     bs_calc = BlackScholesCalculator()
@@ -7138,7 +7146,7 @@ class OptionsAnalysisSystem:
                         time_to_expiration=time_to_expiry,
                         risk_free_rate=0.045,
                         volatility=iv / 100.0,
-                        option_type=option_type
+                        option_type=pricing_option_type
                     )
                     self.analysis_results['module15_black_scholes'] = bs_result.to_dict()
                     logger.info("* 模塊15完成: Black-Scholes 理論價 (Fallback)")
@@ -7881,7 +7889,13 @@ def main():
         )
     
     else:
-        # 正常模式：從 API 獲取數據（但仍可使用 user_overrides 覆蓋）
+        # 正常模式不支援靜默忽略 user_overrides；有提供覆蓋參數時須明確改用 --hybrid (H-09)
+        if user_overrides:
+            print(
+                f"[ERROR] 正常模式不支援 user_overrides ({sorted(user_overrides.keys())})；"
+                "請改用 --hybrid 或 --manual 模式以確保參數生效。"
+            )
+            return 2
         system = OptionsAnalysisSystem()
         results = system.run_complete_analysis(
             ticker=args.ticker,

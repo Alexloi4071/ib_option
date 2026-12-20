@@ -938,13 +938,15 @@ class FinvizScraper:
             # 這裡提供基本框架，具體實現需要根據實際 HTML 結構調整
 
             statements = {
-                'income_statement': {},
-                'balance_sheet': {},
-                'cash_flow': {},
-                'data_source': 'Finviz'
+                'status': 'unavailable',
+                'reason': 'finviz_statements_parser_not_implemented',
+                'income_statement': None,
+                'balance_sheet': None,
+                'cash_flow': None,
+                'data_source': 'Finviz',
             }
 
-            logger.info(f"* 成功獲取 {ticker} 財務報表數據")
+            logger.warning(f"! {ticker} Finviz 財務報表解析尚未實作，標記為 unavailable")
             return statements
 
         except Exception as e:
