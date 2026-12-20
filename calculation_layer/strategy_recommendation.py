@@ -201,7 +201,7 @@ class StrategyRecommender:
         is_near_support = (
             has_valid_levels
             and current_price > 0
-            and (current_price - support_level) / current_price < 0.03
+            and abs(current_price - support_level) / current_price < 0.03
         )
         upside_room_pct = None
         if has_valid_levels and current_price > 0:
@@ -385,7 +385,7 @@ class StrategyRecommender:
         is_near_resistance = (
             has_valid_levels
             and current_price > 0
-            and (resistance_level - current_price) / current_price < 0.03
+            and abs(resistance_level - current_price) / current_price < 0.03
         )
         upside_room_pct = None
         if has_valid_levels and current_price > 0:
@@ -834,7 +834,7 @@ class StrategyRecommender:
         is_near_resistance = (
             has_valid_levels
             and current_price > 0
-            and (resistance_level - current_price) / current_price < 0.03
+            and abs(resistance_level - current_price) / current_price < 0.03
         )
         downside_room_pct = None
         if has_valid_levels and current_price > 0:
@@ -1018,12 +1018,12 @@ class StrategyRecommender:
         is_near_support = (
             has_valid_levels
             and current_price > 0
-            and (current_price - support_level) / current_price < 0.03
+            and abs(current_price - support_level) / current_price < 0.03
         )
         is_near_resistance = (
             has_valid_levels
             and current_price > 0
-            and (resistance_level - current_price) / current_price < 0.03
+            and abs(resistance_level - current_price) / current_price < 0.03
         )
         midpoint = (support_level + resistance_level) / 2.0 if has_valid_levels else None
         midpoint_distance_pct = None
@@ -1512,6 +1512,136 @@ class StrategyRecommender:
             'structure_comparison': None,
         }
 
+    def synthesize_market_environment(
+        self,
+        *,
+        fundamental_health_score: Optional[float] = None,
+        trend: Optional[str] = None,
+        momentum_score: Optional[float] = None,
+        iv_hv_ratio: Optional[float] = None,
+        iv_rank: Optional[float] = None,
+        days_to_event: Optional[float] = None,
+        weights_config: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Layer-2 environment synthesis fusing fundamentals, technicals, VRP, and events."""
+        from utils.scoring_weights import load_scoring_weights
+
+        cfg = weights_config if isinstance(weights_config, dict) else load_scoring_weights()
+        thr = cfg["environment_thresholds"]
+        weights_version = str(cfg.get("weights_version") or "unknown")
+
+        reasons: List[str] = []
+        components: Dict[str, str] = {}
+
+        fund_val = self._safe_float(fundamental_health_score)
+        if fund_val is None:
+            components["fundamental_health"] = "unavailable"
+        elif fund_val >= float(thr["fundamental_healthy_score"]):
+            components["fundamental_health"] = "healthy"
+            reasons.append(f"基本面健康度偏強 ({fund_val:.1f})")
+        elif fund_val <= float(thr["fundamental_weak_score"]):
+            components["fundamental_health"] = "weak"
+            reasons.append(f"基本面健康度偏弱 ({fund_val:.1f})")
+        else:
+            components["fundamental_health"] = "neutral"
+
+        trend_norm = str(trend or "").strip().lower()
+        mom_val = self._safe_float(momentum_score)
+        if trend_norm in {"up", "bullish", "uptrend"}:
+            tech_bias = "bullish"
+        elif trend_norm in {"down", "bearish", "downtrend"}:
+            tech_bias = "bearish"
+        elif trend_norm in {"sideways", "neutral", "range"}:
+            tech_bias = "neutral"
+        else:
+            tech_bias = "unavailable"
+        if tech_bias == "unavailable" and mom_val is not None:
+            if mom_val >= float(thr["momentum_bullish_score"]):
+                tech_bias = "bullish"
+            elif mom_val <= float(thr["momentum_bearish_score"]):
+                tech_bias = "bearish"
+            else:
+                tech_bias = "neutral"
+        components["technical_bias"] = tech_bias
+        if tech_bias == "bullish":
+            reasons.append("技術趨勢/動能偏多")
+        elif tech_bias == "bearish":
+            reasons.append("技術趨勢/動能偏空")
+        elif tech_bias == "neutral":
+            reasons.append("技術趨勢偏盤整")
+
+        vrp_val = self._safe_float(iv_hv_ratio)
+        ivr_val = self._safe_float(iv_rank)
+        if (vrp_val is not None and vrp_val >= float(thr["vrp_rich_iv_hv_ratio"])) or (
+            ivr_val is not None and ivr_val >= float(thr["iv_rank_high"])
+        ):
+            vol_bias = "short_premium"
+            reasons.append("波動率溢價偏高（IV 相對 HV / Rank 偏貴），較有利賣方策略")
+        elif (vrp_val is not None and vrp_val <= float(thr["vrp_cheap_iv_hv_ratio"])) or (
+            ivr_val is not None and ivr_val <= float(thr["iv_rank_low"])
+        ):
+            vol_bias = "long_premium"
+            reasons.append("波動率偏低（IV 相對 HV / Rank 偏便宜），較有利買方策略")
+        elif vrp_val is None and ivr_val is None:
+            vol_bias = "unavailable"
+        else:
+            vol_bias = "balanced"
+        components["volatility_bias"] = vol_bias
+
+        dte_ev = self._safe_float(days_to_event)
+        event_near = dte_ev is not None and 0 <= dte_ev <= float(thr["event_proximity_days"])
+        components["event_risk"] = "elevated" if event_near else ("clear" if dte_ev is not None else "unavailable")
+        if event_near:
+            reasons.append(f"距離事件僅 {dte_ev:.0f} 天，需留意 IV crush 與跳空風險")
+
+        favored_strategies: List[str] = []
+        if tech_bias == "bullish":
+            if vol_bias == "short_premium":
+                posture = "bullish_short_premium"
+                favored_strategies = ["short_put", "long_call"]
+            elif vol_bias == "long_premium":
+                posture = "bullish_long_premium"
+                favored_strategies = ["long_call", "short_put"]
+            else:
+                posture = "bullish_balanced"
+                favored_strategies = ["long_call", "short_put"]
+        elif tech_bias == "bearish":
+            if vol_bias == "short_premium":
+                posture = "bearish_short_premium"
+                favored_strategies = ["short_call", "long_put"]
+            elif vol_bias == "long_premium":
+                posture = "bearish_long_premium"
+                favored_strategies = ["long_put", "short_call"]
+            else:
+                posture = "bearish_balanced"
+                favored_strategies = ["long_put", "short_call"]
+        elif tech_bias == "neutral" and vol_bias == "short_premium":
+            posture = "neutral_short_premium"
+            favored_strategies = ["short_put", "short_call"]
+        elif tech_bias == "unavailable" and vol_bias == "unavailable":
+            posture = "unavailable"
+            favored_strategies = []
+            reasons.append("缺少技術與波動率環境資料，暫不產生跨策略偏向")
+        else:
+            posture = "wait_or_balanced"
+            favored_strategies = []
+
+        return {
+            "weights_version": weights_version,
+            "posture": posture,
+            "favored_strategies": favored_strategies,
+            "components": components,
+            "inputs": {
+                "fundamental_health_score": fund_val,
+                "trend": trend,
+                "momentum_score": mom_val,
+                "iv_hv_ratio": vrp_val,
+                "iv_rank": ivr_val,
+                "days_to_event": dte_ev,
+            },
+            "reasons": reasons,
+        }
+
     def recommend(
         self,
         current_price: float,
@@ -1566,8 +1696,8 @@ class StrategyRecommender:
 
         has_valid_levels = support_level > 0 and resistance_level > 0 and resistance_level > support_level
         if has_valid_levels:
-            is_near_support = (current_price - support_level) / current_price < 0.03
-            is_near_resistance = (resistance_level - current_price) / current_price < 0.03
+            is_near_support = current_price > 0 and abs(current_price - support_level) / current_price < 0.03
+            is_near_resistance = current_price > 0 and abs(resistance_level - current_price) / current_price < 0.03
         else:
             is_near_support = False
             is_near_resistance = False

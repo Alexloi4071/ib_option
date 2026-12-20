@@ -1,0 +1,50 @@
+{
+  "weights_version": "v1",
+  "status": "active_baseline",
+  "approved_by": "initial_baseline",
+  "notes": "Externalized four-direction heuristic delta bands, environment thresholds, and layer-2 weights. Stage 4 AI proposals write vNext files and never overwrite v1 automatically.",
+  "delta_profiles": {
+    "long_call": {
+      "ideal_min": 0.45,
+      "ideal_max": 0.65,
+      "workable_min": 0.35,
+      "workable_max": 0.75
+    },
+    "long_put": {
+      "ideal_min": 0.45,
+      "ideal_max": 0.65,
+      "workable_min": 0.35,
+      "workable_max": 0.75
+    },
+    "short_call": {
+      "ideal_min": 0.12,
+      "ideal_max": 0.28,
+      "workable_min": 0.08,
+      "workable_max": 0.35
+    },
+    "short_put": {
+      "ideal_min": 0.12,
+      "ideal_max": 0.28,
+      "workable_min": 0.08,
+      "workable_max": 0.35
+    }
+  },
+  "environment_thresholds": {
+    "vrp_rich_iv_hv_ratio": 1.2,
+    "vrp_cheap_iv_hv_ratio": 0.85,
+    "iv_rank_high": 50.0,
+    "iv_rank_low": 30.0,
+    "event_proximity_days": 14,
+    "fundamental_healthy_score": 65.0,
+    "fundamental_weak_score": 40.0,
+    "momentum_bullish_score": 60.0,
+    "momentum_bearish_score": 40.0,
+    "support_resistance_proximity_pct": 0.03
+  },
+  "layer2_component_weights": {
+    "fundamental_health": 0.25,
+    "technical_trend_and_momentum": 0.35,
+    "volatility_risk_premium": 0.25,
+    "event_risk": 0.15
+  }
+}

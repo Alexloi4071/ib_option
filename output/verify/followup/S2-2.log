@@ -1,0 +1,22 @@
+Task: S2-2 Externalized v1 scoring weights, Layer-2 environment synthesis, and S/R proximity abs() fixes
+Base commit: 36335fd
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- config/scoring_weights_v1.json & utils/scoring_weights.py: four-direction delta profiles and environment thresholds were hardcoded inline -> extracted to versioned JSON config/scoring_weights_v1.json with strict loader validation (raises ValueError on missing/invalid sections) ready for Stage 4 vNext proposals and rollback.
+- calculation_layer/cross_ticker_ranker.py: _STRATEGY_DELTA_PROFILES hardcoded inline -> loaded from utils.scoring_weights.load_scoring_weights() preserving exact v1 values.
+- calculation_layer/strategy_recommendation.py: 7 proximity checks omitted abs() (lines 204, 388, 837, 1021, 1026, 1569, 1570), causing prices far below support or far above resistance to falsely trigger near_support/near_resistance=True -> wrapped all 7 checks in abs() with positive current_price guards; added synthesize_market_environment() Layer-2 helper fusing fundamental health (Finnhub/Finviz), technical trend/momentum, VRP (IV/HV & IV Rank), and event proximity using v1 config thresholds (returns unavailable honestly when inputs are missing).
+- Verified option_candidate_comparator.py:846-848 already correctly penalizes negative contractual EV (factor = 1 + penalty/100).
+- tests/test_s22_scoring_and_environment.py: added regression tests for weights v1 loader/validation, S/R proximity abs() fix, and Layer-2 environment synthesis.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_s22_scoring_and_environment.py tests/test_cross_ticker_ranker.py tests/test_option_candidate_comparator.py tests/test_g08_direction_ev_comparability.py
+python -m compileall -q calculation_layer/strategy_recommendation.py calculation_layer/cross_ticker_ranker.py utils/scoring_weights.py
+git diff --cached --check
+
+Results:
+- pytest: 105 passed, 1 warning (eventkit asyncio DeprecationWarning) in 67.70s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

@@ -30,23 +30,11 @@ _PROVIDER_EVIDENCE_WARNINGS = {
 # These are project heuristics shared with Module 22, not universal numeric
 # rules prescribed by the books. User references are applied only when an
 # explicit preference is provided; a prior example at .30 is not a default.
+from utils.scoring_weights import load_scoring_weights as _load_scoring_weights
+
 _STRATEGY_DELTA_PROFILES: Dict[str, Dict[str, float]] = {
-    "long_call": {
-        "ideal_min": 0.45, "ideal_max": 0.65,
-        "workable_min": 0.35, "workable_max": 0.75,
-    },
-    "long_put": {
-        "ideal_min": 0.45, "ideal_max": 0.65,
-        "workable_min": 0.35, "workable_max": 0.75,
-    },
-    "short_call": {
-        "ideal_min": 0.12, "ideal_max": 0.28,
-        "workable_min": 0.08, "workable_max": 0.35,
-    },
-    "short_put": {
-        "ideal_min": 0.12, "ideal_max": 0.28,
-        "workable_min": 0.08, "workable_max": 0.35,
-    },
+    k: {fk: float(fv) for fk, fv in v.items()}
+    for k, v in _load_scoring_weights()["delta_profiles"].items()
 }
 
 
