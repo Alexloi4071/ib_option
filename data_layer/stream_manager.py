@@ -81,14 +81,16 @@ class StreamManager:
         >>> manager.remove_stream('NVDA')
     """
     
-    def __init__(self, max_concurrent: int = MAX_CONCURRENT_STREAMS):
+    def __init__(self, max_concurrent: int = MAX_CONCURRENT_STREAMS, cancel_callback=None):
         """
         Initialize StreamManager
         
         Args:
             max_concurrent: Maximum number of concurrent streams (default: 15)
+            cancel_callback: Optional callable invoked with Stream when removed/cleared/cleaned
         """
         self.max_concurrent = max_concurrent
+        self._cancel_callback = cancel_callback
         self._active_streams: Dict[str, Stream] = {}  # ticker -> Stream
         self._stream_queue: Queue = Queue()
         self._lock = Lock()
@@ -148,6 +150,13 @@ class StreamManager:
             
             return stream
     
+    def _invoke_cancel(self, stream: Stream) -> None:
+        if self._cancel_callback is not None:
+            try:
+                self._cancel_callback(stream)
+            except Exception:
+                logger.warning("Stream cancel callback failed for %s", stream.ticker, exc_info=True)
+
     def remove_stream(self, ticker: str) -> bool:
         """
         Remove a stream from the manager
@@ -165,13 +174,12 @@ class StreamManager:
             
             stream = self._active_streams.pop(ticker)
             stream.status = 'completed'
-            
-            logger.info(
-                f"Stream removed: {ticker} ({stream.stream_type}) - "
-                f"Active: {len(self._active_streams)}/{self.max_concurrent}"
-            )
-            
-            return True
+        self._invoke_cancel(stream)
+        logger.info(
+            f"Stream removed: {ticker} ({stream.stream_type}) - "
+            f"Active: {self.get_concurrent_count()}/{self.max_concurrent}"
+        )
+        return True
     
     def get_concurrent_count(self) -> int:
         """
@@ -251,10 +259,13 @@ class StreamManager:
             int: Number of streams removed
         """
         with self._lock:
-            count = len(self._active_streams)
+            removed = list(self._active_streams.values())
             self._active_streams.clear()
-            logger.info(f"Cleared all streams ({count} removed)")
-            return count
+        for stream in removed:
+            stream.status = 'completed'
+            self._invoke_cancel(stream)
+        logger.info(f"Cleared all streams ({len(removed)} removed)")
+        return len(removed)
     
     def get_health_status(self) -> Dict:
         """
@@ -302,23 +313,25 @@ class StreamManager:
         """
         with self._lock:
             now = datetime.now()
-            stale_tickers = []
-            
-            for ticker, stream in self._active_streams.items():
+            stale_streams: List[Stream] = []
+
+            for ticker in list(self._active_streams.keys()):
+                stream = self._active_streams[ticker]
                 age = (now - stream.start_time).total_seconds()
                 if age > max_age_seconds:
-                    stale_tickers.append(ticker)
-            
-            for ticker in stale_tickers:
-                stream = self._active_streams.pop(ticker)
-                logger.warning(
-                    f"Removed stale stream: {ticker} (age: {(now - stream.start_time).total_seconds():.0f}s)"
-                )
-            
-            if stale_tickers:
-                logger.info(f"Cleaned up {len(stale_tickers)} stale streams")
-            
-            return len(stale_tickers)
+                    stale_streams.append(self._active_streams.pop(ticker))
+
+        for stream in stale_streams:
+            stream.status = 'completed'
+            self._invoke_cancel(stream)
+            logger.warning(
+                f"Removed stale stream: {stream.ticker} (age: {(now - stream.start_time).total_seconds():.0f}s)"
+            )
+
+        if stale_streams:
+            logger.info(f"Cleaned up {len(stale_streams)} stale streams")
+
+        return len(stale_streams)
     
     def __repr__(self) -> str:
         """String representation"""
@@ -381,17 +394,24 @@ class SubscriptionManager:
             lease.references -= 1
             if lease.references > 0:
                 return False, lease.request_token
+            token = lease.request_token
             del self._leases[(key, owner)]
-            return True, lease.request_token
+            # Only signal broker cancellation when NO remaining owner holds this key (H-10).
+            still_owned = any(existing.key == key for existing in self._leases.values())
+            return (not still_owned), token
 
     def release_consumer(self, consumer: str) -> list[str]:
         owner = str(consumer)
-        cancelled: list[str] = []
+        removed_keys: list[tuple[SubscriptionKey, str]] = []
         with self._lock:
             for identity, lease in list(self._leases.items()):
                 if lease.consumer == owner:
-                    cancelled.append(lease.request_token)
+                    removed_keys.append((lease.key, lease.request_token))
                     del self._leases[identity]
+            cancelled: list[str] = []
+            for key, token in removed_keys:
+                if not any(existing.key == key for existing in self._leases.values()):
+                    cancelled.append(token)
         return cancelled
 
     def active_count(self) -> int:

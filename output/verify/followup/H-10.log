@@ -1,0 +1,25 @@
+Task: H-10 Pacing, SubscriptionManager, and cancel pairing
+Base commit: 211504e
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- data_layer/stream_manager.py (StreamManager): remove_stream, clear_all, and cleanup_stale_streams dropped streams without invoking a cancel hook -> added optional cancel_callback to StreamManager.__init__ and invoked it via _invoke_cancel on remove_stream, clear_all, and cleanup_stale_streams (outside lock for clear_all/cleanup_stale_streams).
+- data_layer/stream_manager.py (SubscriptionManager): release() returned True and release_consumer() appended request_token as soon as one consumer dropped its lease, even when another consumer still owned the same SubscriptionKey -> both now return/append broker cancellation only when no remaining consumer owns that SubscriptionKey.
+- data_layer/ibkr_client.py: OPTION_SNAPSHOT_BATCH_SIZE was hardcoded to 80 with no underlying headroom or SubscriptionManager wired on IBKRClient -> lowered default OPTION_SNAPSHOT_BATCH_SIZE to 45, added OPTION_SNAPSHOT_UNDERLYING_RESERVE = 5 and effective_option_snapshot_batch_size() honoring IBKR_MAX_MKT_DATA_LINES, initialized self.subscription_manager = SubscriptionManager(max_concurrent=self.effective_option_snapshot_batch_size()) in __init__, and routed snapshot batching/stats through batch_size.
+- tests/test_g16_subscription_manager.py: updated test_shared_contract_has_one_lease_and_cancels_after_last_owner to assert False while 'report' still owns the shared key; added test_h10_stream_manager_cancel_callback_pairs_with_removals and test_h10_account_aware_pacing_and_fake_ib_req_cancel_pairing.
+
+Honest partial / follow-up note:
+- IBKRClient now initializes self.subscription_manager and uses account-aware pacing; migrating every remaining reqMktData call site inside IBKRClient to acquire/release leases through self.subscription_manager (and validating under live Paper RTH ticks) remains tracked for Stage 3/Stage 5 live verification.
+- get_stock_full_data already cancels active ticker subscriptions via _cancel_mkt_data_if_active.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_g16_subscription_manager.py tests/test_ibkr_connection_target.py tests/test_ibkr_helpers.py tests/test_ibkr_margin_snapshot.py tests/test_g04_order_safety.py tests/test_g05_session_integrity.py
+python -m compileall -q data_layer/stream_manager.py data_layer/ibkr_client.py
+git diff --cached --check
+
+Results:
+- pytest: 89 passed, 1 warning (eventkit asyncio DeprecationWarning) in 13.88s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

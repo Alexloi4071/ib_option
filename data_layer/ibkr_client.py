@@ -642,8 +642,21 @@ class IBKRClient:
     - 數據質量評估
     """
     
-    OPTION_SNAPSHOT_BATCH_SIZE = 80
+    OPTION_SNAPSHOT_BATCH_SIZE = 45
     OPTION_SNAPSHOT_BATCH_WAIT_SECONDS = 12
+    OPTION_SNAPSHOT_UNDERLYING_RESERVE = 5
+
+    def effective_option_snapshot_batch_size(self) -> int:
+        """Account-aware snapshot batch size with headroom for underlying ticks (H-10)."""
+        raw_limit = os.getenv('IBKR_MAX_MKT_DATA_LINES', '').strip()
+        if raw_limit:
+            try:
+                parsed = int(raw_limit)
+                if parsed > 0:
+                    return max(1, min(self.OPTION_SNAPSHOT_BATCH_SIZE, parsed - self.OPTION_SNAPSHOT_UNDERLYING_RESERVE))
+            except ValueError:
+                pass
+        return self.OPTION_SNAPSHOT_BATCH_SIZE
     OPTION_CHAIN_STRUCTURE_CACHE_TTL_SECONDS = 300
     SMART_COMPONENT_MAPPING_LIMIT = 8
     SMART_COMPONENT_MAPPING_RETRY_SECONDS = 60
@@ -684,6 +697,10 @@ class IBKRClient:
             f"{self.host}:{port} ({connection_target['mode_label']})"
         )
         
+        from data_layer.stream_manager import SubscriptionManager
+        self.subscription_manager = SubscriptionManager(
+            max_concurrent=self.effective_option_snapshot_batch_size()
+        )
         # 驗證 Client ID 範圍
         if client_id < 0 or client_id > 9999:
             logger.error(f"x Client ID {client_id} 超出有效範圍 (0-9999)")
@@ -3825,11 +3842,12 @@ class IBKRClient:
             if not all_contracts:
                 return {'calls': [], 'puts': []}
 
-            if len(all_contracts) > self.OPTION_SNAPSHOT_BATCH_SIZE:
+            batch_size = self.effective_option_snapshot_batch_size()
+            if len(all_contracts) > batch_size:
                 logger.info(
                     "Fetching %s option contracts in batches of at most %s",
                     len(all_contracts),
-                    self.OPTION_SNAPSHOT_BATCH_SIZE,
+                    batch_size,
                 )
                 snapshots = []
                 aggregate_stats: Dict[str, int] = {}
@@ -3837,7 +3855,7 @@ class IBKRClient:
                 failed_contract_count = 0
                 wait_seconds = 0.0
                 batches = list(self._iter_option_snapshot_batches(
-                    all_contracts, self.OPTION_SNAPSHOT_BATCH_SIZE
+                    all_contracts, batch_size
                 ))
                 for batch_index, contracts_batch in enumerate(batches, start=1):
                     try:
@@ -3877,7 +3895,7 @@ class IBKRClient:
                     'snapshot_contract_count': len(snapshots),
                     'failed_contract_count': failed_contract_count,
                     'failed_batch_count': failed_batch_count,
-                    'batch_size': self.OPTION_SNAPSHOT_BATCH_SIZE,
+                    'batch_size': batch_size,
                     'batch_count': len(batches),
                     'quote_coverage_pct': round(
                         aggregate_stats.get('quote_data_count', 0) / max(total_contracts, 1) * 100.0,
