@@ -352,19 +352,21 @@ def api_analyze_expirations(ticker: str = Query(..., min_length=1, max_length=15
     symbol = ticker.strip().upper()
     if not _TICKER_RE.match(symbol):
         raise HTTPException(status_code=400, detail="股票代碼格式無效")
-    code = (
-        "import json, logging, sys; logging.disable(logging.CRITICAL); "
-        "sys.path.insert(0, '.'); "
-        "from data_layer.ibkr_client import IBKRClient; "
-        f"c = IBKRClient(mode='paper', host='127.0.0.1', port=4002, client_id=2811); "
-        "exps = []; "
-        "try:\n"
-        "  if not c.connect(timeout=6): raise RuntimeError('IBKR Paper 4002 連線失敗')\n"
-        f"  exps = list(c.get_option_expirations({symbol!r}) or [])\n"
-        "finally:\n"
-        "  c.disconnect()\n"
-        "print(json.dumps({'status': 'ok', 'expirations': exps}))"
-    )
+    code = "\n".join([
+        "import json, logging, sys",
+        "logging.disable(logging.CRITICAL)",
+        "sys.path.insert(0, '.')",
+        "from data_layer.ibkr_client import IBKRClient",
+        "c = IBKRClient(mode='paper', host='127.0.0.1', port=4002, client_id=2811)",
+        "exps = []",
+        "try:",
+        "    if not c.connect(timeout=6):",
+        "        raise RuntimeError('IBKR Paper 4002 連線失敗')",
+        f"    exps = list(c.get_option_expirations({symbol!r}) or [])",
+        "finally:",
+        "    c.disconnect()",
+        "print(json.dumps({'status': 'ok', 'expirations': exps}))",
+    ])
     proc = subprocess.run(
         [sys.executable, "-c", code],
         cwd=str(REPO_ROOT),
