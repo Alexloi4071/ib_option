@@ -1,0 +1,25 @@
+Task: S2-3 Translate underlying TP/SL into option premiums and add short 21-DTE management flags
+Base commit: b30ddd8
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module28_position_calculator.py: already handled short stop-loss above entry and margin/max_loss sizing without max(1, ...), but lacked BS/CRR translation from underlying TP/SL price + holding time + IV shift to option premium -> added PositionCalculator.translate_underlying_tp_sl_to_option_premium() supporting Black-Scholes, American CRR (am_res.american_price), expiry intrinsic, IV shift, dividend yield, per-contract P&L, and fail-closed unavailable returns on invalid inputs.
+- calculation_layer/module39_position_tracker.py: already supported position_side='short', take_profit_pct, roll_dte, and theta_pct using current close quote -> added management.time_management_21dte_due and non-binding suggested_management_notes (21 DTE short management / 50% credit review / long staged profit review).
+- tests/test_s23_tp_sl_translation.py: added regression tests for BS & American CRR TP/SL premium translation (including IV crush, short put signs, fail-closed invalid inputs) and PositionTracker 21-DTE / close-quote theta denominator.
+
+Pre-existing failures observed (NOT caused by S2-3; left untouched for H-15):
+- 5 assertions in tests/test_report_summary_consistency.py still expect pre-H-04 strings ('建議行使價：$405.0' instead of '診斷參考行使價（NO_TRADE／未通過執行閘門）：$405.0', and report_consistency == 'PASS' instead of 'WARN' after H-04 stopped returning fake PASS on empty audits).
+
+Commands:
+python -m pytest -q --tb=short tests/test_s23_tp_sl_translation.py
+python -m compileall -q calculation_layer/module28_position_calculator.py calculation_layer/module39_position_tracker.py
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_s23_tp_sl_translation.py tests/test_entry_exit_timing.py tests/test_module22_priority_a3.py tests/test_report_summary_consistency.py
+git diff --cached --check
+
+Results:
+- test_s23_tp_sl_translation.py (after AmericanPricingResult fix): 2 passed in 1.31s.
+- compileall: PASS.
+- Combined pre-fix run: 126 passed, 6 failed (1 was fixed AmericanPricingResult unpack; 5 are pre-existing H-04 expectation mismatches in test_report_summary_consistency.py tracked for H-15).
+- git diff --cached --check: PASS before commit.

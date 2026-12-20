@@ -306,6 +306,13 @@ class PositionTracker:
                 "take_profit_triggered": take_profit_hit,
                 "roll_calendar_dte": roll_dte,
                 "roll_review_due": roll_due,
+                "time_management_21dte_due": bool(is_short and 0 < days_to_expiry <= 21),
+                "suggested_management_notes": [
+                    note for note in (
+                        "短倉進入 21 DTE 時間管理窗口，建議評估止盈或 Roll。" if (is_short and 0 < days_to_expiry <= 21) else None,
+                        "短倉參考：可留意 50% 權利金獲利止盈紀律（須視流動性與事件風險調整）。" if is_short else "買方參考：可評估分批止盈與 Theta 衰減管理。",
+                    ) if note
+                ],
             },
             "action_score": action_score,
             "recommendation": recommendation,

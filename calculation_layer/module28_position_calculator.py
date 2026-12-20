@@ -529,3 +529,117 @@ class PositionCalculator:
         recommendations.append(f"📊 當前資金: {self.currency} {self.total_capital:,.0f} (≈ USD {self.capital_usd:,.0f})")
         
         return recommendations
+
+    @staticmethod
+    def translate_underlying_tp_sl_to_option_premium(
+        *,
+        strike: float,
+        option_type: str,
+        strategy_type: str,
+        entry_premium: float,
+        remaining_days_at_exit: float,
+        implied_volatility: float,
+        underlying_target_price: Optional[float] = None,
+        underlying_stop_price: Optional[float] = None,
+        risk_free_rate: float = 0.0,
+        dividend_yield: float = 0.0,
+        iv_shift_decimal: float = 0.0,
+        contract_multiplier: Optional[int] = 100,
+        use_american: bool = False,
+        american_steps: int = 100,
+    ) -> Dict[str, Any]:
+        """Translate underlying TP/SL levels + holding time + IV shift into option premiums."""
+        opt = {"c": "call", "call": "call", "p": "put", "put": "put"}.get(str(option_type or "").strip().lower())
+        strat = str(strategy_type or "").strip().lower()
+        if opt is None or strat not in {"long_call", "long_put", "short_call", "short_put"}:
+            return {"status": "unavailable", "reason": "invalid_option_or_strategy_type"}
+        strike_v = PositionCalculator._positive_amount(strike)
+        entry_v = PositionCalculator._positive_amount(entry_premium)
+        iv_v = PositionCalculator._positive_amount(implied_volatility)
+        if strike_v is None or entry_v is None or iv_v is None:
+            return {"status": "unavailable", "reason": "missing_positive_pricing_inputs"}
+        try:
+            rem_days = float(remaining_days_at_exit)
+            iv_shift = float(iv_shift_decimal)
+            r_rate = float(risk_free_rate)
+            q_yield = float(dividend_yield)
+        except (TypeError, ValueError):
+            return {"status": "unavailable", "reason": "invalid_numeric_scenario_inputs"}
+        if not all(math.isfinite(x) for x in (rem_days, iv_shift, r_rate, q_yield)) or rem_days < 0:
+            return {"status": "unavailable", "reason": "invalid_remaining_days_or_rates"}
+
+        target_v = PositionCalculator._positive_amount(underlying_target_price)
+        stop_v = PositionCalculator._positive_amount(underlying_stop_price)
+        if target_v is None and stop_v is None:
+            return {"status": "unavailable", "reason": "no_underlying_tp_or_sl_supplied"}
+
+        multiplier, multiplier_status = resolve_contract_multiplier(contract_multiplier)
+        has_mult = multiplier_status == "valid" and multiplier is not None
+        t_years = rem_days / 365.0
+        exit_sigma = max(0.0001, iv_v + iv_shift)
+        is_long = strat.startswith("long")
+        sign = 1.0 if is_long else -1.0
+
+        def _price_at(spot_val: float) -> float:
+            if t_years <= 0:
+                return max(0.0, spot_val - strike_v) if opt == "call" else max(0.0, strike_v - spot_val)
+            if use_american:
+                from calculation_layer.american_option_pricer import AmericanOptionPricer
+                pricer = AmericanOptionPricer()
+                am_res = pricer.calculate_american_price(
+                    stock_price=spot_val,
+                    strike_price=strike_v,
+                    risk_free_rate=r_rate,
+                    time_to_expiration=t_years,
+                    volatility=exit_sigma,
+                    option_type=opt,
+                    steps=max(20, int(american_steps)),
+                    dividend_yield=q_yield,
+                )
+                return max(0.0, float(am_res.american_price))
+            from calculation_layer.module15_black_scholes import BlackScholesCalculator
+            bs = BlackScholesCalculator()
+            return max(
+                0.0,
+                float(
+                    bs.calculate_option_price(
+                        stock_price=spot_val,
+                        strike_price=strike_v,
+                        time_to_expiration=t_years,
+                        risk_free_rate=r_rate,
+                        volatility=exit_sigma,
+                        option_type=opt,
+                        dividend_yield=q_yield,
+                        log_validation_warnings=False,
+                    ).option_price
+                ),
+            )
+
+        def _scenario(label: str, spot_val: Optional[float]) -> Optional[Dict[str, Any]]:
+            if spot_val is None:
+                return None
+            est_prem = _price_at(spot_val)
+            pnl_per_share = sign * (est_prem - entry_v)
+            return {
+                "scenario": label,
+                "underlying_price": round(spot_val, 4),
+                "estimated_option_premium": round(est_prem, 4),
+                "pnl_per_share": round(pnl_per_share, 4),
+                "pnl_per_contract": round(pnl_per_share * multiplier, 2) if has_mult else None,
+                "return_pct_on_entry_premium": round(pnl_per_share / entry_v * 100.0, 2),
+            }
+
+        return {
+            "status": "available",
+            "pricing_model": "american_crr" if (use_american and t_years > 0) else ("expiry_intrinsic" if t_years <= 0 else "black_scholes"),
+            "strategy_type": strat,
+            "option_type": opt,
+            "strike": strike_v,
+            "entry_premium": entry_v,
+            "remaining_days_at_exit": rem_days,
+            "exit_volatility_decimal": round(exit_sigma, 6),
+            "iv_shift_decimal": round(iv_shift, 6),
+            "contract_multiplier": multiplier if has_mult else None,
+            "take_profit": _scenario("take_profit", target_v),
+            "stop_loss": _scenario("stop_loss", stop_v),
+        }
