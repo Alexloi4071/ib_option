@@ -31,6 +31,7 @@ class RecommendationFeatureRecord:
     underlying_price: Optional[float]
     features: Dict[str, Any]
     outcome: Dict[str, Any] = field(default_factory=dict)
+    tags: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -41,6 +42,7 @@ class RecommendationFeatureRecord:
             "selected_expiry": self.selected_expiry,
             "selected_strike": self.selected_strike,
             "underlying_price": self.underlying_price,
+            "tags": self.tags,
             "features": self.features,
             "outcome": self.outcome,
         }
@@ -132,8 +134,113 @@ class RecommendationFeatureStore:
                 ),
             },
             outcome=self.empty_outcome_template(),
+            tags=self.classify_record_tags(
+                ticker=str(raw_data.get("ticker") or ticker),
+                expiration=selected_expiry,
+                dte=self._safe_float(raw_data.get("days_to_expiration")),
+                strategy=selected_strategy,
+                strike=selected_strike,
+                underlying_price=underlying_price,
+                iv_hv_ratio=self._safe_float(
+                    (module42.get("components") or {}).get("variance_ratio")
+                    if isinstance(module42, dict) else None
+                ),
+                event_flag=(
+                    "crosses_event"
+                    if isinstance(module47, dict) and module47.get("passes_through_event")
+                    else ("clear" if isinstance(module47, dict) and module47.get("passes_through_event") is False else "unavailable")
+                ),
+                technical_direction=top_recommendation.get("direction"),
+                weights_version=calculation_results.get("weights_version"),
+                tested_commit=calculation_results.get("tested_commit"),
+                quote_provenance=raw_data.get("option_data_source") or raw_data.get("data_source"),
+            ),
         )
         return record.to_dict()
+
+    @staticmethod
+    def classify_record_tags(
+        *,
+        ticker: Optional[str] = None,
+        expiration: Optional[str] = None,
+        dte: Optional[float] = None,
+        strategy: Optional[str] = None,
+        strike: Optional[float] = None,
+        underlying_price: Optional[float] = None,
+        iv_hv_ratio: Optional[float] = None,
+        event_flag: Optional[str] = None,
+        technical_direction: Optional[str] = None,
+        weights_version: Optional[str] = None,
+        tested_commit: Optional[str] = None,
+        quote_provenance: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Return standardized multi-dimensional classification tags for archive indexing."""
+        if dte is None:
+            dte_bucket = "unknown"
+        elif dte <= 7:
+            dte_bucket = "ultra_short_0_7"
+        elif dte <= 21:
+            dte_bucket = "short_8_21"
+        elif dte <= 60:
+            dte_bucket = "medium_22_60"
+        else:
+            dte_bucket = "long_61_plus"
+
+        strat_norm = str(strategy or "").strip().lower().replace(" ", "_") or "unknown"
+        if iv_hv_ratio is None:
+            iv_regime = "unavailable"
+        elif iv_hv_ratio >= 1.2:
+            iv_regime = "rich_iv"
+        elif iv_hv_ratio <= 0.85:
+            iv_regime = "cheap_iv"
+        else:
+            iv_regime = "balanced_iv"
+
+        dir_norm = str(technical_direction or "").strip().lower()
+        if dir_norm in {"bullish", "up", "call"}:
+            tech_regime = "bullish"
+        elif dir_norm in {"bearish", "down", "put"}:
+            tech_regime = "bearish"
+        elif dir_norm in {"neutral", "sideways", "range"}:
+            tech_regime = "neutral"
+        else:
+            tech_regime = "unavailable"
+
+        moneyness = "unavailable"
+        if strike is not None and underlying_price is not None and underlying_price > 0:
+            diff_pct = (strike - underlying_price) / underlying_price
+            if abs(diff_pct) <= 0.02:
+                moneyness = "atm"
+            elif "call" in strat_norm:
+                moneyness = "otm" if diff_pct > 0 else "itm"
+            elif "put" in strat_norm:
+                moneyness = "otm" if diff_pct < 0 else "itm"
+
+        return {
+            "ticker": str(ticker).upper() if ticker else None,
+            "expiration": str(expiration)[:10] if expiration else None,
+            "dte_bucket": dte_bucket,
+            "strategy": strat_norm,
+            "iv_regime": iv_regime,
+            "event_flag": str(event_flag or "unavailable"),
+            "technical_regime": tech_regime,
+            "moneyness_bucket": moneyness,
+            "weights_version": str(weights_version) if weights_version else None,
+            "tested_commit": str(tested_commit) if tested_commit else None,
+            "quote_provenance": str(quote_provenance) if quote_provenance else None,
+        }
+
+    @staticmethod
+    def query_records(records: list[Dict[str, Any]], **tag_filters: Any) -> list[Dict[str, Any]]:
+        """Filter archived feature records by one or more classification tags."""
+        matched: list[Dict[str, Any]] = []
+        for rec in records or []:
+            if not isinstance(rec, dict):
+                continue
+            tags = rec.get("tags") or {}
+            if all(tags.get(k) == v for k, v in tag_filters.items() if v is not None):
+                matched.append(rec)
+        return matched
 
     @staticmethod
     def empty_outcome_template() -> Dict[str, Any]:

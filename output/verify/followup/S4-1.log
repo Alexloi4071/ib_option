@@ -1,0 +1,19 @@
+Task: S4-1 Categorized archive tags and query index in module63_feature_store
+Base commit: 6cbcef6
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module63_feature_store.py: RecommendationFeatureRecord stored raw features/outcome without normalized classification tags or filter helper -> added standardized tags (ticker, expiration, dte_bucket, strategy, iv_regime, event_flag, technical_regime, moneyness_bucket, weights_version, tested_commit, quote_provenance), RecommendationFeatureStore.classify_record_tags(), and RecommendationFeatureStore.query_records().
+- tests/test_s41_categorized_archive.py: tests tag classification and multi-dimensional filtering.
+
+Commands:
+python -m pytest -q --tb=short tests/test_s41_categorized_archive.py tests/test_option_snapshot_store.py tests/test_meta_labeler_backtester.py
+python -m compileall -q calculation_layer/module63_feature_store.py
+git diff --cached --check
+
+Results:
+- test_s41_categorized_archive.py: 1 passed, 1 warning (1.86s).
+- test_option_snapshot_store.py + test_meta_labeler_backtester.py: 20 passed, 1 warning (10.84s).
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.
