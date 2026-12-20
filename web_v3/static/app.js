@@ -129,10 +129,18 @@ async function pollAnalysisJob(jobId) {
     }
     const r = job.result || {};
     out.appendChild(kv('目前股價', r.current_price ?? 'unavailable'));
+    out.appendChild(kv('期權鏈來源', r.option_chain_source || 'unavailable'));
+    if (r.expected_range_68 && r.expected_range_68.support != null && r.expected_range_68.resistance != null) {
+      const movePct = r.expected_range_68.move_percentage != null ? ` (±${r.expected_range_68.move_percentage}%)` : '';
+      out.appendChild(kv('68% 預期區間', `$${r.expected_range_68.support} ～ $${r.expected_range_68.resistance}${movePct}`));
+    }
     out.appendChild(kv('最終決策', r.trade_recommendation || 'NO_TRADE', r.trade_recommendation === 'TRADE' ? 'ok-text' : 'warn-text'));
     out.appendChild(kv('建議策略', r.recommended_strategy || 'Observe / Wait'));
     out.appendChild(kv('建議行使價', r.recommended_strike ?? '無（未通過或觀望）'));
     out.appendChild(kv('理由 / 說明', r.trade_reason || '—'));
+    if (r.report_files && r.report_files.json_file) {
+      out.appendChild(kv('已存檔報告', r.report_files.json_file));
+    }
     loadOverview().catch(() => {});
     loadArchive().catch(() => {});
   } catch (err) {
