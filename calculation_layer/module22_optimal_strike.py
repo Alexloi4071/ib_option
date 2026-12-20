@@ -2079,7 +2079,7 @@ class OptimalStrikeCalculator:
                     # European continuous-yield model for this one score input.
                     # This is diagnostic and does not verify the broker model.
                     from calculation_layer.module16_greeks import GreeksCalculator
-                    theta = GreeksCalculator()._calculate_theta_annual(
+                    theta = self._get_greeks_calculator()._calculate_theta_annual(
                         current_price, strike, risk_free_rate, time_to_expiry,
                         corrected_iv, option_type, dividend_yield,
                     ) / 365.0

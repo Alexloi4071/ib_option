@@ -1,0 +1,26 @@
+Task: S2-4 Eliminate per-strike recalculations in module22, CRR discrete dividends, and American IV bracketing
+Base commit: ec33c85
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module22_optimal_strike.py: line 2082 constructed a new GreeksCalculator() on every strike hitting the unverified-theta fallback -> reuses self._get_greeks_calculator().
+- calculation_layer/american_option_pricer.py: backward induction loop recomputed math.exp(-r * (t_div - t_k)) for every discrete dividend at every tree step -> precomputes valid_div_pv0 once before the loop and multiplies the remaining scalar sum by math.exp(r * t_k).
+- calculation_layer/module17_implied_volatility.py: _calculate_american_iv always evaluated extreme [low, high] bounds (0.001 and 5.0) before running brentq -> probes tight bracket [max(low, 0.5*guess), min(high, 2.0*guess)] around the Brenner-Subrahmanyam guess first (short-circuiting on tolerance hit and expanding to low/high only when needed). Benchmark on AAPL-like 45-day American Put with discrete dividend converged to exact 0.280000 in 6 CRR calls (5 iterations, 0.015s).
+
+Honest audit / scope note:
+- report_generator.py already suppresses intermediate consistency checks with audit=False at lines 369/375 and runs _evaluate_report_consistency once at line 378.
+- american_option_pricer.py already precomputes up_powers/down_powers outside the tree loop.
+- Broader main.py single-pass orchestration (M19/M25/M30/M31/M41/M27) and data_fetcher redundant network deduplication should be verified against a live Paper RTH run during Stage 5 (H-18) so behavioral parity is preserved.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_american_option_pricer.py tests/test_american_vs_european.py tests/test_dividend_aware_iv.py tests/test_implied_volatility_logging.py tests/test_module22_priority_a3.py
+python -m compileall -q calculation_layer/module22_optimal_strike.py calculation_layer/american_option_pricer.py calculation_layer/module17_implied_volatility.py
+git diff --cached --check
+
+Results:
+- pytest: 63 passed, 1 warning (eventkit asyncio DeprecationWarning) in 43.16s.
+- American IV micro-benchmark: converged=True iv=0.280000 (target=0.28) crr_calls=6 iterations=5 elapsed=0.015s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

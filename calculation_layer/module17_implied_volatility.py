@@ -499,36 +499,57 @@ class ImpliedVolatilityCalculator:
             ).american_price
 
         high = float(self.max_volatility)
-        prices = {low: model_price(low)}
-        if high != low:
-            prices[high] = model_price(high)
-        low_price, high_price = prices[low], prices[high]
         tolerance = max(self.tolerance, min(abs(float(market_price)) * self.relative_tolerance, 0.0001))
+        prices: Dict[float, float] = {}
         converged = False
         iterations = 0
 
-        if market_price < low_price or market_price > high_price:
-            # Preserve the nearest bound for diagnosis and do not use its IV.
-            volatility = low if market_price < low_price else high
-            model_value = prices[volatility]
-        else:
-            def residual(sigma: float) -> float:
-                if sigma not in prices:
-                    prices[sigma] = model_price(sigma)
-                return prices[sigma] - market_price
+        def residual(sigma: float) -> float:
+            if sigma not in prices:
+                prices[sigma] = model_price(sigma)
+            return prices[sigma] - market_price
 
-            if abs(residual(low)) <= tolerance:
-                volatility = low
-            elif abs(residual(high)) <= tolerance:
-                volatility = high
+        # First probe a tight bracket around the Brenner-Subrahmanyam guess so
+        # typical options avoid evaluating the extreme [low, high] bounds.
+        b_lo = max(low, guess * 0.5)
+        b_hi = min(high, guess * 2.0)
+        if b_lo >= b_hi:
+            b_lo, b_hi = low, high
+
+        res_guess = residual(guess)
+        if abs(res_guess) <= tolerance:
+            volatility = guess
+            model_value = prices[guess]
+            converged = True
+        else:
+            if res_guess > 0:
+                bracket_lo, bracket_hi = b_lo, guess
+                if residual(bracket_lo) > 0:
+                    bracket_lo = low
             else:
-                volatility, root = brentq(
-                    residual, low, high, xtol=1e-9,
-                    maxiter=self.max_iterations, full_output=True, disp=False,
-                )
-                iterations = root.iterations
-            model_value = market_price + residual(volatility)
-            converged = abs(model_value - market_price) <= tolerance
+                bracket_lo, bracket_hi = guess, b_hi
+                if residual(bracket_hi) < 0:
+                    bracket_hi = high
+
+            if bracket_lo == low and residual(low) > 0:
+                volatility = low
+                model_value = prices[low]
+            elif bracket_hi == high and residual(high) < 0:
+                volatility = high
+                model_value = prices[high]
+            else:
+                if abs(residual(bracket_lo)) <= tolerance:
+                    volatility = bracket_lo
+                elif abs(residual(bracket_hi)) <= tolerance:
+                    volatility = bracket_hi
+                else:
+                    volatility, root = brentq(
+                        residual, bracket_lo, bracket_hi, xtol=1e-9,
+                        maxiter=self.max_iterations, full_output=True, disp=False,
+                    )
+                    iterations = root.iterations
+                model_value = market_price + residual(volatility)
+                converged = abs(model_value - market_price) <= tolerance
 
         final_diff = model_value - market_price
         return IVResult(

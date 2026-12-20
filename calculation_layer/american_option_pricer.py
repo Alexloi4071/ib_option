@@ -173,6 +173,12 @@ class AmericanOptionPricer:
         prices_step2 = None
         prices_step1 = None
 
+        # 預先計算每筆離散股息在 t=0 的現值與到期前時間，避免迴圈內重複呼叫 exp()
+        valid_div_pv0 = (
+            [(t_div, amt * math.exp(-r * t_div)) for t_div, amt in valid_divs]
+            if valid_divs else []
+        )
+
         # 從後往前推導
         for step in range(steps - 1, -1, -1):
             t_k = step * dt
@@ -185,8 +191,10 @@ class AmericanOptionPricer:
             
             # 計算當前節點真實股票價格 = S* + 此刻後續剩餘股息之現值
             pv_rem_divs = 0.0
-            if valid_divs:
-                pv_rem_divs = sum(amt * math.exp(-r * (t_div - t_k)) for t_div, amt in valid_divs if t_div > t_k)
+            if valid_div_pv0:
+                rem_pv0 = sum(pv0 for t_div, pv0 in valid_div_pv0 if t_div > t_k)
+                if rem_pv0:
+                    pv_rem_divs = rem_pv0 * math.exp(r * t_k)
             st_price = st_price_star + pv_rem_divs
             
             # 提早履約價值
