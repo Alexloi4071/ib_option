@@ -317,7 +317,7 @@ class Module16GreeksController:
             dte = (datetime.strptime(expiry, '%Y-%m-%d') - datetime.now()).days
             t = max(dte / 365.0, 0.001)
 
-            iv = calc_data.get('iv_from_ibkr') or calc_data.get('iv', 0.20)
+            iv = calc_data.get('iv_from_ibkr') or calc_data.get('iv')
             
             # Phase 4: Volatility Surface Fallback
             vol_surface = calc_data.get('vol_surface')
@@ -330,7 +330,10 @@ class Module16GreeksController:
                 except Exception as e:
                     logger.debug(f"  ⚠️ Volatility Surface lookup failed: {e}")
                     
-            r = calc_data.get('risk_free_rate', 0.043)
+            r = calc_data.get('risk_free_rate')
+            if iv is None or r is None:
+                logger.warning("Skipping Greeks in AnalysisController: missing verified iv or risk_free_rate (H-14).")
+                return None
             div_yield = calc_data.get('dividend_yield', 0.0)  # Fix 6
             discrete_divs = calc_data.get('discrete_dividends', None)
 

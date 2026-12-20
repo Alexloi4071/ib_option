@@ -1,0 +1,22 @@
+Task: H-14 Harden AI service, analysis controller, Supabase URL allowlist, and remove crumb log leaks
+Base commit: cffdab2
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- controllers/analysis_controller.py (_run_module16): defaulted missing IV to 0.20 and missing risk_free_rate to 0.043 -> removed both fabricated defaults and returns None with warning when either is absent.
+- services/ai_analysis_service.py: async error handler logged raw exception `{e}`; sync/async POST calls allowed redirects; get_ai_service(api_key=...) returned cached singleton ignoring explicit key -> logs exception class name only, passes allow_redirects=False on both requests.post and aiohttp session.post, and creates a dedicated AIAnalysisService when explicit api_key is passed (rejecting empty key).
+- data_layer/database_manager.py: _valid_supabase_url accepted any https host and _insert allowed redirects -> enforces host allowlist (.supabase.co, .supabase.in, or explicit SUPABASE_ALLOWED_HOSTS) and passes allow_redirects=False on requests.post.
+- data_layer/yahoo_finance_v2_client.py (lines 174, 186, 548): logged `crumb[:10]...` token fragments -> removed all crumb fragments from log lines.
+- tests/test_h14_security_and_controller.py: regression tests for AnalysisController fail-closed missing IV/r, Supabase allowlist & no-redirect, AI explicit key & no-redirect & redacted async error, and zero crumb fragment logging.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_h14_security_and_controller.py tests/test_g15_freshness_cache.py
+python -m compileall -q controllers/analysis_controller.py services/ai_analysis_service.py data_layer/database_manager.py data_layer/yahoo_finance_v2_client.py
+git diff --cached --check
+
+Results:
+- pytest: 7 passed, 1 warning (eventkit asyncio DeprecationWarning) in 3.57s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

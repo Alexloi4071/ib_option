@@ -171,7 +171,7 @@ class CrumbManager:
         if response.status_code == 200:
             crumb = response.text.strip()
             if crumb and len(crumb) > 5:  # 確保 crumb 不為空且有足夠長度
-                logger.info(f"✓ Crumb 獲取成功（主URL）: {crumb[:10]}...")
+                logger.info("✓ Crumb 獲取成功（主URL）")
                 return crumb
             else:
                 logger.warning("  主URL 返回空 crumb，嘗試備用URL")
@@ -183,7 +183,7 @@ class CrumbManager:
         if response.status_code == 200:
             crumb = response.text.strip()
             if crumb and len(crumb) > 5:
-                logger.info(f"✓ Crumb 獲取成功（備用URL）: {crumb[:10]}...")
+                logger.info("✓ Crumb 獲取成功（備用URL）")
                 return crumb
             else:
                 logger.warning("  備用URL 也返回空 crumb")
@@ -545,7 +545,7 @@ class YahooFinanceV2Client:
                     if not params:
                         params = {}
                     params['crumb'] = crumb
-                    logger.info(f"  使用 crumb: {crumb[:10]}...")
+                    logger.info("  使用已獲取的 crumb")
                 else:
                     logger.warning("  Crumb 為空，可能導致 401 錯誤")
             

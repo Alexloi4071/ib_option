@@ -233,7 +233,7 @@ class AIAnalysisService:
             self._cache[cache_key] = (result, time.time())  # Fix 3: 存储结果和时间戳
             return result
         except Exception as e:
-            logger.error(f"AI 分析生成失敗 (Async): {e}")
+            logger.error("AI 分析生成失敗 (Async): %s", type(e).__name__)
             return "無法生成 AI 分析報告 (API Error)"
 
     def _construct_clean_prompt(self, ticker: str, data: Dict) -> str:
@@ -412,8 +412,8 @@ class AIAnalysisService:
             "max_tokens": 800 # Increased for deeper analysis
         }
 
-        # Increased timeout to 60s to prevent ReadTimeoutError
-        response = requests.post(self.API_URL, headers=headers, json=payload, timeout=60)
+        # Increased timeout to 60s to prevent ReadTimeoutError; block redirects so Authorization never leaks.
+        response = requests.post(self.API_URL, headers=headers, json=payload, timeout=60, allow_redirects=False)
 
         if response.status_code == 200:
             result = response.json()
@@ -445,7 +445,7 @@ class AIAnalysisService:
         # Increased timeout to 60s
         timeout = aiohttp.ClientTimeout(total=60)
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.post(self.API_URL, headers=headers, json=payload) as response:
+            async with session.post(self.API_URL, headers=headers, json=payload, allow_redirects=False) as response:
                 if response.status == 200:
                     result = await response.json()
                     content = self._extract_message_content(result)
@@ -460,12 +460,13 @@ class AIAnalysisService:
 _instance = None
 def get_ai_service(api_key: str = None) -> AIAnalysisService:
     global _instance
+    if api_key is not None:
+        if not api_key:
+            raise ValueError("NVIDIA_API_KEY cannot be empty.")
+        return AIAnalysisService(api_key)
     if not _instance:
-        # Use provided key or fetch from settings/env
-        key = api_key or getattr(SETTINGS, 'NVIDIA_API_KEY', None)
-
+        key = getattr(SETTINGS, 'NVIDIA_API_KEY', None)
         if not key:
              raise ValueError("NVIDIA_API_KEY is not configured. Set it in .env or pass api_key explicitly.")
-
         _instance = AIAnalysisService(key)
     return _instance

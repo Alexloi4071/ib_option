@@ -61,9 +61,21 @@ class DatabaseManager:
             return False
         try:
             parsed = urlsplit(value.strip())
+            hostname = (parsed.hostname or '').lower()
+            extra_hosts = {
+                h.strip().lower()
+                for h in os.environ.get('SUPABASE_ALLOWED_HOSTS', '').split(',')
+                if h.strip()
+            }
+            host_allowed = (
+                hostname.endswith('.supabase.co')
+                or hostname.endswith('.supabase.in')
+                or hostname in extra_hosts
+            )
             return bool(
                 parsed.scheme.lower() == 'https'
-                and parsed.hostname
+                and hostname
+                and host_allowed
                 and not parsed.username
                 and not parsed.password
                 and not parsed.query
@@ -100,7 +112,8 @@ class DatabaseManager:
                 endpoint, 
                 headers=self.headers, 
                 json=safe_data,
-                timeout=5
+                timeout=5,
+                allow_redirects=False,
             )
             response.raise_for_status()
             return True
