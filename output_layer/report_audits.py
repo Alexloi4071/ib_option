@@ -244,7 +244,7 @@ def _cross_model_probability_audit(calculations: dict) -> tuple[dict, list[str]]
         if status == "model_difference":
             warnings.append(f"Cross-model probability estimates materially differ for {strategy} {ranked_identity[1]} strike {ranked_identity[2]}: POP difference={pop_diff or 0.0}, touch difference={touch_diff or 0.0}; direction inputs match={direction_match}; both values are uncalibrated estimates and require volatility, premium, and model-input review")
     note = "Module 22 is a heuristic strike-ranking model and the option comparator is a contractual payoff model. The main pipeline shares market direction inputs; volatility, premium, and model details may still differ. Neither value is a calibrated historical win-rate observation."
-    status = "WARN" if warnings else "PASS"
+    status = "UNAVAILABLE" if not rows else ("WARN" if warnings else "PASS")
     return {"status": status, "rows": rows, "note": note}, warnings
 
 
@@ -293,8 +293,9 @@ def _expiration_window_audit(summary: dict, calculations: dict) -> tuple[dict, l
         warnings.append(f"Default expiration selection is outside the required {minimum}-to-{maximum} calendar-day window")
     if not explicit and provenance == "unknown" and (selected or expirations or scope.get("scan_mode")):
         warnings.append("Default expiration request provenance is unknown")
+    has_expiry_evidence = bool(selected or expirations or reference)
     return {
-        "status": "WARN" if warnings else "PASS",
+        "status": "UNAVAILABLE" if not has_expiry_evidence else ("WARN" if warnings else "PASS"),
         "selected_expiration": str(selected)[:10] if selected else None,
         "comparison_expirations": expirations,
         "candidate_counts_by_expiration": counts,
@@ -358,8 +359,10 @@ def _reconciliation_audit(calculations: dict) -> tuple[dict, list[str]]:
         rows27.append({"strategy": strategy, "expiration": selected_expiry, "status": "WARN" if mismatch else "PASS", "reconciliation_basis": basis, "mismatches": mismatch})
         if mismatch:
             warnings.append(f"Module 27 {strategy} differs from its selected-expiry contract on: {', '.join(mismatch)}")
-    status = "WARN" if warnings else "PASS"
-    return {"status": status, "module26": {"status": "WARN" if any(r["status"] != "PASS" for r in rows26) else "PASS", "rows": rows26}, "module27": {"status": "WARN" if any(r["status"] != "PASS" for r in rows27) else "PASS", "rows": rows27}}, warnings
+    status26 = "UNAVAILABLE" if not rows26 else ("WARN" if any(r["status"] != "PASS" for r in rows26) else "PASS")
+    status27 = "UNAVAILABLE" if not rows27 else ("WARN" if any(r["status"] != "PASS" for r in rows27) else "PASS")
+    status = "WARN" if warnings else ("UNAVAILABLE" if not rows26 and not rows27 else "PASS")
+    return {"status": status, "module26": {"status": status26, "rows": rows26}, "module27": {"status": status27, "rows": rows27}}, warnings
 
 
 def _historical_lineage_audit(raw_data: dict) -> dict:
@@ -367,9 +370,12 @@ def _historical_lineage_audit(raw_data: dict) -> dict:
     bars = raw_data.get("historical_data") or []
     count = len(_records(bars))
     required = ("source", "bar_interval", "source_timezone", "first_bar_timestamp", "last_bar_timestamp")
-    complete = count == 0 or all(lineage.get(key) for key in required)
+    if count == 0:
+        status = "UNAVAILABLE"
+    else:
+        status = "PASS" if all(lineage.get(key) for key in required) else "WARN"
     return {
-        "status": "PASS" if complete else "WARN",
+        "status": status,
         "bar_count": count,
         "lineage": lineage,
         "timestamp_count": sum(bool(row.get("bar_timestamp")) for row in _records(bars)),

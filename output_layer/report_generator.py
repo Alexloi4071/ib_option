@@ -550,10 +550,14 @@ class ReportGenerator:
                             # 對於字典列表，只記錄數量和第一個元素的關鍵信息
                             rows.append((new_prefix + '_count', len(value)))
                             if key == 'top_recommendations' and len(value) > 0:
-                                # 記錄最佳推薦
+                                # 記錄最佳推薦（若處於 NO_TRADE / 阻擋狀態，明確標記為診斷參考 — H-04）
                                 best = value[0]
-                                rows.append((new_prefix + '_best_strike', best.get('strike')))
-                                rows.append((new_prefix + '_best_score', best.get('composite_score')))
+                                active_summary = getattr(self, '_active_text_summary', None)
+                                is_blocked = _report_plan_is_blocked(active_summary) if isinstance(active_summary, dict) else False
+                                strike_key = '_diagnostic_reference_strike' if is_blocked else '_best_strike'
+                                score_key = '_diagnostic_score' if is_blocked else '_best_score'
+                                rows.append((new_prefix + strike_key, best.get('strike')))
+                                rows.append((new_prefix + score_key, best.get('composite_score')))
                         else:
                             rows.append((new_prefix, str(value)[:200]))  # 限制長度
                     else:
@@ -10161,10 +10165,13 @@ def _report_generator_format_bullish_structure_comparator(self, results: dict, s
     why_not = results.get('why_not_other_structures', {}) or {}
     evidence = results.get('structure_evidence', {}) or {}
 
+    active_summary = getattr(self, '_active_text_summary', None) if summary is None else summary
+    blocked = _report_plan_is_blocked(active_summary) if isinstance(active_summary, dict) else False
     if thesis:
         lines.append(f"Thesis: {thesis}")
     if preferred:
-        lines.append(f"Preferred structure: {preferred}")
+        label = "Preferred structure (diagnostic only - NO_TRADE / blocked)" if blocked else "Preferred structure"
+        lines.append(f"{label}: {preferred}")
     if preferred_reason:
         lines.append(f"Reason: {preferred_reason}")
 
@@ -10257,10 +10264,13 @@ def _report_generator_format_shareholder_structure_comparator(self, results: dic
     why_not = results.get('why_not_other_structures', {}) or {}
     evidence = results.get('structure_evidence', {}) or {}
 
+    active_summary = getattr(self, '_active_text_summary', None) if summary is None else summary
+    blocked = _report_plan_is_blocked(active_summary) if isinstance(active_summary, dict) else False
     if thesis:
         lines.append(f"Thesis: {thesis}")
     if preferred:
-        lines.append(f"Preferred structure: {preferred}")
+        label = "Preferred structure (diagnostic only - NO_TRADE / blocked)" if blocked else "Preferred structure"
+        lines.append(f"{label}: {preferred}")
     if preferred_reason:
         lines.append(f"Reason: {preferred_reason}")
 
@@ -12366,10 +12376,13 @@ def _report_generator_format_bearish_structure_comparator(self, results: dict, s
     why_not = results.get('why_not_other_structures', {}) or {}
     evidence = results.get('structure_evidence', {}) or {}
 
+    active_summary = getattr(self, '_active_text_summary', None) if summary is None else summary
+    blocked = _report_plan_is_blocked(active_summary) if isinstance(active_summary, dict) else False
     if thesis:
         lines.append(f"Thesis: {thesis}")
     if preferred:
-        lines.append(f"Preferred structure: {preferred}")
+        label = "Preferred structure (diagnostic only - NO_TRADE / blocked)" if blocked else "Preferred structure"
+        lines.append(f"{label}: {preferred}")
     if preferred_reason:
         lines.append(f"Reason: {preferred_reason}")
 
@@ -12472,10 +12485,13 @@ def _report_generator_format_neutral_structure_comparator(self, results: dict, s
     why_not = results.get('why_not_other_structures', {}) or {}
     evidence = results.get('structure_evidence', {}) or {}
 
+    active_summary = getattr(self, '_active_text_summary', None) if summary is None else summary
+    blocked = _report_plan_is_blocked(active_summary) if isinstance(active_summary, dict) else False
     if thesis:
         lines.append(f"Thesis: {thesis}")
     if preferred:
-        lines.append(f"Preferred structure: {preferred}")
+        label = "Preferred structure (diagnostic only - NO_TRADE / blocked)" if blocked else "Preferred structure"
+        lines.append(f"{label}: {preferred}")
     if preferred_reason:
         lines.append(f"Reason: {preferred_reason}")
 
@@ -13557,10 +13573,14 @@ def _final_book_rule_metadata(self, metadata: dict) -> str:
     return text
 
 
-def _final_option_snapshot_tracking(self, data: dict) -> str:
+def _final_option_snapshot_tracking(self, data: dict, summary: dict = None) -> str:
     data = data if isinstance(data, dict) else {}
+    active_summary = getattr(self, '_active_text_summary', None) if summary is None else summary
+    blocked = _report_plan_is_blocked(active_summary) if isinstance(active_summary, dict) else False
     status = {'saved': '已保存', 'unavailable': '無法取得', 'error': '錯誤'}.get(data.get('status'), data.get('status', '無法取得'))
     lines = [self._format_module_header(36, '期權快照追蹤'), f"狀態：{status}"]
+    if blocked:
+        lines.append('執行狀態：NO_TRADE（以下快照與漂移僅供診斷參考，非下單建議）')
     if data.get('ticker'):
         lines.append(f"股票代號：{data['ticker']}")
     if data.get('expiration_date'):
@@ -13742,7 +13762,10 @@ def _final_strategy_recommendations(self, recommendations: list, summary=None) -
         elif calibration_status in {'calibrated', 'unavailable', 'disabled', 'sparse_fallback'}:
             lines.append('  校準參考機率：無法提供（校準停用或未通過樣本外驗證；信心度仍屬啟發式估計）')
         if rec.get('suggested_strike') is not None:
-            lines.append(f"  建議行使價：${rec['suggested_strike']}")
+            if _report_plan_is_blocked(summary):
+                lines.append(f"  診斷參考行使價（NO_TRADE／未通過執行閘門）：${rec['suggested_strike']}")
+            else:
+                lines.append(f"  建議行使價：${rec['suggested_strike']}")
         levels = rec.get('key_levels') or {}
         if levels:
             lines.append("  關鍵價位：")

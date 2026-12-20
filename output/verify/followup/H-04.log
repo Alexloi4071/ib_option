@@ -1,0 +1,30 @@
+Task: H-04 Report every-path gates
+Base commit: 608e74b
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- output_layer/report_audits.py: fixed 4 empty-evidence sites returning PASS -> UNAVAILABLE:
+  1) _cross_model_probability_audit (empty rows)
+  2) _expiration_window_audit (missing selected/expirations/reference)
+  3) _reconciliation_audit (empty rows26/rows27)
+  4) _historical_lineage_audit (count == 0)
+- output_layer/report_generator.py:
+  - Bullish/shareholder/bearish/neutral structure comparators label Preferred structure as diagnostic-only when summary is NO_TRADE/blocked.
+  - _final_option_snapshot_tracking accepts optional summary and emits NO_TRADE diagnostic banner when blocked.
+  - _final_strategy_recommendations labels suggested_strike as diagnostic reference under NO_TRADE/blocked.
+  - CSV flatten_dict emits _diagnostic_reference_strike / _diagnostic_score instead of _best_strike / _best_score when blocked.
+- output_layer/web_telegram_formatter.py: WebFormatter.format_for_html surfaces _final_gate from report_context (status, execution_ready, final_strategy, diagnostic_only).
+- tests/test_h04_report_gates.py: added H-04 acceptance tests covering all 4 audit sites, comparator/snapshot/recommendation NO_TRADE gating, and WebFormatter _final_gate.
+
+Commands:
+python -m pytest -q --tb=short tests/test_g03_final_gates.py tests/test_g18_report_consistency.py tests/test_h04_report_gates.py
+python -m pytest -q --tb=short tests/test_h04_report_gates.py
+python -m compileall -q output_layer/report_audits.py output_layer/report_generator.py output_layer/web_telegram_formatter.py
+git diff --cached --check
+
+Results:
+- test_g03_final_gates.py + test_g18_report_consistency.py: 16 passed.
+- test_h04_report_gates.py: 3 passed, 1 existing eventkit warning in 1.97s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

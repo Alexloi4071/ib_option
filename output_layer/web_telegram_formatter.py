@@ -21,6 +21,19 @@ class WebFormatter:
         返回包含 HTML 片段的字典，可直接用於 Web 模板
         """
         html_output = {}
+        final_context = None
+        for candidate in structured_data.values():
+            if isinstance(candidate, dict) and isinstance(candidate.get('report_context'), dict):
+                final_context = candidate['report_context']
+                break
+        if final_context is not None:
+            rec_state = str(final_context.get('trade_recommendation') or final_context.get('final_status') or 'NO_TRADE').upper()
+            html_output['_final_gate'] = {
+                'status': rec_state,
+                'execution_ready': bool(final_context.get('execution_ready', False)) and rec_state == 'TRADE',
+                'final_strategy': final_context.get('final_strategy'),
+                'diagnostic_only': rec_state != 'TRADE',
+            }
         
         for module_name, data in structured_data.items():
             if not data:
