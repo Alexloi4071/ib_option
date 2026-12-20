@@ -1,0 +1,20 @@
+Task: Stage 7 Modern read-only Web UI v3 (rebuilt cleanly from scratch; legacy web_layer/ and web_ui/ remain sealed)
+Base commit: 39572d0
+Date: 2026-12-20
+IBKR connection: none (read-only local dashboard; zero orders)
+
+Old behavior -> New behavior:
+- Legacy web_layer/ (Flask) and web_ui/ (FastAPI) remain sealed by H-11 (OPTION_WEB_ENABLE=1 guard at import top).
+- web_v3/app.py & run_web_v3.py (new): single modern FastAPI read-only dashboard binding to 127.0.0.1:8080 by default, exposing /api/overview, /api/weights, /api/archive (module63 tags + Brier/Murphy + 4-way error attribution), /api/tools/range-anchor (module1 lognormal 68% + sigma distance), /api/tools/tp-sl-translate (module28 BS/American CRR), and /api/tools/environment (Layer-2 StrategyRecommender). Hardened with per-request CSP nonce, require-trusted-types-for 'script', Fetch Metadata cross-site block, X-Frame-Options DENY, nosniff, COOP, and CORP headers.
+- web_v3/templates/index.html, web_v3/static/styles.css, web_v3/static/app.js (new): adaptive light/dark color-scheme (light-dark() + prefers-color-scheme fallback), accessible keyboard-navigable tabs (border underline + hidden="until-found" beforematch sync), @container responsive sticky-header tables, pure safe createElement/textContent DOM construction.
+- tests/test_s7_web_v3.py: verifies CSP nonce rotation, Fetch Metadata 403 block, real backend endpoints, read_only/order_placement_enabled=False invariants, and zero dangerous DOM sinks.
+
+Commands:
+python -m pytest -q --tb=short tests/test_s7_web_v3.py
+python -m compileall -q web_v3/app.py run_web_v3.py
+git diff --cached --check
+
+Results:
+- pytest: 5 passed, 1 warning (eventkit asyncio DeprecationWarning) in 3.23s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

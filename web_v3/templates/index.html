@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Option Quant Desk v3 · 唯讀決策分析面板</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">σ</div>
+      <div>
+        <h1>Option Quant Desk <span class="ver">v3</span></h1>
+        <p class="subtitle">美股期權 68% 區間 · 四方向評分 · 歸因與校準閉環</p>
+      </div>
+    </div>
+    <div class="status-pills" aria-label="系統安全狀態">
+      <span class="pill pill-safe">READ-ONLY · 禁下單</span>
+      <span class="pill pill-paper" id="pill-ibkr">PAPER 4002</span>
+      <span class="pill pill-neutral" id="pill-weights">weights: —</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="tabs">
+      <div class="tablist" role="tablist" aria-label="主要功能分頁">
+        <button type="button" role="tab" id="tab-overview" aria-selected="true" data-panel="panel-overview">總覽與狀態</button>
+        <button type="button" role="tab" id="tab-calc" aria-selected="false" data-panel="panel-calc">68% 區間與 TP/SL</button>
+        <button type="button" role="tab" id="tab-env" aria-selected="false" data-panel="panel-env">四方向環境判讀</button>
+        <button type="button" role="tab" id="tab-archive" aria-selected="false" data-panel="panel-archive">分類存檔與歸因</button>
+        <button type="button" role="tab" id="tab-weights" aria-selected="false" data-panel="panel-weights">權重版本</button>
+      </div>
+
+      <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0">
+        <div class="panel-inner">
+          <div class="kpi-grid" id="overview-kpis">
+            <article class="card kpi"><span class="label">目前 Commit</span><strong class="value mono" id="kpi-commit">—</strong></article>
+            <article class="card kpi"><span class="label">啟用權重版本</span><strong class="value" id="kpi-weights">—</strong></article>
+            <article class="card kpi"><span class="label">已記錄驗證日誌</span><strong class="value" id="kpi-logs">—</strong></article>
+            <article class="card kpi"><span class="label">分類存檔筆數</span><strong class="value" id="kpi-archive">—</strong></article>
+          </div>
+
+          <div class="two-col">
+            <section class="card">
+              <h2>供應商冒煙探測狀態（Paper）</h2>
+              <div id="smoke-summary" class="stack-sm">
+                <p class="muted">載入中…</p>
+              </div>
+            </section>
+            <section class="card">
+              <h2>系統安全原則</h2>
+              <ul class="clean-list">
+                <li>期權鏈與 Greeks 唯一權威來源：IBKR（停用第三方假鏈）。</li>
+                <li>開發／驗收預設僅連 <code>PAPER 4002</code>，<code>placeOrder</code> 暫時封鎖。</li>
+                <li>缺值統一呈現 <code>unavailable</code>，絕不偽造預設數字或 0。</li>
+                <li>AI／統計提案永不自動覆蓋 <code>scoring_weights_v1.json</code>。</li>
+              </ul>
+            </section>
+          </div>
+
+          <section class="card">
+            <h2 id="logs-caption">階段驗收日誌（Stage 0–5）</h2>
+            <div tabindex="0" role="region" aria-labelledby="logs-caption" class="table-wrapper">
+              <table class="data-table logs-table">
+                <thead>
+                  <tr>
+                    <th scope="col">編號</th>
+                    <th scope="col">檔案</th>
+                    <th scope="col">摘要</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-tbody">
+                  <tr><td colspan="3" class="muted">載入中…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="panel-calc" aria-labelledby="tab-calc" hidden="until-found">
+        <div class="panel-inner two-col">
+          <section class="card">
+            <h2>68%（1σ）對數常態區間與 σ 錨點</h2>
+            <form id="form-range" class="form-grid">
+              <label>目前股價 (USD)<input type="number" step="0.01" min="0.01" name="stock_price" value="180" required></label>
+              <label>隱含波動率 IV (%)<input type="number" step="0.1" min="0.1" max="200" name="implied_volatility_pct" value="28" required></label>
+              <label>到期天數 DTE<input type="number" step="1" min="1" max="1825" name="days_to_expiration" value="30" required></label>
+              <label>目標價 / 行使價（選填）<input type="number" step="0.01" min="0.01" name="target_price" value="190"></label>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">計算區間</button>
+              </div>
+            </form>
+            <div id="range-output" class="result-box" aria-live="polite"></div>
+          </section>
+
+          <section class="card">
+            <h2>止盈 / 止損權利金換算器（BS / 美式 CRR）</h2>
+            <form id="form-tpsl" class="form-grid">
+              <label>策略
+                <select name="strategy_type">
+                  <option value="long_call">Long Call</option>
+                  <option value="long_put">Long Put</option>
+                  <option value="short_call">Short Call</option>
+                  <option value="short_put">Short Put</option>
+                </select>
+              </label>
+              <label>期權類型
+                <select name="option_type">
+                  <option value="call">Call</option>
+                  <option value="put">Put</option>
+                </select>
+              </label>
+              <label>行使價 K<input type="number" step="0.5" min="0.01" name="strike" value="185" required></label>
+              <label>進場權利金<input type="number" step="0.01" min="0.01" name="entry_premium" value="4.20" required></label>
+              <label>出場時剩餘 DTE<input type="number" step="1" min="0" name="remaining_days_at_exit" value="15" required></label>
+              <label>IV (%)<input type="number" step="0.1" min="0.1" max="500" name="implied_volatility_pct" value="28" required></label>
+              <label>正股止盈目標價<input type="number" step="0.01" min="0.01" name="underlying_target_price" value="198"></label>
+              <label>正股止損觸發價<input type="number" step="0.01" min="0.01" name="underlying_stop_price" value="172"></label>
+              <label>IV 變動情境 (%)<input type="number" step="0.5" min="-100" max="200" name="iv_shift_pct" value="0"></label>
+              <label>無風險利率 (%)<input type="number" step="0.1" name="risk_free_rate_pct" value="4.0"></label>
+              <label class="checkbox-row"><input type="checkbox" name="use_american"> 使用美式二叉樹 CRR</label>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">換算權利金</button>
+              </div>
+            </form>
+            <div id="tpsl-output" class="result-box" aria-live="polite"></div>
+          </section>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="panel-env" aria-labelledby="tab-env" hidden="until-found">
+        <div class="panel-inner two-col">
+          <section class="card">
+            <h2>四方向第二層環境合成</h2>
+            <form id="form-env" class="form-grid">
+              <label>基本面健康度 (0–100)<input type="number" step="1" min="0" max="100" name="fundamental_health_score" value="72"></label>
+              <label>技術趨勢
+                <select name="trend">
+                  <option value="">未提供</option>
+                  <option value="bullish" selected>Bullish（偏多）</option>
+                  <option value="bearish">Bearish（偏空）</option>
+                  <option value="neutral">Neutral（盤整）</option>
+                </select>
+              </label>
+              <label>動能分數 (0–100)<input type="number" step="1" min="0" max="100" name="momentum_score" value="65"></label>
+              <label>IV / HV 比值<input type="number" step="0.01" min="0.01" name="iv_hv_ratio" value="1.28"></label>
+              <label>IV Rank (0–100)<input type="number" step="1" min="0" max="100" name="iv_rank" value="58"></label>
+              <label>距離事件天數（選填）<input type="number" step="1" min="0" name="days_to_event" placeholder="例如 7"></label>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">評估環境</button>
+              </div>
+            </form>
+          </section>
+          <section class="card">
+            <h2>環境判讀結果</h2>
+            <div id="env-output" class="result-box" aria-live="polite">
+              <p class="muted">點擊「評估環境」以呼叫真實 <code>StrategyRecommender.synthesize_market_environment()</code>。</p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="panel-archive" aria-labelledby="tab-archive" hidden="until-found">
+        <div class="panel-inner">
+          <section class="card">
+            <h2>分類存檔過濾（module63）</h2>
+            <form id="form-archive" class="filter-bar">
+              <label>Ticker<input type="text" name="ticker" placeholder="AAPL"></label>
+              <label>策略
+                <select name="strategy">
+                  <option value="">全部</option>
+                  <option value="long_call">long_call</option>
+                  <option value="long_put">long_put</option>
+                  <option value="short_call">short_call</option>
+                  <option value="short_put">short_put</option>
+                </select>
+              </label>
+              <label>IV 區間
+                <select name="iv_regime">
+                  <option value="">全部</option>
+                  <option value="rich_iv">rich_iv</option>
+                  <option value="balanced_iv">balanced_iv</option>
+                  <option value="cheap_iv">cheap_iv</option>
+                </select>
+              </label>
+              <label>DTE
+                <select name="dte_bucket">
+                  <option value="">全部</option>
+                  <option value="ultra_short_0_7">0–7d</option>
+                  <option value="short_8_21">8–21d</option>
+                  <option value="medium_22_60">22–60d</option>
+                  <option value="long_61_plus">61d+</option>
+                </select>
+              </label>
+              <button type="submit" class="btn-primary">查詢存檔</button>
+            </form>
+          </section>
+
+          <div class="two-col">
+            <section class="card">
+              <h2>Brier / Murphy 校準摘要</h2>
+              <div id="cal-output" class="stack-sm"></div>
+            </section>
+            <section class="card">
+              <h2>四因損益歸因統計</h2>
+              <div id="attr-output" class="stack-sm"></div>
+            </section>
+          </div>
+
+          <section class="card">
+            <h2 id="archive-caption">歸檔紀錄</h2>
+            <div tabindex="0" role="region" aria-labelledby="archive-caption" class="table-wrapper">
+              <table class="data-table archive-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Ticker</th>
+                    <th scope="col">策略</th>
+                    <th scope="col">到期日</th>
+                    <th scope="col">行使價</th>
+                    <th scope="col">IV 區間</th>
+                    <th scope="col">狀態</th>
+                  </tr>
+                </thead>
+                <tbody id="archive-tbody">
+                  <tr><td colspan="6" class="muted">載入中…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="panel-weights" aria-labelledby="tab-weights" hidden="until-found">
+        <div class="panel-inner">
+          <section class="card">
+            <h2>權重版本與待審核提案（唯讀檢視）</h2>
+            <p class="muted">系統永不自動套用候選提案；須經樣本外 Brier Score 改善與人工核准後才手動切換。</p>
+            <div id="weights-list" class="stack-md"></div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Option Quant Desk v3 · 僅供研究與決策輔助，不構成投資建議，且已停用任何自動下單功能。</span>
+  </footer>
+
+  <script nonce="__CSP_NONCE__" src="/static/app.js"></script>
+</body>
+</html>
