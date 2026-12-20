@@ -1781,7 +1781,7 @@ class OptimalStrikeCalculator:
             earnings_date=earnings_date,
             valuation_date=valuation_date,
             days_to_expiration=days_to_expiration,
-            current_iv=analysis.iv,
+            current_iv=(float(analysis.iv) / 100.0) if analysis.iv is not None else None,
             underlying_type=underlying_type,
         )
         analysis.event_volatility_context = event_context
@@ -2096,16 +2096,18 @@ class OptimalStrikeCalculator:
 
             # 計算 Bid-Ask Spread 百分比 (Fix 11: 優先使用 IBKR markPrice)
             mark_price = option.get('markPrice')
+            if mark_price is None:
+                mark_price = option.get('mark_price')
             if mark_price and mark_price > 0:
                 mid_price = mark_price
             else:
-                mid_price = (bid + ask) / 2 if (bid + ask) > 0 else last_price
-            if bid > 0 or ask > 0:
-                bid_ask_spread_pct = ((ask - bid) / mid_price * 100) if mid_price > 0 else 0
+                mid_price = (bid + ask) / 2 if (bid > 0 and ask >= bid) else last_price
+            if bid > 0 and ask >= bid and mid_price > 0:
+                bid_ask_spread_pct = (ask - bid) / mid_price * 100
             elif mid_price > 0:
                 bid_ask_spread_pct = self.MAX_BID_ASK_SPREAD_PCT
             else:
-                bid_ask_spread_pct = 0
+                bid_ask_spread_pct = self.MAX_BID_ASK_SPREAD_PCT
 
             # 創建分析對象
             analysis = StrikeAnalysis(

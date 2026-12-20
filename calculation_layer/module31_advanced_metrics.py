@@ -315,8 +315,8 @@ class AdvancedMetricsAnalyzer:
             if oi_support['unique_strikes'] < 2:
                 return None, 'unavailable', 'Max Pain unavailable: insufficient open interest depth across strikes'
 
-            calls_oi = dict(zip(calls_oi_rows['strike'], calls_oi_rows['openInterest']))
-            puts_oi = dict(zip(puts_oi_rows['strike'], puts_oi_rows['openInterest']))
+            calls_oi = calls_oi_rows.groupby('strike')['openInterest'].sum().to_dict() if not calls_oi_rows.empty else {}
+            puts_oi = puts_oi_rows.groupby('strike')['openInterest'].sum().to_dict() if not puts_oi_rows.empty else {}
 
             min_pain = float('inf')
             max_pain_price = None

@@ -1,4 +1,4 @@
-﻿# calculation_layer/module16_greeks.py
+# calculation_layer/module16_greeks.py
 """
 模塊16: Greeks 期權風險指標計算
 書籍來源: 金融工程標準模型
@@ -286,7 +286,8 @@ class GreeksCalculator:
         volatility: float,
         dividend_yield: float = 0.0,  # 🆕 Fix 6: 股息率支持
         is_american: bool = True,
-        discrete_dividends: list = None
+        discrete_dividends: list = None,
+        option_type: str = 'call',
     ) -> float:
         """
         計算 Gamma
@@ -321,11 +322,11 @@ class GreeksCalculator:
 
             if is_american:
                 logger.debug(f"  使用美式二叉樹模型計算單獨 Gamma...")
-                # Call vs Put Gamma 應該是一樣的，但是為了統一輸入我們使用 call
+                # American Put Gamma diverges from Call Gamma near the early-exercise boundary (Hull Ch. 21).
                 am_result = self.am_pricer.calculate_american_price(
                     stock_price=stock_price, strike_price=strike_price,
                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration,
-                    volatility=volatility, option_type='call',
+                    volatility=volatility, option_type=option_type,
                     dividend_yield=dividend_yield, discrete_dividends=discrete_dividends,
                     steps=500
                 )

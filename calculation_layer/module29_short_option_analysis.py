@@ -120,8 +120,11 @@ class ShortOptionAnalyzer:
             if margin_requirement <= 0 and contract_size is not None:
                 otm_amount = max(0, strike_price - stock_price) if option_type == 'call' else max(0, stock_price - strike_price)
                 margin_requirement = ((0.2 * stock_price) - otm_amount + premium) * contract_size
-                # 最低要求
-                margin_requirement = max(margin_requirement, 0.1 * stock_price * contract_size)
+                # FINRA Rule 4210 / Reg T minimum floor:
+                # Short Call: 10% * underlying + premium; Short Put: 10% * strike + premium
+                floor_base = stock_price if option_type == 'call' else strike_price
+                min_margin = (0.1 * floor_base + premium) * contract_size
+                margin_requirement = max(margin_requirement, min_margin)
             elif margin_requirement <= 0:
                 margin_requirement = None
 
@@ -156,9 +159,9 @@ class ShortOptionAnalyzer:
                 else None
             )
 
-            # 4. Theta 收益 (每日)
+            # 4. Theta 收益 (每日): short position earns -theta (can be negative for deep ITM puts).
             daily_theta_income = (
-                abs(theta) * contract_size
+                -theta * contract_size
                 if contract_size is not None and theta is not None
                 else None
             )

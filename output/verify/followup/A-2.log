@@ -1,0 +1,30 @@
+Task: Batch A-2 Fix 100x event IV, 10x crush, negative spread, surface rescale, HV>1, American Put Gamma, Reg T put floor, signed Theta, Max Pain sum, None sort, negative PEG
+Base commit: 6187b09
+Date: 2026-12-20
+References checked: John Hull 11th Ed Ch. 21, Natenberg, Euan Sinclair, Dan Passarelli, FINRA Rule 4210 (Reg T)
+
+Old behavior -> New behavior:
+- module22_optimal_strike.py:1784: passed percent analysis.iv (30.0) as decimal current_iv to build_event_volatility_context (3000% IV bug) -> passes analysis.iv / 100.0.
+- module22_optimal_strike.py:2098-2110: ignored snake_case mark_price and computed negative spread % on one-sided quotes (winning 30/30 liquidity score) -> reads both aliases and requires bid>0 and ask>=bid, assigning MAX_BID_ASK_SPREAD_PCT otherwise.
+- module42_volatility_forecast.py:174,217: applied additive expected_crush_bias (-0.08) multiplicatively (10x underestimate) -> applies event_vol_shift additively after multiplicative expiry_bias.
+- module41_volatility_surface.py:163,167: griddata default rescale=False skewed DTE vs moneyness ~600x -> added rescale=True on linear and nearest calls.
+- module27_multi_expiry_comparison.py:80: `elif historical_volatility > 1:` corrupted 120% decimal HV into 1.2% (100x iv_hv_ratio bug) -> routed through decimal_vol().
+- module16_greeks.py:280,328: calculate_gamma hardcoded option_type='call' for American puts -> added option_type='call' parameter passed to AmericanOptionPricer (Hull Ch. 21).
+- module29_short_option_analysis.py:124,161: Reg T 10% floor used stock_price for short puts and omitted +premium; daily_theta_income used abs(theta) -> uses strike_price for puts / stock_price for calls plus premium; uses signed -theta * contract_size.
+- module31_advanced_metrics.py:318-319: Max Pain dict(zip(...)) overwrote duplicate strikes on multi-expiry chains -> sums via groupby('strike')['openInterest'].sum().
+- module32_complex_strategies.py:261: appended None from decimal_vol() before sort() -> skips None.
+- module20_fundamental_health.py:149: negative PEG (<1.0) awarded 20/20 undervalued -> rejects peg_ratio <= 0 with warning and 0 points.
+- tests/test_audit_a2_math_fixes.py: regression tests for all core fixes above.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_audit_a2_math_fixes.py tests/test_h12_math_fixes.py tests/test_option_calculation_units.py tests/test_module22_priority_a3.py
+python -m pytest -q --tb=short tests/test_audit_a2_math_fixes.py
+python -m compileall -q calculation_layer/module22_optimal_strike.py calculation_layer/module42_volatility_forecast.py calculation_layer/module41_volatility_surface.py calculation_layer/module27_multi_expiry_comparison.py calculation_layer/module16_greeks.py calculation_layer/module29_short_option_analysis.py calculation_layer/module31_advanced_metrics.py calculation_layer/module32_complex_strategies.py calculation_layer/module20_fundamental_health.py
+git diff --cached --check
+
+Results:
+- Existing regression suite: 91 passed in 47.29s.
+- test_audit_a2_math_fixes.py (after matching exact method signatures): 6 passed in 2.74s.
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

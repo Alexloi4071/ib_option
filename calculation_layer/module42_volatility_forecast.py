@@ -171,8 +171,10 @@ class VolatilityForecastEnsemble:
                 atm_iv_percent=smile_context.get("atm_iv_percent"),
                 underlying_type=underlying_type,
             )
+        event_vol_shift = 0.0
         if event_context.get("passes_through_event"):
-            expiry_bias += float(event_context.get("expected_crush_bias") or 0.0)
+            # expected_crush_bias is an additive decimal vol-point shift (e.g. -0.08 = -8 vol pts).
+            event_vol_shift = float(event_context.get("expected_crush_bias") or 0.0)
 
         horizon_weight = max(0.2, min(0.6, self.forecast_horizon_days / 90.0))
         components = {
@@ -190,6 +192,7 @@ class VolatilityForecastEnsemble:
             "variance_ratio": round(variance_ratio, 4) if variance_ratio is not None else None,
             "curve_regime": curve_regime,
             "expiry_bias": round(expiry_bias, 6),
+            "event_vol_shift": round(event_vol_shift, 6),
             "expiration_context": expiry_recommendation or None,
             "event_volatility_context": event_context,
             "event_vol_crush_module": event_module if event_module else None,
@@ -214,7 +217,7 @@ class VolatilityForecastEnsemble:
                 components=components,
             ).to_dict()
 
-        forecast_vol = max(0.01, float(candidate) * (1.0 + expiry_bias * horizon_weight))
+        forecast_vol = max(0.01, float(candidate) * (1.0 + expiry_bias * horizon_weight) + event_vol_shift)
 
         if realized_values:
             spread = max(realized_values) - min(realized_values)

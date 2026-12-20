@@ -146,7 +146,9 @@ class FundamentalHealthCalculator:
             
             # 1. 估值健康 (20分)
             if peg_ratio is not None:
-                if peg_ratio < 1.0:
+                if peg_ratio <= 0:
+                    warnings.append(f"PEG 無效或負值（PEG {peg_ratio:.2f}），盈餘成長為負或不可比")
+                elif peg_ratio < 1.0:
                     health_score += 20
                     strengths.append(f"估值低估（PEG {peg_ratio:.2f} < 1）")
                 elif peg_ratio < 2.0:

@@ -160,11 +160,11 @@ class VolatilitySurface:
 
             points = np.column_stack((self._x_moneyness, self._y_dte))
             xi = np.array([[target_moneyness, time_to_expiration_days]])
-            interpolated_iv = griddata(points=points, values=self._z_iv, xi=xi, method='linear')
+            interpolated_iv = griddata(points=points, values=self._z_iv, xi=xi, method='linear', rescale=True)
             warnings = []
             status = "interpolated"
             if np.isnan(interpolated_iv[0]):
-                interpolated_iv = griddata(points=points, values=self._z_iv, xi=xi, method='nearest')
+                interpolated_iv = griddata(points=points, values=self._z_iv, xi=xi, method='nearest', rescale=True)
                 status = "extrapolated"
                 warnings.append("surface_extrapolation_nearest")
             return {"iv": float(interpolated_iv[0]), "status": status, "warnings": warnings}

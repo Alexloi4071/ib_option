@@ -77,8 +77,9 @@ class MultiExpiryAnalyzer:
             )
             if historical_volatility_percent is not None:
                 historical_volatility = historical_volatility_percent / 100.0
-        elif historical_volatility > 1:
-            historical_volatility = historical_volatility / 100.0
+        else:
+            from calculation_layer.volatility_units import decimal_vol
+            historical_volatility = decimal_vol(historical_volatility)
 
         return {
             "historical_volatility": (

@@ -258,7 +258,9 @@ class ComplexStrategyAnalyzer:
                     iv_value = self._safe_numeric(raw_value)
                     if iv_value is None or iv_value <= 0:
                         continue
-                    iv_values.append(decimal_vol(iv_value))
+                    norm_iv = decimal_vol(iv_value)
+                    if norm_iv is not None:
+                        iv_values.append(norm_iv)
 
         if not iv_values:
             return None
