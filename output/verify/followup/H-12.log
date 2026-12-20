@@ -1,0 +1,28 @@
+Task: H-12 Mathematical convergence fixes (American Theta -31% bug, forward PV dividend, explicit ATM IV unit)
+Base commit: 34e0a6e
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module16_greeks.py (lines 473-474 & 819-820): AmericanOptionPricer already returns ACT/365 calendar-day Theta (theta_annual / 365.0), yet calculate_theta() and calculate_all_greeks() multiplied it by 252.0 / 365.0 (-30.96% error on every American option Theta; sample ATM Put dropped from true -0.054459 to bogus -0.037599) -> use am_result.theta directly as ACT/365 daily Theta (and theta_annual = am_result.theta * 365.0); updated stale comment.
+- calculation_layer/module2_fair_value.py: forward price subtracted expected_dividend after compounding spot without distinguishing PV vs FV dividends -> added explicit keyword-only dividend_is_present_value: bool = False; when True computes (S - PV(D)) * exp(r*T), when False computes S * exp(r*T) - FV(D).
+- calculation_layer/module17_implied_volatility.py: extract_atm_iv_from_chain() / _find_atm_option() silently guessed `if iv > 5: iv /= 100.0` -> added explicit iv_unit parameter routed through strict_decimal_vol(iv, unit=iv_unit), returning None for out-of-range values under 'decimal' and propagating ValueError on invalid units.
+- tests/test_option_calculation_units.py (lines 122 & 308): two existing tests locked the buggy `raw_american.theta * 252 / 365` scaling -> updated to assert true ACT/365 equality `raw_american.theta`.
+- Verified calculation_layer/module19_put_call_parity.py already exposes parity_deviation_detected and execution_verified=False; module16 Vanna/Volga/Charm already include dividend_yield and ACT/365.
+- tests/test_h12_math_fixes.py: added regression tests for American Theta ACT/365 parity, PV vs FV dividend forward formula, and explicit ATM IV unit enforcement.
+
+Honest follow-up note:
+- Migrating remaining legacy callers from decimal_vol/percent_vol to strict_decimal_vol remains tracked for ongoing cleanup.
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_h12_math_fixes.py tests/test_option_calculation_units.py tests/test_american_option_pricer.py tests/test_american_vs_european.py tests/test_dividend_aware_iv.py tests/test_unified_contract_evaluator.py tests/test_ibkr_local_calculation_fallback.py
+python -m pytest -q --tb=short tests/test_h12_math_fixes.py tests/test_option_calculation_units.py
+python -m compileall -q calculation_layer/module16_greeks.py calculation_layer/module2_fair_value.py calculation_layer/module17_implied_volatility.py
+git diff --cached --check
+
+Results:
+- Initial run: 108 passed, 3 failed (2 old tests locked buggy 252/365 American Theta; 1 new test expected ValueError before aligning with strict_decimal_vol returning None).
+- Re-run after updating the 2 buggy Theta assertions + iv_unit wiring: test_option_calculation_units.py 48 passed, test_h12_math_fixes.py 3 passed (1.30s).
+- compileall: PASS.
+- git diff --cached --check: PASS before commit.

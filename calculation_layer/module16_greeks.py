@@ -470,8 +470,9 @@ class GreeksCalculator:
                     dividend_yield=dividend_yield, discrete_dividends=discrete_dividends,
                     steps=500
                 )
-                theta_annual = am_result.theta * 252.0
-                theta_daily = theta_annual / 365.0
+                # AmericanOptionPricer returns Theta already scaled per 365 calendar days.
+                theta_daily = am_result.theta
+                theta_annual = am_result.theta * 365.0
             else:
                 # 計算年化 Theta
                 theta_annual = self._calculate_theta_annual(
@@ -816,8 +817,8 @@ class GreeksCalculator:
                 )
                 delta = am_result.delta
                 gamma = am_result.gamma
-                # AmericanOptionPricer exposes tree theta per 252-day year.
-                theta = am_result.theta * 252.0 / 365.0
+                # AmericanOptionPricer already returns Theta per 365 calendar days (H-12).
+                theta = am_result.theta
                 
                 # 計算 Vega (Bump 1%)
                 vega_bump_res = self.am_pricer.calculate_american_price(

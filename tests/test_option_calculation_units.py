@@ -119,7 +119,8 @@ def test_module16_american_theta_is_converted_to_calendar_day_basis():
         steps=500,
     )
 
-    assert result.theta == pytest.approx(raw_american.theta * 252 / 365)
+    # H-12: AmericanOptionPricer already returns Theta on the ACT/365 calendar-day basis.
+    assert result.theta == pytest.approx(raw_american.theta)
     assert result.to_dict()['theta_day_count_basis'] == '365 calendar days'
 
 
@@ -305,7 +306,8 @@ def test_calculate_theta_american_converts_tree_basis_to_calendar_days():
     )
     theta = calculator.calculate_theta(**parameters, is_american=True)
 
-    assert theta == pytest.approx(raw_american.theta * 252 / 365)
+    # H-12: AmericanOptionPricer already returns Theta on the ACT/365 calendar-day basis.
+    assert theta == pytest.approx(raw_american.theta)
 
 
 def test_module16_report_displays_theta_basis_and_unverified_state(tmp_path):

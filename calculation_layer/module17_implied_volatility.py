@@ -781,7 +781,9 @@ class ImpliedVolatilityCalculator:
         self,
         option_chain: Dict,
         current_price: float,
-        option_type: str = 'call'
+        option_type: str = 'call',
+        *,
+        iv_unit: str = 'decimal',
     ) -> Optional[ATMIVResult]:
         """
         從期權鏈中提取 ATM（平價）隱含波動率
@@ -854,12 +856,12 @@ class ImpliedVolatilityCalculator:
                 secondary_type = 'call'
             
             # 嘗試從主要類型提取 ATM IV
-            result = self._find_atm_option(primary_options, current_price, primary_type)
+            result = self._find_atm_option(primary_options, current_price, primary_type, iv_unit=iv_unit)
             
             # 如果主要類型失敗，嘗試次要類型
             if result is None and secondary_options:
                 logger.info(f"  主要類型 ({primary_type}) 無數據，嘗試 {secondary_type}")
-                result = self._find_atm_option(secondary_options, current_price, secondary_type)
+                result = self._find_atm_option(secondary_options, current_price, secondary_type, iv_unit=iv_unit)
             
             if result:
                 logger.info(f"* ATM IV 提取成功")
@@ -871,6 +873,8 @@ class ImpliedVolatilityCalculator:
             
             return result
             
+        except ValueError:
+            raise
         except Exception as e:
             logger.error(f"x ATM IV 提取失敗: {e}")
             return None
@@ -879,7 +883,9 @@ class ImpliedVolatilityCalculator:
         self,
         options: list,
         current_price: float,
-        option_type: str
+        option_type: str,
+        *,
+        iv_unit: str = 'decimal',
     ) -> Optional[ATMIVResult]:
         """
         從期權列表中找到最接近 ATM 的期權並提取 IV
@@ -924,11 +930,11 @@ class ImpliedVolatilityCalculator:
         strike = best_option.get('strike')
         iv = best_option.get('impliedVolatility')
         
-        # 確保 IV 是小數形式（如果是百分比形式則轉換）
-        # 通常 IV > 5 表示是百分比形式（如 25 表示 25%）
-        if iv > 5:
-            iv = iv / 100.0
-            logger.debug(f"  IV 從百分比轉換為小數: {iv*100:.2f}%")
+        # H-12: Require explicit IV unit instead of guessing via `iv > 5`.
+        from calculation_layer.volatility_units import strict_decimal_vol
+        iv = strict_decimal_vol(iv, unit=iv_unit)
+        if iv is None:
+            return None
         
         return ATMIVResult(
             atm_iv=iv,
