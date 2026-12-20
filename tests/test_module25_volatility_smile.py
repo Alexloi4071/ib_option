@@ -125,5 +125,5 @@ def test_unconverged_iv_does_not_create_a_ranked_contract(monkeypatch):
              'iv_source': 'default', 'implied_volatility_decimal': .30}
     result = calc.analyze_strikes('TEST', 100, {'calls': [quote], 'puts': []}, 'long_call', 30)
 
-    assert result['best_strike'] == 0
+    assert result['best_strike'] is None
     assert result['unavailable_iv'] == [{'strike': 100, 'iv': None, 'reason': 'iv_inversion_not_converged'}]

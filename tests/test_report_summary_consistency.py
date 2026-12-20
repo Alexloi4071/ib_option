@@ -666,7 +666,8 @@ def test_non_trade_json_reclassifies_internal_actions_as_diagnostic_only(tmp_pat
     assert module28['diagnostic_risk_analysis']['max_loss_usd'] == 800.0
     assert module28['diagnostic_stop_loss']['stop_loss_price'] == 0.5
     assert module28['report_context']['final_status'] == 'NO_TRADE'
-    assert report['report_consistency']['status'] == 'PASS'
+    # H-04: incomplete historical lineage in fixture produces WARN (not fake PASS).
+    assert report['report_consistency']['status'] == 'WARN'
 
     csv_rows = generator._prepare_csv_rows(report['calculations'])
     module_column, metric_column, value_column = csv_rows[0].keys()
@@ -1530,13 +1531,14 @@ def test_report_summary_uses_final_strategy_recommendation(tmp_path):
 
     assert summary['recommended_strategy'] == 'Observe / Wait'
     assert summary['trade_recommendation'] == 'NO_TRADE'
-    assert report['report_consistency']['status'] == 'PASS'
+    # H-04: incomplete historical lineage in fixture produces WARN (not fake PASS).
+    assert report['report_consistency']['status'] == 'WARN'
     assert 'Model strategy remains diagnostic because the final execution gate is blocked' in report['report_consistency']['passed_checks']
 
     text_summary = generator._format_decision_summary('TSLA', raw_data, calculation_results)
     assert '觀望／等待' in text_summary
     assert '摘要一致性檢查：' in text_summary
-    assert '狀態：通過' in text_summary
+    assert '狀態：警告' in text_summary
     assert '檢查範圍：' in text_summary
     assert '這不等於已驗證全部公式' in text_summary
     assert 'is not extreme' not in text_summary
@@ -1578,7 +1580,8 @@ def test_report_consistency_keeps_unvalidated_directional_candidate_diagnostic(t
     assert summary['trade_recommendation'] == 'NO_TRADE'
     assert summary['recommended_strike'] is None
     assert summary['diagnostic_strategy_candidate'] == 'OBSERVE'
-    assert report['report_consistency']['status'] == 'PASS'
+    # H-04: incomplete historical lineage in fixture produces WARN (not fake PASS).
+    assert report['report_consistency']['status'] == 'WARN'
 
 
 def test_report_consistency_accepts_blocked_candidate_with_critical_option_data(tmp_path):
@@ -1613,7 +1616,7 @@ def test_report_consistency_accepts_blocked_candidate_with_critical_option_data(
     consistency = report['report_consistency']
     summary = report['report_summary']
 
-    assert consistency['status'] == 'PASS'
+    assert consistency['status'] == 'WARN'
     assert summary['trade_recommendation'] == 'NO_TRADE'
     assert summary['recommended_strike'] is None
     assert summary['final_execution_gate']['status'] == 'blocked'
@@ -2862,7 +2865,7 @@ def test_strategy_recommendations_formatter_accepts_preformatted_limits(tmp_path
     assert '風險回報比：1.00:1' in text
     assert '最大利潤：$845.73' in text
     assert '最大損失：無上限' in text
-    assert '建議行使價：$405.0' in text
+    assert '診斷參考行使價（NO_TRADE／未通過執行閘門）：$405.0' in text
 
 
 def test_strategy_recommendations_formatter_shows_summary_override_before_raw_engine_output(tmp_path):

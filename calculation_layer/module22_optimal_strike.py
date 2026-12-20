@@ -2725,7 +2725,7 @@ class OptimalStrikeCalculator:
         return {
             'analyzed_strikes': [],
             'top_recommendations': [],
-            'best_strike': 0,
+            'best_strike': None,
             'total_analyzed': 0,
             'analysis_mode': 'heuristic_ranking',
             'probability_model': 'uncalibrated_contractual_model_pop',

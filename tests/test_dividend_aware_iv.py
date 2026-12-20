@@ -204,7 +204,7 @@ def test_module22_analyzes_markprice_only_snapshot_chain():
     )
 
     assert result['total_analyzed'] == 0
-    assert result['best_strike'] == 0
+    assert result['best_strike'] is None
     assert result['top_recommendations'] == []
     assert result['error']
 
@@ -237,7 +237,7 @@ def test_module22_marks_ranking_outputs_as_heuristic_proxies():
     )
 
     assert result['total_analyzed'] == 0
-    assert result['best_strike'] == 0
+    assert result['best_strike'] is None
     assert result['top_recommendations'] == []
     assert result['unavailable_iv'] == []
 
@@ -271,5 +271,5 @@ def test_module22_analyzes_bid_ask_only_frozen_chain():
 
     assert result['total_analyzed'] == 0
     assert result['top_recommendations'] == []
-    assert result['best_strike'] == 0
+    assert result['best_strike'] is None
     assert result['error']

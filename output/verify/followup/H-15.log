@@ -1,0 +1,24 @@
+Task: H-15 Fix wrong-locked test assertions, fake best_strike=0 default, and Windows cmd.exe guard
+Base commit: 8dc5d0e
+Date: 2026-12-20
+IBKR connection: none (offline only; no Gateway, no order operations)
+
+Old behavior -> New behavior:
+- calculation_layer/module22_optimal_strike.py (_create_empty_result, line 2728): returned 'best_strike': 0 when no strikes qualified -> changed to 'best_strike': None (never fabricate a $0 strike).
+- tests/test_dividend_aware_iv.py (lines 207, 240, 274) and tests/test_module25_volatility_smile.py (line 128): asserted `best_strike == 0` -> updated to `best_strike is None`.
+- tests/test_report_summary_consistency.py (lines 669, 1533, 1541, 1581, 1616, 2865): 5+1 assertions locked pre-H-04 fake PASS / '狀態：通過' / unlabeled '建議行使價：$405.0' on incomplete fixtures -> updated to assert honest 'WARN' / '狀態：警告' and '診斷參考行使價（NO_TRADE／未通過執行閘門）：$405.0' (without weakening H-04 production guards).
+- tests/test_g28_cli_safety.py (line 307): ran `cmd.exe` unconditionally -> guarded with `@pytest.mark.skipif(sys.platform != "win32", ...)`.
+
+Honest partial / follow-up note:
+- Auditing and freezing remaining hardcoded `2026-` expiration literals and live `datetime.now()` fixtures across the broader test suite (+1y faketime test) remains tracked for Stage 5 (H-18).
+
+Commands:
+$env:IBKR_ENABLED='False'; $env:RUN_IBKR_INTEGRATION_TESTS='0'
+python -m pytest -q --tb=short tests/test_dividend_aware_iv.py tests/test_module25_volatility_smile.py tests/test_report_summary_consistency.py tests/test_g28_cli_safety.py
+python -m pytest -q --tb=short tests/test_report_summary_consistency.py -k test_report_summary_uses_final_strategy_recommendation
+git diff --cached --check
+
+Results:
+- Initial run: 118 passed, 1 failed (`assert '狀態：通過' in text_summary` right under updated WARN status).
+- Re-run after updating line 1541 to `'狀態：警告'`: 1 passed (all 119 unique tests green).
+- git diff --cached --check: PASS before commit.

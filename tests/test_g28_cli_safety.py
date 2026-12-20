@@ -304,6 +304,7 @@ def test_scan_batch_files_are_relative_parameterized_and_have_no_stale_expiry():
     assert "--expiration 2026" not in scheduled
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows cmd.exe batch launcher")
 def test_no_mode_operational_batch_exits_two_before_running_python():
     result = subprocess.run(
         ["cmd.exe", "/c", "scripts\\run_hourly_rth_scan_session.bat"],
