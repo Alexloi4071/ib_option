@@ -130,6 +130,26 @@ async function pollAnalysisJob(jobId) {
     const r = job.result || {};
     out.appendChild(kv('目前股價', r.current_price ?? 'unavailable'));
     out.appendChild(kv('期權鏈來源', r.option_chain_source || 'unavailable'));
+    const dirLabel = r.direction
+      ? `${r.direction}${r.direction_confidence ? `（信心：${r.direction_confidence}）` : ''}${r.technical_score != null ? ` | 日線技術 ${r.technical_score} 分` : ''}`
+      : 'unavailable';
+    out.appendChild(kv('綜合方向', dirLabel, r.direction === 'Bullish' ? 'ok-text' : (r.direction === 'Bearish' ? 'bad-text' : 'warn-text')));
+    if (r.fundamental_grade) {
+      const fScore = r.fundamental_score_pct != null ? ` (${r.fundamental_score_pct}%)` : '';
+      out.appendChild(kv('基本面評級', `${r.fundamental_grade}${fScore}`));
+    }
+    if (r.implied_volatility_pct != null || r.historical_volatility_pct != null) {
+      const ivText = r.implied_volatility_pct != null ? `IV ${Number(r.implied_volatility_pct).toFixed(2)}%` : 'IV —';
+      const hvText = r.historical_volatility_pct != null ? `HV ${Number(r.historical_volatility_pct).toFixed(2)}%` : 'HV —';
+      const ratioText = r.iv_hv_ratio != null ? `IV/HV ${Number(r.iv_hv_ratio).toFixed(2)}` : '';
+      out.appendChild(kv('波動率環境', `${ivText} | ${hvText}${ratioText ? ` | ${ratioText}` : ''}${r.iv_environment ? ` (${r.iv_environment})` : ''}`));
+    }
+    if (r.risk_free_rate_pct != null || r.risk_free_rate_status) {
+      const rateText = r.risk_free_rate_pct != null
+        ? `${Number(r.risk_free_rate_pct).toFixed(3)}% (${r.risk_free_rate_source || 'unknown'})`
+        : `unavailable (${r.risk_free_rate_source || 'unknown'})`;
+      out.appendChild(kv('無風險利率', rateText, r.risk_free_rate_pct != null ? 'ok-text' : 'warn-text'));
+    }
     if (r.expected_range_68 && r.expected_range_68.support != null && r.expected_range_68.resistance != null) {
       const movePct = r.expected_range_68.move_percentage != null ? ` (±${r.expected_range_68.move_percentage}%)` : '';
       out.appendChild(kv('68% 預期區間', `$${r.expected_range_68.support} ～ $${r.expected_range_68.resistance}${movePct}`));
@@ -137,7 +157,45 @@ async function pollAnalysisJob(jobId) {
     out.appendChild(kv('最終決策', r.trade_recommendation || 'NO_TRADE', r.trade_recommendation === 'TRADE' ? 'ok-text' : 'warn-text'));
     out.appendChild(kv('建議策略', r.recommended_strategy || 'Observe / Wait'));
     out.appendChild(kv('建議行使價', r.recommended_strike ?? '無（未通過或觀望）'));
-    out.appendChild(kv('理由 / 說明', r.trade_reason || '—'));
+    if (r.structure_diagnostic && r.structure_diagnostic.preferred_structure) {
+      out.appendChild(kv('診斷結構比較', `${r.structure_diagnostic.preferred_structure} — ${r.structure_diagnostic.reason || ''}`));
+    }
+    const reasons = Array.isArray(r.blocking_reasons) && r.blocking_reasons.length > 0
+      ? r.blocking_reasons
+      : (r.trade_reason ? [r.trade_reason] : []);
+    if (reasons.length > 0) {
+      out.appendChild(el('h3', {}, '決策 / 阻擋原因'));
+      const ul = el('ul');
+      for (const reason of reasons) {
+        ul.appendChild(el('li', { className: 'muted' }, reason));
+      }
+      out.appendChild(ul);
+    }
+    if (Array.isArray(r.four_directions) && r.four_directions.length > 0) {
+      out.appendChild(el('h3', {}, `四方向行使價評分（Module 22：${r.module22_status || 'unknown'} / ${r.module22_session_type || 'unknown'} / ${r.module22_execution_mode || 'unknown'}）`));
+      const wrap = el('div', { className: 'table-scroll' });
+      const table = el('table');
+      const thead = el('thead');
+      const headRow = el('tr');
+      for (const h of ['方向', '狀態', '最佳行使價', '評分', '說明']) {
+        headRow.appendChild(el('th', { scope: 'col' }, h));
+      }
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+      const tbody = el('tbody');
+      for (const d of r.four_directions) {
+        const tr = el('tr');
+        tr.appendChild(el('th', { scope: 'row' }, d.label || d.key));
+        tr.appendChild(el('td', { className: d.status === 'analyzed' ? 'ok-text' : 'warn-text' }, d.status || 'unavailable'));
+        tr.appendChild(el('td', { className: 'mono' }, d.best_strike != null ? `$${d.best_strike}` : '—'));
+        tr.appendChild(el('td', { className: 'mono' }, d.score != null ? String(d.score) : '—'));
+        tr.appendChild(el('td', { className: 'muted' }, d.reason || '—'));
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      out.appendChild(wrap);
+    }
     if (r.report_files && r.report_files.json_file) {
       out.appendChild(kv('已存檔報告', r.report_files.json_file));
     }

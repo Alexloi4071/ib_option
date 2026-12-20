@@ -115,3 +115,72 @@ def test_extract_web_summary_handles_error_and_non_dict():
 
     bad = extract_web_summary(None, ticker="GOOG", expiration=None, use_ibkr=True)
     assert bad["status"] == "error"
+
+
+def test_extract_web_summary_includes_four_directions_and_blocking_reasons():
+    result = {
+        "status": "success",
+        "raw_data": {
+            "expiration_date": "2027-01-29",
+            "current_price": 32.84,
+            "option_chain_source": "ibkr_snapshot",
+        },
+        "calculations": {
+            "module22_optimal_strike": {
+                "status": "skipped",
+                "reason": "Wide bid/ask spread rate is 52.1%; Positive open interest coverage is only 0.0%",
+                "session_type": "closed",
+                "execution_mode": "quote_only",
+                "coverage_audit": {"reasons": ["Wide bid/ask spread rate is 52.1%"]},
+                "long_call": {"analyzed_strikes": [], "total_analyzed": 0},
+                "long_put": {"analyzed_strikes": [], "total_analyzed": 0},
+                "short_call": {"analyzed_strikes": [], "total_analyzed": 0},
+                "short_put": {"analyzed_strikes": [], "total_analyzed": 0},
+            },
+            "module24_technical_direction": {"daily_trend": {"trend": "Bullish", "score": 75.0}},
+            "module20_fundamental_health": {"grade": "B - 良好", "score_percentage": 62.5},
+            "module18_historical_volatility": {
+                "iv_hv_comparison": {"historical_volatility_percent": 28.58, "iv_hv_ratio": 0.8}
+            },
+            "option_pricing_inputs": {
+                "rate": {
+                    "status": "term_matched_treasury_proxy",
+                    "rate_percent": 4.38,
+                    "source": "US_Treasury_Daily_Par_Yield_Curve",
+                }
+            },
+            "bullish_structure_comparator": {
+                "status": "available",
+                "thesis": "bullish rebound",
+                "diagnostic_preferred_structure": "Buy Stock",
+                "preferred_reason": "IV is near neutral.",
+            },
+        },
+        "report": {
+            "report_summary": {
+                "direction": "Bullish",
+                "direction_confidence": "Low",
+                "iv_environment": "NORMAL",
+                "implied_volatility": 22.9,
+                "trade_recommendation": "NO_TRADE",
+                "recommended_strategy": "Observe / Wait",
+                "trade_reason": "Manual review is still pending.",
+                "core_option_execution_reasons": ["Underlying price snapshot is stale"],
+            }
+        },
+    }
+
+    summary = extract_web_summary(
+        result, ticker="ZIM", expiration="2027-01-29", use_ibkr=True
+    )
+
+    assert summary["direction"] == "Bullish"
+    assert summary["direction_confidence"] == "Low"
+    assert summary["technical_score"] == 75.0
+    assert summary["fundamental_grade"] == "B - 良好"
+    assert summary["risk_free_rate_source"] == "US_Treasury_Daily_Par_Yield_Curve"
+    assert summary["structure_diagnostic"]["preferred_structure"] == "Buy Stock"
+    assert len(summary["four_directions"]) == 4
+    assert all(row["status"] == "skipped" for row in summary["four_directions"])
+    assert "Underlying price snapshot is stale" in summary["blocking_reasons"]
+    assert "Wide bid/ask spread rate is 52.1%" in summary["blocking_reasons"]

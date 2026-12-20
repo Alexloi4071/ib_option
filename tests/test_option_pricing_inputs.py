@@ -118,6 +118,39 @@ def test_dividends_use_only_known_events_within_exact_horizon_and_deduplicate():
     assert not result['projection_used']
 
 
+def test_curve_fetch_falls_back_to_us_treasury_csv_when_fred_403():
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        class Response:
+            def __init__(self, status_code, text):
+                self.status_code = status_code
+                self.text = text
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise RuntimeError(f'{self.status_code} Forbidden')
+
+        if 'fred.stlouisfed.org' in url:
+            return Response(403, '')
+        return Response(
+            200,
+            'Date,"1 Mo","3 Mo","6 Mo","1 Yr","2 Yr","5 Yr","10 Yr"\n'
+            '12/18/2026,4.31,4.42,4.61,4.74,4.81,4.82,4.98\n',
+        )
+
+    result = fetch_treasury_curve(as_of=date(2026, 12, 20), get=get)
+    assert len(calls) == 2
+    assert 'fred.stlouisfed.org' in calls[0]
+    assert 'home.treasury.gov' in calls[1]
+    assert result['source'] == 'US_Treasury_Daily_Par_Yield_Curve'
+    assert result['fallback_from'] == 'FRED_H15_Treasury_CMT'
+    assert result['observations'][-1]['as_of'] == '2026-12-18'
+    assert result['observations'][-1]['yields_percent']['DGS1MO'] == 4.31
+    assert result['observations'][-1]['yields_percent']['DGS10'] == 4.98
+
+
+
 def test_dividend_conflict_is_withheld_rather_than_double_counted():
     result = select_dividend_inputs([{'ex_date': '2026-11-20', 'amount': x, 'status': 'provider_reported_next'}
                                     for x in (.25, .3)], valuation_time=datetime(2026, 11, 17, tzinfo=EASTERN), horizon_years=.2)

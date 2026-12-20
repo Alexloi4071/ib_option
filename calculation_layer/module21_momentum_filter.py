@@ -385,12 +385,12 @@ class MomentumFilter:
             )
         elif momentum_score >= self.MODERATE_MOMENTUM_THRESHOLD:
             return (
-                "中等動量 - 謹慎做空",
+                "中等動量（偏多/中性；逆勢做空須謹慎）",
                 "Medium"
             )
         else:
             return (
-                "弱動量 - 可以考慮做空",
+                "弱動量（偏空；反彈追多須謹慎）",
                 "Medium"
             )
     

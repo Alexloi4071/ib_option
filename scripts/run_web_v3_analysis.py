@@ -36,6 +36,118 @@ def _load_report_summary_from_json(json_file: Any) -> Dict[str, Any]:
         return {}
 
 
+def _extract_four_directions(m22: Dict[str, Any]) -> list[Dict[str, Any]]:
+    """Build explicit per-direction summary for Long/Short Call/Put."""
+    labels = (
+        ("long_call", "Long Call（看漲買權）"),
+        ("long_put", "Long Put（看跌賣權）"),
+        ("short_call", "Short Call（賣出買權）"),
+        ("short_put", "Short Put（賣出賣權）"),
+    )
+    m22_status = str(m22.get("status") or "unavailable")
+    m22_reason = m22.get("reason")
+    rows: list[Dict[str, Any]] = []
+    for key, label in labels:
+        block = m22.get(key) if isinstance(m22.get(key), dict) else {}
+        analyzed = block.get("analyzed_strikes")
+        analyzed_list = analyzed if isinstance(analyzed, list) else []
+        best = None
+        if isinstance(block.get("best_option"), dict):
+            best = block["best_option"]
+        elif analyzed_list and isinstance(analyzed_list[0], dict):
+            best = max(
+                (item for item in analyzed_list if isinstance(item, dict)),
+                key=lambda item: float(item.get("total_score") or item.get("score") or -1e9),
+                default=None,
+            )
+        strike = (
+            (best or {}).get("strike")
+            if best is not None
+            else block.get("best_strike")
+        )
+        score = (
+            (best or {}).get("total_score")
+            if best is not None and (best or {}).get("total_score") is not None
+            else (best or {}).get("score")
+        )
+        pop = (best or {}).get("win_probability") or (best or {}).get("probability_of_profit") if best else None
+        ev = (best or {}).get("expected_value") if best else None
+        count = len(analyzed_list) if analyzed_list else int(block.get("total_analyzed") or 0)
+        if count > 0 and best is not None:
+            status = "analyzed"
+            reason = None
+        elif m22_status == "skipped":
+            status = "skipped"
+            reason = block.get("reason") or m22_reason or "Module 22 已跳過"
+        else:
+            status = block.get("status") or "unavailable"
+            reason = block.get("reason") or m22_reason or "無符合條件的行使價"
+        rows.append({
+            "key": key,
+            "label": label,
+            "status": status,
+            "analyzed_count": count,
+            "best_strike": strike,
+            "score": score,
+            "pop": pop,
+            "expected_value": ev,
+            "reason": reason,
+        })
+    return rows
+
+
+def _extract_structure_diagnostic(calcs: Dict[str, Any]) -> Dict[str, Any] | None:
+    """Return the active bullish/bearish/neutral structure comparator summary."""
+    for key in (
+        "bullish_structure_comparator",
+        "bearish_structure_comparator",
+        "neutral_structure_comparator",
+    ):
+        comp = calcs.get(key)
+        if isinstance(comp, dict) and comp.get("status") == "available":
+            return {
+                "key": key,
+                "thesis": comp.get("thesis"),
+                "preferred_structure": comp.get("diagnostic_preferred_structure"),
+                "reason": comp.get("preferred_reason"),
+            }
+    return None
+
+
+def _extract_blocking_reasons(
+    report_summary: Dict[str, Any],
+    m22: Dict[str, Any],
+) -> list[str]:
+    """Collect deduplicated human-readable reasons behind NO_TRADE."""
+    reasons: list[str] = []
+    coverage = m22.get("coverage_audit") if isinstance(m22.get("coverage_audit"), dict) else {}
+    for bucket in (
+        report_summary.get("core_option_execution_reasons"),
+        report_summary.get("data_quality_reasons"),
+        coverage.get("reasons"),
+    ):
+        if isinstance(bucket, list):
+            for item in bucket:
+                text = str(item or "").strip()
+                if text and text not in reasons:
+                    reasons.append(text)
+    if m22.get("reason"):
+        for part in str(m22["reason"]).split(";"):
+            text = part.strip()
+            if text and text not in reasons:
+                reasons.append(text)
+    for fallback in (
+        report_summary.get("trade_reason"),
+        (report_summary.get("final_execution_gate") or {}).get("reason")
+        if isinstance(report_summary.get("final_execution_gate"), dict)
+        else None,
+    ):
+        text = str(fallback or "").strip()
+        if text and text not in reasons:
+            reasons.append(text)
+    return reasons
+
+
 def extract_web_summary(result: Any, *, ticker: str, expiration: str | None, use_ibkr: bool) -> Dict[str, Any]:
     """Extract normalized UI summary from OptionsAnalysisSystem.run_complete_analysis()."""
     if not isinstance(result, dict):
@@ -84,6 +196,15 @@ def extract_web_summary(result: Any, *, ticker: str, expiration: str | None, use
         if isinstance(m1_single_results.get("68%"), dict):
             expected_68 = m1_single_results["68%"]
 
+    m22 = calcs.get("module22_optimal_strike") if isinstance(calcs.get("module22_optimal_strike"), dict) else {}
+    m24 = calcs.get("module24_technical_direction") if isinstance(calcs.get("module24_technical_direction"), dict) else {}
+    m24_daily = m24.get("daily_trend") if isinstance(m24.get("daily_trend"), dict) else {}
+    m20 = calcs.get("module20_fundamental_health") if isinstance(calcs.get("module20_fundamental_health"), dict) else {}
+    m18 = calcs.get("module18_historical_volatility") if isinstance(calcs.get("module18_historical_volatility"), dict) else {}
+    iv_hv = m18.get("iv_hv_comparison") if isinstance(m18.get("iv_hv_comparison"), dict) else {}
+    pricing_inputs = calcs.get("option_pricing_inputs") if isinstance(calcs.get("option_pricing_inputs"), dict) else {}
+    rate_info = pricing_inputs.get("rate") if isinstance(pricing_inputs.get("rate"), dict) else {}
+
     report_files = {
         k: str(report[k])
         for k in ("json_file", "csv_file", "text_file")
@@ -95,6 +216,7 @@ def extract_web_summary(result: Any, *, ticker: str, expiration: str | None, use
         if isinstance(report_summary.get("final_trade_plan"), dict)
         else {}
     )
+    blocking_reasons = _extract_blocking_reasons(report_summary, m22)
     return {
         "status": result.get("status", "success"),
         "message": result.get("message"),
@@ -102,6 +224,18 @@ def extract_web_summary(result: Any, *, ticker: str, expiration: str | None, use
         "expiration": raw_data.get("expiration_date") or expiration,
         "current_price": report_summary.get("current_price") or raw_data.get("current_price"),
         "option_chain_source": raw_data.get("option_chain_source"),
+        "direction": report_summary.get("direction") or m24_daily.get("trend") or "Unknown",
+        "direction_confidence": report_summary.get("direction_confidence"),
+        "technical_score": m24_daily.get("score"),
+        "fundamental_grade": m20.get("grade"),
+        "fundamental_score_pct": m20.get("score_percentage"),
+        "iv_environment": report_summary.get("iv_environment"),
+        "implied_volatility_pct": report_summary.get("implied_volatility") or raw_data.get("implied_volatility"),
+        "historical_volatility_pct": iv_hv.get("historical_volatility_percent"),
+        "iv_hv_ratio": iv_hv.get("iv_hv_ratio"),
+        "risk_free_rate_pct": rate_info.get("rate_percent"),
+        "risk_free_rate_source": rate_info.get("source"),
+        "risk_free_rate_status": rate_info.get("status"),
         "trade_recommendation": report_summary.get("trade_recommendation") or "NO_TRADE",
         "recommended_strategy": report_summary.get("recommended_strategy") or "Observe / Wait",
         "trade_reason": (
@@ -110,6 +244,12 @@ def extract_web_summary(result: Any, *, ticker: str, expiration: str | None, use
             or report_summary.get("summary_reason")
             or result.get("message")
         ),
+        "blocking_reasons": blocking_reasons,
+        "module22_status": m22.get("status"),
+        "module22_execution_mode": m22.get("execution_mode") or report_summary.get("module22_execution_mode"),
+        "module22_session_type": m22.get("session_type") or report_summary.get("module22_session_type"),
+        "four_directions": _extract_four_directions(m22),
+        "structure_diagnostic": _extract_structure_diagnostic(calcs),
         "recommended_strike": report_summary.get("recommended_strike"),
         "final_execution_gate": report_summary.get("final_execution_gate"),
         "expected_range_68": expected_68,

@@ -18,6 +18,19 @@ import requests
 TREASURY_TENORS = {"DGS1MO": 1 / 12, "DGS3MO": 1 / 4, "DGS6MO": 1 / 2,
                    "DGS1": 1.0, "DGS2": 2.0, "DGS5": 5.0, "DGS10": 10.0}
 FRED_CURVE_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+US_TREASURY_CSV_URL_TEMPLATE = (
+    "https://home.treasury.gov/resource-center/data-chart-center/"
+    "interest-rates/daily-treasury-rates.csv/{year}/all"
+)
+US_TREASURY_COLUMN_MAP = {
+    "1 Mo": "DGS1MO",
+    "3 Mo": "DGS3MO",
+    "6 Mo": "DGS6MO",
+    "1 Yr": "DGS1",
+    "2 Yr": "DGS2",
+    "5 Yr": "DGS5",
+    "10 Yr": "DGS10",
+}
 
 
 def explicit_option_rate(rate_percent: float, *, expiration: str) -> dict[str, Any]:
@@ -32,32 +45,96 @@ def explicit_option_rate(rate_percent: float, *, expiration: str) -> dict[str, A
             "limitation": "User-supplied continuous rate; market observation date is unverified"}
 
 
-def fetch_treasury_curve(*, as_of: date, get=requests.get) -> dict[str, Any]:
-    """Fetch all maturities once, with a bounded timeout and no API key."""
-    response = get(FRED_CURVE_URL, params={
-        "id": ",".join(TREASURY_TENORS),
-        "cosd": (as_of - timedelta(days=14)).isoformat(), "coed": as_of.isoformat(),
-    }, timeout=(4, 10))
-    response.raise_for_status()
-    observations = []
-    for row in csv.DictReader(io.StringIO(response.text.lstrip("\ufeff"))):
-        observation_date = row.get("observation_date") or row.get("DATE")
-        if not observation_date:
-            continue
-        values = {}
-        for series in TREASURY_TENORS:
-            try:
-                value = float(row.get(series, ""))
-            except (TypeError, ValueError):
+def fetch_us_treasury_curve(*, as_of: date, get=requests.get) -> dict[str, Any]:
+    """Fetch official US Treasury Daily Par Yield Curve CSV (free, no API key).
+
+    Official upstream source mirrored by FRED H.15. Fetches the current year
+    (and prior year when the 14-day lookback window crosses Jan 1).
+    """
+    window_start = as_of - timedelta(days=14)
+    years = sorted({window_start.year, as_of.year})
+    observations: list[dict[str, Any]] = []
+    source_urls: list[str] = []
+    for year in years:
+        url = US_TREASURY_CSV_URL_TEMPLATE.format(year=year)
+        source_urls.append(url)
+        response = get(url, params={
+            "type": "daily_treasury_yield_curve",
+            "field_tdr_date_value": str(year),
+            "_format": "csv",
+        }, timeout=(5, 15))
+        response.raise_for_status()
+        for row in csv.DictReader(io.StringIO(response.text.lstrip("\ufeff"))):
+            raw_date = (row.get("Date") or "").strip()
+            if not raw_date:
                 continue
-            if math.isfinite(value) and -10 < value < 50:
-                values[series] = value
-        observations.append({"as_of": observation_date, "yields_percent": values})
+            try:
+                obs_date = datetime.strptime(raw_date, "%m/%d/%Y").date()
+            except ValueError:
+                continue
+            if obs_date < window_start or obs_date > as_of:
+                continue
+            values: dict[str, float] = {}
+            for col, series in US_TREASURY_COLUMN_MAP.items():
+                try:
+                    value = float((row.get(col) or "").strip())
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(value) and -10 < value < 50:
+                    values[series] = value
+            if values:
+                observations.append({"as_of": obs_date.isoformat(), "yields_percent": values})
     if not observations:
-        raise ValueError("FRED response has no dated Treasury yields")
-    return {"source": "FRED_H15_Treasury_CMT", "source_url": FRED_CURVE_URL,
-            "observed_at": datetime.now(timezone.utc).isoformat(),
-            "observations": observations}
+        raise ValueError("US Treasury response has no dated yield curve observations")
+    observations.sort(key=lambda item: item["as_of"])
+    return {
+        "source": "US_Treasury_Daily_Par_Yield_Curve",
+        "source_url": source_urls[-1],
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "observations": observations,
+    }
+
+
+def fetch_treasury_curve(*, as_of: date, get=requests.get) -> dict[str, Any]:
+    """Fetch all maturities once (FRED primary, official US Treasury CSV fallback)."""
+    fred_error: Exception | None = None
+    try:
+        response = get(FRED_CURVE_URL, params={
+            "id": ",".join(TREASURY_TENORS),
+            "cosd": (as_of - timedelta(days=14)).isoformat(), "coed": as_of.isoformat(),
+        }, timeout=(4, 10))
+        response.raise_for_status()
+        observations = []
+        for row in csv.DictReader(io.StringIO(response.text.lstrip("\ufeff"))):
+            observation_date = row.get("observation_date") or row.get("DATE")
+            if not observation_date:
+                continue
+            values = {}
+            for series in TREASURY_TENORS:
+                try:
+                    value = float(row.get(series, ""))
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(value) and -10 < value < 50:
+                    values[series] = value
+            observations.append({"as_of": observation_date, "yields_percent": values})
+        if not observations:
+            raise ValueError("FRED response has no dated Treasury yields")
+        return {"source": "FRED_H15_Treasury_CMT", "source_url": FRED_CURVE_URL,
+                "observed_at": datetime.now(timezone.utc).isoformat(),
+                "observations": observations}
+    except Exception as exc:
+        fred_error = exc
+
+    try:
+        curve = fetch_us_treasury_curve(as_of=as_of, get=get)
+        curve["fallback_from"] = "FRED_H15_Treasury_CMT"
+        curve["fallback_reason"] = f"{type(fred_error).__name__}: {fred_error}"
+        return curve
+    except Exception as treasury_exc:
+        raise RuntimeError(
+            f"Treasury curve fetch failed (FRED: {fred_error}; US Treasury: {treasury_exc})"
+        ) from treasury_exc
 
 
 def match_treasury_rate(curve: Mapping[str, Any], *, horizon_years: float,

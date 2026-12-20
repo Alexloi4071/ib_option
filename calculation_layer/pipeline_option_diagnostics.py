@@ -526,9 +526,17 @@ class OptionPipelineDiagnostics:
         oi_unknown = sum(1 for row in rows if row.get('open_interest_freshness') == 'unknown')
         # Inferred dates support liquidity screening, with provider dates
         # counted separately so the report does not misstate provenance.
+        def _has_real_timestamp(val: Any) -> bool:
+            if val is None or isinstance(val, bool):
+                return False
+            if isinstance(val, float):
+                return math.isfinite(val)
+            return str(val).strip().lower() not in {'', 'none', 'null', 'nan', 'nat', 'unavailable'}
+
         oi_as_of = sum(
             1 for row in rows
-            if row.get('open_interest_as_of') or row.get('openInterestAsOf')
+            if _has_real_timestamp(row.get('open_interest_as_of'))
+            or _has_real_timestamp(row.get('openInterestAsOf'))
         )
         oi_as_of_inferred = sum(
             1 for row in rows

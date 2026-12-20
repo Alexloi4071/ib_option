@@ -5928,10 +5928,21 @@ class OptionsAnalysisSystem:
                 analysis_data.get('expiration_date'),
             )
             if calls_df is None or puts_df is None:
-                logger.warning(
-                    "Primary expiry %s has no saved option chain; second-round modules will skip",
-                    analysis_data.get('expiration_date'),
-                )
+                fallback_chain = locals().get('option_chain_converted')
+                if not (isinstance(fallback_chain, dict) and fallback_chain.get('calls') is not None and fallback_chain.get('puts') is not None):
+                    fallback_chain = analysis_data.get('option_chain')
+                if isinstance(fallback_chain, dict) and fallback_chain.get('calls') is not None and fallback_chain.get('puts') is not None:
+                    calls_df = fallback_chain.get('calls')
+                    puts_df = fallback_chain.get('puts')
+                    logger.info(
+                        "Primary expiry %s reusing already-fetched option_chain for second-round modules",
+                        analysis_data.get('expiration_date'),
+                    )
+                else:
+                    logger.warning(
+                        "Primary expiry %s has no saved option chain; second-round modules will skip",
+                        analysis_data.get('expiration_date'),
+                    )
             
             shared_chain_diagnostics = {}
             if calls_df is not None and puts_df is not None:

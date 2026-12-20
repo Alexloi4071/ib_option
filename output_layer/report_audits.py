@@ -50,6 +50,16 @@ def _candidate_rows(calculations: dict) -> list[dict]:
     return _records(comparison.get("candidates")) if isinstance(comparison, dict) else []
 
 
+def _has_timestamp_value(value: Any) -> bool:
+    """Return True only for real non-empty, non-NaN timestamp values."""
+    if value is None or isinstance(value, bool):
+        return False
+    if isinstance(value, float):
+        return math.isfinite(value)
+    text = str(value).strip().lower()
+    return text not in {"", "none", "null", "nan", "nat", "unavailable"}
+
+
 def _contract_value_audit(raw_data: dict) -> tuple[dict, list[str]]:
     chain = raw_data.get("option_chain") or {}
     if not isinstance(chain, dict):
@@ -109,9 +119,9 @@ def _contract_value_audit(raw_data: dict) -> tuple[dict, list[str]]:
             counts["greeks_source_lineage_issues"] += 1
             mismatches.append({"row": index, "field": "greeks_source_lineage", "raw_status": raw_status, "raw_source": None})
 
-        if row.get("source_timestamp") or row.get("source_timestamp_utc"):
+        if _has_timestamp_value(row.get("source_timestamp")) or _has_timestamp_value(row.get("source_timestamp_utc")):
             counts["source_timestamp_count"] += 1
-        if row.get("quote_observed_at") or row.get("observed_at"):
+        if _has_timestamp_value(row.get("quote_observed_at")) or _has_timestamp_value(row.get("observed_at")):
             counts["observation_timestamp_count"] += 1
 
     warnings = []
@@ -148,7 +158,11 @@ def _option_data_audit(calculations: dict, raw_data: dict) -> tuple[dict, list[s
 
     for side in ("calls", "puts"):
         rows = rows_by_side[side]
-        asof_count = sum(bool(row.get("open_interest_as_of") or row.get("openInterestAsOf")) for row in rows)
+        asof_count = sum(
+            _has_timestamp_value(row.get("open_interest_as_of"))
+            or _has_timestamp_value(row.get("openInterestAsOf"))
+            for row in rows
+        )
         expected_counts[side] = {"contract_rows": len(rows), "open_interest_as_of_count": asof_count}
         side_coverage = coverage.get(side) or {}
         stated = side_coverage.get("open_interest_as_of_count")
