@@ -3274,7 +3274,11 @@ class ReportGenerator:
 
         module22 = calculation_results.get('module22_optimal_strike', {}) or {}
         strategy_data = module22.get(strategy_key, {}) or {}
-        top_recommendations = strategy_data.get('top_recommendations') or []
+        top_recommendations = (
+            strategy_data.get('top_recommendations')
+            or strategy_data.get('candidate_references')
+            or []
+        )
         if top_recommendations:
             best = top_recommendations[0] or {}
             candidate['strike'] = {
@@ -8452,21 +8456,21 @@ class ReportGenerator:
         if multi_contract:
             report += "多合約損益:\n"
             num_contracts = multi_contract.get('num_contracts', 1)
-            total_cost = multi_contract.get('total_cost', 0)
-            total_pnl = multi_contract.get('total_profit_loss', multi_contract.get('total_unrealized_pnl', 0))
-            total_return = multi_contract.get('total_return_percentage', 0)
+            total_cost = multi_contract.get('total_cost')
+            total_pnl = multi_contract.get('total_profit_loss', multi_contract.get('total_unrealized_pnl'))
+            total_return = multi_contract.get('total_return_percentage')
             report += f"  合約數量: {num_contracts}\n"
-            report += f"  總成本: ${total_cost:.2f}\n"
-            report += f"  總損益: ${total_pnl:+.2f}\n"
-            report += f"  總收益率: {total_return:+.1f}%\n\n"
+            report += f"  總成本: {f'${float(total_cost):.2f}' if total_cost is not None else 'N/A'}\n"
+            report += f"  總損益: {f'${float(total_pnl):+.2f}' if total_pnl is not None else 'N/A'}\n"
+            report += f"  總收益率: {f'{float(total_return):+.1f}%' if total_return is not None else 'N/A'}\n\n"
 
         # 添加當前持倉損益（如果有）
         if current_pnl:
             report += "當前持倉:\n"
-            unrealized_pnl = current_pnl.get('total_unrealized_pnl', 0)
-            return_pct = current_pnl.get('return_percentage', 0)
-            report += f"  未實現損益: ${unrealized_pnl:+.2f}\n"
-            report += f"  收益率: {return_pct:+.1f}%\n\n"
+            unrealized_pnl = current_pnl.get('total_unrealized_pnl')
+            return_pct = current_pnl.get('return_percentage')
+            report += f"  未實現損益: {f'${float(unrealized_pnl):+.2f}' if unrealized_pnl is not None else 'N/A'}\n"
+            report += f"  收益率: {f'{float(return_pct):+.1f}%' if return_pct is not None else 'N/A'}\n\n"
 
         # 使用 StrategyScenarioGenerator 生成策略特定的場景說明
         report += "場景說明:\n"
@@ -13023,7 +13027,17 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
     if blockers:
         summary['trade_recommendation'] = 'NO_TRADE'
         existing_reason = str(summary.get('trade_reason') or '').strip()
-        summary['trade_reason'] = '; '.join(dict.fromkeys([existing_reason, *blockers])).strip('; ')
+        reason_parts = [
+            part.strip()
+            for part in existing_reason.split(';')
+            if part.strip()
+        ]
+        for blocker in blockers:
+            for part in str(blocker or '').split(';'):
+                cleaned = part.strip()
+                if cleaned:
+                    reason_parts.append(cleaned)
+        summary['trade_reason'] = '; '.join(dict.fromkeys(reason_parts))
         if summary.get('recommended_strategy') not in (None, 'Observe / Wait'):
             summary['diagnostic_strategy_candidate'] = summary.get('recommended_strategy')
         if summary.get('recommended_strike'):

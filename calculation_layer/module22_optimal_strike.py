@@ -521,7 +521,7 @@ class OptimalStrikeCalculator:
         if ev_result.get('status') != 'available':
             return
 
-        if not is_long and entry_quote > 0:
+        if entry_quote > 0:
             gain = _coerce_optional_float(ev_result.get('expected_positive_payoff_per_share'))
             loss = _coerce_optional_float(ev_result.get('expected_loss_per_share'))
             if gain is not None and loss is not None and gain + loss > 0:
@@ -2112,11 +2112,21 @@ class OptimalStrikeCalculator:
             else:
                 bid_ask_spread_pct = self.MAX_BID_ASK_SPREAD_PCT
 
+            contract_identity_input = (
+                dict(option.get('contract_identity'))
+                if isinstance(option.get('contract_identity'), dict)
+                else {}
+            )
             # 創建分析對象
             analysis = StrikeAnalysis(
                 strike=strike,
                 option_type=option_type,
-                expiration=option.get('expiration') or option.get('expiration_date'),
+                expiration=(
+                    option.get('expiration')
+                    or option.get('expiration_date')
+                    or contract_identity_input.get('expiration')
+                    or contract_identity_input.get('expiry')
+                ),
                 contract_multiplier=resolve_contract_multiplier(
                     option, option.get('contract_identity')
                 )[0],

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta, timezone
+from functools import lru_cache
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -10,14 +11,20 @@ from zoneinfo import ZoneInfo
 EASTERN = ZoneInfo("America/New_York")
 
 
+@lru_cache(maxsize=1)
+def _cached_nyse_calendar() -> Any:
+    """Cache the NYSE exchange calendar instance across calls."""
+    import pandas_market_calendars as calendars
+
+    return calendars.get_calendar("NYSE")
+
+
 def _get_nyse_calendar(market_calendar: Any = None) -> Any:
     """Return the NYSE calendar used for all trading-day calculations."""
     if market_calendar is not None:
         return market_calendar
     try:
-        import pandas_market_calendars as calendars
-
-        return calendars.get_calendar("NYSE")
+        return _cached_nyse_calendar()
     except Exception as exc:  # pragma: no cover - dependency is required in production
         raise RuntimeError("pandas_market_calendars with the NYSE calendar is required") from exc
 
@@ -37,6 +44,18 @@ def _as_eastern_date(value: date | datetime | str) -> date:
     return parsed.astimezone(EASTERN).date()
 
 
+@lru_cache(maxsize=4096)
+def _previous_trading_day_cached(observed: date) -> date:
+    calendar = _cached_nyse_calendar()
+    start = observed - timedelta(days=14)
+    end = observed - timedelta(days=1)
+    valid_days = calendar.valid_days(start_date=start.isoformat(), end_date=end.isoformat())
+    if len(valid_days) == 0:
+        raise ValueError(f"No NYSE trading day before {observed.isoformat()}")
+    last = valid_days[-1]
+    return last.date() if hasattr(last, "date") else date.fromisoformat(str(last)[:10])
+
+
 def previous_trading_day(
     observed_date: date | datetime | str,
     *,
@@ -48,6 +67,8 @@ def previous_trading_day(
     holidays, including Thanksgiving, cannot be mistaken for an OI session.
     """
     observed = _as_eastern_date(observed_date)
+    if market_calendar is None:
+        return _previous_trading_day_cached(observed)
     calendar = _get_nyse_calendar(market_calendar)
     start = observed - timedelta(days=14)
     end = observed - timedelta(days=1)
@@ -56,6 +77,16 @@ def previous_trading_day(
         raise ValueError(f"No NYSE trading day before {observed.isoformat()}")
     last = valid_days[-1]
     return last.date() if hasattr(last, "date") else date.fromisoformat(str(last)[:10])
+
+
+@lru_cache(maxsize=4096)
+def _trading_days_between_cached(start: date, end: date) -> int:
+    calendar = _cached_nyse_calendar()
+    valid_days = calendar.valid_days(
+        start_date=(start + timedelta(days=1)).isoformat(),
+        end_date=end.isoformat(),
+    )
+    return int(len(valid_days))
 
 
 def trading_days_between(
@@ -69,6 +100,8 @@ def trading_days_between(
     end = _as_eastern_date(later)
     if end <= start:
         return 0
+    if market_calendar is None:
+        return _trading_days_between_cached(start, end)
     calendar = _get_nyse_calendar(market_calendar)
     valid_days = calendar.valid_days(
         start_date=(start + timedelta(days=1)).isoformat(),

@@ -49,7 +49,7 @@ def _extract_four_directions(m22: Dict[str, Any]) -> list[Dict[str, Any]]:
     rows: list[Dict[str, Any]] = []
     for key, label in labels:
         block = m22.get(key) if isinstance(m22.get(key), dict) else {}
-        top_recs = block.get("top_recommendations")
+        top_recs = block.get("top_recommendations") or block.get("candidate_references")
         top_list = top_recs if isinstance(top_recs, list) else []
         analyzed = block.get("analyzed_strikes")
         analyzed_list = analyzed if isinstance(analyzed, list) else []
@@ -75,7 +75,11 @@ def _extract_four_directions(m22: Dict[str, Any]) -> list[Dict[str, Any]]:
         strike = (
             (best or {}).get("strike")
             if best is not None and (best or {}).get("strike") is not None
-            else block.get("best_strike")
+            else (
+                block.get("best_strike")
+                if block.get("best_strike") is not None
+                else block.get("diagnostic_best_strike")
+            )
         )
         score = None
         if best is not None:
@@ -83,8 +87,18 @@ def _extract_four_directions(m22: Dict[str, Any]) -> list[Dict[str, Any]]:
                 if best.get(score_key) is not None:
                     score = best[score_key]
                     break
-        pop = (best or {}).get("win_probability") or (best or {}).get("probability_of_profit") if best else None
-        ev = (best or {}).get("expected_value") if best else None
+        pop = None
+        if best is not None:
+            if best.get("win_probability") is not None:
+                pop = best.get("win_probability")
+            elif best.get("probability_of_profit") is not None:
+                pop = best.get("probability_of_profit")
+        ev = None
+        if best is not None:
+            if best.get("expected_value") is not None:
+                ev = best.get("expected_value")
+            elif best.get("expected_value_per_contract") is not None:
+                ev = best.get("expected_value_per_contract")
         count = len(analyzed_list) if analyzed_list else int(block.get("total_analyzed") or len(top_list) or 0)
         if count > 0 and best is not None:
             status = "analyzed"
@@ -104,6 +118,9 @@ def _extract_four_directions(m22: Dict[str, Any]) -> list[Dict[str, Any]]:
             "score": score,
             "pop": pop,
             "expected_value": ev,
+            "expected_value_per_contract": (
+                best.get("expected_value_per_contract") if isinstance(best, dict) else None
+            ),
             "reason": reason,
         })
     return rows

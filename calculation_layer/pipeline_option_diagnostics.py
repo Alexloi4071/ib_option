@@ -968,12 +968,28 @@ class OptionPipelineDiagnostics:
         if chain_model_iv_count is not None and chain_source.startswith('ibkr'):
             model_iv_count = chain_model_iv_count
 
+        def _clean_source_label(*values: Any) -> str:
+            for value in values:
+                if value is None:
+                    continue
+                if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+                    continue
+                try:
+                    if pd.isna(value):
+                        continue
+                except (TypeError, ValueError):
+                    pass
+                text = str(value).strip()
+                if text and text.lower() not in {'nan', 'none', 'null', 'nat'}:
+                    return text
+            return 'unavailable'
+
         iv_source_counts: Dict[str, int] = {}
         greeks_source_counts: Dict[str, int] = {}
         estimated_quote_count = 0
         for row in rows:
-            iv_label = str(row.get('iv_source_effective') or row.get('iv_source') or 'unavailable')
-            greek_label = str(row.get('greeks_source_effective') or row.get('greeks_source') or 'unavailable')
+            iv_label = _clean_source_label(row.get('iv_source_effective'), row.get('iv_source'))
+            greek_label = _clean_source_label(row.get('greeks_source_effective'), row.get('greeks_source'))
             iv_source_counts[iv_label] = iv_source_counts.get(iv_label, 0) + 1
             greeks_source_counts[greek_label] = greeks_source_counts.get(greek_label, 0) + 1
             estimated_quote_count += int(bool(row.get('bid_ask_estimated')))

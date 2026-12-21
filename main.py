@@ -4825,18 +4825,36 @@ class OptionsAnalysisSystem:
                                 
                                 # 根據策略類型顯示不同信息
                                 if strategy in ['long_call', 'long_put']:
-                                    # Long 策略: 顯示期望收益和建議持倉天數
+                                    # Long 策略: 優先顯示 EV / PoP，若有多情境資料亦保留
                                     multi_scenario = best_rec.get('multi_scenario_profit', {})
                                     optimal_exit = best_rec.get('optimal_exit_timing', {})
-                                    expected_pct = multi_scenario.get('expected_profit_pct', 0) if multi_scenario else 0
-                                    exit_day = optimal_exit.get('recommended_exit_day', 0) if optimal_exit else 0
-                                    logger.info(f"  {strategy}: 最佳行使價 ${result['best_strike']:.2f}, 評分 {composite_score:.1f}, 期望收益 {expected_pct:.0f}%, 建議持倉 {exit_day} 天")
+                                    ev_contract = best_rec.get('expected_value_per_contract')
+                                    pop_val = best_rec.get('probability_of_profit')
+                                    if pop_val is None:
+                                        pop_val = best_rec.get('win_probability')
+                                    if multi_scenario and multi_scenario.get('expected_profit_pct') is not None:
+                                        expected_pct = multi_scenario.get('expected_profit_pct', 0)
+                                        exit_day = optimal_exit.get('recommended_exit_day', 0) if optimal_exit else 0
+                                        logger.info(f"  {strategy}: 最佳行使價 ${result['best_strike']:.2f}, 評分 {composite_score:.1f}, 期望收益 {expected_pct:.0f}%, 建議持倉 {exit_day} 天")
+                                    else:
+                                        ev_txt = f"${float(ev_contract):+.2f}" if ev_contract is not None else "N/A"
+                                        pop_txt = f"{float(pop_val)*100:.1f}%" if pop_val is not None else "N/A"
+                                        logger.info(f"  {strategy}: 最佳行使價 ${result['best_strike']:.2f}, 評分 {composite_score:.1f}, EV {ev_txt}/張, PoP {pop_txt}")
                                 else:
-                                    # Short 策略: 顯示安全概率和年化收益
+                                    # Short 策略: 優先顯示 PoP / EV，若有舊版年化欄位亦保留
                                     premium_analysis = best_rec.get('premium_analysis', {})
-                                    safe_prob = premium_analysis.get('safe_probability', 0) if premium_analysis else 0
-                                    annualized = premium_analysis.get('annualized_yield_pct', 0) if premium_analysis else 0
-                                    logger.info(f"  {strategy}: 最佳行使價 ${result['best_strike']:.2f}, 評分 {composite_score:.1f}, 安全概率 {safe_prob*100:.0f}%, 年化 {annualized:.0f}%")
+                                    if premium_analysis and premium_analysis.get('safe_probability') is not None:
+                                        safe_prob = premium_analysis.get('safe_probability', 0)
+                                        annualized = premium_analysis.get('annualized_yield_pct', 0)
+                                        logger.info(f"  {strategy}: 最佳行使價 ${result['best_strike']:.2f}, 評分 {composite_score:.1f}, 安全概率 {safe_prob*100:.0f}%, 年化 {annualized:.0f}%")
+                                    else:
+                                        ev_contract = best_rec.get('expected_value_per_contract')
+                                        pop_val = best_rec.get('probability_of_profit')
+                                        if pop_val is None:
+                                            pop_val = best_rec.get('win_probability')
+                                        ev_txt = f"${float(ev_contract):+.2f}" if ev_contract is not None else "N/A"
+                                        pop_txt = f"{float(pop_val)*100:.1f}%" if pop_val is not None else "N/A"
+                                        logger.info(f"  {strategy}: 最佳行使價 ${result['best_strike']:.2f}, 評分 {composite_score:.1f}, EV {ev_txt}/張, PoP {pop_txt}")
                         
                         self.analysis_results['module22_optimal_strike'] = optimal_results
                         ranked_forecast = volatility_forecast
