@@ -432,9 +432,24 @@ class FinvizScraper:
             self._save_access_state()
             return True
 
-        # Check visible page text. Normal quote pages can mention "blocked"
-        # in advertising JavaScript/comments without blocking the data page.
-        content_lower = BeautifulSoup(response.text, 'html.parser').get_text(' ', strip=True).lower()
+        headers = getattr(response, 'headers', None) or {}
+        if str(headers.get('cf-mitigated', '')).strip().lower() == 'challenge':
+            logger.warning("! 檢測到 Cloudflare challenge header")
+            self._block_count += 1
+            self._blocked_until = time.time() + self.block_cooldown_seconds
+            self._save_access_state()
+            return True
+
+        # Parse once and strip non-visible script/style tags.
+        soup = BeautifulSoup(response.text, 'html.parser')
+        # A real HTTP 200 quote/screener page can contain ordinary news
+        # headlines mentioning words like "blocked" or "rate limit".
+        if response.status_code == 200 and self._find_tables(soup):
+            return False
+
+        for tag in soup(['script', 'style', 'noscript']):
+            tag.decompose()
+        content_lower = soup.get_text(' ', strip=True).lower()
         for indicator in self.BLOCK_INDICATORS:
             if indicator in content_lower:
                 logger.warning(f"! 檢測到封鎖關鍵字: '{indicator}'")

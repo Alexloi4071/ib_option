@@ -224,3 +224,16 @@ def test_http_200_human_challenge_still_enters_persistent_cooldown(tmp_path):
     restarted = FinvizScraper(cache_dir=str(tmp_path))
     assert restarted._is_in_block_cooldown() is True
 
+
+def test_news_headline_word_blocked_does_not_trip_cooldown_when_table_present(tmp_path, monkeypatch):
+    scraper = FinvizScraper(cache_dir=str(tmp_path))
+    html = SPLIT_SNAPSHOT.replace(
+        '</body>',
+        '<table class="fullview-news-outer"><tr><td>Company blocked rival agents</td></tr></table></body>',
+    )
+
+    result = _parse_html(scraper, html, monkeypatch)
+
+    assert result['price'] == 358.67
+    assert scraper._is_in_block_cooldown() is False
+
