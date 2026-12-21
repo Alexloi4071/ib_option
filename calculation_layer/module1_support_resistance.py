@@ -405,7 +405,7 @@ class SupportResistanceCalculator:
             logger.error("✗ 股價、IV、Z值必須是數字")
             return False
         
-        if not isinstance(days_to_expiration, int) or days_to_expiration <= 0:
+        if isinstance(days_to_expiration, bool) or not isinstance(days_to_expiration, int) or days_to_expiration <= 0:
             logger.error("✗ 到期天數必須是正整數")
             return False
         

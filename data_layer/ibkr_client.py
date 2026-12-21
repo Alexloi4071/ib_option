@@ -2133,8 +2133,16 @@ class IBKRClient:
         wrapper = getattr(self.ib, 'wrapper', None)
         if wrapper is not None:
             ticker_map = getattr(wrapper, 'ticker2ReqId', {}).get('mktData', {})
-            request_id = ticker_map.get(ticker) if ticker is not None else None
             active_requests = getattr(wrapper, '_reqId2Contract', {})
+            request_id = ticker_map.get(ticker) if ticker is not None else None
+            if request_id is None and active_requests:
+                target_conid = getattr(contract, 'conId', 0)
+                for req_id, active_contract in list(active_requests.items()):
+                    if active_contract is contract or (
+                        target_conid and getattr(active_contract, 'conId', 0) == target_conid
+                    ):
+                        request_id = req_id
+                        break
             if request_id not in active_requests:
                 return False
         self.ib.cancelMktData(contract)
@@ -3850,7 +3858,10 @@ class IBKRClient:
                     all_contracts.append(contract)
             else:
                 # 全部獲取 (注意流量控制)
-                logger.warning("未指定 center_strike，將獲取完整期權鏈（可能較慢）")
+                if include_all_strikes:
+                    logger.info("include_all_strikes=True，將獲取完整期權鏈")
+                else:
+                    logger.warning("未指定 center_strike 且 include_all_strikes=False，將依預設區間獲取期權鏈")
                 for c in calls:
                     contract = Option(ticker, exp_formatted, c['strike'], 'C', 'SMART')
                     contract.conId = c.get('conId', 0)
@@ -4419,7 +4430,7 @@ class IBKRClient:
             'iv_source': DataSource.IBKR_SNAPSHOT.value if normalized_iv is not None else None,
             'data_source': DataSource.IBKR_SNAPSHOT.value,
             'data_quality': self._assess_option_data_quality(t, contract),
-            'market_data_type': self._current_market_data_type,
+            'market_data_type': getattr(t, 'marketDataType', None) or self._current_market_data_type,
             'source_timestamp': None,
             'source_timestamp_status': 'unavailable_from_ticker',
             'quote_observed_at': quote_observed_at,
@@ -4559,7 +4570,7 @@ class IBKRClient:
                 'source_timestamp': None,
                 'source_timestamp_status': 'unavailable_from_ticker',
                 'observed_at': _ibkr_observation_timestamp(getattr(ticker_data, 'time', None)),
-                'market_data_type': self._current_market_data_type,
+                'market_data_type': getattr(ticker_data, 'marketDataType', None) or self._current_market_data_type,
                 'hv_source': 'ibkr_tick104',   # Fix 11: 數據來源標識
                 'div_source': 'ibkr_tick456',
             }

@@ -568,6 +568,7 @@ class DataFetcher:
         self._runtime_discrete_dividends_cache = {}
         self._runtime_discrete_dividend_sources = {}
         self._runtime_option_curve_cache = {}
+        self._runtime_vix_cache = {}
         self._dividend_events_by_ticker = {}
         self._runtime_historical_iv_cache = {}
         self._runtime_cache_written_at = {}
@@ -4869,6 +4870,7 @@ class DataFetcher:
                             'eps': company_info.get('eps'),
                             'beta': company_info.get('beta'),
                             'dividend_rate': company_info.get('dividend_yield'),
+                            'dividend_rate_unit': 'decimal_ratio',
                             'company_name': company_info.get('company_name', ''),
                             'sector': company_info.get('sector', ''),
                             'industry': company_info.get('industry', '')
@@ -6890,6 +6892,9 @@ class DataFetcher:
         返回: float
         """
         try:
+            cached_vix = self._get_runtime_cache_entry('_runtime_vix_cache', 'VIX')
+            if cached_vix is not None:
+                return cached_vix
             # 優先使用 Yahoo Finance 獲取實時 VIX
             logger.info("開始獲取VIX指數...")
             try:
@@ -6898,9 +6903,11 @@ class DataFetcher:
 
                 if not vix_data.empty:
                     vix_value = float(vix_data['Close'].iloc[-1])
-                    logger.info(f"* VIX指數 (Yahoo Finance 實時): {vix_value:.2f}")
-                    self._record_fallback('vix', 'Yahoo Finance')
-                    return vix_value
+                    if math.isfinite(vix_value) and vix_value > 0:
+                        logger.info(f"* VIX指數 (Yahoo Finance 實時): {vix_value:.2f}")
+                        self._record_fallback('vix', 'Yahoo Finance')
+                        self._set_runtime_cache_entry('_runtime_vix_cache', 'VIX', vix_value)
+                        return vix_value
                 else:
                     logger.warning("! Yahoo Finance VIX 數據為空，降級到 FRED")
                     self._record_fallback_failure('vix', 'Yahoo Finance', '數據為空')
@@ -6913,9 +6920,11 @@ class DataFetcher:
                 vix = self.fred_client.get_series('VIXCLS')
 
                 if vix is not None and not vix.empty:
-                    vix_value = vix.iloc[-1]
-                    logger.info(f"* VIX指數 (FRED 收盤價): {vix_value:.2f}")
-                    logger.warning("  ! 注意：FRED VIX 數據可能有1天延遲")
+                    vix_value = float(vix.iloc[-1])
+                    if math.isfinite(vix_value) and vix_value > 0:
+                        logger.info(f"* VIX指數 (FRED 收盤價): {vix_value:.2f}")
+                        logger.warning("  ! 注意：FRED VIX 數據可能有1天延遲")
+                        self._set_runtime_cache_entry('_runtime_vix_cache', 'VIX', vix_value)
                     self._record_fallback('vix', 'FRED')
                     return vix_value
                 else:
@@ -7424,13 +7433,13 @@ class DataFetcher:
 
             # 推測派息頻率
             dividends = self._get_cached_yfinance_payload(ticker, 'dividends')
-            if len(dividends) >= 4:
+            if dividends is not None and len(dividends) >= 4:
                 result['frequency'] = '季度'
-            elif len(dividends) >= 2:
+            elif dividends is not None and len(dividends) >= 2:
                 result['frequency'] = '半年'
-            elif len(dividends) >= 1:
+            elif dividends is not None and len(dividends) >= 1:
                 result['frequency'] = '年度'
-            if len(dividends) > 0 and not result['ex_dividend_date']:
+            if dividends is not None and len(dividends) > 0 and not result['ex_dividend_date']:
                 result['event_status'] = 'historical_only'
                 result['data_source'] = result['data_source'] or 'yfinance_dividend_history'
 

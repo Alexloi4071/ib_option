@@ -234,7 +234,9 @@ class PutCallParityValidator:
                 raise ValueError("輸入參數無效")
             
             # 驗證股息率
-            if dividend_yield < 0 or dividend_yield > 0.2:
+            if not math.isfinite(dividend_yield) or dividend_yield < 0:
+                raise ValueError(f"dividend_yield 必須為有限非負數: {dividend_yield}")
+            if dividend_yield > 0.2:
                 logger.warning(f"⚠ 股息率超出常見範圍 [0%, 20%]: {dividend_yield*100:.2f}%")
             
             # 第2步: 獲取計算日期和交易成本

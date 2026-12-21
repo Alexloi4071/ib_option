@@ -146,13 +146,19 @@ class OptionsAnalysisSystem:
     4. 生成報告 (輸出層)
     """
     
-    def __init__(self, use_ibkr: bool = None, ibkr_client=None):
+    def __init__(
+        self,
+        use_ibkr: bool = None,
+        ibkr_client=None,
+        initialize_optional_clients: bool = True,
+    ):
         """
         初始化系統
         
         參數:
             use_ibkr: 是否使用 IBKR（None 時從 settings 讀取）
             ibkr_client: 現有的 IBKRClient 實例 (用於共享連接)
+            initialize_optional_clients: 是否初始化外部 API 客戶端（--manual 模式可設 False）
         """
         logger.info("=" * 70)
         logger.info("期權分析系統啟動")
@@ -160,7 +166,11 @@ class OptionsAnalysisSystem:
         logger.info(f"當前時間: {datetime.now()}")
         logger.info("=" * 70)
         
-        self.fetcher = DataFetcher(use_ibkr=use_ibkr, ibkr_client=ibkr_client)
+        self.fetcher = DataFetcher(
+            use_ibkr=use_ibkr,
+            ibkr_client=ibkr_client,
+            initialize_optional_clients=initialize_optional_clients,
+        )
         self.validator = DataValidator()
         
         # 初始化輸出管理器
@@ -388,6 +398,12 @@ class OptionsAnalysisSystem:
             # market-context modules; do not issue a second identical request.
             self._last_intraday_data = intraday_data
             if daily_data is not None and len(daily_data) >= 50:
+                _m24_is_rth = None
+                try:
+                    if self.fetcher.ibkr_client and hasattr(self.fetcher.ibkr_client, 'is_rth'):
+                        _m24_is_rth = bool(self.fetcher.ibkr_client.is_rth())
+                except Exception:
+                    _m24_is_rth = None
                 tech_result = TechnicalDirectionAnalyzer().analyze(
                     ticker=ticker,
                     daily_data=daily_data,
@@ -395,6 +411,7 @@ class OptionsAnalysisSystem:
                     current_price=current_price,
                     finviz_rsi=(analysis_data or {}).get('rsi'),
                     finviz_atr=(analysis_data or {}).get('atr'),
+                    is_rth=_m24_is_rth,
                 )
                 self.analysis_results['module24_technical_direction'] = tech_result.to_dict()
                 technical_direction = tech_result
@@ -2677,36 +2694,60 @@ class OptionsAnalysisSystem:
             except Exception as exc:
                 logger.warning("! 模塊5執行失敗: %s", exc)
             
-            # 模塊6: 對沖量（支持 Delta 對沖）
+            # 模塊6: 對沖量（支持 Delta 對沖；若無經驗證交割股數則回報 structured unavailable）
             try:
                 hedge_calc = HedgeQuantityCalculator()
-                
-                # 基本對沖計算
-                hedge_result = hedge_calc.calculate(
-                    stock_quantity=default_stock_quantity,
-                    stock_price=current_price,
-                    calculation_date=analysis_date_str
-                )
-                hedge_result_dict = hedge_result.to_dict()
-                
-                # 新增: 如果有 Delta 值，計算 Delta 對沖
-                if call_delta is not None and call_delta > 0:
-                    hedge_result_delta = hedge_calc.calculate_with_delta(
+                _m6_shares = None
+                _m6_chain = analysis_data.get('option_chain') or {}
+                for _m6_side in ('calls', 'puts'):
+                    _m6_rows = _m6_chain.get(_m6_side)
+                    if hasattr(_m6_rows, 'to_dict'):
+                        _m6_rows = _m6_rows.to_dict('records')
+                    if isinstance(_m6_rows, list):
+                        for _m6_row in _m6_rows:
+                            if isinstance(_m6_row, dict) and _m6_row.get('underlying_shares_per_contract_status') == 'valid':
+                                _m6_shares = _m6_row.get('underlying_shares_per_contract')
+                                break
+                    if _m6_shares is not None:
+                        break
+                if _m6_shares is None:
+                    self.analysis_results['module6_hedge_quantity'] = {
+                        'status': 'unavailable',
+                        'reason': 'underlying_shares_per_contract_missing_from_provider',
+                        'stock_quantity': default_stock_quantity,
+                        'stock_price': current_price,
+                        'calculation_date': analysis_date_str,
+                    }
+                    logger.info("* 模塊6跳過: IBKR 合約未提供已驗證的交割股數 (unavailable)")
+                else:
+                    # 基本對沖計算
+                    hedge_result = hedge_calc.calculate(
                         stock_quantity=default_stock_quantity,
                         stock_price=current_price,
-                        option_delta=abs(call_delta),  # 使用絕對值
-                        calculation_date=analysis_date_str
+                        calculation_date=analysis_date_str,
+                        underlying_shares_per_contract=_m6_shares,
                     )
-                    hedge_result_dict['delta_hedge'] = {
-                        'delta_used': round(abs(call_delta), 4),
-                        'hedge_contracts': hedge_result_delta.hedge_contracts,
-                        'coverage_percentage': round(hedge_result_delta.coverage_percentage, 2),
-                        'note': f'使用 Delta={abs(call_delta):.4f} 計算對沖量'
-                    }
-                    logger.info(f"  Delta 對沖: {hedge_result_delta.hedge_contracts}張 (Delta={abs(call_delta):.4f})")
-                
-                self.analysis_results['module6_hedge_quantity'] = hedge_result_dict
-                logger.info("* 模塊6完成: 對沖量")
+                    hedge_result_dict = hedge_result.to_dict()
+                    
+                    # 新增: 如果有 Delta 值，計算 Delta 對沖
+                    if call_delta is not None and call_delta > 0:
+                        hedge_result_delta = hedge_calc.calculate_with_delta(
+                            stock_quantity=default_stock_quantity,
+                            stock_price=current_price,
+                            option_delta=abs(call_delta),  # 使用絕對值
+                            calculation_date=analysis_date_str,
+                            underlying_shares_per_contract=_m6_shares,
+                        )
+                        hedge_result_dict['delta_hedge'] = {
+                            'delta_used': round(abs(call_delta), 4),
+                            'hedge_contracts': hedge_result_delta.hedge_contracts,
+                            'coverage_percentage': round(hedge_result_delta.coverage_percentage, 2),
+                            'note': f'使用 Delta={abs(call_delta):.4f} 計算對沖量'
+                        }
+                        logger.info(f"  Delta 對沖: {hedge_result_delta.hedge_contracts}張 (Delta={abs(call_delta):.4f})")
+                    
+                    self.analysis_results['module6_hedge_quantity'] = hedge_result_dict
+                    logger.info("* 模塊6完成: 對沖量")
             except Exception as exc:
                 logger.warning("! 模塊6執行失敗: %s", exc)
             
@@ -3264,12 +3305,16 @@ class OptionsAnalysisSystem:
                             bs_call_result = bs_calc.calculate_option_price(
                                 stock_price=current_price, strike_price=strike_price,
                                 risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                volatility=volatility_estimate, option_type='call', dividend_yield=dividend_yield
+                                volatility=volatility_estimate, option_type='call',
+                                dividend_yield=0.0 if discrete_dividends else dividend_yield,
+                                discrete_dividends=discrete_dividends,
                             )
                             bs_put_result = bs_calc.calculate_option_price(
                                 stock_price=current_price, strike_price=strike_price,
                                 risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                volatility=volatility_estimate, option_type='put', dividend_yield=dividend_yield
+                                volatility=volatility_estimate, option_type='put',
+                                dividend_yield=0.0 if discrete_dividends else dividend_yield,
+                                discrete_dividends=discrete_dividends,
                             )
                             call_dict = bs_call_result.to_dict()
                             put_dict = bs_put_result.to_dict()
@@ -3282,12 +3327,16 @@ class OptionsAnalysisSystem:
                                 am_call_result = am_calc.calculate_american_price(
                                     stock_price=current_price, strike_price=strike_price,
                                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                    volatility=volatility_estimate, option_type='call', dividend_yield=dividend_yield
+                                    volatility=volatility_estimate, option_type='call',
+                                    dividend_yield=0.0 if discrete_dividends else dividend_yield,
+                                    discrete_dividends=discrete_dividends,
                                 )
                                 am_put_result = am_calc.calculate_american_price(
                                     stock_price=current_price, strike_price=strike_price,
                                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                    volatility=volatility_estimate, option_type='put', dividend_yield=dividend_yield
+                                    volatility=volatility_estimate, option_type='put',
+                                    dividend_yield=0.0 if discrete_dividends else dividend_yield,
+                                    discrete_dividends=discrete_dividends,
                                 )
                                 call_dict = {
                                     'option_price': round(am_call_result.american_price, 4),
@@ -3312,12 +3361,16 @@ class OptionsAnalysisSystem:
                                 bs_call_result = bs_calc.calculate_option_price(
                                     stock_price=current_price, strike_price=strike_price,
                                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                    volatility=volatility_estimate, option_type='call', dividend_yield=dividend_yield
+                                    volatility=volatility_estimate, option_type='call',
+                                    dividend_yield=0.0 if discrete_dividends else dividend_yield,
+                                    discrete_dividends=discrete_dividends,
                                 )
                                 bs_put_result = bs_calc.calculate_option_price(
                                     stock_price=current_price, strike_price=strike_price,
                                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                    volatility=volatility_estimate, option_type='put', dividend_yield=dividend_yield
+                                    volatility=volatility_estimate, option_type='put',
+                                    dividend_yield=0.0 if discrete_dividends else dividend_yield,
+                                    discrete_dividends=discrete_dividends,
                                 )
                                 call_dict = bs_call_result.to_dict()
                                 put_dict = bs_put_result.to_dict()
@@ -7923,8 +7976,8 @@ def main():
         print("完全手動模式 - 期權分析")
         print("=" * 70)
         
-        # 啟動系統（手動模式）
-        system = OptionsAnalysisSystem(use_ibkr=False)
+        # 啟動系統（手動模式：跳過外部 API 客戶端初始化）
+        system = OptionsAnalysisSystem(use_ibkr=False, initialize_optional_clients=False)
         results = system.run_manual_analysis(
             ticker=args.ticker,
             manual_data=manual_data,

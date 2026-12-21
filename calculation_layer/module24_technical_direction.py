@@ -347,7 +347,8 @@ class TechnicalDirectionAnalyzer:
                 intraday_data: pd.DataFrame = None,
                 current_price: float = None, finviz_rsi: float = None, finviz_atr: float = None,
                 daily_data_source: str = None, intraday_data_source: str = None,
-                intraday_timeframe: str = None) -> TechnicalDirectionResult:
+                intraday_timeframe: str = None,
+                is_rth: Optional[bool] = None) -> TechnicalDirectionResult:
         """
         主分析方法
         
@@ -371,8 +372,15 @@ class TechnicalDirectionAnalyzer:
         logger.info(f"  日線趨勢: {daily_trend.trend} (得分: {daily_trend.score})")
         
         # 2. 15分鐘入場信號分析
-        if intraday_data is not None and len(intraday_data) >= 20:
-            intraday_signal = self.analyze_intraday_signal(intraday_data, daily_trend.trend)
+        if is_rth is False:
+            intraday_signal = IntradaySignalResult(
+                signal='Unavailable',
+                signals=['非美股常規交易時段 (RTH)，已暫停日內入場訊號'],
+                available=False
+            )
+            logger.info("  15分鐘信號: Unavailable (非 RTH 時段)")
+        elif intraday_data is not None and len(intraday_data) >= 20:
+            intraday_signal = self.analyze_intraday_signal(intraday_data, daily_trend.trend, is_rth=is_rth)
             logger.info(f"  15分鐘信號: {intraday_signal.signal}")
         else:
             intraday_signal = IntradaySignalResult(

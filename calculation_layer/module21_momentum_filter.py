@@ -157,6 +157,14 @@ class MomentumFilter:
                 historical_data = bounded[bounded.index <= cutoff]
                 if len(historical_data) < 30:
                     return self._create_neutral_result(ticker, calculation_date)
+                if benchmark_data is not None and not benchmark_data.empty:
+                    b_bounded = benchmark_data.copy()
+                    b_index = pd.to_datetime(b_bounded.index, errors='coerce')
+                    if getattr(b_index, 'tz', None) is not None:
+                        b_index = b_index.tz_localize(None)
+                    b_bounded.index = b_index
+                    b_bounded = b_bounded[~b_bounded.index.isna()]
+                    benchmark_data = b_bounded[b_bounded.index <= cutoff]
             
             # 計算各個組成部分（缺失項回傳 None，不填 0.5 或 3m=1m — H-01）
             price_momentum = self._calculate_price_momentum(historical_data)

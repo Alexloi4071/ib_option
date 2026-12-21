@@ -7915,7 +7915,7 @@ class ReportGenerator:
             'stock_info': '股價數據可能有延遲，影響即時分析準確性',
             'option_chain': '期權數據可能不完整，影響行使價推薦',
             'historical_data': '歷史波動率計算可能受影響',
-            'risk_free_rate': '使用預設利率，可能影響期權定價',
+            'risk_free_rate': '10Y DGS10 宏觀利率不可用（不影響期限匹配的期權定價利率）',
             'vix': 'VIX 數據可能不是最新，影響市場情緒判斷',
             'option_greeks': 'Greeks 為自主計算值，可能與市場報價略有差異',
             'earnings_calendar': '財報日期可能不準確',
@@ -8063,7 +8063,7 @@ class ReportGenerator:
         risk_free_rate = raw_data.get('risk_free_rate')
         if risk_free_rate is not None:
             key_points.append({
-                'name': '無風險利率',
+                'name': '無風險利率 (10Y DGS10 宏觀基準)',
                 'value': f"{risk_free_rate:.2f}%",
                 'source': self._determine_source('risk_free_rate', fallback_used, 'FRED'),
                 'timestamp': current_time

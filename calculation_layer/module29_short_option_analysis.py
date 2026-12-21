@@ -125,6 +125,9 @@ class ShortOptionAnalyzer:
                 floor_base = stock_price if option_type == 'call' else strike_price
                 min_margin = (0.1 * floor_base + premium) * contract_size
                 margin_requirement = max(margin_requirement, min_margin)
+                if option_type == 'put':
+                    # Cash-secured put maximum collateral cap: strike * multiplier
+                    margin_requirement = min(margin_requirement, strike_price * contract_size)
             elif margin_requirement <= 0:
                 margin_requirement = None
 

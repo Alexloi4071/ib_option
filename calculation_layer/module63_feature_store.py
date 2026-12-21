@@ -150,7 +150,15 @@ class RecommendationFeatureStore:
                     if isinstance(module47, dict) and module47.get("passes_through_event")
                     else ("clear" if isinstance(module47, dict) and module47.get("passes_through_event") is False else "unavailable")
                 ),
-                technical_direction=top_recommendation.get("direction"),
+                technical_direction=(
+                    top_recommendation.get("direction")
+                    if str(top_recommendation.get("direction") or "").strip().lower() not in {"", "neutral", "none", "unknown"}
+                    else (
+                        ((calculation_results.get("module24_technical_direction") or {}).get("daily_trend") or {}).get("trend")
+                        or (calculation_results.get("module24_technical_direction") or {}).get("combined_direction")
+                        or top_recommendation.get("direction")
+                    )
+                ),
                 weights_version=calculation_results.get("weights_version"),
                 tested_commit=calculation_results.get("tested_commit"),
                 quote_provenance=(
