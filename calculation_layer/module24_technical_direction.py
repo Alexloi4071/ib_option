@@ -573,7 +573,8 @@ class TechnicalDirectionAnalyzer:
         )
     
     def analyze_intraday_signal(self, data: pd.DataFrame,
-                                daily_trend: str) -> IntradaySignalResult:
+                                daily_trend: str,
+                                is_rth: Optional[bool] = None) -> IntradaySignalResult:
         """
         15分鐘入場信號分析
         
@@ -584,7 +585,14 @@ class TechnicalDirectionAnalyzer:
         - Bollinger Bands 位置
         """
         signals = []
-        
+
+        if is_rth is False:
+            return IntradaySignalResult(
+                signal='Unavailable',
+                signals=['非美股常規交易時段 (RTH)，已暫停日內入場訊號'],
+                available=False
+            )
+
         if data is None or len(data) < 20:
             return IntradaySignalResult(
                 signal='N/A',
@@ -678,7 +686,7 @@ class TechnicalDirectionAnalyzer:
                 signals.append("短線超買，等待回調再入場")
             elif macd_bullish:
                 signal = 'Enter'
-                signals.append("MACD 金叉，可以入場")
+                signals.append("MACD 偏多，可以考慮做多入場")
             else:
                 signal = 'Wait_Pullback'
                 signals.append("等待更好的入場點")
@@ -693,7 +701,7 @@ class TechnicalDirectionAnalyzer:
                 signals.append("短線超賣，等待反彈再入場")
             elif macd_bearish:
                 signal = 'Enter'
-                signals.append("MACD 死叉，可以入場")
+                signals.append("MACD 偏空，可以考慮做空入場")
             else:
                 signal = 'Wait_Pullback'
                 signals.append("等待更好的入場點")

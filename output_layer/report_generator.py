@@ -1,4 +1,4 @@
-﻿# output_layer/report_generator.py
+# output_layer/report_generator.py
 """
 報告生成系統 (重構版 - 整合 CSV/JSON 導出器)
 
@@ -12943,8 +12943,13 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
     elif review_status:
         review_validation = {'valid': False, 'reason': 'Manual review status is unrecognized.'}
     if not review_validation.get('valid'):
+        review_msg = review_validation.get('reason') or 'Manual review terms could not be validated.'
         summary['trade_recommendation'] = 'NO_TRADE'
-        summary['trade_reason'] = review_validation.get('reason') or 'Manual review terms could not be validated.'
+        existing_reason = str(summary.get('trade_reason') or '').strip()
+        if existing_reason and existing_reason != review_msg:
+            summary['trade_reason'] = f"{existing_reason}; {review_msg}"
+        else:
+            summary['trade_reason'] = review_msg
         summary['recommended_strike'] = None
         summary['risk_analysis'] = None
 

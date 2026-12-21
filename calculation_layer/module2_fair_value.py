@@ -51,6 +51,8 @@ class FairValueResult:
     day_count_basis: str = "calendar_days"
     time_to_expiration_years: float = None
 
+    dividend_is_present_value: bool = False
+
     def to_dict(self) -> Dict:
         """轉換為字典
         
@@ -72,7 +74,11 @@ class FairValueResult:
                 if self.time_to_expiration_years is not None else None
             ),
             'expected_dividend': round(self.expected_dividend, 2),
-            'expected_dividend_basis': 'present_value_at_valuation',
+            'expected_dividend_basis': (
+                'present_value_at_valuation'
+                if self.dividend_is_present_value
+                else 'future_value_at_expiration'
+            ),
             'time_factor': round(self.time_factor, 4),
             'fair_value': round(self.fair_value, 2),
             'forward_price': round(self.fair_value, 2),
@@ -189,8 +195,8 @@ class FairValueCalculator:
                     time_factor = float(time_to_expiration_years)
                 except (TypeError, ValueError):
                     raise ValueError("time_to_expiration_years must be numeric")
-                if time_factor < 0:
-                    raise ValueError("time_to_expiration_years cannot be negative")
+                if not math.isfinite(time_factor) or time_factor < 0:
+                    raise ValueError("time_to_expiration_years must be finite and non-negative")
             else:
                 time_factor = days_to_expiration / 365.0
 
@@ -237,6 +243,7 @@ class FairValueCalculator:
                 trading_days_to_expiration=trading_days_context,
                 day_count_basis=str(day_count_basis or "calendar_days"),
                 time_to_expiration_years=time_factor,
+                dividend_is_present_value=bool(dividend_is_present_value),
             )
             
             logger.info(f"* 公允值計算完成")

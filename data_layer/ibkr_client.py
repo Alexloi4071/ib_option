@@ -1047,21 +1047,23 @@ class IBKRClient:
         logger.info(f"Market Data Type 從 {old_type} 切換到 {data_type} ({self._get_market_data_type_name()})")
 
     def _switch_to_delayed_market_data_for_live_conflict(self) -> bool:
-        """Switch to delayed quotes after IBKR 10197 competing-live-session errors."""
+        """Switch to delayed/delayed-frozen quotes after IBKR 10197 errors."""
         if self._market_data_type_override is not None:
-            return False
-        if self._current_market_data_type in (MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_DELAYED_FROZEN):
             return False
         if not self.is_connected():
             return False
+        target_type = MARKET_DATA_TYPE_DELAYED if self.is_rth() else MARKET_DATA_TYPE_DELAYED_FROZEN
+        if self._current_market_data_type in (MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_DELAYED_FROZEN):
+            return False
 
         old_type = self._current_market_data_type
-        self._current_market_data_type = MARKET_DATA_TYPE_DELAYED
-        self.ib.reqMarketDataType(MARKET_DATA_TYPE_DELAYED)
+        self._current_market_data_type = target_type
+        self.ib.reqMarketDataType(target_type)
         logger.warning(
-            "Market Data Type switched from %s to %s (Delayed) after IBKR 10197 live-session conflict.",
+            "Market Data Type switched from %s to %s (%s) after IBKR 10197 live-session conflict.",
             old_type,
-            MARKET_DATA_TYPE_DELAYED,
+            target_type,
+            "Delayed" if target_type == MARKET_DATA_TYPE_DELAYED else "Delayed Frozen",
         )
         return True
     
@@ -3062,7 +3064,10 @@ class IBKRClient:
             while time.time() - start_time < self.OPTION_SNAPSHOT_BATCH_WAIT_SECONDS:
                 self.ib.sleep(0.2)
                 if self._live_market_data_conflict_detected and not delayed_retry_done:
-                    if self._switch_to_delayed_market_data_for_live_conflict():
+                    switched = self._switch_to_delayed_market_data_for_live_conflict()
+                    # Even if the error callback already switched _current_market_data_type,
+                    # in-flight subscriptions must still be cancelled and re-subscribed once.
+                    if switched or self._current_market_data_type in (MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_DELAYED_FROZEN):
                         for contract in contracts:
                             self.ib.cancelMktData(contract)
                         for contract in contracts:
@@ -3974,7 +3979,8 @@ class IBKRClient:
             while time.time() - start_time < 12:
                 self.ib.sleep(0.2)
                 if self._live_market_data_conflict_detected and not delayed_retry_done:
-                    if self._switch_to_delayed_market_data_for_live_conflict():
+                    switched = self._switch_to_delayed_market_data_for_live_conflict()
+                    if switched or self._current_market_data_type in (MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_DELAYED_FROZEN):
                         cancel_requested_market_data()
                         for contract in all_contracts:
                             requested_market_data_contracts.append(contract)
@@ -4176,11 +4182,12 @@ class IBKRClient:
             if val is None:
                 return None
             try:
-                if math.isnan(val):
-                    return None
-                return float(val)
+                fval = float(val)
             except (TypeError, ValueError):
                 return None
+            if not math.isfinite(fval) or abs(fval) >= 1e100:
+                return None
+            return fval
 
         def optional_int(val):
             return self._optional_int(val)
@@ -4917,15 +4924,19 @@ class IBKRClient:
                         except (ValueError, IndexError):
                             pass
 
-                    # ── Tick 77: rtTradeVolume（可回報成交） ────
+                    # ── Tick 77: rtTradeVolume（分號字串 price;size;ts;totalVol;...） ────
                     rt_trade_vol = getattr(mkt_ticker, 'rtTradeVolume', None)
                     if rt_trade_vol is not None:
                         try:
-                            tv = float(rt_trade_vol)
-                            if not math.isnan(tv) and tv > prev_rt_trade:
+                            if isinstance(rt_trade_vol, str) and ';' in rt_trade_vol:
+                                parts = rt_trade_vol.split(';')
+                                tv = float(parts[3]) if len(parts) >= 4 and parts[3] else float('nan')
+                            else:
+                                tv = float(rt_trade_vol)
+                            if math.isfinite(tv) and tv > prev_rt_trade:
                                 rt_trade_vol_accum += (tv - prev_rt_trade)
                                 prev_rt_trade = tv
-                        except (TypeError, ValueError):
+                        except (TypeError, ValueError, IndexError):
                             pass
 
                     # ── Tick 74: 備用 VWAP（若 Tick 48 沒有） ──

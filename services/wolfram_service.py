@@ -32,11 +32,14 @@ class WolframService:
         if not self.is_configured:
             return "Error: Wolfram API not configured."
             
-        params = {"i": sanitize_text(query, extra_secrets=(self.app_id,))}
-        headers = {"X-Wolfram-App-ID": self.app_id}
-        
+        # Wolfram Short Answers API (/v1/result) requires appid as query param.
+        params = {
+            "appid": self.app_id,
+            "i": sanitize_text(query, extra_secrets=(self.app_id,)),
+        }
+
         try:
-            response = requests.get(self.base_url, params=params, headers=headers, timeout=10)
+            response = requests.get(self.base_url, params=params, timeout=10)
             if response.status_code == 200:
                 answer = sanitize_text(response.text.strip(), extra_secrets=(self.app_id,))
                 logger.debug("Wolfram request completed")

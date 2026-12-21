@@ -56,8 +56,16 @@ class WolframVerifier:
                     volatility=volatility, days_to_expiry=days
                 )
                 
+            math_failed = isinstance(math_verify, str) and math_verify.startswith(("Error:", "Wolfram API Error:"))
+            prob_failed = isinstance(prob_verify, str) and prob_verify.startswith(("Error:", "Wolfram API Error:"))
+            if math_failed and (prob_failed or prob_verify == "N/A"):
+                status = "error"
+            elif math_failed or prob_failed:
+                status = "degraded"
+            else:
+                status = "success"
             return {
-                "status": "success",
+                "status": status,
                 "math_verification": math_verify,
                 "probability_verification": prob_verify
             }

@@ -189,10 +189,12 @@ def assess_ibkr_quote(
     if not isinstance(invalid_quote_fields, (list, tuple, set)):
         invalid_quote_fields = []
     invalid_quote_fields = {str(item) for item in invalid_quote_fields}
+    # Missing lastPrice/markPrice is normal for illiquid/off-hours options and
+    # must not flag a valid two-sided bid/ask quote as invalid_quote_value.
     if (
         (bid is not None and not finite_bid)
         or (ask is not None and not finite_ask)
-        or invalid_quote_fields & {"bid", "ask", "lastPrice", "markPrice", "last", "mark"}
+        or invalid_quote_fields & {"bid", "ask"}
     ):
         warnings.append("invalid_quote_value")
     quote_age = row.get("quote_age_seconds")

@@ -275,13 +275,12 @@ class UnusualActivityAnalyzer:
                 continue
 
             # An OI value with inferred, missing, or unverified provenance
-            # cannot support any contract-level activity signal.  Rows with
-            # no OI at all may still expose a volume/premium diagnostic, but
-            # they can never produce an OI ratio or OI-zero signal.
+            # cannot support any OI-derived activity signal. Allow pure
+            # volume x price smart_money detection to run regardless, while
+            # strictly withholding unverified OI from OI ratios and signals.
             row_oi_verified = is_verified_saved_open_interest(row)
             contract_identity_key = self._contract_identity_key(row.to_dict())
-            if oi is not None and not row_oi_verified:
-                continue
+            effective_oi = oi if row_oi_verified else None
 
             if allow_oi_derived_signals and row_oi_verified and contract_identity_key is not None and oi is not None and oi > 0:
                 ratio = vol / oi
@@ -336,7 +335,7 @@ class UnusualActivityAnalyzer:
                             'premium': total_premium,
                             'volume': vol,
                             'price': price,
-                            'open_interest': oi,
+                            'open_interest': effective_oi,
                             'contract_multiplier': multiplier,
                             'multiplier_status': multiplier_status,
                             **self._oi_provenance_metrics(row.to_dict(), {}),

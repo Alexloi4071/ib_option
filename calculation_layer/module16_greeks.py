@@ -200,6 +200,34 @@ class GreeksCalculator:
         self.am_pricer = AmericanOptionPricer()
         logger.info("* Greeks 計算器已初始化")
     
+    @staticmethod
+    def _adjust_european_dividend_inputs(
+        stock_price: float,
+        risk_free_rate: float,
+        time_to_expiration: float,
+        dividend_yield: float,
+        discrete_dividends: list = None,
+    ) -> tuple[float, float]:
+        """Apply strict (0 < t < T) discrete-dividend PV adjustment for European BS."""
+        if discrete_dividends and time_to_expiration > 0:
+            valid_divs = []
+            for t_div, amt in discrete_dividends:
+                t_val = float(t_div)
+                a_val = float(amt)
+                if not (math.isfinite(t_val) and math.isfinite(a_val)):
+                    raise ValueError("discrete dividend time and amount must be finite")
+                if a_val < 0:
+                    raise ValueError(f"discrete dividend amount cannot be negative: {a_val}")
+                if 0 < t_val < time_to_expiration:
+                    valid_divs.append((t_val, a_val))
+            if valid_divs:
+                pv_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
+                adjusted_spot = stock_price - pv_divs
+                if adjusted_spot <= 0:
+                    raise ValueError("present value of discrete dividends must be below stock price")
+                return adjusted_spot, 0.0
+        return stock_price, dividend_yield
+
     def calculate_delta(
         self,
         stock_price: float,
@@ -251,10 +279,13 @@ class GreeksCalculator:
                 )
                 delta = am_result.delta
             else:
+                adj_spot, adj_q = self._adjust_european_dividend_inputs(
+                    stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
+                )
                 # 計算 d1
                 d1, _ = self.bs_calculator.calculate_d1_d2(
-                    stock_price, strike_price, risk_free_rate,
-                    time_to_expiration, volatility, dividend_yield
+                    adj_spot, strike_price, risk_free_rate,
+                    time_to_expiration, volatility, adj_q
                 )
                 
                 # 計算 Delta
@@ -262,10 +293,10 @@ class GreeksCalculator:
                 
                 if option_type_lower == 'call':
                     # Call Delta: N(d1)
-                    delta = math.exp(-dividend_yield * time_to_expiration) * self.bs_calculator.normal_cdf(d1)
+                    delta = math.exp(-adj_q * time_to_expiration) * self.bs_calculator.normal_cdf(d1)
                 elif option_type_lower == 'put':
                     # Put Delta: N(d1) - 1
-                    delta = math.exp(-dividend_yield * time_to_expiration) * (self.bs_calculator.normal_cdf(d1) - 1)
+                    delta = math.exp(-adj_q * time_to_expiration) * (self.bs_calculator.normal_cdf(d1) - 1)
                 else:
                     raise ValueError(f"無效的期權類型: {option_type}")
             
@@ -332,17 +363,20 @@ class GreeksCalculator:
                 )
                 gamma = am_result.gamma
             else:
+                adj_spot, adj_q = self._adjust_european_dividend_inputs(
+                    stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
+                )
                 # 計算 d1
                 d1, _ = self.bs_calculator.calculate_d1_d2(
-                    stock_price, strike_price, risk_free_rate,
-                    time_to_expiration, volatility, dividend_yield
+                    adj_spot, strike_price, risk_free_rate,
+                    time_to_expiration, volatility, adj_q
                 )
                 
                 # 計算 Gamma
                 # Γ = N'(d1) / (S × σ × √T)
                 sqrt_t = math.sqrt(time_to_expiration)
-                gamma = (math.exp(-dividend_yield * time_to_expiration) * self.bs_calculator.normal_pdf(d1) / 
-                        (stock_price * volatility * sqrt_t))
+                gamma = (math.exp(-adj_q * time_to_expiration) * self.bs_calculator.normal_pdf(d1) / 
+                        (adj_spot * volatility * sqrt_t))
             
             logger.debug(f"  Gamma: {gamma:.6f}")
             
@@ -475,10 +509,13 @@ class GreeksCalculator:
                 theta_daily = am_result.theta
                 theta_annual = am_result.theta * 365.0
             else:
+                adj_spot, adj_q = self._adjust_european_dividend_inputs(
+                    stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
+                )
                 # 計算年化 Theta
                 theta_annual = self._calculate_theta_annual(
-                    stock_price, strike_price, risk_free_rate,
-                    time_to_expiration, volatility, option_type, dividend_yield
+                    adj_spot, strike_price, risk_free_rate,
+                    time_to_expiration, volatility, option_type, adj_q
                 )
                 
                 theta_daily = theta_annual / 365.0
@@ -599,7 +636,7 @@ class GreeksCalculator:
                     valid_divs = [
                         (t_div, amount)
                         for t_div, amount in discrete_dividends
-                        if 0 < t_div <= time_to_expiration
+                        if 0 < t_div < time_to_expiration
                     ]
                     if valid_divs:
                         pv_divs = sum(
@@ -703,10 +740,13 @@ class GreeksCalculator:
                 )
                 rho = rho_bump_res.american_price - am_result.american_price
             else:
+                adj_spot, adj_q = self._adjust_european_dividend_inputs(
+                    stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
+                )
                 # 計算 d2
                 _, d2 = self.bs_calculator.calculate_d1_d2(
-                    stock_price, strike_price, risk_free_rate,
-                    time_to_expiration, volatility, dividend_yield
+                    adj_spot, strike_price, risk_free_rate,
+                    time_to_expiration, volatility, adj_q
                 )
                 
                 # 計算折現因子
@@ -856,7 +896,7 @@ class GreeksCalculator:
                 calc_dividend_yield = dividend_yield
                 
                 if discrete_dividends and time_to_expiration > 0:
-                    valid_divs = [(t_div, amt) for t_div, amt in discrete_dividends if 0 < t_div <= time_to_expiration]
+                    valid_divs = [(t_div, amt) for t_div, amt in discrete_dividends if 0 < t_div < time_to_expiration]
                     if valid_divs:
                         pv_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
                         calc_stock_price = max(0.01, stock_price - pv_divs)

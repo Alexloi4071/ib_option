@@ -339,6 +339,15 @@ _TICKER_RE = re.compile(r"^[A-Z0-9.\-^]{1,15}$")
 _EXPIRY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ANALYSIS_JOBS: Dict[str, Dict[str, Any]] = {}
 _JOBS_LOCK = threading.Lock()
+_CLIENT_ID_SEQ = 2810
+
+
+def _next_client_id() -> int:
+    global _CLIENT_ID_SEQ
+    with _JOBS_LOCK:
+        cid = _CLIENT_ID_SEQ
+        _CLIENT_ID_SEQ = 2810 if _CLIENT_ID_SEQ >= 2899 else _CLIENT_ID_SEQ + 1
+        return cid
 
 
 class AutoAnalyzeRequest(BaseModel):
@@ -352,12 +361,13 @@ def api_analyze_expirations(ticker: str = Query(..., min_length=1, max_length=15
     symbol = ticker.strip().upper()
     if not _TICKER_RE.match(symbol):
         raise HTTPException(status_code=400, detail="股票代碼格式無效")
+    exp_cid = _next_client_id()
     code = "\n".join([
         "import json, logging, sys",
         "logging.disable(logging.CRITICAL)",
         "sys.path.insert(0, '.')",
         "from data_layer.ibkr_client import IBKRClient",
-        "c = IBKRClient(mode='paper', host='127.0.0.1', port=4002, client_id=2811)",
+        f"c = IBKRClient(mode='paper', host='127.0.0.1', port=4002, client_id={exp_cid})",
         "exps = []",
         "try:",
         "    if not c.connect(timeout=6):",
@@ -367,14 +377,17 @@ def api_analyze_expirations(ticker: str = Query(..., min_length=1, max_length=15
         "    c.disconnect()",
         "print(json.dumps({'status': 'ok', 'expirations': exps}))",
     ])
-    proc = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=str(REPO_ROOT),
-        capture_output=True,
-        text=True,
-        timeout=20,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(status_code=504, detail="IBKR Paper 4002 查詢到期日逾時（20 秒）") from exc
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "無法連線至 IBKR Paper 4002").strip().splitlines()[-1]
         raise HTTPException(status_code=503, detail=detail)
@@ -389,10 +402,12 @@ def _execute_analysis_job(job_id: str, ticker: str, expiration: Optional[str], u
     job_dir = REPO_ROOT / "output" / "web_v3_jobs"
     job_dir.mkdir(parents=True, exist_ok=True)
     out_json = job_dir / f"{job_id}.json"
+    job_cid = _next_client_id()
     cmd = [
         sys.executable,
         "scripts/run_web_v3_analysis.py",
         "--ticker", ticker,
+        "--ibkr-client-id", str(job_cid),
         "--output-json", str(out_json),
     ]
     if expiration:

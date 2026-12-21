@@ -329,13 +329,23 @@ class DynamicIVThresholdCalculator:
                 warning='缺少有效 current_iv，無法計算靜態 IV 閾值',
             )
         
-        # 修復: 使用 VIX 和當前 IV 的較大值作為基準
-        # 這樣可以避免高閾值低於當前 IV 的不合理情況
-        base_iv = max(vix, current_iv * 0.8)  # 基準至少是當前 IV 的 80%
-        
-        # 使用基準 ± 20% 作為閾值（擴大範圍以適應個股波動）
-        high_threshold = base_iv * 1.25  # 基準的 125%
-        low_threshold = max(5.0, base_iv * 0.75)  # 基準的 75%，最低 5%
+        # 歷史數據不足時，不以 current_iv 自身反推 high_threshold（避免 high_threshold == current_iv 塌陷）
+        if vix is None or not is_valid_numeric(vix) or float(vix) <= 0:
+            return IVThresholdResult(
+                current_iv=float(current_iv),
+                high_threshold=None,
+                low_threshold=None,
+                median_iv=None,
+                status='unavailable',
+                data_quality='insufficient',
+                historical_days=0,
+                calculation_date=calculation_date,
+                reliability='unavailable',
+                warning='歷史 IV 數據與有效 VIX 皆不足，無法計算靜態閾值',
+            )
+        base_iv = float(vix)
+        high_threshold = base_iv * 1.25
+        low_threshold = max(5.0, base_iv * 0.75)
         median_iv = base_iv
         
         # 判斷當前IV狀態

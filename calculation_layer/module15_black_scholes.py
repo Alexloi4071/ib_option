@@ -345,14 +345,25 @@ class BlackScholesCalculator:
             ):
                 raise ValueError("輸入參數無效")
             
-            # 第2步: 離散股息調整 (John Hull Ch. 15)
-            # 如果提供了離散股息，將其折現並從股價中扣除，然後將連續股息率設為 0
+            # 第2步: 離散股息調整 (John Hull Ch. 15; 嚴格 0 < t_div < T，保留原始 stock_price)
+            pricing_spot = stock_price
             if discrete_dividends and time_to_expiration > 0:
-                valid_divs = [(t_div, amt) for t_div, amt in discrete_dividends if 0 < t_div <= time_to_expiration]
+                valid_divs = []
+                for t_div, amt in discrete_dividends:
+                    t_val = float(t_div)
+                    a_val = float(amt)
+                    if not (math.isfinite(t_val) and math.isfinite(a_val)):
+                        raise ValueError("discrete dividend time and amount must be finite")
+                    if a_val < 0:
+                        raise ValueError(f"discrete dividend amount cannot be negative: {a_val}")
+                    if 0 < t_val < time_to_expiration:
+                        valid_divs.append((t_val, a_val))
                 if valid_divs:
                     pv_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
                     logger.debug(f"  檢測到離散股息，扣除現值: ${pv_divs:.4f}")
-                    stock_price = max(0.01, stock_price - pv_divs)
+                    pricing_spot = stock_price - pv_divs
+                    if pricing_spot <= 0:
+                        raise ValueError("present value of discrete dividends must be below stock price")
                     dividend_yield = 0.0
 
             # 驗證股息率
@@ -370,12 +381,12 @@ class BlackScholesCalculator:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
             
             # 第3步: 計算調整後的股價（如果有股息）
-            adjusted_stock_price = stock_price * math.exp(-dividend_yield * time_to_expiration)
-            dividend_adjusted = (dividend_yield > 0)
+            adjusted_stock_price = pricing_spot * math.exp(-dividend_yield * time_to_expiration)
+            dividend_adjusted = (dividend_yield > 0 or pricing_spot != stock_price)
             
             # 第4步: 計算 d1 和 d2（使用調整後的股價）
             d1, d2 = self.calculate_d1_d2(
-                stock_price, strike_price, risk_free_rate,
+                pricing_spot, strike_price, risk_free_rate,
                 time_to_expiration, volatility, dividend_yield
             )
             

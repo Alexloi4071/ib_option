@@ -207,7 +207,10 @@ class StrategyRecommender:
         if has_valid_levels and current_price > 0:
             upside_room_pct = max(0.0, (resistance_level - current_price) / current_price)
 
-        bullish_context = trend == 'Up' or (trend == 'Sideways' and is_near_support) or valuation == 'Undervalued'
+        bullish_context = (
+            trend != 'Down'
+            and (trend == 'Up' or (trend == 'Sideways' and is_near_support) or valuation == 'Undervalued')
+        )
         market_context = {
             'trend': trend,
             'valuation': valuation,
@@ -840,7 +843,10 @@ class StrategyRecommender:
         if has_valid_levels and current_price > 0:
             downside_room_pct = max(0.0, (current_price - support_level) / current_price)
 
-        bearish_context = trend == 'Down' or (trend == 'Sideways' and is_near_resistance) or valuation == 'Overvalued'
+        bearish_context = (
+            trend != 'Up'
+            and (trend == 'Down' or (trend == 'Sideways' and is_near_resistance) or valuation == 'Overvalued')
+        )
         market_context = {
             'trend': trend,
             'valuation': valuation,

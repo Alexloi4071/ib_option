@@ -4181,15 +4181,13 @@ class OptionsAnalysisSystem:
                         underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
                         event_volatility=event_vol_crush,
                     )
-                    logger.info(
-                        "* 模塊42完成: volatility forecast %.2f%%",
-                        float(
-                            (self.analysis_results['module42_volatility_forecast'] or {}).get(
-                                'forecast_volatility_percent',
-                                0.0,
-                            )
-                        ),
+                    _m42_pct = (self.analysis_results['module42_volatility_forecast'] or {}).get(
+                        'forecast_volatility_percent'
                     )
+                    if _m42_pct is not None:
+                        logger.info("* 模塊42完成: volatility forecast %.2f%%", float(_m42_pct))
+                    else:
+                        logger.info("* 模塊42完成: volatility forecast unavailable")
             except Exception as exc:
                 logger.warning("! 模塊42執行失敗: %s", exc)
             
@@ -5003,21 +5001,32 @@ class OptionsAnalysisSystem:
                         valuation_date=valuation_date,
                     )
                     
+                    _m32_bull_put = [s.to_dict() for s in vertical_results.get('bull_put', [])]
+                    _m32_bear_call = [s.to_dict() for s in vertical_results.get('bear_call', [])]
+                    _m32_condors = [s.to_dict() for s in condor_results]
+                    _m32_straddles = [s.to_dict() for s in straddle_results.get('straddle', [])]
+                    _m32_strangles = [s.to_dict() for s in straddle_results.get('strangle', [])]
+                    _m32_total = len(_m32_bull_put) + len(_m32_bear_call) + len(_m32_condors) + len(_m32_straddles) + len(_m32_strangles)
                     self.analysis_results['module32_complex_strategies'] = {
-                        'status': 'success',
+                        'status': 'success' if _m32_total > 0 else 'unavailable',
+                        **({} if _m32_total > 0 else {'reason': 'no_strategy_passed_pricing_or_delta_filters'}),
+                        'total_strategies': _m32_total,
                         'vertical': {
-                            'bull_put': [s.to_dict() for s in vertical_results.get('bull_put', [])],
-                            'bear_call': [s.to_dict() for s in vertical_results.get('bear_call', [])]
+                            'bull_put': _m32_bull_put,
+                            'bear_call': _m32_bear_call
                         },
                         'vertical_spreads': {
-                            'bull_put': [s.to_dict() for s in vertical_results.get('bull_put', [])],
-                            'bear_call': [s.to_dict() for s in vertical_results.get('bear_call', [])]
+                            'bull_put': _m32_bull_put,
+                            'bear_call': _m32_bear_call
                         },
-                        'iron_condor': [s.to_dict() for s in condor_results],
+                        'iron_condor': _m32_condors,
+                        'iron_condors': _m32_condors,
                         'straddle_strangle': {
-                            'straddle': [s.to_dict() for s in straddle_results.get('straddle', [])],
-                            'strangle': [s.to_dict() for s in straddle_results.get('strangle', [])]
-                        }
+                            'straddle': _m32_straddles,
+                            'strangle': _m32_strangles
+                        },
+                        'straddles': _m32_straddles,
+                        'strangles': _m32_strangles,
                     }
                     self.analysis_results['quote_based_payoff'] = pipeline_diagnostics.build_quote_based_payoffs(
                         option_chain=option_chain_converted,
@@ -5447,8 +5456,17 @@ class OptionsAnalysisSystem:
                     )
                     
                     # 首先檢查是否已有當前到期日的數據（避免重複請求）
+                    # 不依賴 atm_call/atm_put（未帶 --strike 時兩者為空 dict）
                     current_exp = analysis_data.get('expiration_date')
-                    if current_exp and atm_call and atm_put:
+                    _init_calls = _records(option_chain_converted.get('calls', []))
+                    _init_puts = _records(option_chain_converted.get('puts', []))
+                    if current_exp and _init_calls and _init_puts:
+                        _eff_atm_call = copy.deepcopy(atm_call) if atm_call else min(
+                            _init_calls, key=lambda r: abs(float(r.get('strike') or 0) - float(current_price or 0))
+                        )
+                        _eff_atm_put = copy.deepcopy(atm_put) if atm_put else min(
+                            _init_puts, key=lambda r: abs(float(r.get('strike') or 0) - float(current_price or 0))
+                        )
                         current_expiration_day = datetime.strptime(str(current_exp)[:10], '%Y-%m-%d').date()
                         current_calendar_days = (current_expiration_day - today).days
                         current_trading_days = (
@@ -5472,8 +5490,8 @@ class OptionsAnalysisSystem:
                         )
                         if current_time_to_expiration_years > 0:
                             current_chain = {
-                                'calls': copy.deepcopy(option_chain_converted.get('calls', [])),
-                                'puts': copy.deepcopy(option_chain_converted.get('puts', [])),
+                                'calls': copy.deepcopy(_init_calls),
+                                'puts': copy.deepcopy(_init_puts),
                             }
                             current_scope = initial_strike_scope
                             # A bounded initial chain must not be presented as a
@@ -5508,8 +5526,8 @@ class OptionsAnalysisSystem:
                                     'time_to_expiration_years': current_time_to_expiration_years,
                                     'calls': copy.deepcopy(current_chain['calls']),
                                     'puts': copy.deepcopy(current_chain['puts']),
-                                    'atm_call': copy.deepcopy(atm_call),
-                                    'atm_put': copy.deepcopy(atm_put),
+                                    'atm_call': _eff_atm_call,
+                                    'atm_put': _eff_atm_put,
                                     'strike_scope': current_scope,
                                 })
                                 logger.info(
@@ -5526,8 +5544,8 @@ class OptionsAnalysisSystem:
                     additional_count = 0
                     
                     for exp_str, days_diff in valid_expirations:
-                        # 跳過已有數據的到期日
-                        if exp_str == current_exp:
+                        # 跳過已載入數據的到期日
+                        if str(exp_str) in option_chain_by_expiry:
                             continue
                         
                         # 檢查是否達到請求限制（僅在非用戶選擇模式下限制）
@@ -5684,6 +5702,7 @@ class OptionsAnalysisSystem:
                                 direction_strength=confidence_strength,
                                 fallback_volatility=fallback_volatility,
                                 evaluation_time=datetime.now(EASTERN),
+                                selection_scope='joint_comparison',
                                 account_context={
                                     **(analysis_data.get('account_context') or {}),
                                     **({'shares_available': int(shares_owned)} if shares_owned and int(shares_owned) > 0 else {}),
@@ -6136,24 +6155,39 @@ class OptionsAnalysisSystem:
                             time_to_expiration_years=time_to_expiration_years,
                         )
                         
-                        self.analysis_results['module32_complex_strategies'] = {
-                            'status': 'success',
-                            'vertical_spreads': {
-                                'bull_put': [s.to_dict() for s in vertical_spreads.get('bull_put', [])],
-                                'bear_call': [s.to_dict() for s in vertical_spreads.get('bear_call', [])]
-                            },
-                            'iron_condors': [s.to_dict() for s in iron_condors],
-                            'straddles': [s.to_dict() for s in straddles.get('straddle', [])],
-                            'strangles': [s.to_dict() for s in straddles.get('strangle', [])]
-                        }
-                        
+                        _m32_bull_put = [s.to_dict() for s in vertical_spreads.get('bull_put', [])]
+                        _m32_bear_call = [s.to_dict() for s in vertical_spreads.get('bear_call', [])]
+                        _m32_condors = [s.to_dict() for s in iron_condors]
+                        _m32_straddles = [s.to_dict() for s in straddles.get('straddle', [])]
+                        _m32_strangles = [s.to_dict() for s in straddles.get('strangle', [])]
                         total_strategies = (
-                            len(vertical_spreads.get('bull_put', [])) +
-                            len(vertical_spreads.get('bear_call', [])) +
-                            len(iron_condors) +
-                            len(straddles.get('straddle', [])) +
-                            len(straddles.get('strangle', []))
+                            len(_m32_bull_put) +
+                            len(_m32_bear_call) +
+                            len(_m32_condors) +
+                            len(_m32_straddles) +
+                            len(_m32_strangles)
                         )
+                        self.analysis_results['module32_complex_strategies'] = {
+                            'status': 'success' if total_strategies > 0 else 'unavailable',
+                            **({} if total_strategies > 0 else {'reason': 'no_strategy_passed_pricing_or_delta_filters'}),
+                            'total_strategies': total_strategies,
+                            'vertical': {
+                                'bull_put': _m32_bull_put,
+                                'bear_call': _m32_bear_call
+                            },
+                            'vertical_spreads': {
+                                'bull_put': _m32_bull_put,
+                                'bear_call': _m32_bear_call
+                            },
+                            'iron_condor': _m32_condors,
+                            'iron_condors': _m32_condors,
+                            'straddle_strangle': {
+                                'straddle': _m32_straddles,
+                                'strangle': _m32_strangles
+                            },
+                            'straddles': _m32_straddles,
+                            'strangles': _m32_strangles
+                        }
                         logger.info(f"* 模塊32完成: 發現 {total_strategies} 個複雜策略")
                     else:
                         logger.warning("! 模塊32跳過: 期權鏈數據為空")
@@ -6317,8 +6351,10 @@ class OptionsAnalysisSystem:
             try:
                 # 獲取 1 分鐘 K 線（直接從 IBKR 取得）
                 intraday_df = None
+                _phase8_raw_count = 0
                 if self.fetcher.ibkr_client and self.fetcher.ibkr_client.is_connected():
                     intraday_df = self.fetcher.get_intraday_bars_cached(ticker, bar_size='1 min', duration='1 D')
+                    _phase8_raw_count = self._count_intraday_bars(intraday_df)
                     try:
                         from utils.options_calendar import EASTERN
                         session_date = datetime.now(EASTERN).date()
@@ -6339,6 +6375,10 @@ class OptionsAnalysisSystem:
                 if intraday_gate['has_any_data']:
                     logger.info(
                         f"  * 獲取 {intraday_bar_count} 條 1 分鐘 K 線，按模組成熟度執行日內分析..."
+                    )
+                elif _phase8_raw_count > 0:
+                    logger.info(
+                        f"  * 已獲取 {_phase8_raw_count} 條 K 線，但均非今日 ({session_date} ET) 時段已過濾；僅執行不依賴盤中 bars 的模組"
                     )
                 else:
                     logger.info("  * 無可用 1 分鐘 K 線數據，僅執行不依賴盤中 bars 的模組")
@@ -7326,9 +7366,16 @@ class OptionsAnalysisSystem:
                 logger.warning("! API 無法獲取股票數據，使用用戶提供的數據")
                 stock_info = {}
             
-            # 獲取無風險利率
+            # 獲取無風險利率（允許顯式 0.0；未指定時優先取期限匹配殖利率曲線）
             risk_free_rate = user_overrides.get('risk_free_rate')
-            if not risk_free_rate:
+            if risk_free_rate is None:
+                try:
+                    rate_ctx = self.fetcher.get_option_pricing_rate(expiration)
+                    if isinstance(rate_ctx, dict) and rate_ctx.get('pricing_eligible') and rate_ctx.get('rate_percent') is not None:
+                        risk_free_rate = float(rate_ctx['rate_percent'])
+                except Exception:
+                    risk_free_rate = None
+            if risk_free_rate is None:
                 try:
                     risk_free_rate = self.fetcher.get_risk_free_rate()
                 except Exception:
@@ -7338,19 +7385,25 @@ class OptionsAnalysisSystem:
                     "無風險利率不可用，不能使用未核實的預設值進行混合模式期權定價；"
                     "請提供 risk_free_rate 或恢復可核對的利率來源。"
                 )
-            
+            risk_free_rate = float(risk_free_rate)
+
             # 合併數據：API 數據 + 用戶覆蓋
             stock_price = user_overrides.get('stock_price') or stock_info.get('current_price') or stock_info.get('price')
             if not stock_price:
                 raise ValueError("無法獲取股價，請使用 --stock-price 參數提供")
-            
+
             strike = user_overrides.get('strike')
             if not strike:
                 raise ValueError("請使用 --strike 參數提供行使價")
-            
+
             option_type = user_overrides.get('option_type', 'C')
+            option_right = 'C' if str(option_type or '').strip().upper().startswith('C') else 'P'
+            pricing_option_type = 'call' if option_right == 'C' else 'put'
             premium = user_overrides.get('premium', 0)
             iv = user_overrides.get('iv')
+            if iv is None or float(iv) <= 0:
+                raise ValueError("請使用 --iv 參數提供有效的隱含波動率（百分比，例如 30 代表 30%）")
+            iv = float(iv)
             bid = user_overrides.get('bid', 0)
             ask = user_overrides.get('ask', 0)
             delta = user_overrides.get('delta')
@@ -7528,7 +7581,7 @@ class OptionsAnalysisSystem:
                 self.analysis_results['module10_short_put'] = short_put_results
                 logger.info("* 模塊10完成: Short Put 損益")
             
-            # 模塊15: 理論價計算 (Black-Scholes 或 American BAW)
+            # 模塊15: 理論價計算 (Black-Scholes 或 American CRR)
             is_index = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
             if is_index:
                 bs_calc = BlackScholesCalculator()
@@ -7538,7 +7591,7 @@ class OptionsAnalysisSystem:
                     time_to_expiration=time_to_expiry,
                     risk_free_rate=risk_free_rate / 100.0,
                     volatility=iv / 100.0,
-                    option_type=option_type
+                    option_type=pricing_option_type
                 )
                 self.analysis_results['module15_black_scholes'] = bs_result.to_dict()
                 logger.info("* 模塊15完成: Black-Scholes 理論價")
@@ -7552,17 +7605,18 @@ class OptionsAnalysisSystem:
                         risk_free_rate=risk_free_rate / 100.0,
                         time_to_expiration=time_to_expiry,
                         volatility=iv / 100.0,
-                        option_type=option_type
+                        option_type=pricing_option_type
                     )
+                    intrinsic_val = max(0.0, stock_price - strike if pricing_option_type == 'call' else strike - stock_price)
                     self.analysis_results['module15_black_scholes'] = {
                         'option_price': round(am_result.american_price, 4),
-                        'intrinsic_value': round(max(0.0, stock_price - strike if option_type.lower() == 'call' else strike - stock_price), 4),
-                        'time_value': round(max(0.0, am_result.american_price - max(0.0, stock_price - strike if option_type.lower() == 'call' else strike - stock_price)), 4),
+                        'intrinsic_value': round(intrinsic_val, 4),
+                        'time_value': round(max(0.0, am_result.american_price - intrinsic_val), 4),
                         'early_exercise_premium': round(am_result.early_exercise_premium, 4),
                         'european_price': round(am_result.european_price, 4),
                         'model_used': am_result.model_used
                     }
-                    logger.info("* 模塊15完成: American BAW 理論價")
+                    logger.info("* 模塊15完成: American CRR 理論價")
                 except ImportError as e:
                     logger.warning(f"美式模型載入失敗: {e}，回退使用 Black-Scholes")
                     bs_calc = BlackScholesCalculator()
@@ -7572,11 +7626,11 @@ class OptionsAnalysisSystem:
                         time_to_expiration=time_to_expiry,
                         risk_free_rate=risk_free_rate / 100.0,
                         volatility=iv / 100.0,
-                        option_type=option_type
+                        option_type=pricing_option_type
                     )
                     self.analysis_results['module15_black_scholes'] = bs_result.to_dict()
                     logger.info("* 模塊15完成: Black-Scholes 理論價 (Fallback)")
-            
+
             # 模塊16: Greeks
             greeks_calc = GreeksCalculator()
             greeks_result = greeks_calc.calculate_all_greeks(
@@ -7585,7 +7639,7 @@ class OptionsAnalysisSystem:
                 time_to_expiration=time_to_expiry,
                 risk_free_rate=risk_free_rate / 100.0,
                 volatility=iv / 100.0,
-                option_type=option_type,
+                option_type=pricing_option_type,
                 is_american=(not is_index)
             )
             
@@ -7834,13 +7888,13 @@ def main():
         # 驗證必填參數
         if not args.stock_price:
             print("錯誤: 手動模式需要 --stock-price 參數")
-            return
+            return 2
         if not args.strike:
             print("錯誤: 手動模式需要 --strike 參數")
-            return
+            return 2
         if not args.expiration:
             print("錯誤: 手動模式需要 --expiration 參數")
-            return
+            return 2
         
         # 構建手動數據
         manual_data = {
@@ -7881,10 +7935,10 @@ def main():
     elif args.hybrid:
         if not args.strike:
             print("錯誤: 混合模式需要 --strike 參數")
-            return
+            return 2
         if not args.expiration:
             print("錯誤: 混合模式需要 --expiration 參數")
-            return
+            return 2
         
         print("\n" + "=" * 70)
         print("混合模式 - API + 手動輸入")
@@ -7914,7 +7968,8 @@ def main():
             )
             return 2
         logging.getLogger("ib_insync.wrapper").setLevel(logging.WARNING)
-        system = OptionsAnalysisSystem()
+        # 啟動系統（正常模式直接傳入 use_ibkr，避免 DataFetcher 重複初始化）
+        system = OptionsAnalysisSystem(use_ibkr=args.use_ibkr)
         results = system.run_complete_analysis(
             ticker=args.ticker,
             expiration=args.expiration,

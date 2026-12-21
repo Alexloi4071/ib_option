@@ -204,6 +204,7 @@ class OptionCandidateComparator:
         limit_per_strategy: int = 3,
         account_context: Optional[Mapping[str, Any]] = None,
         evaluation_time: Any = None,
+        selection_scope: str = "independent_strategies",
     ) -> Dict[str, Any]:
         """Return all contract evaluations plus compact per-strategy leaders."""
         # Older callers used the Module 24 labels ``Call``/``Put``.  Normalize
@@ -407,7 +408,8 @@ class OptionCandidateComparator:
         shared_volatility = self._normalize_volatility(fallback_volatility, unit=fallback_volatility_unit)
         joint = build_joint_decision(
             candidates, current_price=price, forecast_volatility=shared_volatility,
-            forecast_source="historical_volatility_input", direction_bias=direction_bias, limit=limit_per_strategy,
+            forecast_source="historical_volatility_input", direction_bias=direction_bias,
+            selection_scope=selection_scope, limit=limit_per_strategy,
         )
 
         def full_candidate(summary):

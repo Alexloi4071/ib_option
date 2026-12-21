@@ -1481,7 +1481,9 @@ class OptimalStrikeCalculator:
             if 'parity' not in chain_work:
                 chain_work['parity'] = self._validate_parity_for_atm(
                     option_chain=option_chain, current_price=current_price,
-                    time_to_expiration=float(time_to_expiration_years), risk_free_rate=0.045,
+                    time_to_expiration=float(time_to_expiration_years),
+                    risk_free_rate=risk_free_rate,
+                    dividend_yield=dividend_yield,
                 )
             parity_validation = chain_work['parity']
             if parity_validation is not None:
@@ -1492,7 +1494,8 @@ class OptimalStrikeCalculator:
             if 'smile' not in chain_work:
                 chain_work['smile'] = self._analyze_volatility_smile(
                     option_chain=option_chain, current_price=current_price,
-                    time_to_expiration=float(time_to_expiration_years), risk_free_rate=0.045,
+                    time_to_expiration=float(time_to_expiration_years),
+                    risk_free_rate=risk_free_rate,
                 )
 
             if 'advanced_metrics' not in chain_work:
@@ -2764,7 +2767,8 @@ class OptimalStrikeCalculator:
         option_chain: Dict[str, Any],
         current_price: float,
         time_to_expiration: float,
-        risk_free_rate: float = 0.045
+        risk_free_rate: float = 0.045,
+        dividend_yield: float = 0.0,
     ) -> Optional[Dict]:
         """
         驗證 ATM 期權的 Put-Call Parity
@@ -2865,7 +2869,8 @@ class OptimalStrikeCalculator:
                 stock_price=current_price,
                 strike_price=atm_strike,
                 risk_free_rate=risk_free_rate,
-                time_to_expiration=time_to_expiration
+                time_to_expiration=time_to_expiration,
+                dividend_yield=dividend_yield,
             )
 
             # 判斷是否超過 2% 偏離閾值

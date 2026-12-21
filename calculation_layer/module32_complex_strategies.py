@@ -725,6 +725,8 @@ class ComplexStrategyAnalyzer:
             max_risk_width = max(put_width, call_width)
 
             max_loss = max_risk_width - net_premium
+            if net_premium <= 0 or max_loss <= 0:
+                return []
 
             condor = StrategyResult(
                 name='iron_condor',
@@ -892,7 +894,7 @@ class ComplexStrategyAnalyzer:
                 otm_puts = puts_df[
                     (puts_df['strike'] < current_price) &
                     (puts_df['strike'] >= current_price * 0.9)  # OTM 10% 以內
-                ].head(3)
+                ].assign(_dist=lambda d: (d['strike'] - current_price).abs()).sort_values('_dist').head(3)
 
             if (
                 not otm_calls.empty and not otm_puts.empty

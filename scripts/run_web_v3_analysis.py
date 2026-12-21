@@ -49,30 +49,43 @@ def _extract_four_directions(m22: Dict[str, Any]) -> list[Dict[str, Any]]:
     rows: list[Dict[str, Any]] = []
     for key, label in labels:
         block = m22.get(key) if isinstance(m22.get(key), dict) else {}
+        top_recs = block.get("top_recommendations")
+        top_list = top_recs if isinstance(top_recs, list) else []
         analyzed = block.get("analyzed_strikes")
         analyzed_list = analyzed if isinstance(analyzed, list) else []
         best = None
-        if isinstance(block.get("best_option"), dict):
+        if top_list and isinstance(top_list[0], dict):
+            best = top_list[0]
+        elif isinstance(block.get("best_option"), dict):
             best = block["best_option"]
-        elif analyzed_list and isinstance(analyzed_list[0], dict):
+        elif analyzed_list:
             best = max(
                 (item for item in analyzed_list if isinstance(item, dict)),
-                key=lambda item: float(item.get("total_score") or item.get("score") or -1e9),
+                key=lambda item: float(
+                    item.get("composite_score")
+                    if item.get("composite_score") is not None
+                    else (
+                        item.get("total_score")
+                        if item.get("total_score") is not None
+                        else (item.get("score") if item.get("score") is not None else -1e9)
+                    )
+                ),
                 default=None,
             )
         strike = (
             (best or {}).get("strike")
-            if best is not None
+            if best is not None and (best or {}).get("strike") is not None
             else block.get("best_strike")
         )
-        score = (
-            (best or {}).get("total_score")
-            if best is not None and (best or {}).get("total_score") is not None
-            else (best or {}).get("score")
-        )
+        score = None
+        if best is not None:
+            for score_key in ("composite_score", "total_score", "score"):
+                if best.get(score_key) is not None:
+                    score = best[score_key]
+                    break
         pop = (best or {}).get("win_probability") or (best or {}).get("probability_of_profit") if best else None
         ev = (best or {}).get("expected_value") if best else None
-        count = len(analyzed_list) if analyzed_list else int(block.get("total_analyzed") or 0)
+        count = len(analyzed_list) if analyzed_list else int(block.get("total_analyzed") or len(top_list) or 0)
         if count > 0 and best is not None:
             status = "analyzed"
             reason = None
@@ -265,6 +278,7 @@ def main() -> int:
     parser.add_argument("--expiration", default=None)
     parser.add_argument("--ibkr-host", default="127.0.0.1")
     parser.add_argument("--ibkr-port", type=int, default=4002)
+    parser.add_argument("--ibkr-client-id", type=int, default=2810)
     parser.add_argument("--use-ibkr", action="store_true")
     parser.add_argument("--output-json", type=Path, required=True)
     args = parser.parse_args()
@@ -288,7 +302,7 @@ def main() -> int:
             settings.IBKR_SESSION_STATED_BY_USER = "paper"
             settings.IBKR_HOST = target["host"]
             ibkr_client = IBKRClient(
-                mode="paper", host=target["host"], port=target["port"], client_id=2810
+                mode="paper", host=target["host"], port=target["port"], client_id=args.ibkr_client_id
             )
             if not ibkr_client.connect(timeout=8):
                 raise RuntimeError("IBKR Gateway Paper (4002) 連線失敗，請確認已開啟並登入 Paper 帳戶。")

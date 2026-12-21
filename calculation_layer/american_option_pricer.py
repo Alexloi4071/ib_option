@@ -1,4 +1,4 @@
-﻿# calculation_layer/american_option_pricer.py
+# calculation_layer/american_option_pricer.py
 """
 美式期權定價模型 (American Option Pricing)
 
@@ -40,8 +40,18 @@ logger = logging.getLogger(__name__)
 
 
 def dividends_before_expiration(dividends, horizon: float) -> list[tuple[float, float]]:
-    """Select cash flows strictly between valuation and expiration."""
-    return [(event_time, amount) for event_time, amount in (dividends or ()) if 0 < event_time < horizon]
+    """Select valid non-negative cash flows strictly between valuation and expiration."""
+    selected: list[tuple[float, float]] = []
+    for event_time, amount in (dividends or ()):
+        t_val = float(event_time)
+        a_val = float(amount)
+        if not (math.isfinite(t_val) and math.isfinite(a_val)):
+            raise ValueError("discrete dividend time and amount must be finite")
+        if a_val < 0:
+            raise ValueError(f"discrete dividend amount cannot be negative: {a_val}")
+        if 0 < t_val < horizon:
+            selected.append((t_val, a_val))
+    return selected
 
 
 @dataclass

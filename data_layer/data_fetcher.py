@@ -5620,18 +5620,30 @@ class DataFetcher:
                                     continue
                                 has_bid = 'bid' in df_ref.columns
                                 has_ask = 'ask' in df_ref.columns
+                                has_bid_size = 'bid_size' in df_ref.columns
+                                has_ask_size = 'ask_size' in df_ref.columns
                                 if has_bid and has_ask:
                                     total = len(df_ref)
                                     low_liq_mask = pd.Series([False] * total, index=df_ref.index)
+                                    sample_reason = None
                                     for idx in df_ref.index:
-                                        bid_v = df_ref.at[idx, 'bid'] or 0.0
-                                        ask_v = df_ref.at[idx, 'ask'] or 0.0
+                                        raw_bid = df_ref.at[idx, 'bid']
+                                        raw_ask = df_ref.at[idx, 'ask']
+                                        bid_v = float(raw_bid) if pd.notna(raw_bid) else 0.0
+                                        ask_v = float(raw_ask) if pd.notna(raw_ask) else 0.0
+                                        raw_bs = df_ref.at[idx, 'bid_size'] if has_bid_size else None
+                                        raw_as = df_ref.at[idx, 'ask_size'] if has_ask_size else None
+                                        bid_sz = int(raw_bs) if (raw_bs is not None and pd.notna(raw_bs)) else 0
+                                        ask_sz = int(raw_as) if (raw_as is not None and pd.notna(raw_as)) else 0
                                         passed, reason = quote_passes_liquidity_check(
-                                            bid=float(bid_v), ask=float(ask_v)
+                                            bid=bid_v, ask=ask_v,
+                                            bid_size=bid_sz, ask_size=ask_sz,
                                         )
                                         if not passed:
                                             low_liq_mask.at[idx] = True
-                                    low_count = low_liq_mask.sum()
+                                            if sample_reason is None:
+                                                sample_reason = reason
+                                    low_count = int(low_liq_mask.sum())
                                     if low_count > 0:
                                         if 'data_quality' in df_ref.columns and hasattr(df_ref['data_quality'], 'cat'):
                                             if 'low_liquidity' not in df_ref['data_quality'].cat.categories:
@@ -5639,7 +5651,7 @@ class DataFetcher:
                                         df_ref.loc[low_liq_mask, 'data_quality'] = 'low_liquidity'
                                         msg = (
                                             f"{opt_type}: {low_count}/{total} 個行使價在 {session} 時段"
-                                            f"報價質量不足 (Spread>1%)，已標記 low_liquidity"
+                                            f"報價流動性不足 ({sample_reason or 'spread/size gate'})，已標記 low_liquidity"
                                         )
                                         liquidity_warnings.append(msg)
                                         logger.warning(f"    ! {msg}")

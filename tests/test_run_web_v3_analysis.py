@@ -184,3 +184,42 @@ def test_extract_web_summary_includes_four_directions_and_blocking_reasons():
     assert all(row["status"] == "skipped" for row in summary["four_directions"])
     assert "Underlying price snapshot is stale" in summary["blocking_reasons"]
     assert "Wide bid/ask spread rate is 52.1%" in summary["blocking_reasons"]
+
+
+def test_extract_web_summary_reads_real_module22_top_recommendations_and_composite_score():
+    result = {
+        "status": "success",
+        "raw_data": {"expiration_date": "2027-01-29", "current_price": 280.0},
+        "calculations": {
+            "module22_optimal_strike": {
+                "status": "success",
+                "session_type": "primary",
+                "execution_mode": "full_ranking",
+                "long_call": {
+                    "analyzed_strikes": [
+                        {"strike": 270.0, "composite_score": 61.5},
+                        {"strike": 290.0, "composite_score": 84.2},
+                    ],
+                    "top_recommendations": [
+                        {"strike": 290.0, "composite_score": 84.2, "win_probability": 0.48}
+                    ],
+                },
+                "long_put": {"analyzed_strikes": [], "total_analyzed": 0},
+                "short_call": {"analyzed_strikes": [], "total_analyzed": 0},
+                "short_put": {
+                    "analyzed_strikes": [
+                        {"strike": 265.0, "composite_score": 78.9},
+                    ]
+                },
+            }
+        },
+        "report": {"report_summary": {"trade_recommendation": "NO_TRADE"}},
+    }
+    summary = extract_web_summary(result, ticker="GOOG", expiration="2027-01-29", use_ibkr=True)
+    by_key = {row["key"]: row for row in summary["four_directions"]}
+    assert by_key["long_call"]["status"] == "analyzed"
+    assert by_key["long_call"]["best_strike"] == 290.0
+    assert by_key["long_call"]["score"] == 84.2
+    assert by_key["short_put"]["best_strike"] == 265.0
+    assert by_key["short_put"]["score"] == 78.9
+

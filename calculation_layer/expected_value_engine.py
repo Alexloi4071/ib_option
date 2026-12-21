@@ -602,10 +602,17 @@ class ExpectedValueEngine:
         if (
             current_price <= 0 or strike <= 0 or premium < 0
             or (days_to_expiration <= 0 and not has_exact_positive_horizon)
+            or (
+                annualized_volatility is not None
+                and (
+                    not math.isfinite(float(annualized_volatility))
+                    or float(annualized_volatility) <= 0
+                )
+            )
         ):
             return {
                 "status": "unavailable",
-                "reason": "insufficient inputs for expected value evaluation",
+                "reason": "insufficient or non-positive inputs for expected value evaluation",
                 "model_name": "ensemble_expected_value",
             }
 
@@ -910,7 +917,11 @@ class ExpectedValueEngine:
         # Executable Net EV after explicit slippage and commission (never fabricate 0.0).
         slippage_val = self._coerce_optional_float(slippage_per_contract)
         commission_val = self._coerce_optional_float(commission_per_contract)
-        if has_contract_multiplier and slippage_val is not None and commission_val is not None:
+        if (
+            has_contract_multiplier
+            and slippage_val is not None and commission_val is not None
+            and slippage_val >= 0 and commission_val >= 0
+        ):
             total_cost = slippage_val + commission_val
             net_ev = expected_value_per_contract - total_cost
             capital_contract = return_capital_per_share * calculation_multiplier if return_capital_per_share > 0 else None

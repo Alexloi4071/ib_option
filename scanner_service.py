@@ -837,14 +837,21 @@ class ScannerService:
                         await asyncio.sleep(0.2)
 
                         vol = getattr(opt_data, 'volume', None)
-                        oi = getattr(opt_data, 'openInterest', None)
-                        last = getattr(opt_data, 'lastPrice', None) or getattr(opt_data, 'close', None)
+                        oi_attr = 'callOpenInterest' if right == 'C' else 'putOpenInterest'
+                        oi = getattr(opt_data, oi_attr, None)
+                        raw_last = getattr(opt_data, 'last', None)
+                        raw_close = getattr(opt_data, 'close', None)
+                        last = (
+                            raw_last
+                            if (raw_last is not None and math.isfinite(raw_last) and raw_last > 0)
+                            else (raw_close if (raw_close is not None and math.isfinite(raw_close) and raw_close > 0) else None)
+                        )
 
                         row = {
                             'strike': strike,
-                            'volume': vol if vol is not None and not math.isnan(vol) else None,
-                            'openInterest': oi if oi is not None and not math.isnan(oi) else None,
-                            'lastPrice': last if last is not None and not math.isnan(last) else None,
+                            'volume': vol if (vol is not None and math.isfinite(vol)) else None,
+                            'openInterest': oi if (oi is not None and math.isfinite(oi)) else None,
+                            'lastPrice': last,
                         }
                         if right == 'C':
                             all_rows_call.append(row)

@@ -924,7 +924,7 @@ class OptionPipelineDiagnostics:
                 mark_only += 1
 
             if (
-                row_quality in {'delayed', 'frozen', 'low_liquidity', 'bad_quote', 'invalid'}
+                row_quality in {'delayed', 'frozen', 'bad_quote', 'invalid'}
                 or row.get('bid_ask_estimated')
                 or 'estimated_bid_ask' in (row.get('quote_quality_warnings') or [])
             ):

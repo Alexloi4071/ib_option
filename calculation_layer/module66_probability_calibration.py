@@ -251,7 +251,7 @@ class ProbabilityCalibrator:
             return "Medium"
         if text == "low":
             return "Low"
-        return "Low"
+        return None
 
     @staticmethod
     def _safe_float(value: Any) -> Optional[float]:

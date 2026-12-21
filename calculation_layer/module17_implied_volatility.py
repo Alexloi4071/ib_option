@@ -338,7 +338,8 @@ class ImpliedVolatilityCalculator:
                 'call', 'c',
             ) else max(0.0, discounted_strike - discounted_spot)
             time_value = max(0.0, market_price - intrinsic)
-            tolerance = max(self.tolerance, min(time_value * self.relative_tolerance, 0.0001))
+            # Tighten tolerance for low-time-value deep ITM/OTM options instead of clamping >= 1e-4.
+            tolerance = min(self.tolerance, max(time_value * self.relative_tolerance, 1e-8))
 
             iterations = 0
             converged = False
@@ -499,7 +500,7 @@ class ImpliedVolatilityCalculator:
             ).american_price
 
         high = float(self.max_volatility)
-        tolerance = max(self.tolerance, min(abs(float(market_price)) * self.relative_tolerance, 0.0001))
+        tolerance = min(self.tolerance, max(abs(float(market_price)) * self.relative_tolerance, 1e-8))
         prices: Dict[float, float] = {}
         converged = False
         iterations = 0
