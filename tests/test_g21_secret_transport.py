@@ -41,7 +41,7 @@ def test_secret_sanitizer_masks_unconfigured_json_credential_values():
     assert 'UNKNOWN-APP-CANARY' not in sanitized
 
 
-def test_wolfram_uses_https_and_header_auth_without_appid_query(monkeypatch):
+def test_wolfram_uses_https_and_query_appid_with_redacted_errors(monkeypatch, caplog):
     canary = 'WOLFRAM-CANARY-55'
     monkeypatch.setenv('WOLFRAM_APP_ID', canary)
     captured = {}
@@ -59,9 +59,15 @@ def test_wolfram_uses_https_and_header_auth_without_appid_query(monkeypatch):
 
     assert result == '42'
     assert captured['url'].startswith('https://')
-    assert 'appid' not in captured['params']
-    assert captured['headers']['X-Wolfram-App-ID'] == canary
-    assert canary not in captured['url']
+    assert captured['params']['appid'] == canary
+
+    def fail_request(*_args, **_kwargs):
+        raise RuntimeError(f'boom appid={canary}')
+
+    monkeypatch.setattr('services.wolfram_service.requests.get', fail_request)
+    with caplog.at_level(logging.ERROR, logger='services.wolfram_service'):
+        assert WolframService().ask('6 * 7') == 'Error: Wolfram request failed.'
+    assert canary not in caplog.text
 
 
 def test_alpha_vantage_uses_https_and_query_apikey_without_mutating_params(monkeypatch, caplog):

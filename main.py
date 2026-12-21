@@ -1455,6 +1455,9 @@ class OptionsAnalysisSystem:
 
             delta_value = self._safe_float(contract.get('delta'))
 
+            hv_pct = self._safe_float(
+                ((self.analysis_results.get('module18_historical_volatility') or {}).get('iv_hv_comparison') or {}).get('historical_volatility_percent')
+            )
             monitoring_result = MonitoringPostsCalculator().calculate(
                 stock_price=current_price,
                 option_premium=premium,
@@ -1470,6 +1473,7 @@ class OptionsAnalysisSystem:
                 earnings_date=analysis_data.get('next_earnings_date', ''),
                 expiration_date=analysis_data.get('expiration_date', ''),
                 calculation_date=analysis_date_str,
+                historical_volatility=hv_pct,
             )
             result_dict = monitoring_result.to_dict()
             result_dict['contract_context'] = {
@@ -3933,6 +3937,9 @@ class OptionsAnalysisSystem:
 
                     if refreshed_vix is None or refreshed_atr is None or refreshed_delta is None:
                         raise ValueError('monitoring_inputs_unavailable')
+                    hv_pct = self._safe_float(
+                        ((self.analysis_results.get('module18_historical_volatility') or {}).get('iv_hv_comparison') or {}).get('historical_volatility_percent')
+                    )
                     monitoring_result = MonitoringPostsCalculator().calculate(
                         stock_price=current_price,
                         option_premium=call_last_price,
@@ -3948,6 +3955,7 @@ class OptionsAnalysisSystem:
                         earnings_date=analysis_data.get('next_earnings_date', ''),
                         expiration_date=analysis_data.get('expiration_date', ''),
                         calculation_date=analysis_date_str,
+                        historical_volatility=hv_pct,
                     )
                     self.analysis_results['module14_monitoring_posts'] = monitoring_result.to_dict()
                     logger.info("  Module 14 refreshed with Module 16/17 Delta/IV")
@@ -4685,10 +4693,27 @@ class OptionsAnalysisSystem:
                 iv_trading_suggestion = trading_suggestion
                 
                 # 確定 IV 環境（用於 Module 22 整合）
-                if iv_threshold_result.current_iv > iv_threshold_result.high_threshold:
-                    iv_environment = 'high'
-                elif iv_threshold_result.current_iv < iv_threshold_result.low_threshold:
-                    iv_environment = 'low'
+                # 當 Module 23 歷史 IV 不足（僅以大盤 VIX 參考）時，改以個股 IV/HV 比率判定。
+                m23_reliable = (
+                    iv_threshold_result.data_quality != 'insufficient'
+                    and iv_threshold_result.reliability != 'unreliable'
+                )
+                iv_hv_ratio = ((hv_data.get('iv_hv_comparison') or {}).get('iv_hv_ratio'))
+                if m23_reliable:
+                    if iv_threshold_result.current_iv > iv_threshold_result.high_threshold:
+                        iv_environment = 'high'
+                    elif iv_threshold_result.current_iv < iv_threshold_result.low_threshold:
+                        iv_environment = 'low'
+                    else:
+                        iv_environment = 'neutral'
+                elif iv_hv_ratio is not None:
+                    ratio_val = float(iv_hv_ratio)
+                    if ratio_val >= 1.2 and iv_threshold_result.current_iv >= 20.0:
+                        iv_environment = 'high'
+                    elif ratio_val <= 0.85:
+                        iv_environment = 'low'
+                    else:
+                        iv_environment = 'neutral'
                 else:
                     iv_environment = 'neutral'
                 

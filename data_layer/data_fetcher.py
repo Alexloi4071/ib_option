@@ -8210,6 +8210,11 @@ class DataFetcher:
                 logger.warning("Finnhub 客戶端未初始化")
                 return None
 
+            forbidden = getattr(self, '_finnhub_forbidden_endpoints', None)
+            if forbidden is not None and 'stock_candles' in forbidden:
+                logger.info("  跳過 Finnhub K線（本次執行已確認方案無權限 HTTP 403）")
+                return None
+
             # 計算時間範圍
             to_time = int(datetime.now().timestamp())
             from_time = int((datetime.now() - timedelta(days=days)).timestamp())
@@ -8245,6 +8250,11 @@ class DataFetcher:
                 return None
 
         except Exception as e:
+            err_text = str(e)
+            if '403' in err_text or "don't have access" in err_text.lower():
+                if getattr(self, '_finnhub_forbidden_endpoints', None) is None:
+                    self._finnhub_forbidden_endpoints = set()
+                self._finnhub_forbidden_endpoints.add('stock_candles')
             logger.warning(f"  ! Finnhub K線獲取失敗: {e}")
             self._record_api_failure('Finnhub', f"stock_candles: {e}")
             return None

@@ -69,6 +69,7 @@ class AlphaVantageClient:
         self.last_request_time = 0
         
         # 從持久化文件加載每日計數
+        self._unavailable_functions = set()
         self.daily_request_count, self.daily_request_reset = self._load_daily_count()
         
         if not api_key:
@@ -95,10 +96,16 @@ class AlphaVantageClient:
                     # 如果是同一天，使用保存的計數
                     if saved_date == today:
                         count = data.get('count', 0)
+                        saved_unavail = data.get('unavailable_functions') or []
+                        if isinstance(saved_unavail, list):
+                            self._unavailable_functions = {
+                                str(item).strip().upper() for item in saved_unavail if str(item).strip()
+                            }
                         logger.debug(f"  從緩存加載 Alpha Vantage 計數: {count}")
                         return count, today
                     else:
                         # 新的一天，重置計數
+                        self._unavailable_functions = set()
                         logger.debug(f"  新的一天，重置 Alpha Vantage 計數")
                         return 0, today
         except Exception as e:
@@ -119,6 +126,7 @@ class AlphaVantageClient:
             data = {
                 'date': self.daily_request_reset.strftime('%Y-%m-%d'),
                 'count': self.daily_request_count,
+                'unavailable_functions': sorted(getattr(self, '_unavailable_functions', set())),
                 'updated_at': datetime.now().isoformat()
             }
             
@@ -169,6 +177,11 @@ class AlphaVantageClient:
             dict: API 響應數據
         """
         try:
+            func_name = str(params.get('function', '')).strip().upper()
+            unavailable = getattr(self, '_unavailable_functions', None)
+            if unavailable is not None and func_name in unavailable:
+                logger.info(f"  跳過 Alpha Vantage {func_name}（今日已確認為付費端點）")
+                return None
             self._rate_limit()
             request_params = dict(params)
             if any(str(key).strip().lower() in {
@@ -208,7 +221,14 @@ class AlphaVantageClient:
             
             if 'Information' in data:
                 from utils.secret_sanitizer import sanitize_text
-                logger.warning("! Alpha Vantage information: %s", sanitize_text(data['Information'], extra_secrets=(self.api_key,)))
+                info_text = sanitize_text(data['Information'], extra_secrets=(self.api_key,))
+                logger.warning("! Alpha Vantage information: %s", info_text)
+                if 'premium endpoint' in info_text.lower() and func_name:
+                    if getattr(self, '_unavailable_functions', None) is None:
+                        self._unavailable_functions = set()
+                    self._unavailable_functions.add(func_name)
+                    if hasattr(self, '_save_daily_count') and getattr(self, 'daily_request_reset', None):
+                        self._save_daily_count()
                 return None
             
             from utils.secret_sanitizer import sanitize_payload

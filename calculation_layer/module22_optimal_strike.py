@@ -1114,35 +1114,27 @@ class OptimalStrikeCalculator:
 
             chain_work = self._work_for_chain(option_chain, current_price, pricing_days_to_expiration)
             # --- 異動偵測 (Module 30) ---
-            # 在過濾行使價之前進行全鏈分析，以免漏掉遠價外的大單
-            uoa_signals = {}
-            uoa_bonus_allowed = False
-            try:
-                uoa_analyzer = self._get_uoa_analyzer()
-                if uoa_analyzer:
-                    # 構建 DataFrame 用於分析
-                    calls_df = pd.DataFrame(option_chain.get('calls', []))
-                    puts_df = pd.DataFrame(option_chain.get('puts', []))
-
-                    uoa_results = uoa_analyzer.analyze_chain(calls_df, puts_df)
-                    # Volume and premium activity can remain diagnostic, but
-                    # it may change the Module 22 ranking only when the OI
-                    # rows have verified saved-history provenance.  An
-                    # inferred previous-close label is liquidity-only.
-                    uoa_bonus_allowed = bool(uoa_results.get('oi_signal_bonus_allowed'))
-
-                    # 建立索引：(strike, option_type) -> [signals]
-                    for signal in uoa_results.get('calls', []):
-                        key = (signal.strike, 'call')
-                        if key not in uoa_signals: uoa_signals[key] = []
-                        uoa_signals[key].append(signal)
-
-                    for signal in uoa_results.get('puts', []):
-                        key = (signal.strike, 'put')
-                        if key not in uoa_signals: uoa_signals[key] = []
-                        uoa_signals[key].append(signal)
-            except Exception as e:
-                logger.warning(f"! 異動偵測失敗: {e}")
+            # Cache once per option chain so all 4 strategies share one UOA pass.
+            if 'unusual_activity' not in chain_work:
+                signals = {}
+                bonus_allowed = False
+                try:
+                    uoa_analyzer = self._get_uoa_analyzer()
+                    if uoa_analyzer:
+                        calls_df = pd.DataFrame(option_chain.get('calls', []))
+                        puts_df = pd.DataFrame(option_chain.get('puts', []))
+                        uoa_results = uoa_analyzer.analyze_chain(calls_df, puts_df)
+                        chain_work['unusual_activity_result'] = uoa_results
+                        bonus_allowed = bool(uoa_results.get('oi_signal_bonus_allowed'))
+                        for right, side in (('call', 'calls'), ('put', 'puts')):
+                            for signal in uoa_results.get(side, []):
+                                signals.setdefault((signal.strike, right), []).append(signal)
+                except Exception as exc:
+                    logger.warning(f"! 異動偵測失敗: {exc}")
+                chain_work['unusual_activity'] = signals
+                chain_work['uoa_bonus_allowed'] = bonus_allowed
+            uoa_signals = chain_work.get('unusual_activity') or {}
+            uoa_bonus_allowed = bool(chain_work.get('uoa_bonus_allowed'))
 
             # 新邏輯：從 ATM 行使價向上和向下各取最多 20 個行使價
             # 1. 先按行使價排序所有期權
@@ -1161,23 +1153,6 @@ class OptimalStrikeCalculator:
                 )
                 chain_work['surface'] = surface, summary
             surface_model, surface_summary = chain_work['surface']
-
-            if 'unusual_activity' not in chain_work:
-                signals = {}
-                try:
-                    analyzer = self._get_uoa_analyzer()
-                    if analyzer:
-                        calls = pd.DataFrame(option_chain.get('calls', []))
-                        puts = pd.DataFrame(option_chain.get('puts', []))
-                        activity = analyzer.analyze_chain(calls, puts)
-                        chain_work['unusual_activity_result'] = activity
-                        for right, side in (('call', 'calls'), ('put', 'puts')):
-                            for signal in activity.get(side, []):
-                                signals.setdefault((signal.strike, right), []).append(signal)
-                    chain_work['unusual_activity'] = signals
-                except Exception as exc:
-                    logger.warning("Unusual activity analysis failed: %s", exc)
-            uoa_signals = chain_work.get('unusual_activity') or {}
 
             pricing_signature = (
                 risk_free_rate, dividend_yield, tuple(tuple(cash_flow) for cash_flow in (discrete_dividends or ())), option_style,

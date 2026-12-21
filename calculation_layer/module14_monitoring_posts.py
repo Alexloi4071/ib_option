@@ -131,7 +131,8 @@ class MonitoringPostsCalculator:
                   expiration_date: str = "",       # 岗位11: 到期日
                   calculation_date: str = None,
                   *,
-                  position_side: str = "short") -> MonitoringPostsResult:
+                  position_side: str = "short",
+                  historical_volatility: Optional[float] = None) -> MonitoringPostsResult:
         try:
             logger.info(f"開始12監察崗位分析...")
             logger.info(f"  監察10個關鍵指標...")
@@ -154,8 +155,19 @@ class MonitoringPostsCalculator:
             post2_status = "未評估（缺比較基準）"
 
             # ========== 崗位3: 隱含波動率監察 ==========
-            # 動態閾值：VIX + 10%（缺 VIX 不預設固定 40% — H-01）
-            if vix is None or vix <= 0:
+            # 優先以個股自身 HV（IV/HV 比率 > 1.2 且 IV >= 20%）判定；
+            # 缺 HV 時才退回 VIX + 10% 參考值。
+            if historical_volatility is not None and historical_volatility > 0:
+                iv_hv_ratio = iv / historical_volatility
+                iv_threshold = round(historical_volatility * 1.2, 2)
+                if iv_hv_ratio >= 1.2 and iv >= 20.0:
+                    alerts += 1
+                    post3_status = "! 警報"
+                    logger.warning(f"! 崗位3警報: IV/HV偏高 ({iv:.2f}% / HV {historical_volatility:.2f}% = {iv_hv_ratio:.2f}x)")
+                else:
+                    post3_status = "OK 正常"
+                post3_note = f'個股 IV/HV 基準 ({iv_hv_ratio:.2f}x, HV {historical_volatility:.1f}%)'
+            elif vix is None or vix <= 0:
                 iv_threshold = None
                 post3_status = "未評估（缺 VIX 基準）"
                 post3_note = "缺少有效 VIX，無法計算動態閾值"
@@ -167,7 +179,7 @@ class MonitoringPostsCalculator:
                     logger.warning(f"! 崗位3警報: IV過高 ({iv:.2f}% > {iv_threshold:.2f}%)")
                 else:
                     post3_status = "OK 正常"
-                post3_note = f'動態閾值 (VIX {vix:.1f}% + 10%)'
+                post3_note = f'動態閾值 (VIX {vix:.1f}% + 10%，僅大盤參考)'
             post_details['post3'] = {
                 'name': '隱含波動率監察',
                 'value': iv,
