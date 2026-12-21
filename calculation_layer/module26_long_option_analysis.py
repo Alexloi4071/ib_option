@@ -453,11 +453,11 @@ class LongOptionAnalyzer:
         }
 
     def _calculate_long_score(self, result: Dict, option_type: str) -> Dict[str, Any]:
-        """計算 Long 期權綜合評分"""
-        
-        score = 50  # 基礎分
+        """計算 Long 期權綜合評分（嚴格 0–100 權重制，避免基礎分墊高飽和）"""
+
+        score = 0
         factors = []
-        
+
         # 1. 盈虧平衡點評分 (最高 25 分)
         breakeven_pct = abs(result['breakeven']['distance_pct'])
         if breakeven_pct <= 3:
@@ -467,51 +467,51 @@ class LongOptionAnalyzer:
             score += 15
             factors.append(('盈虧平衡點', '+15', '中等難度'))
         elif breakeven_pct <= 15:
-            score += 5
-            factors.append(('盈虧平衡點', '+5', '較難達到'))
+            score += 7
+            factors.append(('盈虧平衡點', '+7', '較難達到'))
         else:
-            score -= 10
-            factors.append(('盈虧平衡點', '-10', '困難'))
-        
+            score += 0
+            factors.append(('盈虧平衡點', '+0', '困難'))
+
         incomplete_inputs = []
 
-        # 2. 槓桿評分 (最高 20 分)
+        # 2. 槓桿評分 (最高 25 分)
         leverage = result['leverage']['effective_leverage']
         if leverage is None:
             incomplete_inputs.append('delta')
             factors.append(('槓桿倍數', '+0', 'Delta 數據不足，未計分'))
         elif leverage >= 8:
-            score += 20
-            factors.append(('槓桿倍數', '+20', f'{leverage:.1f}x 超高槓桿'))
+            score += 25
+            factors.append(('槓桿倍數', '+25', f'{leverage:.1f}x 超高槓桿'))
         elif leverage >= 5:
-            score += 15
-            factors.append(('槓桿倍數', '+15', f'{leverage:.1f}x 高槓桿'))
+            score += 18
+            factors.append(('槓桿倍數', '+18', f'{leverage:.1f}x 高槓桿'))
         elif leverage >= 3:
-            score += 10
-            factors.append(('槓桿倍數', '+10', f'{leverage:.1f}x 中等槓桿'))
+            score += 11
+            factors.append(('槓桿倍數', '+11', f'{leverage:.1f}x 中等槓桿'))
         else:
-            score += 0
-            factors.append(('槓桿倍數', '+0', f'{leverage:.1f}x 低槓桿'))
-        
-        # 3. Theta 風險評分 (最高 15 分)
+            score += 4
+            factors.append(('槓桿倍數', '+4', f'{leverage:.1f}x 低槓桿'))
+
+        # 3. Theta 風險評分 (最高 20 分)
         theta_decay_pct = result['theta_analysis']['daily_decay_pct']
         if theta_decay_pct is None:
-            # Theta 數據缺失，不調整分數
             incomplete_inputs.append('theta')
             factors.append(('Theta 風險', '+0', '數據不足'))
         elif theta_decay_pct < 1:
-            score += 15
-            factors.append(('Theta 風險', '+15', '極低衰減'))
+            score += 20
+            factors.append(('Theta 風險', '+20', '極低衰減'))
         elif theta_decay_pct < 2:
-            score += 10
-            factors.append(('Theta 風險', '+10', '低衰減'))
+            score += 14
+            factors.append(('Theta 風險', '+14', '低衰減'))
         elif theta_decay_pct < 5:
-            score += 0
-            factors.append(('Theta 風險', '+0', '中等衰減'))
+            score += 7
+            factors.append(('Theta 風險', '+7', '中等衰減'))
         else:
-            score -= 15
-            factors.append(('Theta 風險', '-15', '高衰減'))
-        
+            score += 0
+            factors.append(('Theta 風險', '+0', '高衰減'))
+
+        # 4. 相對波動率評分 (最高 20 分)
         iv_analysis = result['iv_analysis']
         relative_iv = iv_analysis['relative_iv']
         if relative_iv['score'] is None:
@@ -520,7 +520,7 @@ class LongOptionAnalyzer:
             )
             factors.append(('相對波動率', '+0', iv_analysis['assessment']))
         else:
-            points = round(-10 + 25 * relative_iv['score'] / 100)
+            points = round(20 * relative_iv['score'] / 100)
             score += points
             factors.append(('相對波動率', f'{points:+d}', iv_analysis['assessment']))
 
@@ -530,15 +530,15 @@ class LongOptionAnalyzer:
             score += 10
             factors.append(('到期天數', '+10', f'{days}天，時間充裕'))
         elif days >= 14:
-            score += 5
-            factors.append(('到期天數', '+5', f'{days}天，時間適中'))
+            score += 7
+            factors.append(('到期天數', '+7', f'{days}天，時間適中'))
         elif days >= 7:
-            score += 0
-            factors.append(('到期天數', '+0', f'{days}天，時間緊迫'))
+            score += 3
+            factors.append(('到期天數', '+3', f'{days}天，時間緊迫'))
         else:
-            score -= 10
-            factors.append(('到期天數', '-10', f'{days}天，即將到期'))
-        
+            score += 0
+            factors.append(('到期天數', '+0', f'{days}天，即將到期'))
+
         # 確保分數在 0-100 範圍內
         score = max(0, min(100, score))
         grade, grade_desc = self._grade_from_score(score)

@@ -64,7 +64,7 @@ def test_wolfram_uses_https_and_header_auth_without_appid_query(monkeypatch):
     assert canary not in captured['url']
 
 
-def test_alpha_vantage_uses_https_and_header_key_without_mutating_params(monkeypatch):
+def test_alpha_vantage_uses_https_and_query_apikey_without_mutating_params(monkeypatch, caplog):
     canary = 'ALPHA-CANARY-81'
     client = AlphaVantageClient.__new__(AlphaVantageClient)
     client.api_key = canary
@@ -87,11 +87,23 @@ def test_alpha_vantage_uses_https_and_header_key_without_mutating_params(monkeyp
     assert client._make_request(params) == {'Global Quote': {}}
 
     assert captured['url'].startswith('https://')
-    assert canary not in captured['url']
-    assert canary not in captured['params'].values()
-    assert captured['headers']['X-Alpha-Vantage-Key'] == canary
+    assert captured['params']['apikey'] == canary
     assert 'apikey' not in params
+    assert canary not in params.values()
     assert client._make_request({'function': 'GLOBAL_QUOTE', 'apikey': canary}) is None
+
+    # Ensure error responses containing the key are redacted before logging.
+    class ErrResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {'Error Message': f'invalid apikey={canary}'}
+
+    monkeypatch.setattr('data_layer.alpha_vantage_client.requests.get', lambda *_a, **_kw: ErrResponse())
+    with caplog.at_level(logging.ERROR, logger='data_layer.alpha_vantage_client'):
+        assert client._make_request({'function': 'GLOBAL_QUOTE', 'symbol': 'AAPL'}) is None
+    assert canary not in caplog.text
 
 
 def test_rapidapi_host_is_allowlisted_and_key_stays_in_headers(monkeypatch):

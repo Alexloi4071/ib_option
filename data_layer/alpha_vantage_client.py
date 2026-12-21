@@ -170,7 +170,6 @@ class AlphaVantageClient:
         """
         try:
             self._rate_limit()
-            headers = {'X-Alpha-Vantage-Key': self.api_key}
             request_params = dict(params)
             if any(str(key).strip().lower() in {
                 'apikey', 'api_key', 'api-key', 'token', 'access_token', 'authorization',
@@ -180,12 +179,15 @@ class AlphaVantageClient:
             if self.api_key in str(request_params):
                 logger.error('Alpha Vantage request rejected because a credential was placed in a query field')
                 return None
+            # Alpha Vantage's official REST endpoint requires `apikey` as a query
+            # parameter (it does not accept custom auth headers like X-Alpha-Vantage-Key).
+            # Keep caller `params` unmutated and redact secrets in logs/errors/payloads.
+            request_params['apikey'] = self.api_key
             logger.debug(f"  請求 Alpha Vantage: {params.get('function', 'unknown')}")
             
             response = requests.get(
                 self.BASE_URL,
                 params=request_params,
-                headers=headers,
                 timeout=30
             )
             

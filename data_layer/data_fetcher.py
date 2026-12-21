@@ -6578,14 +6578,36 @@ class DataFetcher:
         try:
             logger.info(f"開始獲取 {ticker} 股息率...")
 
-            # 方法1: Yahoo Finance info['dividendYield']（最優先）
+            # 方法1: Yahoo Finance trailingAnnualDividendYield (always decimal) / dividendYield (0.2.50+ may return percentage)
             try:
                 info = self._get_cached_yfinance_payload(ticker, 'info') or {}
+                raw_trailing = info.get('trailingAnnualDividendYield')
+                if raw_trailing is not None:
+                    trailing_yield = float(raw_trailing)
+                    if 0 <= trailing_yield <= 0.2:
+                        logger.info(f"* {ticker} 股息率: {trailing_yield*100:.2f}% (來源: Yahoo Finance trailingAnnualDividendYield)")
+                        self._record_fallback('dividend_yield', 'Yahoo Finance', success=True)
+                        return self._cache_and_return_runtime_payload('_runtime_dividend_yield_cache', cache_key, trailing_yield)
 
                 if 'dividendYield' in info and info['dividendYield'] is not None:
-                    dividend_yield = float(info['dividendYield'])
+                    raw_div_yield = float(info['dividendYield'])
+                    # yfinance >= 0.2.50 returns dividendYield as percentage (e.g. 0.32 for 0.32%),
+                    # whereas older versions/mocks return decimal (e.g. 0.01 for 1%).
+                    dividend_yield = raw_div_yield
+                    ref_price = None
+                    for price_key in ('currentPrice', 'regularMarketPrice', 'previousClose'):
+                        val = info.get(price_key)
+                        if val is not None and float(val) > 0:
+                            ref_price = float(val)
+                            break
+                    div_rate = info.get('dividendRate')
+                    if div_rate is not None and ref_price:
+                        ref_yield = float(div_rate) / ref_price
+                        if 0 <= ref_yield <= 0.2 and abs((raw_div_yield / 100.0) - ref_yield) < abs(raw_div_yield - ref_yield):
+                            dividend_yield = raw_div_yield / 100.0
+                    elif raw_div_yield > 0.2:
+                        dividend_yield = raw_div_yield / 100.0
 
-                    # Yahoo Finance 的 dividendYield 已經是小數形式（如 0.03 表示 3%）
                     if 0 <= dividend_yield <= 0.2:  # 合理範圍檢查（0% - 20%）
                         logger.info(f"* {ticker} 股息率: {dividend_yield*100:.2f}% (來源: Yahoo Finance)")
                         self._record_fallback('dividend_yield', 'Yahoo Finance', success=True)

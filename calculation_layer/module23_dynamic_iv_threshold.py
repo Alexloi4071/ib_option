@@ -357,7 +357,7 @@ class DynamicIVThresholdCalculator:
             status = "NORMAL (VIX基準範圍內)"
         
         # 靜態閾值時，數據質量為 insufficient，可靠性為 unreliable (Requirements 5.4)
-        warning = "歷史數據不足，使用 VIX 靜態閾值，IV Rank 標記為「不可靠」，建議謹慎使用"
+        warning = "歷史數據不足，VIX 僅為大盤指數參考（不可直接等同個股 IV 基準），IV Rank 標記為「不可靠」；建議改以個股 IV/HV 評估"
         
         result = IVThresholdResult(
             current_iv=current_iv,

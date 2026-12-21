@@ -2694,14 +2694,18 @@ class ReportGenerator:
         """Return (iv_status, recommendation)."""
         module23 = calculation_results.get('module23_dynamic_iv_threshold', {})
         if module23:
-            raw_status = module23.get('iv_status') or module23.get('status')
-            status_lower = raw_status.lower() if isinstance(raw_status, str) else ''
-            if 'high' in status_lower:
-                return 'HIGH', 'Prefer premium-selling or defined-risk short-vol strategies'
-            if 'low' in status_lower:
-                return 'LOW', 'Prefer long premium or debit strategies'
-            if 'normal' in status_lower:
-                return 'NORMAL', 'IV is in a fair range; strategy should follow direction'
+            m23_quality = str(module23.get('data_quality') or '').strip().lower()
+            m23_reliability = str(module23.get('reliability') or '').strip().lower()
+            m23_is_reliable = m23_quality != 'insufficient' and m23_reliability != 'unreliable'
+            if m23_is_reliable:
+                raw_status = module23.get('iv_status') or module23.get('status')
+                status_lower = raw_status.lower() if isinstance(raw_status, str) else ''
+                if 'high' in status_lower:
+                    return 'HIGH', 'Prefer premium-selling or defined-risk short-vol strategies'
+                if 'low' in status_lower:
+                    return 'LOW', 'Prefer long premium or debit strategies'
+                if 'normal' in status_lower:
+                    return 'NORMAL', 'IV is in a fair range; strategy should follow direction'
 
         module18 = calculation_results.get('module18_historical_volatility', {})
         iv_rank = module18.get('iv_rank')
@@ -2711,6 +2715,32 @@ class ReportGenerator:
             if iv_rank < 30:
                 return 'LOW', 'IV Rank is low; prefer long premium structures'
             return 'NORMAL', 'IV Rank is neutral; strategy should follow direction'
+
+        # Single-stock fallback when historical IV Rank is unavailable:
+        # compare the stock's own IV against its realized HV rather than S&P 500 VIX.
+        iv_hv = module18.get('iv_hv_comparison') or {}
+        iv_hv_ratio = iv_hv.get('iv_hv_ratio')
+        iv_pct = iv_hv.get('implied_volatility_percent')
+        if iv_hv_ratio is not None:
+            try:
+                ratio = float(iv_hv_ratio)
+                iv_floor_ok = (iv_pct is None) or (float(iv_pct) >= 20.0)
+                if ratio >= 1.2 and iv_floor_ok:
+                    return (
+                        'HIGH',
+                        f'IV/HV ratio is elevated ({ratio:.2f}x; historical IV Rank unavailable) — check earnings/events before selling vol',
+                    )
+                if ratio <= 0.85:
+                    return (
+                        'LOW',
+                        f'IV is below recent HV ({ratio:.2f}x; historical IV Rank unavailable) — long premium is relatively cheaper (watch post-shock HV)',
+                    )
+                return (
+                    'NORMAL',
+                    f'IV is broadly in line with recent HV ({ratio:.2f}x; historical IV Rank unavailable); strategy should follow direction',
+                )
+            except (TypeError, ValueError):
+                pass
 
         return 'NORMAL', 'IV Rank unavailable; stay conservative'
 
