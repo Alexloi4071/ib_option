@@ -7037,7 +7037,7 @@ class OptionsAnalysisSystem:
             fv_calc = FairValueCalculator()
             fv_result = fv_calc.calculate(
                 stock_price=stock_price,
-                risk_free_rate=4.5,  # 默認無風險利率
+                risk_free_rate=float(manual_data.get('risk_free_rate', 4.5) if manual_data.get('risk_free_rate') is not None else 4.5),
                 expiration_date=expiration,
                 expected_dividend=0,
                 calculation_date=analysis_date_str,
@@ -7115,6 +7115,8 @@ class OptionsAnalysisSystem:
                 logger.info("* 模塊10完成: Short Put 損益")
             
             # 模塊15: 理論價計算 (Black-Scholes 或 American BAW)
+            manual_r_pct = float(manual_data.get('risk_free_rate', 4.5) if manual_data.get('risk_free_rate') is not None else 4.5)
+            manual_r_dec = manual_r_pct / 100.0
             is_index = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
             pricing_option_type = 'call' if str(option_type or '').strip().upper() in {'C', 'CALL'} else 'put'
             if is_index:
@@ -7123,7 +7125,7 @@ class OptionsAnalysisSystem:
                     stock_price=stock_price,
                     strike_price=strike,
                     time_to_expiration=time_to_expiry,
-                    risk_free_rate=0.045,
+                    risk_free_rate=manual_r_dec,
                     volatility=iv / 100.0,
                     option_type=pricing_option_type
                 )
@@ -7136,7 +7138,7 @@ class OptionsAnalysisSystem:
                     am_result = am_calc.calculate_american_price(
                         stock_price=stock_price,
                         strike_price=strike,
-                        risk_free_rate=0.045,
+                        risk_free_rate=manual_r_dec,
                         time_to_expiration=time_to_expiry,
                         volatility=iv / 100.0,
                         option_type=pricing_option_type
@@ -7158,7 +7160,7 @@ class OptionsAnalysisSystem:
                         stock_price=stock_price,
                         strike_price=strike,
                         time_to_expiration=time_to_expiry,
-                        risk_free_rate=0.045,
+                        risk_free_rate=manual_r_dec,
                         volatility=iv / 100.0,
                         option_type=pricing_option_type
                     )
@@ -7171,9 +7173,9 @@ class OptionsAnalysisSystem:
                 stock_price=stock_price,
                 strike_price=strike,
                 time_to_expiration=time_to_expiry,
-                risk_free_rate=0.045,
+                risk_free_rate=manual_r_dec,
                 volatility=iv / 100.0,
-                option_type=option_type,
+                option_type=pricing_option_type,
                 is_american=(not is_index)
             )
             
@@ -7196,14 +7198,14 @@ class OptionsAnalysisSystem:
             from calculation_layer.module33_wolfram_verification import WolframVerifier
             wolfram_verifier = WolframVerifier()
             # 估算損益平衡點
-            breakeven_target = strike + premium if option_type.lower() in ('c', 'call') else strike - premium
+            breakeven_target = strike + premium if pricing_option_type == 'call' else strike - premium
             wolfram_result = wolfram_verifier.verify(
                 stock_price=stock_price,
                 strike_price=strike,
                 time_to_expiration_years=time_to_expiry,
-                risk_free_rate=0.045,
+                risk_free_rate=manual_r_dec,
                 volatility=iv / 100.0,
-                option_type=option_type,
+                option_type=pricing_option_type,
                 breakeven_price=breakeven_target
             )
             self.analysis_results['module33_wolfram_verification'] = wolfram_result
@@ -7259,7 +7261,6 @@ class OptionsAnalysisSystem:
                 'data_source': 'manual_input'
             }
             
-            report_progress(30, 'Generating report...', 'Report Generation')
             report = self.report_generator.generate(
                 ticker=ticker,
                 analysis_date=analysis_date_str,
@@ -7635,7 +7636,6 @@ class OptionsAnalysisSystem:
             
             # 生成報告
             logger.info("\n→ 生成分析報告...")
-            report_progress(30, 'Generating report...', 'Report Generation')
             report = self.report_generator.generate(
                 ticker=ticker,
                 analysis_date=analysis_date_str,
@@ -7903,13 +7903,17 @@ def main():
         )
     
     else:
-        # 正常模式不支援靜默忽略 user_overrides；有提供覆蓋參數時須明確改用 --hybrid (H-09)
-        if user_overrides:
+        # 正常模式支援 expiration/strike/premium/type 作為目標合約選擇參數，
+        # 僅拒絕無法在正常模式生效的覆蓋參數（H-09）
+        normal_mode_allowed = {'expiration', 'strike', 'premium', 'option_type'}
+        unsupported_overrides = sorted(k for k in user_overrides if k not in normal_mode_allowed)
+        if unsupported_overrides:
             print(
-                f"[ERROR] 正常模式不支援 user_overrides ({sorted(user_overrides.keys())})；"
+                f"[ERROR] 正常模式不支援 user_overrides ({unsupported_overrides})；"
                 "請改用 --hybrid 或 --manual 模式以確保參數生效。"
             )
             return 2
+        logging.getLogger("ib_insync.wrapper").setLevel(logging.WARNING)
         system = OptionsAnalysisSystem()
         results = system.run_complete_analysis(
             ticker=args.ticker,
@@ -8000,5 +8004,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main() or 0)
 
