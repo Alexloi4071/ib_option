@@ -2193,11 +2193,10 @@ class OptimalStrikeCalculator:
                 analysis.unusual_activity_signals = descriptions
 
                 # 計算 Bonus Score (最多 20 分)
-                # 強度 100 -> 20 分
-                # 強度 50  -> 10 分
+                # UOA 無法區分主動買單或賣單，僅對 Long 買方方向加分，避免鼓勵逆勢裸賣。
                 analysis.bonus_score = (
                     min(20.0, max_strength * 0.2)
-                    if uoa_bonus_allowed else 0.0
+                    if (uoa_bonus_allowed and is_long_strategy) else 0.0
                 )
 
                 if analysis.bonus_score > 0:

@@ -734,7 +734,7 @@ class VolatilitySmileAnalyzer:
                 recommendations.append("考慮 Call Spread 或 Call Ratio Spread")
                 confidence = 0.75
             elif result.iv_environment == "call_skew":
-                recommendations.append("看漲傾斜（指數典型）- Call 定價相對較高")
+                recommendations.append("看漲傾斜（Call IV 相對高於 Put IV，常見於商品/逼空股）")
                 recommendations.append("考慮 Put Spread 或 Put Ratio Spread")
                 confidence = 0.75
             elif result.iv_environment == "flat_iv":

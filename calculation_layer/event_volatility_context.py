@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Any, Dict, Optional
 
@@ -98,7 +99,8 @@ def build_event_volatility_context(
     iv_anchor = None
     if atm_iv_percent is not None:
         try:
-            iv_anchor = float(atm_iv_percent)
+            parsed_iv = float(atm_iv_percent)
+            iv_anchor = parsed_iv if math.isfinite(parsed_iv) and parsed_iv > 0 else None
         except (TypeError, ValueError):
             iv_anchor = None
     if iv_anchor is None and current_iv is not None:
@@ -132,6 +134,11 @@ def build_event_volatility_context(
             else:
                 event_iv_richness = "contained"
                 expected_crush_bias += 0.005
+
+        # Variance-time decay for long-dated options: a 365d LEAPS should not receive
+        # the same term-IV crush as a <=30d front-month option crossing earnings.
+        if dte > 30:
+            expected_crush_bias *= min(1.0, math.sqrt(30.0 / float(dte)))
 
     context.update(
         {

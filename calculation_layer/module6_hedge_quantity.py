@@ -193,8 +193,9 @@ class HedgeQuantityCalculator:
                     f"深度 OTM 期權不適合用於對沖計算。"
                 )
             
-            if option_delta <= 0 or option_delta > 1:
-                raise ValueError(f"Delta 必須在 0-1 之間: {option_delta}")
+            if abs(option_delta) <= 0 or abs(option_delta) > 1:
+                raise ValueError(f"Delta 絕對值必須在 0-1 之間: {option_delta}")
+            option_delta = abs(option_delta)
             
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')

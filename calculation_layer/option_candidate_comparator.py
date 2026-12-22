@@ -1326,7 +1326,7 @@ class OptionCandidateComparator:
         Never infer units from the magnitude of a canonical field.
         """
         decimal_value = cls._positive_float(contract.get("implied_volatility_decimal"))
-        if decimal_value is not None and not 0.01 <= decimal_value <= 3.0:
+        if decimal_value is not None and not 0.01 <= decimal_value <= 5.0:
             decimal_value = None
 
         percent_values: list[tuple[str, float]] = []
@@ -1339,7 +1339,7 @@ class OptionCandidateComparator:
         percent_basis = None
         if percent_values:
             reference_key, reference_percent = percent_values[0]
-            if not 1.0 <= reference_percent <= 300.0:
+            if not 1.0 <= reference_percent <= 500.0:
                 return None, "invalid", reference_key
             for key, value in percent_values[1:]:
                 if not math.isclose(value, reference_percent, rel_tol=1e-4, abs_tol=0.01):

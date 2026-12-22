@@ -62,6 +62,17 @@ def get_session_type(dt: Optional[datetime] = None) -> SessionType:
     if weekday >= 5:
         return "closed"
 
+    # NYSE holiday check (cached calendar)
+    try:
+        from utils.options_calendar import _cached_nyse_calendar
+        cal = _cached_nyse_calendar()
+        day_str = et.date().isoformat()
+        sched = cal.schedule(start_date=day_str, end_date=day_str)
+        if sched is None or len(sched) == 0:
+            return "closed"
+    except Exception:
+        pass
+
     # Primary session: 09:30 – 16:15 ET
     if _PRIMARY_START <= t < _PRIMARY_END:
         return "primary"

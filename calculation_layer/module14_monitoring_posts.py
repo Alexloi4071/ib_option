@@ -145,6 +145,10 @@ class MonitoringPostsCalculator:
 
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
+            try:
+                ref_dt = datetime.strptime(str(calculation_date)[:10], '%Y-%m-%d')
+            except (ValueError, TypeError):
+                ref_dt = datetime.now()
             
             # 監察報警系統
             alerts = 0
@@ -329,7 +333,7 @@ class MonitoringPostsCalculator:
             if dividend_date:
                 try:
                     div_date = datetime.strptime(dividend_date, '%Y-%m-%d')
-                    days_to_dividend = (div_date - datetime.now()).days
+                    days_to_dividend = (div_date - ref_dt).days
                     
                     if 0 <= days_to_dividend <= 7:
                         alerts += 1
@@ -353,7 +357,7 @@ class MonitoringPostsCalculator:
             if earnings_date:
                 try:
                     earn_date = datetime.strptime(earnings_date, '%Y-%m-%d')
-                    days_to_earnings = (earn_date - datetime.now()).days
+                    days_to_earnings = (earn_date - ref_dt).days
                     
                     if 0 <= days_to_earnings <= 7:
                         alerts += 1
@@ -380,10 +384,16 @@ class MonitoringPostsCalculator:
             if expiration_date:
                 try:
                     exp_date = datetime.strptime(expiration_date, '%Y-%m-%d')
-                    days_to_expiration = (exp_date - datetime.now()).days
+                    days_to_expiration = (exp_date - ref_dt).days
                     
                     # 根據金曹老師的建議分類
-                    if days_to_expiration < 7:
+                    if days_to_expiration < 0:
+                        alerts += 1
+                        post11_status = "! 嚴重警報"
+                        expiration_category = "已到期"
+                        theta_warning = "合約已到期，請勿用於新開倉"
+                        logger.warning(f"! 崗位11嚴重警報: 合約已到期 ({days_to_expiration}天)")
+                    elif days_to_expiration < 7:
                         # 極短期：Theta衰減極快
                         alerts += 1
                         post11_status = "! 嚴重警報"

@@ -55,7 +55,20 @@ def evaluate_entry_exit_timing(
         reasons.append("breakeven_beyond_expected_move")
     trend_ok = None
     if trend_confirmation is not None:
-        trend_ok = trend_confirmation if isinstance(trend_confirmation, bool) else str(trend_confirmation).strip().lower() in {"true", "confirmed", "aligned", "bullish", "bearish"}
+        direction_key_for_trend = str(direction or '').strip().lower()
+        resolved_dir = STRATEGY_DIRECTIONS.get(direction_key_for_trend, direction_key_for_trend)
+        if isinstance(trend_confirmation, bool):
+            trend_ok = trend_confirmation
+        else:
+            tc = str(trend_confirmation).strip().lower()
+            if tc in {"true", "confirmed", "aligned"}:
+                trend_ok = True
+            elif tc in {"bullish", "call"}:
+                trend_ok = resolved_dir in {"bullish", "call"}
+            elif tc in {"bearish", "put"}:
+                trend_ok = resolved_dir in {"bearish", "put"}
+            else:
+                trend_ok = False
         if not trend_ok:
             wait = True
             reasons.append("trend_not_confirmed")
@@ -71,7 +84,7 @@ def evaluate_entry_exit_timing(
             reasons.append("entry_trigger_not_reached")
 
     crush = str(iv_crush_risk).lower() in {"high", "extreme"}
-    theta_exit = theta_daily is not None and abs(float(theta_daily)) > 0.1
+    theta_exit = (not is_short_premium) and theta_daily is not None and abs(float(theta_daily)) > 0.1
     roll = []
     if days_to_expiration is not None and days_to_expiration <= 14:
         roll.append("near_expiry_review")

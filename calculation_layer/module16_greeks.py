@@ -861,25 +861,39 @@ class GreeksCalculator:
                 # AmericanOptionPricer already returns Theta per 365 calendar days (H-12).
                 theta = am_result.theta
                 
-                # 計算 Vega (Bump 1%)
-                vega_bump_res = self.am_pricer.calculate_american_price(
+                # 計算 Vega (中央差分，避免單邊差分與邊界拋錯)
+                h_v = min(0.01, max(1e-4, volatility * 0.5), max(1e-4, 4.99 - volatility))
+                vega_up = self.am_pricer.calculate_american_price(
                     stock_price=stock_price,
                     strike_price=strike_price,
                     risk_free_rate=risk_free_rate,
                     time_to_expiration=time_to_expiration,
-                    volatility=volatility + 0.01,
+                    volatility=volatility + h_v,
                     option_type=option_type,
                     dividend_yield=dividend_yield,
                     discrete_dividends=discrete_dividends,
                     steps=500
                 )
-                vega = max(0.0, vega_bump_res.american_price - am_result.american_price)
-                
-                # 計算 Rho (Bump 1%)
-                rho_bump_res = self.am_pricer.calculate_american_price(
+                vega_dn = self.am_pricer.calculate_american_price(
                     stock_price=stock_price,
                     strike_price=strike_price,
-                    risk_free_rate=risk_free_rate + 0.01,
+                    risk_free_rate=risk_free_rate,
+                    time_to_expiration=time_to_expiration,
+                    volatility=max(1e-4, volatility - h_v),
+                    option_type=option_type,
+                    dividend_yield=dividend_yield,
+                    discrete_dividends=discrete_dividends,
+                    steps=500
+                )
+                denom_v = (volatility + h_v) - max(1e-4, volatility - h_v)
+                vega = ((vega_up.american_price - vega_dn.american_price) / denom_v) * 0.01 if denom_v > 0 else 0.0
+                
+                # 計算 Rho (中央差分)
+                h_r = min(0.01, max(1e-4, 0.49 - risk_free_rate))
+                rho_up = self.am_pricer.calculate_american_price(
+                    stock_price=stock_price,
+                    strike_price=strike_price,
+                    risk_free_rate=risk_free_rate + h_r,
                     time_to_expiration=time_to_expiration,
                     volatility=volatility,
                     option_type=option_type,
@@ -887,7 +901,19 @@ class GreeksCalculator:
                     discrete_dividends=discrete_dividends,
                     steps=500
                 )
-                rho = rho_bump_res.american_price - am_result.american_price
+                rho_dn = self.am_pricer.calculate_american_price(
+                    stock_price=stock_price,
+                    strike_price=strike_price,
+                    risk_free_rate=max(-0.09, risk_free_rate - h_r),
+                    time_to_expiration=time_to_expiration,
+                    volatility=volatility,
+                    option_type=option_type,
+                    dividend_yield=dividend_yield,
+                    discrete_dividends=discrete_dividends,
+                    steps=500
+                )
+                denom_r = (risk_free_rate + h_r) - max(-0.09, risk_free_rate - h_r)
+                rho = ((rho_up.american_price - rho_dn.american_price) / denom_r) * 0.01 if denom_r > 0 else 0.0
                 
             else:
                 # 歐式期權離散股息處理 (John Hull Ch. 15)

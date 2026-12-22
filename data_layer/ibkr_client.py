@@ -978,7 +978,21 @@ class IBKRClient:
         # 週末不是 RTH (週六=5, 週日=6)
         if weekday >= 5:
             return False
-        
+
+        # 檢查美股休市日曆（如聖誕節、感恩節、獨立日）
+        try:
+            from utils.options_calendar import _cached_nyse_calendar
+            cal = _cached_nyse_calendar()
+            today_str = now_et.date().isoformat()
+            sched = cal.schedule(start_date=today_str, end_date=today_str)
+            if sched is None or len(sched) == 0:
+                return False
+            close_ts = sched.iloc[0]["market_close"]
+            close_et = close_ts.to_pydatetime().astimezone(ET_TIMEZONE) if hasattr(close_ts, "to_pydatetime") else close_ts.astimezone(ET_TIMEZONE)
+            return RTH_START <= current_time <= min(RTH_END, close_et.time())
+        except Exception:
+            pass
+
         # 檢查時間範圍
         return RTH_START <= current_time <= RTH_END
     
@@ -1232,9 +1246,17 @@ class IBKRClient:
         for key in ['delta', 'gamma', 'theta', 'vega']:
             prev_val = prev.get(key)
             curr_val = curr.get(key)
-            if prev_val is not None and curr_val is not None:
-                if abs(prev_val - curr_val) > tolerance:
-                    return False
+            if prev_val is None or curr_val is None:
+                return False
+            try:
+                pv = float(prev_val)
+                cv = float(curr_val)
+            except (TypeError, ValueError):
+                return False
+            if not (math.isfinite(pv) and math.isfinite(cv)):
+                return False
+            if abs(pv - cv) > tolerance:
+                return False
         return True
     
     # ========================================================================
@@ -1601,6 +1623,12 @@ class IBKRClient:
                     if exp_str == target_exp_str:
                         matching_chains.append(chain)
             if matching_chains:
+                standard_chains = [
+                    c for c in matching_chains
+                    if str(getattr(c, 'tradingClass', '') or '').strip().upper() == ticker.upper()
+                ]
+                if standard_chains:
+                    matching_chains = standard_chains
                 matching_chain = matching_chains[0]
             
             if not matching_chain:
@@ -2118,8 +2146,8 @@ class IBKRClient:
             return False
         try:
             p = float(price)
-            # 檢查 NaN
-            if not math.isfinite(p):
+            # 檢查 NaN、Inf 與 IBKR DBL_MAX sentinel (1.797e308)
+            if not math.isfinite(p) or p >= 1e300:
                 return False
             # 檢查負數和 -1（IBKR 用 -1 表示無數據）
             if p < 0:
