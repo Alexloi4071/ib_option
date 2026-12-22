@@ -297,15 +297,34 @@ class MomentumFilter:
             else:
                 return {'score': None, 'trend': None}
             
+            # Weight volume surge by recent 10-day price direction so panic selloffs
+            # do not inflate bullish volume momentum.
+            price_direction_10d = 0.0
+            if 'Close' in data.columns and len(data['Close']) >= 10:
+                close_start = float(data['Close'].iloc[-10])
+                close_end = float(data['Close'].iloc[-1])
+                if close_start > 0:
+                    ret_10d = (close_end - close_start) / close_start
+                    if ret_10d > 0.005:
+                        price_direction_10d = 1.0
+                    elif ret_10d < -0.005:
+                        price_direction_10d = -1.0
+
+            signed_volume_ratio = volume_ratio * price_direction_10d if price_direction_10d != 0.0 else 0.0
+
             # 轉換為0-1得分
             # 假設±50%為極端值
-            score = self._normalize_percentage(volume_ratio, max_value=50.0)
+            score = self._normalize_percentage(signed_volume_ratio, max_value=50.0)
             
-            logger.debug(f"  成交量動量: 趨勢={volume_ratio:.2f}%, 得分={score:.4f}")
+            logger.debug(
+                f"  成交量動量: 趨勢={volume_ratio:.2f}%, 方向={price_direction_10d:+.0f}, 得分={score:.4f}"
+            )
             
             return {
                 'score': score,
-                'trend': volume_ratio
+                'trend': volume_ratio,
+                'signed_trend': signed_volume_ratio,
+                'price_direction_10d': price_direction_10d,
             }
             
         except Exception as e:

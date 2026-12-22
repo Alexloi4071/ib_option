@@ -3275,8 +3275,18 @@ class DataFetcher:
             return target.copy()
 
         result = target.copy()
+        target_has_div_rate = result.get('dividend_rate') is not None
 
         for key, value in source.items():
+            # Never mix dividend_rate from one provider with dividend_rate_unit from another.
+            if key == 'dividend_rate_unit' and target_has_div_rate:
+                continue
+            if key == 'dividend_rate' and not target_has_div_rate and value is not None:
+                result['dividend_rate'] = value
+                if source.get('dividend_rate_unit') is not None:
+                    result['dividend_rate_unit'] = source.get('dividend_rate_unit')
+                target_has_div_rate = True
+                continue
             # Only copy from source if target doesn't have this field or it's None
             if key not in result or result[key] is None:
                 result[key] = value
@@ -3951,14 +3961,40 @@ class DataFetcher:
                 'sector': info.get('sector'),
                 'industry': info.get('industry'),
                 'company_name': info.get('longName') or info.get('shortName'),
-                'profit_margin': self._to_finite_number(info.get('profitMargins'), default=None),
-                'operating_margin': self._to_finite_number(info.get('operatingMargins'), default=None),
-                'roe': self._to_finite_number(info.get('returnOnEquity'), default=None),
-                'roa': self._to_finite_number(info.get('returnOnAssets'), default=None),
-                'debt_eq': self._to_finite_number(info.get('debtToEquity'), default=None),
-                'insider_own': self._to_finite_number(info.get('heldPercentInsiders'), default=None),
-                'inst_own': self._to_finite_number(info.get('heldPercentInstitutions'), default=None),
-                'short_float': self._to_finite_number(info.get('shortPercentOfFloat'), default=None),
+                # Normalize yfinance decimal margins/ownership (*100) and percentage D/E (/100)
+                # to match Finviz / Module 20 units.
+                'profit_margin': (
+                    round(self._to_finite_number(info.get('profitMargins'), default=None) * 100.0, 4)
+                    if self._to_finite_number(info.get('profitMargins'), default=None) is not None else None
+                ),
+                'operating_margin': (
+                    round(self._to_finite_number(info.get('operatingMargins'), default=None) * 100.0, 4)
+                    if self._to_finite_number(info.get('operatingMargins'), default=None) is not None else None
+                ),
+                'roe': (
+                    round(self._to_finite_number(info.get('returnOnEquity'), default=None) * 100.0, 4)
+                    if self._to_finite_number(info.get('returnOnEquity'), default=None) is not None else None
+                ),
+                'roa': (
+                    round(self._to_finite_number(info.get('returnOnAssets'), default=None) * 100.0, 4)
+                    if self._to_finite_number(info.get('returnOnAssets'), default=None) is not None else None
+                ),
+                'debt_eq': (
+                    round(self._to_finite_number(info.get('debtToEquity'), default=None) / 100.0, 4)
+                    if self._to_finite_number(info.get('debtToEquity'), default=None) is not None else None
+                ),
+                'insider_own': (
+                    round(self._to_finite_number(info.get('heldPercentInsiders'), default=None) * 100.0, 4)
+                    if self._to_finite_number(info.get('heldPercentInsiders'), default=None) is not None else None
+                ),
+                'inst_own': (
+                    round(self._to_finite_number(info.get('heldPercentInstitutions'), default=None) * 100.0, 4)
+                    if self._to_finite_number(info.get('heldPercentInstitutions'), default=None) is not None else None
+                ),
+                'short_float': (
+                    round(self._to_finite_number(info.get('shortPercentOfFloat'), default=None) * 100.0, 4)
+                    if self._to_finite_number(info.get('shortPercentOfFloat'), default=None) is not None else None
+                ),
                 'data_source': DataSource.YFINANCE,
             }
             if any(
@@ -4962,7 +4998,8 @@ class DataFetcher:
                 quote_usable_for_execution=yahoo_stock_data.get('quote_usable_for_execution'),
                 rejection_reason=yahoo_stock_data.get('quote_freshness_warning'),
             )
-            stock_data = self._merge_with_priority(yahoo_stock_data, stock_data or {})
+            # Keep existing higher-priority source (e.g. IBKR) as primary target; yfinance only fills gaps.
+            stock_data = self._merge_with_priority(stock_data or {}, yahoo_stock_data)
             stock_data = apply_preferred_fundamentals(stock_data)
             stock_data = self._enforce_stock_quote_freshness(stock_data)
 
@@ -5297,7 +5334,9 @@ class DataFetcher:
                 self._record_fallback_failure('historical_data', 'Yahoo Finance V2', str(e))
 
         # 方案4: Alpha Vantage（第五優先級）
-        if hasattr(self, 'alpha_vantage_client') and self.alpha_vantage_client:
+        # 方案4: 降級到 Alpha Vantage (僅限日線；避免將日線誤標為盤中 K 線)
+        is_intraday_request = str(interval or '1d').strip().lower() not in {'1d', '1day', 'day', 'daily', '1wk', '1mo'}
+        if hasattr(self, 'alpha_vantage_client') and self.alpha_vantage_client and not is_intraday_request:
             try:
                 logger.info(f"  使用 Alpha Vantage 獲取歷史數據...")
 
@@ -5328,8 +5367,8 @@ class DataFetcher:
         # 2025-12-07: yfinance 已提升到第二優先級，不需要在這裡重複嘗試
         logger.info("  yfinance 已在上面嘗試過，降級到 Massive API...")
 
-        # 方案6: 降級到 Massive API
-        if hasattr(self, 'massive_api_client') and self.massive_api_client:
+        # 方案6: 降級到 Massive API (僅限日線)
+        if hasattr(self, 'massive_api_client') and self.massive_api_client and not is_intraday_request:
             try:
                 logger.info(f"  使用 Massive API 獲取歷史數據...")
 
@@ -5360,8 +5399,8 @@ class DataFetcher:
                 self._record_api_failure('Massive API', f"get_historical_data: {e}")
                 self._record_fallback_failure('historical_data', 'Massive API', str(e))
 
-        # 方案7: 降級到 RapidAPI（最後備用）
-        if hasattr(self, 'rapidapi_client') and self.rapidapi_client:
+        # 方案7: 降級到 RapidAPI（最後備用；僅限日線）
+        if hasattr(self, 'rapidapi_client') and self.rapidapi_client and not is_intraday_request:
             try:
                 logger.info(f"  使用 RapidAPI 獲取歷史數據...")
 
@@ -6203,7 +6242,8 @@ class DataFetcher:
                 return None
             stock_price = stock_info['current_price']
 
-            # 獲取市場期權價格
+            # 獲取市場期權價格（優先 mid / markPrice，最後才退回可能過期的 lastPrice）
+            used_stale_last_price = False
             if market_price is None:
                 try:
                     option_chain = self.get_option_chain(ticker, expiration)
@@ -6211,8 +6251,22 @@ class DataFetcher:
                         df = option_chain['calls'] if option_type.upper() == 'C' else option_chain['puts']
                         matching_options = df[df['strike'] == strike]
                         if not matching_options.empty:
-                            market_price = float(matching_options.iloc[0]['lastPrice'])
-                            logger.info(f"  * 市場價格: ${market_price:.2f}")
+                            row = matching_options.iloc[0]
+                            bid_v = self._to_finite_number(row.get('bid'), default=None)
+                            ask_v = self._to_finite_number(row.get('ask'), default=None)
+                            mark_v = self._to_finite_number(row.get('markPrice'), default=None)
+                            last_v = self._to_finite_number(row.get('lastPrice'), default=None)
+                            if bid_v is not None and ask_v is not None and bid_v > 0 and ask_v >= bid_v:
+                                market_price = (bid_v + ask_v) / 2.0
+                            elif mark_v is not None and mark_v > 0:
+                                market_price = mark_v
+                            elif last_v is not None and last_v > 0:
+                                market_price = last_v
+                                used_stale_last_price = True
+                            if market_price is None:
+                                logger.error(f"  x 行使價 {strike} 缺少有效期權報價")
+                                return None
+                            logger.info(f"  * 市場價格: ${market_price:.2f} ({'stale lastPrice' if used_stale_last_price else 'mid/mark'})")
                         else:
                             logger.error(f"  x 未找到行使價 {strike} 的期權價格")
                             return None
@@ -6275,11 +6329,14 @@ class DataFetcher:
                     recommended_iv = (api_iv + calculated_iv) / 2  # 使用平均值
                     data_source = "API + Calculated (Average)"
                 else:
-                    logger.warning(f"  ! 驗證失敗（差異 {iv_difference_percent:.1f}% >= 5%）")
-                    # 如果反推收斂，優先使用反推值
-                    if converged:
-                        recommended_iv = calculated_iv
-                        data_source = "Calculated (API Validation Failed)"
+                    logger.warning(f"  ! 驗證差異 {iv_difference_percent:.1f}% >= 5%")
+                    # 不要用過期 lastPrice 或無股息反推去覆蓋 IBKR/API 官方模型 IV
+                    if used_stale_last_price:
+                        recommended_iv = api_iv
+                        data_source = "API (Ignored Stale LastPrice Fallback)"
+                    elif converged:
+                        recommended_iv = api_iv
+                        data_source = "API (Divergence Warning vs Local IV)"
                     else:
                         recommended_iv = api_iv
                         data_source = "API (Calculation Not Converged)"

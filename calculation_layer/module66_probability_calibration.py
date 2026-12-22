@@ -81,7 +81,61 @@ class ProbabilityCalibrator:
             self._apply_isotonic_adjustment(calibration)
 
         calibration["diagnostics"] = self.build_diagnostics(records, calibration)
+        calibration["out_of_sample_diagnostics"] = self.evaluate_chronological_oos(records)
         return calibration
+
+    def evaluate_chronological_oos(
+        self,
+        records: List[Dict[str, Any]],
+        *,
+        train_fraction: float = 0.7,
+    ) -> Dict[str, Any]:
+        """Evaluate out-of-sample Brier score by fitting on earlier records and scoring later records."""
+        usable = [
+            rec for rec in records
+            if self._extract_confidence(rec) in self.CONFIDENCE_ORDER
+            and parse_optional_bool(self._extract_strategy_suitable(rec)) is not None
+        ]
+        if len(usable) < max(4, self.min_bucket_samples + 1):
+            return {
+                "status": "insufficient_samples",
+                "train_sample_count": 0,
+                "oos_sample_count": 0,
+                "oos_brier_score": None,
+                "raw_oos_brier_score": None,
+            }
+        usable.sort(key=lambda r: str(r.get("analysis_timestamp") or r.get("timestamp") or r.get("date") or ""))
+        split_idx = max(1, min(len(usable) - 1, int(round(len(usable) * float(train_fraction)))))
+        train_records = usable[:split_idx]
+        test_records = usable[split_idx:]
+        buckets: Dict[str, List[bool]] = {"High": [], "Medium": [], "Low": []}
+        for rec in train_records:
+            conf = self._extract_confidence(rec)
+            ok = parse_optional_bool(self._extract_strategy_suitable(rec))
+            if conf in buckets and ok is not None:
+                buckets[conf].append(ok)
+        cal_sq_err: List[float] = []
+        raw_sq_err: List[float] = []
+        for rec in test_records:
+            conf = self._extract_confidence(rec)
+            ok = parse_optional_bool(self._extract_strategy_suitable(rec))
+            if conf not in buckets or ok is None:
+                continue
+            y = 1.0 if ok else 0.0
+            raw_p = self.DEFAULT_PRIORS[conf]
+            raw_sq_err.append((raw_p - y) ** 2)
+            if len(buckets[conf]) >= self.min_bucket_samples:
+                cal_p = sum(1 for item in buckets[conf] if item) / len(buckets[conf])
+                cal_sq_err.append((cal_p - y) ** 2)
+        return {
+            "status": "available" if cal_sq_err else "insufficient_bucket_samples",
+            "diagnostic_scope": "chronological_holdout_oos",
+            "train_sample_count": len(train_records),
+            "oos_sample_count": len(test_records),
+            "oos_calibrated_scored_count": len(cal_sq_err),
+            "oos_brier_score": round(sum(cal_sq_err) / len(cal_sq_err), 6) if cal_sq_err else None,
+            "raw_oos_brier_score": round(sum(raw_sq_err) / len(raw_sq_err), 6) if raw_sq_err else None,
+        }
 
     def calibrate_recommendation(
         self,

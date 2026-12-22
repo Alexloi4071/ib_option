@@ -300,7 +300,8 @@ def test_run_complete_analysis_ignores_ambiguous_dividend_rate_and_uses_canonica
     assert result['message'] == 'stop_after_dividend'
     assert system._prepare_analysis_data.return_value['dividend_yield'] == 0.0
     system.fetcher.get_dividend_yield.assert_called_once_with('GPRO')
-    system.fetcher.get_discrete_dividends.assert_called_once_with('GPRO')
+    # Redundant pre-M1 get_discrete_dividends() call was removed; dividends are fetched once via get_option_dividend_inputs().
+    system.fetcher.get_discrete_dividends.assert_not_called()
 
 
 def test_normalize_dividend_yield_requires_explicit_units():
@@ -350,7 +351,8 @@ def test_run_complete_analysis_normalizes_percent_style_stock_dividend_rate(monk
     assert result['message'] == 'stop_after_dividend'
     assert prepared_payload['dividend_yield'] == 0.0042
     system.fetcher.get_dividend_yield.assert_not_called()
-    system.fetcher.get_discrete_dividends.assert_called_once_with('QQQ')
+    # Redundant pre-M1 get_discrete_dividends() call was removed; dividends are fetched once via get_option_dividend_inputs().
+    system.fetcher.get_discrete_dividends.assert_not_called()
 
 
 def test_intraday_phase8_availability_differentiates_vwap_and_orb_thresholds():

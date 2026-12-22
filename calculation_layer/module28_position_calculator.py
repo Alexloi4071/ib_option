@@ -544,6 +544,7 @@ class PositionCalculator:
         risk_free_rate: float = 0.0,
         dividend_yield: float = 0.0,
         iv_shift_decimal: float = 0.0,
+        exit_slippage_pct: float = 0.0,
         contract_multiplier: Optional[int] = 100,
         use_american: bool = False,
         american_steps: int = 100,
@@ -561,11 +562,12 @@ class PositionCalculator:
         try:
             rem_days = float(remaining_days_at_exit)
             iv_shift = float(iv_shift_decimal)
+            exit_slip = max(0.0, min(0.5, float(exit_slippage_pct)))
             r_rate = float(risk_free_rate)
             q_yield = float(dividend_yield)
         except (TypeError, ValueError):
             return {"status": "unavailable", "reason": "invalid_numeric_scenario_inputs"}
-        if not all(math.isfinite(x) for x in (rem_days, iv_shift, r_rate, q_yield)) or rem_days < 0:
+        if not all(math.isfinite(x) for x in (rem_days, iv_shift, exit_slip, r_rate, q_yield)) or rem_days < 0:
             return {"status": "unavailable", "reason": "invalid_remaining_days_or_rates"}
 
         target_v = PositionCalculator._positive_amount(underlying_target_price)
@@ -619,11 +621,14 @@ class PositionCalculator:
             if spot_val is None:
                 return None
             est_prem = _price_at(spot_val)
-            pnl_per_share = sign * (est_prem - entry_v)
+            # Long exits sell (receive less with slippage); short exits buy back (pay more with slippage).
+            exec_exit_prem = max(0.0, est_prem * (1.0 - exit_slip)) if is_long else est_prem * (1.0 + exit_slip)
+            pnl_per_share = sign * (exec_exit_prem - entry_v)
             return {
                 "scenario": label,
                 "underlying_price": round(spot_val, 4),
                 "estimated_option_premium": round(est_prem, 4),
+                "exit_premium_after_slippage": round(exec_exit_prem, 4),
                 "pnl_per_share": round(pnl_per_share, 4),
                 "pnl_per_contract": round(pnl_per_share * multiplier, 2) if has_mult else None,
                 "return_pct_on_entry_premium": round(pnl_per_share / entry_v * 100.0, 2),

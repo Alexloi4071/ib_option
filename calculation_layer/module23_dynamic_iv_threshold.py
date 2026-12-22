@@ -186,11 +186,22 @@ class DynamicIVThresholdCalculator:
                     warning='缺少有效 current_iv，無法計算 IV 閾值',
                 )
             
-            # 修復：確保 current_iv 是百分比形式
-            # 如果 current_iv < 1.0，則認為是小數形式，轉換為百分比
-            if current_iv < 1.0:
+            # 優先使用顯式單位參數；僅在未提供單位時回退至舊有 < 1.0 小數推斷並記錄警告
+            explicit_unit = None
+            if hasattr(self, '_explicit_iv_unit'):
+                explicit_unit = self._explicit_iv_unit
+            if explicit_unit == 'decimal':
+                current_iv = float(current_iv) * 100.0
+            elif explicit_unit == 'percent':
+                current_iv = float(current_iv)
+            elif current_iv < 1.0:
                 current_iv = current_iv * 100.0
-                logger.info(f"  當前IV格式轉換: 小數 -> 百分比")
+                logger.info("  當前IV格式轉換: 小數 -> 百分比（建議改傳顯式 unit='decimal'/'percent'）")
+            elif current_iv <= 5.0:
+                logger.warning(
+                    "  當前IV %.4f 處於歧義區間 (1.0–5.0)：無顯式單位時按百分比處理，若原值為高IV小數請改用 strict_decimal_vol(unit='decimal')",
+                    float(current_iv),
+                )
             
             logger.info(f"  當前IV: {current_iv:.2f}%")
             

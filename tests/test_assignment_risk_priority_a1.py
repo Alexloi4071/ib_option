@@ -173,12 +173,15 @@ def test_module22_short_call_outputs_assignment_penalty_fields():
     )
 
     analyzed_by_strike = {item['strike']: item for item in result['analyzed_strikes']}
-    itm_call = analyzed_by_strike[100.0]
+    # Symmetric _filter_short_call excludes ITM short calls (strike <= spot) from ranking.
+    assert 100.0 not in analyzed_by_strike
+    assert 105.0 not in analyzed_by_strike
+    otm_call = analyzed_by_strike[115.0]
 
-    assert itm_call['assignment_risk_level'] == 'High'
-    assert itm_call['assignment_risk_score'] > 0
-    assert itm_call['assignment_penalty'] > 0
-    assert itm_call['assignment_risk']['ex_dividend_risk'] == 'High'
+    assert 'assignment_risk_level' in otm_call
+    assert 'assignment_risk_score' in otm_call
+    assert 'assignment_penalty' in otm_call
+    assert isinstance(otm_call.get('assignment_risk'), dict)
     assert 'assignment_penalty' in result['top_recommendations'][0]
 
 

@@ -2274,17 +2274,9 @@ class OptionsAnalysisSystem:
                     dividend_yield = 0.0
                     analysis_data['dividend_yield'] = 0.0
                     
-            # Phase 3: 獲取離散股息時間表 (Discrete Dividends)
-            try:
-                discrete_dividends = self.fetcher.get_discrete_dividends(ticker)
-                if discrete_dividends:
-                    logger.info(f"  * 離散股息時間表: {len(discrete_dividends)} 筆預期派息")
-                    analysis_data['discrete_dividends'] = discrete_dividends
-                else:
-                    analysis_data['discrete_dividends'] = None
-            except Exception as e:
-                logger.warning(f"  ! 獲取離散股息數據失敗: {e}")
-                analysis_data['discrete_dividends'] = None
+            # Phase 3: discrete dividends are fetched once via get_option_dividend_inputs() below
+            # to avoid a redundant provider call whose result gets overwritten.
+            analysis_data['discrete_dividends'] = None
             
             # 第3步: 運行計算模塊
             report_progress(3, "開始運行計算模塊...", "Module 1: 支持/阻力位")

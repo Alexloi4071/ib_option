@@ -112,6 +112,7 @@ class RecommendationValidationReport:
             },
             "purged_cv_backtest": backtest,
             "calibration_model": calibration,
+            "out_of_sample_calibration": calibration.get("out_of_sample_diagnostics"),
             "improvement_summary": {},
             "regressions": [],
             "unknowns": [],

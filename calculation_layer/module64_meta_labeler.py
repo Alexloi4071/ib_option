@@ -134,6 +134,11 @@ class MetaLabeler:
                     "Underlying-only label is not used as an option-strategy suitability target."
                 )
 
+        pnl_percent_denom = (
+            entry_option
+            if (entry_option is not None and entry_option > 0 and pnl_basis in {"option_price_short", "option_price_long", "explicit"})
+            else entry
+        )
         outcome = {
             "status": "labeled",
             "label_timestamp": label_timestamp or datetime.now(timezone.utc).isoformat(),
@@ -157,9 +162,14 @@ class MetaLabeler:
             "realized_pnl_basis": pnl_basis,
             "realized_pnl": round(realized_pnl_float, 6) if realized_pnl_float is not None else None,
             "realized_pnl_percent": (
-                round((realized_pnl_float / entry) * 100.0, 6)
-                if realized_pnl_float is not None and entry not in (None, 0)
+                round((realized_pnl_float / pnl_percent_denom) * 100.0, 6)
+                if realized_pnl_float is not None and pnl_percent_denom not in (None, 0)
                 else None
+            ),
+            "realized_pnl_percent_basis": (
+                "option_entry_price"
+                if pnl_percent_denom is entry_option and entry_option not in (None, 0)
+                else "underlying_entry_price"
             ),
             "max_adverse_excursion": round(max_adverse, 6) if max_adverse is not None else None,
             "max_favorable_excursion": round(max_favorable, 6) if max_favorable is not None else None,

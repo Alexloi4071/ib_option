@@ -705,10 +705,17 @@ class MultiExpiryAnalyzer:
 
             theta_daily = max(-theta_daily, 0.0) if theta_available else None
             theta_pct = (theta_daily / premium) * 100 if theta_daily is not None and premium > 0 else None
+            annualized_return_basis = None
             if strategy_type.startswith("short"):
+                if strategy_type == "short_call" and current_price and current_price > 0:
+                    collateral_denom = current_price
+                    annualized_return_basis = "covered_call_spot"
+                else:
+                    collateral_denom = strike
+                    annualized_return_basis = "cash_secured_strike"
                 annualized_return = (
-                    (premium / strike) / time_to_expiration_years * 100
-                    if strike > 0 else 0.0
+                    (premium / collateral_denom) / time_to_expiration_years * 100
+                    if collateral_denom > 0 else 0.0
                 )
                 delta_leverage_proxy = None
             else:
@@ -748,6 +755,7 @@ class MultiExpiryAnalyzer:
                 "theta_daily": round(theta_daily, 4) if theta_daily is not None else None,
                 "theta_pct": round(theta_pct, 2) if theta_pct is not None else None,
                 "annualized_return": round(annualized_return, 2) if annualized_return is not None else None,
+                "annualized_return_basis": annualized_return_basis,
                 "delta_leverage_proxy": (
                     round(delta_leverage_proxy, 2)
                     if delta_leverage_proxy is not None else None

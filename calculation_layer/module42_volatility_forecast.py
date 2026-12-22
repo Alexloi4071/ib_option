@@ -146,10 +146,11 @@ class VolatilityForecastEnsemble:
             elif variance_ratio <= 0.85:
                 expiry_bias += 0.01
 
+        # Mean-reversion bias: inverted term structure (near IV > far IV) drifts down.
         if curve_regime == "inverted":
-            expiry_bias += 0.005
-        elif curve_regime == "upward_sloping":
             expiry_bias -= 0.005
+        elif curve_regime == "upward_sloping":
+            expiry_bias += 0.005
 
         if surface_anchor is not None and iv_decimal is not None:
             surface_gap = iv_decimal - surface_anchor
@@ -198,12 +199,13 @@ class VolatilityForecastEnsemble:
             "event_vol_crush_module": event_module if event_module else None,
         }
 
+        # Balance realized anchor (50%) against implied anchors (50% total) to avoid triple-counting IV.
         candidate = _weighted_average(
             [
-                (0.35, realized_anchor),
-                (0.25, iv_decimal),
-                (0.20, smile_anchor),
-                (0.20, surface_anchor),
+                (0.50, realized_anchor),
+                (0.20, iv_decimal),
+                (0.15, smile_anchor),
+                (0.15, surface_anchor),
             ]
         )
         if candidate is None:

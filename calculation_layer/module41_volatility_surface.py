@@ -72,11 +72,15 @@ class VolatilitySurface:
                 logger.warning("Not enough valid data points to build Volatility Surface.")
                 return False
                 
-            # Use Moneyness (K / S) instead of absolute strike for better interpolation
+            # Use log-moneyness k = log(K / S) and time T = dte / 365.0 with
+            # total implied variance w = sigma^2 * T (Gatheral / Hull Ch. 20)
             valid_df['moneyness'] = valid_df['strike'] / current_stock_price
+            valid_df['log_moneyness'] = np.log(valid_df['moneyness'])
+            valid_df['t_years'] = valid_df['dte'] / 365.0
+            valid_df['total_variance'] = (valid_df['implied_volatility'] ** 2) * valid_df['t_years']
             valid_df = (
                 valid_df
-                .groupby(['moneyness', 'dte'], as_index=False)['implied_volatility']
+                .groupby(['moneyness', 'dte'], as_index=False)[['implied_volatility', 'log_moneyness', 't_years', 'total_variance']]
                 .median()
                 .sort_values(['dte', 'moneyness'])
                 .reset_index(drop=True)
@@ -85,11 +89,13 @@ class VolatilitySurface:
             # Store data
             self.surface_data = valid_df
             
-            # Prepare grid for 2D interpolation
-            # We use moneyness and 'dte' (days to expiry)
+            # Prepare grid for 2D total-variance interpolation in (log(K/S), T)
             self._x_moneyness = valid_df['moneyness'].values
+            self._x_log_moneyness = valid_df['log_moneyness'].values
             self._y_dte = valid_df['dte'].values
+            self._y_t_years = valid_df['t_years'].values
             self._z_iv = valid_df['implied_volatility'].values
+            self._z_total_var = valid_df['total_variance'].values
             self._unique_dtes = np.sort(valid_df['dte'].unique())
             self._unique_moneyness = np.sort(valid_df['moneyness'].unique())
 
@@ -98,19 +104,19 @@ class VolatilitySurface:
             if len(self._unique_dtes) == 1 and len(self._unique_moneyness) >= 2:
                 smile_df = (
                     valid_df
-                    .groupby('moneyness', as_index=False)['implied_volatility']
+                    .groupby('log_moneyness', as_index=False)['total_variance']
                     .median()
-                    .sort_values('moneyness')
+                    .sort_values('log_moneyness')
                 )
                 self._single_dte = float(self._unique_dtes[0])
                 self._smile_interp = interp1d(
-                    smile_df['moneyness'].values,
-                    smile_df['implied_volatility'].values,
+                    smile_df['log_moneyness'].values,
+                    smile_df['total_variance'].values,
                     kind='linear',
                     bounds_error=False,
                     fill_value=(
-                        float(smile_df['implied_volatility'].iloc[0]),
-                        float(smile_df['implied_volatility'].iloc[-1]),
+                        float(smile_df['total_variance'].iloc[0]),
+                        float(smile_df['total_variance'].iloc[-1]),
                     ),
                     assume_sorted=True,
                 )
@@ -148,6 +154,8 @@ class VolatilitySurface:
             if strike <= 0 or time_to_expiration_days <= 0 or current_stock_price <= 0:
                 raise ValueError("surface query values must be positive")
             target_moneyness = strike / current_stock_price
+            target_log_m = float(np.log(target_moneyness))
+            target_t = time_to_expiration_days / 365.0
             if self.fit_mode == 'smile_fallback' and self._smile_interp is not None:
                 warnings = []
                 status = "smile_only"
@@ -156,18 +164,30 @@ class VolatilitySurface:
                 if target_moneyness < self._unique_moneyness.min() or target_moneyness > self._unique_moneyness.max():
                     warnings.append("smile_extrapolation_clamped")
                     status = "extrapolated"
-                return {"iv": float(self._smile_interp(target_moneyness)), "status": status, "warnings": warnings}
+                base_t = max(float(self._single_dte) / 365.0, 1e-12)
+                total_var = max(float(self._smile_interp(target_log_m)), 0.0)
+                iv_est = float(np.sqrt(total_var / base_t))
+                return {"iv": iv_est, "status": status, "warnings": warnings, "interpolation_space": "total_variance_log_moneyness"}
 
-            points = np.column_stack((self._x_moneyness, self._y_dte))
-            xi = np.array([[target_moneyness, time_to_expiration_days]])
-            interpolated_iv = griddata(points=points, values=self._z_iv, xi=xi, method='linear', rescale=True)
+            points = np.column_stack((self._x_log_moneyness, self._y_t_years))
+            xi = np.array([[target_log_m, target_t]])
+            interp_w = griddata(points=points, values=self._z_total_var, xi=xi, method='linear', rescale=True)
             warnings = []
             status = "interpolated"
-            if np.isnan(interpolated_iv[0]):
-                interpolated_iv = griddata(points=points, values=self._z_iv, xi=xi, method='nearest', rescale=True)
+            if np.isnan(interp_w[0]):
+                interp_w = griddata(points=points, values=self._z_total_var, xi=xi, method='nearest', rescale=True)
                 status = "extrapolated"
                 warnings.append("surface_extrapolation_nearest")
-            return {"iv": float(interpolated_iv[0]), "status": status, "warnings": warnings}
+            total_var = float(interp_w[0])
+            if total_var <= 0 or target_t <= 0:
+                return {"iv": None, "status": "unavailable", "warnings": warnings + ["non_positive_total_variance"]}
+            if status == "extrapolated":
+                # For nearest extrapolation on T, convert using the matched node's T to avoid artificial scaling.
+                nearest_iv = griddata(points=points, values=self._z_iv, xi=xi, method='nearest', rescale=True)
+                iv_est = float(nearest_iv[0])
+            else:
+                iv_est = float(np.sqrt(total_var / target_t))
+            return {"iv": iv_est, "status": status, "warnings": warnings, "interpolation_space": "total_variance_log_moneyness"}
         except Exception as exc:
             logger.error("Error interpolating IV from surface: %s", exc)
             return {"iv": None, "status": "unavailable", "warnings": ["surface_query_invalid"]}
@@ -215,15 +235,52 @@ class VolatilitySurface:
             'implied_volatility': ivs
         })
 
+    def check_no_arbitrage(self) -> Dict[str, int]:
+        """Count basic static calendar-spread (dw/dT < 0) and discrete slope violations."""
+        if not self._is_fitted or self.surface_data is None or self.surface_data.empty:
+            return {"calendar_violations": 0, "butterfly_concave_violations": 0}
+        cal_violations = 0
+        bfly_violations = 0
+        df = self.surface_data
+        # Calendar check: at equal moneyness, total variance w must be non-decreasing in T.
+        for _, grp in df.groupby('moneyness'):
+            if len(grp) < 2:
+                continue
+            g = grp.sort_values('t_years')
+            dw = np.diff(g['total_variance'].values)
+            cal_violations += int(np.sum(dw < -1e-6))
+        # Discrete convexity proxy on total variance across sorted log-moneyness per expiry.
+        for _, grp in df.groupby('dte'):
+            if len(grp) < 3:
+                continue
+            g = grp.sort_values('log_moneyness')
+            k = g['log_moneyness'].values
+            w = g['total_variance'].values
+            for i in range(1, len(k) - 1):
+                dk1 = k[i] - k[i - 1]
+                dk2 = k[i + 1] - k[i]
+                if dk1 > 1e-8 and dk2 > 1e-8:
+                    slope1 = (w[i] - w[i - 1]) / dk1
+                    slope2 = (w[i + 1] - w[i]) / dk2
+                    if slope2 - slope1 < -1e-3:
+                        bfly_violations += 1
+        return {
+            "calendar_violations": cal_violations,
+            "butterfly_concave_violations": bfly_violations,
+        }
+
     def describe(self, current_stock_price: Optional[float] = None, dte: Optional[float] = None) -> Dict[str, Optional[float]]:
         """Return a lightweight serializable summary for downstream modules and reports."""
         summary: Dict[str, Optional[float]] = {
             'status': 'available' if self._is_fitted else 'unavailable',
             'fit_mode': self.fit_mode,
+            'interpolation_space': 'total_variance_log_moneyness',
             'data_points': int(len(self.surface_data)) if self.surface_data is not None else 0,
             'unique_dtes': int(len(self._unique_dtes)),
             'unique_moneyness_points': int(len(self._unique_moneyness)),
         }
+        if self._is_fitted:
+            summary['arbitrage_checks'] = self.check_no_arbitrage()
         if self.surface_data is not None and not self.surface_data.empty:
             summary['min_dte'] = float(self.surface_data['dte'].min())
             summary['max_dte'] = float(self.surface_data['dte'].max())
