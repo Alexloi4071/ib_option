@@ -910,7 +910,8 @@ class GreeksCalculator:
                 
                 sqrt_t = math.sqrt(time_to_expiration)
                 discount_factor = math.exp(-risk_free_rate * time_to_expiration)
-                option_type_lower = option_type.lower()
+                option_type_raw = option_type.lower().strip()
+                option_type_lower = 'call' if option_type_raw in ('call', 'c') else 'put'
                 
                 # 計算所有歐式 Greeks
                 # Delta

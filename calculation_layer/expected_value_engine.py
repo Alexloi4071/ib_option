@@ -205,6 +205,8 @@ class ExpectedValueEngine:
         volatility_multiplier: float = 1.0,
         time_basis: str = "calendar_days",
         time_to_expiration_years: Optional[float] = None,
+        risk_free_rate: float = 0.0,
+        dividend_yield: float = 0.0,
     ) -> List[ScenarioPoint]:
         horizon_years = self._resolve_horizon_years(
             days_to_expiration, time_basis, time_to_expiration_years
@@ -222,7 +224,8 @@ class ExpectedValueEngine:
         bias_sign = self._direction_sign(direction_bias)
         bias_strength = self._direction_strength(direction_strength)
         drift_from_bias = bias_sign * bias_strength * sigma_t * 0.55
-        drift = 0.5 * drift_from_bias + 0.5 * drift_from_target
+        carry_drift = (float(risk_free_rate or 0.0) - float(dividend_yield or 0.0)) * horizon_years
+        drift = carry_drift + 0.5 * drift_from_bias + 0.5 * drift_from_target
 
         raw_weights = [self._normal_pdf(z) for z in self._build_z_points()]
         weight_total = sum(raw_weights) or 1.0
@@ -283,6 +286,8 @@ class ExpectedValueEngine:
         event_iv_crush: float,
         overlay_adjustment: float,
         contract_multiplier: Optional[int],
+        risk_free_rate: float = 0.0,
+        dividend_yield: float = 0.0,
     ) -> Dict[str, Any]:
         pricer = BlackScholesCalculator()
         option_sign = 1.0 if option_kind == "call" else -1.0
@@ -297,7 +302,8 @@ class ExpectedValueEngine:
                 stock_price=point.terminal_price,
                 strike_price=strike,
                 time_to_expiration=remaining_years,
-                risk_free_rate=0.0,
+                risk_free_rate=float(risk_free_rate or 0.0),
+                dividend_yield=float(dividend_yield or 0.0),
                 option_type=option_kind,
                 log_validation_warnings=False,
             )
@@ -564,6 +570,8 @@ class ExpectedValueEngine:
         time_basis: str = "calendar_days",
         time_to_expiration_years: Optional[float] = None,
         contractual_only: bool = False,
+        risk_free_rate: float = 0.0,
+        dividend_yield: float = 0.0,
         slippage_per_contract: Optional[float] = None,
         commission_per_contract: Optional[float] = None,
         theta_daily: Optional[float] = None,
@@ -643,6 +651,8 @@ class ExpectedValueEngine:
         valuation_direction_strength = 0.0 if contractual_only else direction_strength
         valuation_target_price = None if contractual_only else target_price
         valuation_volatility_multiplier = 1.0 if contractual_only else volatility_multiplier
+        r_val = self._coerce_optional_float(risk_free_rate) or 0.0
+        q_val = self._coerce_optional_float(dividend_yield) or 0.0
         scenarios = self._scenario_grid(
             current_price=current_price,
             annualized_volatility=underlying_volatility,
@@ -653,8 +663,11 @@ class ExpectedValueEngine:
             volatility_multiplier=valuation_volatility_multiplier,
             time_basis=time_basis,
             time_to_expiration_years=horizon_years,
+            risk_free_rate=r_val,
+            dividend_yield=q_val,
         )
 
+        discount_factor = math.exp(-r_val * horizon_years) if r_val != 0.0 else 1.0
         side = "long" if str(strategy_type).lower().startswith("long") else "short"
         overlay_adjustment = float(regime_context.get("total_overlay_adjustment_per_share") or 0.0)
         applied_overlay_adjustment = 0.0 if contractual_only else overlay_adjustment
@@ -676,13 +689,15 @@ class ExpectedValueEngine:
                 itm = point.terminal_price < strike
 
             # Keep contractual P&L separate from volatility/surface/event
-            # overlays. Those overlays may adjust expected value for ranking,
-            # but they do not change the cash breakeven or the chance that the
-            # option trade itself finishes profitable.
+            # overlays. Discount terminal intrinsic by exp(-rT) so EV is
+            # carry-consistent with market option quotes at t=0.
+            pv_intrinsic = intrinsic * discount_factor
             if side == "long":
-                payoff = intrinsic - premium
+                payoff = pv_intrinsic - premium
+                cash_payoff_at_expiry = intrinsic - premium
             else:
-                payoff = premium - intrinsic
+                payoff = premium - pv_intrinsic
+                cash_payoff_at_expiry = premium - intrinsic
 
             point.intrinsic_value_per_share = intrinsic
             point.payoff_per_share = payoff
@@ -691,7 +706,7 @@ class ExpectedValueEngine:
             expected_positive_payoff += point.probability * max(payoff, 0.0)
             expected_loss += point.probability * max(-payoff, 0.0)
             total_expected_terminal_price += point.probability * point.terminal_price
-            total_profit_probability += point.probability if payoff > 0 else 0.0
+            total_profit_probability += point.probability if cash_payoff_at_expiry > 0 else 0.0
             total_itm_probability += point.probability if itm else 0.0
             if side == "short":
                 max_profit_condition = (

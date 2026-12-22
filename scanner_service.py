@@ -654,8 +654,12 @@ class ScannerService:
         # Run Analysis Module 26
         # Note: module26 expects certain args.
         # We can map IBKR data to what the analyzer needs.
-        # Implied Vol and Greeks are in opt_data.modelGreeks if available, or opt_data.impliedVolatility
-        iv = opt_data.impliedVolatility if opt_data.impliedVolatility is not None and not math.isnan(opt_data.impliedVolatility) else None
+        # Implied Vol and Greeks are in opt_data.modelGreeks; fall back to top-level impliedVolatility if present.
+        mg = getattr(opt_data, 'modelGreeks', None)
+        raw_iv = getattr(mg, 'impliedVol', None) if mg is not None else None
+        if raw_iv is None or (isinstance(raw_iv, float) and math.isnan(raw_iv)):
+            raw_iv = getattr(opt_data, 'impliedVolatility', None)
+        iv = float(raw_iv) if raw_iv is not None and math.isfinite(float(raw_iv)) else None
         if iv is None or iv <= 0:
             return None
         
@@ -728,9 +732,13 @@ class ScannerService:
         if opt_data is None:
             return None
 
-        iv = opt_data.impliedVolatility if opt_data.impliedVolatility is not None and not math.isnan(opt_data.impliedVolatility) else None
-        delta = opt_data.modelGreeks.delta if opt_data.modelGreeks and opt_data.modelGreeks.delta is not None and not math.isnan(opt_data.modelGreeks.delta) else None
-        theta = opt_data.modelGreeks.theta if opt_data.modelGreeks and opt_data.modelGreeks.theta is not None and not math.isnan(opt_data.modelGreeks.theta) else None
+        mg = getattr(opt_data, 'modelGreeks', None)
+        raw_iv = getattr(mg, 'impliedVol', None) if mg is not None else None
+        if raw_iv is None or (isinstance(raw_iv, float) and math.isnan(raw_iv)):
+            raw_iv = getattr(opt_data, 'impliedVolatility', None)
+        iv = float(raw_iv) if raw_iv is not None and math.isfinite(float(raw_iv)) else None
+        delta = mg.delta if mg and mg.delta is not None and math.isfinite(float(mg.delta)) else None
+        theta = mg.theta if mg and mg.theta is not None and math.isfinite(float(mg.theta)) else None
         if iv is None or iv <= 0 or delta is None or theta is None:
             return None
 
@@ -825,7 +833,9 @@ class ScannerService:
             all_rows_call = []
             all_rows_put = []
             
-            for strike in strikes[:10]:  # 限制 10 個自動計算數，避免超載
+            # 選取距離 ATM 最近的最多 10 個履約價（避免 strikes[:10] 只掃到最低價）
+            strikes_near_atm = sorted(strikes, key=lambda k: abs(k - current_price))[:10]
+            for strike in sorted(strikes_near_atm):  # 限制 10 個履約價，避免超載
                 for right in ('C', 'P'):
                     opt = Option(ticker, target_exp, strike, right, 'SMART')
                     subscribed = False

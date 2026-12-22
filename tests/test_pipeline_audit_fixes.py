@@ -158,9 +158,10 @@ def test_get_risk_free_rate_reuses_session_cache_after_fred_failure(tmp_path):
 
 
 def test_get_risk_free_rate_uses_local_cache_when_fred_is_unavailable(tmp_path):
+    from datetime import datetime, timezone
     cache_file = tmp_path / 'risk_free_rate_fred.json'
     cache_file.write_text(
-        json.dumps({'rate': 4.21, 'timestamp': '2026-04-09T21:44:07', 'source': 'FRED'}),
+        json.dumps({'rate': 4.21, 'timestamp': datetime.now(timezone.utc).isoformat(), 'source': 'FRED'}),
         encoding='utf-8',
     )
 

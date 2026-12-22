@@ -482,6 +482,8 @@ class OptimalStrikeCalculator:
         probability_direction_strength: Optional[float] = None,
         volatility_forecast: Optional[Dict[str, Any]] = None,
         contract_multiplier: Optional[int] = None,
+        risk_free_rate: float = 0.0,
+        dividend_yield: float = 0.0,
     ) -> None:
         is_long = strategy_type.startswith('long')
         entry_quote = analysis.ask if is_long else analysis.bid
@@ -517,6 +519,8 @@ class OptimalStrikeCalculator:
             event_volatility_context=analysis.event_volatility_context,
             volatility_forecast=volatility_forecast,
             contractual_only=True,
+            risk_free_rate=float(risk_free_rate or 0.0),
+            dividend_yield=float(dividend_yield or 0.0),
         )
         if ev_result.get('status') != 'available':
             return
@@ -1307,6 +1311,8 @@ class OptimalStrikeCalculator:
                     probability_direction_strength=probability_direction_strength,
                     volatility_forecast=volatility_forecast,
                     contract_multiplier=analysis.contract_multiplier,
+                    risk_free_rate=float(risk_free_rate or 0.0),
+                    dividend_yield=float(dividend_yield or 0.0),
                 )
 
             # 計算綜合評分

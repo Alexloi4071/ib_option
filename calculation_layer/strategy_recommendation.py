@@ -120,8 +120,17 @@ class StrategyRecommender:
         iv_percentile_high = iv_percentile is not None and iv_percentile > 70
         iv_percentile_low = iv_percentile is not None and iv_percentile < 30
 
-        is_high_iv = iv_rank_high or iv_percentile_high or iv_hv_ratio > 1.2
-        is_low_iv = iv_rank_low or iv_percentile_low or iv_hv_ratio < 0.8
+        # Do not let a noisy IV/HV ratio override an explicit historical IV Rank/Percentile regime.
+        has_explicit_iv_history = (iv_rank is not None) or (iv_percentile is not None)
+        if has_explicit_iv_history:
+            is_high_iv = iv_rank_high or iv_percentile_high
+            is_low_iv = iv_rank_low or iv_percentile_low
+            if is_high_iv and is_low_iv:
+                is_high_iv = iv_hv_ratio > 1.2
+                is_low_iv = not is_high_iv
+        else:
+            is_high_iv = iv_hv_ratio > 1.2
+            is_low_iv = iv_hv_ratio < 0.8
         is_neutral_iv = not is_high_iv and not is_low_iv
 
         if is_high_iv:
@@ -755,7 +764,7 @@ class StrategyRecommender:
 
             if squeeze_risk == 'high' and (
                 rec.direction == 'Bearish'
-                or lower_strategy in ('short stock', 'bear call spread', 'short call')
+                or lower_strategy in ('short stock', 'bear call spread', 'short call', 'iron condor')
             ):
                 gate_reasons.append('High squeeze / borrow risk weakens bearish or short-call structures')
             elif squeeze_risk == 'medium' and rec.direction == 'Bearish':
@@ -1716,7 +1725,17 @@ class StrategyRecommender:
         bearish_stop = resistance_level * 1.02 if resistance_level > 0 else current_price * 1.05
         bearish_target = support_level if 0 < support_level < current_price else current_price * 0.92
 
-        if trend == 'Up' or (trend == 'Sideways' and is_near_support) or valuation == 'Undervalued':
+        bullish_setup = (
+            trend == 'Up'
+            or (trend == 'Sideways' and is_near_support)
+            or (trend != 'Down' and valuation == 'Undervalued')
+        )
+        bearish_setup = (
+            trend == 'Down'
+            or (trend == 'Sideways' and is_near_resistance)
+            or (trend != 'Up' and valuation == 'Overvalued')
+        )
+        if bullish_setup and not bearish_setup:
             reasoning = []
             if trend == 'Up':
                 reasoning.append('Trend is up')
@@ -1824,8 +1843,31 @@ class StrategyRecommender:
                             structure_comparison=short_put_context['structure_comparison'],
                         )
                     )
+            elif is_neutral_iv and trend == 'Up':
+                bull_call_context = self._build_structure_context(
+                    'Bull Call Spread',
+                    'neutral',
+                    days_to_expiry,
+                    valuation,
+                    is_near_support,
+                    is_near_resistance,
+                )
+                recommendations.append(
+                    StrategyRecommendation(
+                        strategy_name='Bull Call Spread',
+                        direction='Bullish',
+                        confidence='Medium',
+                        reasoning=reasoning + [iv_reason('neutral'), 'Normal IV favors defined-risk directional debit spreads'] + fallback_vol_reasons,
+                        key_levels={'stop_loss': support_level if support_level > 0 else bullish_stop, 'target': bullish_target},
+                        suggested_strike=self._round_to_strike(current_price),
+                        thesis_type=bull_call_context['thesis_type'],
+                        trade_intent=bull_call_context['trade_intent'],
+                        book_principles=bull_call_context['book_principles'],
+                        structure_comparison=bull_call_context['structure_comparison'],
+                    )
+                )
 
-        if trend == 'Down' or (trend == 'Sideways' and is_near_resistance) or valuation == 'Overvalued':
+        if bearish_setup and not bullish_setup:
             reasoning = []
             if trend == 'Down':
                 reasoning.append('Trend is down')
@@ -1878,6 +1920,29 @@ class StrategyRecommender:
                         trade_intent=bear_call_context['trade_intent'],
                         book_principles=bear_call_context['book_principles'],
                         structure_comparison=bear_call_context['structure_comparison'],
+                    )
+                )
+            elif is_neutral_iv and trend == 'Down':
+                bear_put_context = self._build_structure_context(
+                    'Bear Put Spread',
+                    'neutral',
+                    days_to_expiry,
+                    valuation,
+                    is_near_support,
+                    is_near_resistance,
+                )
+                recommendations.append(
+                    StrategyRecommendation(
+                        strategy_name='Bear Put Spread',
+                        direction='Bearish',
+                        confidence='Medium',
+                        reasoning=reasoning + [iv_reason('neutral'), 'Normal IV favors defined-risk directional debit spreads'] + fallback_vol_reasons,
+                        key_levels={'stop_loss': bearish_stop, 'target': bearish_target},
+                        suggested_strike=self._round_to_strike(current_price),
+                        thesis_type=bear_put_context['thesis_type'],
+                        trade_intent=bear_put_context['trade_intent'],
+                        book_principles=bear_put_context['book_principles'],
+                        structure_comparison=bear_put_context['structure_comparison'],
                     )
                 )
 

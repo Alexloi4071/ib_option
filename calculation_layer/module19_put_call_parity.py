@@ -448,12 +448,15 @@ class PutCallParityValidator:
         """
         logger.info("驗證輸入參數...")
         
-        # 驗證數值類型
-        if not all(isinstance(x, (int, float)) for x in [
-            call_price, put_price, stock_price, strike_price,
-            risk_free_rate, time_to_expiration
-        ]):
-            logger.error("x 所有參數必須是數字")
+        # 驗證數值類型（排除 bool 與 NaN/Inf）
+        if not all(
+            isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
+            for x in [
+                call_price, put_price, stock_price, strike_price,
+                risk_free_rate, time_to_expiration
+            ]
+        ):
+            logger.error("x 所有參數必須是有限數字")
             return False
         
         # 驗證價格為正

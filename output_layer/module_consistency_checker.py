@@ -148,59 +148,35 @@ class ModuleConsistencyChecker:
         """
         signals = {}
         
-        # Module 18: IV Rank 分析
+        # Module 18: IV Rank describes volatility regime (long/short vol), NOT stock price direction.
+        # Do not convert 'Long'/'Short' vol advice into 'Bullish'/'Bearish' directional votes.
         module18 = calculation_results.get('module18_historical_volatility', {})
         if isinstance(module18, dict) and module18 and not module18.get('error'):
-            # ``iv_recommendation`` is intentionally ``None`` when there is
-            # not enough observed IV history to calculate IV Rank/Percentile.
-            # That is a data-availability state, not a directional signal.
-            # Treat it as an empty recommendation so the consistency checker
-            # can continue with the momentum and technical-direction modules.
-            iv_recommendation = module18.get('iv_recommendation')
-            if not isinstance(iv_recommendation, dict) or not iv_recommendation:
-                iv_recommendation = None
-            if iv_recommendation:
-                action = iv_recommendation.get('action', 'Neutral')
-                confidence = iv_recommendation.get('confidence', 'Medium')
-                reason = iv_recommendation.get('reason', 'N/A')
-            
-                direction = self.DIRECTION_MAPPING.get(action, 'Neutral')
-            
-                signals['module18_historical_volatility'] = ModuleSignal(
-                    module_name='IV Rank 分析',
-                    direction=direction,
-                    confidence=confidence,
-                    reason=reason,
-                    weight=self.DIRECTIONAL_MODULES['module18_historical_volatility']['weight']
-                )
-        
-            # A missing recommendation means the observed IV sample is not
-            # sufficient for an IV-rank signal; it must not become a
-            # synthetic directional vote.
+            pass
         # Module 21: 動量過濾器
         module21 = calculation_results.get('module21_momentum_filter', {})
         if isinstance(module21, dict) and module21 and module21.get('status') not in ['error', 'skipped']:
-            momentum_score = module21.get('momentum_score', 0.5)
-            recommendation = module21.get('recommendation', 'N/A')
-            
-            # 根據動量得分判斷方向
-            if momentum_score > 0.7:
-                direction = 'Bullish'
-                confidence = 'High'
-            elif momentum_score > 0.4:
-                direction = 'Neutral'
-                confidence = 'Medium'
-            else:
-                direction = 'Bearish'
-                confidence = 'High'
-            
-            signals['module21_momentum_filter'] = ModuleSignal(
-                module_name='動量過濾器',
-                direction=direction,
-                confidence=confidence,
-                reason=f"動量得分: {momentum_score:.2f}",
-                weight=self.DIRECTIONAL_MODULES['module21_momentum_filter']['weight']
-            )
+            momentum_score = module21.get('momentum_score')
+            if momentum_score is not None and isinstance(momentum_score, (int, float)) and not isinstance(momentum_score, bool):
+                recommendation = module21.get('recommendation', 'N/A')
+                # 根據動量得分判斷方向
+                if momentum_score > 0.7:
+                    direction = 'Bullish'
+                    confidence = 'High'
+                elif momentum_score > 0.4:
+                    direction = 'Neutral'
+                    confidence = 'Medium'
+                else:
+                    direction = 'Bearish'
+                    confidence = 'High'
+
+                signals['module21_momentum_filter'] = ModuleSignal(
+                    module_name='動量過濾器',
+                    direction=direction,
+                    confidence=confidence,
+                    reason=f"動量得分: {momentum_score:.2f}",
+                    weight=self.DIRECTIONAL_MODULES['module21_momentum_filter']['weight']
+                )
         
         # Module 24: 技術方向分析
         module24 = calculation_results.get('module24_technical_direction', {})

@@ -3262,6 +3262,7 @@ class OptionsAnalysisSystem:
             
             # 模塊15: Black-Scholes 期權定價（優先使用 API，失敗時降級到自主計算）
             try:
+                is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
                 if strike_price and strike_price > 0 and volatility_estimate is not None:
                     # 嘗試從 API 獲取理論價格
                     api_call_price = None

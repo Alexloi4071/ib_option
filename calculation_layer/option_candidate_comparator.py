@@ -205,6 +205,8 @@ class OptionCandidateComparator:
         account_context: Optional[Mapping[str, Any]] = None,
         evaluation_time: Any = None,
         selection_scope: str = "independent_strategies",
+        risk_free_rate: float = 0.0,
+        dividend_yield: float = 0.0,
     ) -> Dict[str, Any]:
         """Return all contract evaluations plus compact per-strategy leaders."""
         # Older callers used the Module 24 labels ``Call``/``Put``.  Normalize
@@ -313,6 +315,11 @@ class OptionCandidateComparator:
                 reverse=True,
             )
             model_ranked = sorted(model_eligible, key=self._ranking_key, reverse=True)
+            for rank_idx, item in enumerate(model_ranked, start=1):
+                if item.get("strategy_rank") is None:
+                    item["strategy_rank"] = rank_idx
+                if item.get("ranking_score") is None and item.get("risk_adjusted_expected_value") is not None:
+                    item["ranking_score"] = round(float(item["risk_adjusted_expected_value"]) * 100.0, 4)
             quoted = [
                 item for item in strategy_candidates
                 if item.get("entry_price_source") in {"ask", "bid"}
@@ -831,6 +838,8 @@ class OptionCandidateComparator:
                 contract_multiplier=multiplier,
                 time_to_expiration_years=time_years,
                 contractual_only=True,
+                risk_free_rate=float(contract.get("risk_free_rate") if contract.get("risk_free_rate") is not None else 0.0),
+                dividend_yield=float(contract.get("dividend_yield") if contract.get("dividend_yield") is not None else 0.0),
             )
             if probability.get("status") != "available":
                 probability = None

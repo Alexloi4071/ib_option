@@ -6870,7 +6870,28 @@ class DataFetcher:
         try:
             payload = json.loads(cache_file.read_text(encoding='utf-8'))
             rate = payload.get('rate')
-            if isinstance(rate, (int, float)):
+            if isinstance(rate, (int, float)) and not isinstance(rate, bool) and math.isfinite(float(rate)):
+                # Enforce TTL (default 24h) so stale FRED disk cache is not reused indefinitely.
+                max_age_seconds = int(getattr(settings, 'CACHE_DURATION_RISK_FREE_RATE', 24 * 3600) or 24 * 3600)
+                max_age_seconds = max(max_age_seconds, 3600)
+                ts_raw = payload.get('timestamp') or payload.get('fetched_at') or payload.get('saved_at')
+                age_seconds = None
+                if ts_raw:
+                    try:
+                        saved_dt = datetime.fromisoformat(str(ts_raw).replace('Z', '+00:00'))
+                        if saved_dt.tzinfo is None:
+                            saved_dt = saved_dt.replace(tzinfo=timezone.utc)
+                        age_seconds = (datetime.now(timezone.utc) - saved_dt.astimezone(timezone.utc)).total_seconds()
+                    except (TypeError, ValueError):
+                        age_seconds = None
+                else:
+                    try:
+                        age_seconds = time.time() - cache_file.stat().st_mtime
+                    except OSError:
+                        age_seconds = None
+                if age_seconds is not None and age_seconds > max_age_seconds:
+                    logger.debug("Risk-free rate disk cache expired (age=%.0fs > %ss)", age_seconds, max_age_seconds)
+                    return None
                 self._last_successful_risk_free_rate = float(rate)
                 return float(rate)
         except Exception as cache_exc:
@@ -6942,13 +6963,19 @@ class DataFetcher:
                 vix = self.fred_client.get_series('VIXCLS')
 
                 if vix is not None and not vix.empty:
-                    vix_value = float(vix.iloc[-1])
-                    if math.isfinite(vix_value) and vix_value > 0:
-                        logger.info(f"* VIX指數 (FRED 收盤價): {vix_value:.2f}")
-                        logger.warning("  ! 注意：FRED VIX 數據可能有1天延遲")
-                        self._set_runtime_cache_entry('_runtime_vix_cache', 'VIX', vix_value)
-                    self._record_fallback('vix', 'FRED')
-                    return vix_value
+                    valid_vix = vix.dropna()
+                    if not valid_vix.empty:
+                        vix_value = float(valid_vix.iloc[-1])
+                        if math.isfinite(vix_value) and vix_value > 0:
+                            logger.info(f"* VIX指數 (FRED 收盤價): {vix_value:.2f}")
+                            logger.warning("  ! 注意：FRED VIX 數據可能有1天延遲")
+                            self._set_runtime_cache_entry('_runtime_vix_cache', 'VIX', vix_value)
+                            self._record_fallback('vix', 'FRED')
+                            return vix_value
+                    logger.warning("! FRED VIX 數據為 NaN 或無效")
+                    self._record_fallback_failure('vix', 'FRED', 'invalid_nan_vix')
+                    self._log_attempt_path('vix')
+                    return None
                 else:
                     logger.warning("! FRED 無法獲取VIX")
                     self._record_fallback_failure('vix', 'FRED', '無法獲取數據')

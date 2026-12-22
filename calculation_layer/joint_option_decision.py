@@ -335,12 +335,22 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
             if m['expected_value_per_contract'] > 0 and m['expected_return_on_max_loss'] is not None:
                 all_diagnostics.append(row)
             blockers = list(m.get('comparability_reasons') or [])
-            warning_values = row.get('quote_quality_warnings') or []
+            warning_values = row.get('quote_quality_warnings')
+            if warning_values is None:
+                qq_block = row.get('quote_quality')
+                if isinstance(qq_block, dict):
+                    warning_values = qq_block.get('warnings') or []
+                elif isinstance(qq_block, (list, tuple, set)):
+                    warning_values = qq_block
+                else:
+                    warning_values = []
             if isinstance(warning_values, str):
                 warning_values = [warning_values]
             elif not isinstance(warning_values, (list, tuple, set)):
                 warning_values = []
-            execution_values = row.get('execution_block_reasons') or []
+            execution_values = row.get('execution_block_reasons')
+            if execution_values is None:
+                execution_values = row.get('execution_blockers') or []
             if isinstance(execution_values, str):
                 execution_values = [execution_values]
             elif not isinstance(execution_values, (list, tuple, set)):

@@ -588,12 +588,15 @@ class BlackScholesCalculator:
         validation_log = logger.info if emit_warnings else logger.debug
         validation_log("驗證輸入參數...")
         
-        # 驗證數值類型
-        if not all(isinstance(x, (int, float)) for x in [
-            stock_price, strike_price, risk_free_rate, 
-            time_to_expiration, volatility
-        ]):
-            logger.error("✗ 所有數值參數必須是數字")
+        # 驗證數值類型（排除 bool 與 NaN/Inf）
+        if not all(
+            isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
+            for x in [
+                stock_price, strike_price, risk_free_rate,
+                time_to_expiration, volatility
+            ]
+        ):
+            logger.error("✗ 所有數值參數必須是有限數字")
             return False
         
         # 驗證股價和行使價
