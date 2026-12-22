@@ -383,8 +383,8 @@ class YahooFinanceV2Client:
         # 兼容舊代碼的 crumb 屬性
         self.cookies = None
         
-        # 初始化時獲取 crumb
-        self._init_crumb()
+        # Lazy crumb initialization: avoid ~5s network call on startup when fallback is unused.
+        logger.debug("YahooFinanceV2Client initialized with lazy crumb loading")
         
         logger.info(f"Yahoo Finance 客户端已初始化（優化版）")
         logger.debug(f"  User-Agent 輪換器: {len(self.ua_rotator)} 個 UA")

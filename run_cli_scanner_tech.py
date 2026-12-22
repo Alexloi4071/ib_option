@@ -18,6 +18,7 @@ from config.settings import settings
 
 import scanner_service as _svc_module
 _svc_module.CLIENT_ID = random.randint(200, 250)  # 隨機 ID 避免衝突
+_svc_module.OUTPUT_FILE = "hot_options_tech.json"  # 避免覆寫主掃描器的 hot_options.json
 
 from scanner_service import ScannerService
 from config.strategy_profiles import ALL_PROFILES

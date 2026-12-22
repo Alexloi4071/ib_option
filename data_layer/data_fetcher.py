@@ -574,6 +574,7 @@ class DataFetcher:
         self._runtime_cache_written_at = {}
         self._runtime_fetch_ledger = {}
         self._runtime_quote_source_observations = []
+        self._yfinance_payload_cache = {}
 
     @staticmethod
     def _provider_timestamp(value: Any) -> Optional[Any]:
@@ -5511,13 +5512,18 @@ class DataFetcher:
             if stock_info:
                 current_price = float(stock_info.get('current_price', 0) or 0)
 
+        # Avoid invalidating the whole option-chain cache on a $0.01 underlying tick.
+        cache_price_bucket = (
+            0.0 if include_all_strikes
+            else (round(current_price, 0) if current_price > 0 else 0.0)
+        )
         option_chain_cache_key = (
             str(ticker or '').upper(),
             normalized_expiration,
             float(strike_range_pct),
             bool(allow_fallback_to_secondary),
             bool(include_all_strikes),
-            round(current_price, 4) if current_price > 0 else 0.0,
+            cache_price_bucket,
         )
         cached_option_chain = self._get_runtime_cache_entry(
             '_runtime_option_chain_cache',
