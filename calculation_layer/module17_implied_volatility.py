@@ -330,8 +330,12 @@ class ImpliedVolatilityCalculator:
 
             low, high = self.min_volatility, self.max_volatility
             low_result = price_at(low)
-            discounted_spot = low_result.stock_price * math.exp(
-                -low_result.dividend_yield * time_to_expiration
+            discounted_spot = (
+                low_result.adjusted_stock_price
+                if getattr(low_result, 'adjusted_stock_price', None) is not None
+                else low_result.stock_price * math.exp(
+                    -low_result.dividend_yield * time_to_expiration
+                )
             )
             discounted_strike = strike_price * math.exp(-risk_free_rate * time_to_expiration)
             intrinsic = max(0.0, discounted_spot - discounted_strike) if option_type.lower() in (

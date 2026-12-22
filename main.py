@@ -4421,7 +4421,10 @@ class OptionsAnalysisSystem:
                 logger.info(f"    市場期權價格: ${call_last_price:.2f}" if call_last_price > 0 else "    x 市場期權價格不可用")
                 logger.info(f"    Module 15 結果: {'* 可用' if bs_results else 'x 不可用'}")
                 logger.info(f"    ATM IV (Module 17): {atm_iv_for_arb*100:.2f}%" if atm_iv_for_arb else "    x ATM IV 不可用")
-                logger.info(f"    動量得分: {momentum_score:.4f}")
+                logger.info(
+                    f"    動量得分: {momentum_score:.4f}"
+                    if momentum_score is not None else "    x 動量得分不可用"
+                )
                 
                 if call_last_price > 0 and bs_results:
                     # 獲取 Call 期權理論價（已使用 ATM IV 計算）
@@ -4699,14 +4702,20 @@ class OptionsAnalysisSystem:
                     and iv_threshold_result.reliability != 'unreliable'
                 )
                 iv_hv_ratio = ((hv_data.get('iv_hv_comparison') or {}).get('iv_hv_ratio'))
-                if m23_reliable:
-                    if iv_threshold_result.current_iv > iv_threshold_result.high_threshold:
+                if m23_reliable and iv_threshold_result.current_iv is not None:
+                    if (
+                        iv_threshold_result.high_threshold is not None
+                        and iv_threshold_result.current_iv > iv_threshold_result.high_threshold
+                    ):
                         iv_environment = 'high'
-                    elif iv_threshold_result.current_iv < iv_threshold_result.low_threshold:
+                    elif (
+                        iv_threshold_result.low_threshold is not None
+                        and iv_threshold_result.current_iv < iv_threshold_result.low_threshold
+                    ):
                         iv_environment = 'low'
                     else:
                         iv_environment = 'neutral'
-                elif iv_hv_ratio is not None:
+                elif iv_hv_ratio is not None and iv_threshold_result.current_iv is not None:
                     ratio_val = float(iv_hv_ratio)
                     if ratio_val >= 1.2 and iv_threshold_result.current_iv >= 20.0:
                         iv_environment = 'high'
@@ -4718,9 +4727,18 @@ class OptionsAnalysisSystem:
                     iv_environment = 'neutral'
                 
                 logger.info(f"* 模塊23完成: 動態IV閾值計算")
-                logger.info(f"  當前IV: {iv_threshold_result.current_iv:.2f}% (來源: {iv_source})")
-                logger.info(f"  高閾值: {iv_threshold_result.high_threshold:.2f}%")
-                logger.info(f"  低閾值: {iv_threshold_result.low_threshold:.2f}%")
+                logger.info(
+                    f"  當前IV: {iv_threshold_result.current_iv:.2f}% (來源: {iv_source})"
+                    if iv_threshold_result.current_iv is not None else f"  當前IV: N/A (來源: {iv_source})"
+                )
+                logger.info(
+                    f"  高閾值: {iv_threshold_result.high_threshold:.2f}%"
+                    if iv_threshold_result.high_threshold is not None else "  高閾值: N/A"
+                )
+                logger.info(
+                    f"  低閾值: {iv_threshold_result.low_threshold:.2f}%"
+                    if iv_threshold_result.low_threshold is not None else "  低閾值: N/A"
+                )
                 logger.info(f"  狀態: {iv_threshold_result.status}")
                 logger.info(f"  IV環境: {iv_environment}")
                 logger.info(f"  數據質量: {iv_threshold_result.data_quality}")
@@ -6193,7 +6211,14 @@ class OptionsAnalysisSystem:
             # ========== Module 32: 複雜策略分析 ==========
             logger.info("\n→ 運行 Module 32: 複雜策略分析...")
             try:
-                if calls_df is not None and puts_df is not None:
+                existing_m32 = self.analysis_results.get('module32_complex_strategies')
+                if isinstance(existing_m32, dict) and existing_m32.get('status') in {'success', 'unavailable'}:
+                    logger.info(
+                        "* 模塊32沿用主到期日既有結果 (status=%s, total=%s)",
+                        existing_m32.get('status'),
+                        existing_m32.get('total_strategies'),
+                    )
+                elif calls_df is not None and puts_df is not None:
                     import pandas as pd
                     calls_df_pd = pd.DataFrame(calls_df) if not isinstance(calls_df, pd.DataFrame) else calls_df
                     puts_df_pd = pd.DataFrame(puts_df) if not isinstance(puts_df, pd.DataFrame) else puts_df

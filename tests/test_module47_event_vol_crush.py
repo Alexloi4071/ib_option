@@ -72,7 +72,7 @@ def test_module42_uses_module47_event_context_when_supplied():
     components = result["components"]
     assert components["event_volatility_context"]["vol_crush_risk"] == "high"
     assert components["event_vol_crush_module"]["model_name"] == "event_vol_crush_v1"
-    assert components["expiry_bias"] < 0
+    assert components["event_vol_shift"] < 0
 
 
 def test_module47_report_formatter_renders_event_sections(tmp_path):

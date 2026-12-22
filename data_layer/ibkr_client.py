@@ -2923,18 +2923,19 @@ class IBKRClient:
         """The bboExchange ID is opaque; use it verbatim with ib_insync."""
         code_map = {}
         status = 'empty'
+        coro = None
         try:
             coro = self.ib.reqSmartComponentsAsync(key)
+            import asyncio as _asyncio
             loop = None
             try:
-                loop = util.getLoop()
+                loop = _asyncio.get_event_loop_policy().get_event_loop()
             except Exception:
                 loop = None
-            if loop is not None and loop.is_closed():
-                import asyncio as _asyncio
-                components = _asyncio.run(_asyncio.wait_for(coro, timeout=timeout)) or ()
-            else:
+            if loop is not None and not loop.is_closed():
                 components = util.run(coro, timeout=timeout) or ()
+            else:
+                components = _asyncio.run(_asyncio.wait_for(coro, timeout=timeout)) or ()
             for item in components:
                 letter = str(getattr(item, 'exchangeLetter', '') or '').strip()
                 venue = str(getattr(item, 'exchange', '') or '').strip()
@@ -2944,9 +2945,19 @@ class IBKRClient:
                 status = 'available'
         except TimeoutError:
             status = 'timeout'
+            if coro is not None:
+                try:
+                    coro.close()
+                except Exception:
+                    pass
         except Exception as exc:
             logger.debug("IBKR smart component lookup failed for %s: %s", key, exc)
             status = 'error'
+            if coro is not None:
+                try:
+                    coro.close()
+                except Exception:
+                    pass
         result = {
             'status': status,
             'components': code_map if status == 'available' else {},

@@ -167,4 +167,4 @@ def test_module42_event_volatility_adds_negative_bias_for_pre_earnings_window():
     event_context = result['components']['event_volatility_context']
     assert event_context['passes_through_event'] is True
     assert event_context['vol_crush_risk'] == 'high'
-    assert result['components']['expiry_bias'] < 0
+    assert result['components']['event_vol_shift'] < 0
