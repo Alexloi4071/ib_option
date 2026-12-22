@@ -743,8 +743,18 @@ class GreeksCalculator:
                 adj_spot, adj_q = self._adjust_european_dividend_inputs(
                     stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
                 )
-                # 計算 d2
-                _, d2 = self.bs_calculator.calculate_d1_d2(
+                # Track d(S_adj)/dr when discrete dividends are discounted at r.
+                d_spot_dr = 0.0
+                if discrete_dividends and time_to_expiration > 0:
+                    for item in discrete_dividends:
+                        try:
+                            t_div, amt = float(item[0]), float(item[1])
+                        except (TypeError, ValueError, IndexError):
+                            continue
+                        if 0 < t_div < time_to_expiration and amt > 0:
+                            d_spot_dr += t_div * amt * math.exp(-risk_free_rate * t_div)
+                # 計算 d1, d2
+                d1, d2 = self.bs_calculator.calculate_d1_d2(
                     adj_spot, strike_price, risk_free_rate,
                     time_to_expiration, volatility, adj_q
                 )
@@ -753,14 +763,21 @@ class GreeksCalculator:
                 discount_factor = math.exp(-risk_free_rate * time_to_expiration)
                 
                 # 計算 Rho
-                option_type_lower = option_type.lower()
+                option_type_raw = option_type.lower().strip()
+                option_type_lower = 'call' if option_type_raw in ('call', 'c') else 'put' if option_type_raw in ('put', 'p') else option_type_raw
                 
                 if option_type_lower == 'call':
-                    # Fix 2: Call Rho: K×T×e^(-r×T)×N(d2) / 100（業界標準：每1%利率變化）
-                    rho = strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(d2) / 100
+                    delta_div = math.exp(-adj_q * time_to_expiration) * self.bs_calculator.normal_cdf(d1)
+                    rho = (
+                        strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(d2)
+                        + delta_div * d_spot_dr
+                    ) / 100
                 elif option_type_lower == 'put':
-                    # Fix 2: Put Rho: -K×T×e^(-r×T)×N(-d2) / 100（業界標準：每1%利率變化）
-                    rho = -strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(-d2) / 100
+                    delta_div = math.exp(-adj_q * time_to_expiration) * (self.bs_calculator.normal_cdf(d1) - 1)
+                    rho = (
+                        -strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(-d2)
+                        + delta_div * d_spot_dr
+                    ) / 100
                 else:
                     raise ValueError(f"無效的期權類型: {option_type}")
             

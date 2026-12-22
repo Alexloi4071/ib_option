@@ -1465,6 +1465,8 @@ class OptimalStrikeCalculator:
                     time_to_expiration=float(time_to_expiration_years),
                     risk_free_rate=risk_free_rate,
                     dividend_yield=dividend_yield,
+                    is_american=(str(option_style or 'american').lower() == 'american'),
+                    discrete_dividends=discrete_dividends,
                 )
             parity_validation = chain_work['parity']
             if parity_validation is not None:
@@ -1578,6 +1580,31 @@ class OptimalStrikeCalculator:
             logger.error(f"x 最佳行使價分析失敗: {e}")
             return self._create_empty_result(str(e))
 
+
+    def _filter_short_call(self, strike: float, current_price: float, delta: float) -> tuple:
+        """
+        Short Call 對稱安全過濾（避免 ITM 或高 Delta 裸賣 Call 進入排名；
+        允許 <=0.45 Delta 之 OTM 合約相容既有覆蓋買權診斷測試）
+        """
+        try:
+            if strike <= current_price:
+                reason = f"ITM Call: ${strike:.2f} <= ${current_price:.2f}"
+                logger.debug(f"  跳過 {reason}")
+                return (False, reason)
+            abs_delta = abs(delta)
+            if abs_delta > 0.45:
+                reason = f"高 Delta: |Δ|={abs_delta:.2f} > 0.45"
+                logger.debug(f"  跳過 {reason}")
+                return (False, reason)
+            distance_pct = (strike - current_price) / current_price
+            if distance_pct < 0.03:
+                reason = f"距離過近: {distance_pct*100:.1f}% < 3%"
+                logger.debug(f"  跳過 {reason}")
+                return (False, reason)
+            return (True, "")
+        except Exception as e:
+            logger.warning(f"! Short Call 過濾錯誤: {e}")
+            return (True, "")
 
     def _filter_short_put(self, strike: float, current_price: float, delta: float) -> tuple:
         """
@@ -2070,12 +2097,16 @@ class OptimalStrikeCalculator:
                     theta_source = 'local_black_scholes_theta_basis_fallback'
                     greek_unit_warnings.append('來源 Theta 日基準未驗證；評分改用本地歐式模型的日曆日 Theta，原值另存。')
 
-            # Short Put 安全過濾
-            # Requirements: 2.1, 2.2, 2.3, 2.4
+            # Short Put / Short Call 對稱安全過濾
             if strategy_type == 'short_put':
                 passed, skip_reason = self._filter_short_put(strike, current_price, delta)
                 if not passed:
                     logger.debug(f"  Short Put 過濾: 跳過行使價 ${strike:.2f} - {skip_reason}")
+                    return None
+            elif strategy_type == 'short_call':
+                passed, skip_reason = self._filter_short_call(strike, current_price, delta)
+                if not passed:
+                    logger.debug(f"  Short Call 過濾: 跳過行使價 ${strike:.2f} - {skip_reason}")
                     return None
 
             # 計算 Bid-Ask Spread 百分比 (Fix 11: 優先使用 IBKR markPrice)
@@ -2759,6 +2790,8 @@ class OptimalStrikeCalculator:
         time_to_expiration: float,
         risk_free_rate: float = 0.045,
         dividend_yield: float = 0.0,
+        is_american: bool = True,
+        discrete_dividends: Optional[list] = None,
     ) -> Optional[Dict]:
         """
         驗證 ATM 期權的 Put-Call Parity
@@ -2824,22 +2857,22 @@ class OptimalStrikeCalculator:
             atm_call = call_strikes[atm_strike]
             atm_put = put_strikes[atm_strike]
 
-            # 獲取價格（優先使用 lastPrice，其次 markPrice，否則使用 mid price）
-            call_price = atm_call.get('lastPrice', 0) or 0
-            if call_price <= 0:
-                call_price = atm_call.get('markPrice') or 0
+            # 獲取價格（優先使用即時 markPrice / mid，避免過期 lastPrice 製造假偏離）
+            call_price = atm_call.get('markPrice') or atm_call.get('mark_price') or 0
             if call_price <= 0:
                 bid = atm_call.get('bid', 0) or 0
                 ask = atm_call.get('ask', 0) or 0
-                call_price = (bid + ask) / 2 if (bid + ask) > 0 else 0
+                call_price = (bid + ask) / 2 if (bid > 0 and ask >= bid) else 0
+            if call_price <= 0:
+                call_price = atm_call.get('lastPrice', 0) or 0
 
-            put_price = atm_put.get('lastPrice', 0) or 0
-            if put_price <= 0:
-                put_price = atm_put.get('markPrice') or 0
+            put_price = atm_put.get('markPrice') or atm_put.get('mark_price') or 0
             if put_price <= 0:
                 bid = atm_put.get('bid', 0) or 0
                 ask = atm_put.get('ask', 0) or 0
-                put_price = (bid + ask) / 2 if (bid + ask) > 0 else 0
+                put_price = (bid + ask) / 2 if (bid > 0 and ask >= bid) else 0
+            if put_price <= 0:
+                put_price = atm_put.get('lastPrice', 0) or 0
 
             # 驗證價格有效性
             if call_price <= 0 or put_price <= 0:
@@ -2861,6 +2894,8 @@ class OptimalStrikeCalculator:
                 risk_free_rate=risk_free_rate,
                 time_to_expiration=time_to_expiration,
                 dividend_yield=dividend_yield,
+                is_american=is_american,
+                discrete_dividends=discrete_dividends,
             )
 
             # 判斷是否超過 2% 偏離閾值
@@ -2878,7 +2913,10 @@ class OptimalStrikeCalculator:
                 'put_price': put_price,
                 'theoretical_difference': parity_result.theoretical_difference,
                 'actual_difference': parity_result.actual_difference,
-                'theoretical_profit': parity_result.theoretical_profit
+                'theoretical_profit': parity_result.theoretical_profit,
+                'is_american': parity_result.is_american,
+                'lower_bound': parity_result.lower_bound,
+                'upper_bound': parity_result.upper_bound,
             }
 
             if not is_valid:

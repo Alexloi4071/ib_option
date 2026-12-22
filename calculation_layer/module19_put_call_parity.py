@@ -77,6 +77,9 @@ class ParityResult:
     calculation_date: str
     dividend_yield: float = 0.0  # 股息率（年化，小數形式）
     dividend_adjusted: bool = False  # 是否進行了股息調整
+    is_american: bool = False
+    lower_bound: Optional[float] = None
+    upper_bound: Optional[float] = None
     
     def to_dict(self) -> Dict:
         """轉換為字典"""
@@ -102,7 +105,10 @@ class ParityResult:
             'strategy': self.strategy,
             'calculation_date': self.calculation_date,
             'dividend_yield': round(self.dividend_yield, 6),
-            'dividend_adjusted': self.dividend_adjusted
+            'dividend_adjusted': self.dividend_adjusted,
+            'is_american': self.is_american,
+            'lower_bound': round(self.lower_bound, 4) if self.lower_bound is not None else None,
+            'upper_bound': round(self.upper_bound, 4) if self.upper_bound is not None else None,
         }
 
 
@@ -156,7 +162,9 @@ class PutCallParityValidator:
         time_to_expiration: float,
         dividend_yield: float = 0.0,
         transaction_cost: Optional[float] = None,
-        calculation_date: Optional[str] = None
+        calculation_date: Optional[str] = None,
+        is_american: bool = False,
+        discrete_dividends: Optional[list] = None,
     ) -> ParityResult:
         """
         驗證 Put-Call Parity 關係（支持股息調整）
@@ -249,28 +257,59 @@ class PutCallParityValidator:
             if not math.isfinite(transaction_cost) or transaction_cost < 0:
                 raise ValueError("transaction_cost must be a finite, non-negative USD amount per underlying unit")
             
-            # 第3步: 計算理論差異（含股息調整）
-            # Theoretical_Diff = S×e^(-q×T) - K×e^(-r×T)
-            adjusted_stock_price = stock_price * math.exp(-dividend_yield * time_to_expiration)
+            # 第3步: 計算理論差異（支援離散股息與美式無套利不等式）
             discount_factor = math.exp(-risk_free_rate * time_to_expiration)
+            pv_discrete_divs = 0.0
+            has_discrete_divs = False
+            if discrete_dividends and time_to_expiration > 0:
+                valid_divs = []
+                for item in discrete_dividends:
+                    try:
+                        t_div, amt = float(item[0]), float(item[1])
+                    except (TypeError, ValueError, IndexError):
+                        continue
+                    if math.isfinite(t_div) and math.isfinite(amt) and 0 < t_div < time_to_expiration and amt > 0:
+                        valid_divs.append((t_div, amt))
+                if valid_divs:
+                    pv_discrete_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
+                    has_discrete_divs = True
+
+            if has_discrete_divs:
+                adjusted_stock_price = max(0.0, stock_price - pv_discrete_divs)
+                dividend_adjusted = True
+            else:
+                adjusted_stock_price = stock_price * math.exp(-dividend_yield * time_to_expiration)
+                dividend_adjusted = (dividend_yield > 0)
+
             theoretical_difference = adjusted_stock_price - strike_price * discount_factor
-            
-            dividend_adjusted = (dividend_yield > 0)
-            
+            lower_bound = None
+            upper_bound = None
+
             logger.debug(f"  折現因子: {discount_factor:.6f}")
             if dividend_adjusted:
                 logger.debug(f"  股息調整: S = ${stock_price:.2f} → S_adj = ${adjusted_stock_price:.2f}")
             logger.debug(f"  理論差異: ${theoretical_difference:.4f}")
-            
+
             # 第4步: 計算實際差異
             # Actual_Diff = C - P
             actual_difference = call_price - put_price
-            
             logger.debug(f"  實際差異: ${actual_difference:.4f}")
-            
-            # 第5步: 計算偏離
-            # Deviation = Actual_Diff - Theoretical_Diff
-            deviation = actual_difference - theoretical_difference
+
+            # 第5步: 計算偏離（美式採無套利區間不等式；歐式採等式）
+            if is_american:
+                lower_bound = adjusted_stock_price - strike_price
+                upper_bound = stock_price - strike_price * discount_factor
+                if actual_difference < lower_bound:
+                    deviation = actual_difference - lower_bound
+                elif actual_difference > upper_bound:
+                    deviation = actual_difference - upper_bound
+                else:
+                    deviation = 0.0
+                logger.info(
+                    f"  美式平價區間: [${lower_bound:.4f}, ${upper_bound:.4f}] | 實際 C-P=${actual_difference:.4f}"
+                )
+            else:
+                deviation = actual_difference - theoretical_difference
             
             # 計算偏離百分比
             # 修復 (2025-12-07): 使用相對於期權價格的百分比，而非相對於理論差異
@@ -326,7 +365,10 @@ class PutCallParityValidator:
                 strategy=strategy,
                 calculation_date=calculation_date,
                 dividend_yield=dividend_yield,
-                dividend_adjusted=dividend_adjusted
+                dividend_adjusted=dividend_adjusted,
+                is_american=bool(is_american),
+                lower_bound=lower_bound,
+                upper_bound=upper_bound,
             )
             
             logger.info(f"* Put-Call Parity 驗證完成")
