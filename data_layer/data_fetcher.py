@@ -7963,6 +7963,19 @@ class DataFetcher:
             # 6. 宏觀數據
             logger.info("\n[步驟6/7] 獲取宏觀數據...")
             risk_free_rate = self.get_risk_free_rate()
+            if risk_free_rate is None and expiration:
+                try:
+                    _pricing_rate = self.get_option_pricing_rate(expiration)
+                    if isinstance(_pricing_rate, dict) and _pricing_rate.get('pricing_eligible') and _pricing_rate.get('rate_percent') is not None:
+                        risk_free_rate = float(_pricing_rate['rate_percent'])
+                        logger.info(
+                            "* 無風險利率已改用公開期限配對國債代理值: %.4f%% (%s)",
+                            risk_free_rate,
+                            _pricing_rate.get('source') or 'Treasury_CMT',
+                        )
+                        self._record_fallback('risk_free_rate', str(_pricing_rate.get('source') or 'Treasury_CMT'))
+                except Exception as _rate_exc:
+                    logger.debug("Public Treasury CMT fallback failed: %s", _rate_exc)
             vix = self.get_vix()
 
             # 7. 業績和派息數據
