@@ -1986,7 +1986,11 @@ class ReportGenerator:
             inputs = leg.get('input')
             premium = contract.get('premium_per_share')
             strike = contract.get('strike')
-            expiry = contract.get('expiration') or contract.get('expiration_date')
+            expiry = (
+                contract.get('expiration')
+                or contract.get('expiration_date')
+                or (contract.get('contract_identity') or {}).get('expiration')
+            )
             if not isinstance(inputs, dict) or (strike is None and premium is None and not expiry):
                 continue
             if strike is not None:

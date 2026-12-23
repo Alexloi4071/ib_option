@@ -1571,9 +1571,11 @@ class StrategyRecommender:
         else:
             tech_bias = "unavailable"
         if tech_bias == "unavailable" and mom_val is not None:
-            if mom_val >= float(thr["momentum_bullish_score"]):
+            # Align Module 21 [0, 1] output scale to [0, 100] config thresholds.
+            mom_scaled = mom_val * 100.0 if 0.0 <= mom_val <= 1.0 else mom_val
+            if mom_scaled >= float(thr["momentum_bullish_score"]):
                 tech_bias = "bullish"
-            elif mom_val <= float(thr["momentum_bearish_score"]):
+            elif mom_scaled <= float(thr["momentum_bearish_score"]):
                 tech_bias = "bearish"
             else:
                 tech_bias = "neutral"

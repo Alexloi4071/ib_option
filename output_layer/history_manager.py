@@ -56,22 +56,20 @@ class HistoryManager:
         """
         index = self.load_history_index(ticker)
         
-        # 構建新記錄
+        # 構建新記錄並按 timestamp 去重
         new_record = {
             'timestamp': timestamp,
             'file_path': json_path,
             'summary': result_summary
         }
-        
-        # 添加到列表（按時間排序）
+        index = [r for r in index if not (isinstance(r, dict) and r.get('timestamp') == timestamp)]
         index.append(new_record)
-        # 按時間戳排序
         index.sort(key=lambda x: x['timestamp'])
         
-        # 保存回文件
+        # 保存回文件（嚴格禁止 NaN / Inf）
         path = self._get_history_path(ticker)
         try:
-            write_text_atomic(path, json.dumps(index, indent=2, ensure_ascii=False) + "\n")
+            write_text_atomic(path, json.dumps(index, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
             logger.info(f"已更新歷史索引: {ticker}")
         except Exception as e:
             logger.error(f"保存歷史索引失敗 {ticker}: {e}")

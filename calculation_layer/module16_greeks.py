@@ -289,7 +289,8 @@ class GreeksCalculator:
                 )
                 
                 # 計算 Delta
-                option_type_lower = option_type.lower()
+                option_type_raw = option_type.lower().strip()
+                option_type_lower = {'c': 'call', 'call': 'call', 'p': 'put', 'put': 'put'}.get(option_type_raw)
                 
                 if option_type_lower == 'call':
                     # Call Delta: N(d1)
@@ -437,7 +438,8 @@ class GreeksCalculator:
         term1 = -(stock_price * math.exp(-dividend_yield * time_to_expiration) * self.bs_calculator.normal_pdf(d1) * volatility) / (2 * sqrt_t)
         
         # 第二項（Call 和 Put 不同）
-        option_type_lower = option_type.lower()
+        option_type_raw = option_type.lower().strip()
+        option_type_lower = {'c': 'call', 'call': 'call', 'p': 'put', 'put': 'put'}.get(option_type_raw)
         
         if option_type_lower == 'call':
             # Call Theta
@@ -1131,7 +1133,8 @@ class GreeksCalculator:
         dividend_yield: float = 0.0,
     ) -> float:
         """Return Delta's change per elapsed calendar day, holding spot fixed."""
-        kind = option_type.lower()
+        kind_raw = option_type.lower().strip()
+        kind = {'c': 'call', 'call': 'call', 'p': 'put', 'put': 'put'}.get(kind_raw)
         if kind not in {'call', 'put'}:
             raise ValueError("option_type must be 'call' or 'put'")
         if time_to_expiration < 1e-10:

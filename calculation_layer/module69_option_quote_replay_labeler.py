@@ -367,9 +367,11 @@ class OptionQuoteReplayLabeler:
 
     @staticmethod
     def _safe_float(value: Any) -> Optional[float]:
-        if value in (None, ""):
+        if value in (None, "") or isinstance(value, bool):
             return None
         try:
-            return float(value)
+            num = float(value)
         except (TypeError, ValueError):
             return None
+        import math
+        return num if math.isfinite(num) else None

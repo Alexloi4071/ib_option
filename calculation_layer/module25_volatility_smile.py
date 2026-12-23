@@ -548,12 +548,14 @@ class VolatilitySmileAnalyzer:
                     put_volume = 0
                     
                     if closest_call:
-                        call_iv = self._normalize_iv(closest_call.get('impliedVolatility', 0))
+                        c_iv_dec = self._option_iv_decimal(closest_call)
+                        call_iv = (c_iv_dec * 100.0) if c_iv_dec is not None else None
                         call_volume = closest_call.get('volume', 0) or 0
                         strikes.append(closest_call.get('strike'))
                     
                     if closest_put:
-                        put_iv = self._normalize_iv(closest_put.get('impliedVolatility', 0))
+                        p_iv_dec = self._option_iv_decimal(closest_put)
+                        put_iv = (p_iv_dec * 100.0) if p_iv_dec is not None else None
                         put_volume = closest_put.get('volume', 0) or 0
                         strikes.append(closest_put.get('strike'))
                     

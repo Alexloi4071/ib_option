@@ -1012,7 +1012,11 @@ class OptionsAnalysisSystem:
                 'entry_side': entry_side,
                 'selection_source': 'module22_best_strike',
                 'strike': contract.get('strike'),
-                'expiration': contract.get('expiration'),
+                'expiration': (
+                    contract.get('expiration')
+                    or contract.get('expiration_date')
+                    or (contract.get('contract_identity') or {}).get('expiration')
+                ),
                 'premium_per_share': round(float(entry_price), 6),
                 'premium_basis': premium_basis,
                 'bid': self._safe_float(contract.get('bid')),

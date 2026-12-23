@@ -1604,7 +1604,7 @@ class OptimalStrikeCalculator:
             return (True, "")
         except Exception as e:
             logger.warning(f"! Short Call 過濾錯誤: {e}")
-            return (True, "")
+            return (False, f"過濾錯誤: {e}")
 
     def _filter_short_put(self, strike: float, current_price: float, delta: float) -> tuple:
         """

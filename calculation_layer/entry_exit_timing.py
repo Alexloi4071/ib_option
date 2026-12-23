@@ -76,9 +76,17 @@ def evaluate_entry_exit_timing(
     trigger = {"status": "not_available", "value": entry_trigger}
     if entry_trigger is not None and current_price is not None:
         direction_key = str(direction or '').strip().lower()
-        bullish = STRATEGY_DIRECTIONS.get(direction_key, direction_key) in {'bullish', 'call'}
-        triggered = float(current_price) >= float(entry_trigger) if bullish else float(current_price) <= float(entry_trigger)
-        trigger = {"status": "triggered" if triggered else "waiting", "value": float(entry_trigger), "current_price": float(current_price), "direction": "above" if bullish else "below"}
+        resolved_dir = STRATEGY_DIRECTIONS.get(direction_key, direction_key)
+        if resolved_dir in {'bullish', 'call'}:
+            triggered = float(current_price) >= float(entry_trigger)
+            trigger_dir = "above"
+        elif resolved_dir in {'bearish', 'put'}:
+            triggered = float(current_price) <= float(entry_trigger)
+            trigger_dir = "below"
+        else:
+            triggered = False
+            trigger_dir = "neutral"
+        trigger = {"status": "triggered" if triggered else ("unavailable_neutral_direction" if trigger_dir == "neutral" else "waiting"), "value": float(entry_trigger), "current_price": float(current_price), "direction": trigger_dir}
         if not triggered:
             wait = True
             reasons.append("entry_trigger_not_reached")

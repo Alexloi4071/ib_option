@@ -223,6 +223,7 @@ class OptionSnapshotStore:
                 "days_to_expiration": self._safe_float(raw_data.get("days_to_expiration")),
                 "trading_days_to_expiration": self._safe_float(raw_data.get("trading_days_to_expiration")),
                 "calendar_days_to_expiration": self._safe_float(raw_data.get("calendar_days_to_expiration")),
+                "time_to_expiration_years": self._safe_float(raw_data.get("time_to_expiration_years")),
                 "implied_volatility": (
                     self._safe_float(raw_data.get("implied_volatility_decimal"))
                     if raw_data.get("implied_volatility_decimal") is not None

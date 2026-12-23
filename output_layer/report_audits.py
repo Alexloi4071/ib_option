@@ -166,19 +166,23 @@ def _option_data_audit(calculations: dict, raw_data: dict) -> tuple[dict, list[s
         expected_counts[side] = {"contract_rows": len(rows), "open_interest_as_of_count": asof_count}
         side_coverage = coverage.get(side) or {}
         stated = side_coverage.get("open_interest_as_of_count")
-        if stated is not None and int(stated) != asof_count:
+        inferred = int(side_coverage.get("open_interest_as_of_inferred_count") or 0)
+        # Compare provider-only timestamps apples-to-apples against raw saved rows.
+        provider_stated = (int(stated) - inferred) if stated is not None else None
+        if provider_stated is not None and provider_stated != asof_count:
             mismatch = {
                 "field": "open_interest_as_of_count",
                 "reported_field": f"coverage_audit.{side}.open_interest_as_of_count",
                 "expected_from_contract_rows": asof_count,
                 "reported": stated,
+                "inferred": inferred,
             }
             mismatches.append(mismatch)
             warnings.append(
-                f"{mismatch['reported_field']} reports {stated}; saved contract rows contain {asof_count} provider as-of timestamps"
+                f"{mismatch['reported_field']} reports {stated} ({inferred} inferred); saved contract rows contain {asof_count} provider as-of timestamps"
             )
         elif rows:
-            checks.append(f"{side} open-interest as-of count matches saved provider timestamps ({asof_count})")
+            checks.append(f"{side} open-interest as-of count matches saved provider timestamps ({asof_count}; inferred={inferred})")
 
     quality = chain.get("option_chain_quality") or {}
     if quality.get("open_interest_as_of_count") is not None:

@@ -250,19 +250,22 @@ class VolatilitySurface:
             dw = np.diff(g['total_variance'].values)
             cal_violations += int(np.sum(dw < -1e-6))
         # Discrete convexity proxy on total variance across sorted log-moneyness per expiry.
+        # Scale threshold by T since total variance w = sigma^2 * T shrinks linearly at short DTE.
         for _, grp in df.groupby('dte'):
             if len(grp) < 3:
                 continue
             g = grp.sort_values('log_moneyness')
             k = g['log_moneyness'].values
             w = g['total_variance'].values
+            t_yr = float(g['t_years'].iloc[0])
+            concavity_tol = -max(1e-6, 1e-3 * t_yr)
             for i in range(1, len(k) - 1):
                 dk1 = k[i] - k[i - 1]
                 dk2 = k[i + 1] - k[i]
                 if dk1 > 1e-8 and dk2 > 1e-8:
                     slope1 = (w[i] - w[i - 1]) / dk1
                     slope2 = (w[i + 1] - w[i]) / dk2
-                    if slope2 - slope1 < -1e-3:
+                    if slope2 - slope1 < concavity_tol:
                         bfly_violations += 1
         return {
             "calendar_violations": cal_violations,

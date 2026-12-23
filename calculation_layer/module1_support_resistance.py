@@ -330,8 +330,8 @@ class SupportResistanceCalculator:
             # 驗證輸入
             if not math.isfinite(stock_price) or stock_price <= 0:
                 raise ValueError(f"股價必須大於0: {stock_price}")
-            if not math.isfinite(implied_volatility) or not 0 < implied_volatility <= 200:
-                raise ValueError(f"IV必須在0-200之間: {implied_volatility}")
+            if not math.isfinite(implied_volatility) or not 0 < implied_volatility <= 500:
+                raise ValueError(f"IV必須在0-500之間: {implied_volatility}")
             
             # 轉換IV為小數
             iv_decimal = implied_volatility / 100.0

@@ -667,8 +667,10 @@ class ImpliedVolatilityCalculator:
                         calculation_date=calculation_date
                     )
                     
-                    # 驗證結果
-                    if result.converged and 0.01 <= result.implied_volatility <= 5.0:
+                    # 驗證結果（使用 self.min_volatility，不誤殺 <1% 低波動率有效收斂結果）
+                    min_valid_iv = float(getattr(self, 'min_volatility', 0.001) or 0.001)
+                    max_valid_iv = float(getattr(self, 'max_volatility', 5.0) or 5.0)
+                    if result.converged and result.implied_volatility is not None and min_valid_iv <= result.implied_volatility <= max_valid_iv:
                         logger.info(f"  * 成功！IV = {result.implied_volatility*100:.2f}%")
                         logger.info(f"    使用初值: {guess*100:.2f}%")
                         logger.info(f"    迭代次數: {result.iterations}")

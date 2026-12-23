@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
@@ -110,13 +110,13 @@ class ZeroDTEFilter:
     ) -> ZeroDTEResult:
         logger.info(f'Analyzing 0DTE/1DTE expirations for {ticker}')
 
-        today = date.today()
+        import pytz
+        et_now = datetime.now(pytz.timezone('America/New_York'))
+        today = et_now.date()
         analysis_date = today.strftime('%Y-%m-%d')
 
         if current_hour_et is None:
-            import pytz
-            et_tz = pytz.timezone('America/New_York')
-            current_hour_et = datetime.now(et_tz).hour
+            current_hour_et = et_now.hour
 
         time_period, time_note = self._classify_time_period(current_hour_et)
         assessments = [
@@ -225,7 +225,8 @@ class ZeroDTEFilter:
         orb_signal: Optional[str],
     ) -> Tuple[str, int, int, str]:
         if not assessments:
-            today_str = date.today().strftime('%Y-%m-%d')
+            import pytz
+            today_str = datetime.now(pytz.timezone('America/New_York')).date().strftime('%Y-%m-%d')
             return today_str, 0, 0, '沒有可評估的到期日，回退到今天'
 
         has_strong_signal = (
