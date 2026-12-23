@@ -7243,17 +7243,25 @@ class ReportGenerator:
 
             # 成本
             cost = long_call.get('cost_analysis', {})
-            report += f"  總成本: ${cost.get('total_cost', 0):.2f}\n"
-            report += f"  最大虧損: ${cost.get('max_loss', 0):.2f} (100%)\n"
+            total_cost = cost.get('total_cost')
+            max_loss = cost.get('max_loss')
+            report += f"  總成本: {f'${float(total_cost):.2f}' if total_cost is not None else 'N/A'}\n"
+            report += f"  最大虧損: {f'${float(max_loss):.2f} (100%)' if max_loss is not None else 'N/A'}\n"
 
             # 盈虧平衡點
             be = long_call.get('breakeven', {})
-            report += f"  盈虧平衡點: ${be.get('price', 0):.2f} ({be.get('distance_pct', 0):+.1f}%)\n"
+            be_price = be.get('price')
+            be_dist = be.get('distance_pct')
+            be_price_txt = f"${float(be_price):.2f}" if be_price is not None else "N/A"
+            be_dist_txt = f"{float(be_dist):+.1f}%" if be_dist is not None else "N/A"
+            report += f"  盈虧平衡點: {be_price_txt} ({be_dist_txt})\n"
             report += f"  {be.get('interpretation', '')}\n"
 
             # 槓桿
             lev = long_call.get('leverage', {})
-            report += f"  槓桿倍數: {lev.get('effective_leverage', 0):.1f}x {lev.get('rating', '')}\n"
+            eff_lev = lev.get('effective_leverage')
+            eff_lev_txt = f"{float(eff_lev):.1f}x" if eff_lev is not None else "N/A"
+            report += f"  槓桿倍數: {eff_lev_txt} {lev.get('rating', '')}\n"
             report += f"  {lev.get('explanation', '')}\n"
 
             # 評分
@@ -7265,7 +7273,9 @@ class ReportGenerator:
 
             # Theta
             theta = long_call.get('theta_analysis', {})
-            report += f"  Theta: ${theta.get('daily_decay_dollar', 0):.2f}/天 {theta.get('risk_level', '')}\n"
+            th_dollar = theta.get('daily_decay_dollar')
+            th_txt = f"${float(th_dollar):.2f}/天" if th_dollar is not None else "N/A"
+            report += f"  Theta: {th_txt} {theta.get('risk_level', '')}\n"
 
             report += "\n"
 
@@ -7285,17 +7295,25 @@ class ReportGenerator:
 
             # 成本
             cost = long_put.get('cost_analysis', {})
-            report += f"  總成本: ${cost.get('total_cost', 0):.2f}\n"
-            report += f"  最大虧損: ${cost.get('max_loss', 0):.2f} (100%)\n"
+            total_cost = cost.get('total_cost')
+            max_loss = cost.get('max_loss')
+            report += f"  總成本: {f'${float(total_cost):.2f}' if total_cost is not None else 'N/A'}\n"
+            report += f"  最大虧損: {f'${float(max_loss):.2f} (100%)' if max_loss is not None else 'N/A'}\n"
 
             # 盈虧平衡點
             be = long_put.get('breakeven', {})
-            report += f"  盈虧平衡點: ${be.get('price', 0):.2f} ({be.get('distance_pct', 0):+.1f}%)\n"
+            be_price = be.get('price')
+            be_dist = be.get('distance_pct')
+            be_price_txt = f"${float(be_price):.2f}" if be_price is not None else "N/A"
+            be_dist_txt = f"{float(be_dist):+.1f}%" if be_dist is not None else "N/A"
+            report += f"  盈虧平衡點: {be_price_txt} ({be_dist_txt})\n"
             report += f"  {be.get('interpretation', '')}\n"
 
             # 槓桿
             lev = long_put.get('leverage', {})
-            report += f"  槓桿倍數: {lev.get('effective_leverage', 0):.1f}x {lev.get('rating', '')}\n"
+            eff_lev = lev.get('effective_leverage')
+            eff_lev_txt = f"{float(eff_lev):.1f}x" if eff_lev is not None else "N/A"
+            report += f"  槓桿倍數: {eff_lev_txt} {lev.get('rating', '')}\n"
             report += f"  {lev.get('explanation', '')}\n"
 
             # 評分
@@ -7307,7 +7325,9 @@ class ReportGenerator:
 
             # Theta
             theta = long_put.get('theta_analysis', {})
-            report += f"  Theta: ${theta.get('daily_decay_dollar', 0):.2f}/天 {theta.get('risk_level', '')}\n"
+            th_dollar = theta.get('daily_decay_dollar')
+            th_txt = f"${float(th_dollar):.2f}/天" if th_dollar is not None else "N/A"
+            report += f"  Theta: {th_txt} {theta.get('risk_level', '')}\n"
 
             report += "\n"
 
@@ -7568,30 +7588,40 @@ class ReportGenerator:
             report += f"  權利金基準: {contract_context.get('premium_basis')}\n"
         if contract_context.get('strike') is not None:
             report += f"  參考行使價: ${float(contract_context.get('strike')):.2f}\n"
-        report += f"  每張成本: ${opt_info.get('cost_per_contract', 0):.2f}\n\n"
+        cost_c = opt_info.get('cost_per_contract')
+        cost_txt = f"${float(cost_c):.2f}" if cost_c is not None else "N/A"
+        report += f"  每張成本: {cost_txt}\n\n"
 
         # 倉位建議
         pos = results.get('position_recommendation', {})
         report += "倉位建議:\n"
         report += f"  建議張數: {pos.get('recommended_contracts', 0)} 張\n"
         report += f"  最大張數: {pos.get('max_contracts', 0)} 張\n"
-        report += f"  投入金額: ${pos.get('actual_investment_usd', 0):.2f}\n"
-        report += f"  佔總資金: {pos.get('investment_pct', 0):.1f}%\n\n"
+        inv_usd = pos.get('actual_investment_usd')
+        inv_pct = pos.get('investment_pct')
+        report += f"  投入金額: {f'${float(inv_usd):.2f}' if inv_usd is not None else 'N/A'}\n"
+        report += f"  佔總資金: {f'{float(inv_pct):.1f}%' if inv_pct is not None else 'N/A'}\n\n"
 
         # 風險分析
         risk = results.get('risk_analysis', {})
+        ml_usd = risk.get('max_loss_usd')
+        ml_pct = risk.get('max_loss_pct')
+        ml_usd_txt = f"${float(ml_usd):.2f}" if ml_usd is not None else "無限/未知"
+        ml_pct_txt = f"{float(ml_pct):.1f}%" if ml_pct is not None else "N/A"
         report += "風險分析:\n"
         report += f"  策略類型: {risk.get('strategy_type', 'N/A')}\n"
-        report += f"  最大虧損: ${risk.get('max_loss_usd', 0):.2f}\n"
-        report += f"  虧損比例: {risk.get('max_loss_pct', 0):.1f}%\n"
+        report += f"  最大虧損: {ml_usd_txt}\n"
+        report += f"  虧損比例: {ml_pct_txt}\n"
         report += f"  風險評級: {risk.get('risk_rating', 'N/A')}\n\n"
 
         # 止損建議
         stop = results.get('stop_loss', {})
+        stop_price = stop.get('stop_loss_price')
+        stop_amt = stop.get('stop_loss_amount_usd')
         report += "止損建議:\n"
         report += f"  止損比例: {stop.get('suggested_stop_loss_pct', 0)}%\n"
-        report += f"  止損價格: ${stop.get('stop_loss_price', 0):.2f}\n"
-        report += f"  止損金額: ${stop.get('stop_loss_amount_usd', 0):.2f}\n\n"
+        report += f"  止損價格: {f'${float(stop_price):.2f}' if stop_price is not None else 'N/A'}\n"
+        report += f"  止損金額: {f'${float(stop_amt):.2f}' if stop_amt is not None else 'N/A'}\n\n"
 
         # 警告
         warnings = results.get('warnings', [])
@@ -13469,12 +13499,19 @@ def _final_module22_report(self, results: dict) -> str:
     # The EV overlay is an input to ranking, never a calibrated win rate.
     ev = next((r for r in (results.get('long_call') or {}).get('top_recommendations', []) if r.get('expected_value_score') is not None), None)
     if ev:
+        def _opt_float(val):
+            return None if val is None else float(val)
+
         lines.append("預期值疊加：")
-        ev_score = float(ev.get('expected_value_score'))
-        ev_contract = float(ev.get('expected_value_per_contract'))
-        ev_return = float(ev.get('expected_return_ratio')) * 100
-        pop = float(ev.get('probability_of_profit')) * 100
-        lines.append(f"看漲買入：分數={ev_score:.1f}/100、每張預期值=${ev_contract:.2f}、回報={ev_return:.2f}%、模型到期獲利機率（未校準）={pop:.2f}%、模型={ev.get('expected_value_model')}")
+        ev_score = _opt_float(ev.get('expected_value_score'))
+        ev_contract = _opt_float(ev.get('expected_value_per_contract'))
+        ev_return = _opt_float(ev.get('expected_return_ratio'))
+        pop = _opt_float(ev.get('probability_of_profit'))
+        ev_score_txt = f"{ev_score:.1f}/100" if ev_score is not None else "N/A"
+        ev_contract_txt = f"${ev_contract:.2f}" if ev_contract is not None else "N/A"
+        ev_return_txt = f"{ev_return * 100:.2f}%" if ev_return is not None else "N/A"
+        pop_txt = f"{pop * 100:.2f}%" if pop is not None else "N/A"
+        lines.append(f"看漲買入：分數={ev_score_txt}、每張預期值={ev_contract_txt}、回報={ev_return_txt}、模型到期獲利機率（未校準）={pop_txt}、模型={ev.get('expected_value_model')}")
         context = ev.get('expected_value_regime_context') or {}
         if context:
             vol = {'balanced_iv': 'IV 相對平衡'}.get(context.get('volatility_regime'), context.get('volatility_regime', '不適用'))
@@ -13483,7 +13520,14 @@ def _final_module22_report(self, results: dict) -> str:
             lines.append(f"市場環境：版本=波動環境條件模型 v2、波動率環境={vol}、曲面={surface}、事件={event}")
         if ev.get('payoff_p05_per_contract') is not None and ev.get('payoff_p95_per_contract') is not None:
             lines.append(f"尾部範圍：p05=${float(ev['payoff_p05_per_contract']):.2f}、p95=${float(ev['payoff_p95_per_contract']):.2f}")
-        lines.append(f"預期值疊加：事件=${float(ev.get('event_volatility_adjustment_per_contract', 0)):.2f}、曲面=${float(ev.get('surface_dislocation_adjustment_per_contract', 0)):.2f}、方差=${float(ev.get('variance_premium_adjustment_per_contract', 0)):.2f}")
+        ev_event = _opt_float(ev.get('event_volatility_adjustment_per_contract'))
+        ev_surf = _opt_float(ev.get('surface_dislocation_adjustment_per_contract'))
+        ev_var = _opt_float(ev.get('variance_premium_adjustment_per_contract'))
+        lines.append(
+            f"預期值疊加：事件={f'${ev_event:.2f}' if ev_event is not None else 'N/A'}"
+            f"、曲面={f'${ev_surf:.2f}' if ev_surf is not None else 'N/A'}"
+            f"、方差={f'${ev_var:.2f}' if ev_var is not None else 'N/A'}"
+        )
 
     return lines[0] + '\n'.join(lines[1:]) + '\n'
 

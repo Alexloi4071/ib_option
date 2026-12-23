@@ -219,13 +219,14 @@ class OvernightMonitor:
 
     # ─────────────────────────────────────────────────────────────────────
     def _extract_atm_ivs(
-        self, option_chain: Dict[str, Any]
+        self, option_chain: Dict[str, Any], current_price: Optional[float] = None
     ) -> tuple[Optional[float], Optional[float]]:
         """
         Extract ATM implied volatility for calls and puts from option_chain.
         Handles both DataFrame and list-of-dicts formats.
         """
         import pandas as pd
+        from calculation_layer.volatility_units import percent_vol
 
         def _to_df(raw) -> pd.DataFrame:
             if raw is None:
@@ -235,6 +236,18 @@ class OvernightMonitor:
             if isinstance(raw, list) and raw:
                 return pd.DataFrame(raw)
             return pd.DataFrame()
+
+        spot = current_price
+        if spot is None:
+            for key in ('underlying_price', 'current_price', 'spot_price', 'stock_price'):
+                val = option_chain.get(key)
+                try:
+                    num = float(val) if val is not None else None
+                except (TypeError, ValueError):
+                    num = None
+                if num is not None and num > 0:
+                    spot = num
+                    break
 
         calls_df = _to_df(option_chain.get('calls'))
         puts_df = _to_df(option_chain.get('puts'))
@@ -251,22 +264,28 @@ class OvernightMonitor:
             # Prefer rows NOT marked as low_quality
             if 'data_quality' in df.columns:
                 good = df[df['data_quality'] != 'low_liquidity']
-                if good.empty:
-                    good = df   # fall back to all rows if all are flagged
-
-                # Filter to ATM strikes if mid info is available
                 if not good.empty:
                     df = good
 
-            iv_series = pd.to_numeric(df[iv_col], errors='coerce').dropna()
-            if iv_series.empty:
+            work = df.copy()
+            work['_iv_num'] = pd.to_numeric(work[iv_col], errors='coerce')
+            work = work.dropna(subset=['_iv_num'])
+            if work.empty:
                 return None
-            # Take median of top-5 closest-to-ATM rows (already filtered by range)
-            sample = iv_series.head(min(5, len(iv_series)))
-            iv_val = float(sample.median())
-            # Convert to percentage if value is a small fraction (<1.0)
-            if 0 < iv_val < 1.0:
-                iv_val *= 100.0
+
+            # Sort by distance to ATM when spot & strike are available
+            if spot is not None and 'strike' in work.columns:
+                work['_strike_num'] = pd.to_numeric(work['strike'], errors='coerce')
+                with_strike = work.dropna(subset=['_strike_num'])
+                if not with_strike.empty:
+                    work = with_strike.assign(_dist=(with_strike['_strike_num'] - spot).abs()).sort_values('_dist')
+
+            sample = work['_iv_num'].head(min(5, len(work)))
+            normalized = [percent_vol(v) for v in sample.tolist()]
+            valid_ivs = [v for v in normalized if v is not None and v > 0]
+            if not valid_ivs:
+                return None
+            iv_val = float(pd.Series(valid_ivs).median())
             return iv_val if iv_val > 0 else None
 
         return _get_atm_iv(calls_df), _get_atm_iv(puts_df)

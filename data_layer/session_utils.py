@@ -62,7 +62,8 @@ def get_session_type(dt: Optional[datetime] = None) -> SessionType:
     if weekday >= 5:
         return "closed"
 
-    # NYSE holiday check (cached calendar)
+    # NYSE holiday & early-close check (cached calendar)
+    primary_end = _PRIMARY_END
     try:
         from utils.options_calendar import _cached_nyse_calendar
         cal = _cached_nyse_calendar()
@@ -70,11 +71,18 @@ def get_session_type(dt: Optional[datetime] = None) -> SessionType:
         sched = cal.schedule(start_date=day_str, end_date=day_str)
         if sched is None or len(sched) == 0:
             return "closed"
-    except Exception:
-        pass
+        close_ts = sched.iloc[0].get("market_close")
+        if close_ts is not None:
+            close_et = close_ts.tz_convert(ET_TZ).time()
+            # Clamp early-close days (e.g. 13:00 ET) while allowing 16:15 ETF/index option close on normal days
+            if close_et < time(16, 0):
+                primary_end = close_et
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning("NYSE calendar lookup failed in get_session_type: %s", exc)
 
-    # Primary session: 09:30 – 16:15 ET
-    if _PRIMARY_START <= t < _PRIMARY_END:
+    # Primary session: 09:30 – 16:15 ET (or early-close time)
+    if _PRIMARY_START <= t < primary_end:
         return "primary"
 
     # Pre-market: 04:00 – 09:30 ET

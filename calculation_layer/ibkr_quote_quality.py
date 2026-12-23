@@ -46,22 +46,25 @@ def _condition_tokens(value: Any) -> set[str]:
 def _is_missing(value: Any) -> bool:
     if value is None:
         return True
+    if isinstance(value, bool):
+        return False
     if isinstance(value, (int, float)):
         try:
-            return not math.isfinite(float(value))
+            numeric = float(value)
+            return not math.isfinite(numeric) or abs(numeric) >= 1e100
         except (TypeError, ValueError):
             return True
     return str(value).strip().lower() in {"", "nan", "none", "nat"}
 
 
 def _finite_number(value: Any) -> float | None:
-    if _is_missing(value):
+    if isinstance(value, bool) or _is_missing(value):
         return None
     try:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    return number if math.isfinite(number) else None
+    return number if (math.isfinite(number) and abs(number) < 1e100) else None
 
 
 def _text_or_none(value: Any) -> str | None:

@@ -102,12 +102,14 @@ class StrategyRecommender:
 
     @staticmethod
     def _safe_float(value: Any) -> Optional[float]:
-        if value in (None, ''):
+        import math
+        if isinstance(value, bool) or value in (None, ''):
             return None
         try:
-            return float(value)
+            number = float(value)
         except (TypeError, ValueError):
             return None
+        return number if math.isfinite(number) else None
 
     def _classify_iv_context(
         self,

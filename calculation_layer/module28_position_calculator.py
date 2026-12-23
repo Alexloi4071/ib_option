@@ -93,6 +93,8 @@ class PositionCalculator:
         max_loss_per_contract: Optional[float] = None,
         contract_multiplier: Optional[int] = None,
         position_basis: Optional[str] = None,
+        commission_per_contract: float = 0.0,
+        available_buying_power: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         計算建議倉位
@@ -121,8 +123,21 @@ class PositionCalculator:
             # 計算單筆最大投入（USD）
             max_single_trade_usd = self.capital_usd * (risk_params['max_single_trade_pct'] / 100)
             recommended_trade_usd = self.capital_usd * (risk_params['recommended_trade_pct'] / 100)
-            
-            is_long = strategy_type.startswith('long')
+            bp_cap = self._positive_amount(available_buying_power)
+            if bp_cap is not None:
+                max_single_trade_usd = min(max_single_trade_usd, bp_cap)
+                recommended_trade_usd = min(recommended_trade_usd, bp_cap)
+            comm_per_contract = 0.0
+            if commission_per_contract is not None and not isinstance(commission_per_contract, bool):
+                try:
+                    c_val = float(commission_per_contract)
+                    if math.isfinite(c_val) and c_val > 0:
+                        comm_per_contract = c_val
+                except (TypeError, ValueError):
+                    pass
+
+            strategy_norm = str(strategy_type or '').strip().lower().replace(' ', '_')
+            is_long = strategy_norm.startswith('long')
             multiplier, multiplier_status = resolve_contract_multiplier(contract_multiplier)
             if multiplier is None:
                 return {'status': 'unavailable', 'reason': f'contract_multiplier_{multiplier_status}'}
@@ -139,20 +154,26 @@ class PositionCalculator:
             reason = None
             stop_fraction = risk_params['stop_loss_pct'] / 100
             if is_long:
-                contract_cost = contract_loss = premium_per_contract
+                contract_cost = contract_loss = premium_per_contract + comm_per_contract
                 loss_status = 'known'
                 max_contracts = int(max_single_trade_usd / contract_cost)
                 recommended_contracts = int(recommended_trade_usd / contract_cost)
                 stop_loss_price = round(premium * (1 - stop_fraction), 2)
+                if premium >= 0.01 and stop_loss_price <= 0.0:
+                    stop_loss_price = 0.01
                 if recommended_contracts == 0:
                     reason = 'insufficient_budget'
             else:
                 if self._positive_amount(self.capital_usd) is None:
                     return {'status': 'error', 'reason': 'invalid_sizing_capital'}
                 contract_cost, contract_loss, loss_status = self._short_risk_terms(
-                    strategy_type, premium, multiplier, strike_price,
+                    strategy_norm, premium, multiplier, strike_price,
                     margin_per_contract, max_loss_per_contract, position_basis,
                 )
+                if contract_cost is not None:
+                    contract_cost += comm_per_contract
+                if contract_loss is not None:
+                    contract_loss += comm_per_contract
                 if contract_cost is None:
                     reason = 'short_sizing_requires_margin_or_max_loss'
                     max_contracts = recommended_contracts = 0
@@ -255,10 +276,11 @@ class PositionCalculator:
         margin = cls._positive_amount(margin_per_contract)
         supplied_loss = cls._positive_amount(max_loss_per_contract)
         contract_loss = supplied_loss
-        unlimited = strategy == 'short_call' and position_basis != 'covered_stock_plus_call'
+        strat_norm = str(strategy or '').strip().lower().replace(' ', '_')
+        unlimited = strat_norm == 'short_call' and position_basis != 'covered_stock_plus_call'
         if unlimited:
             contract_loss = supplied_loss = None
-        elif strategy == 'short_put':
+        elif strat_norm == 'short_put':
             contract_loss = max(0.0, (strike - premium) * multiplier) if strike is not None else None
         loss_status = 'unlimited' if unlimited else 'known' if contract_loss is not None else 'unknown'
         if strike is None or (margin is None and supplied_loss is None):
@@ -379,9 +401,11 @@ class PositionCalculator:
                     continue
                 
                 # 計算該期權可分配的張數
-                # 每個期權最多用總預算的 1/3
-                single_option_budget = min(remaining_budget, total_option_budget_usd / 3)
-                is_long = strategy.startswith('long')
+                # 每個期權最多用總預算的 1/3，且不超過風險偏好單筆上限 max_single_trade_pct
+                max_single_usd = self.capital_usd * (risk_params['max_single_trade_pct'] / 100.0)
+                single_option_budget = min(remaining_budget, total_option_budget_usd / 3.0, max_single_usd)
+                strategy_norm = str(strategy or '').strip().lower().replace(' ', '_')
+                is_long = strategy_norm.startswith('long')
                 reason = None
                 multiplier, multiplier_status = resolve_contract_multiplier(
                     opt.get('contract_multiplier')

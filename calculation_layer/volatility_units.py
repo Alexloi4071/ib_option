@@ -68,6 +68,8 @@ def percent_vol(value: Any, *, explicit_decimal: bool = False, max_decimal: floa
     if numeric is None:
         return None
     if explicit_decimal:
+        if numeric <= 0 or numeric > max_decimal:
+            return None
         decimal = numeric
     else:
         decimal = decimal_vol(numeric, max_decimal=max_decimal)

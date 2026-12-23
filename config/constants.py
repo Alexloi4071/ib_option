@@ -18,7 +18,8 @@ class Constants:
     
     # 期權常量
     OPTION_MULTIPLIER = 100               # 期權合約乘數
-    DEFAULT_TRADING_FEE = 0.10            # 默認交易費用（美元）
+    # LEGACY UNUSED: 保留向後兼容；未標註單邊/來回且低於 IBKR 實際期權手續費，請勿直接用於淨損益計算
+    DEFAULT_TRADING_FEE = 0.10            # (LEGACY) 歷史佔位費用（美元）
     
     # PE估值範圍 (來自書籍第十課)
     PE_BEAR_MARKET = 8.5                  # 熊市PE倍數

@@ -50,7 +50,9 @@ class PositionTracker:
         strike = self._safe_float(strike) or 0.0
         premium = self._safe_float(premium)
         premium_known = premium is not None and premium > 0
-        days_to_expiry = int(self._safe_float(days_to_expiry) or 0)
+        dte_raw = self._safe_float(days_to_expiry)
+        dte_known = dte_raw is not None
+        days_to_expiry = int(dte_raw) if dte_known else None
         greeks = greeks or {}
         contract_quote = contract_quote or {}
         multiplier, multiplier_status = resolve_contract_multiplier(
@@ -89,12 +91,21 @@ class PositionTracker:
         quote_type = self._safe_int(contract_quote.get("market_data_type"))
         quote_freshness = str(contract_quote.get("freshness") or "").lower()
         crosses = bid is not None and ask is not None and ask < bid
+        fresh_unknown = quote_freshness == "unknown"
+        wide_spread = self._spread_pct(bid, ask)
+        spread_too_wide = wide_spread is not None and wide_spread > 60.0
         degraded = (
             quote_type in {2, 3, 4}
             or quote_freshness in {"stale", "expired"}
+            or fresh_unknown
             or contract_quote.get("bid_ask_estimated") is True
+            or spread_too_wide
         )
-        exit_value = closing_quote if closing_quote is not None and closing_quote > 0 and not crosses and not degraded else None
+        exit_value = (
+            closing_quote
+            if valid_pair and closing_quote is not None and closing_quote > 0 and not crosses and not degraded
+            else None
+        )
 
         unrealized_pnl = None
         unrealized_pnl_pct = None
@@ -138,7 +149,9 @@ class PositionTracker:
         action_score = 0
         reasoning = []
 
-        if days_to_expiry < 7:
+        if days_to_expiry is None:
+            reasoning.append("Days to expiry is unavailable; expiry-risk scoring is withheld.")
+        elif days_to_expiry < 7:
             action_score += 3
             reasoning.append(f"Only {days_to_expiry} days remain; gamma/theta risk is high.")
         elif days_to_expiry < 30:
@@ -208,8 +221,12 @@ class PositionTracker:
             unrealized_pnl_pct >= take_profit_pct
             if unrealized_pnl_pct is not None and take_profit_pct is not None else None
         )
-        roll_due = 0 < days_to_expiry <= roll_dte if roll_dte is not None else None
-        if days_to_expiry < 0:
+        roll_due = (
+            (0 < days_to_expiry <= roll_dte)
+            if (roll_dte is not None and days_to_expiry is not None)
+            else None
+        )
+        if days_to_expiry is not None and days_to_expiry < 0:
             recommendation = "Review expiry settlement"
         elif take_profit_hit:
             recommendation = "Review take profit"
@@ -306,10 +323,10 @@ class PositionTracker:
                 "take_profit_triggered": take_profit_hit,
                 "roll_calendar_dte": roll_dte,
                 "roll_review_due": roll_due,
-                "time_management_21dte_due": bool(is_short and 0 < days_to_expiry <= 21),
+                "time_management_21dte_due": bool(is_short and days_to_expiry is not None and 0 < days_to_expiry <= 21),
                 "suggested_management_notes": [
                     note for note in (
-                        "短倉進入 21 DTE 時間管理窗口，建議評估止盈或 Roll。" if (is_short and 0 < days_to_expiry <= 21) else None,
+                        "短倉進入 21 DTE 時間管理窗口，建議評估止盈或 Roll。" if (is_short and days_to_expiry is not None and 0 < days_to_expiry <= 21) else None,
                         "短倉參考：可留意 50% 權利金獲利止盈紀律（須視流動性與事件風險調整）。" if is_short else "買方參考：可評估分批止盈與 Theta 衰減管理。",
                     ) if note
                 ],

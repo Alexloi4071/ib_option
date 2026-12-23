@@ -211,17 +211,18 @@ class LongCallCalculator:
     
     @staticmethod
     def _validate_inputs(strike_price: float, option_premium: float, stock_price_at_expiry: float) -> bool:
+        import math
         logger.info("驗證輸入參數...")
         
-        # 類型檢查
-        if not isinstance(strike_price, (int, float)):
-            logger.error(f"x 行使價必須是數字: {strike_price}")
+        # 類型與有限性檢查（排除 bool / NaN / Inf）
+        if isinstance(strike_price, bool) or not isinstance(strike_price, (int, float)) or not math.isfinite(float(strike_price)):
+            logger.error(f"x 行使價必須是有限數字: {strike_price}")
             return False
-        if not isinstance(option_premium, (int, float)):
-            logger.error(f"x 期權金必須是數字: {option_premium}")
+        if isinstance(option_premium, bool) or not isinstance(option_premium, (int, float)) or not math.isfinite(float(option_premium)):
+            logger.error(f"x 期權金必須是有限數字: {option_premium}")
             return False
-        if not isinstance(stock_price_at_expiry, (int, float)):
-            logger.error(f"x 到期股價必須是數字: {stock_price_at_expiry}")
+        if isinstance(stock_price_at_expiry, bool) or not isinstance(stock_price_at_expiry, (int, float)) or not math.isfinite(float(stock_price_at_expiry)):
+            logger.error(f"x 到期股價必須是有限數字: {stock_price_at_expiry}")
             return False
         
         # 範圍檢查

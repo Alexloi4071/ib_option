@@ -679,8 +679,8 @@ class OptimalStrikeCalculator:
             return False
 
         return all(
-            int(option.get('volume', 0) or 0) < self.MIN_VOLUME
-            and int(option.get('openInterest', option.get('open_interest', 0)) or 0) < self.MIN_OPEN_INTEREST
+            (_coerce_optional_int(option.get('volume')) or 0) < self.MIN_VOLUME
+            and (_coerce_optional_int(option.get('openInterest', option.get('open_interest'))) or 0) < self.MIN_OPEN_INTEREST
             for option in executable_quotes
         )
 
@@ -819,7 +819,7 @@ class OptimalStrikeCalculator:
         stock_price_rounded = round(stock_price, 2)
         strike_rounded = round(strike, 2)
         rate_rounded = round(rate, 4)
-        time_rounded = round(time, 8)
+        time_rounded = round(max(time, 1e-8), 10) if time > 0 else 0.0
         vol_rounded = round(vol, 4)
         dividend_yield_rounded = round(dividend_yield, 4)
 
@@ -1171,14 +1171,19 @@ class OptimalStrikeCalculator:
             else:
                 iv_by_contract = chain_work.setdefault('implied_volatilities', {}).setdefault(pricing_signature, {})
                 # 新邏輯：從 ATM 行使價向上和向下各取最多 20 個行使價
+                # 0. 先過濾無效 strike（None / NaN / <= 0）避免排序崩潰
+                valid_options_data = [
+                    opt for opt in options_data
+                    if isinstance(opt, dict) and (_coerce_optional_float(opt.get('strike')) or 0.0) > 0.0
+                ]
                 # 1. 先按行使價排序所有期權
-                sorted_options = sorted(options_data, key=lambda x: x.get('strike', 0))
+                sorted_options = sorted(valid_options_data, key=lambda x: float(x['strike']))
 
                 # 2. 找到最接近 ATM 的行使價索引
                 atm_index = 0
                 min_distance = float('inf')
                 for i, opt in enumerate(sorted_options):
-                    strike = opt.get('strike', 0)
+                    strike = float(opt['strike'])
                     distance = abs(strike - current_price)
                     if distance < min_distance:
                         min_distance = distance
@@ -1195,8 +1200,8 @@ class OptimalStrikeCalculator:
 
                 # 計算實際選取的範圍
                 if selected_options:
-                    min_strike = min(opt.get('strike', 0) for opt in selected_options)
-                    max_strike = max(opt.get('strike', 0) for opt in selected_options)
+                    min_strike = min(float(opt['strike']) for opt in selected_options)
+                    max_strike = max(float(opt['strike']) for opt in selected_options)
                 else:
                     min_strike = current_price * 0.8
                     max_strike = current_price * 1.2
@@ -2109,11 +2114,13 @@ class OptimalStrikeCalculator:
                     logger.debug(f"  Short Call 過濾: 跳過行使價 ${strike:.2f} - {skip_reason}")
                     return None
 
-            # 計算 Bid-Ask Spread 百分比 (Fix 11: 優先使用 IBKR markPrice)
+            # 計算 Bid-Ask Spread 百分比（統一使用 (bid+ask)/2，另保留 mark_price 參考）
             mark_price = option.get('markPrice')
             if mark_price is None:
                 mark_price = option.get('mark_price')
-            if mark_price and mark_price > 0:
+            if bid and ask and bid > 0 and ask >= bid:
+                mid_price = (bid + ask) / 2.0
+            elif mark_price and mark_price > 0:
                 mid_price = mark_price
             else:
                 mid_price = (bid + ask) / 2 if (bid > 0 and ask >= bid) else last_price

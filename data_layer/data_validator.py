@@ -53,9 +53,19 @@ class DataValidator:
         
         # 檢查數據類型和範圍
         try:
+            import math
+
+            def _is_finite_real(val) -> bool:
+                return (
+                    not isinstance(val, bool)
+                    and isinstance(val, (int, float))
+                    and math.isfinite(float(val))
+                    and abs(float(val)) < 1e100
+                )
+
             # 股價驗證
-            if not isinstance(data['current_price'], (int, float)):
-                logger.error(f"x 股價類型無效: {type(data['current_price'])}")
+            if not _is_finite_real(data['current_price']):
+                logger.error(f"x 股價類型或數值無效: {data['current_price']!r}")
                 return False
             
             if data['current_price'] <= 0:
@@ -63,8 +73,8 @@ class DataValidator:
                 return False
             
             # IV驗證
-            if not isinstance(data['implied_volatility'], (int, float)):
-                logger.error(f"x IV類型無效: {type(data['implied_volatility'])}")
+            if not _is_finite_real(data['implied_volatility']):
+                logger.error(f"x IV類型或數值無效: {data['implied_volatility']!r}")
                 return False
             
             if data['implied_volatility'] <= 0:
@@ -79,8 +89,8 @@ class DataValidator:
             
             # 利率驗證
             if data['risk_free_rate'] is not None:
-                if not isinstance(data['risk_free_rate'], (int, float)):
-                    logger.error(f"x 利率類型無效")
+                if not _is_finite_real(data['risk_free_rate']):
+                    logger.error(f"x 利率類型或數值無效: {data['risk_free_rate']!r}")
                     return False
                 
                 if data['risk_free_rate'] < 0 or data['risk_free_rate'] > 50:
@@ -164,11 +174,13 @@ class DataValidator:
         返回: bool
         """
         try:
-            exp_date = pd.to_datetime(expiration_date_str)
-            today = pd.to_datetime(datetime.now().date())
+            from zoneinfo import ZoneInfo
+
+            exp_date = pd.to_datetime(expiration_date_str).date()
+            today = datetime.now(ZoneInfo("America/New_York")).date()
             
-            if exp_date <= today:
-                logger.error(f"x 到期日期已過期: {expiration_date_str}")
+            if exp_date < today:
+                logger.error(f"x 到期日期已過期: {expiration_date_str} (ET today={today})")
                 return False
             
             logger.info(f"* 到期日期驗證通過: {expiration_date_str}")

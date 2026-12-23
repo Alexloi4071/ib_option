@@ -25,6 +25,28 @@ def evaluate_entry_exit_timing(
     entry_trigger: Optional[float] = None, stop_loss: Optional[float] = None,
     target_price: Optional[float] = None, is_short_premium: bool = False,
 ) -> Dict[str, Any]:
+    import math
+
+    def _finite(val: Optional[float]) -> Optional[float]:
+        if val is None or isinstance(val, bool):
+            return None
+        try:
+            f = float(val)
+        except (TypeError, ValueError):
+            return None
+        return f if math.isfinite(f) else None
+
+    iv_rank = _finite(iv_rank)
+    iv_percentile = _finite(iv_percentile)
+    implied_vol_pct = _finite(implied_vol_pct)
+    realized_vol_pct = _finite(realized_vol_pct)
+    spread_pct = _finite(spread_pct)
+    expected_move_pct = _finite(expected_move_pct)
+    breakeven_move_pct = _finite(breakeven_move_pct)
+    theta_daily = _finite(theta_daily)
+    current_price = _finite(current_price)
+    entry_trigger = _finite(entry_trigger)
+
     reasons = []
     wait = False
     rank = iv_percentile if iv_percentile is not None else iv_rank

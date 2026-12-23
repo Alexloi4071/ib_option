@@ -29,7 +29,8 @@ class TradingDaysCalculator:
         end_date: Union[str, datetime]
     ) -> int:
         """
-        計算兩日期之間的交易日天數（包含起始日和結束日）
+        計算兩日期之間的交易日天數（雙端皆包含：包含起始日和結束日；
+        若需 start-exclusive 口徑，請使用 utils.options_calendar.trading_days_between）。
         若計算失敗，回退為日曆日差。
         """
         try:
@@ -79,7 +80,8 @@ class TradingDaysCalculator:
 
 def is_third_friday(date: Union[str, datetime]) -> bool:
     """
-    檢查日期是否為該月的第三個星期五（標準月度期權到期日）
+    檢查日期是否為該月的第三個星期五（未處理耶穌受難日等休市順延；
+    若需休市調整的標準月度到期日，請使用 utils.options_calendar.next_standard_monthly_expiration）。
     
     參數:
         date: 日期字符串 (YYYY-MM-DD) 或 datetime 對象

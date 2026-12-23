@@ -275,7 +275,9 @@ class PutCallParityValidator:
                     has_discrete_divs = True
 
             if has_discrete_divs:
-                adjusted_stock_price = max(0.0, stock_price - pv_discrete_divs)
+                if pv_discrete_divs >= stock_price:
+                    raise ValueError("present value of discrete dividends must be below stock price")
+                adjusted_stock_price = stock_price - pv_discrete_divs
                 dividend_adjusted = True
             else:
                 adjusted_stock_price = stock_price * math.exp(-dividend_yield * time_to_expiration)

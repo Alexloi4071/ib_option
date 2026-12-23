@@ -49,7 +49,7 @@ def dividends_before_expiration(dividends, horizon: float) -> list[tuple[float, 
             raise ValueError("discrete dividend time and amount must be finite")
         if a_val < 0:
             raise ValueError(f"discrete dividend amount cannot be negative: {a_val}")
-        if 0 < t_val < horizon:
+        if 0 < t_val < horizon and a_val > 0:
             selected.append((t_val, a_val))
     return selected
 
@@ -127,10 +127,18 @@ class AmericanOptionPricer:
         option_type = str(option_type).lower()
         if option_type not in {'call', 'put'}:
             raise ValueError("option_type must be 'call' or 'put'")
+        if any(isinstance(value, bool) for value in (S, K, T, r, sigma, q)):
+            raise ValueError("CRR inputs cannot be bool")
         if not all(math.isfinite(float(value)) for value in (S, K, T, r, sigma, q)):
             raise ValueError("CRR inputs must be finite")
         if S <= 0 or K <= 0 or T < 0 or sigma <= 0:
             raise ValueError("CRR requires S/K > 0, T >= 0, and volatility > 0")
+        if not (0.0 <= float(q) <= 0.5):
+            raise ValueError(f"CRR requires 0 <= dividend_yield <= 0.5, got {q}")
+        if not (-0.1 <= float(r) <= 0.5):
+            raise ValueError(f"CRR requires -0.1 <= risk_free_rate <= 0.5, got {r}")
+        if float(sigma) > 5.0:
+            raise ValueError(f"CRR requires volatility <= 5.0, got {sigma}")
 
         is_call = option_type == 'call'
         if T <= 0:
@@ -152,8 +160,18 @@ class AmericanOptionPricer:
                 raise ValueError("present value of discrete dividends must be below stock price")
 
         dt = T / steps
-        u = math.exp(sigma * math.sqrt(dt))
-        d = 1 / u
+        step_vol = sigma * math.sqrt(dt)
+        if not math.isfinite(step_vol) or step_vol <= 0.0:
+            raise ValueError("volatility/time step underflows; cannot construct CRR binomial lattice")
+        try:
+            u = math.exp(step_vol)
+        except OverflowError as exc:
+            raise ValueError("volatility/time step overflows CRR binomial lattice") from exc
+        if not math.isfinite(u) or u <= 1.0:
+            raise ValueError("volatility/time step underflows or overflows CRR binomial lattice")
+        d = 1.0 / u
+        if not math.isfinite(d) or u <= d:
+            raise ValueError("invalid CRR binomial lattice factors (u <= d)")
         
         # 風險中性機率 p (對 S* 來說 q=0，但如果使用連續股息則 q 存在)
         a = math.exp((r - q) * dt)
@@ -167,13 +185,14 @@ class AmericanOptionPricer:
         # 折現因子
         discount = math.exp(-r * dt)
         
-        # 初始化樹的最後一層 (到期日), 共 steps + 1 個節點
-        node_indices = np.arange(steps + 1)
-        up_powers = u ** node_indices
-        down_powers = d ** node_indices
+        # 初始化樹的最後一層 (到期日), 共 steps + 1 個節點（用 exp 指數避免 u**n * d**k = inf * 0 = nan）
+        max_log_move = step_vol * steps
+        if max_log_move > 700.0:
+            raise ValueError("volatility * sqrt(T * steps) exceeds float64 exponent range")
+        terminal_exponents = step_vol * (steps - 2 * np.arange(steps + 1))
         
         # 到期日時，S* = S_T (因為到達到期的剩餘股息現值為 0)
-        ST = S_star * up_powers[::-1] * down_powers
+        ST = S_star * np.exp(terminal_exponents)
         
         if is_call:
             prices = np.maximum(0.0, ST - K)
@@ -196,8 +215,8 @@ class AmericanOptionPricer:
             # 預期持有價值向量
             hold_val = discount * (p * prices[:-1] + (1 - p) * prices[1:])
             
-            # 當前節點底層資產 S* 價格向量
-            st_price_star = S_star * up_powers[step::-1] * down_powers[:step + 1]
+            # 當前節點底層資產 S* 價格向量（避免 pow 溢位）
+            st_price_star = S_star * np.exp(step_vol * (step - 2 * np.arange(step + 1)))
             
             # 計算當前節點真實股票價格 = S* + 此刻後續剩餘股息之現值
             pv_rem_divs = 0.0

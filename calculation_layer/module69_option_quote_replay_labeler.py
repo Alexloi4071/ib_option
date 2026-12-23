@@ -30,8 +30,8 @@ class OptionQuoteReplayLabeler:
         exit_snapshot: Dict[str, Any],
         *,
         horizon_trading_days: Optional[int] = None,
-        commission_per_contract: float = 0.0,
-        slippage_per_contract: float = 0.0,
+        commission_per_contract: Optional[float] = None,
+        slippage_per_contract: Optional[float] = None,
         label_timestamp: Optional[str] = None,
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         feature_record = entry_snapshot.get("feature_record")
@@ -57,8 +57,13 @@ class OptionQuoteReplayLabeler:
             return feature_record, result
 
         multiplier = float(result["contract_multiplier"])
-        costs_per_share = (float(commission_per_contract or 0.0) + float(slippage_per_contract or 0.0)) / multiplier
-        realized_pnl = round(float(result["gross_pnl_per_share"]) - costs_per_share, 6)
+        gross_pnl_per_share = float(result["gross_pnl_per_share"])
+        if commission_per_contract is not None or slippage_per_contract is not None:
+            costs_per_share = (float(commission_per_contract or 0.0) + float(slippage_per_contract or 0.0)) / multiplier
+            realized_pnl = round(gross_pnl_per_share - costs_per_share, 6)
+        else:
+            # Explicit round-trip costs omitted; keep gross PnL instead of silently calling it net of costs
+            realized_pnl = round(gross_pnl_per_share, 6)
         entry_underlying = self._safe_float(
             (entry_snapshot.get("market_context") or {}).get("current_price")
             or feature_record.get("underlying_price")

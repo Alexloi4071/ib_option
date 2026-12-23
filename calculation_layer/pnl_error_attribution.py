@@ -43,13 +43,15 @@ def attribute_trade_outcome(
     exit_iv_decimal: Optional[float] = None,
     slippage_per_contract: Optional[float] = None,
     commission_per_contract: Optional[float] = None,
-    contract_multiplier: int = 100,
+    contract_multiplier: Optional[int] = 100,
     tags: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Decompose realized option P/L into Delta/Gamma/Vega/Theta/Cost components."""
     strat = str(strategy or "").strip().lower().replace(" ", "_")
     if strat not in {"long_call", "long_put", "short_call", "short_put"}:
         return {"status": "unavailable", "primary_cause": "insufficient_inputs", "reason": "unknown_strategy"}
+    if contract_multiplier is None or isinstance(contract_multiplier, bool) or int(contract_multiplier) <= 0:
+        return {"status": "unavailable", "primary_cause": "insufficient_inputs", "reason": "missing_contract_multiplier"}
 
     s0 = _num(entry_underlying)
     s1 = _num(exit_underlying)

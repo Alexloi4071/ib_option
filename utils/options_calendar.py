@@ -122,12 +122,7 @@ def time_to_option_expiration_years(
     closes). Same-day expiry therefore has a positive fractional horizon
     before that close and exactly zero afterwards.
     """
-    if isinstance(expiration_date, datetime):
-        expiry_day = expiration_date.date()
-    elif isinstance(expiration_date, date):
-        expiry_day = expiration_date
-    else:
-        expiry_day = date.fromisoformat(str(expiration_date)[:10])
+    expiry_day = _as_eastern_date(expiration_date)
 
     valuation_time = now or datetime.now(EASTERN)
     if valuation_time.tzinfo is None:
@@ -171,12 +166,7 @@ def remaining_trading_sessions(
     market_calendar: Any = None,
 ) -> int:
     """Count sessions whose close is still ahead, through the expiry close."""
-    if isinstance(expiration_date, datetime):
-        expiry_day = expiration_date.date()
-    elif isinstance(expiration_date, date):
-        expiry_day = expiration_date
-    else:
-        expiry_day = date.fromisoformat(str(expiration_date)[:10])
+    expiry_day = _as_eastern_date(expiration_date)
 
     valuation_time = now or datetime.now(EASTERN)
     if valuation_time.tzinfo is None:

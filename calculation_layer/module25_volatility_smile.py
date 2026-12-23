@@ -68,11 +68,11 @@ class MoneynessBucket:
         return {
             'moneyness_pct': round(self.moneyness_pct * 100, 1),
             'strikes': [round(s, 2) for s in self.strikes],
-            'call_iv': round(self.call_iv * 100, 2) if self.call_iv else None,
-            'put_iv': round(self.put_iv * 100, 2) if self.put_iv else None,
-            'avg_iv': round(self.avg_iv * 100, 2) if self.avg_iv else None,
-            'call_bid_ask_spread': round(self.call_bid_ask_spread, 2) if self.call_bid_ask_spread else None,
-            'put_bid_ask_spread': round(self.put_bid_ask_spread, 2) if self.put_bid_ask_spread else None,
+            'call_iv': round(self.call_iv * 100, 2) if self.call_iv is not None else None,
+            'put_iv': round(self.put_iv * 100, 2) if self.put_iv is not None else None,
+            'avg_iv': round(self.avg_iv * 100, 2) if self.avg_iv is not None else None,
+            'call_bid_ask_spread': round(self.call_bid_ask_spread, 2) if self.call_bid_ask_spread is not None else None,
+            'put_bid_ask_spread': round(self.put_bid_ask_spread, 2) if self.put_bid_ask_spread is not None else None,
             'call_volume': self.call_volume,
             'put_volume': self.put_volume
         }
@@ -213,7 +213,7 @@ class VolatilitySmileAnalyzer:
         try:
             logger.info(f"開始波動率微笑分析...")
             logger.info(f"  當前股價: ${current_price:.2f}")
-            logger.info(f"  到期時間: {time_to_expiration*252:.0f} 天")
+            logger.info(f"  到期時間: {time_to_expiration*365:.0f} 個日曆日")
             
             # 1. 提取 IV 數據
             calls_data = option_chain.get('calls', [])
@@ -549,13 +549,13 @@ class VolatilitySmileAnalyzer:
                     
                     if closest_call:
                         c_iv_dec = self._option_iv_decimal(closest_call)
-                        call_iv = (c_iv_dec * 100.0) if c_iv_dec is not None else None
+                        call_iv = c_iv_dec
                         call_volume = closest_call.get('volume', 0) or 0
                         strikes.append(closest_call.get('strike'))
                     
                     if closest_put:
                         p_iv_dec = self._option_iv_decimal(closest_put)
-                        put_iv = (p_iv_dec * 100.0) if p_iv_dec is not None else None
+                        put_iv = p_iv_dec
                         put_volume = closest_put.get('volume', 0) or 0
                         strikes.append(closest_put.get('strike'))
                     
@@ -664,8 +664,7 @@ class VolatilitySmileAnalyzer:
         if steepness > self.STEEP_SMILE_THRESHOLD:
             if smile_shape == "smile":
                 return "steep_smile"
-            else:
-                return "steep_smile"  # 簡化版
+            return "put_skew" if skew > 0 else "call_skew"
         elif abs(skew) < self.FLAT_IV_THRESHOLD:
             return "flat_iv"
         elif skew > 0:

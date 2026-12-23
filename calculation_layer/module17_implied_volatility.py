@@ -504,7 +504,8 @@ class ImpliedVolatilityCalculator:
             ).american_price
 
         high = float(self.max_volatility)
-        tolerance = min(self.tolerance, max(abs(float(market_price)) * self.relative_tolerance, 1e-8))
+        time_value = max(0.0, float(market_price) - float(intrinsic_value)) if 'intrinsic_value' in locals() else abs(float(market_price))
+        tolerance = min(self.tolerance, max(time_value * self.relative_tolerance, 1e-8))
         prices: Dict[float, float] = {}
         converged = False
         iterations = 0
@@ -749,11 +750,14 @@ class ImpliedVolatilityCalculator:
         """
         logger.info("驗證輸入參數...")
         
-        # 驗證數值類型
-        if not all(isinstance(x, (int, float)) and math.isfinite(x) for x in [
-            market_price, stock_price, strike_price,
-            risk_free_rate, time_to_expiration
-        ]):
+        # 驗證數值類型（排除 bool / NaN / Inf）
+        if not all(
+            not isinstance(x, bool) and isinstance(x, (int, float)) and math.isfinite(x)
+            for x in [
+                market_price, stock_price, strike_price,
+                risk_free_rate, time_to_expiration
+            ]
+        ):
             logger.error("x 所有參數必須是數字")
             return False
         
@@ -920,8 +924,8 @@ class ImpliedVolatilityCalculator:
             if strike is None or iv is None:
                 continue
             
-            # 確保 IV 是有效的正數
-            if not isinstance(iv, (int, float)) or iv <= 0:
+            # 確保 IV 是有效的有限正數（排除 bool / NaN / Inf）
+            if isinstance(iv, bool) or not isinstance(iv, (int, float)) or not math.isfinite(float(iv)) or iv <= 0:
                 continue
             
             # 計算與 ATM 的距離

@@ -353,7 +353,11 @@ def label_ranking_observation_pair(entry: Dict[str, Any], exit_observation: Dict
         return {"status": "not_labeled", "reason": "missing_executable_quote",
                 "entry_basis": entry_key, "exit_basis": exit_key}
     gross_pnl = ((entry_price - exit_price) if is_short else (exit_price - entry_price)) * resolved_multiplier
-    total_cost = float(fees or 0) + float(slippage or 0)
+    net_pnl = (
+        gross_pnl - float(fees or 0.0) - float(slippage or 0.0)
+        if (fees is not None or slippage is not None)
+        else None
+    )
     labeled = deepcopy(entry)
     labeled["label_status"] = "labeled"
     labeled["outcome"] = {
@@ -363,8 +367,9 @@ def label_ranking_observation_pair(entry: Dict[str, Any], exit_observation: Dict
         "holding_horizon_days": holding_horizon_days,
         "entry_price": entry_price, "exit_price": exit_price,
         "entry_basis": entry_key, "exit_basis": exit_key,
-        "gross_pnl": gross_pnl, "pnl": gross_pnl - total_cost,
+        "gross_pnl": gross_pnl, "pnl": net_pnl,
         "fees": fees, "slippage": slippage,
+        "cost_basis": "round_trip_per_contract",
         "label": "quote_replay", "source_analysis_id": exit_observation.get("analysis_id"),
     }
     return {"status": "labeled", "snapshot": labeled}

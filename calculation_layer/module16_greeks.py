@@ -218,7 +218,7 @@ class GreeksCalculator:
                     raise ValueError("discrete dividend time and amount must be finite")
                 if a_val < 0:
                     raise ValueError(f"discrete dividend amount cannot be negative: {a_val}")
-                if 0 < t_val < time_to_expiration:
+                if 0 < t_val < time_to_expiration and a_val > 0:
                     valid_divs.append((t_val, a_val))
             if valid_divs:
                 pv_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
@@ -601,31 +601,39 @@ class GreeksCalculator:
         """
         try:
             if is_american:
-                logger.debug(f"  使用美式二叉樹模型計算單獨 Vega (Bump Method)...")
-                # 計算 Vega (Bump 1%)
-                am_result = self.am_pricer.calculate_american_price(
-                    stock_price=stock_price,
-                    strike_price=strike_price,
-                    risk_free_rate=risk_free_rate,
-                    time_to_expiration=time_to_expiration,
-                    volatility=volatility,
-                    option_type=option_type,
-                    dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends,
-                    steps=500
-                )
-                vega_bump_res = self.am_pricer.calculate_american_price(
-                    stock_price=stock_price,
-                    strike_price=strike_price,
-                    risk_free_rate=risk_free_rate,
-                    time_to_expiration=time_to_expiration,
-                    volatility=volatility + 0.01,
-                    option_type=option_type,
-                    dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends,
-                    steps=500
-                )
-                vega = max(0.0, vega_bump_res.american_price - am_result.american_price)
+                logger.debug(f"  使用美式二叉樹模型計算單獨 Vega (Clamped Central Diff)...")
+                dt = time_to_expiration / 500.0
+                crr_vol_floor = abs(risk_free_rate - dividend_yield) * math.sqrt(dt) if dt > 0 else 0.0
+                min_valid_vol = max(1e-4, crr_vol_floor * (1.0 + 1e-6))
+                h_v = 0.01
+                v_up = min(5.0, volatility + h_v)
+                v_dn = max(min_valid_vol, volatility - h_v)
+                if v_up <= v_dn:
+                    vega = 0.0
+                else:
+                    vega_up = self.am_pricer.calculate_american_price(
+                        stock_price=stock_price,
+                        strike_price=strike_price,
+                        risk_free_rate=risk_free_rate,
+                        time_to_expiration=time_to_expiration,
+                        volatility=v_up,
+                        option_type=option_type,
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        steps=500
+                    )
+                    vega_dn = self.am_pricer.calculate_american_price(
+                        stock_price=stock_price,
+                        strike_price=strike_price,
+                        risk_free_rate=risk_free_rate,
+                        time_to_expiration=time_to_expiration,
+                        volatility=v_dn,
+                        option_type=option_type,
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        steps=500
+                    )
+                    vega = ((vega_up.american_price - vega_dn.american_price) / (v_up - v_dn)) * 0.01
             else:
                 # Keep the European Vega inputs identical to the pricing path.
                 # Discrete dividends are represented by their present value in
@@ -723,31 +731,36 @@ class GreeksCalculator:
         """
         try:
             if is_american:
-                logger.debug(f"  使用美式二叉樹模型計算單獨 Rho (Bump Method)...")
-                # 計算 Rho (Bump 1%)
-                am_result = self.am_pricer.calculate_american_price(
-                    stock_price=stock_price,
-                    strike_price=strike_price,
-                    risk_free_rate=risk_free_rate,
-                    time_to_expiration=time_to_expiration,
-                    volatility=volatility,
-                    option_type=option_type,
-                    dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends,
-                    steps=500
-                )
-                rho_bump_res = self.am_pricer.calculate_american_price(
-                    stock_price=stock_price,
-                    strike_price=strike_price,
-                    risk_free_rate=risk_free_rate + 0.01,
-                    time_to_expiration=time_to_expiration,
-                    volatility=volatility,
-                    option_type=option_type,
-                    dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends,
-                    steps=500
-                )
-                rho = rho_bump_res.american_price - am_result.american_price
+                logger.debug(f"  使用美式二叉樹模型計算單獨 Rho (Clamped Central Diff)...")
+                h_r = 0.01
+                r_up = min(0.5, risk_free_rate + h_r)
+                r_dn = max(-0.1, risk_free_rate - h_r)
+                if r_up <= r_dn:
+                    rho = 0.0
+                else:
+                    rho_up = self.am_pricer.calculate_american_price(
+                        stock_price=stock_price,
+                        strike_price=strike_price,
+                        risk_free_rate=r_up,
+                        time_to_expiration=time_to_expiration,
+                        volatility=volatility,
+                        option_type=option_type,
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        steps=500
+                    )
+                    rho_dn = self.am_pricer.calculate_american_price(
+                        stock_price=stock_price,
+                        strike_price=strike_price,
+                        risk_free_rate=r_dn,
+                        time_to_expiration=time_to_expiration,
+                        volatility=volatility,
+                        option_type=option_type,
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        steps=500
+                    )
+                    rho = ((rho_up.american_price - rho_dn.american_price) / (r_up - r_dn)) * 0.01
             else:
                 adj_spot, adj_q = self._adjust_european_dividend_inputs(
                     stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
@@ -887,59 +900,72 @@ class GreeksCalculator:
                 # AmericanOptionPricer already returns Theta per 365 calendar days (H-12).
                 theta = am_result.theta
                 
-                # 計算 Vega (中央差分，避免單邊差分與邊界拋錯)
-                h_v = min(0.01, max(1e-4, volatility * 0.5), max(1e-4, 4.99 - volatility))
-                vega_up = self.am_pricer.calculate_american_price(
-                    stock_price=stock_price,
-                    strike_price=strike_price,
-                    risk_free_rate=risk_free_rate,
-                    time_to_expiration=time_to_expiration,
-                    volatility=volatility + h_v,
-                    option_type=option_type,
-                    dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends,
-                    steps=500
-                )
-                vega_dn = self.am_pricer.calculate_american_price(
-                    stock_price=stock_price,
-                    strike_price=strike_price,
-                    risk_free_rate=risk_free_rate,
-                    time_to_expiration=time_to_expiration,
-                    volatility=max(1e-4, volatility - h_v),
-                    option_type=option_type,
-                    dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends,
-                    steps=500
-                )
-                denom_v = (volatility + h_v) - max(1e-4, volatility - h_v)
-                vega = ((vega_up.american_price - vega_dn.american_price) / denom_v) * 0.01 if denom_v > 0 else 0.0
+                # 計算 Vega (中央差分，端點嚴格夾限於 CRR/BS 合法區間內)
+                dt = time_to_expiration / 500.0
+                crr_vol_floor = abs(risk_free_rate - dividend_yield) * math.sqrt(dt) if dt > 0 else 0.0
+                min_valid_vol = max(1e-4, crr_vol_floor * (1.0 + 1e-6))
+                h_v = 0.01
+                v_up = min(5.0, volatility + h_v)
+                v_dn = max(min_valid_vol, volatility - h_v)
+                if v_up <= v_dn:
+                    vega = 0.0
+                else:
+                    vega_up = self.am_pricer.calculate_american_price(
+                        stock_price=stock_price,
+                        strike_price=strike_price,
+                        risk_free_rate=risk_free_rate,
+                        time_to_expiration=time_to_expiration,
+                        volatility=v_up,
+                        option_type=option_type,
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        steps=500
+                    )
+                    vega_dn = self.am_pricer.calculate_american_price(
+                        stock_price=stock_price,
+                        strike_price=strike_price,
+                        risk_free_rate=risk_free_rate,
+                        time_to_expiration=time_to_expiration,
+                        volatility=v_dn,
+                        option_type=option_type,
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        steps=500
+                    )
+                    denom_v = v_up - v_dn
+                    vega = ((vega_up.american_price - vega_dn.american_price) / denom_v) * 0.01
                 
-                # 計算 Rho (中央差分)
-                h_r = min(0.01, max(1e-4, 0.49 - risk_free_rate))
-                rho_up = self.am_pricer.calculate_american_price(
-                    stock_price=stock_price,
-                    strike_price=strike_price,
-                    risk_free_rate=risk_free_rate + h_r,
-                    time_to_expiration=time_to_expiration,
-                    volatility=volatility,
-                    option_type=option_type,
-                    dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends,
-                    steps=500
-                )
-                rho_dn = self.am_pricer.calculate_american_price(
-                    stock_price=stock_price,
-                    strike_price=strike_price,
-                    risk_free_rate=max(-0.09, risk_free_rate - h_r),
-                    time_to_expiration=time_to_expiration,
-                    volatility=volatility,
-                    option_type=option_type,
-                    dividend_yield=dividend_yield,
-                    discrete_dividends=discrete_dividends,
-                    steps=500
-                )
-                denom_r = (risk_free_rate + h_r) - max(-0.09, risk_free_rate - h_r)
-                rho = ((rho_up.american_price - rho_dn.american_price) / denom_r) * 0.01 if denom_r > 0 else 0.0
+                # 計算 Rho (中央差分，端點嚴格夾限於 [-0.1, 0.5] 並避免 r=-0.10 時 denom=0)
+                h_r = 0.01
+                r_up = min(0.5, risk_free_rate + h_r)
+                r_dn = max(-0.1, risk_free_rate - h_r)
+                if r_up <= r_dn:
+                    rho = 0.0
+                else:
+                    rho_up = self.am_pricer.calculate_american_price(
+                        stock_price=stock_price,
+                        strike_price=strike_price,
+                        risk_free_rate=r_up,
+                        time_to_expiration=time_to_expiration,
+                        volatility=volatility,
+                        option_type=option_type,
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        steps=500
+                    )
+                    rho_dn = self.am_pricer.calculate_american_price(
+                        stock_price=stock_price,
+                        strike_price=strike_price,
+                        risk_free_rate=r_dn,
+                        time_to_expiration=time_to_expiration,
+                        volatility=volatility,
+                        option_type=option_type,
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        steps=500
+                    )
+                    denom_r = r_up - r_dn
+                    rho = ((rho_up.american_price - rho_dn.american_price) / denom_r) * 0.01
                 
             else:
                 # 歐式期權離散股息處理 (John Hull Ch. 15)
@@ -1087,7 +1113,7 @@ class GreeksCalculator:
         dividend_yield: float = 0.0,
     ) -> float:
         """Return the change in per-point Vega per dollar of underlying price."""
-        if time_to_expiration < 1e-10:
+        if time_to_expiration < 1e-10 or volatility < 1e-10:
             return 0.0
         d1, d2 = self.bs_calculator.calculate_d1_d2(
             stock_price, strike_price, risk_free_rate,
@@ -1110,7 +1136,7 @@ class GreeksCalculator:
         The sign follows d1 times d2. Near a forward-ATM strike, d1 and d2
         can have opposite signs and Volga is then negative.
         """
-        if time_to_expiration < 1e-10:
+        if time_to_expiration < 1e-10 or volatility < 1e-10:
             return 0.0
         d1, d2 = self.bs_calculator.calculate_d1_d2(
             stock_price, strike_price, risk_free_rate,
@@ -1137,7 +1163,7 @@ class GreeksCalculator:
         kind = {'c': 'call', 'call': 'call', 'p': 'put', 'put': 'put'}.get(kind_raw)
         if kind not in {'call', 'put'}:
             raise ValueError("option_type must be 'call' or 'put'")
-        if time_to_expiration < 1e-10:
+        if time_to_expiration < 1e-10 or volatility < 1e-10:
             return 0.0
 
         d1, d2 = self.bs_calculator.calculate_d1_d2(

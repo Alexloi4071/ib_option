@@ -611,16 +611,25 @@ class ExpectedValueEngine:
             and math.isfinite(exact_horizon)
             and exact_horizon > 0
         )
+        def _is_finite_real(val: Any) -> bool:
+            if isinstance(val, bool) or val is None:
+                return False
+            try:
+                return math.isfinite(float(val))
+            except (TypeError, ValueError):
+                return False
+
         if (
-            current_price <= 0 or strike <= 0 or premium < 0
+            not _is_finite_real(current_price)
+            or not _is_finite_real(strike)
+            or not _is_finite_real(premium)
+            or not _is_finite_real(annualized_volatility)
+            or float(current_price) <= 0
+            or float(strike) <= 0
+            or float(premium) < 0
             or (days_to_expiration <= 0 and not has_exact_positive_horizon)
-            or (
-                annualized_volatility is not None
-                and (
-                    not math.isfinite(float(annualized_volatility))
-                    or float(annualized_volatility) <= 0
-                )
-            )
+            or float(annualized_volatility) <= 0
+            or float(annualized_volatility) > 5.0
         ):
             return {
                 "status": "unavailable",

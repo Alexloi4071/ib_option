@@ -13,7 +13,7 @@ def finite_number(value: Any, *, minimum: float | None = None, maximum: float | 
         number = float(value)
     except (TypeError, ValueError):
         return None
-    if not math.isfinite(number):
+    if not math.isfinite(number) or abs(number) >= 1e100:
         return None
     if minimum is not None and number < minimum:
         return None

@@ -184,10 +184,20 @@ class HistoricalVolatilityCalculator:
         historical_volatility: float,
         calculation_date: Optional[str] = None,
     ) -> IVHVRatioResult:
-        if implied_volatility is None or implied_volatility <= 0:
-            raise ValueError(f"Implied volatility must be greater than 0, got {implied_volatility}")
-        if historical_volatility is None or historical_volatility <= 0:
-            raise ValueError(f"Historical volatility must be greater than 0, got {historical_volatility}")
+        if (
+            implied_volatility is None
+            or isinstance(implied_volatility, bool)
+            or not math.isfinite(float(implied_volatility))
+            or implied_volatility <= 0
+        ):
+            raise ValueError(f"Implied volatility must be finite and greater than 0, got {implied_volatility}")
+        if (
+            historical_volatility is None
+            or isinstance(historical_volatility, bool)
+            or not math.isfinite(float(historical_volatility))
+            or historical_volatility <= 0
+        ):
+            raise ValueError(f"Historical volatility must be finite and greater than 0, got {historical_volatility}")
 
         if calculation_date is None:
             calculation_date = datetime.now().strftime("%Y-%m-%d")

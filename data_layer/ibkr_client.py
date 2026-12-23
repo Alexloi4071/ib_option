@@ -485,13 +485,13 @@ def extract_ibkr_dividend_fields(div_info: Any) -> Dict[str, Any]:
             next_dividend_amount = parts[3]
 
     def _to_float(value: Any) -> Optional[float]:
-        if value in (None, ''):
+        if isinstance(value, bool) or value in (None, ''):
             return None
         try:
             numeric_value = float(value)
         except (TypeError, ValueError):
             return None
-        if numeric_value != numeric_value:
+        if not math.isfinite(numeric_value) or abs(numeric_value) >= 1e100:
             return None
         return numeric_value
 
@@ -533,7 +533,7 @@ def extract_ibkr_dividend_fields(div_info: Any) -> Dict[str, Any]:
 
 def normalize_ibkr_percentage_value(value: Any) -> Optional[float]:
     """Normalize IBKR volatility-style values to 0-100 percentage format."""
-    if value in (None, ''):
+    if isinstance(value, bool) or value in (None, ''):
         return None
 
     try:
@@ -541,7 +541,7 @@ def normalize_ibkr_percentage_value(value: Any) -> Optional[float]:
     except (TypeError, ValueError):
         return None
 
-    if numeric_value != numeric_value or numeric_value < 0:
+    if not math.isfinite(numeric_value) or abs(numeric_value) >= 1e100 or numeric_value < 0:
         return None
 
     if 0 < numeric_value < 1:
@@ -836,9 +836,14 @@ class IBKRClient:
         返回:
             bool: 是否成功連接
         """
-        if self.connected:
+        if self.is_connected():
+            self.connected = True
             logger.info("IBKR 已連接，無需重複連接")
             return True
+        if self.connected:
+            logger.warning("IBKR socket 已斷開，重置過期連線狀態並重新連接")
+            self.connected = False
+            self._connection_verified = False
         
         if not IB_INSYNC_AVAILABLE:
             logger.error("x ib_insync 未安裝，無法連接 IBKR")
@@ -990,8 +995,8 @@ class IBKRClient:
             close_ts = sched.iloc[0]["market_close"]
             close_et = close_ts.to_pydatetime().astimezone(ET_TIMEZONE) if hasattr(close_ts, "to_pydatetime") else close_ts.astimezone(ET_TIMEZONE)
             return RTH_START <= current_time <= min(RTH_END, close_et.time())
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("NYSE calendar lookup failed in is_rth: %s", exc)
 
         # 檢查時間範圍
         return RTH_START <= current_time <= RTH_END
@@ -1015,7 +1020,7 @@ class IBKRClient:
         if self._market_data_type_override is not None:
             return self._market_data_type_override
         if self._live_market_data_conflict_detected:
-            return MARKET_DATA_TYPE_DELAYED
+            return MARKET_DATA_TYPE_DELAYED if self.is_rth() else MARKET_DATA_TYPE_DELAYED_FROZEN
         
         # 自動判斷: RTH 用 Live，盤後用 Frozen
         return MARKET_DATA_TYPE_LIVE if self.is_rth() else MARKET_DATA_TYPE_FROZEN
@@ -1305,13 +1310,20 @@ class IBKRClient:
         self.stop_stock_quote_monitors()
         self._smart_component_maps.clear()
         getattr(self, '_option_chain_definitions_cache', {}).clear()
-        if self.connected and self.ib.isConnected():
+        getattr(self, '_option_contract_structure_cache', {}).clear()
+        if self.ib and hasattr(self.ib, 'errorEvent') and hasattr(self, '_handle_ib_error'):
+            try:
+                self.ib.errorEvent -= self._handle_ib_error
+            except Exception:
+                pass
+        if self.ib and self.ib.isConnected():
             try:
                 self.ib.disconnect()
-                self.connected = False
                 logger.info("* IBKR 已斷開連接")
             except Exception as e:
                 logger.error(f"x IBKR 斷開連接失敗: {e}")
+        self.connected = False
+        self._connection_verified = False
     
     def is_connected(self) -> bool:
         """檢查是否已連接"""
@@ -1686,7 +1698,7 @@ class IBKRClient:
             try:
                 # Reuse contract identity briefly; prices and Greeks are still
                 # fetched fresh by the option snapshot request.
-                structure_key = f"{ticker.upper()}:{expiration_info['ibkr']}"
+                structure_key = f"{ticker.upper()}:{expiration_info['ibkr']}:{std_trading_class}"
                 now_monotonic = time.monotonic()
                 structure_cache = getattr(self, '_option_contract_structure_cache', None)
                 if structure_cache is None:
@@ -1967,12 +1979,13 @@ class IBKRClient:
             # 轉換日期格式: YYYY-MM-DD -> YYYYMMDD
             exp_formatted = expiration_info['ibkr']
             
-            # 創建期權合約
+            # 創建期權合約（明確指定標準 multiplier='100' 避免匹配調整型/mini 合約）
             option = Option(
                 symbol=ticker,
                 lastTradeDateOrContractMonth=exp_formatted,
                 strike=strike,
                 right=option_type,
+                multiplier='100',
                 exchange='SMART',
                 currency='USD'
             )
@@ -1980,6 +1993,9 @@ class IBKRClient:
             
             if not qualified:
                 logger.warning(f"! 無法驗證期權合約: {ticker} {strike} {option_type}")
+                return None
+            if str(getattr(qualified[0], 'multiplier', '') or '') not in ('', '100'):
+                logger.warning(f"! 匹配的期權合約乘數非標準 100: {getattr(qualified[0], 'multiplier', None)}")
                 return None
             
             logger.info(f"  期權合約已驗證: {option.localSymbol}, conId={option.conId}")
@@ -2022,12 +2038,12 @@ class IBKRClient:
             if convergence_result['greeks']:
                 greeks = convergence_result['greeks']
                 
-                # 填充 Greeks 數據
-                result['delta'] = greeks.get('delta')
-                result['gamma'] = greeks.get('gamma')
-                result['theta'] = greeks.get('theta')
-                result['vega'] = greeks.get('vega')
-                result['rho'] = greeks.get('rho')
+                # 填充 Greeks 數據（過濾 NaN / Inf / DBL_MAX）
+                result['delta'] = self._finite_ibkr_number(greeks.get('delta'))
+                result['gamma'] = self._finite_ibkr_number(greeks.get('gamma'))
+                result['theta'] = self._finite_ibkr_number(greeks.get('theta'))
+                result['vega'] = self._finite_ibkr_number(greeks.get('vega'))
+                result['rho'] = self._finite_ibkr_number(greeks.get('rho'))
                 
                 # Task 17.3: Apply IV normalization to IBKR data
                 raw_iv = greeks.get('impliedVol')
@@ -2051,17 +2067,20 @@ class IBKRClient:
                 else:
                     result['impliedVol'] = None
                 
-                result['undPrice'] = greeks.get('undPrice')
-                result['optPrice'] = greeks.get('optPrice')
-                result['pvDividend'] = greeks.get('pvDividend')
+                und_price_val = self._finite_ibkr_number(greeks.get('undPrice'))
+                opt_price_val = self._finite_ibkr_number(greeks.get('optPrice'))
+                pv_div_val = self._finite_ibkr_number(greeks.get('pvDividend'))
+                result['undPrice'] = und_price_val if (und_price_val is not None and und_price_val > 0) else None
+                result['optPrice'] = opt_price_val if (opt_price_val is not None and opt_price_val >= 0) else None
+                result['pvDividend'] = pv_div_val if (pv_div_val is not None and pv_div_val >= 0) else None
                 result['greeks_converged'] = convergence_result['converged']
                 result['convergence_time'] = convergence_result['convergence_time']
                 result['greeks_source'] = 'ibkr_model'
                 
                 # 驗證 undPrice
-                if greeks.get('undPrice'):
+                if result['undPrice'] is not None:
                     price_validation = self._validate_underlying_price(
-                        greeks['undPrice'], 
+                        result['undPrice'], 
                         known_stock_price
                     )
                     if price_validation['warnings']:
@@ -2116,9 +2135,14 @@ class IBKRClient:
                 result['open_interest_as_of_status'] = 'unavailable'
                 result['open_interest_observed_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
                 
-                # 計算中間價
+                # 計算中間價（排除倒掛盤口 bid > ask）
                 if 'bid' in result and 'ask' in result:
-                    result['mid'] = (result['bid'] + result['ask']) / 2
+                    if result['ask'] >= result['bid']:
+                        result['mid'] = (result['bid'] + result['ask']) / 2
+                    else:
+                        result['warnings'].append(
+                            f"倒掛盤口 (crossed market): bid={result['bid']} > ask={result['ask']}，略過 mid"
+                        )
                 elif self._is_valid_price(getattr(ticker_data, 'markPrice', None)):
                     result['mid'] = float(ticker_data.markPrice)
             
@@ -2258,12 +2282,13 @@ class IBKRClient:
             # 轉換日期格式
             exp_formatted = expiration_info['ibkr']
             
-            # 創建期權合約
+            # 創建期權合約（明確指定標準 multiplier='100' 避免匹配調整型/mini 合約）
             option = Option(
                 symbol=ticker,
                 lastTradeDateOrContractMonth=exp_formatted,
                 strike=strike,
                 right=option_type,
+                multiplier='100',
                 exchange='SMART',
                 currency='USD'
             )
@@ -2276,6 +2301,9 @@ class IBKRClient:
             
             if not qualified or not option.conId:
                 logger.warning(f"! 無法驗證期權合約: {ticker} {strike} {option_type}")
+                return None
+            if str(getattr(qualified[0], 'multiplier', '') or '') not in ('', '100'):
+                logger.warning(f"! 匹配的期權合約乘數非標準 100: {getattr(qualified[0], 'multiplier', None)}")
                 return None
             
             # 請求期權報價 - 使用完整 Generic Tick Tags
@@ -2399,9 +2427,14 @@ class IBKRClient:
                 result['mid'] = mp  # 使用 IBKR 的 markPrice 而非 (bid+ask)/2
                 logger.debug(f"  Tick 232 Mark Price: ${mp:.4f}")
             
-            # Fallback: 如果沒有 markPrice，使用 (bid+ask)/2
+            # Fallback: 如果沒有 markPrice，使用 (bid+ask)/2（排除倒掛盤口）
             if 'mid' not in result and 'bid' in result and 'ask' in result:
-                result['mid'] = (result['bid'] + result['ask']) / 2
+                if result['ask'] >= result['bid']:
+                    result['mid'] = (result['bid'] + result['ask']) / 2
+                else:
+                    result.setdefault('warnings', []).append(
+                        f"倒掛盤口 (crossed market): bid={result['bid']} > ask={result['ask']}，略過 mid"
+                    )
 
             # Preserve actual quote-venue provenance when IBKR dispatches it.
             # The SMART contract route is intentionally not used as a venue.
@@ -2471,7 +2504,8 @@ class IBKRClient:
                 exp_formatted,
                 strike,
                 option_type,
-                'SMART',
+                exchange='SMART',
+                multiplier='100',
                 currency='USD',
             )
             qualified = self.ib.qualifyContracts(option)
@@ -2621,11 +2655,13 @@ class IBKRClient:
             return None
         _, ticker_data = monitor
         def positive(value):
+            if isinstance(value, bool):
+                return None
             try:
                 number = float(value)
             except (TypeError, ValueError):
                 return None
-            return number if math.isfinite(number) and number > 0 else None
+            return number if math.isfinite(number) and 0 < number < 1e100 else None
         bid = positive(getattr(ticker_data, 'bid', None))
         ask = positive(getattr(ticker_data, 'ask', None))
         last = positive(getattr(ticker_data, 'last', None))
@@ -2698,11 +2734,13 @@ class IBKRClient:
         result['outside_rth'] = not self.is_rth()
 
         def positive(value: Any) -> float | None:
+            if isinstance(value, bool):
+                return None
             try:
                 number = float(value)
             except (TypeError, ValueError):
                 return None
-            return number if math.isfinite(number) and number > 0 else None
+            return number if math.isfinite(number) and 0 < number < 1e100 else None
 
         snapshot_contract = None
         snapshot_ticker = None
@@ -2898,7 +2936,7 @@ class IBKRClient:
             has_ask = self._is_valid_price(ask)
             has_last = self._is_valid_price(last)
             has_mark = self._is_valid_price(mark)
-            has_two_sided_quote = has_bid and has_ask
+            has_two_sided_quote = has_bid and has_ask and float(ask) >= float(bid)
             has_quote_data = (
                 has_last or has_bid or has_ask or has_mark or
                 bool(
@@ -3131,7 +3169,10 @@ class IBKRClient:
                     # in-flight subscriptions must still be cancelled and re-subscribed once.
                     if switched or self._current_market_data_type in (MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_DELAYED_FROZEN):
                         for contract in contracts:
-                            self.ib.cancelMktData(contract)
+                            try:
+                                self.ib.cancelMktData(contract)
+                            except Exception:
+                                pass
                         for contract in contracts:
                             self.ib.reqMktData(contract, self._generic_tick_list, False, False)
                         start_time = time.time()
@@ -3730,6 +3771,10 @@ class IBKRClient:
                         value = self._optional_int(value)
                         if value is None:
                             liquidity_missing_fields.append(attr)
+                    elif not self._is_valid_price(value):
+                        value = None
+                    else:
+                        value = float(value)
                     if value is not None:
                         quote[attr] = value
                 if quote:
@@ -4626,6 +4671,7 @@ class IBKRClient:
                 'source_timestamp_status': 'unavailable_from_ticker',
                 'observed_at': _ibkr_observation_timestamp(getattr(ticker_data, 'time', None)),
                 'market_data_type': getattr(ticker_data, 'marketDataType', None) or self._current_market_data_type,
+                'outside_rth': not self.is_rth(),
                 'hv_source': 'ibkr_tick104',   # Fix 11: 數據來源標識
                 'div_source': 'ibkr_tick456',
             }
@@ -4639,21 +4685,10 @@ class IBKRClient:
             volume = getattr(ticker_data, 'volume', None)
 
             def _valid_float(value: Any) -> Optional[float]:
-                if value in (None, ''):
-                    return None
-                try:
-                    numeric_value = float(value)
-                except (TypeError, ValueError):
-                    return None
-                if math.isnan(numeric_value):
-                    return None
-                return numeric_value
+                return self._finite_ibkr_number(value)
 
             def _valid_int(value: Any) -> Optional[int]:
-                numeric_value = _valid_float(value)
-                if numeric_value is None or numeric_value < 0:
-                    return None
-                return int(numeric_value)
+                return self._optional_int(value)
 
             if self._is_valid_price(last_price):
                 result['last_price'] = float(last_price)
@@ -4701,7 +4736,7 @@ class IBKRClient:
                 result['real_time_trade_volume'] = real_time_trade_volume
 
             vwap = _valid_float(getattr(ticker_data, 'vwap', None))
-            if vwap is not None:
+            if vwap is not None and vwap > 0:
                 result['vwap'] = vwap
 
             for exchange_attr, result_key in (
@@ -4716,14 +4751,10 @@ class IBKRClient:
             # ── Tick 232: Mark Price（比 mid 更準） ─────────
             # IBKR 的 markPrice 是理論計算的中間價，而非簡單 (bid+ask)/2
             mark_price = getattr(ticker_data, 'markPrice', None)
-            if mark_price is not None:
-                try:
-                    mp = float(mark_price)
-                    if not math.isnan(mp) and mp > 0:
-                        result['mark_price'] = mp
-                        logger.info(f"  Tick 232 Mark Price: ${mp:.4f}")
-                except (TypeError, ValueError):
-                    pass
+            if self._is_valid_price(mark_price):
+                mp = float(mark_price)
+                result['mark_price'] = mp
+                logger.info(f"  Tick 232 Mark Price: ${mp:.4f}")
 
             # ── Tick 104: Historical Volatility 30d ─────────
             # Fix 11: 直接從 IBKR 獲取 HV，替代 Yahoo Finance 重算
@@ -4976,16 +5007,16 @@ class IBKRClient:
                     if rt_vol_str:
                         try:
                             parts = str(rt_vol_str).split(';')
-                            if len(parts) >= 4:
+                            if len(parts) >= 4 and parts[3]:
                                 total_vol = float(parts[3])  # 累計總量（IBKR 原生）
-                                if total_vol > prev_rt_vol:
+                                if math.isfinite(total_vol) and abs(total_vol) < 1e100 and total_vol > prev_rt_vol:
                                     rt_volume_accum += (total_vol - prev_rt_vol)
                                     prev_rt_vol = total_vol
 
                                 # VWAP 解析（第 5 欄）
                                 if include_vwap and len(parts) >= 5:
                                     vwap_val = float(parts[4]) if parts[4] else None
-                                    if vwap_val and not math.isnan(vwap_val) and vwap_val > 0:
+                                    if vwap_val and math.isfinite(vwap_val) and 0 < vwap_val < 1e100:
                                         last_vwap = vwap_val
                         except (ValueError, IndexError):
                             pass
@@ -5011,7 +5042,7 @@ class IBKRClient:
                         if tick74_vwap is not None:
                             try:
                                 v = float(tick74_vwap)
-                                if not math.isnan(v) and v > 0:
+                                if math.isfinite(v) and 0 < v < 1e100:
                                     last_vwap = v
                             except (TypeError, ValueError):
                                 pass

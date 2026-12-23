@@ -1,4 +1,5 @@
 """Portfolio exposure aggregation for read-only trade review."""
+import math
 from typing import Any, Dict, Iterable
 from utils.option_contract_terms import resolve_contract_multiplier
 
@@ -132,7 +133,7 @@ def apply_ibkr_margin_delta(risk: Dict[str, Any], delta: Dict[str, Any] | None) 
         margin_change = float(values.get('init_margin_change'))
     except (TypeError, ValueError):
         margin_change = None
-    if margin_change is None:
+    if margin_change is None or not math.isfinite(margin_change):
         result['broker_margin_delta_status'] = 'unavailable'
         return result
     result['broker_initial_margin_change'] = margin_change
@@ -374,10 +375,17 @@ def evaluate_portfolio_risk(
             multiplier = 1
         multiplier = float(multiplier)
         quantity = float(row.get("quantity") or (1 if candidate_row else 0))
-        return {
-            name: float((row.get("greeks") or {}).get(name) or 0) * quantity * multiplier
-            for name in greek_names
-        }
+        if not math.isfinite(quantity):
+            quantity = 0.0
+        scaled: Dict[str, float] = {}
+        for name in greek_names:
+            raw_g = (row.get("greeks") or {}).get(name)
+            try:
+                g_val = float(raw_g) if raw_g is not None else 0.0
+            except (TypeError, ValueError):
+                g_val = float("nan")
+            scaled[name] = (g_val * quantity * multiplier) if math.isfinite(g_val) else float("nan")
+        return scaled
 
     before_by_currency: Dict[str, Dict[str, float]] = {}
     after_by_currency: Dict[str, Dict[str, float]] = {}
@@ -421,9 +429,16 @@ def evaluate_portfolio_risk(
     if assignment_multiplier_status != "valid":
         assignment_multiplier = None
     if candidate:
-        qty = float(candidate.get("quantity") or 1)
-        if str(candidate.get("strategy") or "").startswith("short") and assignment_multiplier is not None:
-            assignment = max(0.0, float(candidate.get("strike") or 0) * assignment_multiplier * qty)
+        qty_raw = float(candidate.get("quantity") or 1)
+        qty = abs(qty_raw) if math.isfinite(qty_raw) else 0.0
+        cand_strat = str(candidate.get("strategy") or "").strip().lower().replace(" ", "_")
+        if cand_strat.startswith("short") and assignment_multiplier is not None:
+            strike_val = float(candidate.get("strike") or 0)
+            if math.isfinite(strike_val) and strike_val > 0:
+                assignment = max(0.0, strike_val * assignment_multiplier * qty)
+            if cand_strat == "short_call":
+                candidate = dict(candidate)
+                candidate["unlimited_risk"] = True
     candidate_notional = abs(float((candidate or {}).get("market_value") or (candidate or {}).get("notional") or 0))
     if candidate and candidate_notional:
         notional_by_currency[candidate_currency] = notional_by_currency.get(candidate_currency, 0.0) + candidate_notional
@@ -453,16 +468,22 @@ def evaluate_portfolio_risk(
     if candidate and candidate_currency == scope_currency and candidate_notional:
         position_base_notionals.append(candidate_base_notional)
     concentration = max(position_base_notionals, default=0.0) / total_notional if total_notional else 0.0
-    candidate_short = bool(candidate and str(candidate.get("strategy") or "").startswith("short"))
+    cand_strat_norm = str((candidate or {}).get("strategy") or "").strip().lower().replace(" ", "_")
+    candidate_short = bool(candidate and cand_strat_norm.startswith("short"))
     margin = assignment * 0.2 if assignment else (None if candidate_short and assignment_multiplier is None else 0.0)
     limits = limits or {"max_abs_delta": 100.0, "max_concentration": 0.5, "max_assignment_capital": float("inf")}
     breaches = []
-    if currency_conversion_available and abs(after["delta"] or 0) > limits.get("max_abs_delta", float("inf")): breaches.append("delta_limit")
+    after_delta = after.get("delta")
+    if currency_conversion_available and after_delta is not None:
+        if not math.isfinite(float(after_delta)) or abs(float(after_delta)) > limits.get("max_abs_delta", float("inf")):
+            breaches.append("delta_limit")
     if currency_conversion_available and concentration > limits.get("max_concentration", float("inf")): breaches.append("concentration_limit")
     if candidate and candidate_currency != scope_currency:
         breaches.append('candidate_currency_out_of_scope')
     if assignment > limits.get("max_assignment_capital", float("inf")): breaches.append("assignment_capital_limit")
     risk_warnings = []
+    if candidate and cand_strat_norm == "short_call" and candidate.get("unlimited_risk"):
+        risk_warnings.append("short_call_unlimited_upside_risk")
     unresolved_position_multipliers = [
         row for row in option_rows
         if resolve_contract_multiplier(row.get("multiplier"))[1] != "valid"

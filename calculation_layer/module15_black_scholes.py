@@ -214,18 +214,23 @@ class BlackScholesCalculator:
                 # 當 T → 0 時，期權價值趨向於內在價值
                 if stock_price > strike_price:
                     return (float('inf'), float('inf'))  # ITM Call
-                else:
+                elif stock_price < strike_price:
                     return (float('-inf'), float('-inf'))  # OTM Call
+                else:
+                    return (0.0, 0.0)  # Exact ATM
             
             # 處理特殊情況: 波動率接近0
             if volatility < 1e-10:
                 logger.warning("⚠ 波動率接近0，使用極限值")
                 # 當 σ → 0 時，期權價值確定
                 adjusted_stock_price = stock_price * math.exp(-dividend_yield * time_to_expiration)
-                if adjusted_stock_price > strike_price * math.exp(-risk_free_rate * time_to_expiration):
+                discounted_strike = strike_price * math.exp(-risk_free_rate * time_to_expiration)
+                if adjusted_stock_price > discounted_strike:
                     return (float('inf'), float('inf'))
-                else:
+                elif adjusted_stock_price < discounted_strike:
                     return (float('-inf'), float('-inf'))
+                else:
+                    return (0.0, 0.0)
             
             # 股息調整: S_adjusted = S × e^(-q×T)
             adjusted_stock_price = stock_price * math.exp(-dividend_yield * time_to_expiration)
@@ -356,7 +361,7 @@ class BlackScholesCalculator:
                         raise ValueError("discrete dividend time and amount must be finite")
                     if a_val < 0:
                         raise ValueError(f"discrete dividend amount cannot be negative: {a_val}")
-                    if 0 < t_val < time_to_expiration:
+                    if 0 < t_val < time_to_expiration and a_val > 0:
                         valid_divs.append((t_val, a_val))
                 if valid_divs:
                     pv_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
@@ -366,7 +371,10 @@ class BlackScholesCalculator:
                         raise ValueError("present value of discrete dividends must be below stock price")
                     dividend_yield = 0.0
 
-            # 驗證股息率
+            # 驗證股息率（排除 bool / NaN / Inf）
+            if isinstance(dividend_yield, bool) or not isinstance(dividend_yield, (int, float)) or not math.isfinite(float(dividend_yield)):
+                raise ValueError(f"dividend_yield 必須為有限數值: {dividend_yield}")
+            dividend_yield = float(dividend_yield)
             if dividend_yield < 0:
                 raise ValueError(f"dividend_yield 不能為負: {dividend_yield}")
             if dividend_yield > 0.5:

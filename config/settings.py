@@ -134,6 +134,7 @@ class Settings:
     IV_DIVIDER = 3.464          # √12
     DAYS_PER_YEAR = 365
     OPTION_MULTIPLIER = 100
+    # LEGACY UNUSED: 歷史佔位值，未區分單邊/來回與合約單位；請顯式傳入 round_trip 手續費
     DEFAULT_TRADING_FEE = 0.10
     
     # PE估值範圍 (來自書籍第十課)

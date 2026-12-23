@@ -198,7 +198,8 @@ class FairValueCalculator:
                 if not math.isfinite(time_factor) or time_factor < 0:
                     raise ValueError("time_to_expiration_years must be finite and non-negative")
             else:
-                time_factor = days_to_expiration / 365.0
+                divisor = 252.0 if str(day_count_basis or '').strip().lower() == "trading_days" else 365.0
+                time_factor = days_to_expiration / divisor
 
             calendar_days_context = (
                 int(calendar_days_to_expiration)
@@ -259,20 +260,22 @@ class FairValueCalculator:
         """驗證輸入參數"""
         logger.info("驗證輸入參數...")
         
-        if not isinstance(stock_price, (int, float)):
-            logger.error(f"x 股價必須是數字")
+        import math
+
+        if isinstance(stock_price, bool) or not isinstance(stock_price, (int, float)) or not math.isfinite(float(stock_price)):
+            logger.error(f"x 股價必須是有限數字")
             return False
         
         if stock_price <= 0:
             logger.error(f"x 股價必須大於0")
             return False
         
-        if not isinstance(risk_free_rate, (int, float)):
-            logger.error(f"x 利率必須是數字")
+        if isinstance(risk_free_rate, bool) or not isinstance(risk_free_rate, (int, float)) or not math.isfinite(float(risk_free_rate)):
+            logger.error(f"x 利率必須是有限數字")
             return False
         
-        if risk_free_rate < 0 or risk_free_rate > 50:
-            logger.error(f"x 利率範圍無效")
+        if risk_free_rate < -10 or risk_free_rate > 50:
+            logger.error(f"x 利率範圍無效 (允許 -10% 至 50%)")
             return False
         
         # 必須提供 expiration_date 或 days_to_expiration 之一
