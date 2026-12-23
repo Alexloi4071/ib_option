@@ -280,6 +280,8 @@ class OptionCandidateComparator:
                         fallback_volatility_unit=fallback_volatility_unit,
                         account_context=account_context,
                         evaluation_time=comparison_time,
+                        risk_free_rate=risk_free_rate,
+                        dividend_yield=dividend_yield,
                     )
                     if candidate is None:
                         skipped[strategy] += 1
@@ -575,6 +577,8 @@ class OptionCandidateComparator:
         fallback_volatility_unit: str,
         account_context: Optional[Mapping[str, Any]],
         evaluation_time: Any,
+        risk_free_rate: float = 0.0,
+        dividend_yield: float = 0.0,
     ) -> Optional[Dict[str, Any]]:
         strike = self._positive_float(contract.get("strike", contract.get("strike_price")))
         if strike is None:
@@ -838,8 +842,8 @@ class OptionCandidateComparator:
                 contract_multiplier=multiplier,
                 time_to_expiration_years=time_years,
                 contractual_only=True,
-                risk_free_rate=float(contract.get("risk_free_rate") if contract.get("risk_free_rate") is not None else 0.0),
-                dividend_yield=float(contract.get("dividend_yield") if contract.get("dividend_yield") is not None else 0.0),
+                risk_free_rate=float(contract.get("risk_free_rate") if contract.get("risk_free_rate") is not None else (risk_free_rate or 0.0)),
+                dividend_yield=float(contract.get("dividend_yield") if contract.get("dividend_yield") is not None else (dividend_yield or 0.0)),
             )
             if probability.get("status") != "available":
                 probability = None

@@ -1143,13 +1143,16 @@ class OptionsAnalysisSystem:
 
         iv_decimal = self._safe_float((contract_quote or {}).get('implied_volatility_decimal'))
         if iv_decimal is None:
-            iv_percent = self._safe_float(
-                (contract_quote or {}).get('implied_volatility_percent')
-                or (contract_quote or {}).get('impliedVolatility')
+            iv_pct_explicit = self._safe_float((contract_quote or {}).get('implied_volatility_percent'))
+            if iv_pct_explicit is not None and iv_pct_explicit > 0:
+                iv_decimal = iv_pct_explicit / 100.0
+        if iv_decimal is None:
+            iv_raw = self._safe_float(
+                (contract_quote or {}).get('impliedVolatility')
                 or (contract_quote or {}).get('implied_volatility')
             )
-            if iv_percent is not None:
-                iv_decimal = iv_percent / 100.0 if iv_percent > 5 else iv_percent
+            if iv_raw is not None and iv_raw > 0:
+                iv_decimal = iv_raw / 100.0 if iv_raw > 5 else iv_raw
 
         source = 'position_contract_iv'
         if iv_decimal is None:
@@ -1164,7 +1167,8 @@ class OptionsAnalysisSystem:
         if iv_decimal is None or iv_decimal <= 0:
             return {'status': 'unavailable', 'primary_range': '68%'}
 
-        one_sigma = current * iv_decimal * math.sqrt(days / 252.0)
+        # days_to_expiry passed from main.py is calendar_days_to_expiration -> ACT/365.
+        one_sigma = current * iv_decimal * math.sqrt(days / 365.0)
         ranges = {}
         for label, z_score in (('68%', 1.0), ('80%', 1.28), ('90%', 1.645)):
             move = one_sigma * z_score
@@ -3293,7 +3297,7 @@ class OptionsAnalysisSystem:
                     
                     # 方案2: 如果 API 失敗或數據無效，使用自主計算
                     if not api_call_price or not api_put_price:
-                        is_index = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX']
+                        is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
                         if is_index:
                             logger.info(f"  使用自主計算 (Black-Scholes 模型 - 指數期權)")
                             data_source = "Self-Calculated (Black-Scholes)"
@@ -3680,7 +3684,7 @@ class OptionsAnalysisSystem:
                         logger.info(f"\n→ ATM IV 集成: 使用 ATM IV ({atm_iv*100:.2f}%) 更新 Module 15 計算...")
                         
                         try:
-                            is_index = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX']
+                            is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
                             if is_index:
                                 bs_calc_atm = BlackScholesCalculator()
                                 
@@ -4250,7 +4254,7 @@ class OptionsAnalysisSystem:
                 if strike_price and strike_price > 0 and call_last_price > 0 and put_last_price > 0:
                     parity_validator = PutCallParityValidator()
                     
-                    is_index_for_parity = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX']
+                    is_index_for_parity = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
                     
                     # 也計算理論價格的 Parity（用於驗證）
                     theoretical_parity = parity_validator.validate_with_theoretical_prices(
@@ -5810,6 +5814,8 @@ class OptionsAnalysisSystem:
                                 fallback_volatility=fallback_volatility,
                                 evaluation_time=datetime.now(EASTERN),
                                 selection_scope='joint_comparison',
+                                risk_free_rate=float(pricing_rate_decimal or 0.0),
+                                dividend_yield=float(dividend_yield or 0.0),
                                 account_context={
                                     **(analysis_data.get('account_context') or {}),
                                     **({'shares_available': int(shares_owned)} if shares_owned and int(shares_owned) > 0 else {}),
@@ -7271,7 +7277,7 @@ class OptionsAnalysisSystem:
             # 模塊15: 理論價計算 (Black-Scholes 或 American BAW)
             manual_r_pct = float(manual_data.get('risk_free_rate', 4.5) if manual_data.get('risk_free_rate') is not None else 4.5)
             manual_r_dec = manual_r_pct / 100.0
-            is_index = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
+            is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
             pricing_option_type = 'call' if str(option_type or '').strip().upper() in {'C', 'CALL'} else 'put'
             if is_index:
                 bs_calc = BlackScholesCalculator()
@@ -7696,7 +7702,7 @@ class OptionsAnalysisSystem:
                 logger.info("* 模塊10完成: Short Put 損益")
             
             # 模塊15: 理論價計算 (Black-Scholes 或 American CRR)
-            is_index = ticker.upper() in ['SPX', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
+            is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
             if is_index:
                 bs_calc = BlackScholesCalculator()
                 bs_result = bs_calc.calculate_option_price(

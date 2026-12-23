@@ -1136,6 +1136,16 @@ def _apply_expected_value(row: Dict[str, Any], contract: Dict[str, Any], *, stra
             else row.get('term_structure_context')
         ),
         time_basis='calendar_days',
+        risk_free_rate=float(
+            contract.get('risk_free_rate')
+            if contract.get('risk_free_rate') is not None
+            else (row.get('risk_free_rate') if row.get('risk_free_rate') is not None else 0.0)
+        ),
+        dividend_yield=float(
+            contract.get('dividend_yield')
+            if contract.get('dividend_yield') is not None
+            else (row.get('dividend_yield') if row.get('dividend_yield') is not None else 0.0)
+        ),
     )
     diagnostic_result = _EXPECTED_VALUE_ENGINE.evaluate_option_trade(**common_kwargs)
     contractual_result = _EXPECTED_VALUE_ENGINE.evaluate_option_trade(

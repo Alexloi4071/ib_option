@@ -335,7 +335,11 @@ class ExpectedValueEngine:
             ),
             "probability_of_profit": round(profit_probability, 4),
             "payoff_p50_per_contract": round(p50 * contract_multiplier, 2) if contract_multiplier is not None else None,
-            "valuation_method": "black_scholes_zero_carry",
+            "valuation_method": (
+                "black_scholes_with_carry"
+                if (float(risk_free_rate or 0.0) != 0.0 or float(dividend_yield or 0.0) != 0.0)
+                else "black_scholes_zero_carry"
+            ),
             "remaining_years": round(remaining_years, 8),
             "expected_time_value_per_share": round(expected_time_value, 6),
             "event_volatility_adjustment_per_contract": (
@@ -1014,6 +1018,8 @@ class ExpectedValueEngine:
                         volatility_multiplier=holding_multiplier,
                         time_basis=time_basis,
                         time_to_expiration_years=elapsed_years,
+                        risk_free_rate=r_val,
+                        dividend_yield=q_val,
                     )
                     item = self._value_holding_scenarios(
                         holding_scenarios,
@@ -1026,6 +1032,8 @@ class ExpectedValueEngine:
                         event_iv_crush=0.0 if contractual_only else (regime_context["event_iv_crush"] if after_event else 0.0),
                         overlay_adjustment=0.0 if contractual_only else overlay_adjustment,
                         contract_multiplier=resolved_multiplier if has_contract_multiplier else None,
+                        risk_free_rate=r_val,
+                        dividend_yield=q_val,
                     )
                     item["probability_of_touch"] = round(
                         self._probability_of_touch(

@@ -105,8 +105,16 @@ class VolatilityForecastEnsemble:
         iv_decimal = decimal_vol(current_iv)
 
         smile_context = volatility_surface or {}
-        curve_regime = str(smile_context.get("curve_regime") or "unavailable").lower()
-        smile_anchor = percent_field_to_decimal(smile_context.get("atm_iv_percent"))
+        curve_regime = str(
+            smile_context.get("curve_regime")
+            or ((module27 or {}).get("volatility_curve_context") or {}).get("curve_regime")
+            or "unavailable"
+        ).lower()
+        smile_anchor = percent_field_to_decimal(
+            smile_context.get("atm_iv_percent")
+            if smile_context.get("atm_iv_percent") is not None
+            else smile_context.get("atm_iv")
+        )
 
         surface_summary = surface_context or {}
         surface_anchor = decimal_vol(surface_summary.get("atm_surface_iv"))

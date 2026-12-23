@@ -58,7 +58,12 @@ def test_changing_strike_iv_cannot_change_common_payoff_distribution():
     a = candidate('long_call', iv=.12)
     b = candidate('long_call', iv=1.2)
     decide([a, b])
-    assert a['joint_metrics'] == b['joint_metrics']
+    common_a = {k: v for k, v in a['joint_metrics'].items() if k not in ('market_iv_decimal', 'ev_at_market_iv')}
+    common_b = {k: v for k, v in b['joint_metrics'].items() if k not in ('market_iv_decimal', 'ev_at_market_iv')}
+    assert common_a == common_b
+    assert a['joint_metrics']['market_iv_decimal'] == .12
+    assert b['joint_metrics']['market_iv_decimal'] == 1.2
+    assert a['joint_metrics']['ev_at_market_iv'] != b['joint_metrics']['ev_at_market_iv']
 
 
 def test_covered_call_uses_total_position_risk_and_current_capital():

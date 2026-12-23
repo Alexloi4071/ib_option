@@ -633,17 +633,24 @@ class GreeksCalculator:
                 calc_stock_price = stock_price
                 calc_dividend_yield = dividend_yield
                 if discrete_dividends and time_to_expiration > 0:
-                    valid_divs = [
-                        (t_div, amount)
-                        for t_div, amount in discrete_dividends
-                        if 0 < t_div < time_to_expiration
-                    ]
+                    valid_divs = []
+                    for t_div, amount in discrete_dividends:
+                        if isinstance(t_div, bool) or isinstance(amount, bool):
+                            raise ValueError("離散股息參數不能為 bool")
+                        if not (math.isfinite(float(t_div)) and math.isfinite(float(amount))):
+                            raise ValueError("離散股息參數必須為有限數值")
+                        if float(amount) < 0:
+                            raise ValueError(f"離散股息金額不能為負: {amount}")
+                        if 0 < float(t_div) < time_to_expiration and float(amount) > 0:
+                            valid_divs.append((float(t_div), float(amount)))
                     if valid_divs:
                         pv_divs = sum(
                             amount * math.exp(-risk_free_rate * t_div)
                             for t_div, amount in valid_divs
                         )
-                        calc_stock_price = max(0.01, stock_price - pv_divs)
+                        if pv_divs >= stock_price:
+                            raise ValueError("離散股息現值不能大於或等於股價")
+                        calc_stock_price = stock_price - pv_divs
                         calc_dividend_yield = 0.0
 
                 # 計算 d1
@@ -937,12 +944,25 @@ class GreeksCalculator:
                 # S_adj = S - PV(D); q_adj = 0  
                 calc_stock_price = stock_price
                 calc_dividend_yield = dividend_yield
+                d_spot_dr = 0.0
                 
                 if discrete_dividends and time_to_expiration > 0:
-                    valid_divs = [(t_div, amt) for t_div, amt in discrete_dividends if 0 < t_div < time_to_expiration]
+                    valid_divs = []
+                    for t_div, amt in discrete_dividends:
+                        if isinstance(t_div, bool) or isinstance(amt, bool):
+                            raise ValueError("離散股息參數不能為 bool")
+                        if not (math.isfinite(float(t_div)) and math.isfinite(float(amt))):
+                            raise ValueError("離散股息參數必須為有限數值")
+                        if float(amt) < 0:
+                            raise ValueError(f"離散股息金額不能為負: {amt}")
+                        if 0 < float(t_div) < time_to_expiration and float(amt) > 0:
+                            valid_divs.append((float(t_div), float(amt)))
                     if valid_divs:
                         pv_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
-                        calc_stock_price = max(0.01, stock_price - pv_divs)
+                        if pv_divs >= stock_price:
+                            raise ValueError("離散股息現值不能大於或等於股價")
+                        calc_stock_price = stock_price - pv_divs
+                        d_spot_dr = sum(t_div * amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
                         calc_dividend_yield = 0.0
                         
                 # 🔧 REDUP-01 Fix: 只計算一次 d1, d2，避免重複計算
@@ -986,11 +1006,17 @@ class GreeksCalculator:
                 # Vega
                 vega = calc_stock_price * math.exp(-calc_dividend_yield * time_to_expiration) * self.bs_calculator.normal_pdf(d1) * sqrt_t / 100
                 
-                # Rho
+                # Rho (including d(S_adj)/dr when discrete dividends are present)
                 if option_type_lower == 'call':
-                    rho = strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(d2) / 100
+                    rho = (
+                        strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(d2)
+                        + d_spot_dr * self.bs_calculator.normal_cdf(d1)
+                    ) / 100
                 else:  # put
-                    rho = -strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(-d2) / 100
+                    rho = (
+                        -strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(-d2)
+                        + d_spot_dr * (self.bs_calculator.normal_cdf(d1) - 1)
+                    ) / 100
             
             logger.info(f"  計算結果:")
             logger.info(f"    Delta = {delta:.6f}")

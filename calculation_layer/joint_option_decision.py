@@ -149,6 +149,8 @@ def _metrics(candidate, *, spot, sigma):
         market_iv = percent_field_to_decimal(candidate.get('implied_volatility_percent'))
     if market_iv is None:
         market_iv = decimal_vol(candidate.get('implied_volatility'))
+    if market_iv is None:
+        market_iv = decimal_vol(candidate.get('iv'))
     ev_at_market_iv = None
     if market_iv is not None and 0.0001 <= market_iv <= 5:
         market_intrinsic, _, _ = _expected_intrinsic(
