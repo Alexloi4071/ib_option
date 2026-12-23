@@ -834,35 +834,40 @@ class DataFetcher:
             return None
 
         ticker_key = str(ticker or '').upper()
-        runtime_cache = getattr(self, '_runtime_finviz_fundamentals_cache', {})
-        if not hasattr(self, '_runtime_finviz_fundamentals_cache'):
+        runtime_cache = getattr(self, '_runtime_finviz_fundamentals_cache', None)
+        if runtime_cache is None:
+            runtime_cache = {}
             self._runtime_finviz_fundamentals_cache = runtime_cache
+        # Route hits through _get_runtime_cache_entry so TTL expiry is honored.
         if ticker_key in runtime_cache:
-            return self._clone_runtime_payload(runtime_cache[ticker_key])
-        cached = self._get_runtime_cache_entry(
-            '_runtime_finviz_fundamentals_cache',
-            ticker_key,
-        )
-        if cached is not None:
-            logger.info("  使用 Finviz runtime cache...")
-            return cached
+            cached = self._get_runtime_cache_entry(
+                '_runtime_finviz_fundamentals_cache',
+                ticker_key,
+            )
+            if cached is not None:
+                logger.info("  使用 Finviz runtime cache...")
+                return cached
+            # If the cached entry itself is a None miss still inside TTL, keep returning None.
+            scoped_key = self._effective_runtime_cache_key('_runtime_finviz_fundamentals_cache', ticker_key)
+            if scoped_key in runtime_cache and runtime_cache.get(scoped_key) is None:
+                return None
 
         fundamentals = self.finviz_scraper.get_stock_fundamentals(ticker)
-        # Memoize misses too, so one blocked/empty response cannot cause
-        # repeated Finviz requests during the same report.
+        # Memoize both hits and misses with TTL timestamps in _runtime_cache_written_at.
         if fundamentals is None:
-            self._runtime_finviz_fundamentals_cache[ticker_key] = None
-        if fundamentals:
-            self._set_runtime_cache_entry(
-                '_runtime_finviz_fundamentals_cache',
-                ticker_key,
-                fundamentals,
-            )
-            return self._get_runtime_cache_entry(
-                '_runtime_finviz_fundamentals_cache',
-                ticker_key,
-            )
-        return fundamentals
+            scoped_key = self._effective_runtime_cache_key('_runtime_finviz_fundamentals_cache', ticker_key)
+            runtime_cache[scoped_key] = None
+            written_at = getattr(self, '_runtime_cache_written_at', None)
+            if written_at is None:
+                written_at = self._runtime_cache_written_at = {}
+            written_at[('_runtime_finviz_fundamentals_cache', scoped_key)] = time.time()
+            return None
+        self._set_runtime_cache_entry(
+            '_runtime_finviz_fundamentals_cache',
+            ticker_key,
+            fundamentals,
+        )
+        return self._clone_runtime_payload(fundamentals)
 
     def _initialize_clients(
         self,
@@ -3276,16 +3281,19 @@ class DataFetcher:
 
         result = target.copy()
         target_has_div_rate = result.get('dividend_rate') is not None
+        if not target_has_div_rate and 'dividend_rate_unit' in result:
+            # Drop stale orphan unit when target has no dividend_rate value.
+            result['dividend_rate_unit'] = None
 
         for key, value in source.items():
-            # Never mix dividend_rate from one provider with dividend_rate_unit from another.
-            if key == 'dividend_rate_unit' and target_has_div_rate:
+            # Keep (dividend_rate, dividend_rate_unit) strictly atomic regardless of key order.
+            if key == 'dividend_rate_unit':
                 continue
-            if key == 'dividend_rate' and not target_has_div_rate and value is not None:
-                result['dividend_rate'] = value
-                if source.get('dividend_rate_unit') is not None:
+            if key == 'dividend_rate':
+                if not target_has_div_rate and value is not None:
+                    result['dividend_rate'] = value
                     result['dividend_rate_unit'] = source.get('dividend_rate_unit')
-                target_has_div_rate = True
+                    target_has_div_rate = True
                 continue
             # Only copy from source if target doesn't have this field or it's None
             if key not in result or result[key] is None:
@@ -4753,8 +4761,8 @@ class DataFetcher:
                         'open': ibkr_data.get('open'),
                         'high': ibkr_data.get('high'),
                         'low': ibkr_data.get('low'),
-                        'dividend_rate': ibkr_data.get('dividend_yield', 0),
-                        'dividend_rate_unit': 'decimal_ratio',
+                        'dividend_rate': ibkr_data.get('dividend_yield'),
+                        'dividend_rate_unit': 'decimal_ratio' if ibkr_data.get('dividend_yield') is not None else None,
                         'historical_volatility': ibkr_data.get('historical_volatility'),
                         'historical_volatility_30d': ibkr_data.get('historical_volatility_30d'),
                         'implied_volatility': ibkr_data.get('implied_volatility'),
@@ -6216,16 +6224,18 @@ class DataFetcher:
 
                 # 嘗試從期權鏈獲取
                 option_chain = self.get_option_chain(ticker, expiration)
-                if option_chain and not option_chain['calls'].empty:
-                    df = option_chain['calls'] if option_type.upper() == 'C' else option_chain['puts']
-
+                df_key = 'calls' if option_type.upper() == 'C' else 'puts'
+                df = option_chain.get(df_key) if isinstance(option_chain, dict) else None
+                if df is not None and not df.empty:
                     # 找到對應行使價的期權
                     matching_options = df[df['strike'] == strike]
                     if not matching_options.empty:
                         api_iv_raw = matching_options.iloc[0].get('impliedVolatility')
-                        if api_iv_raw is not None:
-                            api_iv = float(api_iv_raw)
-                            logger.info(f"  * API IV: {api_iv:.2f}%")
+                        if api_iv_raw is not None and not isinstance(api_iv_raw, bool):
+                            parsed_iv = float(api_iv_raw)
+                            if math.isfinite(parsed_iv) and parsed_iv > 0:
+                                api_iv = parsed_iv
+                                logger.info(f"  * API IV: {api_iv:.2f}%")
                     else:
                         logger.warning(f"  ! 未找到行使價 {strike} 的期權")
 
@@ -6247,8 +6257,9 @@ class DataFetcher:
             if market_price is None:
                 try:
                     option_chain = self.get_option_chain(ticker, expiration)
-                    if option_chain and not option_chain['calls'].empty:
-                        df = option_chain['calls'] if option_type.upper() == 'C' else option_chain['puts']
+                    df_key = 'calls' if option_type.upper() == 'C' else 'puts'
+                    df = option_chain.get(df_key) if isinstance(option_chain, dict) else None
+                    if df is not None and not df.empty:
                         matching_options = df[df['strike'] == strike]
                         if not matching_options.empty:
                             row = matching_options.iloc[0]
@@ -6296,6 +6307,11 @@ class DataFetcher:
 
             opt_type = 'call' if option_type.upper() == 'C' else 'put'
 
+            try:
+                div_yield_for_iv = float(self.get_dividend_yield(ticker) or 0.0)
+            except Exception:
+                div_yield_for_iv = 0.0
+
             iv_result = self.iv_calculator.calculate_implied_volatility(
                 market_price=market_price,
                 stock_price=stock_price,
@@ -6304,18 +6320,22 @@ class DataFetcher:
                 time_to_expiration=time_to_exp,
                 option_type=opt_type,
                 option_style='american',
+                dividend_yield=div_yield_for_iv,
             )
 
-            calculated_iv = iv_result.implied_volatility * 100  # 轉換為百分比
-            converged = iv_result.converged
+            converged = bool(iv_result.converged and iv_result.implied_volatility is not None)
+            calculated_iv = (iv_result.implied_volatility * 100) if iv_result.implied_volatility is not None else None
             iterations = iv_result.iterations
 
-            logger.info(f"  * 反推 IV: {calculated_iv:.2f}% (迭代 {iterations} 次, 收斂: {converged})")
+            if calculated_iv is not None:
+                logger.info(f"  * 反推 IV: {calculated_iv:.2f}% (迭代 {iterations} 次, 收斂: {converged})")
+            else:
+                logger.warning(f"  ! 反推 IV 未收斂 (迭代 {iterations} 次)")
 
             # 步驟4: 對比和驗證
             logger.info("  步驟4: 對比和驗證...")
 
-            if api_iv is not None:
+            if api_iv is not None and calculated_iv is not None:
                 iv_difference = abs(calculated_iv - api_iv)
                 iv_difference_percent = (iv_difference / api_iv * 100) if api_iv > 0 else 0
                 validation_passed = iv_difference_percent < 5.0  # 差異小於 5% 視為通過
@@ -6340,6 +6360,13 @@ class DataFetcher:
                     else:
                         recommended_iv = api_iv
                         data_source = "API (Calculation Not Converged)"
+            elif api_iv is not None and calculated_iv is None:
+                logger.warning("  ! 本地反推未收斂，保留 API 官方 IV")
+                iv_difference = None
+                iv_difference_percent = None
+                validation_passed = False
+                recommended_iv = api_iv
+                data_source = "API (Calculation Not Converged)"
             else:
                 # 沒有 API IV，只能使用計算值
                 logger.warning("  ! 無 API IV，僅使用計算值")
@@ -6749,14 +6776,14 @@ class DataFetcher:
                 logger.debug(f"計算股息率失敗: {e}")
                 self._record_fallback('dividend_yield', 'Calculated', success=False, error_reason=str(e))
 
-            # 所有方法都失敗，返回 0.0
+            # 所有方法都失敗，返回 0.0（不寫入 1 小時快取，避免暫時性故障把股息清零）
             logger.info(f"* {ticker} 無股息或無法獲取股息率，使用 0.0")
-            return self._cache_and_return_runtime_payload('_runtime_dividend_yield_cache', cache_key, 0.0)
+            return 0.0
 
         except Exception as e:
             logger.error(f"x 獲取 {ticker} 股息率失敗: {e}")
             logger.error(traceback.format_exc())
-            return self._cache_and_return_runtime_payload('_runtime_dividend_yield_cache', cache_key, 0.0)
+            return 0.0
 
     def get_discrete_dividends(self, ticker: str) -> list:
         """Return provider next-event data only; never infer quarterly payments.
@@ -6908,9 +6935,10 @@ class DataFetcher:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             payload = {
                 'rate': numeric_rate,
-                'timestamp': datetime.now().isoformat(),
+                'timestamp': datetime.now(timezone.utc).isoformat(),
                 'source': 'FRED',
             }
+            self._last_successful_risk_free_rate_at = time.monotonic()
             from output_layer.output_manager import write_text_atomic
             write_text_atomic(cache_file, json.dumps(payload) + "\n")
         except Exception as cache_exc:
@@ -6918,8 +6946,17 @@ class DataFetcher:
 
     def _load_cached_risk_free_rate(self) -> Optional[float]:
         """Load the last persisted successful FRED rate, if available."""
+        max_age_seconds = int(getattr(settings, 'CACHE_DURATION_RISK_FREE_RATE', 24 * 3600) or 24 * 3600)
+        max_age_seconds = max(max_age_seconds, 3600)
         cached_rate = getattr(self, '_last_successful_risk_free_rate', None)
-        if isinstance(cached_rate, (int, float)):
+        cached_at = getattr(self, '_last_successful_risk_free_rate_at', None)
+        if (
+            isinstance(cached_rate, (int, float))
+            and not isinstance(cached_rate, bool)
+            and math.isfinite(float(cached_rate))
+            and cached_at is not None
+            and (time.monotonic() - float(cached_at)) <= max_age_seconds
+        ):
             return float(cached_rate)
 
         cache_file = getattr(self, '_risk_free_rate_cache_file', None)
@@ -6934,28 +6971,28 @@ class DataFetcher:
             payload = json.loads(cache_file.read_text(encoding='utf-8'))
             rate = payload.get('rate')
             if isinstance(rate, (int, float)) and not isinstance(rate, bool) and math.isfinite(float(rate)):
-                # Enforce TTL (default 24h) so stale FRED disk cache is not reused indefinitely.
-                max_age_seconds = int(getattr(settings, 'CACHE_DURATION_RISK_FREE_RATE', 24 * 3600) or 24 * 3600)
-                max_age_seconds = max(max_age_seconds, 3600)
                 ts_raw = payload.get('timestamp') or payload.get('fetched_at') or payload.get('saved_at')
                 age_seconds = None
                 if ts_raw:
                     try:
                         saved_dt = datetime.fromisoformat(str(ts_raw).replace('Z', '+00:00'))
                         if saved_dt.tzinfo is None:
-                            saved_dt = saved_dt.replace(tzinfo=timezone.utc)
+                            # Legacy naive timestamps were written in local time.
+                            saved_dt = saved_dt.astimezone()
                         age_seconds = (datetime.now(timezone.utc) - saved_dt.astimezone(timezone.utc)).total_seconds()
                     except (TypeError, ValueError):
-                        age_seconds = None
+                        logger.debug("Risk-free rate disk cache has unparseable timestamp: %r", ts_raw)
+                        return None
                 else:
                     try:
                         age_seconds = time.time() - cache_file.stat().st_mtime
                     except OSError:
-                        age_seconds = None
-                if age_seconds is not None and age_seconds > max_age_seconds:
+                        return None
+                if age_seconds > max_age_seconds:
                     logger.debug("Risk-free rate disk cache expired (age=%.0fs > %ss)", age_seconds, max_age_seconds)
                     return None
                 self._last_successful_risk_free_rate = float(rate)
+                self._last_successful_risk_free_rate_at = time.monotonic()
                 return float(rate)
         except Exception as cache_exc:
             logger.debug("Risk-free rate cache read failed: %s", cache_exc)
@@ -7169,13 +7206,22 @@ class DataFetcher:
         cache = getattr(self, '_runtime_earnings_calendar_cache', None)
         if cache is None:
             cache = self._runtime_earnings_calendar_cache = {}
-        if symbol in cache:
-            return self._get_runtime_cache_entry('_runtime_earnings_calendar_cache', symbol)
+        scoped_key = self._effective_runtime_cache_key('_runtime_earnings_calendar_cache', symbol)
+        if scoped_key in cache:
+            cached_val = self._get_runtime_cache_entry('_runtime_earnings_calendar_cache', symbol)
+            if cached_val is not None or (scoped_key in cache and cache.get(scoped_key) is None):
+                return cached_val
         result = self._get_earnings_calendar_uncached(symbol)
         if isinstance(result, dict):
             result = {**result, 'ticker': symbol,
                       'observed_at': datetime.now(timezone.utc).isoformat(timespec='seconds')}
-        cache[symbol] = self._clone_runtime_payload(result)
+            self._set_runtime_cache_entry('_runtime_earnings_calendar_cache', symbol, result)
+        else:
+            cache[scoped_key] = None
+            written_at = getattr(self, '_runtime_cache_written_at', None)
+            if written_at is None:
+                written_at = self._runtime_cache_written_at = {}
+            written_at[('_runtime_earnings_calendar_cache', scoped_key)] = time.time()
         self._record_runtime_fetch(f'_runtime_earnings_calendar_cache:{symbol}', event='fetch',
                                    source=result.get('data_source') if isinstance(result, dict) else None)
         return self._clone_runtime_payload(result)

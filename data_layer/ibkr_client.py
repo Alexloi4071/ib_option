@@ -1205,11 +1205,11 @@ class IBKRClient:
                     'pvDividend': getattr(ticker_data.modelGreeks, 'pvDividend', None),
                 }
                 
-                # 檢查核心值是否有效
+                # 檢查核心值是否有效（排除 NaN / Inf / DBL_MAX sentinel）
                 core_values = [current_greeks['delta'], current_greeks['gamma'], 
                               current_greeks['theta'], current_greeks['vega']]
                 
-                if all(v is not None for v in core_values):
+                if all(self._finite_ibkr_number(v) is not None for v in core_values):
                     # 檢查是否穩定（與上次相同）
                     if last_greeks and self._greeks_are_stable(last_greeks, current_greeks):
                         stable_count += 1
@@ -1253,7 +1253,7 @@ class IBKRClient:
                 cv = float(curr_val)
             except (TypeError, ValueError):
                 return False
-            if not (math.isfinite(pv) and math.isfinite(cv)):
+            if not (math.isfinite(pv) and math.isfinite(cv) and abs(pv) < 1e100 and abs(cv) < 1e100):
                 return False
             if abs(pv - cv) > tolerance:
                 return False
@@ -1280,8 +1280,8 @@ class IBKRClient:
             'warnings': []
         }
         
-        # 檢查 undPrice 是否有效
-        if und_price is None or und_price <= 0:
+        # 檢查 undPrice 是否有效（排除 None / NaN / Inf / DBL_MAX / <= 0）
+        if self._finite_ibkr_number(und_price) is None or float(und_price) <= 0:
             result['valid'] = False
             result['warnings'].append('undPrice 為 None 或無效值')
             return result
@@ -1673,11 +1673,14 @@ class IBKRClient:
             # 使用 reqContractDetails 獲取實際存在的期權合約（不需要市場數據訂閱）
             logger.info(f"  使用 reqContractDetails 獲取期權合約列表...")
             
+            std_trading_class = getattr(matching_chain, 'tradingClass', None) or ticker.upper()
             option_filter = Option(
                 symbol=ticker,
                 lastTradeDateOrContractMonth=exp_formatted,
                 exchange='SMART',
-                currency='USD'
+                currency='USD',
+                tradingClass=std_trading_class,
+                multiplier='100',
             )
             
             try:
@@ -1719,9 +1722,15 @@ class IBKRClient:
                 if contract_details_list:
                     logger.info(f"  找到 {len(contract_details_list)} 個期權合約")
                     
-                    # 過濾行使價範圍，只返回合約基本信息
+                    # 過濾行使價範圍與非標準/調整型合約，只返回合約基本信息
                     for cd in contract_details_list:
                         contract = cd.contract
+                        c_mult = str(getattr(contract, 'multiplier', '') or '')
+                        c_tc = str(getattr(contract, 'tradingClass', '') or '').upper()
+                        if c_mult and c_mult != '100':
+                            continue
+                        if std_trading_class and c_tc and c_tc != str(std_trading_class).upper():
+                            continue
                         strike = contract.strike
                         
                         # 只處理在價格範圍內的行使價
@@ -2140,21 +2149,25 @@ class IBKRClient:
                 except Exception:
                     logger.debug("Unable to cancel option Greeks market data", exc_info=True)
 
-    def _is_valid_price(self, price) -> bool:
-        """檢查價格是否有效（非 NaN、非負、非 -1）"""
-        if price is None:
-            return False
+    @staticmethod
+    def _finite_ibkr_number(value, *, max_abs: float = 1e100) -> Optional[float]:
+        """Return float if value is a finite, non-bool, non-DBL_MAX IBKR number."""
+        if value is None or isinstance(value, bool):
+            return None
         try:
-            p = float(price)
-            # 檢查 NaN、Inf 與 IBKR DBL_MAX sentinel (1.797e308)
-            if not math.isfinite(p) or p >= 1e300:
-                return False
-            # 檢查負數和 -1（IBKR 用 -1 表示無數據）
-            if p < 0:
-                return False
-            return True
-        except (ValueError, TypeError):
+            num = float(value)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(num) or abs(num) >= max_abs:
+            return None
+        return num
+
+    def _is_valid_price(self, price) -> bool:
+        """檢查價格是否有效（非 NaN、非 Inf、非 DBL_MAX、> 0）"""
+        p = self._finite_ibkr_number(price)
+        if p is None or p <= 0:
             return False
+        return True
 
     def _cancel_mkt_data_if_active(self, contract: Contract, ticker=None) -> bool:
         """Cancel a temporary market-data request if IBKR has not ended it."""
@@ -2346,13 +2359,13 @@ class IBKRClient:
                 result['open_interest_as_of_status'] = 'unavailable'
                 result['open_interest_observed_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
                 
-                # Greeks（如果可用）
+                # Greeks（如果可用；過濾 NaN / Inf / DBL_MAX sentinel）
                 if ticker_data.modelGreeks:
-                    result['delta'] = ticker_data.modelGreeks.delta
-                    result['gamma'] = ticker_data.modelGreeks.gamma
-                    result['theta'] = ticker_data.modelGreeks.theta
-                    result['vega'] = ticker_data.modelGreeks.vega
-                    result['pvDividend'] = getattr(ticker_data.modelGreeks, 'pvDividend', None)
+                    result['delta'] = self._finite_ibkr_number(ticker_data.modelGreeks.delta)
+                    result['gamma'] = self._finite_ibkr_number(ticker_data.modelGreeks.gamma)
+                    result['theta'] = self._finite_ibkr_number(ticker_data.modelGreeks.theta)
+                    result['vega'] = self._finite_ibkr_number(ticker_data.modelGreeks.vega)
+                    result['pvDividend'] = self._finite_ibkr_number(getattr(ticker_data.modelGreeks, 'pvDividend', None))
                     
                     # Task 17.3: Apply IV normalization to IBKR data
                     raw_iv = ticker_data.modelGreeks.impliedVol
@@ -2365,8 +2378,8 @@ class IBKRClient:
                     else:
                         result['impliedVolatility'] = None
                     
-                    result['undPrice'] = ticker_data.modelGreeks.undPrice
-                    result['optPrice'] = ticker_data.modelGreeks.optPrice
+                    result['undPrice'] = self._finite_ibkr_number(ticker_data.modelGreeks.undPrice)
+                    result['optPrice'] = self._finite_ibkr_number(ticker_data.modelGreeks.optPrice)
                     result['greeks_source'] = 'ibkr_model'
                     
                     # 檢查 IV 異常
@@ -2377,19 +2390,14 @@ class IBKRClient:
             except (ValueError, TypeError) as e:
                 logger.debug(f"  處理報價數據時出錯: {e}")
             
-            # Fix 11: 優先使用 Tick 232 Mark Price 作為中間價
-            import math as _math
+            # Fix 11: 優先使用 Tick 232 Mark Price 作為中間價（攔截 Inf / DBL_MAX）
             mark_price = getattr(ticker_data, 'markPrice', None)
-            if mark_price is not None:
-                try:
-                    mp = float(mark_price)
-                    if not _math.isnan(mp) and mp > 0:
-                        result['markPrice'] = mp
-                        result['mark_price'] = mp
-                        result['mid'] = mp  # 使用 IBKR 的 markPrice 而非 (bid+ask)/2
-                        logger.debug(f"  Tick 232 Mark Price: ${mp:.4f}")
-                except (TypeError, ValueError):
-                    pass
+            mp = self._finite_ibkr_number(mark_price)
+            if mp is not None and mp > 0:
+                result['markPrice'] = mp
+                result['mark_price'] = mp
+                result['mid'] = mp  # 使用 IBKR 的 markPrice 而非 (bid+ask)/2
+                logger.debug(f"  Tick 232 Mark Price: ${mp:.4f}")
             
             # Fallback: 如果沒有 markPrice，使用 (bid+ask)/2
             if 'mid' not in result and 'bid' in result and 'ask' in result:
@@ -2559,10 +2567,10 @@ class IBKRClient:
                 'underlying_shares_per_contract_source': (
                     'ibkr_contract_explicit' if deliverable_status == 'valid' else None
                 ),
-                'delta': float(ticker_data.modelGreeks.delta) if ticker_data.modelGreeks and ticker_data.modelGreeks.delta is not None else None,
-                'gamma': float(ticker_data.modelGreeks.gamma) if ticker_data.modelGreeks and ticker_data.modelGreeks.gamma is not None else None,
-                'theta': float(ticker_data.modelGreeks.theta) if ticker_data.modelGreeks and ticker_data.modelGreeks.theta is not None else None,
-                'vega': float(ticker_data.modelGreeks.vega) if ticker_data.modelGreeks and ticker_data.modelGreeks.vega is not None else None,
+                'delta': self._finite_ibkr_number(ticker_data.modelGreeks.delta) if ticker_data.modelGreeks else None,
+                'gamma': self._finite_ibkr_number(ticker_data.modelGreeks.gamma) if ticker_data.modelGreeks else None,
+                'theta': self._finite_ibkr_number(ticker_data.modelGreeks.theta) if ticker_data.modelGreeks else None,
+                'vega': self._finite_ibkr_number(ticker_data.modelGreeks.vega) if ticker_data.modelGreeks else None,
                 'volume_missing': volume is None,
                 'open_interest_missing': open_interest is None,
                 'liquidity_missing_fields': liquidity_missing_fields,
@@ -2757,12 +2765,6 @@ class IBKRClient:
                     result.update({'price': last, 'source': 'ibkr_stock_last', 'status': 'available'})
                     break
 
-                market_price = fields.get('market_price')
-                if market_price is not None:
-                    mark_observation()
-                    result.update({'price': market_price, 'source': 'ibkr_stock_market_price', 'status': 'available'})
-                    break
-
                 bid = fields.get('bid')
                 ask = fields.get('ask')
                 if bid is not None and ask is not None and ask >= bid:
@@ -2777,6 +2779,18 @@ class IBKRClient:
                     break
 
                 close = fields.get('close')
+                market_price = fields.get('market_price')
+                # Guard against ib_insync Ticker.marketPrice() silently falling back to previous close.
+                is_close_fallback = (
+                    market_price is not None
+                    and close is not None
+                    and math.isclose(market_price, close, rel_tol=1e-9, abs_tol=1e-9)
+                )
+                if market_price is not None and not is_close_fallback:
+                    mark_observation()
+                    result.update({'price': market_price, 'source': 'ibkr_stock_market_price', 'status': 'available'})
+                    break
+
                 if close is not None:
                     close_candidate = close
 
@@ -2937,9 +2951,10 @@ class IBKRClient:
                     getattr(model_greeks, 'theta', None),
                     getattr(model_greeks, 'vega', None),
                 ]
-                if all(value is not None for value in core_greeks):
+                if all(self._finite_ibkr_number(value) is not None for value in core_greeks):
                     stats['model_greeks_count'] += 1
-                if getattr(model_greeks, 'impliedVol', None) is not None:
+                raw_miv = self._finite_ibkr_number(getattr(model_greeks, 'impliedVol', None))
+                if raw_miv is not None and raw_miv > 0:
                     stats['model_iv_count'] += 1
 
             if not (has_quote_data and has_liquidity_tick):
@@ -4510,10 +4525,11 @@ class IBKRClient:
         
         has_bid = bool(getattr(ticker_data, 'bid', None) is not None and self._is_valid_price(ticker_data.bid))
         has_ask = bool(getattr(ticker_data, 'ask', None) is not None and self._is_valid_price(ticker_data.ask))
-        has_iv = bool(
-            getattr(ticker_data, 'modelGreeks', None) is not None and
-            ticker_data.modelGreeks.impliedVol is not None
+        raw_assess_iv = (
+            self._finite_ibkr_number(getattr(ticker_data.modelGreeks, 'impliedVol', None))
+            if getattr(ticker_data, 'modelGreeks', None) is not None else None
         )
+        has_iv = bool(raw_assess_iv is not None and raw_assess_iv > 0)
 
         required_count = sum([has_bid, has_ask, has_iv])
         

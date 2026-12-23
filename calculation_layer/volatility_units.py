@@ -20,7 +20,7 @@ MAX_DECIMAL_VOL = 5.0
 
 
 def _safe_float(value: Any) -> Optional[float]:
-    if value in (None, ""):
+    if value in (None, "") or isinstance(value, bool):
         return None
     try:
         numeric = float(value)

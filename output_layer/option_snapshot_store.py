@@ -898,7 +898,7 @@ class OptionSnapshotStore:
     def _compute_mid_price(bid: Optional[float], ask: Optional[float]) -> Optional[float]:
         if bid is None or ask is None:
             return None
-        if bid < 0 or ask < 0:
+        if bid <= 0 or ask <= 0 or ask < bid:
             return None
         return (bid + ask) / 2.0
 
@@ -954,11 +954,16 @@ class OptionSnapshotStore:
         return None
 
     @staticmethod
-    def _normalize_ratio(value: Any) -> Optional[float]:
+    def _normalize_ratio(value: Any, *, explicit_unit: Optional[str] = None) -> Optional[float]:
+        """Normalize a volatility/yield ratio to decimal without corrupting IV in [1.0, 5.0]."""
         numeric = OptionSnapshotStore._safe_float(value)
         if numeric is None:
             return None
-        if abs(numeric) > 1.0:
+        if explicit_unit == "percent":
+            return numeric / 100.0
+        if explicit_unit == "decimal":
+            return numeric
+        if abs(numeric) > 5.0:
             return numeric / 100.0
         return numeric
 

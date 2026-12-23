@@ -1358,7 +1358,7 @@ class OptionCandidateComparator:
         if decimal_value is not None:
             return decimal_value, "explicit_decimal", "implied_volatility_decimal"
         if percent_decimal is not None:
-            if not 0.01 <= percent_decimal <= 3.0:
+            if not 0.01 <= percent_decimal <= 5.0:
                 return None, "invalid", percent_basis
             return percent_decimal, "explicit_percent", percent_basis
 
