@@ -81,6 +81,8 @@ def test_touch_and_expiry_probabilities_share_the_same_path_scenarios():
 
 
 def test_direction_moves_scenarios_without_tilting_scenario_weights():
+    # FIX-04 / S-02: Baseline carry-only scenario grid must not inflate drift from uncalibrated
+    # direction bias or tilt scenario weights.
     engine = ExpectedValueEngine()
     common = {
         "current_price": 100.0,
@@ -95,12 +97,9 @@ def test_direction_moves_scenarios_without_tilting_scenario_weights():
     neutral_weights = [point.probability for point in neutral]
     assert [point.probability for point in bullish] == neutral_weights
     assert [point.probability for point in bearish] == neutral_weights
-    assert sum(point.probability * point.terminal_price for point in bullish) > sum(
-        point.probability * point.terminal_price for point in neutral
-    )
-    assert sum(point.probability * point.terminal_price for point in bearish) < sum(
-        point.probability * point.terminal_price for point in neutral
-    )
+    expected_neutral = sum(point.probability * point.terminal_price for point in neutral)
+    assert sum(point.probability * point.terminal_price for point in bullish) == pytest.approx(expected_neutral, rel=1e-9)
+    assert sum(point.probability * point.terminal_price for point in bearish) == pytest.approx(expected_neutral, rel=1e-9)
 
 
 def test_model_overlays_do_not_change_contractual_pop_or_breakeven():

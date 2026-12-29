@@ -1635,12 +1635,54 @@ class IBKRClient:
                     if exp_str == target_exp_str:
                         matching_chains.append(chain)
             if matching_chains:
-                standard_chains = [
+                # P0-23: Prefer SMART exchange and standard multiplier='100' non-adjusted classes,
+                # preserving legitimate weekly index classes (e.g. SPXW, NDXP, RUTW) while rejecting
+                # adjusted equity classes (e.g. AAPL1).
+                smart_chains = [
                     c for c in matching_chains
-                    if str(getattr(c, 'tradingClass', '') or '').strip().upper() == ticker.upper()
+                    if str(getattr(c, 'exchange', '') or '').strip().upper() == 'SMART'
                 ]
-                if standard_chains:
-                    matching_chains = standard_chains
+                if smart_chains:
+                    matching_chains = smart_chains
+
+                mult100_chains = [
+                    c for c in matching_chains
+                    if str(getattr(c, 'multiplier', '100') or '100').strip() in ('100', '100.0')
+                ]
+                if mult100_chains:
+                    matching_chains = mult100_chains
+
+                ticker_upper = ticker.upper()
+                std_index_weeklies = {
+                    'SPX': {'SPX', 'SPXW'},
+                    'NDX': {'NDX', 'NDXP'},
+                    'RUT': {'RUT', 'RUTW'},
+                    'XSP': {'XSP'},
+                }
+                allowed_classes = std_index_weeklies.get(ticker_upper)
+                if allowed_classes is not None:
+                    preferred = [
+                        c for c in matching_chains
+                        if str(getattr(c, 'tradingClass', '') or '').strip().upper() in allowed_classes
+                    ]
+                else:
+                    preferred = [
+                        c for c in matching_chains
+                        if str(getattr(c, 'tradingClass', '') or '').strip().upper() == ticker_upper
+                    ]
+                    if not preferred:
+                        # Exclude adjusted numeric-suffix trading classes (e.g., AAPL1) when ticker doesn't end in digit
+                        non_adjusted = [
+                            c for c in matching_chains
+                            if not (
+                                not ticker_upper[-1:].isdigit()
+                                and str(getattr(c, 'tradingClass', '') or '').strip()[-1:].isdigit()
+                            )
+                        ]
+                        if non_adjusted:
+                            preferred = non_adjusted
+                if preferred:
+                    matching_chains = preferred
                 matching_chain = matching_chains[0]
             
             if not matching_chain:
@@ -1672,15 +1714,15 @@ class IBKRClient:
             elif current_price > 0:
                 min_strike = current_price * 0.7
                 max_strike = current_price * 1.3
-                filtered_strikes = [s for s in matching_chain.strikes if min_strike <= s <= max_strike]
-                logger.info(f"  過濾行使價: {len(matching_chain.strikes)} -> {len(filtered_strikes)} (股價 ${current_price:.2f})")
+                filtered_strikes = [s for s in listed_strikes if min_strike <= s <= max_strike]
+                logger.info(f"  過濾行使價: {len(listed_strikes)} -> {len(filtered_strikes)} (股價 ${current_price:.2f})")
             else:
                 # 沒有股價時的一般診斷請求只取中間 50 個；完整掃描會
                 # 明確使用 include_all_strikes=True。
-                all_strikes = sorted(matching_chain.strikes)
+                all_strikes = listed_strikes
                 mid = len(all_strikes) // 2
                 filtered_strikes = all_strikes[max(0, mid-25):mid+25]
-                logger.info(f"  限制行使價數量: {len(matching_chain.strikes)} -> {len(filtered_strikes)}")
+                logger.info(f"  限制行使價數量: {len(listed_strikes)} -> {len(filtered_strikes)}")
             
             # 使用 reqContractDetails 獲取實際存在的期權合約（不需要市場數據訂閱）
             logger.info(f"  使用 reqContractDetails 獲取期權合約列表...")
@@ -2215,13 +2257,13 @@ class IBKRClient:
 
     @staticmethod
     def _optional_int(value) -> Optional[int]:
-        if value is None:
+        if value is None or isinstance(value, bool):
             return None
         try:
             numeric_value = float(value)
         except (TypeError, ValueError):
             return None
-        if not math.isfinite(numeric_value) or numeric_value < 0:
+        if not math.isfinite(numeric_value) or numeric_value < 0 or abs(numeric_value) >= 1e100:
             return None
         return int(numeric_value)
 
@@ -2818,13 +2860,15 @@ class IBKRClient:
 
                 close = fields.get('close')
                 market_price = fields.get('market_price')
-                # Guard against ib_insync Ticker.marketPrice() silently falling back to previous close.
+                # Guard against ib_insync Ticker.marketPrice() silently falling back to previous close
+                # or computing mid on crossed/inverted quotes (bid > ask) (P0-25).
+                is_crossed_quote = bid is not None and ask is not None and bid > ask
                 is_close_fallback = (
                     market_price is not None
                     and close is not None
                     and math.isclose(market_price, close, rel_tol=1e-9, abs_tol=1e-9)
                 )
-                if market_price is not None and not is_close_fallback:
+                if market_price is not None and not is_close_fallback and not is_crossed_quote:
                     mark_observation()
                     result.update({'price': market_price, 'source': 'ibkr_stock_market_price', 'status': 'available'})
                     break
@@ -4579,8 +4623,15 @@ class IBKRClient:
         required_count = sum([has_bid, has_ask, has_iv])
         
         if required_count == 3:
-            # 檢查 optional fields
-            has_greeks = ticker_data.modelGreeks and ticker_data.modelGreeks.delta is not None
+            # 檢查 optional fields (P0-25: reject NaN/Inf/DBL_MAX Greeks via _finite_ibkr_number)
+            mg = getattr(ticker_data, 'modelGreeks', None)
+            has_greeks = bool(
+                mg is not None
+                and all(
+                    self._finite_ibkr_number(getattr(mg, g_attr, None)) is not None
+                    for g_attr in ('delta', 'gamma', 'theta', 'vega')
+                )
+            )
             has_volume = self._optional_int(getattr(ticker_data, 'volume', None)) is not None
             has_open_interest = self._get_option_open_interest_from_ticker(
                 ticker_data,

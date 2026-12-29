@@ -31,6 +31,27 @@ logger = logging.getLogger(__name__)
 _active_text_summary = ContextVar('active_text_summary', default=None)
 
 
+def _fmt_num(val, fmt: str = ".2f", default: str = "N/A") -> str:
+    """Safely format a numeric value; return default instead of crashing on None/NaN/bool (H-26)."""
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        num = float(val)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if not math.isfinite(num):
+        return default
+    if fmt.endswith("d") or fmt.endswith(","):
+        try:
+            return format(int(round(num)), fmt)
+        except Exception:
+            return format(num, fmt)
+    try:
+        return format(num, fmt)
+    except Exception:
+        return default
+
+
 class ReportGenerator:
     """
     專業報告生成器
@@ -3340,7 +3361,7 @@ class ReportGenerator:
         """格式化Module 1多信心度結果"""
         report = self._format_module_header(1, "IV 價格區間預測")
         report += f"股票: {ticker}\n"
-        report += f"當前價格: ${results['stock_price']:.2f}\n"
+        report += f"當前價格: ${_fmt_num(results['stock_price'], ".2f")}\n"
 
         iv_value = results['implied_volatility']
         iv_source = results.get('iv_source', 'Market IV')
@@ -3363,23 +3384,23 @@ class ReportGenerator:
             if conf_level in results['results']:
                 r = results['results'][conf_level]
                 report += (
-                    f"  {conf_level:>5} | {r['z_score']:.2f} | "
-                    f"±${r['price_move']:6.2f} | "
-                    f"${r['support']:7.2f} | "
-                    f"${r['resistance']:7.2f} | "
-                    f"±{r['move_percentage']:4.1f}%\n"
+                    f"  {conf_level:>5} | {_fmt_num(r['z_score'], ".2f")} | "
+                    f"±${_fmt_num(r['price_move'], "6.2f")} | "
+                    f"${_fmt_num(r['support'], "7.2f")} | "
+                    f"${_fmt_num(r['resistance'], "7.2f")} | "
+                    f"±{_fmt_num(r['move_percentage'], "4.1f")}%\n"
                 )
 
         report += "\n重點解讀:\n"
         if '68%' in results['results']:
             r68 = results['results']['68%']
-            report += f"  - 68% 模型區間為 ${r68['support']:.2f} 至 ${r68['resistance']:.2f}。\n"
+            report += f"  - 68% 模型區間為 ${_fmt_num(r68['support'], ".2f")} 至 ${_fmt_num(r68['resistance'], ".2f")}。\n"
         if '90%' in results['results']:
             r90 = results['results']['90%']
-            report += f"  - 90% 模型區間為 ${r90['support']:.2f} 至 ${r90['resistance']:.2f}。\n"
+            report += f"  - 90% 模型區間為 ${_fmt_num(r90['support'], ".2f")} 至 ${_fmt_num(r90['resistance'], ".2f")}。\n"
         if '99%' in results['results']:
             r99 = results['results']['99%']
-            report += f"  - 99% 模型區間為 ${r99['support']:.2f} 至 ${r99['resistance']:.2f}。\n"
+            report += f"  - 99% 模型區間為 ${_fmt_num(r99['support'], ".2f")} 至 ${_fmt_num(r99['resistance'], ".2f")}。\n"
 
         report += "\n"
         return report
@@ -3818,7 +3839,7 @@ class ReportGenerator:
                 heading = 'Recommended Structure' if self._is_structured_recommendation(strike_info) else 'Recommended Strike'
                 report += f"{heading}: {strike_label}\n"
                 if strike_info.get('score') is not None:
-                    report += f"  Score: {float(strike_info['score']):.1f}/100\n"
+                    report += f"  Score: {_fmt_num(float(strike_info['score']), ".1f")}/100\n"
                 if strike_info.get('reason'):
                     report += f"  Reason: {strike_info['reason']}\n"
                 report += '\n'
@@ -3873,15 +3894,15 @@ class ReportGenerator:
                 if triggers:
                     trigger_parts = []
                     if triggers.get('long_call_above') is not None:
-                        trigger_parts.append(f"above ${float(triggers['long_call_above']):.2f} => Long Call")
+                        trigger_parts.append(f"above ${_fmt_num(float(triggers['long_call_above']), ".2f")} => Long Call")
                     if triggers.get('long_put_below') is not None:
-                        trigger_parts.append(f"below ${float(triggers['long_put_below']):.2f} => Long Put")
+                        trigger_parts.append(f"below ${_fmt_num(float(triggers['long_put_below']), ".2f")} => Long Put")
                     if trigger_parts:
                         report += f"  Directional triggers: {'; '.join(trigger_parts)}\n"
                 volatility_gate = gate_snapshot.get('volatility_gate') or {}
                 if volatility_gate.get('iv_hv_ratio') is not None:
                     report += (
-                        f"  Volatility gate: IV/HV {float(volatility_gate['iv_hv_ratio']):.2f} "
+                        f"  Volatility gate: IV/HV {_fmt_num(float(volatility_gate['iv_hv_ratio']), ".2f")} "
                         f"({volatility_gate.get('assessment')})\n"
                     )
                 execution_gate = gate_snapshot.get('execution_gate') or {}
@@ -3907,7 +3928,7 @@ class ReportGenerator:
             report += f"  Implied Volatility: {self._safe_format(summary.get('implied_volatility'), suffix='%')}\n"
             ref_range = summary.get('reference_range_68')
             if ref_range and ref_range.get('support') is not None and ref_range.get('resistance') is not None:
-                report += f"  68% Range: ${ref_range['support']:.2f} - ${ref_range['resistance']:.2f}\n"
+                report += f"  68% Range: ${_fmt_num(ref_range['support'], ".2f")} - ${_fmt_num(ref_range['resistance'], ".2f")}\n"
             trading_days = summary.get('trading_days_to_expiration', summary.get('days_to_expiration', 'N/A'))
             calendar_days = summary.get('calendar_days_to_expiration', summary.get('days_to_expiration', 'N/A'))
             basis = summary.get('day_count_basis', 'unknown')
@@ -3934,23 +3955,23 @@ class ReportGenerator:
                 lines.append("")
                 continue
             if item.get('strike') is not None:
-                lines.append(f"  Strike: ${float(item.get('strike')):.2f}")
+                lines.append(f"  Strike: ${_fmt_num(float(item.get('strike')), ".2f")}")
             if item.get('short_strike') is not None and item.get('long_strike') is not None:
                 lines.append(
-                    f"  Strikes: short ${float(item.get('short_strike')):.2f} / long ${float(item.get('long_strike')):.2f}"
+                    f"  Strikes: short ${_fmt_num(float(item.get('short_strike')), ".2f")} / long ${_fmt_num(float(item.get('long_strike')), ".2f")}"
                 )
             if item.get('credit_or_debit'):
                 lines.append(f"  Entry type: {item.get('credit_or_debit')}")
             if item.get('premium_per_contract') is not None:
-                lines.append(f"  Premium/contract: ${float(item.get('premium_per_contract')):.2f}")
+                lines.append(f"  Premium/contract: ${_fmt_num(float(item.get('premium_per_contract')), ".2f")}")
             if item.get('net_premium') is not None:
-                lines.append(f"  Net premium: ${float(item.get('net_premium')):.2f}")
+                lines.append(f"  Net premium: ${_fmt_num(float(item.get('net_premium')), ".2f")}")
             if item.get('max_profit') is not None:
                 lines.append(f"  Max profit: {self._format_payoff_limit(item.get('max_profit'))}")
             if item.get('max_loss') is not None:
                 lines.append(f"  Max loss: {self._format_payoff_limit(item.get('max_loss'))}")
             if item.get('breakeven') is not None:
-                lines.append(f"  Breakeven: ${float(item.get('breakeven')):.2f}")
+                lines.append(f"  Breakeven: ${_fmt_num(float(item.get('breakeven')), ".2f")}")
             lines.append("")
         return report + "\n".join(lines) + "\n"
 
@@ -3968,12 +3989,12 @@ class ReportGenerator:
         if data.get('expiration_date'):
             lines.append(f"Expiration: {data.get('expiration_date')}")
         if data.get('underlying_price') is not None:
-            lines.append(f"Underlying Price: ${float(data.get('underlying_price')):.2f}")
+            lines.append(f"Underlying Price: ${_fmt_num(float(data.get('underlying_price')), ".2f")}")
 
         reference_context = data.get('reference_context', {}) or {}
         if reference_context.get('reference_iv_percent') is not None:
             lines.append(
-                f"Reference IV: {float(reference_context.get('reference_iv_percent')):.2f}% "
+                f"Reference IV: {_fmt_num(float(reference_context.get('reference_iv_percent')), ".2f")}% "
                 f"({reference_context.get('reference_iv_source')})"
             )
 
@@ -4095,9 +4116,9 @@ class ReportGenerator:
             report += "Call:\n"
             report += f"  理論價格: ${call_price:.2f}\n" if call_price is not None else "  理論價格: 未提供\n"
             if call.get('d1') is not None and float(call.get('d1')) != 0.0:
-                report += f"  d1: {call.get('d1'):.6f}\n"
+                report += f"  d1: {_fmt_num(call.get('d1'), ".6f")}\n"
             if call.get('d2') is not None and float(call.get('d2')) != 0.0:
-                report += f"  d2: {call.get('d2'):.6f}\n"
+                report += f"  d2: {_fmt_num(call.get('d2'), ".6f")}\n"
             report += "\n"
 
         if 'put' in results:
@@ -4106,9 +4127,9 @@ class ReportGenerator:
             report += "Put:\n"
             report += f"  理論價格: ${put_price:.2f}\n" if put_price is not None else "  理論價格: 未提供\n"
             if put.get('d1') is not None and float(put.get('d1')) != 0.0:
-                report += f"  d1: {put.get('d1'):.6f}\n"
+                report += f"  d1: {_fmt_num(put.get('d1'), ".6f")}\n"
             if put.get('d2') is not None and float(put.get('d2')) != 0.0:
-                report += f"  d2: {put.get('d2'):.6f}\n"
+                report += f"  d2: {_fmt_num(put.get('d2'), ".6f")}\n"
 
         report += "\n說明: Black-Scholes 模型計算的是理論價格。\n"
         return report
@@ -4910,11 +4931,11 @@ class ReportGenerator:
         # 總計數據
         report += "總計:\n"
         if 'volume' in results:
-            report += f"  總成交量: {results.get('volume', 0):,}\n"
+            report += f"  總成交量: {_fmt_num(results.get('volume', 0), ",")}\n"
         if 'open_interest' in results:
-            report += f"  總未平倉量: {results.get('open_interest', 0):,}\n"
+            report += f"  總未平倉量: {_fmt_num(results.get('open_interest', 0), ",")}\n"
         if 'volume_oi_ratio' in results:
-            report += f"  成交量/未平倉比: {results.get('volume_oi_ratio', 0):.2f}\n"
+            report += f"  成交量/未平倉比: {_fmt_num(results.get('volume_oi_ratio', 0), ".2f")}\n"
         report += "\n"
 
         # Finviz 所有權結構數據
@@ -5457,14 +5478,14 @@ class ReportGenerator:
         # 基本監察數據
         report += "監察指標:\n"
         if 'delta' in results:
-            report += f"  Delta: {results.get('delta', 0):.4f}\n"
+            report += f"  Delta: {_fmt_num(results.get('delta', 0), ".4f")}\n"
         if 'iv' in results:
-            report += f"  隱含波動率: {results.get('iv', 0):.2f}%\n"
+            report += f"  隱含波動率: {_fmt_num(results.get('iv', 0), ".2f")}%\n"
         if 'atr' in results:
             atr = results.get('atr', 0)
             report += f"  ATR: ${atr:.2f}\n"
         if 'bid_ask_spread' in results:
-            report += f"  買賣價差: ${results.get('bid_ask_spread', 0):.2f}\n"
+            report += f"  買賣價差: ${_fmt_num(results.get('bid_ask_spread', 0), ".2f")}\n"
         report += "\n"
 
         # RSI 數值和解讀 (Requirements: 3.1, 3.2, 3.3, 3.4)
@@ -5488,11 +5509,11 @@ class ReportGenerator:
         if atr is not None and stock_price > 0:
             atr_interp = self._get_atr_interpretation(atr, stock_price)
             report += "ATR 止損建議:\n"
-            report += f"  ATR: ${atr:.2f} ({atr_interp['atr_percentage']:.2f}% 股價)\n"
+            report += f"  ATR: ${atr:.2f} ({_fmt_num(atr_interp['atr_percentage'], ".2f")}% 股價)\n"
             report += f"  波動性: {atr_interp['volatility_level']}\n"
-            report += f"  1 倍 ATR 止損: ${atr_interp['stop_loss_1x']:.2f}\n"
-            report += f"  1.5 倍 ATR 止損: ${atr_interp['stop_loss_1_5x']:.2f}\n"
-            report += f"  2 倍 ATR 止損: ${atr_interp['stop_loss_2x']:.2f}\n"
+            report += f"  1 倍 ATR 止損: ${_fmt_num(atr_interp['stop_loss_1x'], ".2f")}\n"
+            report += f"  1.5 倍 ATR 止損: ${_fmt_num(atr_interp['stop_loss_1_5x'], ".2f")}\n"
+            report += f"  2 倍 ATR 止損: ${_fmt_num(atr_interp['stop_loss_2x'], ".2f")}\n"
             report += f"  {atr_interp['stop_loss_suggestion']}\n"
             report += f"  倉位建議: {atr_interp['position_sizing_hint']}\n\n"
 
@@ -5938,7 +5959,7 @@ class ReportGenerator:
 
         if strike_range:
             lines.append(
-                f"分析範圍: ${strike_range.get('min', 0):.2f} - ${strike_range.get('max', 0):.2f}"
+                f"分析範圍: ${_fmt_num(strike_range.get('min', 0), ".2f")} - ${_fmt_num(strike_range.get('max', 0), ".2f")}"
                 f"（ATM 上下各最多 {strike_range.get('max_strikes_each_side', 20)} 個，"
                 f"實際選取 {strike_range.get('total_selected', 0)} 個）"
             )
@@ -5991,10 +6012,10 @@ class ReportGenerator:
                     if index <= 3:
                         lines.append(
                             "    Greeks: "
-                            f"Δ={rec.get('delta', 0):.4f} "
-                            f"Γ={rec.get('gamma', 0):.4f} "
-                            f"Θ={rec.get('theta', 0):.4f} "
-                            f"ν={rec.get('vega', 0):.2f}"
+                            f"Δ={_fmt_num(rec.get('delta', 0), ".4f")} "
+                            f"Γ={_fmt_num(rec.get('gamma', 0), ".4f")} "
+                            f"Θ={_fmt_num(rec.get('theta', 0), ".4f")} "
+                            f"ν={_fmt_num(rec.get('vega', 0), ".2f")}"
                         )
 
                         volume = rec.get('volume')
@@ -6983,7 +7004,7 @@ class ReportGenerator:
         if iv_rank_data and iv_rank_data.get('iv_rank') is not None:
             cross_validation = self._cross_validate_iv_with_rank(current_iv, high_threshold, low_threshold, iv_rank_data)
             report += '| Cross-check vs Module 18 IV Rank:\n'
-            report += f"|   Module 18 IV Rank: {cross_validation['iv_rank']:.2f}%\n"
+            report += f"|   Module 18 IV Rank: {_fmt_num(cross_validation['iv_rank'], ".2f")}%\n"
             report += f"|   Module 23 Status: {display_status}\n"
             report += f"|   Consistency: {cross_validation['consistency']}\n"
             if cross_validation.get('explanation'):
@@ -7124,7 +7145,7 @@ class ReportGenerator:
         trend = self._display_direction_label(daily.get('trend', 'N/A'))
         report += "日線趨勢:\n"
         report += f"  方向: {trend}\n"
-        report += f"  分數: {daily.get('score', 0):.1f} (-100 到 +100)\n"
+        report += f"  分數: {_fmt_num(daily.get('score', 0), ".1f")} (-100 到 +100)\n"
 
         sma = daily.get('sma', {})
         price_vs_sma = daily.get('price_vs_sma', {})
@@ -7137,9 +7158,9 @@ class ReportGenerator:
 
         macd = daily.get('macd', {})
         if macd.get('macd') is not None:
-            report += f"  MACD: {macd.get('macd', 0):.4f}\n"
-            report += f"  Signal: {macd.get('signal', 0):.4f}\n"
-            report += f"  Histogram: {macd.get('histogram', 0):.4f}\n"
+            report += f"  MACD: {_fmt_num(macd.get('macd', 0), ".4f")}\n"
+            report += f"  Signal: {_fmt_num(macd.get('signal', 0), ".4f")}\n"
+            report += f"  Histogram: {_fmt_num(macd.get('histogram', 0), ".4f")}\n"
 
         rsi = daily.get('rsi')
         if rsi is not None:
@@ -7165,7 +7186,7 @@ class ReportGenerator:
                 report += f"  RSI (9): {intraday_rsi:.1f}\n"
             stoch = intraday.get('stochastic', {})
             if stoch.get('k') is not None and stoch.get('d') is not None:
-                report += f"  Stochastic: K={stoch.get('k', 0):.1f}, D={stoch.get('d', 0):.1f}\n"
+                report += f"  Stochastic: K={_fmt_num(stoch.get('k', 0), ".1f")}, D={_fmt_num(stoch.get('d', 0), ".1f")}\n"
             intraday_signals = intraday.get('signals', [])
             for sig in intraday_signals[:3]:
                 report += f"    - {sig}\n"
@@ -7234,8 +7255,8 @@ class ReportGenerator:
 
             # 基本信息
             inp = long_call.get('input', {})
-            report += f"  行使價: ${inp.get('strike_price', 0):.2f}\n"
-            report += f"  權利金: ${inp.get('premium', 0):.2f}/股\n"
+            report += f"  行使價: ${_fmt_num(inp.get('strike_price', 0), ".2f")}\n"
+            report += f"  權利金: ${_fmt_num(inp.get('premium', 0), ".2f")}/股\n"
             if inp.get('premium_basis'):
                 report += f"  權利金基準: {inp.get('premium_basis')}\n"
             if inp.get('selection_source'):
@@ -7286,8 +7307,8 @@ class ReportGenerator:
 
             # 基本信息
             inp = long_put.get('input', {})
-            report += f"  行使價: ${inp.get('strike_price', 0):.2f}\n"
-            report += f"  權利金: ${inp.get('premium', 0):.2f}/股\n"
+            report += f"  行使價: ${_fmt_num(inp.get('strike_price', 0), ".2f")}\n"
+            report += f"  權利金: ${_fmt_num(inp.get('premium', 0), ".2f")}/股\n"
             if inp.get('premium_basis'):
                 report += f"  權利金基準: {inp.get('premium_basis')}\n"
             if inp.get('selection_source'):
@@ -7364,7 +7385,7 @@ class ReportGenerator:
                 report += "  ---------|----------|------|-------\n"
                 for s in scenarios:
                     if s['stock_change_pct'] in [-10, 0, 10, 20]:  # 只顯示關鍵情境
-                        report += f"  {s['stock_change_pct']:+4d}%    | ${s['stock_price']:>7.2f} | ${s['profit_loss']:>+8.2f} | {s['profit_loss_pct']:>+6.1f}%\n"
+                        report += f"  {_fmt_num(s['stock_change_pct'], "+4d")}%    | ${_fmt_num(s['stock_price'], ">7.2f")} | ${_fmt_num(s['profit_loss'], ">+8.2f")} | {_fmt_num(s['profit_loss_pct'], ">+6.1f")}%\n"
                 report += "\n"
 
         # 交易建議
@@ -7394,7 +7415,7 @@ class ReportGenerator:
 
         # 基本信息
         report += f"股票: {results.get('ticker', 'N/A')}\n"
-        report += f"當前股價: ${results.get('current_price', 0):.2f}\n"
+        report += f"當前股價: ${_fmt_num(results.get('current_price', 0), ".2f")}\n"
         market_expirations = results.get(
             'expirations_within_90_days_market',
             results.get('expirations_within_90_days', 0)
@@ -7469,7 +7490,7 @@ class ReportGenerator:
                     best_calendar_days = 'N/A'
                 report += f"  最佳到期日: {rec.get('best_expiration')} ({best_days_display}天)\n"
                 report += f"  T/C 天數: {best_trading_days}/{best_calendar_days}\n"
-                report += f"  評分: {rec.get('best_score')} ({rec.get('best_grade')}) | 權利金: ${rec.get('best_premium', 0):.2f}\n"
+                report += f"  評分: {rec.get('best_score')} ({rec.get('best_grade')}) | 權利金: ${_fmt_num(rec.get('best_premium', 0), ".2f")}\n"
 
                 reasons = rec.get('reasons') or []
                 if reasons:
@@ -7567,8 +7588,8 @@ class ReportGenerator:
         # 資金信息
         capital = results.get('capital_info', {})
         report += "資金概況:\n"
-        report += f"  總資金: {capital.get('currency', 'USD')} {capital.get('total_capital', 0):,.0f}\n"
-        report += f"  USD 等值: ${capital.get('total_capital_usd', 0):,.2f}\n\n"
+        report += f"  總資金: {capital.get('currency', 'USD')} {_fmt_num(capital.get('total_capital', 0), ",.0f")}\n"
+        report += f"  USD 等值: ${_fmt_num(capital.get('total_capital_usd', 0), ",.2f")}\n\n"
 
         # 風險參數
         risk_level = results.get('risk_level', 'moderate')
@@ -7582,12 +7603,12 @@ class ReportGenerator:
         # 期權信息
         opt_info = results.get('option_info', {})
         report += "期權信息:\n"
-        report += f"  權利金: ${opt_info.get('premium_per_share', 0):.2f}/股\n"
+        report += f"  權利金: ${_fmt_num(opt_info.get('premium_per_share', 0), ".2f")}/股\n"
         contract_context = results.get('contract_context', {})
         if contract_context.get('premium_basis'):
             report += f"  權利金基準: {contract_context.get('premium_basis')}\n"
         if contract_context.get('strike') is not None:
-            report += f"  參考行使價: ${float(contract_context.get('strike')):.2f}\n"
+            report += f"  參考行使價: ${_fmt_num(float(contract_context.get('strike')), ".2f")}\n"
         cost_c = opt_info.get('cost_per_contract')
         cost_txt = f"${float(cost_c):.2f}" if cost_c is not None else "N/A"
         report += f"  每張成本: {cost_txt}\n\n"
@@ -7728,9 +7749,9 @@ class ReportGenerator:
         iv_warning = calculation_results.get('iv_warning')
         lines.append("IV 比較:")
         if iv_comparison:
-            lines.append(f"  - 市場 IV（數據源）: {iv_comparison.get('market_iv', 0):.2f}%")
-            lines.append(f"  - ATM IV（Module 17）: {iv_comparison.get('atm_iv', 0):.2f}%")
-            lines.append(f"  - 差異: {iv_comparison.get('difference_pct', 0):.1f}%")
+            lines.append(f"  - 市場 IV（數據源）: {_fmt_num(iv_comparison.get('market_iv', 0), ".2f")}%")
+            lines.append(f"  - ATM IV（Module 17）: {_fmt_num(iv_comparison.get('atm_iv', 0), ".2f")}%")
+            lines.append(f"  - 差異: {_fmt_num(iv_comparison.get('difference_pct', 0), ".1f")}%")
             if iv_comparison.get('has_warning', False):
                 lines.append("  - IV 差異警告:")
                 lines.append(f"    {iv_warning}")
@@ -7823,8 +7844,8 @@ class ReportGenerator:
         elif 'theoretical_price_source' in module3:
             lines.append("  - 狀態: 執行成功")
             lines.append(f"    理論價來源: {module3.get('theoretical_price_source', 'N/A')}")
-            lines.append(f"    市場價格: ${module3.get('market_price', 0):.2f}")
-            lines.append(f"    理論價格: ${module3.get('theoretical_price', 0):.2f}")
+            lines.append(f"    市場價格: ${_fmt_num(module3.get('market_price', 0), ".2f")}")
+            lines.append(f"    理論價格: ${_fmt_num(module3.get('theoretical_price', 0), ".2f")}")
             lines.append(f"    說明: {module3.get('note', 'N/A')}")
         else:
             lines.append("  - 狀態: 未執行")
@@ -9291,7 +9312,7 @@ class ReportGenerator:
                 report += "⚠️  套利機會警報！Put-Call Parity 失效\n"
                 report += "🎯" * 35 + "\n"
                 report += f"Parity 偏離: ${abs(parity_deviation):>10.4f}\n"
-                report += f"理論利潤:   ${arbitrage_strategy.get('theoretical_profit', 0):>10.2f}\n"
+                report += f"理論利潤:   ${_fmt_num(arbitrage_strategy.get('theoretical_profit', 0), ">10.2f")}\n"
                 report += "\n"
 
             report += f"行使價:              ${strike_price:>10.2f}\n"
@@ -9462,9 +9483,9 @@ class ReportGenerator:
                     oi = metrics.get('open_interest', 'N/A')
                     extra = []
                     if oi_change_available and metrics.get('oi_change') is not None:
-                        extra.append(f"dOI={metrics.get('oi_change'):.0f}")
+                        extra.append(f"dOI={_fmt_num(metrics.get('oi_change'), ".0f")}")
                     if metrics.get('ratio') is not None:
-                        extra.append(f"Vol/OI={metrics.get('ratio'):.2f}x")
+                        extra.append(f"Vol/OI={_fmt_num(metrics.get('ratio'), ".2f")}x")
                     report += f"  - ${strike}: {signal_type} (Vol: {volume}, OI: {oi}"
                     if extra:
                         report += ", " + ", ".join(extra)
@@ -9483,9 +9504,9 @@ class ReportGenerator:
                     oi = metrics.get('open_interest', 'N/A')
                     extra = []
                     if oi_change_available and metrics.get('oi_change') is not None:
-                        extra.append(f"dOI={metrics.get('oi_change'):.0f}")
+                        extra.append(f"dOI={_fmt_num(metrics.get('oi_change'), ".0f")}")
                     if metrics.get('ratio') is not None:
-                        extra.append(f"Vol/OI={metrics.get('ratio'):.2f}x")
+                        extra.append(f"Vol/OI={_fmt_num(metrics.get('ratio'), ".2f")}x")
                     report += f"  - ${strike}: {signal_type} (Vol: {volume}, OI: {oi}"
                     if extra:
                         report += ", " + ", ".join(extra)
@@ -9845,26 +9866,26 @@ class ReportGenerator:
             return f"\n=== VWAP 日內分析 ===\n已跳過: {data.get('reason', '數據不可用')}\n"
 
         report = "\n=== VWAP 日內分析 ===\n"
-        report += f"VWAP: ${data.get('vwap', 0):.2f}\n"
-        report += f"現價: ${data.get('current_price', 0):.2f}\n"
-        report += f"偏差: {data.get('price_vs_vwap_pct', 0):+.2f}%\n"
+        report += f"VWAP: ${_fmt_num(data.get('vwap', 0), ".2f")}\n"
+        report += f"現價: ${_fmt_num(data.get('current_price', 0), ".2f")}\n"
+        report += f"偏差: {_fmt_num(data.get('price_vs_vwap_pct', 0), "+.2f")}%\n"
         report += f"位置: {data.get('position', 'N/A')}\n\n"
 
         bands = data.get('bands', {})
         if bands:
             report += "VWAP Bands:\n"
-            report += f"  Upper Band 2: ${bands.get('upper_2', 0):.2f}\n"
-            report += f"  Upper Band 1: ${bands.get('upper_1', 0):.2f}\n"
-            report += f"  VWAP:         ${bands.get('vwap', 0):.2f}\n"
-            report += f"  Lower Band 1: ${bands.get('lower_1', 0):.2f}\n"
-            report += f"  Lower Band 2: ${bands.get('lower_2', 0):.2f}\n\n"
+            report += f"  Upper Band 2: ${_fmt_num(bands.get('upper_2', 0), ".2f")}\n"
+            report += f"  Upper Band 1: ${_fmt_num(bands.get('upper_1', 0), ".2f")}\n"
+            report += f"  VWAP:         ${_fmt_num(bands.get('vwap', 0), ".2f")}\n"
+            report += f"  Lower Band 1: ${_fmt_num(bands.get('lower_1', 0), ".2f")}\n"
+            report += f"  Lower Band 2: ${_fmt_num(bands.get('lower_2', 0), ".2f")}\n\n"
 
         signal = data.get('signal', 'neutral')
         strength = data.get('signal_strength', 'weak')
         signal_label = {'bullish': '看漲', 'bearish': '看跌', 'neutral': '中性'}
         report += f"信號: {signal_label.get(signal, signal)} ({strength})\n"
         report += f"入場條件: {data.get('entry_condition', 'N/A')}\n"
-        report += f"數據點: {data.get('data_points', 0)} | 總成交量: {data.get('total_volume', 0):,}\n"
+        report += f"數據點: {data.get('data_points', 0)} | 總成交量: {_fmt_num(data.get('total_volume', 0), ",")}\n"
         return report
 
     def _format_module_orb(self, data: dict) -> str:
@@ -9876,22 +9897,22 @@ class ReportGenerator:
 
         orb = data.get('opening_range', {})
         report += f"開盤區間 ({data.get('orb_minutes', 15)} 分鐘):\n"
-        report += f"  High: ${orb.get('high', 0):.2f}\n"
-        report += f"  Low:  ${orb.get('low', 0):.2f}\n"
-        report += f"  範圍: ${orb.get('range', 0):.2f} ({orb.get('range_pct', 0):.2f}%)\n\n"
+        report += f"  High: ${_fmt_num(orb.get('high', 0), ".2f")}\n"
+        report += f"  Low:  ${_fmt_num(orb.get('low', 0), ".2f")}\n"
+        report += f"  範圍: ${_fmt_num(orb.get('range', 0), ".2f")} ({_fmt_num(orb.get('range_pct', 0), ".2f")}%)\n\n"
 
         direction = data.get('breakout_direction', 'none')
         direction_label = {'bullish': '上突破', 'bearish': '下突破', 'none': '未突破'}
-        report += f"現價: ${data.get('current_price', 0):.2f}\n"
+        report += f"現價: ${_fmt_num(data.get('current_price', 0), ".2f")}\n"
         report += f"狀態: {data.get('status', 'N/A')}\n"
         report += f"方向: {direction_label.get(direction, direction)}\n\n"
 
         targets = data.get('targets', {})
         if targets:
             report += "價位目標:\n"
-            report += f"  Target 1: ${targets.get('target_1', 0):.2f}\n"
-            report += f"  Target 2: ${targets.get('target_2', 0):.2f}\n"
-            report += f"  止損:     ${targets.get('stop_loss', 0):.2f}\n\n"
+            report += f"  Target 1: ${_fmt_num(targets.get('target_1', 0), ".2f")}\n"
+            report += f"  Target 2: ${_fmt_num(targets.get('target_2', 0), ".2f")}\n"
+            report += f"  止損:     ${_fmt_num(targets.get('stop_loss', 0), ".2f")}\n\n"
 
         signal = data.get('signal', 'wait')
         confidence = data.get('confidence', 'low')
@@ -9960,9 +9981,9 @@ def _report_generator_override_format_module22_optimal_strike(self, results: dic
     if overall:
         lines.append(
             "Coverage summary: "
-            f"bid/ask={overall.get('avg_bid_ask_coverage_pct', 0):.1f}%, "
-            f"mark={overall.get('avg_mark_price_coverage_pct', 0):.1f}%, "
-            f"market={overall.get('avg_market_price_coverage_pct', 0):.1f}%, "
+            f"bid/ask={_fmt_num(overall.get('avg_bid_ask_coverage_pct', 0), ".1f")}%, "
+            f"mark={_fmt_num(overall.get('avg_mark_price_coverage_pct', 0), ".1f")}%, "
+            f"market={_fmt_num(overall.get('avg_market_price_coverage_pct', 0), ".1f")}%, "
             f"ATM priced={overall.get('atm_priced_count', 0)}, "
             f"ATM executable={overall.get('atm_executable_count', 0)}"
         )
@@ -9996,23 +10017,23 @@ def _report_generator_override_format_module22_optimal_strike(self, results: dic
 
         best = top_recommendations[0]
         lines.append(
-            f"  首選: ${float(best.get('strike', 0)):.2f}（評分 {float(best.get('composite_score', 0)):.1f}/100）"
+            f"  首選: ${_fmt_num(float(best.get('strike', 0)), ".2f")}（評分 {_fmt_num(float(best.get('composite_score', 0)), ".1f")}/100）"
         )
         lines.append(
             "  Component scores: "
-            f"liquidity={float(best.get('liquidity_score', 0)):.1f}, "
-            f"greeks={float(best.get('greeks_score', 0)):.1f}, "
-            f"iv={float(best.get('iv_score', 0)):.1f}, "
+            f"liquidity={_fmt_num(float(best.get('liquidity_score', 0)), ".1f")}, "
+            f"greeks={_fmt_num(float(best.get('greeks_score', 0)), ".1f")}, "
+            f"iv={_fmt_num(float(best.get('iv_score', 0)), ".1f")}, "
             "risk/reward=" + (
-                f"{float(best['risk_reward_score']):.1f}" if best.get('risk_reward_score') is not None else '未提供'
+                f"{_fmt_num(float(best['risk_reward_score']), ".1f")}" if best.get('risk_reward_score') is not None else '未提供'
             )
         )
         lines.append(
             "  Greeks: "
-            f"Δ={float(best.get('delta', 0)):.4f}, "
-            f"Γ={float(best.get('gamma', 0)):.4f}, "
-            f"Θ={float(best.get('theta', 0)):.4f}, "
-            f"Vega={float(best.get('vega', 0)):.4f}"
+            f"Δ={_fmt_num(float(best.get('delta', 0)), ".4f")}, "
+            f"Γ={_fmt_num(float(best.get('gamma', 0)), ".4f")}, "
+            f"Θ={_fmt_num(float(best.get('theta', 0)), ".4f")}, "
+            f"Vega={_fmt_num(float(best.get('vega', 0)), ".4f")}"
         )
         lines.append(
             "  Liquidity: "
@@ -10045,8 +10066,8 @@ def _report_generator_override_format_module22_optimal_strike(self, results: dic
         if len(top_recommendations) > 1:
             runner_up = top_recommendations[1]
             lines.append(
-                f"  Runner-up: ${float(runner_up.get('strike', 0)):.2f} "
-                f"({float(runner_up.get('composite_score', 0)):.1f}/100)"
+                f"  Runner-up: ${_fmt_num(float(runner_up.get('strike', 0)), ".2f")} "
+                f"({_fmt_num(float(runner_up.get('composite_score', 0)), ".1f")}/100)"
             )
         lines.append("")
 
@@ -10254,15 +10275,15 @@ def _report_generator_format_bullish_structure_comparator(self, results: dict, s
                 f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
             )
         if market_context.get('support_level') is not None:
-            lines.append(f"  Support: ${float(market_context.get('support_level')):.2f}")
+            lines.append(f"  Support: ${_fmt_num(float(market_context.get('support_level')), ".2f")}")
         if market_context.get('resistance_level') is not None:
-            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
+            lines.append(f"  Resistance: ${_fmt_num(float(market_context.get('resistance_level')), ".2f")}")
         lines.append(
             "  Near support: "
             + ('Yes' if market_context.get('near_support') else 'No')
         )
         if market_context.get('upside_room_pct') is not None:
-            lines.append(f"  Upside room: {float(market_context.get('upside_room_pct')):.2f}%")
+            lines.append(f"  Upside room: {_fmt_num(float(market_context.get('upside_room_pct')), ".2f")}%")
         if market_context.get('days_to_expiry') is not None:
             lines.append(f"  DTE reference: {int(market_context.get('days_to_expiry'))}")
 
@@ -10276,16 +10297,16 @@ def _report_generator_format_bullish_structure_comparator(self, results: dict, s
         lines.append("Reference structures:")
         buy_stock = evidence.get('Buy Stock', {}) or {}
         if buy_stock.get('entry_reference') is not None:
-            lines.append(f"  Buy Stock: entry ref ${float(buy_stock.get('entry_reference')):.2f}")
+            lines.append(f"  Buy Stock: entry ref ${_fmt_num(float(buy_stock.get('entry_reference')), ".2f")}")
 
         long_call = evidence.get('Long Call', {}) or {}
         long_call_parts = []
         if long_call.get('strike') is not None:
-            long_call_parts.append(f"strike ${float(long_call.get('strike')):.2f}")
+            long_call_parts.append(f"strike ${_fmt_num(float(long_call.get('strike')), ".2f")}")
         if long_call.get('module22_score') is not None:
-            long_call_parts.append(f"Module 22 score {float(long_call.get('module22_score')):.1f}")
+            long_call_parts.append(f"Module 22 score {_fmt_num(float(long_call.get('module22_score')), ".1f")}")
         if long_call.get('delta') is not None:
-            long_call_parts.append(f"delta {float(long_call.get('delta')):.3f}")
+            long_call_parts.append(f"delta {_fmt_num(float(long_call.get('delta')), ".3f")}")
         long_call_status = 'available' if long_call.get('available') else 'unavailable'
         if long_call_parts:
             lines.append(f"  Long Call ({long_call_status}): " + " | ".join(long_call_parts))
@@ -10295,13 +10316,13 @@ def _report_generator_format_bullish_structure_comparator(self, results: dict, s
         short_put = evidence.get('Short Put', {}) or {}
         short_put_parts = []
         if short_put.get('strike') is not None:
-            short_put_parts.append(f"strike ${float(short_put.get('strike')):.2f}")
+            short_put_parts.append(f"strike ${_fmt_num(float(short_put.get('strike')), ".2f")}")
         if short_put.get('module22_score') is not None:
-            short_put_parts.append(f"Module 22 score {float(short_put.get('module22_score')):.1f}")
+            short_put_parts.append(f"Module 22 score {_fmt_num(float(short_put.get('module22_score')), ".1f")}")
         if short_put.get('assignment_risk_level'):
             short_put_parts.append(f"assignment {short_put.get('assignment_risk_level')}")
         if short_put.get('assignment_penalty') is not None:
-            short_put_parts.append(f"penalty {float(short_put.get('assignment_penalty')):.1f}")
+            short_put_parts.append(f"penalty {_fmt_num(float(short_put.get('assignment_penalty')), ".1f")}")
         short_put_status = 'available' if short_put.get('available') else 'unavailable'
         if short_put_parts:
             lines.append(f"  Short Put ({short_put_status}): " + " | ".join(short_put_parts))
@@ -10351,7 +10372,7 @@ def _report_generator_format_shareholder_structure_comparator(self, results: dic
         if market_context.get('uncovered_shares'):
             lines.append(f"  Uncovered shares: {int(market_context.get('uncovered_shares'))}")
         if market_context.get('share_cost_basis') is not None:
-            lines.append(f"  Share cost basis: ${float(market_context.get('share_cost_basis')):.2f}")
+            lines.append(f"  Share cost basis: ${_fmt_num(float(market_context.get('share_cost_basis')), ".2f")}")
         if market_context.get('trend'):
             lines.append(f"  Trend: {market_context.get('trend')}")
         if market_context.get('valuation'):
@@ -10361,14 +10382,14 @@ def _report_generator_format_shareholder_structure_comparator(self, results: dic
                 f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
             )
         if market_context.get('resistance_level') is not None:
-            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
+            lines.append(f"  Resistance: ${_fmt_num(float(market_context.get('resistance_level')), ".2f")}")
         if market_context.get('near_resistance') is not None:
             lines.append(
                 "  Near resistance: "
                 + ('Yes' if market_context.get('near_resistance') else 'No')
             )
         if market_context.get('upside_room_pct') is not None:
-            lines.append(f"  Upside room: {float(market_context.get('upside_room_pct')):.2f}%")
+            lines.append(f"  Upside room: {_fmt_num(float(market_context.get('upside_room_pct')), ".2f")}%")
 
     if why_not:
         lines.append("Why not the alternative:")
@@ -10381,27 +10402,27 @@ def _report_generator_format_shareholder_structure_comparator(self, results: dic
         buy_hold = evidence.get('Buy & Hold', {}) or {}
         buy_parts = []
         if buy_hold.get('entry_reference') is not None:
-            buy_parts.append(f"entry ref ${float(buy_hold.get('entry_reference')):.2f}")
+            buy_parts.append(f"entry ref ${_fmt_num(float(buy_hold.get('entry_reference')), ".2f")}")
         if buy_hold.get('shares_owned') is not None:
             buy_parts.append(f"shares {int(buy_hold.get('shares_owned'))}")
         if buy_hold.get('share_cost_basis') is not None:
-            buy_parts.append(f"cost basis ${float(buy_hold.get('share_cost_basis')):.2f}")
+            buy_parts.append(f"cost basis ${_fmt_num(float(buy_hold.get('share_cost_basis')), ".2f")}")
         lines.append("  Buy & Hold: " + " | ".join(buy_parts))
 
         covered_call = evidence.get('Covered Call', {}) or {}
         covered_parts = []
         if covered_call.get('strike') is not None:
-            covered_parts.append(f"strike ${float(covered_call.get('strike')):.2f}")
+            covered_parts.append(f"strike ${_fmt_num(float(covered_call.get('strike')), ".2f")}")
         if covered_call.get('module22_score') is not None:
-            covered_parts.append(f"Module 22 score {float(covered_call.get('module22_score')):.1f}")
+            covered_parts.append(f"Module 22 score {_fmt_num(float(covered_call.get('module22_score')), ".1f")}")
         if covered_call.get('delta') is not None:
-            covered_parts.append(f"delta {float(covered_call.get('delta')):.3f}")
+            covered_parts.append(f"delta {_fmt_num(float(covered_call.get('delta')), ".3f")}")
         if covered_call.get('assignment_risk_level'):
             covered_parts.append(f"assignment {covered_call.get('assignment_risk_level')}")
         if covered_call.get('assignment_penalty') is not None:
-            covered_parts.append(f"penalty {float(covered_call.get('assignment_penalty')):.1f}")
+            covered_parts.append(f"penalty {_fmt_num(float(covered_call.get('assignment_penalty')), ".1f")}")
         if covered_call.get('call_away_pct') is not None:
-            covered_parts.append(f"call-away {float(covered_call.get('call_away_pct')):.2f}%")
+            covered_parts.append(f"call-away {_fmt_num(float(covered_call.get('call_away_pct')), ".2f")}%")
         if covered_call.get('covered_contracts') is not None:
             covered_parts.append(f"contracts {int(covered_call.get('covered_contracts'))}")
         covered_status = 'available' if covered_call.get('available') else 'unavailable'
@@ -10566,7 +10587,7 @@ def _report_generator_override_format_decision_summary(self, ticker: str, raw_da
             heading = '建議執行結構' if self._is_structured_recommendation(strike_info) else '建議行使價'
             report += f"{heading}: {strike_label}\n"
             if strike_info.get('score') is not None:
-                report += f"  分數: {float(strike_info['score']):.1f}/100\n"
+                report += f"  分數: {_fmt_num(float(strike_info['score']), ".1f")}/100\n"
             if strike_info.get('reason'):
                 report += f"  說明: {strike_info['reason']}\n"
             report += '\n'
@@ -10621,7 +10642,7 @@ def _report_generator_override_format_decision_summary(self, ticker: str, raw_da
                     f"{final_trade_plan.get('alternate_expiration_candidate')}\n"
                 )
             if final_trade_plan.get('strike') is not None:
-                report += f"  Strike: ${float(final_trade_plan.get('strike')):.2f}\n"
+                report += f"  Strike: ${_fmt_num(float(final_trade_plan.get('strike')), ".2f")}\n"
             elif final_trade_plan.get('structure'):
                 report += f"  Structure: {final_trade_plan.get('structure')}\n"
             if final_trade_plan.get('entry_basis'):
@@ -10649,9 +10670,9 @@ def _report_generator_override_format_decision_summary(self, ticker: str, raw_da
                 }[time_stop['status']]
                 report += f"  時間覆核：剩餘 {time_stop['review_at_calendar_dte']} 個日曆日內評估平倉或轉倉（{status}）。\n"
             if final_trade_plan.get('wait_for_long_call_above') is not None:
-                report += f"  Wait for Long Call above: ${float(final_trade_plan.get('wait_for_long_call_above')):.2f}\n"
+                report += f"  Wait for Long Call above: ${_fmt_num(float(final_trade_plan.get('wait_for_long_call_above')), ".2f")}\n"
             if final_trade_plan.get('wait_for_long_put_below') is not None:
-                report += f"  Wait for Long Put below: ${float(final_trade_plan.get('wait_for_long_put_below')):.2f}\n"
+                report += f"  Wait for Long Put below: ${_fmt_num(float(final_trade_plan.get('wait_for_long_put_below')), ".2f")}\n"
             if final_trade_plan.get('execution_blocker'):
                 report += f"  Execution blocker: {final_trade_plan.get('execution_blocker')}\n"
             if final_trade_plan.get('expiration_note'):
@@ -10675,7 +10696,7 @@ def _report_generator_override_format_decision_summary(self, ticker: str, raw_da
         report += f"  當前 IV: {self._safe_format(summary.get('implied_volatility'), suffix='%')}\n"
         ref_range = summary.get('reference_range_68')
         if ref_range and ref_range.get('support') is not None and ref_range.get('resistance') is not None:
-            report += f"  68% 區間: ${ref_range['support']:.2f} - ${ref_range['resistance']:.2f}\n"
+            report += f"  68% 區間: ${_fmt_num(ref_range['support'], ".2f")} - ${_fmt_num(ref_range['resistance'], ".2f")}\n"
         trading_days = summary.get('trading_days_to_expiration', summary.get('days_to_expiration', 'N/A'))
         calendar_days = summary.get('calendar_days_to_expiration', summary.get('days_to_expiration', 'N/A'))
         basis = summary.get('day_count_basis', 'unknown')
@@ -10707,9 +10728,9 @@ def _report_generator_override_format_module22_optimal_strike_v2(self, results: 
     if overall:
         lines.append(
             "Coverage summary: "
-            f"bid/ask={overall.get('avg_bid_ask_coverage_pct', 0):.1f}%, "
-            f"mark={overall.get('avg_mark_price_coverage_pct', 0):.1f}%, "
-            f"market={overall.get('avg_market_price_coverage_pct', 0):.1f}%, "
+            f"bid/ask={_fmt_num(overall.get('avg_bid_ask_coverage_pct', 0), ".1f")}%, "
+            f"mark={_fmt_num(overall.get('avg_mark_price_coverage_pct', 0), ".1f")}%, "
+            f"market={_fmt_num(overall.get('avg_market_price_coverage_pct', 0), ".1f")}%, "
             f"ATM priced={overall.get('atm_priced_count', 0)}, "
             f"ATM executable={overall.get('atm_executable_count', 0)}"
         )
@@ -10742,7 +10763,7 @@ def _report_generator_override_format_module22_optimal_strike_v2(self, results: 
         strike_range = strategy_data.get('strike_range') or {}
         if strike_range:
             lines.append(
-                f"  分析範圍: ${float(strike_range.get('min', 0)):.2f} - ${float(strike_range.get('max', 0)):.2f}"
+                f"  分析範圍: ${_fmt_num(float(strike_range.get('min', 0)), ".2f")} - ${_fmt_num(float(strike_range.get('max', 0)), ".2f")}"
                 f"（實際選取 {strike_range.get('total_selected', 0)} 個）"
             )
         if strategy_data.get('total_analyzed'):
@@ -10755,23 +10776,23 @@ def _report_generator_override_format_module22_optimal_strike_v2(self, results: 
 
         best = top_recommendations[0]
         lines.append(
-            f"  首選: ${float(best.get('strike', 0)):.2f}（評分 {float(best.get('composite_score', 0)):.1f}/100）"
+            f"  首選: ${_fmt_num(float(best.get('strike', 0)), ".2f")}（評分 {_fmt_num(float(best.get('composite_score', 0)), ".1f")}/100）"
         )
         lines.append(
             "  Component scores: "
-            f"liquidity={float(best.get('liquidity_score', 0)):.1f}, "
-            f"greeks={float(best.get('greeks_score', 0)):.1f}, "
-            f"iv={float(best.get('iv_score', 0)):.1f}, "
+            f"liquidity={_fmt_num(float(best.get('liquidity_score', 0)), ".1f")}, "
+            f"greeks={_fmt_num(float(best.get('greeks_score', 0)), ".1f")}, "
+            f"iv={_fmt_num(float(best.get('iv_score', 0)), ".1f")}, "
             "risk/reward=" + (
-                f"{float(best['risk_reward_score']):.1f}" if best.get('risk_reward_score') is not None else '未提供'
+                f"{_fmt_num(float(best['risk_reward_score']), ".1f")}" if best.get('risk_reward_score') is not None else '未提供'
             )
         )
         lines.append(
             "  Greeks: "
-            f"Δ={float(best.get('delta', 0)):.4f}, "
-            f"Γ={float(best.get('gamma', 0)):.4f}, "
-            f"Θ={float(best.get('theta', 0)):.4f}, "
-            f"Vega={float(best.get('vega', 0)):.4f}"
+            f"Δ={_fmt_num(float(best.get('delta', 0)), ".4f")}, "
+            f"Γ={_fmt_num(float(best.get('gamma', 0)), ".4f")}, "
+            f"Θ={_fmt_num(float(best.get('theta', 0)), ".4f")}, "
+            f"Vega={_fmt_num(float(best.get('vega', 0)), ".4f")}"
         )
         lines.append(
             "  Liquidity: "
@@ -10804,8 +10825,8 @@ def _report_generator_override_format_module22_optimal_strike_v2(self, results: 
         if len(top_recommendations) > 1:
             runner_up = top_recommendations[1]
             lines.append(
-                f"  Runner-up: ${float(runner_up.get('strike', 0)):.2f} "
-                f"({float(runner_up.get('composite_score', 0)):.1f}/100)"
+                f"  Runner-up: ${_fmt_num(float(runner_up.get('strike', 0)), ".2f")} "
+                f"({_fmt_num(float(runner_up.get('composite_score', 0)), ".1f")}/100)"
             )
         lines.append("")
 
@@ -11547,7 +11568,7 @@ def _report_generator_override_format_decision_summary_us_guard(self, ticker: st
         short_leg = assignment_risk.get('short_leg', {}) or {}
         if short_leg.get('strike') is not None:
             lines.append(
-                f"  Short leg: {short_leg.get('option_type')} ${float(short_leg.get('strike')):.2f} "
+                f"  Short leg: {short_leg.get('option_type')} ${_fmt_num(float(short_leg.get('strike')), ".2f")} "
                 f"@ {float(short_leg.get('premium', 0) or 0):.2f}"
             )
         lines.append(
@@ -12307,7 +12328,7 @@ def _report_module28_candidate_formatter(self, results: dict, summary: dict | No
     text = _report_original_module28_formatter(self, scoped)
     text = '僅供理論倉位估算；暫不提供可執行合約張數。\n' + text
     if risk.get('max_loss_usd') is not None:
-        text += f"候選組合最大虧損估算（僅供診斷）：${float(risk['max_loss_usd']):.2f}\n"
+        text += f"候選組合最大虧損估算（僅供診斷）：${_fmt_num(float(risk['max_loss_usd']), ".2f")}\n"
     return _report_summary_zh_text_complete(text)
 
 
@@ -12465,15 +12486,15 @@ def _report_generator_format_bearish_structure_comparator(self, results: dict, s
                 f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
             )
         if market_context.get('support_level') is not None:
-            lines.append(f"  Support: ${float(market_context.get('support_level')):.2f}")
+            lines.append(f"  Support: ${_fmt_num(float(market_context.get('support_level')), ".2f")}")
         if market_context.get('resistance_level') is not None:
-            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
+            lines.append(f"  Resistance: ${_fmt_num(float(market_context.get('resistance_level')), ".2f")}")
         lines.append(
             "  Near resistance: "
             + ('Yes' if market_context.get('near_resistance') else 'No')
         )
         if market_context.get('downside_room_pct') is not None:
-            lines.append(f"  Downside room: {float(market_context.get('downside_room_pct')):.2f}%")
+            lines.append(f"  Downside room: {_fmt_num(float(market_context.get('downside_room_pct')), ".2f")}%")
         if market_context.get('days_to_expiry') is not None:
             lines.append(f"  DTE reference: {int(market_context.get('days_to_expiry'))}")
 
@@ -12487,16 +12508,16 @@ def _report_generator_format_bearish_structure_comparator(self, results: dict, s
         lines.append("Reference structures:")
         short_stock = evidence.get('Short Stock', {}) or {}
         if short_stock.get('entry_reference') is not None:
-            lines.append(f"  Short Stock: entry ref ${float(short_stock.get('entry_reference')):.2f}")
+            lines.append(f"  Short Stock: entry ref ${_fmt_num(float(short_stock.get('entry_reference')), ".2f")}")
 
         long_put = evidence.get('Long Put', {}) or {}
         long_put_parts = []
         if long_put.get('strike') is not None:
-            long_put_parts.append(f"strike ${float(long_put.get('strike')):.2f}")
+            long_put_parts.append(f"strike ${_fmt_num(float(long_put.get('strike')), ".2f")}")
         if long_put.get('module22_score') is not None:
-            long_put_parts.append(f"Module 22 score {float(long_put.get('module22_score')):.1f}")
+            long_put_parts.append(f"Module 22 score {_fmt_num(float(long_put.get('module22_score')), ".1f")}")
         if long_put.get('delta') is not None:
-            long_put_parts.append(f"delta {float(long_put.get('delta')):.3f}")
+            long_put_parts.append(f"delta {_fmt_num(float(long_put.get('delta')), ".3f")}")
         long_put_status = 'available' if long_put.get('available') else 'unavailable'
         if long_put_parts:
             lines.append(f"  Long Put ({long_put_status}): " + " | ".join(long_put_parts))
@@ -12506,15 +12527,15 @@ def _report_generator_format_bearish_structure_comparator(self, results: dict, s
         bear_call = evidence.get('Bear Call Spread', {}) or {}
         bear_call_parts = []
         if bear_call.get('short_call_strike') is not None:
-            bear_call_parts.append(f"short call ${float(bear_call.get('short_call_strike')):.2f}")
+            bear_call_parts.append(f"short call ${_fmt_num(float(bear_call.get('short_call_strike')), ".2f")}")
         if bear_call.get('module22_score') is not None:
-            bear_call_parts.append(f"Module 22 score {float(bear_call.get('module22_score')):.1f}")
+            bear_call_parts.append(f"Module 22 score {_fmt_num(float(bear_call.get('module22_score')), ".1f")}")
         if bear_call.get('delta') is not None:
-            bear_call_parts.append(f"delta {float(bear_call.get('delta')):.3f}")
+            bear_call_parts.append(f"delta {_fmt_num(float(bear_call.get('delta')), ".3f")}")
         if bear_call.get('assignment_risk_level'):
             bear_call_parts.append(f"assignment {bear_call.get('assignment_risk_level')}")
         if bear_call.get('assignment_penalty') is not None:
-            bear_call_parts.append(f"penalty {float(bear_call.get('assignment_penalty')):.1f}")
+            bear_call_parts.append(f"penalty {_fmt_num(float(bear_call.get('assignment_penalty')), ".1f")}")
         bear_call_status = 'available' if bear_call.get('available') else 'unavailable'
         if bear_call_parts:
             lines.append(f"  Bear Call Spread ({bear_call_status}): " + " | ".join(bear_call_parts))
@@ -12574,21 +12595,21 @@ def _report_generator_format_neutral_structure_comparator(self, results: dict, s
                 f"  IV regime: {market_context.get('iv_regime')} ({market_context.get('iv_reason', 'N/A')})"
             )
         if market_context.get('support_level') is not None:
-            lines.append(f"  Support: ${float(market_context.get('support_level')):.2f}")
+            lines.append(f"  Support: ${_fmt_num(float(market_context.get('support_level')), ".2f")}")
         if market_context.get('resistance_level') is not None:
-            lines.append(f"  Resistance: ${float(market_context.get('resistance_level')):.2f}")
+            lines.append(f"  Resistance: ${_fmt_num(float(market_context.get('resistance_level')), ".2f")}")
         lines.append(
             "  Near support / resistance: "
             + ('Yes' if market_context.get('near_support') or market_context.get('near_resistance') else 'No')
         )
         if market_context.get('midpoint') is not None:
-            lines.append(f"  Range midpoint: ${float(market_context.get('midpoint')):.2f}")
+            lines.append(f"  Range midpoint: ${_fmt_num(float(market_context.get('midpoint')), ".2f")}")
         if market_context.get('distance_to_midpoint_pct') is not None:
             lines.append(
-                f"  Distance to midpoint: {float(market_context.get('distance_to_midpoint_pct')):.2f}%"
+                f"  Distance to midpoint: {_fmt_num(float(market_context.get('distance_to_midpoint_pct')), ".2f")}%"
             )
         if market_context.get('range_width_pct') is not None:
-            lines.append(f"  Range width: {float(market_context.get('range_width_pct')):.2f}%")
+            lines.append(f"  Range width: {_fmt_num(float(market_context.get('range_width_pct')), ".2f")}%")
         if market_context.get('days_to_expiry') is not None:
             lines.append(f"  DTE reference: {int(market_context.get('days_to_expiry'))}")
 
@@ -12603,9 +12624,9 @@ def _report_generator_format_neutral_structure_comparator(self, results: dict, s
         wait_ref = evidence.get('Observe / Wait', {}) or {}
         wait_parts = []
         if wait_ref.get('entry_reference') is not None:
-            wait_parts.append(f"entry ref ${float(wait_ref.get('entry_reference')):.2f}")
+            wait_parts.append(f"entry ref ${_fmt_num(float(wait_ref.get('entry_reference')), ".2f")}")
         if wait_ref.get('midpoint') is not None:
-            wait_parts.append(f"midpoint ${float(wait_ref.get('midpoint')):.2f}")
+            wait_parts.append(f"midpoint ${_fmt_num(float(wait_ref.get('midpoint')), ".2f")}")
         if wait_parts:
             lines.append("  Observe / Wait: " + " | ".join(wait_parts))
         else:
@@ -12614,17 +12635,17 @@ def _report_generator_format_neutral_structure_comparator(self, results: dict, s
         iron_condor = evidence.get('Iron Condor', {}) or {}
         condor_parts = []
         if iron_condor.get('short_put_strike') is not None:
-            condor_parts.append(f"short put ${float(iron_condor.get('short_put_strike')):.2f}")
+            condor_parts.append(f"short put ${_fmt_num(float(iron_condor.get('short_put_strike')), ".2f")}")
         if iron_condor.get('short_call_strike') is not None:
-            condor_parts.append(f"short call ${float(iron_condor.get('short_call_strike')):.2f}")
+            condor_parts.append(f"short call ${_fmt_num(float(iron_condor.get('short_call_strike')), ".2f")}")
         if iron_condor.get('short_put_score') is not None:
-            condor_parts.append(f"put score {float(iron_condor.get('short_put_score')):.1f}")
+            condor_parts.append(f"put score {_fmt_num(float(iron_condor.get('short_put_score')), ".1f")}")
         if iron_condor.get('short_call_score') is not None:
-            condor_parts.append(f"call score {float(iron_condor.get('short_call_score')):.1f}")
+            condor_parts.append(f"call score {_fmt_num(float(iron_condor.get('short_call_score')), ".1f")}")
         if iron_condor.get('assignment_risk_level'):
             condor_parts.append(f"assignment {iron_condor.get('assignment_risk_level')}")
         if iron_condor.get('assignment_penalty') is not None:
-            condor_parts.append(f"penalty {float(iron_condor.get('assignment_penalty')):.1f}")
+            condor_parts.append(f"penalty {_fmt_num(float(iron_condor.get('assignment_penalty')), ".1f")}")
         condor_status = 'available' if iron_condor.get('available') else 'unavailable'
         if condor_parts:
             lines.append(f"  Iron Condor ({condor_status}): " + " | ".join(condor_parts))
@@ -12634,9 +12655,9 @@ def _report_generator_format_neutral_structure_comparator(self, results: dict, s
         calendar = evidence.get('Calendar Spread', {}) or {}
         calendar_parts = []
         if calendar.get('pivot_strike') is not None:
-            calendar_parts.append(f"參考行使價 ${float(calendar.get('pivot_strike')):.2f}")
+            calendar_parts.append(f"參考行使價 ${_fmt_num(float(calendar.get('pivot_strike')), ".2f")}")
         if calendar.get('module22_score') is not None:
-            calendar_parts.append(f"Module 22 score {float(calendar.get('module22_score')):.1f}")
+            calendar_parts.append(f"Module 22 score {_fmt_num(float(calendar.get('module22_score')), ".1f")}")
         if calendar.get('reference_leg'):
             calendar_parts.append(f"reference {calendar.get('reference_leg')}")
         calendar_status = 'available' if calendar.get('available') else 'unavailable'
@@ -13140,7 +13161,7 @@ def _report_generator_build_summary_with_final_gates(self, raw_data, calculation
         else:
             plan['entry_type'] = 'credit'
             plan['entry_cost'] = payoff['entry_cash_total']
-        plan['breakeven'] = f"${payoff['breakeven']:.2f}"
+        plan['breakeven'] = f"${_fmt_num(payoff['breakeven'], ".2f")}"
         plan['max_profit'] = payoff['max_profit_total']
         plan['max_loss'] = payoff['max_loss_total']
         for source, target in (('stop', 'stop_loss'), ('target', 'take_profit')):
@@ -13430,10 +13451,10 @@ def _final_module22_report(self, results: dict) -> str:
             lines.append(f"  流動性警告：首選行使價評分僅 {liquidity_score:.0f}，須留意成交品質。")
         if best.get('delta') is not None:
             lines.append(
-                f"  希臘值：Δ={float(best.get('delta', 0)):.4f}、"
-                f"Γ={float(best.get('gamma', 0)):.4f}、"
-                f"Θ={float(best.get('theta', 0)):.4f}、"
-                f"Vega={float(best.get('vega', 0)):.4f}"
+                f"  希臘值：Δ={_fmt_num(float(best.get('delta', 0)), ".4f")}、"
+                f"Γ={_fmt_num(float(best.get('gamma', 0)), ".4f")}、"
+                f"Θ={_fmt_num(float(best.get('theta', 0)), ".4f")}、"
+                f"Vega={_fmt_num(float(best.get('vega', 0)), ".4f")}"
             )
         if any(best.get(name) is not None for name in ('volume', 'open_interest', 'bid_ask_spread_pct')):
             spread = best.get('bid_ask_spread_pct')
@@ -13491,9 +13512,9 @@ def _final_module22_report(self, results: dict) -> str:
             ratio_text = f"{float(ratio):.2f}" if ratio is not None else '不適用'
             lines.append(f"背景：期限曲線={curve or '不適用'}、隱含波動率／歷史波動率={ratio_text}")
         if components.get('surface_anchor') is not None:
-            lines.append(f"波動率曲面基準：{float(components['surface_anchor']) * 100:.2f}%")
+            lines.append(f"波動率曲面基準：{_fmt_num(float(components['surface_anchor']) * 100, ".2f")}%")
         if components.get('surface_gap') is not None:
-            lines.append(f"波動率曲面差距：{float(components['surface_gap']) * 100:.2f}%")
+            lines.append(f"波動率曲面差距：{_fmt_num(float(components['surface_gap']) * 100, ".2f")}%")
         lines.append("")
 
     # The EV overlay is an input to ranking, never a calibrated win rate.
@@ -13519,7 +13540,7 @@ def _final_module22_report(self, results: dict) -> str:
             event = {'moderate': '中等'}.get(context.get('event_regime'), context.get('event_regime', '不適用'))
             lines.append(f"市場環境：版本=波動環境條件模型 v2、波動率環境={vol}、曲面={surface}、事件={event}")
         if ev.get('payoff_p05_per_contract') is not None and ev.get('payoff_p95_per_contract') is not None:
-            lines.append(f"尾部範圍：p05=${float(ev['payoff_p05_per_contract']):.2f}、p95=${float(ev['payoff_p95_per_contract']):.2f}")
+            lines.append(f"尾部範圍：p05=${_fmt_num(float(ev['payoff_p05_per_contract']), ".2f")}、p95=${_fmt_num(float(ev['payoff_p95_per_contract']), ".2f")}")
         ev_event = _opt_float(ev.get('event_volatility_adjustment_per_contract'))
         ev_surf = _opt_float(ev.get('surface_dislocation_adjustment_per_contract'))
         ev_var = _opt_float(ev.get('variance_premium_adjustment_per_contract'))
@@ -13537,22 +13558,22 @@ def _final_module42_report(self, results: dict) -> str:
     lines = [self._format_module_header(42, '波動率預測')]
     lines.append(f"狀態：{self._display_availability_label(results.get('status', 'unavailable'))}")
     if results.get('forecast_volatility_percent') is not None:
-        lines.append(f"預測波動率：{float(results['forecast_volatility_percent']):.2f}%")
+        lines.append(f"預測波動率：{_fmt_num(float(results['forecast_volatility_percent']), ".2f")}%")
     elif results.get('forecast_volatility') is not None:
-        lines.append(f"預測波動率：{float(results['forecast_volatility']) * 100:.2f}%")
+        lines.append(f"預測波動率：{_fmt_num(float(results['forecast_volatility']) * 100, ".2f")}%")
     if results.get('forecast_volatility') is not None:
-        lines.append(f"年化波動率：{float(results['forecast_volatility']):.4f}")
+        lines.append(f"年化波動率：{_fmt_num(float(results['forecast_volatility']), ".4f")}")
     if results.get('confidence'):
         lines.append(f"信心度：{self._display_confidence_label(results['confidence'])}")
     c = results.get('components') or {}
     if c:
         for key, label in (('realized_anchor', '已實現波動率基準'), ('current_iv', '目前 IV'), ('smile_anchor', '波動率微笑基準'), ('surface_anchor', '波動率曲面基準')):
             if c.get(key) is not None:
-                lines.append(f"{label}：{float(c[key]) * 100:.2f}%")
+                lines.append(f"{label}：{_fmt_num(float(c[key]) * 100, '.2f')}%")
         if c.get('surface_fit_mode') and c.get('surface_fit_mode') != 'unavailable':
             lines.append(f"曲面擬合模式：{'曲面' if c['surface_fit_mode'] == 'surface' else c['surface_fit_mode']}")
         if c.get('surface_gap') is not None:
-            lines.append(f"波動率曲面差距：{float(c['surface_gap']) * 100:.2f}%")
+            lines.append(f"波動率曲面差距：{_fmt_num(float(c['surface_gap']) * 100, ".2f")}%")
         if c.get('event_volatility_context', {}).get('passes_through_event'):
             e = c['event_volatility_context']
             event_type = '業績公布' if e.get('event_type') == 'earnings' else e.get('event_type')
@@ -13578,10 +13599,10 @@ def _final_module39_report(self, results: dict) -> str:
         lines.append(f"持倉建議：{recommendation}")
     if results.get('option_type') is not None and results.get('strike') is not None:
         side = {'long': '買入 ', 'short': '賣出 '}.get(results.get('position_side'), '')
-        lines.append(f"合約：{side}{results['option_type']} ${float(results['strike']):.2f}")
+        lines.append(f"合約：{side}{results['option_type']} ${_fmt_num(float(results['strike']), ".2f")}")
     for key, label in (('current_price','現價'), ('premium','入場權利金'), ('breakeven','到期損益平衡股價')):
         if results.get(key) is not None:
-            lines.append(f"{label}：${float(results[key]):.2f}")
+            lines.append(f"{label}：${_fmt_num(float(results[key]), '.2f')}")
     quote = results.get('contract_quote') or {}
     if quote:
         lines.append('持倉報價：')
@@ -13596,16 +13617,16 @@ def _final_module39_report(self, results: dict) -> str:
     if pnl:
         lines.append('持倉損益：')
         if pnl.get('unrealized_pnl_per_share') is not None:
-            lines.append(f"  每股：${float(pnl['unrealized_pnl_per_share']):.2f}")
+            lines.append(f"  每股：${_fmt_num(float(pnl['unrealized_pnl_per_share']), ".2f")}")
         if pnl.get('unrealized_pnl_pct') is not None:
-            lines.append(f"  相對入場權利金 {float(pnl['unrealized_pnl_pct']):.2f}%")
+            lines.append(f"  相對入場權利金 {_fmt_num(float(pnl['unrealized_pnl_pct']), ".2f")}%")
     greeks = results.get('greeks') or {}
     theta_pct = greeks.get('theta_pct_of_current_close_quote_per_day')
     if theta_pct is not None:
         lines.append(f"每日 Theta 佔目前平倉報價 {theta_pct:+.2f}%（ACT/365）")
     management = results.get('management') or {}
     if management.get('take_profit_pct_of_entry_premium') is not None:
-        lines.append(f"止盈條件為入場權利金的 {management['take_profit_pct_of_entry_premium']:g}%")
+        lines.append(f"止盈條件為入場權利金的 {_fmt_num(management['take_profit_pct_of_entry_premium'], "g")}%")
     if management.get('roll_calendar_dte') is not None:
         lines.append(f"剩餘 {management['roll_calendar_dte']} 個日曆日內評估轉倉")
     move = results.get('expected_move_context') or {}
@@ -13614,11 +13635,11 @@ def _final_module39_report(self, results: dict) -> str:
         ranges = move.get('ranges') or {}
         r68 = ranges.get('68%') or {}
         if r68:
-            lines.append(f"68% 區間：${float(r68.get('lower')):.2f} - ${float(r68.get('upper')):.2f}")
+            lines.append(f"68% 區間：${_fmt_num(float(r68.get('lower')), ".2f")} - ${_fmt_num(float(r68.get('upper')), ".2f")}")
         if move.get('inside_68_range') is not None:
             lines.append(f"行使價位於 68% 區間內：{'是' if move.get('inside_68_range') else '否'}")
     if results.get('dark_pool_ratio') is not None:
-        lines.append(f"暗池比例：{float(results['dark_pool_ratio']):.2f}%")
+        lines.append(f"暗池比例：{_fmt_num(float(results['dark_pool_ratio']), ".2f")}%")
     if results.get('reasoning'):
         lines.append('分析理由：')
         lines.extend(f"  - {item}" for item in results['reasoning'])
@@ -13698,7 +13719,7 @@ def _final_option_snapshot_tracking(self, data: dict, summary: dict = None) -> s
         lines.append(f"方向傾向：{bias}")
         for item in (flow.get('top_call_builds') or [])[:3]:
             action = {'opening_build': '新增買入', 'closing_flow': '平倉流向'}.get(item.get('classification'), item.get('classification', ''))
-            lines.append(f"{item.get('expiration')} 看漲期權 ${float(item.get('strike')):.2f}：{action}")
+            lines.append(f"{item.get('expiration')} 看漲期權 ${_fmt_num(float(item.get('strike')), ".2f")}：{action}")
     notes = drift.get('notes') or []
     if notes:
         lines.append('建議變化：')
@@ -13781,7 +13802,7 @@ def _final_strategy_recommendations(self, recommendations: list, summary=None) -
                 rr_text = str(rr) if str(rr).endswith(':1') else f"{rr}:1"
             lines.append(f"  風險回報比：{rr_text}")
         if rec.get('max_profit') is not None:
-            value = rec['max_profit'] if isinstance(rec['max_profit'], str) and str(rec['max_profit']).startswith('$') else f"${float(rec['max_profit']):.2f}"
+            value = rec['max_profit'] if isinstance(rec['max_profit'], str) and str(rec['max_profit']).startswith('$') else f"${_fmt_num(float(rec['max_profit']), ".2f")}"
             lines.append(f"  最大利潤：{value}")
         if rec.get('max_loss') is not None:
             raw = rec['max_loss']
@@ -13848,13 +13869,13 @@ def _final_strategy_recommendations(self, recommendations: list, summary=None) -
             and int(summary.get('calibration_labeled_sample_count') or 0) >= 30
         )
         if calibration_status == 'calibrated' and calibration_reportable and rec.get('calibrated_probability') is not None:
-            lines.append(f"  校準參考機率：{float(rec['calibrated_probability']) * 100:.2f}%")
+            lines.append(f"  校準參考機率：{_fmt_num(float(rec['calibrated_probability']) * 100, ".2f")}%")
             if rec.get('calibration_source'):
                 source = '歷史樣本分組' if rec['calibration_source'] == 'empirical_bucket' else '等序校準'
                 interval = rec.get('calibration_confidence_interval') or {}
                 suffix = ''
                 if interval.get('lower') is not None and interval.get('upper') is not None:
-                    suffix = f"；區間={float(interval['lower']) * 100:.2f}%-{float(interval['upper']) * 100:.2f}%"
+                    suffix = f"；區間={_fmt_num(float(interval['lower']) * 100, ".2f")}%-{_fmt_num(float(interval['upper']) * 100, ".2f")}%"
                 lines[-1] += f"（來源={source}；有效樣本={rec.get('calibration_sample_count', '未提供')}{suffix}）"
         elif calibration_status in {'calibrated', 'unavailable', 'disabled', 'sparse_fallback'}:
             lines.append('  校準參考機率：無法提供（校準停用或未通過樣本外驗證；信心度仍屬啟發式估計）')
@@ -13867,9 +13888,9 @@ def _final_strategy_recommendations(self, recommendations: list, summary=None) -
         if levels:
             lines.append("  關鍵價位：")
             if levels.get('stop_loss') is not None:
-                lines.append(f"    止損：${float(levels['stop_loss']):.2f}")
+                lines.append(f"    止損：${_fmt_num(float(levels['stop_loss']), ".2f")}")
             if levels.get('target') is not None:
-                lines.append(f"    目標價：${float(levels['target']):.2f}")
+                lines.append(f"    目標價：${_fmt_num(float(levels['target']), ".2f")}")
         lines.append("")
     return '\n'.join(lines) + '\n'
 

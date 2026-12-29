@@ -74,6 +74,7 @@ class LongOptionAnalyzer:
                     'missing_inputs': ['contract_multiplier'],
                     'input': {'strike_price': strike_price, 'premium': premium},
                 }
+            contract_size = int(float(contract_size))
             result = {
                 'strategy': 'Long Call',
                 'status': 'success',
@@ -169,6 +170,7 @@ class LongOptionAnalyzer:
                     'missing_inputs': ['contract_multiplier'],
                     'input': {'strike_price': strike_price, 'premium': premium},
                 }
+            contract_size = int(float(contract_size))
             result = {
                 'strategy': 'Long Put',
                 'status': 'success',
@@ -388,7 +390,7 @@ class LongOptionAnalyzer:
             }
         
         daily_decay = abs(theta) * contract_size
-        weekly_decay = daily_decay * 5  # 交易日
+        weekly_decay = daily_decay * 7  # 日曆日（與全系統 /365 Theta 統一口徑，ADD-03）
         total_cost = premium * contract_size
         
         # 每日衰減佔權利金比例

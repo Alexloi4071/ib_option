@@ -209,6 +209,13 @@ async def api_archive(
         if outcome.get("status") != "labeled":
             continue
         tags = rec.get("tags") or {}
+        # ADD-03: Align holding_days with calendar-day theta_daily_entry instead of trading days.
+        _holding_cal_days = outcome.get("horizon_calendar_days")
+        if _holding_cal_days is None and outcome.get("horizon_trading_days") is not None:
+            try:
+                _holding_cal_days = round(float(outcome.get("horizon_trading_days")) * (365.0 / 252.0), 4)
+            except (TypeError, ValueError):
+                _holding_cal_days = None
         attributions.append(attribute_trade_outcome(
             strategy=tags.get("strategy") or rec.get("selected_strategy") or "",
             entry_underlying=outcome.get("entry_underlying_price"),
@@ -219,7 +226,7 @@ async def api_archive(
             gamma_entry=outcome.get("gamma_entry"),
             vega_entry=outcome.get("vega_entry"),
             theta_daily_entry=outcome.get("theta_daily_entry"),
-            holding_days=outcome.get("horizon_trading_days"),
+            holding_days=_holding_cal_days,
             entry_iv_decimal=outcome.get("entry_iv_decimal"),
             exit_iv_decimal=outcome.get("exit_iv_decimal"),
             slippage_per_contract=outcome.get("slippage_per_contract"),
@@ -338,8 +345,19 @@ async def api_tool_tp_sl_translate(payload: TpSlRequest):
 _TICKER_RE = re.compile(r"^[A-Z0-9.\-^]{1,15}$")
 _EXPIRY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ANALYSIS_JOBS: Dict[str, Dict[str, Any]] = {}
+_MAX_ANALYSIS_JOBS = 100
 _JOBS_LOCK = threading.Lock()
 _CLIENT_ID_SEQ = 2810
+
+
+def _resolve_ibkr_paper_target() -> tuple[str, int]:
+    try:
+        from config.settings import settings
+        host = str(getattr(settings, "IBKR_HOST", "127.0.0.1") or "127.0.0.1")
+        port = int(getattr(settings, "IBKR_PAPER_PORT", getattr(settings, "IBKR_PORT", 4002)) or 4002)
+        return host, port
+    except Exception:
+        return "127.0.0.1", 4002
 
 
 def _next_client_id() -> int:
@@ -362,16 +380,17 @@ def api_analyze_expirations(ticker: str = Query(..., min_length=1, max_length=15
     if not _TICKER_RE.match(symbol):
         raise HTTPException(status_code=400, detail="股票代碼格式無效")
     exp_cid = _next_client_id()
+    ib_host, ib_port = _resolve_ibkr_paper_target()
     code = "\n".join([
         "import json, logging, sys",
         "logging.disable(logging.CRITICAL)",
         "sys.path.insert(0, '.')",
         "from data_layer.ibkr_client import IBKRClient",
-        f"c = IBKRClient(mode='paper', host='127.0.0.1', port=4002, client_id={exp_cid})",
+        f"c = IBKRClient(mode='paper', host={ib_host!r}, port={ib_port}, client_id={exp_cid})",
         "exps = []",
         "try:",
         "    if not c.connect(timeout=6):",
-        "        raise RuntimeError('IBKR Paper 4002 連線失敗')",
+        f"        raise RuntimeError('IBKR Paper {ib_port} 連線失敗')",
         f"    exps = list(c.get_option_expirations({symbol!r}) or [])",
         "finally:",
         "    c.disconnect()",
@@ -451,6 +470,13 @@ def api_analyze_run(payload: AutoAnalyzeRequest):
 
     job_id = uuid.uuid4().hex[:12]
     with _JOBS_LOCK:
+        # S-04: Evict oldest completed/errored jobs when _ANALYSIS_JOBS exceeds cap.
+        while len(_ANALYSIS_JOBS) >= _MAX_ANALYSIS_JOBS:
+            oldest_key = next(
+                (k for k, v in _ANALYSIS_JOBS.items() if v.get("status") in {"completed", "error"}),
+                next(iter(_ANALYSIS_JOBS)),
+            )
+            _ANALYSIS_JOBS.pop(oldest_key, None)
         _ANALYSIS_JOBS[job_id] = {
             "job_id": job_id,
             "ticker": symbol,

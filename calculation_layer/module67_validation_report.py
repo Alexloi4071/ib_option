@@ -434,7 +434,7 @@ class RecommendationValidationReport:
     @staticmethod
     def _build_improvement_summary(report: Dict[str, Any]) -> Dict[str, Any]:
         metrics = report.get("metrics") or {}
-        confidence = metrics.get("calibrated_confidence_quality") or {}
+        oos_cal = metrics.get("out_of_sample_calibration") or {}
         summary = {
             "overall": (
                 "measurable_bootstrap"
@@ -442,18 +442,19 @@ class RecommendationValidationReport:
                 and ((report.get("label_quality") or {}).get("status") == "bootstrap")
                 else ("measurable" if report.get("status") == "available" else "insufficient labeled sample")
             ),
-            "calibration": "unknown",
+            "calibration": "CALIBRATION_GATE_NOT_MET",
             "execution_quality": "unknown",
             "ev_ranking": "unknown",
         }
-        brier_improvement = confidence.get("brier_improvement")
-        if brier_improvement is not None:
+        # H-25: Verdict must be driven by out-of-sample calibration, never in-sample Brier.
+        if oos_cal.get("status") == "available" and oos_cal.get("brier_improvement") is not None:
+            oos_improvement = float(oos_cal["brier_improvement"])
             suffix = (
                 "_on_bootstrap_labels"
                 if (report.get("label_quality") or {}).get("status") == "bootstrap"
                 else ""
             )
-            base = "improved" if brier_improvement > 0 else ("regressed" if brier_improvement < 0 else "unchanged")
+            base = "improved" if oos_improvement > 0 else ("regressed" if oos_improvement < 0 else "unchanged")
             summary["calibration"] = f"{base}{suffix}"
         execution = metrics.get("execution_quality_false_positive_control") or {}
         if execution.get("status") == "available":
@@ -468,11 +469,11 @@ class RecommendationValidationReport:
     @staticmethod
     def _detect_regressions(report: Dict[str, Any]) -> List[str]:
         regressions = []
-        confidence = ((report.get("metrics") or {}).get("calibrated_confidence_quality") or {})
-        improvement = confidence.get("brier_improvement")
-        if improvement is not None and improvement < 0:
+        oos_cal = ((report.get("metrics") or {}).get("out_of_sample_calibration") or {})
+        oos_improvement = oos_cal.get("brier_improvement") if oos_cal.get("status") == "available" else None
+        if oos_improvement is not None and oos_improvement < 0:
             regressions.append(
-                f"Calibrated confidence Brier score is worse than heuristic baseline by {abs(improvement):.6f}."
+                f"Out-of-sample calibrated confidence Brier score is worse than heuristic baseline by {abs(oos_improvement):.6f}."
             )
         ev = ((report.get("metrics") or {}).get("ev_rank_correlation") or {})
         if ev.get("value") is not None and ev.get("value") < 0:

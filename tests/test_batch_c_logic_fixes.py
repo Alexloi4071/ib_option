@@ -64,10 +64,11 @@ def test_m17_calculate_iv_robust_accepts_sub_1pct_iv():
 
 
 def test_m41_butterfly_check_detects_short_dte_concavity():
+    # True static BS-call butterfly arbitrage (extreme mid-strike IV spike violating call convexity, P0-05)
     df = pd.DataFrame({
-        'strike': [90.0, 100.0, 110.0, 90.0, 100.0, 110.0],
-        'dte': [1.0, 1.0, 1.0, 2.0, 2.0, 2.0],
-        'implied_volatility': [0.20, 0.22, 0.20, 0.20, 0.22, 0.20],
+        'strike': [95.0, 100.0, 105.0, 95.0, 100.0, 105.0],
+        'dte': [30.0, 30.0, 30.0, 60.0, 60.0, 60.0],
+        'implied_volatility': [0.10, 0.90, 0.10, 0.10, 0.90, 0.10],
     })
     s = VolatilitySurface()
     assert s.fit_surface(df, 100.0)

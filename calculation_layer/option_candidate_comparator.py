@@ -317,11 +317,8 @@ class OptionCandidateComparator:
                 reverse=True,
             )
             model_ranked = sorted(model_eligible, key=self._ranking_key, reverse=True)
-            for rank_idx, item in enumerate(model_ranked, start=1):
-                if item.get("strategy_rank") is None:
-                    item["strategy_rank"] = rank_idx
-                if item.get("ranking_score") is None and item.get("risk_adjusted_expected_value") is not None:
-                    item["ranking_score"] = round(float(item["risk_adjusted_expected_value"]) * 100.0, 4)
+            # Do not pre-stamp per-contract-IV strategy_rank/ranking_score before
+            # build_joint_decision, otherwise joint ranking is overridden by per-contract IV (P0-09).
             quoted = [
                 item for item in strategy_candidates
                 if item.get("entry_price_source") in {"ask", "bid"}
@@ -419,6 +416,8 @@ class OptionCandidateComparator:
             candidates, current_price=price, forecast_volatility=shared_volatility,
             forecast_source="historical_volatility_input", direction_bias=direction_bias,
             selection_scope=selection_scope, limit=limit_per_strategy,
+            risk_free_rate=float(risk_free_rate or 0.0),
+            dividend_yield=float(dividend_yield or 0.0),
         )
 
         def full_candidate(summary):
@@ -1374,4 +1373,4 @@ class OptionCandidateComparator:
             number /= 100.0
         elif normalized_unit not in {"decimal", "ratio"}:
             return None
-        return number if 0.01 <= number <= 3.0 else None
+        return number if 0.01 <= number <= 5.0 else None

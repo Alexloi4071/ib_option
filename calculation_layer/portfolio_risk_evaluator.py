@@ -97,8 +97,13 @@ def apply_ibkr_margin_snapshot(risk: Dict[str, Any], snapshot: Dict[str, Any] | 
                 result['risk_breaches'] = breaches
                 result['risk_status'] = 'blocked'
         else:
-            result['margin_headroom_after_estimate'] = headroom_base - estimated
-            result['margin_headroom_status'] = 'blocked' if headroom_base - estimated < 0 else 'within_limits'
+            headroom_after = headroom_base - estimated
+            result['margin_headroom_after_estimate'] = headroom_after if math.isfinite(headroom_after) else None
+            result['margin_headroom_status'] = (
+                'blocked'
+                if (not math.isfinite(headroom_base) or not math.isfinite(estimated) or headroom_after < 0)
+                else 'within_limits'
+            )
             if result['margin_headroom_status'] == 'blocked':
                 breaches = list(result.get('risk_breaches') or [])
                 if 'margin_headroom_limit' not in breaches:
@@ -377,11 +382,22 @@ def evaluate_portfolio_risk(
         quantity = float(row.get("quantity") or (1 if candidate_row else 0))
         if not math.isfinite(quantity):
             quantity = 0.0
+        # P0-14: negate candidate option Greeks when candidate is a short strategy.
+        if candidate_row:
+            cand_strat = str(row.get("strategy") or "").strip().lower().replace(" ", "_")
+            cand_side = str(row.get("side") or "").strip().lower()
+            if cand_strat.startswith("short") or cand_side == "short":
+                quantity = -abs(quantity)
+        is_stock = (not is_option) and str(row.get("security_type") or "").upper() == "STK"
         scaled: Dict[str, float] = {}
         for name in greek_names:
             raw_g = (row.get("greeks") or {}).get(name)
             try:
-                g_val = float(raw_g) if raw_g is not None else 0.0
+                if raw_g is None and is_stock and name == "delta":
+                    # P0-15 / FIX-02: STK linear delta = 1.0 applied only here (preserve normalize_ibkr_positions provenance).
+                    g_val = 1.0
+                else:
+                    g_val = float(raw_g) if raw_g is not None else 0.0
             except (TypeError, ValueError):
                 g_val = float("nan")
             scaled[name] = (g_val * quantity * multiplier) if math.isfinite(g_val) else float("nan")
@@ -446,7 +462,7 @@ def evaluate_portfolio_risk(
     for currency, currency_total in notional_by_currency.items():
         currency_rows = [
             abs(float(row.get("market_value") or row.get("notional") or 0))
-            for row in rows if str(row.get('currency') or 'UNKNOWN').upper() == currency
+            for row in rows if normalized_currency(row) == currency
         ]
         if candidate and candidate_currency == currency and candidate_notional:
             currency_rows.append(candidate_notional)
@@ -477,7 +493,11 @@ def evaluate_portfolio_risk(
     if currency_conversion_available and after_delta is not None:
         if not math.isfinite(float(after_delta)) or abs(float(after_delta)) > limits.get("max_abs_delta", float("inf")):
             breaches.append("delta_limit")
-    if currency_conversion_available and concentration > limits.get("max_concentration", float("inf")): breaches.append("concentration_limit")
+    if currency_conversion_available and (
+        not math.isfinite(float(concentration))
+        or concentration > limits.get("max_concentration", float("inf"))
+    ):
+        breaches.append("concentration_limit")
     if candidate and candidate_currency != scope_currency:
         breaches.append('candidate_currency_out_of_scope')
     if assignment > limits.get("max_assignment_capital", float("inf")): breaches.append("assignment_capital_limit")

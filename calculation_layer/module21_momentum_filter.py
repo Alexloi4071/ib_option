@@ -310,7 +310,13 @@ class MomentumFilter:
                     elif ret_10d < -0.005:
                         price_direction_10d = -1.0
 
-            signed_volume_ratio = volume_ratio * price_direction_10d if price_direction_10d != 0.0 else 0.0
+            if price_direction_10d == 0.0:
+                signed_volume_ratio = 0.0
+            elif price_direction_10d < 0.0 and volume_ratio < 0.0:
+                # P0-17: Declining-volume selloff must not double-negate into bullish momentum.
+                signed_volume_ratio = 0.0
+            else:
+                signed_volume_ratio = volume_ratio * price_direction_10d
 
             # 轉換為0-1得分
             # 假設±50%為極端值

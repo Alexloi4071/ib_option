@@ -707,8 +707,8 @@ class OptimalStrikeCalculator:
         allow_quote_only_low_liquidity: bool = False,
     ) -> tuple[bool, str]:
         """Reject quotes that are visible but still not practically tradable."""
-        volume = int(option.get('volume', 0) or 0)
-        open_interest = int(option.get('openInterest', option.get('open_interest', 0)) or 0)
+        volume = _coerce_optional_int(option.get('volume')) or 0
+        open_interest = _coerce_optional_int(option.get('openInterest', option.get('open_interest'))) or 0
         bid = _coerce_optional_float(option.get('bid')) or 0.0
         ask = _coerce_optional_float(option.get('ask')) or 0.0
         if not self._has_executable_quote(option):
@@ -1139,10 +1139,6 @@ class OptimalStrikeCalculator:
                 chain_work['uoa_bonus_allowed'] = bonus_allowed
             uoa_signals = chain_work.get('unusual_activity') or {}
             uoa_bonus_allowed = bool(chain_work.get('uoa_bonus_allowed'))
-
-            # 新邏輯：從 ATM 行使價向上和向下各取最多 20 個行使價
-            # 1. 先按行使價排序所有期權
-            sorted_options = sorted(options_data, key=lambda x: x.get('strike', 0))
 
             if 'surface' not in chain_work:
                 surface = self._build_surface_from_option_chain(

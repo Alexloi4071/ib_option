@@ -56,28 +56,34 @@ def _cdf(x):
 
 
 def _expected_intrinsic(*, strategy: str, spot: float, strike: float,
-                        horizon: float, sigma: float) -> tuple[float, float, float]:
-    """Return expected intrinsic value, ITM probability and log scale.
+                        horizon: float, sigma: float,
+                        risk_free_rate: float = 0.0,
+                        dividend_yield: float = 0.0) -> tuple[float, float, float]:
+    """Return discounted expected intrinsic value (PV), ITM probability and log scale.
 
-    The same zero-drift lognormal distribution is used for both EV views.  The
-    market-IV view changes only ``sigma`` so the report can expose pricing
-    sensitivity without silently replacing the forecast-volatility baseline.
+    Uses BS-Merton carry (r, q) with e^{-rT} discounting so fair market quotes
+    yield zero EV when sigma equals market IV (P0-08). Reduces identically to
+    the zero-drift baseline when r = q = 0.
     """
+    r_val = float(risk_free_rate or 0.0)
+    q_val = float(dividend_yield or 0.0)
     scale = sigma * math.sqrt(horizon)
-    mean_log = -.5 * sigma * sigma * horizon
+    mean_log = (r_val - q_val - 0.5 * sigma * sigma) * horizon
 
     def below(barrier: float) -> float:
         return _cdf((math.log(barrier / spot) - mean_log) / scale) if barrier > 0 else 0.0
 
     d2 = (math.log(spot / strike) + mean_log) / scale
     d1 = d2 + scale
-    call = max(0.0, spot * _cdf(d1) - strike * _cdf(d2))
-    put = max(0.0, strike * _cdf(-d2) - spot * _cdf(-d1))
+    df_r = math.exp(-r_val * horizon)
+    df_q = math.exp(-q_val * horizon)
+    call = max(0.0, spot * df_q * _cdf(d1) - strike * df_r * _cdf(d2))
+    put = max(0.0, strike * df_r * _cdf(-d2) - spot * df_q * _cdf(-d1))
     is_call = strategy.endswith('call')
     return (call if is_call else put), (1 - below(strike) if is_call else below(strike)), scale
 
 
-def _metrics(candidate, *, spot, sigma):
+def _metrics(candidate, *, spot, sigma, risk_free_rate: float = 0.0, dividend_yield: float = 0.0):
     t = _number(candidate.get('time_to_expiration_years'))
     k = _number(candidate.get('strike'))
     p = _number(candidate.get('entry_premium_per_share'))
@@ -91,12 +97,15 @@ def _metrics(candidate, *, spot, sigma):
     if contract_spot is not None and abs(contract_spot-spot)/spot > .0025:
         return {'status': 'unavailable', 'reason': '合約正股觀測與共同分布基準不在同一價格範圍'}
     strategy = candidate['strategy']
-    # Zero expected price return is a declared baseline, not an inferred
-    # risk-free return or a conversion of technical confidence into a drift.
+    cand_r = _number(candidate.get('risk_free_rate'))
+    cand_q = _number(candidate.get('dividend_yield'))
+    r_val = cand_r if cand_r is not None else float(risk_free_rate or 0.0)
+    q_val = cand_q if cand_q is not None else float(dividend_yield or 0.0)
     intrinsic_expectation, itm, scale = _expected_intrinsic(
-        strategy=strategy, spot=spot, strike=k, horizon=t, sigma=sigma
+        strategy=strategy, spot=spot, strike=k, horizon=t, sigma=sigma,
+        risk_free_rate=r_val, dividend_yield=q_val,
     )
-    mean_log = -.5 * sigma * sigma * t
+    mean_log = (r_val - q_val - 0.5 * sigma * sigma) * t
 
     def below(barrier):
         return _cdf((math.log(barrier / spot) - mean_log) / scale) if barrier > 0 else 0.0
@@ -120,7 +129,8 @@ def _metrics(candidate, *, spot, sigma):
         # basis must not inflate the current trade's expected return.
         position_basis = 'covered_stock_plus_call'
         call_intrinsic, _, _ = _expected_intrinsic(
-            strategy='short_call', spot=spot, strike=k, horizon=t, sigma=sigma
+            strategy='short_call', spot=spot, strike=k, horizon=t, sigma=sigma,
+            risk_free_rate=r_val, dividend_yield=q_val,
         )
         ev = p - call_intrinsic
         breakeven = spot - p
@@ -154,7 +164,8 @@ def _metrics(candidate, *, spot, sigma):
     ev_at_market_iv = None
     if market_iv is not None and 0.0001 <= market_iv <= 5:
         market_intrinsic, _, _ = _expected_intrinsic(
-            strategy=strategy, spot=spot, strike=k, horizon=t, sigma=market_iv
+            strategy=strategy, spot=spot, strike=k, horizon=t, sigma=market_iv,
+            risk_free_rate=r_val, dividend_yield=q_val,
         )
         market_ev = market_intrinsic - p if long else p - market_intrinsic
         if position_basis == 'covered_stock_plus_call':
@@ -164,7 +175,9 @@ def _metrics(candidate, *, spot, sigma):
     return {
         'status': 'available', 'position_basis': position_basis,
         'forecast_volatility_decimal': sigma, 'horizon_years': t,
-        'expected_price_return_annual': 0.0,
+        'expected_price_return_annual': r_val - q_val,
+        'risk_free_rate': r_val,
+        'dividend_yield': q_val,
         'expected_value_per_contract': ev * multiplier,
         'ev_forecast_vol': ev * multiplier,
         'ev_at_market_iv': ev_at_market_iv,
@@ -197,7 +210,10 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                          selection_scope: str = 'independent_strategies',
                          limit: int = 3,
                          anchor_68_bounds: tuple[float, float] | None = None,
-                         implied_rnd: dict[str, Any] | None = None) -> dict[str, Any]:
+                         implied_rnd: dict[str, Any] | None = None,
+                         risk_free_rate: float = 0.0,
+                         dividend_yield: float = 0.0,
+                         user_direction_override: bool = False) -> dict[str, Any]:
     """Attach shared-forecast metrics and return a compact common decision.
 
     Per-strike IV, heuristic strategy scores and assignment penalty multipliers
@@ -283,7 +299,13 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
         rows = [row for row in candidates if row.get('strategy') == strategy]
         diagnostics, eligible, reasons = [], [], {}
         for row in rows:
-            m = _metrics(row, spot=spot, sigma=sigma) if valid_forecast else {'status': 'unavailable', 'reason': base['reason']}
+            m = (
+                _metrics(
+                    row, spot=spot, sigma=sigma,
+                    risk_free_rate=risk_free_rate, dividend_yield=dividend_yield,
+                )
+                if valid_forecast else {'status': 'unavailable', 'reason': base['reason']}
+            )
             row['joint_metrics'] = m
             if m.get('status') != 'available':
                 reason = m.get('reason') or '共同模型不可用'
@@ -366,6 +388,8 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                 row['execution_gate'] = 'review_required'
             if row.get('execution_gate') != 'pass':
                 blockers.append('報價或指派執行條件未通過')
+            if m['direction_assessment'] == 'against' and not user_direction_override:
+                blockers.append('策略方向與技術方向相反')
             if m['expected_value_per_contract'] <= 0:
                 blockers.append('共同模型預期損益不為正')
             m['selection_blockers'] = blockers

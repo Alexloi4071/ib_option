@@ -299,8 +299,11 @@ class PutCallParityValidator:
 
             # 第5步: 計算偏離（美式採無套利區間不等式；歐式採等式）
             if is_american:
-                lower_bound = adjusted_stock_price - strike_price
-                upper_bound = stock_price - strike_price * discount_factor
+                # General American bounds valid for both r >= 0 and r < 0:
+                # r >= 0 -> [S_adj - K, S - K*e^{-rT}]
+                # r <  0 -> [S_adj - K*e^{-rT}, S - K]
+                lower_bound = adjusted_stock_price - max(strike_price, strike_price * discount_factor)
+                upper_bound = stock_price - min(strike_price, strike_price * discount_factor)
                 if actual_difference < lower_bound:
                     deviation = actual_difference - lower_bound
                 elif actual_difference > upper_bound:

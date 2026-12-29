@@ -28,6 +28,8 @@ def _records(value: Any) -> list[dict]:
 
 
 def _number(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
     try:
         result = float(value)
     except (TypeError, ValueError, OverflowError):
@@ -79,7 +81,11 @@ def _contract_value_audit(raw_data: dict) -> tuple[dict, list[str]]:
     for index, row in enumerate(rows):
         percent = _number(row.get("implied_volatility_percent"))
         if percent is None:
-            percent = _number(row.get("impliedVolatility"))
+            raw_iv_alt = _number(row.get("impliedVolatility"))
+            # FIX-05: impliedVolatility from IBKR/normalized rows can already be decimal (<= 5.0);
+            # only treat it as percentage when strictly > 5.0 so decimal rows are not divided by 100.
+            if raw_iv_alt is not None and raw_iv_alt > 5.0:
+                percent = raw_iv_alt
         decimal = _number(row.get("implied_volatility_decimal"))
         if decimal is None:
             decimal = _number(row.get("implied_volatility"))
@@ -281,8 +287,10 @@ def _expiration_window_audit(summary: dict, calculations: dict) -> tuple[dict, l
         if mode
         else scope.get("scan_mode") == "explicit_expirations"
     )
-    minimum = int(selection.get("minimum_calendar_days", 30) or 30)
-    maximum = int(selection.get("maximum_calendar_days", 90) or 90)
+    raw_min = selection.get("minimum_calendar_days")
+    raw_max = selection.get("maximum_calendar_days")
+    minimum = int(raw_min) if raw_min is not None and not isinstance(raw_min, bool) else 30
+    maximum = int(raw_max) if raw_max is not None and not isinstance(raw_max, bool) else 90
     # The selected market snapshot's observation date anchors DTE checks.
     # The report generation date may be later than the market data itself.
     reference_value = summary.get("current_price_observed_at") or summary.get("analysis_date")
@@ -307,7 +315,14 @@ def _expiration_window_audit(summary: dict, calculations: dict) -> tuple[dict, l
             counts[expiry] = counts.get(expiry, 0) + 1
     provenance = "explicit" if explicit else ("known_default_window" if scope.get("scan_mode") == "next_30_to_90_calendar_days" else "unknown")
     warnings = []
-    if not explicit and (out_of_window or (selected and reference and not minimum <= (date.fromisoformat(str(selected)[:10]) - reference).days <= maximum)):
+    selected_out_of_window = False
+    if selected and reference:
+        try:
+            selected_days = (date.fromisoformat(str(selected)[:10]) - reference).days
+            selected_out_of_window = not (minimum <= selected_days <= maximum)
+        except (TypeError, ValueError):
+            selected_out_of_window = False
+    if not explicit and (out_of_window or selected_out_of_window):
         warnings.append(f"Default expiration selection is outside the required {minimum}-to-{maximum} calendar-day window")
     if not explicit and provenance == "unknown" and (selected or expirations or scope.get("scan_mode")):
         warnings.append("Default expiration request provenance is unknown")
@@ -433,7 +448,10 @@ def _strategy_alignment_audit(summary: dict) -> tuple[dict, list[str]]:
     premium_style = None
     if strategy_text in {'long call', 'long_call', 'short put', 'short_put'}:
         strategy_direction = 'bullish'
-    elif strategy_text in {'long put', 'long_put', 'short call', 'short_call', 'covered call'}:
+    elif strategy_text in {'covered call', 'covered_call'}:
+        # FIX-05: Covered Call is mildly bullish (long underlying + short OTM call), not bearish.
+        strategy_direction = 'bullish'
+    elif strategy_text in {'long put', 'long_put', 'short call', 'short_call'}:
         strategy_direction = 'bearish'
     if strategy_text in {'long call', 'long_call', 'long put', 'long_put'}:
         premium_style = 'long'

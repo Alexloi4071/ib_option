@@ -13,6 +13,7 @@ Session Definitions (Eastern Time):
 """
 
 from datetime import datetime, time
+import math
 import pytz
 from typing import Literal, Optional, Union
 
@@ -143,15 +144,20 @@ def quote_passes_liquidity_check(
     """
     session = get_session_type(dt)
 
-    if bid <= 0 or ask <= 0 or ask < bid:
+    if (
+        isinstance(bid, bool) or isinstance(ask, bool)
+        or bid is None or ask is None
+        or not (math.isfinite(float(bid)) and math.isfinite(float(ask)))
+        or bid <= 0 or ask <= 0 or ask < bid
+    ):
         return False, f"無效報價 bid={bid} ask={ask}"
 
     mid = (bid + ask) / 2.0
-    if mid <= 0:
+    if not math.isfinite(mid) or mid <= 0:
         return False, "mid-price 為零"
 
     spread_pct = (ask - bid) / mid
-    threshold  = get_spread_threshold(dt)
+    threshold = PRIMARY_SPREAD_THRESHOLD if session == "primary" else OVERNIGHT_SPREAD_THRESHOLD
 
     # During pre-market/overnight: also enforce minimum bid/ask sizes
     if session in ("premarket", "overnight"):

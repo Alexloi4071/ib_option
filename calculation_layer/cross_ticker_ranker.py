@@ -1449,6 +1449,21 @@ def candidates_from_snapshots(snapshot_result: Dict[str, Any], *,
                           "greeks_missing_fields": list(contract.get("greeks_missing_fields") or []),
                           "calculation_metadata": contract.get("calculation_metadata") if isinstance(contract.get("calculation_metadata"), dict) else None,
                           "pv_dividend": _safe_float(contract.get("pv_dividend", contract.get("pvDividend"))),
+                          "risk_free_rate": _safe_float(
+                              contract.get("risk_free_rate")
+                              if contract.get("risk_free_rate") is not None
+                              else payload.get("risk_free_rate")
+                          ),
+                          "dividend_yield": _safe_float(
+                              contract.get("dividend_yield")
+                              if contract.get("dividend_yield") is not None
+                              else payload.get("dividend_yield")
+                          ),
+                          "surface_dislocation_percent_points": _safe_float(
+                              contract.get("surface_dislocation_percent_points")
+                              if contract.get("surface_dislocation_percent_points") is not None
+                              else contract.get("surface_dislocation_pct_pts")
+                          ),
                          "realized_volatility_pct": _safe_float(contract.get("realized_volatility_pct", contract.get("historical_volatility"))),
                          "expected_move_pct": _safe_float(contract.get("expected_move_pct")),
                          "spread_pct": ((ask-bid)/mid*100) if mid and ask is not None and bid is not None and ask >= bid else None,
@@ -1791,15 +1806,41 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
                 'execution_block_reasons': row.get('execution_block_reasons'),
                 'assignment_capital_required': row.get('assignment_capital_required'),
                 'assignment_capital_status': row.get('assignment_capital_status'),
-                'cash_secured': row.get('cash_secured'),
-                'covered_position': row.get('covered_position'),
-                'shares_available': row.get('shares_available'),
+                'cash_secured': (
+                    row.get('cash_secured')
+                    if row.get('cash_secured') is not None
+                    else (row.get('assignment_context') or {}).get('cash_secured')
+                ),
+                'covered_position': (
+                    row.get('covered_position')
+                    if row.get('covered_position') is not None
+                    else (row.get('assignment_context') or {}).get('covered_position')
+                ),
+                'shares_available': (
+                    row.get('shares_available')
+                    if row.get('shares_available') is not None
+                    else (row.get('assignment_context') or {}).get('shares_available')
+                ),
                 'underlying_price': contract_spot,
+                'risk_free_rate': row.get('risk_free_rate'),
+                'dividend_yield': row.get('dividend_yield'),
                 'covered_status': assignment.get('covered_status'), 'deliverable': assignment.get('deliverable'),
                 'deliverable_status': assignment.get('deliverable_status'),
-                'underlying_shares_per_contract': row.get('underlying_shares_per_contract'),
+                'underlying_shares_per_contract': (
+                    row.get('underlying_shares_per_contract')
+                    if row.get('underlying_shares_per_contract') is not None
+                    else (row.get('assignment_context') or {}).get('underlying_shares_per_contract')
+                ),
                 'assignment_gate': assignment.get('assignment_gate'),
-                'assignment_gate_reason': assignment.get('assignment_gate_reason'),
+                'assignment_gate_reason': (
+                    assignment.get('assignment_gate_reason')
+                    if assignment.get('assignment_gate_reason') is not None
+                    else (
+                        "; ".join(str(x) for x in assignment.get('assignment_gate_reasons'))
+                        if isinstance(assignment.get('assignment_gate_reasons'), (list, tuple)) and assignment.get('assignment_gate_reasons')
+                        else assignment.get('assignment_gate_reasons')
+                    )
+                ),
             })
         decisions[key] = build_joint_decision(
             converted, current_price=spot, forecast_volatility=sigma, forecast_source=source,
@@ -2326,7 +2367,7 @@ def _percent_value(value: Any) -> float | None:
         return None
     # IV/HV fields in IBKR snapshots are percentages, while a few normalized
     # payloads carry decimal volatility.  Normalize once at the ranking edge.
-    return number * 100.0 if 0 < number <= 3.0 else number
+    return number * 100.0 if 0 < number <= 5.0 else number
 
 
 def _delta_fit(strategy: str, delta: Any, user_reference_delta: Any = None) -> Dict[str, Any]:

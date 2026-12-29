@@ -68,46 +68,61 @@ class TradingDaysCalculator:
     @staticmethod
     def _to_datestr(value: Union[str, datetime]) -> str:
         if isinstance(value, datetime):
+            if value.tzinfo is not None:
+                from zoneinfo import ZoneInfo
+                value = value.astimezone(ZoneInfo("America/New_York"))
             return value.strftime('%Y-%m-%d')
         return str(value)
 
     @staticmethod
     def _to_datetime(value: Union[str, datetime]) -> datetime:
         if isinstance(value, datetime):
+            if value.tzinfo is not None:
+                from zoneinfo import ZoneInfo
+                return value.astimezone(ZoneInfo("America/New_York"))
             return value
         return datetime.strptime(str(value), '%Y-%m-%d')
 
 
 def is_third_friday(date: Union[str, datetime]) -> bool:
     """
-    檢查日期是否為該月的第三個星期五（未處理耶穌受難日等休市順延；
-    若需休市調整的標準月度到期日，請使用 utils.options_calendar.next_standard_monthly_expiration）。
+    檢查日期是否為該月的標準月度期權到期日（第三個星期五，含耶穌受難日順延至週四處理，H-23）。
     
     參數:
-        date: 日期字符串 (YYYY-MM-DD) 或 datetime 對象
+        date: 日期字符串 (YYYY-MM-DD / YYYYMMDD) 或 datetime 對象
     
     返回:
-        bool: True 表示是第三個星期五
+        bool: True 表示是標準月度到期日
     """
     if isinstance(date, str):
         try:
             dt = datetime.strptime(date, '%Y-%m-%d')
         except ValueError:
-            # 嘗試其他格式 YYYYMMDD
             try:
                 dt = datetime.strptime(date, '%Y%m%d')
             except ValueError:
                 return False
     else:
         dt = date
-    
-    # 星期五 = weekday() == 4
-    if dt.weekday() != 4:
-        return False
-    
-    # 第三個星期五是第 15-21 天
-    day = dt.day
-    return 15 <= day <= 21
+        if isinstance(dt, datetime) and dt.tzinfo is not None:
+            from zoneinfo import ZoneInfo
+            dt = dt.astimezone(ZoneInfo("America/New_York"))
+
+    target_date = dt.date() if isinstance(dt, datetime) else dt
+    # Standard third Friday
+    if target_date.weekday() == 4 and 15 <= target_date.day <= 21:
+        return True
+    # Good Friday Thursday-adjusted monthly OPEX (third Friday is a NYSE holiday)
+    if target_date.weekday() == 3 and 14 <= target_date.day <= 20:
+        try:
+            from utils.options_calendar import next_standard_monthly_expiration
+            expected = next_standard_monthly_expiration(
+                reference_date=target_date.replace(day=1)
+            )
+            return expected == target_date.isoformat()
+        except Exception:
+            return False
+    return False
 
 
 def filter_monthly_expirations(expirations: list) -> list:

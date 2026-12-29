@@ -108,20 +108,33 @@ def test_quality_failure_suppresses_winner_without_deleting_diagnostics():
 def test_direction_assessment_never_changes_joint_ranking_or_contractual_probability():
     call = candidate('long_call', premium=1)
     put = candidate('long_put', premium=1)
+    # Q2(A): Counter-trend strategies are hard-blocked in default mode, while remaining
+    # visible in diagnostics and eligible when user_direction_override=True.
     result = decide([call, put], direction_bias='bullish')
-    selected_strategy = result['selected_candidate']['strategy']
-    assert selected_strategy in {'long_call', 'long_put'}
-    assert result['strategy_summary']['long_put']['eligible_count'] == 1
+    assert result['selected_candidate']['strategy'] == 'long_call'
+    assert result['strategy_summary']['long_put']['eligible_count'] == 0
     contra = put['joint_metrics']
     assert contra['direction_assessment'] == 'against'
     assert contra['direction_warning'] == 'strategy_direction_against_technical_assessment'
     assert 'direction_score' not in contra
-    assert contra['selection_blockers'] == []
+    assert '策略方向與技術方向相反' in contra['selection_blockers']
+
+    override_put = candidate('long_put', premium=1)
+    override_call = candidate('long_call', premium=1)
+    overridden = build_joint_decision(
+        [override_call, override_put], current_price=100, forecast_volatility=.30,
+        forecast_source='historical_volatility_30d', direction_bias='bullish',
+        selection_scope='joint_comparison', user_direction_override=True,
+    )
+    assert overridden['strategy_summary']['long_put']['eligible_count'] == 1
+    assert override_put['joint_metrics']['direction_warning'] == 'strategy_direction_against_technical_assessment'
+    assert override_put['joint_metrics']['selection_blockers'] == []
+
     bullish_call_ev = call['joint_metrics']['expected_value_per_contract']
     bearish_call = candidate('long_call', premium=1)
     bearish_put = candidate('long_put', premium=1)
     flipped = decide([bearish_call, bearish_put], direction_bias='bearish')
-    assert flipped['selected_candidate']['strategy'] == selected_strategy
+    assert flipped['selected_candidate']['strategy'] == 'long_put'
     assert bearish_call['joint_metrics']['expected_value_per_contract'] == bullish_call_ev
     neutral_call = candidate('long_call', premium=1)
     decide([neutral_call], direction_bias='neutral')
@@ -153,9 +166,19 @@ def test_bearish_direction_keeps_counter_trend_candidates_visible_and_eligible()
     result = decide([put, call], direction_bias='bearish')
 
     assert result['selected_candidate']['strategy'] == 'long_put'
-    assert result['strategy_summary']['long_call']['eligible_count'] == 1
-    assert result['strategy_summary']['long_call']['best_candidate']['joint_metrics']['direction_assessment'] == 'against'
-    assert result['strategy_summary']['long_call']['best_candidate']['joint_metrics']['selection_blockers'] == []
+    assert result['strategy_summary']['long_call']['eligible_count'] == 0
+    assert result['strategy_summary']['long_call']['diagnostic_candidate']['joint_metrics']['direction_assessment'] == 'against'
+    assert '策略方向與技術方向相反' in result['strategy_summary']['long_call']['diagnostic_candidate']['joint_metrics']['selection_blockers']
+
+    # Explicit user direction override restores eligibility while keeping warning
+    override_res = build_joint_decision(
+        [candidate('long_put', premium=1), candidate('long_call', premium=1)],
+        current_price=100, forecast_volatility=.30,
+        forecast_source='historical_volatility_30d', direction_bias='bearish',
+        selection_scope='joint_comparison', user_direction_override=True,
+    )
+    assert override_res['strategy_summary']['long_call']['eligible_count'] == 1
+    assert override_res['strategy_summary']['long_call']['best_candidate']['joint_metrics']['selection_blockers'] == []
 
 
 def test_overall_diagnostic_candidate_ignores_direction_score_without_hiding_rows():
@@ -205,12 +228,12 @@ def test_default_analysis_is_independent_for_all_four_strategies_without_overall
     assert result['selected_candidate'] is None
     assert result['diagnostic_candidate'] is None
     assert not result['top_candidates']
-    assert result['strategy_summary']['long_call']['eligible_count'] == 1
+    assert result['strategy_summary']['long_call']['eligible_count'] == 0
     assert result['strategy_summary']['long_put']['eligible_count'] == 1
-    assert result['strategy_summary']['short_put']['eligible_count'] == 1
+    assert result['strategy_summary']['short_put']['eligible_count'] == 0
     assert result['strategy_summary']['short_call']['diagnostic_candidate'] is not None
     assert result['strategy_summary']['short_call']['eligible_count'] == 0
-    assert result['strategy_summary']['long_call']['best_candidate']['joint_metrics']['direction_assessment'] == 'against'
+    assert result['strategy_summary']['long_call']['diagnostic_candidate']['joint_metrics']['direction_assessment'] == 'against'
     assert result['strategy_summary']['long_put']['best_candidate']['joint_metrics']['direction_assessment'] == 'aligned'
 
 

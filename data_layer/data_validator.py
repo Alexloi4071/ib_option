@@ -150,12 +150,32 @@ class DataValidator:
                 logger.error(f"x 期權鏈缺少列: {col}")
                 return False
 
+        total_rows = 0
+        valid_two_sided_rows = 0
         for frame in (calls, puts):
             for row in frame.to_dict('records'):
+                total_rows += 1
                 valid, _errors = validate_quote_fields(row)
-                if not valid:
+                if valid:
+                    valid_two_sided_rows += 1
+                    continue
+                # H-05: Allow legitimate far-OTM zero-bid rows (bid == 0, ask > 0) without
+                # rejecting the entire chain, while still failing fast on crossed/negative/NaN quotes.
+                raw_bid = row.get('bid')
+                raw_ask = row.get('ask')
+                is_zero_bid_otm = (
+                    _errors == ['crossed_or_non_positive_quote']
+                    and raw_bid is not None and raw_ask is not None
+                    and not isinstance(raw_bid, bool) and not isinstance(raw_ask, bool)
+                    and float(raw_bid) == 0.0 and float(raw_ask) > 0.0
+                )
+                if not is_zero_bid_otm:
                     logger.error("x invalid option row: %s", _errors)
                     return False
+
+        if total_rows > 0 and valid_two_sided_rows == 0:
+            logger.error("x option chain has zero valid two-sided quotes")
+            return False
         
         logger.info(f"* 期權鏈數據驗證通過")
         logger.info(f"  Calls: {len(calls)} 個")

@@ -74,6 +74,12 @@ def build_review_bundle(
         tags = rec.get("tags") or {}
         features = rec.get("features") or {}
         strategy = tags.get("strategy") or rec.get("selected_strategy") or ""
+        _holding_cal_days = outcome.get("horizon_calendar_days")
+        if _holding_cal_days is None and outcome.get("horizon_trading_days") is not None:
+            try:
+                _holding_cal_days = round(float(outcome.get("horizon_trading_days")) * (365.0 / 252.0), 4)
+            except (TypeError, ValueError):
+                _holding_cal_days = None
         attributions.append(
             attribute_trade_outcome(
                 strategy=strategy,
@@ -85,7 +91,7 @@ def build_review_bundle(
                 gamma_entry=outcome.get("gamma_entry") or features.get("gamma_entry"),
                 vega_entry=outcome.get("vega_entry") or features.get("vega_entry"),
                 theta_daily_entry=outcome.get("theta_daily_entry") or features.get("theta_daily_entry"),
-                holding_days=outcome.get("horizon_trading_days"),
+                holding_days=_holding_cal_days,
                 entry_iv_decimal=outcome.get("entry_iv_decimal"),
                 exit_iv_decimal=outcome.get("exit_iv_decimal"),
                 slippage_per_contract=outcome.get("slippage_per_contract"),

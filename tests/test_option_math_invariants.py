@@ -320,3 +320,59 @@ def test_dimensional_unit_guards_reject_booleans_and_enforce_explicit_unit():
     assert strict_decimal_vol(1.25, unit='percent') == pytest.approx(0.0125)
     with pytest.raises(ValueError):
         strict_decimal_vol(0.30, unit='unknown')
+
+
+# ---------------------------------------------------------------------------
+# Phase 0 Audit-V4 Hypothesis Invariants (Parity r<0, Short Sign, BP<=0, Theta)
+# ---------------------------------------------------------------------------
+@given(
+    s=st.floats(min_value=25.0, max_value=300.0),
+    k=st.floats(min_value=25.0, max_value=300.0),
+    t=st.floats(min_value=0.05, max_value=2.0),
+    r=st.floats(min_value=-0.05, max_value=0.08),
+    sig=st.floats(min_value=0.10, max_value=0.80),
+)
+@settings(max_examples=40, deadline=None)
+def test_american_parity_bounds_never_invert_across_positive_and_negative_rates(s, k, t, r, sig):
+    pricer = AmericanOptionPricer()
+    validator = PutCallParityValidator()
+    c = pricer.price_binomial_tree(s, k, t, r, sig, option_type='call', steps=120)[0]
+    p = pricer.price_binomial_tree(s, k, t, r, sig, option_type='put', steps=120)[0]
+    res = validator.validate_parity(
+        call_price=c, put_price=p, stock_price=s, strike_price=k,
+        risk_free_rate=r, time_to_expiration=t, is_american=True,
+    )
+    assert res.lower_bound <= res.upper_bound + 1e-12
+    assert abs(res.deviation) <= 0.05
+
+
+@given(
+    delta=st.floats(min_value=-0.95, max_value=0.95),
+    qty=st.integers(min_value=1, max_value=10),
+)
+@settings(max_examples=40, deadline=None)
+def test_portfolio_short_vs_long_candidate_delta_sign_symmetry(delta, qty):
+    from calculation_layer.portfolio_risk_evaluator import evaluate_portfolio_risk
+    long_res = evaluate_portfolio_risk(
+        [],
+        {'strategy': 'long_put', 'strike': 100.0, 'quantity': qty, 'multiplier': 100, 'currency': 'USD', 'greeks': {'delta': delta}},
+    )
+    short_res = evaluate_portfolio_risk(
+        [],
+        {'strategy': 'short_put', 'strike': 100.0, 'quantity': qty, 'multiplier': 100, 'currency': 'USD', 'greeks': {'delta': delta}},
+    )
+    assert short_res['after']['delta'] == pytest.approx(-long_res['after']['delta'], abs=1e-9)
+
+
+@given(
+    bp=st.floats(min_value=-50000.0, max_value=0.0),
+    prem=st.floats(min_value=0.10, max_value=20.0),
+)
+@settings(max_examples=40, deadline=None)
+def test_m28_non_positive_buying_power_always_fail_closed(bp, prem):
+    calc = PositionCalculator(total_capital=100000.0, currency='USD')
+    res = calc.calculate_position(option_premium=prem, available_buying_power=bp, contract_multiplier=100)
+    assert res['position_recommendation']['recommended_contracts'] == 0
+    assert res['position_recommendation']['max_contracts'] == 0
+    assert res['reason'] == 'insufficient_buying_power'
+

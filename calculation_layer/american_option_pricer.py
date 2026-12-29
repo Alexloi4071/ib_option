@@ -124,7 +124,8 @@ class AmericanOptionPricer:
         返回:
             Tuple[float, float, float, float]: (期權價格, Delta, Gamma, 每日 Theta)
         """
-        option_type = str(option_type).lower()
+        option_type = str(option_type).strip().lower()
+        option_type = {'c': 'call', 'p': 'put'}.get(option_type, option_type)
         if option_type not in {'call', 'put'}:
             raise ValueError("option_type must be 'call' or 'put'")
         if any(isinstance(value, bool) for value in (S, K, T, r, sigma, q)):
@@ -201,6 +202,7 @@ class AmericanOptionPricer:
             
         prices_step2 = None
         prices_step1 = None
+        hold_val_step0 = None
 
         # 預先計算每筆離散股息在 t=0 的現值與到期前時間，避免迴圈內重複呼叫 exp()
         valid_div_pv0 = (
@@ -240,6 +242,8 @@ class AmericanOptionPricer:
                 prices_step2 = prices.copy()
             elif step == 1:
                 prices_step1 = prices.copy()
+            elif step == 0:
+                hold_val_step0 = float(hold_val[0])
 
         f0 = float(prices[0])
 
@@ -279,8 +283,18 @@ class AmericanOptionPricer:
             gamma = (delta_up - delta_down) / gamma_h if gamma_h != 0 else 0
             
             # 3. Theta: 取 t=2 推至 t=0
-            # Theta per year = (f2_1 - f0) / (2 * dt)
-            theta_annual = (f2_1 - f0) / (2 * dt) if dt != 0 else 0
+            # When an ex-dividend occurs within (0, 2*dt] and t=0 hits the early-exercise
+            # boundary (f0 > hold_val_step0), (f2_1 - f0)/(2*dt) differentiates the discrete
+            # ex-dividend step jump and blows up; measure continuation theta from hold_val_step0.
+            has_div_in_2dt = any(0.0 < t_div <= 2.0 * dt for t_div, _ in valid_divs)
+            if (
+                has_div_in_2dt
+                and hold_val_step0 is not None
+                and f0 > hold_val_step0 + 1e-12
+            ):
+                theta_annual = (f2_1 - hold_val_step0) / (2 * dt) if dt != 0 else 0.0
+            else:
+                theta_annual = (f2_1 - f0) / (2 * dt) if dt != 0 else 0.0
             # Theta is reported on the same actual/365 calendar-day basis as
             # the rest of the option pricing pipeline.
             theta_daily = theta_annual / 365.0

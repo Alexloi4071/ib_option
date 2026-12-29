@@ -1059,7 +1059,10 @@ def test_module28_short_put_requires_risk_capital_and_allows_zero_contracts(marg
     assert result['position_recommendation']['max_contracts'] == 0
     assert result['risk_analysis']['max_loss_per_contract'] == 9_950
     if margin is None:
-        assert result['reason'] == 'short_sizing_requires_margin_or_max_loss'
+        # P0-16: Cash-secured put sizes cleanly from (strike - premium)*multiplier ($9,950);
+        # on $16,640 capital (5% = $832), recommended_contracts is 0 with insufficient_budget.
+        assert result['reason'] == 'insufficient_budget'
+        assert result['option_info']['cost_per_contract'] == 9_950
     else:
         assert result['option_info']['cost_per_contract'] == 10_000
 

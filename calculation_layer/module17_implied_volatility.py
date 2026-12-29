@@ -504,7 +504,7 @@ class ImpliedVolatilityCalculator:
             ).american_price
 
         high = float(self.max_volatility)
-        time_value = max(0.0, float(market_price) - float(intrinsic_value)) if 'intrinsic_value' in locals() else abs(float(market_price))
+        time_value = max(0.0, float(market_price) - float(intrinsic))
         tolerance = min(self.tolerance, max(time_value * self.relative_tolerance, 1e-8))
         prices: Dict[float, float] = {}
         converged = False

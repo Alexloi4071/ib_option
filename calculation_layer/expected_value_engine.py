@@ -217,15 +217,10 @@ class ExpectedValueEngine:
             * math.sqrt(horizon_years)
         )
 
-        drift_from_target = 0.0
-        if target_price and current_price > 0 and target_price > 0:
-            drift_from_target = math.log(float(target_price) / float(current_price))
-
-        bias_sign = self._direction_sign(direction_bias)
-        bias_strength = self._direction_strength(direction_strength)
-        drift_from_bias = bias_sign * bias_strength * sigma_t * 0.55
+        # Baseline/contractual EV strictly uses carry drift only (FIX-04 / S-02).
+        # Uncalibrated technical bias and target prices must not inflate baseline EV.
         carry_drift = (float(risk_free_rate or 0.0) - float(dividend_yield or 0.0)) * horizon_years
-        drift = carry_drift + 0.5 * drift_from_bias + 0.5 * drift_from_target
+        drift = carry_drift
 
         raw_weights = [self._normal_pdf(z) for z in self._build_z_points()]
         weight_total = sum(raw_weights) or 1.0
@@ -288,11 +283,15 @@ class ExpectedValueEngine:
         contract_multiplier: Optional[int],
         risk_free_rate: float = 0.0,
         dividend_yield: float = 0.0,
+        elapsed_years: float = 0.0,
     ) -> Dict[str, Any]:
         pricer = BlackScholesCalculator()
         option_sign = 1.0 if option_kind == "call" else -1.0
         position_sign = 1.0 if side == "long" else -1.0
         post_event_volatility = max(0.0001, annualized_volatility - event_iv_crush)
+        r_rate = float(risk_free_rate or 0.0)
+        elapsed_t = max(0.0, float(elapsed_years or 0.0))
+        pv_discount = math.exp(-r_rate * elapsed_t) if elapsed_t > 0.0 else 1.0
         expected_payoff = 0.0
         expected_time_value = 0.0
         event_adjustment = 0.0
@@ -302,7 +301,7 @@ class ExpectedValueEngine:
                 stock_price=point.terminal_price,
                 strike_price=strike,
                 time_to_expiration=remaining_years,
-                risk_free_rate=float(risk_free_rate or 0.0),
+                risk_free_rate=r_rate,
                 dividend_yield=float(dividend_yield or 0.0),
                 option_type=option_kind,
                 log_validation_warnings=False,
@@ -315,12 +314,14 @@ class ExpectedValueEngine:
                 if post_event_volatility < annualized_volatility else mark
             )
             intrinsic = max(option_sign * (point.terminal_price - strike), 0.0)
-            point.payoff_per_share = position_sign * (exit_mark - premium)
+            pv_exit_mark = exit_mark * pv_discount
+            pv_mark = mark * pv_discount
+            point.payoff_per_share = position_sign * (pv_exit_mark - premium)
             weight = point.probability
             expected_payoff += weight * point.payoff_per_share
             expected_time_value += weight * (exit_mark - intrinsic)
-            event_adjustment += weight * position_sign * (exit_mark - mark)
-            if point.payoff_per_share > 0:
+            event_adjustment += weight * position_sign * (pv_exit_mark - pv_mark)
+            if position_sign * (exit_mark - premium) > 0:
                 profit_probability += weight
 
         p50 = self._weighted_percentile(
@@ -509,6 +510,8 @@ class ExpectedValueEngine:
             "negative_butterfly_count": negative_butterfly_count,
             "negative_butterfly_ratio": round(negative_ratio, 4),
             "expected_terminal_price": round(expected_spot, 4),
+            "risk_free_rate": float(risk_free_rate or 0.0),
+            "horizon_years": float(horizon_years) if (horizon_years is not None and math.isfinite(horizon_years) and horizon_years > 0) else 0.0,
             "points": points,
         }
 
@@ -521,6 +524,8 @@ class ExpectedValueEngine:
         option_type: str,
         strategy_type: str,
         contract_multiplier: Optional[int] = None,
+        risk_free_rate: Optional[float] = None,
+        horizon_years: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Compute contractual option EV under a precomputed discrete risk-neutral density."""
         if not isinstance(rnd, dict) or rnd.get("status") != "available":
@@ -530,16 +535,21 @@ class ExpectedValueEngine:
             return {"status": "unavailable", "reason": "empty_rnd_points"}
         opt = str(option_type or "").lower()
         side = "long" if str(strategy_type or "").lower().startswith("long") else "short"
-        exp_payoff = 0.0
+        r_val = float(risk_free_rate if risk_free_rate is not None else (rnd.get("risk_free_rate") or 0.0))
+        t_val = float(horizon_years if horizon_years is not None else (rnd.get("horizon_years") or 0.0))
+        df_pv = math.exp(-r_val * t_val) if (math.isfinite(r_val) and math.isfinite(t_val) and t_val > 0.0) else 1.0
+        exp_intrinsic = 0.0
         pop = 0.0
         for pt in points:
             s_t = float(pt["strike"])
             prob = float(pt["probability"])
             intrinsic = max(s_t - strike, 0.0) if opt == "call" else max(strike - s_t, 0.0)
-            payoff = (intrinsic - premium) if side == "long" else (premium - intrinsic)
-            exp_payoff += prob * payoff
-            if payoff > 0:
+            exp_intrinsic += prob * intrinsic
+            contractual_expiry_payoff = (intrinsic - premium) if side == "long" else (premium - intrinsic)
+            if contractual_expiry_payoff > 0:
                 pop += prob
+        pv_intrinsic = df_pv * exp_intrinsic
+        exp_payoff = (pv_intrinsic - premium) if side == "long" else (premium - pv_intrinsic)
         mult = contract_multiplier if (isinstance(contract_multiplier, int) and contract_multiplier > 0) else None
         return {
             "status": "available",
@@ -1043,6 +1053,7 @@ class ExpectedValueEngine:
                         contract_multiplier=resolved_multiplier if has_contract_multiplier else None,
                         risk_free_rate=r_val,
                         dividend_yield=q_val,
+                        elapsed_years=elapsed_years,
                     )
                     item["probability_of_touch"] = round(
                         self._probability_of_touch(

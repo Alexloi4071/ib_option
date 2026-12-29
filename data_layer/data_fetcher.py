@@ -746,6 +746,8 @@ class DataFetcher:
         '_runtime_discrete_dividends_cache': ('CACHE_DURATION_HISTORICAL', 3600),
         '_runtime_earnings_calendar_cache': ('CACHE_DURATION_HISTORICAL', 3600),
         '_runtime_risk_free_cache': ('CACHE_DURATION_HISTORICAL', 3600),
+        '_runtime_vix_cache': ('CACHE_DURATION_MACRO', 300),
+        '_runtime_finviz_fundamentals_cache': ('CACHE_DURATION_FUNDAMENTALS', 3600),
     }
 
     def _runtime_session_cache_scope(self):
@@ -990,9 +992,14 @@ class DataFetcher:
 
                         # 根據錯誤類型提供具體建議
                         if 'ConnectionRefusedError' in error_type or 'refused' in error_msg.lower():
+                            _ibkr_port_display = (
+                                target.get('port', settings.IBKR_PORT)
+                                if 'target' in locals() and isinstance(target, dict)
+                                else settings.IBKR_PORT
+                            )
                             logger.info("  診斷建議:")
                             logger.info("    1. 確認 IBKR Gateway 正在運行")
-                            logger.info(f"    2. 檢查端口配置是否正確 (當前: {port})")
+                            logger.info(f"    2. 檢查端口配置是否正確 (當前: {_ibkr_port_display})")
                             logger.info("    3. 檢查防火牆設置")
                         elif 'TimeoutError' in error_type or 'timeout' in error_msg.lower():
                             logger.info("  診斷建議:")
@@ -2027,7 +2034,8 @@ class DataFetcher:
         now_ts = time.time()
         cached = self._yfinance_payload_cache.get(cache_key)
         if cached and now_ts - cached['timestamp'] < self._yfinance_cache_ttl_seconds:
-            return cached['value']
+            val = cached['value']
+            return dict(val) if isinstance(val, dict) else val
 
         ticker_obj = self._get_cached_yfinance_ticker(ticker)
         payload = getattr(ticker_obj, payload_name)
@@ -2035,7 +2043,7 @@ class DataFetcher:
             'value': payload,
             'timestamp': now_ts,
         }
-        return payload
+        return dict(payload) if isinstance(payload, dict) else payload
 
     def _to_finite_number(self, value, default=0, cast=None):
         value = normalize_numeric_value(value, None)
@@ -2290,8 +2298,10 @@ class DataFetcher:
             logger.warning(f"  ! IV inversion failed for {option_type} {strike_price}: {exc}")
             return None
 
+        if not iv_result.converged or iv_result.implied_volatility is None:
+            return None
         implied_iv_percent = float(iv_result.implied_volatility) * 100.0
-        if not iv_result.converged or implied_iv_percent <= 0:
+        if not math.isfinite(implied_iv_percent) or implied_iv_percent <= 0:
             return None
 
         return {
@@ -4705,7 +4715,8 @@ class DataFetcher:
                         else:
                             stock_data = finviz_stock_data
                             logger.info(f"* 成功獲取 {ticker} 基本信息 (Finviz)")
-                            logger.info(f"  當前股價: ${finviz_stock_data['current_price']:.2f}")
+                            if finviz_stock_data.get('current_price') is not None:
+                                logger.info(f"  當前股價: ${finviz_stock_data['current_price']:.2f}")
                         if finviz_stock_data['eps']:
                             logger.info(f"  EPS (TTM): ${finviz_stock_data['eps']:.2f}")
                         if finviz_stock_data['pe_ratio']:
@@ -4873,8 +4884,13 @@ class DataFetcher:
                 enabled=use_runtime_cache,
             )
 
-        # 方案4: 降级到 Massive API（前面都失敗時才使用）
-        if hasattr(self, 'massive_api_client') and self.massive_api_client:
+        # 方案4: 降级到 Massive API（僅在顯式啟用且前面全部未取得報價時才使用，且不覆寫既有 stock_data，H-01）
+        if (
+            not stock_data
+            and bool(getattr(settings, 'ENABLE_MASSIVE_FALLBACK', False))
+            and hasattr(self, 'massive_api_client')
+            and self.massive_api_client
+        ):
             try:
                 logger.info("  使用 Massive API...")
                 quote_data = self.massive_api_client.get_quote(ticker)
@@ -5012,10 +5028,11 @@ class DataFetcher:
             stock_data = self._enforce_stock_quote_freshness(stock_data)
 
             logger.info(f"* 成功獲取 {ticker} 基本信息 (yfinance)")
-            logger.info(f"  當前股價: ${stock_data['current_price']:.2f}")
-            if stock_data['pe_ratio']:
+            if stock_data.get('current_price') is not None:
+                logger.info(f"  當前股價: ${stock_data['current_price']:.2f}")
+            if stock_data.get('pe_ratio'):
                 logger.info(f"  市盈率: {stock_data['pe_ratio']:.2f}")
-            if stock_data['eps']:
+            if stock_data.get('eps'):
                 logger.info(f"  EPS: ${stock_data['eps']:.2f}")
             self._record_fallback('stock_info', 'yfinance')
 
@@ -5054,8 +5071,11 @@ class DataFetcher:
         cached = self._get_runtime_cache_entry('_runtime_historical_cache', key)
         if cached is not None:
             return cached
-        invalid_cache = getattr(self, '_runtime_historical_invalid_cache', set())
-        if key in invalid_cache:
+        invalid_cache = getattr(self, '_runtime_historical_invalid_cache', None)
+        if not isinstance(invalid_cache, dict):
+            invalid_cache = {}
+        invalid_ts = invalid_cache.get(key)
+        if invalid_ts is not None and (time.time() - invalid_ts) < 120.0:
             self._record_runtime_fetch(
                 f"_runtime_historical_cache:{key}",
                 event='cache_hit',
@@ -5069,8 +5089,10 @@ class DataFetcher:
                 requested_interval=interval,
             )
         if result is not None:
+            invalid_cache.pop(key, None)
+            self._runtime_historical_invalid_cache = invalid_cache
             return self._cache_and_return_runtime_payload('_runtime_historical_cache', key, result)
-        invalid_cache.add(key)
+        invalid_cache[key] = time.time()
         self._runtime_historical_invalid_cache = invalid_cache
         self._record_runtime_fetch(
             f"_runtime_historical_cache:{key}",
@@ -5967,8 +5989,8 @@ class DataFetcher:
 
                 # 驗證所有參數都可用
                 if stock_price and iv and risk_free_rate is not None and time_to_exp > 0:
-                    # 轉換期權類型
-                    opt_type = 'call' if option_type.upper() == 'C' else 'put'
+                    # 轉換期權類型 (P0-22)
+                    opt_type = 'call' if str(option_type or '').strip().upper() in ('C', 'CALL') else 'put'
 
                     # 計算 Greeks
                     greeks_result = self.greeks_calculator.calculate_all_greeks(
@@ -6222,9 +6244,9 @@ class DataFetcher:
             try:
                 logger.info("  步驟1: 獲取 API 提供的 IV...")
 
-                # 嘗試從期權鏈獲取
+                # 嘗試從期權鏈獲取 (P0-22)
                 option_chain = self.get_option_chain(ticker, expiration)
-                df_key = 'calls' if option_type.upper() == 'C' else 'puts'
+                df_key = 'calls' if str(option_type or '').strip().upper() in ('C', 'CALL') else 'puts'
                 df = option_chain.get(df_key) if isinstance(option_chain, dict) else None
                 if df is not None and not df.empty:
                     # 找到對應行使價的期權
@@ -6257,7 +6279,7 @@ class DataFetcher:
             if market_price is None:
                 try:
                     option_chain = self.get_option_chain(ticker, expiration)
-                    df_key = 'calls' if option_type.upper() == 'C' else 'puts'
+                    df_key = 'calls' if str(option_type or '').strip().upper() in ('C', 'CALL') else 'puts'
                     df = option_chain.get(df_key) if isinstance(option_chain, dict) else None
                     if df is not None and not df.empty:
                         matching_options = df[df['strike'] == strike]
@@ -6302,10 +6324,10 @@ class DataFetcher:
 
             logger.info(f"  * 參數準備完成: S=${stock_price:.2f}, K=${strike:.2f}, T={time_to_exp:.4f}年")
 
-            # 步驟3: 使用 Module 17 反推 IV
+            # 步驟3: 使用 Module 17 反推 IV (P0-22)
             logger.info("  步驟3: 使用 Newton-Raphson 反推 IV...")
 
-            opt_type = 'call' if option_type.upper() == 'C' else 'put'
+            opt_type = 'call' if str(option_type or '').strip().upper() in ('C', 'CALL') else 'put'
 
             try:
                 div_yield_for_iv = float(self.get_dividend_yield(ticker) or 0.0)
@@ -6390,7 +6412,10 @@ class DataFetcher:
             }
 
             logger.info(f"* IV 驗證完成")
-            logger.info(f"  推薦 IV: {recommended_iv:.2f}% ({data_source})")
+            if recommended_iv is not None and math.isfinite(float(recommended_iv)):
+                logger.info(f"  推薦 IV: {float(recommended_iv):.2f}% ({data_source})")
+            else:
+                logger.info(f"  推薦 IV: N/A ({data_source})")
 
             self._record_fallback('iv_validation', 'completed')
             return result
@@ -6498,10 +6523,10 @@ class DataFetcher:
 
             logger.info(f"  * 到期時間: {days_to_exp} 天 ({time_to_exp:.4f} 年)")
 
-            # 步驟5: 使用 BS 模型計算理論價
+            # 步驟5: 使用 BS 模型計算理論價 (P0-22)
             logger.info("  步驟5: 計算 Black-Scholes 理論價...")
 
-            opt_type = 'call' if option_type.upper() == 'C' else 'put'
+            opt_type = 'call' if str(option_type or '').strip().upper() in ('C', 'CALL') else 'put'
 
             bs_result = self.bs_calculator.calculate_option_price(
                 stock_price=stock_price,
@@ -7447,16 +7472,17 @@ class DataFetcher:
                 try:
                     info = self._get_cached_yfinance_payload(ticker, 'info') or {}
 
-                    # 補充 price
+                    # 補充 price (P0-26: never mutate cached info dict or overwrite with 0.0)
                     if 'price' in missing_critical:
-                        finviz_data['price'] = self._first_positive_number(
+                        fallback_price = self._first_positive_number(
                             info.get('currentPrice'),
                             info.get('regularMarketPrice'),
-                            default=0.0,
+                            default=None,
                         )
-                        info['currentPrice'] = finviz_data['price']
-                        supplemented_fields.append('price')
-                        logger.debug(f"  * 補充 price: ${info['currentPrice']:.2f}")
+                        if fallback_price is not None:
+                            finviz_data['price'] = fallback_price
+                            supplemented_fields.append('price')
+                            logger.debug(f"  * 補充 price: ${fallback_price:.2f}")
 
                     # 補充 eps
                     if 'eps_ttm' in missing_critical and 'trailingEps' in info:
@@ -7960,22 +7986,18 @@ class DataFetcher:
             else:
                 logger.warning("  ! 無法獲取歷史數據，HV 和 IV Rank 計算將跳過")
 
-            # 6. 宏觀數據
+            # 6. 宏觀數據 (ADD-02: reuse already-fetched option_pricing_rate without double Treasury CMT fetch)
             logger.info("\n[步驟6/7] 獲取宏觀數據...")
             risk_free_rate = self.get_risk_free_rate()
-            if risk_free_rate is None and expiration:
-                try:
-                    _pricing_rate = self.get_option_pricing_rate(expiration)
-                    if isinstance(_pricing_rate, dict) and _pricing_rate.get('pricing_eligible') and _pricing_rate.get('rate_percent') is not None:
-                        risk_free_rate = float(_pricing_rate['rate_percent'])
-                        logger.info(
-                            "* 無風險利率已改用公開期限配對國債代理值: %.4f%% (%s)",
-                            risk_free_rate,
-                            _pricing_rate.get('source') or 'Treasury_CMT',
-                        )
-                        self._record_fallback('risk_free_rate', str(_pricing_rate.get('source') or 'Treasury_CMT'))
-                except Exception as _rate_exc:
-                    logger.debug("Public Treasury CMT fallback failed: %s", _rate_exc)
+            if risk_free_rate is None and isinstance(option_pricing_rate, dict):
+                if option_pricing_rate.get('pricing_eligible') and option_pricing_rate.get('rate_percent') is not None:
+                    risk_free_rate = float(option_pricing_rate['rate_percent'])
+                    logger.info(
+                        "* 無風險利率已改用公開期限配對國債代理值: %.4f%% (%s)",
+                        risk_free_rate,
+                        option_pricing_rate.get('source') or 'Treasury_CMT',
+                    )
+                    self._record_fallback('risk_free_rate', str(option_pricing_rate.get('source') or 'Treasury_CMT'))
             vix = self.get_vix()
 
             # 7. 業績和派息數據

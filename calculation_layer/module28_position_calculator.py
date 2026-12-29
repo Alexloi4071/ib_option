@@ -123,10 +123,23 @@ class PositionCalculator:
             # 計算單筆最大投入（USD）
             max_single_trade_usd = self.capital_usd * (risk_params['max_single_trade_pct'] / 100)
             recommended_trade_usd = self.capital_usd * (risk_params['recommended_trade_pct'] / 100)
-            bp_cap = self._positive_amount(available_buying_power)
-            if bp_cap is not None:
-                max_single_trade_usd = min(max_single_trade_usd, bp_cap)
-                recommended_trade_usd = min(recommended_trade_usd, bp_cap)
+            bp_insufficient = False
+            if available_buying_power is not None:
+                if isinstance(available_buying_power, bool):
+                    return {'status': 'unavailable', 'reason': 'invalid_available_buying_power'}
+                try:
+                    bp_val = float(available_buying_power)
+                except (TypeError, ValueError, OverflowError):
+                    return {'status': 'unavailable', 'reason': 'invalid_available_buying_power'}
+                if not math.isfinite(bp_val):
+                    return {'status': 'unavailable', 'reason': 'invalid_available_buying_power'}
+                if bp_val <= 0:
+                    max_single_trade_usd = 0.0
+                    recommended_trade_usd = 0.0
+                    bp_insufficient = True
+                else:
+                    max_single_trade_usd = min(max_single_trade_usd, bp_val)
+                    recommended_trade_usd = min(recommended_trade_usd, bp_val)
             comm_per_contract = 0.0
             if commission_per_contract is not None and not isinstance(commission_per_contract, bool):
                 try:
@@ -161,7 +174,9 @@ class PositionCalculator:
                 stop_loss_price = round(premium * (1 - stop_fraction), 2)
                 if premium >= 0.01 and stop_loss_price <= 0.0:
                     stop_loss_price = 0.01
-                if recommended_contracts == 0:
+                if bp_insufficient:
+                    reason = 'insufficient_buying_power'
+                elif recommended_contracts == 0:
                     reason = 'insufficient_budget'
             else:
                 if self._positive_amount(self.capital_usd) is None:
@@ -175,7 +190,14 @@ class PositionCalculator:
                 if contract_loss is not None:
                     contract_loss += comm_per_contract
                 if contract_cost is None:
-                    reason = 'short_sizing_requires_margin_or_max_loss'
+                    reason = (
+                        'naked_short_call_unlimited_risk'
+                        if loss_status == 'unlimited'
+                        else 'short_sizing_requires_margin_or_max_loss'
+                    )
+                    max_contracts = recommended_contracts = 0
+                elif bp_insufficient:
+                    reason = 'insufficient_buying_power'
                     max_contracts = recommended_contracts = 0
                 else:
                     max_contracts = int(max_single_trade_usd / contract_cost)
@@ -279,11 +301,16 @@ class PositionCalculator:
         strat_norm = str(strategy or '').strip().lower().replace(' ', '_')
         unlimited = strat_norm == 'short_call' and position_basis != 'covered_stock_plus_call'
         if unlimited:
-            contract_loss = supplied_loss = None
+            return None, None, 'unlimited'
         elif strat_norm == 'short_put':
             contract_loss = max(0.0, (strike - premium) * multiplier) if strike is not None else None
-        loss_status = 'unlimited' if unlimited else 'known' if contract_loss is not None else 'unknown'
-        if strike is None or (margin is None and supplied_loss is None):
+        loss_status = 'known' if contract_loss is not None else 'unknown'
+        if strike is None:
+            return None, contract_loss, loss_status
+        # Cash-secured put can size from verified (strike - premium) * multiplier even without separate margin input.
+        if strat_norm == 'short_put' and contract_loss is not None and contract_loss > 0:
+            return max(margin or 0.0, supplied_loss or 0.0, contract_loss), contract_loss, loss_status
+        if margin is None and supplied_loss is None:
             return None, contract_loss, loss_status
         return max(margin or 0, supplied_loss or 0, contract_loss or 0), contract_loss, loss_status
 

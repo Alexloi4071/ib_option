@@ -1460,6 +1460,9 @@ class OptionsAnalysisSystem:
             )
             if iv_value is None:
                 iv_value = analysis_data.get('implied_volatility')
+            # P0-21: MonitoringPostsCalculator.calculate expects percentage IV (e.g. 35.0, not 0.35).
+            if iv_value is not None and 0.0 < iv_value <= 5.0:
+                iv_value = iv_value * 100.0
 
             delta_value = self._safe_float(contract.get('delta'))
 
@@ -3520,24 +3523,27 @@ class OptionsAnalysisSystem:
             except Exception as exc:
                 logger.warning("! 模塊16執行失敗: %s", exc)
             
-            # Module 16 Override Injection
-            if hasattr(self, 'greeks_override'):
+            # Module 16 Override Injection (H-24: support side-specific override without corrupting put delta sign)
+            if hasattr(self, 'greeks_override') and isinstance(self.greeks_override, dict):
                 greeks_res = self.analysis_results.get('module16_greeks', {})
                 if greeks_res:
                     overridden_keys = []
-                    # Apply to Call
-                    if 'call' in greeks_res and isinstance(greeks_res['call'], dict):
-                        for k, v in self.greeks_override.items():
-                            if v is not None:
-                                greeks_res['call'][k] = v
+                    override_side = str(self.greeks_override.get('option_type') or self.greeks_override.get('side') or '').strip().lower()
+                    override_side = {'c': 'call', 'p': 'put'}.get(override_side, override_side)
+                    for side_key in ('call', 'put'):
+                        if override_side in ('call', 'put') and side_key != override_side:
+                            continue
+                        if side_key in greeks_res and isinstance(greeks_res[side_key], dict):
+                            for k, v in self.greeks_override.items():
+                                if k in ('option_type', 'side') or v is None:
+                                    continue
+                                if k == 'delta' and override_side not in ('call', 'put'):
+                                    # Keep call delta positive and put delta negative via call-put parity when side unspecified
+                                    val_f = float(v)
+                                    greeks_res[side_key][k] = val_f if side_key == 'call' else (val_f - 1.0 if val_f >= 0 else val_f)
+                                else:
+                                    greeks_res[side_key][k] = v
                                 overridden_keys.append(k)
-                    
-                    # Apply to Put
-                    if 'put' in greeks_res and isinstance(greeks_res['put'], dict):
-                        for k, v in self.greeks_override.items():
-                            if v is not None:
-                                greeks_res['put'][k] = v
-                    
                     if overridden_keys:
                         logger.info(f"* Greeks Override Applied: {list(set(overridden_keys))}")
             
@@ -3691,16 +3697,20 @@ class OptionsAnalysisSystem:
                             is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
                             if is_index:
                                 bs_calc_atm = BlackScholesCalculator()
-                                
+                                _atm_div_yield = 0.0 if discrete_dividends else dividend_yield
                                 bs_call_atm = bs_calc_atm.calculate_option_price_with_atm_iv(
                                     stock_price=current_price, strike_price=strike_price,
                                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                    market_iv=volatility_estimate, atm_iv=atm_iv, option_type='call', dividend_yield=dividend_yield
+                                    market_iv=volatility_estimate, atm_iv=atm_iv, option_type='call',
+                                    dividend_yield=_atm_div_yield,
+                                    discrete_dividends=discrete_dividends,
                                 )
                                 bs_put_atm = bs_calc_atm.calculate_option_price_with_atm_iv(
                                     stock_price=current_price, strike_price=strike_price,
                                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                    market_iv=volatility_estimate, atm_iv=atm_iv, option_type='put', dividend_yield=dividend_yield
+                                    market_iv=volatility_estimate, atm_iv=atm_iv, option_type='put',
+                                    dividend_yield=_atm_div_yield,
+                                    discrete_dividends=discrete_dividends,
                                 )
                                 call_atm_dict = bs_call_atm.to_dict()
                                 put_atm_dict = bs_put_atm.to_dict()
@@ -3711,15 +3721,20 @@ class OptionsAnalysisSystem:
                             else:
                                 from calculation_layer.american_option_pricer import AmericanOptionPricer
                                 am_calc = AmericanOptionPricer()
+                                _atm_div_yield = 0.0 if discrete_dividends else dividend_yield
                                 am_call_atm = am_calc.calculate_american_price(
                                     stock_price=current_price, strike_price=strike_price,
                                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                    volatility=atm_iv, option_type='call', dividend_yield=dividend_yield
+                                    volatility=atm_iv, option_type='call',
+                                    dividend_yield=_atm_div_yield,
+                                    discrete_dividends=discrete_dividends,
                                 )
                                 am_put_atm = am_calc.calculate_american_price(
                                     stock_price=current_price, strike_price=strike_price,
                                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration_years,
-                                    volatility=atm_iv, option_type='put', dividend_yield=dividend_yield
+                                    volatility=atm_iv, option_type='put',
+                                    dividend_yield=_atm_div_yield,
+                                    discrete_dividends=discrete_dividends,
                                 )
                                 call_atm_dict = {
                                     'option_price': round(am_call_atm.american_price, 4),
@@ -4180,9 +4195,9 @@ class OptionsAnalysisSystem:
                         try:
                             if 'module14_monitoring_posts' in self.analysis_results:
                                 iv_rank_value = result_dict.get('iv_rank')
-                                
-                                # 調用 check_iv_rank_post 方法
-                                iv_rank_result = monitoring_calc.check_iv_rank_post(iv_rank_value)
+                                _m14_calc = locals().get('monitoring_calc') or MonitoringPostsCalculator()
+                                # 調用 check_iv_rank_post 方法 (P0-27: prevent UnboundLocalError when Pass 1 skipped)
+                                iv_rank_result = _m14_calc.check_iv_rank_post(iv_rank_value)
                                 
                                 # 更新 Module 14 結果
                                 module14_result = self.analysis_results['module14_monitoring_posts']
@@ -4270,36 +4285,27 @@ class OptionsAnalysisSystem:
                         dividend_yield=dividend_yield  # US-1 Task 2.4.3: 傳遞股息率
                     )
                     
-                    if is_index_for_parity:
-                        parity_result = parity_validator.validate_parity(
-                            call_price=call_last_price,
-                            put_price=put_last_price,
-                            stock_price=current_price,
-                            strike_price=strike_price,
-                            risk_free_rate=risk_free_rate,
-                            time_to_expiration=time_to_expiration_years,
-                            dividend_yield=dividend_yield,
-                            transaction_cost=0.10
-                        )
-                        market_parity_dict = parity_result.to_dict()
-                        if parity_result.arbitrage_opportunity:
-                            logger.info("* Module 19: Put-Call parity deviation indicates possible arbitrage")
-                        else:
-                            logger.info("* Module 19: Put-Call parity appears within expected range")
+                    # P0-04: Run M19 for both European indices (equality) and American equities (no-arbitrage bounds)
+                    parity_result = parity_validator.validate_parity(
+                        call_price=call_last_price,
+                        put_price=put_last_price,
+                        stock_price=current_price,
+                        strike_price=strike_price,
+                        risk_free_rate=risk_free_rate,
+                        time_to_expiration=time_to_expiration_years,
+                        dividend_yield=0.0 if discrete_dividends else dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        is_american=not is_index_for_parity,
+                        transaction_cost=0.10,
+                    )
+                    market_parity_dict = parity_result.to_dict()
+                    if parity_result.arbitrage_opportunity:
+                        logger.info("* Module 19: Put-Call parity deviation indicates possible arbitrage")
                     else:
-                        market_parity_dict = {
-                            'call_price': call_last_price,
-                            'put_price': put_last_price,
-                            'stock_price': current_price,
-                            'strike_price': strike_price,
-                            'risk_free_rate': risk_free_rate,
-                            'time_to_expiration': time_to_expiration_years,
-                            'option_style': 'american',
-                            'arbitrage_opportunity': False,
-                            'strategy': '美式期權不適用嚴格 C-P 等式；請使用 parity bounds 判讀',
-                            'note': 'Skipped strict market parity equality check for American options'
-                        }
-                        logger.info("* Module 19: Skipped strict parity equality check for American options")
+                        logger.info(
+                            "* Module 19: Put-Call parity (%s) appears within expected range",
+                            "European" if is_index_for_parity else "American bounds",
+                        )
                     
                     self.analysis_results['module19_put_call_parity'] = {
                         'market_prices': market_parity_dict,
@@ -4472,8 +4478,10 @@ class OptionsAnalysisSystem:
                         momentum_note = ""
                         spread_pct = arb_result.spread_percentage
                         
-                        # 動量調整邏輯（與 calculate_with_momentum 相同）
-                        if spread_pct >= 2.0:  # 高估
+                        # 動量調整邏輯（與 calculate_with_momentum 相同；P0-28: guard momentum_score=None）
+                        if momentum_score is None:
+                            momentum_note = "動量數據不足，維持原始套戥評估"
+                        elif spread_pct >= 2.0:  # 高估
                             if momentum_score >= 0.7:
                                 adjusted_recommendation = f"⚠️ 觀望 - 雖然高估{spread_pct:.1f}%，但動量強勁（{momentum_score:.2f}），不建議逆勢做空"
                                 momentum_note = "強動量警告：避免在上漲趨勢中做空"
@@ -4500,7 +4508,7 @@ class OptionsAnalysisSystem:
                         result_dict['momentum_source'] = 'Module 21 (Momentum Filter)'
                         result_dict['theoretical_price'] = round(arb_result.fair_value, 2)
                         result_dict['market_price'] = round(call_last_price, 2)
-                        result_dict['momentum_score'] = round(momentum_score, 4)
+                        result_dict['momentum_score'] = round(momentum_score, 4) if momentum_score is not None else None
                         result_dict['momentum_note'] = momentum_note
                         result_dict['original_recommendation'] = original_recommendation
                         result_dict['recommendation'] = adjusted_recommendation
@@ -4511,7 +4519,7 @@ class OptionsAnalysisSystem:
                         logger.info(f"  市場價: ${call_last_price:.2f}")
                         logger.info(f"  理論價: ${arb_result.fair_value:.2f} (IV來源: {iv_method})")
                         logger.info(f"  價差: ${arb_result.arbitrage_spread:.2f} ({arb_result.spread_percentage:.2f}%)")
-                        logger.info(f"  動量得分: {momentum_score:.4f}")
+                        logger.info(f"  動量得分: {f'{momentum_score:.4f}' if momentum_score is not None else 'N/A'}")
                         logger.info(f"  建議: {adjusted_recommendation}")
                     else:
                         # ✅ Task 6: 詳細記錄無期權理論價的情況
@@ -5936,22 +5944,32 @@ class OptionsAnalysisSystem:
                                     underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
                                     event_volatility=event_vol_crush,
                                 )
-                                logger.info(
-                                    "* 模塊42更新: volatility forecast %.2f%%",
-                                    float(
-                                        (self.analysis_results['module42_volatility_forecast'] or {}).get(
-                                            'forecast_volatility_percent',
-                                            0.0,
-                                        )
-                                    ),
+                                _m42_p2_pct = (self.analysis_results['module42_volatility_forecast'] or {}).get(
+                                    'forecast_volatility_percent'
                                 )
+                                if _m42_p2_pct is not None:
+                                    logger.info(
+                                        "* 模塊42更新: volatility forecast %.2f%%",
+                                        float(_m42_p2_pct),
+                                    )
+                                else:
+                                    logger.info("* 模塊42更新: volatility forecast unavailable")
                         except Exception as exc:
                             logger.warning("! 模塊42更新失敗: %s", exc)
 
                         try:
                             volatility_forecast = self.analysis_results.get('module42_volatility_forecast', {}) or {}
+                            _existing_m22 = self.analysis_results.get('module22_optimal_strike') or {}
+                            _m22_gate_blocked = (
+                                isinstance(_existing_m22, dict)
+                                and (
+                                    _existing_m22.get('status') == 'skipped'
+                                    or ((_existing_m22.get('coverage_audit') or {}).get('execution_mode') in ('unavailable', 'quote_only'))
+                                )
+                            )
                             if (
-                                _current_session not in ('overnight', 'premarket')
+                                not _m22_gate_blocked
+                                and _current_session not in ('overnight', 'premarket')
                                 and (option_chain_converted.get('calls') or option_chain_converted.get('puts'))
                                 and volatility_forecast != ranked_forecast
                             ):

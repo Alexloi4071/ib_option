@@ -596,22 +596,52 @@ class ScannerService:
         self._option_chain_definitions[symbol] = chain
         return chain
 
+    @staticmethod
+    def _finite_positive_price(value) -> Optional[float]:
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            num = float(value)
+        except (TypeError, ValueError):
+            return None
+        return num if math.isfinite(num) and num > 0 else None
+
+    @staticmethod
+    def _is_live_quote_type(ticker_data) -> bool:
+        mdt = getattr(ticker_data, 'marketDataType', None)
+        return mdt is None or mdt == 1
+
     async def _get_scanner_option_quote(self, contract):
         if not await self.ib.qualifyContractsAsync(contract):
             return None
         self.ib.reqMarketDataType(1)
         quote = self.ib.reqMktData(contract, '100,101,106', False, False)
         try:
-            for _ in range(10):
+            quote_ready_at = None
+            for step in range(20):
                 if not self.running:
                     return None
                 await asyncio.sleep(0.1)
                 bid, ask = quote.bid, quote.ask
-                if (
-                    bid is not None and ask is not None and math.isfinite(bid) and math.isfinite(ask)
+                has_two_sided = (
+                    bid is not None and ask is not None
+                    and not isinstance(bid, bool) and not isinstance(ask, bool)
+                    and math.isfinite(bid) and math.isfinite(ask)
                     and 0 < bid <= ask
-                ):
-                    return quote if getattr(quote, 'marketDataType', None) == 1 else None
+                )
+                if not has_two_sided:
+                    continue
+                if getattr(quote, 'marketDataType', None) != 1:
+                    return None
+                if quote_ready_at is None:
+                    quote_ready_at = step
+                mg = getattr(quote, 'modelGreeks', None)
+                raw_iv = getattr(mg, 'impliedVol', None) if mg is not None else None
+                if raw_iv is None or (isinstance(raw_iv, float) and math.isnan(raw_iv)):
+                    raw_iv = getattr(quote, 'impliedVolatility', None)
+                has_iv = raw_iv is not None and not isinstance(raw_iv, bool) and math.isfinite(float(raw_iv)) and float(raw_iv) > 0
+                if has_iv or (step - quote_ready_at >= 6):
+                    return quote
             return None
         finally:
             if self.ib.isConnected():
@@ -665,20 +695,26 @@ class ScannerService:
         
         premium = opt_data.ask
         
+        raw_mult = getattr(opt_contract, 'multiplier', None)
+        try:
+            norm_mult = int(float(raw_mult)) if raw_mult is not None and not isinstance(raw_mult, bool) else None
+        except (TypeError, ValueError):
+            norm_mult = None
+
         analysis_result = {}
         if right == 'C':
             analysis_result = self.analyzer.analyze_long_call(
                 stock_price=stock_price, strike_price=target_strike, premium=premium,
                 days_to_expiration=actual_dte,
                 iv=iv,
-                contract_size=getattr(opt_contract, 'multiplier', None),
+                contract_size=norm_mult,
             )
         else:
             analysis_result = self.analyzer.analyze_long_put(
                 stock_price=stock_price, strike_price=target_strike, premium=premium,
                 days_to_expiration=actual_dte,
                 iv=iv,
-                contract_size=getattr(opt_contract, 'multiplier', None),
+                contract_size=norm_mult,
             )
             
         # Check Score
@@ -711,8 +747,8 @@ class ScannerService:
             return None
         expiry, days_to_expiry = selected_expiry
 
-        # Find Strikes (OTM)
-        strikes = [k for k in chain.strikes if k % 1 == 0 or k % 2.5 == 0]
+        # Find Strikes (OTM) - always sort chain.strikes (set) before indexing (P0-19)
+        strikes = sorted(k for k in chain.strikes if k % 1 == 0 or k % 2.5 == 0)
         
         if target_strike_price is not None:
             target_strikes = [k for k in strikes if abs(k - target_strike_price) < (stock_price * 0.10)]
@@ -808,13 +844,20 @@ class ScannerService:
             if not target_exp:
                 return []
             
-            # 獲取股價 (Fix Batch B: create & qualify stock contract instead of undefined `contract` NameError)
+            # 獲取股價 (Fix Batch B + P0-19: live type check + finite positive price + cleanup)
             contract = Stock(ticker, 'SMART', 'USD')
             await self.ib.qualifyContractsAsync(contract)
+            self.ib.reqMarketDataType(1)
             stk_data = self.ib.reqMktData(contract, '', True, False)
             try:
                 await asyncio.sleep(1)
-                current_price = stk_data.last or stk_data.close or 0
+                if not self._is_live_quote_type(stk_data):
+                    return []
+                current_price = (
+                    self._finite_positive_price(getattr(stk_data, 'last', None))
+                    or self._finite_positive_price(getattr(stk_data, 'close', None))
+                    or 0.0
+                )
             finally:
                 try:
                     self.ib.cancelMktData(contract)
@@ -845,6 +888,8 @@ class ScannerService:
                         opt_data = self.ib.reqMktData(opt, '100,101', False, False)
                         subscribed = True
                         await asyncio.sleep(0.2)
+                        if not self._is_live_quote_type(opt_data):
+                            continue
 
                         vol = getattr(opt_data, 'volume', None)
                         oi_attr = 'callOpenInterest' if right == 'C' else 'putOpenInterest'
@@ -959,9 +1004,22 @@ class ScannerService:
                     contract = Stock(ticker, 'SMART', 'USD')
                     await self.ib.qualifyContractsAsync(contract)
                     
+                    self.ib.reqMarketDataType(1)
                     stk_data = self.ib.reqMktData(contract, '', True, False)
-                    await asyncio.sleep(1)
-                    current_price = stk_data.last or stk_data.close
+                    try:
+                        await asyncio.sleep(1)
+                        if not self._is_live_quote_type(stk_data):
+                            continue
+                        current_price = (
+                            self._finite_positive_price(getattr(stk_data, 'last', None))
+                            or self._finite_positive_price(getattr(stk_data, 'close', None))
+                        )
+                    finally:
+                        if self.ib.isConnected():
+                            try:
+                                self.ib.cancelMktData(contract)
+                            except Exception:
+                                pass
                     if not current_price: continue
 
                     bars = await self.ib.reqHistoricalDataAsync(
@@ -1150,9 +1208,22 @@ class ScannerService:
                         contract = Stock(ticker, 'SMART', 'USD')
                         await self.ib.qualifyContractsAsync(contract)
                         
+                        self.ib.reqMarketDataType(1)
                         stk_data = self.ib.reqMktData(contract, '', True, False)
-                        await asyncio.sleep(1)
-                        current_price = stk_data.last or stk_data.close
+                        try:
+                            await asyncio.sleep(1)
+                            if not self._is_live_quote_type(stk_data):
+                                continue
+                            current_price = (
+                                self._finite_positive_price(getattr(stk_data, 'last', None))
+                                or self._finite_positive_price(getattr(stk_data, 'close', None))
+                            )
+                        finally:
+                            if self.ib.isConnected():
+                                try:
+                                    self.ib.cancelMktData(contract)
+                                except Exception:
+                                    pass
                         if not current_price: continue
                         
                         bars = await self.ib.reqHistoricalDataAsync(

@@ -519,7 +519,22 @@ class GreeksCalculator:
                     adj_spot, strike_price, risk_free_rate,
                     time_to_expiration, volatility, option_type, adj_q
                 )
-                
+                # Discrete-dividend chain-rule correction: d(S_adj)/dt = -r * PV(D)
+                pv_divs = stock_price - adj_spot
+                if discrete_dividends and pv_divs > 0.0 and time_to_expiration > 1e-10:
+                    d1_th, _ = self.bs_calculator.calculate_d1_d2(
+                        adj_spot, strike_price, risk_free_rate,
+                        time_to_expiration, volatility, adj_q
+                    )
+                    ot_raw = option_type.lower().strip()
+                    ot_norm = 'call' if ot_raw in ('call', 'c') else 'put'
+                    delta_adj = (
+                        self.bs_calculator.normal_cdf(d1_th)
+                        if ot_norm == 'call'
+                        else self.bs_calculator.normal_cdf(d1_th) - 1.0
+                    )
+                    theta_annual += -risk_free_rate * pv_divs * delta_adj
+
                 theta_daily = theta_annual / 365.0
             
             # 記錄年化值和每日值以便驗證
@@ -531,6 +546,98 @@ class GreeksCalculator:
             logger.error(f"✗ 計算 Theta 失敗: {e}")
             raise
     
+    def _american_effective_dividend_context(
+        self,
+        time_to_expiration: float,
+        dividend_yield: float,
+        discrete_dividends: list = None,
+    ):
+        """Return (effective_q, valid_discrete_divs) matching CRR lattice rules."""
+        valid_divs = []
+        if discrete_dividends and time_to_expiration > 0:
+            for item in discrete_dividends:
+                try:
+                    t_div, amt = float(item[0]), float(item[1])
+                except (TypeError, ValueError, IndexError):
+                    continue
+                if math.isfinite(t_div) and math.isfinite(amt) and 0.0 < t_div < time_to_expiration and amt > 0.0:
+                    valid_divs.append((t_div, amt))
+        eff_q = 0.0 if valid_divs else float(dividend_yield or 0.0)
+        return eff_q, valid_divs
+
+    def _american_vega_bounds(
+        self,
+        risk_free_rate: float,
+        time_to_expiration: float,
+        volatility: float,
+        dividend_yield: float,
+        discrete_dividends: list = None,
+        steps: int = 500,
+        h_v: float = 0.01,
+    ):
+        """Clamp CRR central-diff volatility bounds using effective q after discrete divs."""
+        eff_q, _ = self._american_effective_dividend_context(
+            time_to_expiration, dividend_yield, discrete_dividends
+        )
+        dt = time_to_expiration / float(steps) if time_to_expiration > 0 else 0.0
+        crr_vol_floor = abs(risk_free_rate - eff_q) * math.sqrt(dt) if dt > 0 else 0.0
+        min_valid_vol = max(1e-4, crr_vol_floor * (1.0 + 1e-6))
+        v_up = min(5.0, volatility + h_v)
+        v_dn = max(min_valid_vol, volatility - h_v)
+        v_dn = min(v_dn, volatility)
+        v_up = max(v_up, volatility)
+        return v_dn, v_up
+
+    def _american_rho_bounds(
+        self,
+        stock_price: float,
+        risk_free_rate: float,
+        time_to_expiration: float,
+        volatility: float,
+        dividend_yield: float,
+        discrete_dividends: list = None,
+        steps: int = 500,
+        h_r: float = 0.01,
+    ):
+        """Clamp CRR Rho rate bounds to lattice stability and S > PV(D) without inverting r_dn <= r <= r_up."""
+        eff_q, valid_divs = self._american_effective_dividend_context(
+            time_to_expiration, dividend_yield, discrete_dividends
+        )
+        dt = time_to_expiration / float(steps) if time_to_expiration > 0 else 0.0
+        if dt > 0 and volatility > 0:
+            max_abs_carry = (volatility / math.sqrt(dt)) * (1.0 - 1e-6)
+            lo_stab = max(-0.1, eff_q - max_abs_carry)
+            hi_stab = min(0.5, eff_q + max_abs_carry)
+        else:
+            lo_stab, hi_stab = -0.1, 0.5
+
+        r_dn = max(lo_stab, risk_free_rate - h_r)
+        r_up = min(hi_stab, risk_free_rate + h_r)
+        # Maintain ordering invariant r_dn <= risk_free_rate <= r_up (FIX-01)
+        r_dn = min(r_dn, risk_free_rate)
+        r_up = max(r_up, risk_free_rate)
+
+        if valid_divs:
+            def pv_at(rate: float) -> float:
+                return sum(amt * math.exp(-rate * t_div) for t_div, amt in valid_divs)
+
+            if stock_price - pv_at(r_dn) <= 1e-6:
+                lo_b, hi_b = r_dn, risk_free_rate
+                if stock_price - pv_at(hi_b) <= 1e-6:
+                    r_dn = risk_free_rate
+                else:
+                    for _ in range(32):
+                        mid = 0.5 * (lo_b + hi_b)
+                        if stock_price - pv_at(mid) > 1e-6:
+                            hi_b = mid
+                        else:
+                            lo_b = mid
+                    r_dn = hi_b
+
+        if (r_up - r_dn) <= 1e-12:
+            return risk_free_rate, risk_free_rate
+        return r_dn, r_up
+
     def calculate_vega(
         self,
         stock_price: float,
@@ -602,13 +709,11 @@ class GreeksCalculator:
         try:
             if is_american:
                 logger.debug(f"  使用美式二叉樹模型計算單獨 Vega (Clamped Central Diff)...")
-                dt = time_to_expiration / 500.0
-                crr_vol_floor = abs(risk_free_rate - dividend_yield) * math.sqrt(dt) if dt > 0 else 0.0
-                min_valid_vol = max(1e-4, crr_vol_floor * (1.0 + 1e-6))
-                h_v = 0.01
-                v_up = min(5.0, volatility + h_v)
-                v_dn = max(min_valid_vol, volatility - h_v)
-                if v_up <= v_dn:
+                v_dn, v_up = self._american_vega_bounds(
+                    risk_free_rate, time_to_expiration, volatility,
+                    dividend_yield, discrete_dividends, steps=500, h_v=0.01
+                )
+                if (v_up - v_dn) <= 1e-12:
                     vega = 0.0
                 else:
                     vega_up = self.am_pricer.calculate_american_price(
@@ -732,10 +837,11 @@ class GreeksCalculator:
         try:
             if is_american:
                 logger.debug(f"  使用美式二叉樹模型計算單獨 Rho (Clamped Central Diff)...")
-                h_r = 0.01
-                r_up = min(0.5, risk_free_rate + h_r)
-                r_dn = max(-0.1, risk_free_rate - h_r)
-                if r_up <= r_dn:
+                r_dn, r_up = self._american_rho_bounds(
+                    stock_price, risk_free_rate, time_to_expiration, volatility,
+                    dividend_yield, discrete_dividends, steps=500, h_r=0.01
+                )
+                if (r_up - r_dn) <= 1e-12:
                     rho = 0.0
                 else:
                     rho_up = self.am_pricer.calculate_american_price(
@@ -900,14 +1006,12 @@ class GreeksCalculator:
                 # AmericanOptionPricer already returns Theta per 365 calendar days (H-12).
                 theta = am_result.theta
                 
-                # 計算 Vega (中央差分，端點嚴格夾限於 CRR/BS 合法區間內)
-                dt = time_to_expiration / 500.0
-                crr_vol_floor = abs(risk_free_rate - dividend_yield) * math.sqrt(dt) if dt > 0 else 0.0
-                min_valid_vol = max(1e-4, crr_vol_floor * (1.0 + 1e-6))
-                h_v = 0.01
-                v_up = min(5.0, volatility + h_v)
-                v_dn = max(min_valid_vol, volatility - h_v)
-                if v_up <= v_dn:
+                # 計算 Vega (中央差分，端點嚴格夾限於 CRR/BS 合法區間內，使用離散股息後有效 q)
+                v_dn, v_up = self._american_vega_bounds(
+                    risk_free_rate, time_to_expiration, volatility,
+                    dividend_yield, discrete_dividends, steps=500, h_v=0.01
+                )
+                if (v_up - v_dn) <= 1e-12:
                     vega = 0.0
                 else:
                     vega_up = self.am_pricer.calculate_american_price(
@@ -935,11 +1039,12 @@ class GreeksCalculator:
                     denom_v = v_up - v_dn
                     vega = ((vega_up.american_price - vega_dn.american_price) / denom_v) * 0.01
                 
-                # 計算 Rho (中央差分，端點嚴格夾限於 [-0.1, 0.5] 並避免 r=-0.10 時 denom=0)
-                h_r = 0.01
-                r_up = min(0.5, risk_free_rate + h_r)
-                r_dn = max(-0.1, risk_free_rate - h_r)
-                if r_up <= r_dn:
+                # 計算 Rho (中央差分，端點夾限於 CRR 穩定區間與 S > PV(D)，維持 r_dn <= r <= r_up)
+                r_dn, r_up = self._american_rho_bounds(
+                    stock_price, risk_free_rate, time_to_expiration, volatility,
+                    dividend_yield, discrete_dividends, steps=500, h_r=0.01
+                )
+                if (r_up - r_dn) <= 1e-12:
                     rho = 0.0
                 else:
                     rho_up = self.am_pricer.calculate_american_price(
@@ -1029,6 +1134,10 @@ class GreeksCalculator:
                     else:  # put
                         term2 = risk_free_rate * strike_price * discount_factor * self.bs_calculator.normal_cdf(-d2)
                     theta_annual = term1 + term2 + (calc_dividend_yield * calc_stock_price * math.exp(-calc_dividend_yield * time_to_expiration) * self.bs_calculator.normal_cdf(d1) if option_type_lower == 'call' else -calc_dividend_yield * calc_stock_price * math.exp(-calc_dividend_yield * time_to_expiration) * self.bs_calculator.normal_cdf(-d1))
+                    # Discrete-dividend chain-rule correction: d(S_adj)/dt = -r * PV(D)
+                    pv_divs_theta = stock_price - calc_stock_price
+                    if discrete_dividends and pv_divs_theta > 0.0:
+                        theta_annual += -risk_free_rate * pv_divs_theta * delta
                     theta = theta_annual / 365.0
                 
                 # Vega

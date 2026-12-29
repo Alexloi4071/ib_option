@@ -3,7 +3,7 @@ from calculation_layer.portfolio_risk_evaluator import evaluate_portfolio_risk, 
 def test_portfolio_risk_reports_before_after_and_assignment_capital():
     result = evaluate_portfolio_risk([{"quantity": 2, "market_value": 1000, "greeks": {"delta": .5, "gamma": .1}}], {"strategy": "short_put", "strike": 90, "quantity": 1, "multiplier": 100, "greeks": {"delta": -.3}})
     assert result["before"]["delta"] == 1.0
-    assert result["after"]["delta"] == -29.0
+    assert result["after"]["delta"] == 31.0
     assert result["assignment_capital_required"] == 9000
     assert result["manual_review_required"]
     assert result["estimated_margin_requirement"] == 1800

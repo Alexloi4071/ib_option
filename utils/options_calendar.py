@@ -323,7 +323,10 @@ def next_standard_monthly_expiration(
 ) -> str:
     """Return the next future third-Friday option expiry, adjusted for holidays."""
     if isinstance(reference_date, datetime):
-        today = reference_date.date()
+        if reference_date.tzinfo is not None:
+            today = reference_date.astimezone(EASTERN).date()
+        else:
+            today = reference_date.date()
     elif isinstance(reference_date, date):
         today = reference_date
     else:

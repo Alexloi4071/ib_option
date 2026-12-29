@@ -14,6 +14,8 @@ from typing import Any, Dict, Optional
 
 
 DEFAULT_MAX_AGE_SECONDS = 900
+DEFAULT_DIAGNOSTIC_MAX_AGE_SECONDS = 900
+LIVE_OPTION_MAX_AGE_SECONDS = 60
 
 
 def utc_now() -> datetime:
