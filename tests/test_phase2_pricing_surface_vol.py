@@ -183,8 +183,8 @@ def test_0dte_filter_expired_premarket_conflict_and_pin_risk():
     assert exp_map[expired_str].suitability == "avoid"
     assert res_pre.recommended_expiry == next_str
 
-    # Afternoon 15:00 ET with conflicting signals must NOT treat as strong signal, and near-ATM triggers Pin Risk
-    res_pin = f.analyze(
+    # Afternoon 15:00 ET with conflicting signals must NOT treat as strong signal (recommends 1DTE -> no 0DTE pin risk)
+    res_conflict = f.analyze(
         "SPY",
         500.0,
         [today_str, next_str],
@@ -193,8 +193,21 @@ def test_0dte_filter_expired_premarket_conflict_and_pin_risk():
         current_hour_et=15,
         target_strike=501.0,
     )
-    assert res_pin.combined_signal == "conflicting"
-    assert res_pin.recommended_expiry == next_str
+    assert res_conflict.combined_signal == "conflicting"
+    assert res_conflict.recommended_expiry == next_str
+    assert res_conflict.pin_risk_active is False
+
+    # Afternoon 15:00 ET with aligned strong signal selecting 0DTE near ATM -> triggers Pin Risk
+    res_pin = f.analyze(
+        "SPY",
+        500.0,
+        [today_str, next_str],
+        vwap_signal="bullish",
+        orb_signal="long_call",
+        current_hour_et=15,
+        target_strike=501.0,
+    )
+    assert res_pin.recommended_dte == 0
     assert res_pin.pin_risk_active is True
     assert res_pin.pin_risk_warning == "PIN_RISK_CLOSE_BEFORE_1545_ET"
 

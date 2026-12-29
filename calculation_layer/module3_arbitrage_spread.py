@@ -406,6 +406,9 @@ class ArbitrageSpreadCalculator:
             from calculation_layer.module15_black_scholes import BlackScholesCalculator
             
             bs_calculator = BlackScholesCalculator()
+            # L-04: Reject bool values masquerading as numeric IV (True == 1.0)
+            if isinstance(atm_iv, bool) or isinstance(market_iv, bool):
+                raise ValueError("atm_iv and market_iv cannot be bool")
             if atm_iv is not None and atm_iv > 0:
                 iv_used = float(atm_iv)
                 iv_source = 'ATM IV (Module 17)'

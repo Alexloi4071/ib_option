@@ -207,6 +207,8 @@ class OptionCandidateComparator:
         selection_scope: str = "independent_strategies",
         risk_free_rate: float = 0.0,
         dividend_yield: float = 0.0,
+        borrow_rate: float = 0.0,
+        implied_rnd: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Return all contract evaluations plus compact per-strategy leaders."""
         # Older callers used the Module 24 labels ``Call``/``Put``.  Normalize
@@ -250,6 +252,21 @@ class OptionCandidateComparator:
                 expiry_payload.get("trading_days", expiry_payload.get("days")), default=0
             )
 
+            # W-05: Build strike -> corresponding Put mid/bid map for exact D > P ex-div early exercise check
+            put_price_by_strike: Dict[float, float] = {}
+            for _prow in self._records(expiry_payload.get("puts")):
+                _pk = self._positive_float(_prow.get("strike", _prow.get("strike_price")))
+                _pbid = self._nonnegative_float(_prow.get("bid"))
+                _pask = self._nonnegative_float(_prow.get("ask"))
+                _pmark = self._nonnegative_float(_prow.get("markPrice", _prow.get("mark_price", _prow.get("mid"))))
+                _ppx = (
+                    ((_pbid + _pask) / 2.0)
+                    if (_pbid is not None and _pask is not None and _pask >= _pbid and _pbid > 0)
+                    else (_pbid if _pbid and _pbid > 0 else _pmark)
+                )
+                if _pk is not None and _ppx is not None and _ppx > 0:
+                    put_price_by_strike[round(_pk, 4)] = float(_ppx)
+
             for strategy in STRATEGIES:
                 option_type, chain_key = OPTION_SIDE_BY_STRATEGY[strategy]
                 rows = self._records(expiry_payload.get(chain_key))
@@ -282,6 +299,9 @@ class OptionCandidateComparator:
                         evaluation_time=comparison_time,
                         risk_free_rate=risk_free_rate,
                         dividend_yield=dividend_yield,
+                        borrow_rate=borrow_rate,
+                        implied_rnd=implied_rnd,
+                        put_price_by_strike=put_price_by_strike,
                     )
                     if candidate is None:
                         skipped[strategy] += 1
@@ -418,6 +438,8 @@ class OptionCandidateComparator:
             selection_scope=selection_scope, limit=limit_per_strategy,
             risk_free_rate=float(risk_free_rate or 0.0),
             dividend_yield=float(dividend_yield or 0.0),
+            borrow_rate=float(borrow_rate or 0.0),
+            implied_rnd=implied_rnd,
         )
 
         def full_candidate(summary):
@@ -578,6 +600,9 @@ class OptionCandidateComparator:
         evaluation_time: Any,
         risk_free_rate: float = 0.0,
         dividend_yield: float = 0.0,
+        borrow_rate: float = 0.0,
+        implied_rnd: Optional[Dict[str, Any]] = None,
+        put_price_by_strike: Optional[Dict[float, float]] = None,
     ) -> Optional[Dict[str, Any]]:
         strike = self._positive_float(contract.get("strike", contract.get("strike_price")))
         if strike is None:
@@ -740,6 +765,12 @@ class OptionCandidateComparator:
             days_to_expiration=calendar_days,
             multiplier=multiplier,
             account_context=account_context,
+            risk_free_rate=risk_free_rate,
+            corresponding_put_price=(
+                put_price_by_strike.get(round(strike, 4))
+                if isinstance(put_price_by_strike, dict) and strategy == "short_call"
+                else None
+            ),
         )
         assignment_blockers = list(assignment.get("execution_blockers") or [])
         assignment_reviews = list(assignment.get("execution_review_reasons") or [])
@@ -843,6 +874,8 @@ class OptionCandidateComparator:
                 contractual_only=True,
                 risk_free_rate=float(contract.get("risk_free_rate") if contract.get("risk_free_rate") is not None else (risk_free_rate or 0.0)),
                 dividend_yield=float(contract.get("dividend_yield") if contract.get("dividend_yield") is not None else (dividend_yield or 0.0)),
+                borrow_rate=float(contract.get("borrow_rate") if contract.get("borrow_rate") is not None else (borrow_rate or 0.0)),
+                implied_rnd=implied_rnd,
             )
             if probability.get("status") != "available":
                 probability = None
@@ -1022,6 +1055,8 @@ class OptionCandidateComparator:
         days_to_expiration: int,
         multiplier: int,
         account_context: Optional[Mapping[str, Any]],
+        risk_free_rate: Optional[float] = None,
+        corresponding_put_price: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Assess short-leg assignment and early-exercise readiness.
 
@@ -1097,6 +1132,21 @@ class OptionCandidateComparator:
         else:
             deliverable_status = "unknown"
 
+        dividend_amount = OptionCandidateComparator._optional_float(
+            first_value("dividend_amount", "next_dividend_amount", "ex_dividend_amount")
+        )
+        corr_put = (
+            corresponding_put_price
+            if corresponding_put_price is not None
+            else OptionCandidateComparator._optional_float(
+                first_value("corresponding_put_price", "put_mid_price")
+            )
+        )
+        rfr_assign = (
+            risk_free_rate
+            if risk_free_rate is not None
+            else OptionCandidateComparator._optional_float(first_value("risk_free_rate"))
+        )
         risk = ShortOptionAnalyzer().assess_assignment_risk(
             stock_price=stock_price,
             strike_price=strike_price,
@@ -1107,6 +1157,9 @@ class OptionCandidateComparator:
             underlying_type=underlying_type,
             ex_dividend_date=str(ex_dividend_date) if ex_dividend_date is not None else None,
             valuation_date=str(valuation_date) if valuation_date is not None else None,
+            dividend_amount=dividend_amount,
+            corresponding_put_price=corr_put,
+            risk_free_rate=rfr_assign if rfr_assign is not None else 0.045,
         )
         risk_level = str(risk.get("assignment_risk_level") or risk.get("level") or "unknown")
         risk_score = OptionCandidateComparator._optional_float(risk.get("assignment_risk_score"))

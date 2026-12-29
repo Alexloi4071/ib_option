@@ -222,6 +222,7 @@ class ImpliedVolatilityCalculator:
         option_style: str = 'european',
         pricing_model: Optional[str] = None,
         american_steps: int = 500,
+        borrow_rate: float = 0.0,
     ) -> IVResult:
         """
         計算隱含波動率
@@ -286,6 +287,7 @@ class ImpliedVolatilityCalculator:
                 initial_guess=initial_guess,
                 calculation_date=calculation_date,
                 steps=american_steps,
+                borrow_rate=borrow_rate,
             )
 
         try:
@@ -325,6 +327,7 @@ class ImpliedVolatilityCalculator:
                     option_type=option_type,
                     dividend_yield=dividend_yield,
                     discrete_dividends=discrete_dividends,
+                    borrow_rate=borrow_rate,
                     log_validation_warnings=False,
                 )
 
@@ -442,6 +445,7 @@ class ImpliedVolatilityCalculator:
         initial_guess: Optional[float],
         calculation_date: Optional[str],
         steps: int,
+        borrow_rate: float = 0.0,
     ) -> IVResult:
         """Invert the American CRR price with a bracketed bisection solve.
 
@@ -480,7 +484,7 @@ class ImpliedVolatilityCalculator:
         # feasible volatility from the lattice spacing and retain the model's
         # configured lower bound as the floor.
         valid_dividends = dividends_before_expiration(discrete_dividends, time_to_expiration)
-        effective_dividend_yield = 0.0 if valid_dividends else float(dividend_yield or 0.0)
+        effective_dividend_yield = (0.0 if valid_dividends else float(dividend_yield or 0.0)) + float(borrow_rate or 0.0)
         dt = float(time_to_expiration) / tree_steps
         crr_floor = abs(float(risk_free_rate) - effective_dividend_yield) * math.sqrt(dt)
         low = max(float(self.min_volatility), crr_floor * (1.0 + 1e-6))
@@ -501,6 +505,7 @@ class ImpliedVolatilityCalculator:
                 dividend_yield=dividend_yield,
                 discrete_dividends=valid_dividends,
                 steps=tree_steps,
+                borrow_rate=borrow_rate,
             ).american_price
 
         high = float(self.max_volatility)

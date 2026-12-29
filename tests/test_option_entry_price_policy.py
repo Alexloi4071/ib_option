@@ -108,8 +108,8 @@ def test_bid_ask_estimates_are_kept_separate_from_execution_quotes():
 @pytest.mark.parametrize(
     "entry_side,quote,expected",
     [
-        ("buy", _fresh_quote(ask=1.10, bid=0.90, markPrice=1.00, lastPrice=1.05), (1.10, "ask")),
-        ("sell", _fresh_quote(ask=1.10, bid=0.90, markPrice=1.00, lastPrice=1.05), (0.90, "bid")),
+        ("buy", {"ask": 1.10, "bid": 0.90, "markPrice": 1.00, "lastPrice": 1.05, "_fresh": True}, (1.10, "ask")),
+        ("sell", {"ask": 1.10, "bid": 0.90, "markPrice": 1.00, "lastPrice": 1.05, "_fresh": True}, (0.90, "bid")),
         ("buy", {"bid": 0.90, "markPrice": 1.00, "lastPrice": 1.05}, (None, None)),
         ("sell", {"ask": 1.10, "markPrice": 1.00, "lastPrice": 1.05}, (None, None)),
     ],
@@ -117,8 +117,9 @@ def test_bid_ask_estimates_are_kept_separate_from_execution_quotes():
 def test_contract_entry_quote_resolver_fails_closed_without_entry_side_quote(
     entry_side, quote, expected
 ):
+    payload = _fresh_quote(**{k: v for k, v in quote.items() if k != "_fresh"}) if quote.get("_fresh") else quote
     assert OptionsAnalysisSystem._resolve_entry_quote_from_contract(
-        quote, entry_side=entry_side
+        payload, entry_side=entry_side
     ) == expected
 
 

@@ -1146,6 +1146,24 @@ def _apply_expected_value(row: Dict[str, Any], contract: Dict[str, Any], *, stra
             if contract.get('dividend_yield') is not None
             else (row.get('dividend_yield') if row.get('dividend_yield') is not None else 0.0)
         ),
+        borrow_rate=float(
+            contract.get('borrow_rate')
+            if contract.get('borrow_rate') is not None
+            else (
+                contract.get('borrow_rate_decimal')
+                if contract.get('borrow_rate_decimal') is not None
+                else (
+                    row.get('borrow_rate')
+                    if row.get('borrow_rate') is not None
+                    else (row.get('borrow_rate_decimal') or 0.0)
+                )
+            )
+        ),
+        implied_rnd=(
+            contract.get('implied_rnd')
+            if isinstance(contract.get('implied_rnd'), dict)
+            else row.get('implied_rnd')
+        ),
     )
     diagnostic_result = _EXPECTED_VALUE_ENGINE.evaluate_option_trade(**common_kwargs)
     contractual_result = _EXPECTED_VALUE_ENGINE.evaluate_option_trade(
@@ -1824,6 +1842,9 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
                 'underlying_price': contract_spot,
                 'risk_free_rate': row.get('risk_free_rate'),
                 'dividend_yield': row.get('dividend_yield'),
+                'borrow_rate': row.get('borrow_rate', row.get('borrow_rate_decimal')),
+                'borrow_rate_decimal': row.get('borrow_rate_decimal', row.get('borrow_rate')),
+                'implied_rnd': row.get('implied_rnd'),
                 'covered_status': assignment.get('covered_status'), 'deliverable': assignment.get('deliverable'),
                 'deliverable_status': assignment.get('deliverable_status'),
                 'underlying_shares_per_contract': (
@@ -1842,11 +1863,16 @@ def joint_decisions_from_rank_rows(candidates: List[Dict[str, Any]], *,
                     )
                 ),
             })
+        _borrow_val = _safe_float(basis_row.get('borrow_rate', basis_row.get('borrow_rate_decimal'))) or 0.0
         decisions[key] = build_joint_decision(
             converted, current_price=spot, forecast_volatility=sigma, forecast_source=source,
             direction_bias=direction_bias,
             direction_status='available' if direction_available else 'unavailable',
             direction_context=direction_context,
+            risk_free_rate=float(_safe_float(basis_row.get('risk_free_rate')) or 0.0),
+            dividend_yield=float(_safe_float(basis_row.get('dividend_yield')) or 0.0),
+            borrow_rate=_borrow_val,
+            implied_rnd=basis_row.get('implied_rnd') if isinstance(basis_row.get('implied_rnd'), dict) else None,
         )
         decisions[key]['underlying_price_basis'] = {
             'price': spot,

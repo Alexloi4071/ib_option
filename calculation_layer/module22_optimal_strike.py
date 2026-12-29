@@ -529,7 +529,8 @@ class OptimalStrikeCalculator:
             risk_free_rate=float(risk_free_rate or 0.0),
             dividend_yield=float(dividend_yield or 0.0),
             borrow_rate=float(borrow_rate or 0.0),
-            delta=analysis.delta,
+            # H-12: Pass signed option Delta (Put <= 0, Call >= 0), never unsigned abs(delta)
+            delta=(-abs(analysis.delta) if option_type == 'put' else abs(analysis.delta)),
         )
         if ev_result.get('status') != 'available':
             return
@@ -1025,6 +1026,7 @@ class OptimalStrikeCalculator:
                     dividend_yield=dividend_yield,
                     discrete_dividends=discrete_dividends,
                     option_style=option_style,
+                    borrow_rate=float(borrow_rate or 0.0) if 'borrow_rate' in locals() else 0.0,
                 )
 
                 corrected_iv = self._normalize_iv_decimal(iv_result.implied_volatility) if iv_result.converged else None
@@ -1227,6 +1229,23 @@ class OptimalStrikeCalculator:
 
                 logger.info(f"  開始批處理分析: 總共 {total_options} 個行使價，每批 {batch_size} 個")
 
+                # W-05: Build strike -> corresponding Put price lookup for Short Call ex-div D > P check
+                _put_mid_by_strike: Dict[float, float] = {}
+                for _prow in (option_chain.get('puts') or []):
+                    if not isinstance(_prow, dict):
+                        continue
+                    _pk = _coerce_optional_float(_prow.get('strike'))
+                    _pbid = _coerce_optional_float(_prow.get('bid'))
+                    _pask = _coerce_optional_float(_prow.get('ask'))
+                    _pmark = _coerce_optional_float(_prow.get('markPrice', _prow.get('mark_price')))
+                    _ppx = (
+                        ((_pbid + _pask) / 2.0)
+                        if (_pbid is not None and _pask is not None and _pask >= _pbid and _pbid > 0)
+                        else (_pbid if _pbid and _pbid > 0 else _pmark)
+                    )
+                    if _pk is not None and _ppx is not None and _ppx > 0:
+                        _put_mid_by_strike[round(float(_pk), 4)] = float(_ppx)
+
                 for batch_start in range(0, total_options, batch_size):
                     batch_end = min(batch_start + batch_size, total_options)
                     batch_options = selected_options[batch_start:batch_end]
@@ -1262,6 +1281,7 @@ class OptimalStrikeCalculator:
                             unavailable_iv=unavailable_iv, iv_by_contract=iv_by_contract,
                             uoa_bonus_allowed=uoa_bonus_allowed,
                             borrow_rate=borrow_rate,
+                            corresponding_put_price=_put_mid_by_strike.get(round(float(strike or 0.0), 4)),
                         )
 
                         if analysis:
@@ -1922,6 +1942,7 @@ class OptimalStrikeCalculator:
         iv_by_contract: Optional[dict] = None,
         uoa_bonus_allowed: bool = False,
         borrow_rate: float = 0.0,
+        corresponding_put_price: Optional[float] = None,
     ) -> Optional[StrikeAnalysis]:
         """Analyze one strike."""
         try:
@@ -2104,10 +2125,12 @@ class OptimalStrikeCalculator:
                     # European continuous-yield model for this one score input.
                     # This is diagnostic and does not verify the broker model.
                     from calculation_layer.module16_greeks import GreeksCalculator
-                    theta = self._get_greeks_calculator()._calculate_theta_annual(
+                    theta = self._get_greeks_calculator().calculate_theta(
                         current_price, strike, risk_free_rate, time_to_expiry,
-                        corrected_iv, option_type, dividend_yield,
-                    ) / 365.0
+                        corrected_iv, option_type, dividend_yield=dividend_yield,
+                        is_american=False, discrete_dividends=discrete_dividends,
+                        borrow_rate=borrow_rate,
+                    )
                     theta_source = 'local_black_scholes_theta_basis_fallback'
                     greek_unit_warnings.append('來源 Theta 日基準未驗證；評分改用本地歐式模型的日曆日 Theta，原值另存。')
 
@@ -2205,6 +2228,15 @@ class OptimalStrikeCalculator:
             analysis.greek_unit_warnings = greek_unit_warnings
 
             if is_short_strategy:
+                _upcoming_div_amt = None
+                if discrete_dividends:
+                    _t_lim = float(time_to_expiration_years) if time_to_expiration_years is not None else (float(days_to_expiration) / 365.0)
+                    _valid_divs = sorted(
+                        [(float(t_d), float(amt)) for t_d, amt in discrete_dividends if 0 < float(t_d) <= _t_lim and float(amt) > 0],
+                        key=lambda x: x[0],
+                    )
+                    if _valid_divs:
+                        _upcoming_div_amt = _valid_divs[0][1]
                 assignment_risk = self._get_short_option_analyzer().assess_assignment_risk(
                     stock_price=current_price,
                     strike_price=strike,
@@ -2215,6 +2247,9 @@ class OptimalStrikeCalculator:
                     underlying_type=underlying_type,
                     ex_dividend_date=ex_dividend_date,
                     valuation_date=valuation_date,
+                    dividend_amount=_upcoming_div_amt,
+                    corresponding_put_price=corresponding_put_price if option_type == 'call' else None,
+                    risk_free_rate=risk_free_rate,
                 )
                 analysis.assignment_risk = assignment_risk
                 analysis.assignment_risk_level = str(

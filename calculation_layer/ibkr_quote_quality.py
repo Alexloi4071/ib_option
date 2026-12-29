@@ -4,7 +4,11 @@ from datetime import datetime, time, timezone
 from typing import Any, Dict
 from zoneinfo import ZoneInfo
 
-from data_layer.freshness import DEFAULT_MAX_AGE_SECONDS, assess_freshness
+from data_layer.freshness import (
+    DEFAULT_MAX_AGE_SECONDS,
+    LIVE_OPTION_MAX_AGE_SECONDS,
+    assess_freshness,
+)
 from utils.options_calendar import previous_trading_day, trading_days_between
 
 
@@ -156,6 +160,7 @@ def normalize_open_interest_provenance(row: Dict[str, Any]) -> Dict[str, Any]:
 def assess_ibkr_quote(
     row: Dict[str, Any], *, max_age_seconds: int | None = None, now: Any = None
 ) -> Dict[str, Any]:
+    explicit_max_age = max_age_seconds is not None
     if max_age_seconds is None:
         try:
             from config.settings import settings
@@ -216,11 +221,17 @@ def assess_ibkr_quote(
         or row.get("observed_at")
         or row.get("captured_at")
     )
+    # W-01 / S-03: Enforce strict 60-second freshness gate for live RTH executable option quotes
+    effective_max_age = (
+        min(int(max_age_seconds), LIVE_OPTION_MAX_AGE_SECONDS)
+        if (live_market_data and not explicit_max_age)
+        else int(max_age_seconds)
+    )
     quote_freshness = assess_freshness(
         row.get("source_timestamp") or row.get("quote_source_timestamp"),
         row.get("quote_observed_at") or row.get("observed_at") or row.get("captured_at"),
         now=now,
-        max_age_seconds=max_age_seconds,
+        max_age_seconds=effective_max_age,
         allow_observation_only=is_live_ibkr,
     )
     oi_age = row.get("open_interest_age_days")

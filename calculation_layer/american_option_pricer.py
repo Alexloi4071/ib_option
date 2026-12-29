@@ -108,7 +108,8 @@ class AmericanOptionPricer:
                             S: float, K: float, T: float, r: float, 
                             sigma: float, option_type: str = 'call', 
                             q: float = 0.0, discrete_dividends: Optional[list] = None, 
-                            steps: int = 500, borrow_rate: float = 0.0) -> Tuple[float, float, float, float]:
+                            steps: int = 500, borrow_rate: float = 0.0,
+                            _skip_exdiv_theta_fd: bool = False) -> Tuple[float, float, float, float]:
         """
         使用 Numpy 向量化的 Cox-Ross-Rubinstein (CRR) 二叉樹模型計算美式期權定價與 Greeks
         
@@ -288,16 +289,28 @@ class AmericanOptionPricer:
             gamma = (delta_up - delta_down) / gamma_h if gamma_h != 0 else 0
             
             # 3. Theta: 取 t=2 推至 t=0
-            # When an ex-dividend occurs within (0, 2*dt] and t=0 hits the early-exercise
-            # boundary (f0 > hold_val_step0), (f2_1 - f0)/(2*dt) differentiates the discrete
-            # ex-dividend step jump and blows up; measure continuation theta from hold_val_step0.
-            has_div_in_2dt = any(0.0 < t_div <= 2.0 * dt for t_div, _ in valid_divs)
-            if (
-                has_div_in_2dt
-                and hold_val_step0 is not None
-                and f0 > hold_val_step0 + 1e-12
-            ):
-                theta_annual = (f2_1 - hold_val_step0) / (2 * dt) if dt != 0 else 0.0
+            # H-01 / P0-07: Whenever any discrete ex-dividend falls inside (0, 2*dt],
+            # node (step=2, j=1) sits AFTER the ex-dividend jump while t=0 sits BEFORE it
+            # (even when early exercise occurs at step=1 rather than step=0!).
+            # Use a sub-step forward difference strictly BEFORE the earliest ex-dividend date
+            # so neither endpoint crosses the discrete dividend discontinuity.
+            divs_in_2dt = [t_div for t_div, _ in valid_divs if 0.0 < t_div <= 2.0 * dt]
+            if divs_in_2dt and not _skip_exdiv_theta_fd:
+                eps_t = min(0.25 * min(divs_in_2dt), 0.25 / 365.0)
+                if eps_t > 1e-8 and (T - eps_t) > 1e-8:
+                    shifted_divs = [(t_div - eps_t, amt) for t_div, amt in valid_divs if (t_div - eps_t) > 0.0]
+                    f_eps, _, _, _ = self.price_binomial_tree(
+                        S=S, K=K, T=T - eps_t, r=r, sigma=sigma,
+                        option_type=option_type, q=q,
+                        discrete_dividends=shifted_divs,
+                        steps=steps, borrow_rate=borrow_rate,
+                        _skip_exdiv_theta_fd=True,
+                    )
+                    theta_annual = (f_eps - f0) / eps_t
+                elif hold_val_step0 is not None and f0 > hold_val_step0 + 1e-12:
+                    theta_annual = (f2_1 - hold_val_step0) / (2 * dt) if dt != 0 else 0.0
+                else:
+                    theta_annual = (f2_1 - f0) / (2 * dt) if dt != 0 else 0.0
             else:
                 theta_annual = (f2_1 - f0) / (2 * dt) if dt != 0 else 0.0
             # Theta is reported on the same actual/365 calendar-day basis as

@@ -11,12 +11,14 @@ import logging
 import math
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 
 logger = logging.getLogger(__name__)
+_ET_TZ = ZoneInfo("America/New_York")
 
 
 ESTIMATOR_ORDER = [
@@ -136,13 +138,17 @@ class HistoricalVolatilityCalculator:
         if calculation_date is None:
             calculation_date = datetime.now().strftime("%Y-%m-%d")
 
-        if not self._validate_inputs(price_series, window):
+        # H-22 & M-11: Clean invalid/non-positive Close values BEFORE _validate_inputs and tail(window + 1)
+        if price_series is None or (hasattr(price_series, 'empty') and price_series.empty):
             raise ValueError("Invalid inputs for historical-volatility calculation")
-
-        # H-22: Clean invalid/non-positive Close values BEFORE taking tail(window + 1)
+        if not isinstance(window, int) or isinstance(window, bool) or window < 2:
+            raise ValueError("Invalid inputs for historical-volatility calculation")
         normalized_all = self._normalize_price_input(price_series)
         valid_close_mask = np.isfinite(normalized_all['Close']) & (normalized_all['Close'] > 0)
-        normalized = normalized_all.loc[valid_close_mask].tail(window + 1)
+        cleaned_all = normalized_all.loc[valid_close_mask]
+        if not self._validate_inputs(cleaned_all, window):
+            raise ValueError("Invalid inputs for historical-volatility calculation")
+        normalized = cleaned_all.tail(window + 1)
         close_series = normalized['Close']
         if len(close_series) < window + 1 or not np.isfinite(close_series).all():
             raise ValueError(f"HV window {window} requires {window + 1} consecutive valid closes")
@@ -304,49 +310,93 @@ class HistoricalVolatilityCalculator:
         *,
         min_bars_per_day: int = 10,
     ) -> Dict[str, Any]:
-        """Compute daily intraday Realized Variance (RV) and Bipower Variation (BV)
-        from 5-min RTH bars to separate continuous volatility C_t from jump variance J_t (Phase 1).
+        """Compute daily intraday Realized Variance (RV), Bipower Variation (BV) with BNS M/(M-1)
+        finite-sample correction, and close-to-open overnight jump variance (Phase 1 / H-07).
         """
         if not isinstance(intraday_bars, pd.DataFrame) or intraday_bars.empty:
             return {"status": "unavailable", "reason": "empty_intraday_bars"}
 
         cols = {str(c).lower(): c for c in intraday_bars.columns}
         close_col = cols.get("close")
+        open_col = cols.get("open")
         if close_col is None:
             return {"status": "unavailable", "reason": "missing_close_column"}
 
-        df = intraday_bars[[close_col]].copy()
+        use_cols = [close_col] + ([open_col] if open_col and open_col != close_col else [])
+        df = intraday_bars[use_cols].copy()
         df["Close"] = pd.to_numeric(df[close_col], errors="coerce")
+        if open_col:
+            df["Open"] = pd.to_numeric(df[open_col], errors="coerce")
         df = df[np.isfinite(df["Close"]) & (df["Close"] > 0)]
         if len(df) < min_bars_per_day:
             return {"status": "unavailable", "reason": "insufficient_intraday_bars"}
 
+        # H-07: Convert timestamps to America/New_York, sort chronologically, and deduplicate
         idx = pd.to_datetime(df.index, errors="coerce")
         valid_idx = ~idx.isna()
         df = df.loc[valid_idx].copy()
-        df["_session_date"] = idx[valid_idx].date
+        idx_clean = idx[valid_idx]
+        if getattr(idx_clean, "tz", None) is not None:
+            idx_et = idx_clean.tz_convert(_ET_TZ)
+        else:
+            idx_et = idx_clean
+        df.index = idx_et
+        df = df.sort_index()
+        df = df[~df.index.duplicated(keep="last")]
+        df["_session_date"] = df.index.date
+
+        session_groups = [
+            (session_day, grp)
+            for session_day, grp in df.groupby("_session_date", sort=True)
+            if len(grp) >= min_bars_per_day
+        ]
+        if not session_groups:
+            return {"status": "unavailable", "reason": "no_valid_intraday_sessions"}
+        median_bars = float(np.median([len(grp) for _, grp in session_groups]))
+        partial_floor = max(int(min_bars_per_day), int(round(0.65 * median_bars)))
+        full_groups = [(d, g) for d, g in session_groups if len(g) >= partial_floor]
+        if full_groups:
+            session_groups = full_groups
 
         daily_rv: List[float] = []
         daily_bv: List[float] = []
         daily_c: List[float] = []
         daily_j: List[float] = []
+        daily_overnight_var: List[float] = []
+        daily_total_var: List[float] = []
         session_dates: List[str] = []
+        prev_session_close: Optional[float] = None
 
-        for session_day, grp in df.groupby("_session_date", sort=True):
+        for session_day, grp in session_groups:
             closes = grp["Close"].to_numpy(dtype=float)
-            if len(closes) < min_bars_per_day:
-                continue
             rets = np.diff(np.log(closes))
-            if len(rets) < 2:
+            m = len(rets)
+            if m < 2:
                 continue
             rv_t = float(np.sum(rets * rets))
-            bv_t = float((math.pi / 2.0) * np.sum(np.abs(rets[1:]) * np.abs(rets[:-1])))
+            # H-07: Barndorff-Nielsen & Shephard finite-sample factor M / (M - 1)
+            bv_t = float((math.pi / 2.0) * (m / float(m - 1)) * np.sum(np.abs(rets[1:]) * np.abs(rets[:-1])))
             c_t = min(rv_t, bv_t)
             j_t = max(0.0, rv_t - bv_t)
+
+            first_px = (
+                float(grp["Open"].iloc[0])
+                if ("Open" in grp.columns and np.isfinite(grp["Open"].iloc[0]) and grp["Open"].iloc[0] > 0)
+                else float(closes[0])
+            )
+            if prev_session_close is not None and prev_session_close > 0 and first_px > 0:
+                overnight_ret = math.log(first_px / prev_session_close)
+                ovn_var = overnight_ret * overnight_ret
+            else:
+                ovn_var = 0.0
+            prev_session_close = float(closes[-1])
+
             daily_rv.append(rv_t)
             daily_bv.append(bv_t)
             daily_c.append(c_t)
             daily_j.append(j_t)
+            daily_overnight_var.append(ovn_var)
+            daily_total_var.append(rv_t + ovn_var)
             session_dates.append(str(session_day))
 
         if not daily_rv:
@@ -356,6 +406,8 @@ class HistoricalVolatilityCalculator:
         mean_bv = float(np.mean(daily_bv))
         mean_c = float(np.mean(daily_c))
         mean_j = float(np.mean(daily_j))
+        mean_ovn = float(np.mean(daily_overnight_var))
+        mean_total = float(np.mean(daily_total_var))
         ann = float(self.trading_days_per_year)
         return {
             "status": "available",
@@ -363,13 +415,17 @@ class HistoricalVolatilityCalculator:
             "start_date": session_dates[0],
             "end_date": session_dates[-1],
             "daily_realized_variance": round(mean_rv, 8),
+            "daily_overnight_variance": round(mean_ovn, 8),
+            "daily_total_variance": round(mean_total, 8),
             "daily_bipower_variation": round(mean_bv, 8),
             "daily_continuous_variance": round(mean_c, 8),
             "daily_jump_variance": round(mean_j, 8),
             "rv_annualized": round(math.sqrt(max(mean_rv, 0.0) * ann), 6),
+            "rv_total_with_overnight_annualized": round(math.sqrt(max(mean_total, 0.0) * ann), 6),
             "continuous_vol_annualized": round(math.sqrt(max(mean_c, 0.0) * ann), 6),
             "jump_vol_annualized": round(math.sqrt(max(mean_j, 0.0) * ann), 6),
             "jump_share": round(mean_j / mean_rv, 4) if mean_rv > 0 else 0.0,
+            "daily_total_variance_annualized_series": [round(v * ann, 8) for v in daily_total_var],
         }
 
     def get_iv_recommendation(

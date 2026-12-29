@@ -52,6 +52,18 @@ app = FastAPI(
 )
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+_ANALYSIS_SEMAPHORE = threading.Semaphore(2)
+
+
+def _is_web_v3_enabled() -> bool:
+    """Enforce OPTION_WEB_ENABLE inside web_v3.app so direct uvicorn launch cannot bypass gate (H-05)."""
+    if os.environ.get("OPTION_WEB_ENABLE", "").strip() == "1":
+        return True
+    # Allow explicit in-process pytest TestClient runs unless explicitly disabled
+    if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("OPTION_WEB_ENABLE", "").strip() != "0":
+        return True
+    return False
+
 
 def _new_nonce() -> str:
     return base64.b64encode(os.urandom(16)).decode("ascii")
@@ -59,6 +71,11 @@ def _new_nonce() -> str:
 
 @app.middleware("http")
 async def security_headers_and_fetch_metadata(request: Request, call_next):
+    if not _is_web_v3_enabled():
+        return JSONResponse(
+            {"detail": "Web UI is disabled by default (H-05). Set OPTION_WEB_ENABLE=1 to enable."},
+            status_code=503,
+        )
     # Fetch Metadata resource isolation (blocks cross-site non-navigate API requests)
     site = request.headers.get("sec-fetch-site")
     mode = request.headers.get("sec-fetch-mode")
@@ -354,7 +371,14 @@ def _resolve_ibkr_paper_target() -> tuple[str, int]:
     try:
         from config.settings import settings
         host = str(getattr(settings, "IBKR_HOST", "127.0.0.1") or "127.0.0.1")
-        port = int(getattr(settings, "IBKR_PAPER_PORT", getattr(settings, "IBKR_PORT", 4002)) or 4002)
+        port = int(
+            getattr(
+                settings,
+                "IBKR_PORT_PAPER",
+                getattr(settings, "IBKR_PAPER_PORT", getattr(settings, "IBKR_PORT", 4002)),
+            )
+            or 4002
+        )
         return host, port
     except Exception:
         return "127.0.0.1", 4002
@@ -406,13 +430,13 @@ def api_analyze_expirations(ticker: str = Query(..., min_length=1, max_length=15
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
-        raise HTTPException(status_code=504, detail="IBKR Paper 4002 查詢到期日逾時（20 秒）") from exc
+        raise HTTPException(status_code=504, detail=f"IBKR Paper ({ib_port}) 查詢到期日逾時（20 秒）") from exc
     if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "無法連線至 IBKR Paper 4002").strip().splitlines()[-1]
+        detail = (proc.stderr or proc.stdout or f"無法連線至 IBKR Paper ({ib_port})").strip().splitlines()[-1]
         raise HTTPException(status_code=503, detail=detail)
     try:
         payload = json.loads(proc.stdout.strip().splitlines()[-1])
-        return {"ticker": symbol, "expirations": payload.get("expirations", []), "source": "ibkr_paper_4002"}
+        return {"ticker": symbol, "expirations": payload.get("expirations", []), "source": f"ibkr_paper_{ib_port}"}
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"解析到期日失敗: {type(exc).__name__}") from exc
 
@@ -434,29 +458,39 @@ def _execute_analysis_job(job_id: str, ticker: str, expiration: Optional[str], u
     if use_ibkr:
         cmd.append("--use-ibkr")
 
-    with _JOBS_LOCK:
-        _ANALYSIS_JOBS[job_id]["status"] = "running"
-        _ANALYSIS_JOBS[job_id]["started_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with _ANALYSIS_SEMAPHORE:
+        with _JOBS_LOCK:
+            job_entry = _ANALYSIS_JOBS.get(job_id)
+            if job_entry is None:
+                return
+            job_entry["status"] = "running"
+            job_entry["started_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
-    try:
-        proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=240, check=False)
-        result = _read_json_if_exists(out_json)
-        with _JOBS_LOCK:
-            _ANALYSIS_JOBS[job_id]["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            _ANALYSIS_JOBS[job_id]["returncode"] = proc.returncode
-            if result is not None:
-                _ANALYSIS_JOBS[job_id]["result"] = result
-                _ANALYSIS_JOBS[job_id]["status"] = "completed" if proc.returncode == 0 else "error"
-                if proc.returncode != 0:
-                    _ANALYSIS_JOBS[job_id]["error"] = result.get("message") or "分析執行失敗"
-            else:
-                _ANALYSIS_JOBS[job_id]["status"] = "error"
-                _ANALYSIS_JOBS[job_id]["error"] = (proc.stderr or proc.stdout or "未知錯誤").strip()[-400:]
-    except Exception as exc:
-        with _JOBS_LOCK:
-            _ANALYSIS_JOBS[job_id]["status"] = "error"
-            _ANALYSIS_JOBS[job_id]["error"] = f"{type(exc).__name__}: {exc}"
-            _ANALYSIS_JOBS[job_id]["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        try:
+            proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=240, check=False)
+            result = _read_json_if_exists(out_json)
+            with _JOBS_LOCK:
+                job_entry = _ANALYSIS_JOBS.get(job_id)
+                if job_entry is None:
+                    return
+                job_entry["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                job_entry["returncode"] = proc.returncode
+                if result is not None:
+                    job_entry["result"] = result
+                    job_entry["status"] = "completed" if proc.returncode == 0 else "error"
+                    if proc.returncode != 0:
+                        job_entry["error"] = result.get("message") or "分析執行失敗"
+                else:
+                    job_entry["status"] = "error"
+                    job_entry["error"] = (proc.stderr or proc.stdout or "未知錯誤").strip()[-400:]
+        except Exception as exc:
+            with _JOBS_LOCK:
+                job_entry = _ANALYSIS_JOBS.get(job_id)
+                if job_entry is None:
+                    return
+                job_entry["status"] = "error"
+                job_entry["error"] = f"{type(exc).__name__}: {exc}"
+                job_entry["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 @app.post("/api/analyze/run")
@@ -470,13 +504,18 @@ def api_analyze_run(payload: AutoAnalyzeRequest):
 
     job_id = uuid.uuid4().hex[:12]
     with _JOBS_LOCK:
-        # S-04: Evict oldest completed/errored jobs when _ANALYSIS_JOBS exceeds cap.
+        # H-05: Evict ONLY terminal (completed/error) jobs; never evict queued/running jobs (return 429 instead).
         while len(_ANALYSIS_JOBS) >= _MAX_ANALYSIS_JOBS:
-            oldest_key = next(
+            oldest_terminal = next(
                 (k for k, v in _ANALYSIS_JOBS.items() if v.get("status") in {"completed", "error"}),
-                next(iter(_ANALYSIS_JOBS)),
+                None,
             )
-            _ANALYSIS_JOBS.pop(oldest_key, None)
+            if oldest_terminal is None:
+                raise HTTPException(
+                    status_code=429,
+                    detail="分析佇列已滿（活動任務達上限），請稍後再試",
+                )
+            _ANALYSIS_JOBS.pop(oldest_terminal, None)
         _ANALYSIS_JOBS[job_id] = {
             "job_id": job_id,
             "ticker": symbol,

@@ -109,11 +109,11 @@ def is_third_friday(date: Union[str, datetime]) -> bool:
             dt = dt.astimezone(ZoneInfo("America/New_York"))
 
     target_date = dt.date() if isinstance(dt, datetime) else dt
-    # Standard third Friday
-    if target_date.weekday() == 4 and 15 <= target_date.day <= 21:
-        return True
-    # Good Friday Thursday-adjusted monthly OPEX (third Friday is a NYSE holiday)
-    if target_date.weekday() == 3 and 14 <= target_date.day <= 20:
+    # H-06: Always check NYSE holiday calendar first so Good Friday (closed market) returns False
+    # while Thursday-before-Good-Friday monthly OPEX returns True!
+    if (target_date.weekday() == 4 and 15 <= target_date.day <= 21) or (
+        target_date.weekday() == 3 and 14 <= target_date.day <= 20
+    ):
         try:
             from utils.options_calendar import next_standard_monthly_expiration
             expected = next_standard_monthly_expiration(
@@ -121,7 +121,7 @@ def is_third_friday(date: Union[str, datetime]) -> bool:
             )
             return expected == target_date.isoformat()
         except Exception:
-            return False
+            return target_date.weekday() == 4 and 15 <= target_date.day <= 21
     return False
 
 

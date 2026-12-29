@@ -14,6 +14,9 @@ import logging
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 import math
+from zoneinfo import ZoneInfo
+
+_ET_TZ = ZoneInfo("America/New_York")
 
 from calculation_layer.volatility_units import percent_vol, relative_iv_fit
 from utils.option_contract_terms import resolve_contract_multiplier
@@ -460,11 +463,13 @@ class ShortOptionAnalyzer:
             )
 
             if option_kind == 'call':
-                valuation_dt = self._parse_optional_date(valuation_date) or datetime.now()
+                valuation_dt = self._parse_optional_date(valuation_date) or datetime.now(_ET_TZ).replace(tzinfo=None)
                 ex_dividend_dt = self._parse_optional_date(ex_dividend_date)
                 if ex_dividend_dt is not None:
                     ex_dividend_days = (ex_dividend_dt.date() - valuation_dt.date()).days
-                    if 0 <= ex_dividend_days <= max(days_to_expiration, 0):
+                    # M-04: On ex-dividend day (ex_dividend_days == 0), stock already trades ex-div;
+                    # early exercise to capture dividend is only relevant strictly BEFORE ex-div (1 <= days <= dte).
+                    if 1 <= ex_dividend_days <= max(days_to_expiration, 0):
                         risk_points += 1
                         ex_dividend_score = 25.0 if ex_dividend_days <= 2 else 15.0
                         reasons.append('Ex-dividend date occurs before expiration.')
@@ -606,6 +611,11 @@ class ShortOptionAnalyzer:
             )
 
         if option_type == 'call':
+            if str(ex_dividend_risk).lower() == 'critical':
+                return (
+                    'CRITICAL_EXDIV_ASSIGNMENT_RISK: dividend exceeds remaining put/carry protection; '
+                    'close or roll the short call before ex-dividend date to avoid immediate assignment.'
+                )
             if str(ex_dividend_risk).lower() == 'high':
                 return (
                     'Dividend capture plus thin remaining time value can make exercise '

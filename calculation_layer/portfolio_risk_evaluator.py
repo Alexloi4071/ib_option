@@ -43,9 +43,25 @@ def apply_ibkr_margin_snapshot(risk: Dict[str, Any], snapshot: Dict[str, Any] | 
     })
     headroom_base = excess if excess is not None else available
     if headroom_base is not None:
+        try:
+            headroom_base = float(headroom_base)
+        except (TypeError, ValueError):
+            headroom_base = float("nan")
+        if not math.isfinite(headroom_base):
+            result['margin_headroom_before_estimate'] = None
+            result['margin_headroom_after_estimate'] = None
+            result['margin_headroom_status'] = 'blocked'
+            breaches = list(result.get('risk_breaches') or [])
+            if 'margin_headroom_invalid' not in breaches:
+                breaches.append('margin_headroom_invalid')
+            result['risk_breaches'] = breaches
+            result['risk_status'] = 'blocked'
+            return result
         raw_estimated = result.get('estimated_margin_requirement')
         try:
             estimated = float(raw_estimated) if raw_estimated is not None else None
+            if estimated is not None and not math.isfinite(estimated):
+                estimated = None
         except (TypeError, ValueError):
             estimated = None
         headroom_value = values.get('ExcessLiquidity') or values.get('AvailableFunds')
@@ -151,7 +167,20 @@ def apply_ibkr_margin_delta(risk: Dict[str, Any], delta: Dict[str, Any] | None) 
         return result
     headroom = result.get('margin_headroom_before_estimate')
     if headroom is not None:
-        result['margin_headroom_after_broker_delta'] = float(headroom) - margin_change
+        try:
+            headroom_f = float(headroom)
+        except (TypeError, ValueError):
+            headroom_f = float("nan")
+        # H-03: Fail-closed when broker headroom or delta is non-finite (NaN / Inf)
+        if not math.isfinite(headroom_f) or not math.isfinite(margin_change):
+            result['margin_headroom_after_broker_delta'] = None
+            result['risk_status'] = 'blocked'
+            breaches = list(result.get('risk_breaches') or [])
+            if 'broker_margin_headroom_invalid' not in breaches:
+                breaches.append('broker_margin_headroom_invalid')
+            result['risk_breaches'] = breaches
+            return result
+        result['margin_headroom_after_broker_delta'] = headroom_f - margin_change
         if result['margin_headroom_after_broker_delta'] < 0:
             result['risk_status'] = 'blocked'
             breaches = list(result.get('risk_breaches') or [])
@@ -336,7 +365,9 @@ def evaluate_portfolio_risk(
     scope_currency = 'USD'
 
     def normalized_currency(row: Dict[str, Any]) -> str:
-        return str(row.get('currency') or scope_currency).strip().upper()
+        # H-03: Never silently coerce missing currency into 'USD' (prevents HKD/JPY stocks merging into USD Delta).
+        raw_ccy = str(row.get('currency') or '').strip().upper()
+        return raw_ccy if raw_ccy else 'UNKNOWN'
 
     in_scope_rows = [row for row in rows if normalized_currency(row) == scope_currency]
     out_of_scope_rows = [
@@ -364,9 +395,9 @@ def evaluate_portfolio_risk(
             2,
         )
     currencies = {normalized_currency(row) for row in rows}
-    candidate_currency = str((candidate or {}).get("currency") or "").upper()
+    candidate_currency = str((candidate or {}).get("currency") or "").strip().upper()
     if candidate and not candidate_currency:
-        candidate_currency = scope_currency
+        candidate_currency = 'UNKNOWN'
     if candidate:
         currencies.add(candidate_currency)
 
@@ -382,11 +413,11 @@ def evaluate_portfolio_risk(
         quantity = float(row.get("quantity") or (1 if candidate_row else 0))
         if not math.isfinite(quantity):
             quantity = 0.0
-        # P0-14: negate candidate option Greeks when candidate is a short strategy.
+        # P0-14 & L-02: negate candidate option Greeks when candidate is a short strategy or covered_call.
         if candidate_row:
             cand_strat = str(row.get("strategy") or "").strip().lower().replace(" ", "_")
             cand_side = str(row.get("side") or "").strip().lower()
-            if cand_strat.startswith("short") or cand_side == "short":
+            if cand_strat.startswith("short") or cand_strat == "covered_call" or cand_side == "short":
                 quantity = -abs(quantity)
         is_stock = (not is_option) and str(row.get("security_type") or "").upper() == "STK"
         scaled: Dict[str, float] = {}

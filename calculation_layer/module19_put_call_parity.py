@@ -402,7 +402,8 @@ class PutCallParityValidator:
         dividend_yield: float = 0.0,
         market_call_price: Optional[float] = None,
         market_put_price: Optional[float] = None,
-        calculation_date: Optional[str] = None
+        calculation_date: Optional[str] = None,
+        borrow_rate: float = 0.0,
     ) -> ParityResult:
         """
         使用 Black-Scholes 理論價格驗證 Parity（支持股息調整）
@@ -438,7 +439,8 @@ class PutCallParityValidator:
                     time_to_expiration=time_to_expiration,
                     volatility=volatility,
                     option_type='call',
-                    dividend_yield=dividend_yield
+                    dividend_yield=dividend_yield,
+                    borrow_rate=borrow_rate,
                 )
                 call_price = call_result.option_price
                 logger.info(f"  使用 BS 理論 Call 價格: ${call_price:.4f}")
@@ -454,7 +456,8 @@ class PutCallParityValidator:
                     time_to_expiration=time_to_expiration,
                     volatility=volatility,
                     option_type='put',
-                    dividend_yield=dividend_yield
+                    dividend_yield=dividend_yield,
+                    borrow_rate=borrow_rate,
                 )
                 put_price = put_result.option_price
                 logger.info(f"  使用 BS 理論 Put 價格: ${put_price:.4f}")
@@ -471,7 +474,8 @@ class PutCallParityValidator:
                 risk_free_rate=risk_free_rate,
                 time_to_expiration=time_to_expiration,
                 dividend_yield=dividend_yield,
-                calculation_date=calculation_date
+                calculation_date=calculation_date,
+                borrow_rate=borrow_rate,
             )
             
         except Exception as e:

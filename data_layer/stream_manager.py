@@ -378,7 +378,9 @@ class SubscriptionManager:
             if existing:
                 existing.references += 1
                 return SubscriptionLease(existing.key, existing.consumer, existing.request_token, existing.references)
-            if len({lease.key for lease in self._leases.values()}) >= self.max_concurrent:
+            # C-05: Sharing an already-active contract key consumes 0 additional broker lines.
+            active_keys = {lease.key for lease in self._leases.values()}
+            if key not in active_keys and len(active_keys) >= self.max_concurrent:
                 raise RuntimeError("market_data_subscription_capacity_reached")
             lease = SubscriptionLease(key, owner, request_token or f"{key.con_id}:{key.tick_type}:{key.account}")
             self._leases[(key, owner)] = lease
@@ -413,6 +415,13 @@ class SubscriptionManager:
                 if not any(existing.key == key for existing in self._leases.values()):
                     cancelled.append(token)
         return cancelled
+
+    def release_all(self) -> list[str]:
+        """Clear all tracked leases (e.g. on broker disconnect)."""
+        with self._lock:
+            tokens = list({lease.request_token for lease in self._leases.values()})
+            self._leases.clear()
+            return tokens
 
     def active_count(self) -> int:
         with self._lock:

@@ -124,6 +124,8 @@ class ScannerService:
         self._analysis_lock = asyncio.Lock()
         self._connection_lock = asyncio.Lock()
         self._option_chain_definitions = {}
+        from data_layer.stream_manager import SubscriptionManager
+        self.subscription_manager = SubscriptionManager()
         # Phase 7 read-only cross-ticker workflow output.  This is kept
         # separate from legacy opportunity rows so diagnostic rankings cannot
         # be mistaken for executable orders.
@@ -245,6 +247,45 @@ class ScannerService:
         self._loop_task = asyncio.create_task(self.run_loop(selected_strategies))
         logger.info(f"Scanner started with strategies: {selected_strategies}")
 
+    def _scanner_sub_mgr(self):
+        shared = getattr(self, '_shared_ibkr_client', None)
+        mgr = getattr(shared, 'subscription_manager', None) if shared is not None else None
+        if mgr is not None:
+            return mgr
+        if not hasattr(self, 'subscription_manager') or self.subscription_manager is None:
+            from data_layer.stream_manager import SubscriptionManager
+            self.subscription_manager = SubscriptionManager()
+        return self.subscription_manager
+
+    @staticmethod
+    def _scanner_contract_key(contract) -> str:
+        con_id = getattr(contract, 'conId', 0)
+        if con_id:
+            return str(con_id)
+        return (
+            f"{str(getattr(contract, 'symbol', '') or '').upper()}:"
+            f"{str(getattr(contract, 'secType', '') or '').upper()}:"
+            f"{str(getattr(contract, 'lastTradeDateOrContractMonth', '') or '')}:"
+            f"{str(getattr(contract, 'strike', '') or '')}:"
+            f"{str(getattr(contract, 'right', '') or '')}"
+        )
+
+    def _acquire_scanner_lease(self, contract, tick_type: str, consumer: str):
+        mgr = self._scanner_sub_mgr()
+        return mgr.acquire(con_id=self._scanner_contract_key(contract), tick_type=tick_type, consumer=consumer)
+
+    def _release_scanner_lease(self, contract, tick_type: str, consumer: str):
+        mgr = self._scanner_sub_mgr()
+        should_cancel, _ = mgr.release(
+            con_id=self._scanner_contract_key(contract), tick_type=tick_type, consumer=consumer
+        )
+        if should_cancel and hasattr(self.ib, 'cancelMktData'):
+            try:
+                if not hasattr(self.ib, 'isConnected') or self.ib.isConnected():
+                    self.ib.cancelMktData(contract)
+            except Exception:
+                pass
+
     async def stop(self):
         """Stop the scanner loop"""
         self.running = False
@@ -259,6 +300,9 @@ class ScannerService:
             self._loop_task = None
             
         async with self._analysis_lock:
+            mgr = self._scanner_sub_mgr()
+            if hasattr(mgr, 'release_all'):
+                mgr.release_all()
             if self.ib.isConnected():
                 self.ib.disconnect()
             self.is_connected = False
@@ -433,16 +477,20 @@ class ScannerService:
         # ticker type is checked below as well.
         self.ib.reqMarketDataType(1)
         
-        # Request Snapshot
-        ticker_data = self.ib.reqMktData(contract, '', True, False)
-        # Wait for data (IBKR snapshot is async but usually fast, looping a bit safely)
-        for _ in range(10):
-            await asyncio.sleep(0.5)
-            # Check if we have either last or close available and not nan
-            has_last = ticker_data.last is not None and not math.isnan(ticker_data.last) and ticker_data.last > 0
-            has_close = ticker_data.close is not None and not math.isnan(ticker_data.close) and ticker_data.close > 0
-            if has_last or has_close:
-                break
+        # Request Snapshot (leased via SubscriptionManager, C-05)
+        self._acquire_scanner_lease(contract, 'scanner_stock_snapshot', 'analyze_ticker')
+        try:
+            ticker_data = self.ib.reqMktData(contract, '', True, False)
+            # Wait for data (IBKR snapshot is async but usually fast, looping a bit safely)
+            for _ in range(10):
+                await asyncio.sleep(0.5)
+                # Check if we have either last or close available and valid (M-09: bool/DBL_MAX safe)
+                has_last = self._finite_positive_price(getattr(ticker_data, 'last', None)) is not None
+                has_close = self._finite_positive_price(getattr(ticker_data, 'close', None)) is not None
+                if has_last or has_close:
+                    break
+        finally:
+            self._release_scanner_lease(contract, 'scanner_stock_snapshot', 'analyze_ticker')
                 
         market_data_type = getattr(ticker_data, 'marketDataType', None)
         if market_data_type != 1:
@@ -461,8 +509,8 @@ class ScannerService:
             }
             return []
 
-        has_last = ticker_data.last is not None and not math.isnan(ticker_data.last) and ticker_data.last > 0
-        has_close = ticker_data.close is not None and not math.isnan(ticker_data.close) and ticker_data.close > 0
+        has_last = self._finite_positive_price(getattr(ticker_data, 'last', None)) is not None
+        has_close = self._finite_positive_price(getattr(ticker_data, 'close', None)) is not None
                 
         if not has_last and not has_close:
             logger.warning(f"{ticker} 無法獲取有效報價，跳過")
@@ -608,48 +656,54 @@ class ScannerService:
             num = float(value)
         except (TypeError, ValueError):
             return None
-        return num if math.isfinite(num) and num > 0 else None
+        return num if math.isfinite(num) and 0 < num < 1e100 else None
+
+    @staticmethod
+    def _finite_number(value, *, max_abs: float = 1e100) -> Optional[float]:
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            num = float(value)
+        except (TypeError, ValueError):
+            return None
+        return num if math.isfinite(num) and abs(num) < max_abs else None
 
     @staticmethod
     def _is_live_quote_type(ticker_data) -> bool:
-        mdt = getattr(ticker_data, 'marketDataType', None)
-        return mdt is None or mdt == 1
+        # M-09: Reject None consistently with _get_scanner_option_quote (must be live type == 1)
+        return getattr(ticker_data, 'marketDataType', None) == 1
 
     async def _get_scanner_option_quote(self, contract):
         if not await self.ib.qualifyContractsAsync(contract):
             return None
         self.ib.reqMarketDataType(1)
-        quote = self.ib.reqMktData(contract, '100,101,106', False, False)
+        self._acquire_scanner_lease(contract, 'scanner_option_stream', '_get_scanner_option_quote')
         try:
+            quote = self.ib.reqMktData(contract, '100,101,106', False, False)
             quote_ready_at = None
             for step in range(20):
                 if not self.running:
                     return None
                 await asyncio.sleep(0.1)
-                bid, ask = quote.bid, quote.ask
-                has_two_sided = (
-                    bid is not None and ask is not None
-                    and not isinstance(bid, bool) and not isinstance(ask, bool)
-                    and math.isfinite(bid) and math.isfinite(ask)
-                    and 0 < bid <= ask
-                )
+                bid = self._finite_positive_price(getattr(quote, 'bid', None))
+                ask = self._finite_positive_price(getattr(quote, 'ask', None))
+                has_two_sided = bid is not None and ask is not None and bid <= ask
                 if not has_two_sided:
                     continue
-                if getattr(quote, 'marketDataType', None) != 1:
+                if not self._is_live_quote_type(quote):
                     return None
                 if quote_ready_at is None:
                     quote_ready_at = step
                 mg = getattr(quote, 'modelGreeks', None)
                 raw_iv = getattr(mg, 'impliedVol', None) if mg is not None else None
-                if raw_iv is None or (isinstance(raw_iv, float) and math.isnan(raw_iv)):
-                    raw_iv = getattr(quote, 'impliedVolatility', None)
-                has_iv = raw_iv is not None and not isinstance(raw_iv, bool) and math.isfinite(float(raw_iv)) and float(raw_iv) > 0
-                if has_iv or (step - quote_ready_at >= 6):
+                iv_val = self._finite_positive_price(raw_iv)
+                if iv_val is None:
+                    iv_val = self._finite_positive_price(getattr(quote, 'impliedVolatility', None))
+                if iv_val is not None or (step - quote_ready_at >= 6):
                     return quote
             return None
         finally:
-            if self.ib.isConnected():
-                self.ib.cancelMktData(contract)
+            self._release_scanner_lease(contract, 'scanner_option_stream', '_get_scanner_option_quote')
 
     async def analyze_options(self, ticker: str, stock_price: float, right: str, profile: StrategyProfile, target_strike_price: float = None) -> Optional[Dict]:
         """
@@ -690,11 +744,10 @@ class ScannerService:
         # We can map IBKR data to what the analyzer needs.
         # Implied Vol and Greeks are in opt_data.modelGreeks; fall back to top-level impliedVolatility if present.
         mg = getattr(opt_data, 'modelGreeks', None)
-        raw_iv = getattr(mg, 'impliedVol', None) if mg is not None else None
-        if raw_iv is None or (isinstance(raw_iv, float) and math.isnan(raw_iv)):
-            raw_iv = getattr(opt_data, 'impliedVolatility', None)
-        iv = float(raw_iv) if raw_iv is not None and math.isfinite(float(raw_iv)) else None
-        if iv is None or iv <= 0:
+        iv = self._finite_positive_price(getattr(mg, 'impliedVol', None) if mg is not None else None)
+        if iv is None:
+            iv = self._finite_positive_price(getattr(opt_data, 'impliedVolatility', None))
+        if iv is None:
             return None
         
         premium = opt_data.ask
@@ -773,13 +826,12 @@ class ScannerService:
             return None
 
         mg = getattr(opt_data, 'modelGreeks', None)
-        raw_iv = getattr(mg, 'impliedVol', None) if mg is not None else None
-        if raw_iv is None or (isinstance(raw_iv, float) and math.isnan(raw_iv)):
-            raw_iv = getattr(opt_data, 'impliedVolatility', None)
-        iv = float(raw_iv) if raw_iv is not None and math.isfinite(float(raw_iv)) else None
-        delta = mg.delta if mg and mg.delta is not None and math.isfinite(float(mg.delta)) else None
-        theta = mg.theta if mg and mg.theta is not None and math.isfinite(float(mg.theta)) else None
-        if iv is None or iv <= 0 or delta is None or theta is None:
+        iv = self._finite_positive_price(getattr(mg, 'impliedVol', None) if mg is not None else None)
+        if iv is None:
+            iv = self._finite_positive_price(getattr(opt_data, 'impliedVolatility', None))
+        delta = self._finite_number(getattr(mg, 'delta', None) if mg is not None else None)
+        theta = self._finite_number(getattr(mg, 'theta', None) if mg is not None else None)
+        if iv is None or delta is None or theta is None:
             return None
 
         premium = opt_data.bid
@@ -848,12 +900,13 @@ class ScannerService:
             if not target_exp:
                 return []
             
-            # 獲取股價 (Fix Batch B + P0-19: live type check + finite positive price + cleanup)
+            # 獲取股價 (Fix Batch B + P0-19 + C-05: leased + live type check + finite positive price + cleanup)
             contract = Stock(ticker, 'SMART', 'USD')
             await self.ib.qualifyContractsAsync(contract)
             self.ib.reqMarketDataType(1)
-            stk_data = self.ib.reqMktData(contract, '', True, False)
+            self._acquire_scanner_lease(contract, 'scanner_uoa_stock_snapshot', 'scan_uoa_stock')
             try:
+                stk_data = self.ib.reqMktData(contract, '', True, False)
                 await asyncio.sleep(1)
                 if not self._is_live_quote_type(stk_data):
                     return []
@@ -863,10 +916,7 @@ class ScannerService:
                     or 0.0
                 )
             finally:
-                try:
-                    self.ib.cancelMktData(contract)
-                except Exception:
-                    pass
+                self._release_scanner_lease(contract, 'scanner_uoa_stock_snapshot', 'scan_uoa_stock')
             if current_price <= 0:
                 return []
             
@@ -889,27 +939,25 @@ class ScannerService:
                     try:
                         await self.ib.qualifyContractsAsync(opt)
                         self.ib.reqMarketDataType(1)
-                        opt_data = self.ib.reqMktData(opt, '100,101', False, False)
+                        self._acquire_scanner_lease(opt, 'scanner_uoa_option_stream', 'scan_uoa_option')
                         subscribed = True
+                        opt_data = self.ib.reqMktData(opt, '100,101', False, False)
                         await asyncio.sleep(0.2)
                         if not self._is_live_quote_type(opt_data):
                             continue
 
-                        vol = getattr(opt_data, 'volume', None)
+                        vol = self._finite_number(getattr(opt_data, 'volume', None))
                         oi_attr = 'callOpenInterest' if right == 'C' else 'putOpenInterest'
-                        oi = getattr(opt_data, oi_attr, None)
-                        raw_last = getattr(opt_data, 'last', None)
-                        raw_close = getattr(opt_data, 'close', None)
+                        oi = self._finite_number(getattr(opt_data, oi_attr, None))
                         last = (
-                            raw_last
-                            if (raw_last is not None and math.isfinite(raw_last) and raw_last > 0)
-                            else (raw_close if (raw_close is not None and math.isfinite(raw_close) and raw_close > 0) else None)
+                            self._finite_positive_price(getattr(opt_data, 'last', None))
+                            or self._finite_positive_price(getattr(opt_data, 'close', None))
                         )
 
                         row = {
                             'strike': strike,
-                            'volume': vol if (vol is not None and math.isfinite(vol)) else None,
-                            'openInterest': oi if (oi is not None and math.isfinite(oi)) else None,
+                            'volume': vol if (vol is not None and vol >= 0) else None,
+                            'openInterest': oi if (oi is not None and oi >= 0) else None,
                             'lastPrice': last,
                         }
                         if right == 'C':
@@ -919,11 +967,8 @@ class ScannerService:
                     except Exception:
                         continue
                     finally:
-                        if subscribed and hasattr(self.ib, 'cancelMktData'):
-                            try:
-                                self.ib.cancelMktData(opt)
-                            except Exception:
-                                pass
+                        if subscribed:
+                            self._release_scanner_lease(opt, 'scanner_uoa_option_stream', 'scan_uoa_option')
             
             calls_df = pd.DataFrame(all_rows_call) if all_rows_call else pd.DataFrame()
             puts_df = pd.DataFrame(all_rows_put) if all_rows_put else pd.DataFrame()
@@ -1009,8 +1054,9 @@ class ScannerService:
                     await self.ib.qualifyContractsAsync(contract)
                     
                     self.ib.reqMarketDataType(1)
-                    stk_data = self.ib.reqMktData(contract, '', True, False)
+                    self._acquire_scanner_lease(contract, 'scanner_loop_stock_snapshot', 'run_loop')
                     try:
+                        stk_data = self.ib.reqMktData(contract, '', True, False)
                         await asyncio.sleep(1)
                         if not self._is_live_quote_type(stk_data):
                             continue
@@ -1019,11 +1065,7 @@ class ScannerService:
                             or self._finite_positive_price(getattr(stk_data, 'close', None))
                         )
                     finally:
-                        if self.ib.isConnected():
-                            try:
-                                self.ib.cancelMktData(contract)
-                            except Exception:
-                                pass
+                        self._release_scanner_lease(contract, 'scanner_loop_stock_snapshot', 'run_loop')
                     if not current_price: continue
 
                     bars = await self.ib.reqHistoricalDataAsync(
@@ -1213,8 +1255,9 @@ class ScannerService:
                         await self.ib.qualifyContractsAsync(contract)
                         
                         self.ib.reqMarketDataType(1)
-                        stk_data = self.ib.reqMktData(contract, '', True, False)
+                        self._acquire_scanner_lease(contract, 'scanner_tech_stock_snapshot', 'run_loop_technical')
                         try:
+                            stk_data = self.ib.reqMktData(contract, '', True, False)
                             await asyncio.sleep(1)
                             if not self._is_live_quote_type(stk_data):
                                 continue
@@ -1223,11 +1266,7 @@ class ScannerService:
                                 or self._finite_positive_price(getattr(stk_data, 'close', None))
                             )
                         finally:
-                            if self.ib.isConnected():
-                                try:
-                                    self.ib.cancelMktData(contract)
-                                except Exception:
-                                    pass
+                            self._release_scanner_lease(contract, 'scanner_tech_stock_snapshot', 'run_loop_technical')
                         if not current_price: continue
                         
                         bars = await self.ib.reqHistoricalDataAsync(

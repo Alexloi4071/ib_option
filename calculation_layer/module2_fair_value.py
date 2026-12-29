@@ -52,6 +52,8 @@ class FairValueResult:
     time_to_expiration_years: float = None
 
     dividend_is_present_value: bool = False
+    dividend_yield: float = 0.0
+    borrow_rate: float = 0.0
 
     def to_dict(self) -> Dict:
         """轉換為字典
@@ -65,6 +67,8 @@ class FairValueResult:
         return {
             'stock_price': round(self.stock_price, 2),
             'risk_free_rate': round(self.risk_free_rate, 4),
+            'dividend_yield': round(self.dividend_yield, 6),
+            'borrow_rate': round(self.borrow_rate, 6),
             'days_to_expiration': self.days_to_expiration,
             'calendar_days_to_expiration': self.calendar_days_to_expiration,
             'trading_days_to_expiration': self.trading_days_to_expiration,
@@ -214,14 +218,17 @@ class FairValueCalculator:
                 else None
             )
             
-            # 驗證股息與借券費率（H-21: 拒收 bool / NaN / Inf / 負值）
+            # 驗證股息與借券費率（H-21 / L-03: 拒收 bool / NaN / Inf / 負值，限制 borrow_rate <= 2.0）
             for _name, _val in (('expected_dividend', expected_dividend), ('dividend_yield', dividend_yield), ('borrow_rate', borrow_rate)):
                 if isinstance(_val, bool) or not isinstance(_val, (int, float)) or not math.isfinite(float(_val)) or float(_val) < 0:
                     raise ValueError(f"{_name} 必須為有限非負數值: {_val}")
+            if float(borrow_rate) > 2.0:
+                raise ValueError(f"borrow_rate 超出合理範圍 [0, 2.0]: {borrow_rate}")
 
             # 轉換利率為小數，計入有效持有成本 r_carry = r - q - b
+            # L-03: 若已提供顯式現金股息 expected_dividend > 0，不再同時扣連續 dividend_yield 避免雙重扣息
             r = risk_free_rate / 100.0
-            q_dec = float(dividend_yield)
+            q_dec = 0.0 if float(expected_dividend) > 0 else float(dividend_yield)
             b_dec = float(borrow_rate)
             
             # 計算公允值 (Forward Price)
@@ -254,6 +261,8 @@ class FairValueCalculator:
                 day_count_basis=str(day_count_basis or "calendar_days"),
                 time_to_expiration_years=time_factor,
                 dividend_is_present_value=bool(dividend_is_present_value),
+                dividend_yield=q_dec,
+                borrow_rate=b_dec,
             )
             
             logger.info(f"* 公允值計算完成")
@@ -298,7 +307,7 @@ class FairValueCalculator:
                 logger.error(f"x 到期日期格式無效")
                 return False
         else:
-            if not isinstance(days_to_expiration, int) or days_to_expiration < 0:
+            if isinstance(days_to_expiration, bool) or not isinstance(days_to_expiration, int) or days_to_expiration < 0:
                 logger.error(f"x 到期天數必須是非負整數")
                 return False
         

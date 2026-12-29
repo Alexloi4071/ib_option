@@ -142,20 +142,21 @@ def fit_ewma_garch_forecast(
         ewma_var = lam * ewma_var + (1.0 - lam) * float(r2)
     ewma_ann_vol = math.sqrt(max(1e-4, min(25.0, ewma_var * 252.0)))
 
-    # Stationary GARCH(1,1) via grid-refined QML when sample >= 80, else canonical equity params
-    alpha, beta = 0.07, 0.88
+    # C-03: Stationary GARCH(1,1) QML without lookahead bias:
+    # Evaluate NLL at h_t in F_{t-1} BEFORE updating h_{t+1} with r_t^2.
+    alpha, beta = 0.05, 0.88
     if len(sq) >= 80:
         best_nll = float("inf")
-        for a_cand in (0.04, 0.06, 0.08, 0.11, 0.14):
-            for b_cand in (0.80, 0.85, 0.88, 0.91, 0.93):
+        for a_cand in (0.01, 0.03, 0.05, 0.08, 0.11, 0.14):
+            for b_cand in (0.75, 0.82, 0.88, 0.92, 0.95):
                 if a_cand + b_cand >= 0.985:
                     continue
                 omega = (1.0 - a_cand - b_cand) * long_run_daily_var
                 h_t = long_run_daily_var
                 nll = 0.0
                 for r2 in sq:
-                    h_t = max(1e-12, omega + a_cand * float(r2) + b_cand * h_t)
                     nll += math.log(h_t) + float(r2) / h_t
+                    h_t = max(1e-12, omega + a_cand * float(r2) + b_cand * h_t)
                 if nll < best_nll:
                     best_nll = nll
                     alpha, beta = a_cand, b_cand
@@ -165,8 +166,8 @@ def fit_ewma_garch_forecast(
     h_t = long_run_daily_var
     for r2 in sq:
         h_t = max(1e-12, omega + alpha * float(r2) + beta * h_t)
-    # 1-step ahead conditional daily variance
-    h_next = max(1e-12, omega + alpha * float(sq[-1]) + beta * h_t)
+    # After iterating through all sq[0..T-1], h_t IS already the 1-step-ahead conditional variance sigma_{T+1}^2!
+    h_next = h_t
 
     # Exact closed-form H-step average variance under GARCH(1,1)
     H = max(1, int(horizon_trading_days))
@@ -392,11 +393,11 @@ class VolatilityForecastEnsemble:
         passes_event = bool(event_context.get("passes_through_event"))
         if passes_event:
             event_vol_shift = float(event_context.get("expected_crush_bias") or 0.0)
-            # Prefer empirical historical earnings move variance over implied jump when predicting realized vol
+            # Prefer empirical historical earnings move variance over implied jump (H-11: keep negative moves!)
             cleaned_hist_moves: List[float] = []
             for raw_m in (historical_earnings_moves_percent or ()):
                 m_val = _coerce_float(raw_m)
-                if m_val is not None and m_val >= 0:
+                if m_val is not None:
                     cleaned_hist_moves.append(abs(m_val) / 100.0)
             if cleaned_hist_moves:
                 recent = cleaned_hist_moves[-8:]

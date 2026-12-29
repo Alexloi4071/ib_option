@@ -283,9 +283,8 @@ class VolatilitySurface:
             else:
                 self.fit_mode = 'surface'
 
-            self._interpolation_method = (
-                "svi_pchip_total_variance" if svi_active_count > 0 else "pchip_total_variance"
-            )
+            self._interpolation_method = "pchip_total_variance"
+            self._svi_fitted_slices = svi_active_count
             self._is_fitted = True
             logger.info(
                 "Volatility Surface fitted with %s data points (mode=%s, dtes=%s, method=%s, svi_slices=%s).",
@@ -374,6 +373,10 @@ class VolatilitySurface:
                     status = "extrapolated"
                 w_lo = float(fn_lo(target_log_m))
                 w_hi = float(fn_hi(target_log_m))
+                # M-01: Guard against local calendar total-variance inversion during cross-expiry interpolation
+                if w_hi < w_lo - 1e-6:
+                    warnings.append("calendar_total_variance_inversion_clamped")
+                    w_hi = w_lo
                 alpha = (target_t - t_lo) / (t_hi - t_lo) if (t_hi - t_lo) > 1e-12 else 0.0
                 alpha = max(0.0, min(1.0, alpha))
                 total_var = (1.0 - alpha) * w_lo + alpha * w_hi
@@ -456,8 +459,10 @@ class VolatilitySurface:
         cal_violations = 0
         bfly_violations = 0
         df = self.surface_data
-        # Calendar check: at equal moneyness, total variance w must be non-decreasing in T.
-        for _, grp in df.groupby('moneyness'):
+        # M-01: Calendar check at equal rounded log-forward moneyness k = ln(K/F(T)): w non-decreasing in T.
+        df_cal = df.copy()
+        df_cal['k_bucket'] = df_cal['log_moneyness'].round(3)
+        for _, grp in df_cal.groupby('k_bucket'):
             if len(grp) < 2:
                 continue
             g = grp.sort_values('t_years')

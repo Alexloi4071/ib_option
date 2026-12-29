@@ -75,8 +75,19 @@ class UnusualActivityAnalyzer:
         calls_df: pd.DataFrame,
         puts_df: pd.DataFrame,
         historical_data: Optional[Dict[str, Any]] = None,
+        *,
+        ticker: Optional[str] = None,
+        oi_history_root: Optional[str] = None,
     ) -> Dict[str, List[UnusualActivitySignal]]:
         logger.info("Analyzing unusual options activity...")
+
+        if historical_data is None and ticker and oi_history_root:
+            historical_data = self.load_saved_oi_history(
+                ticker=ticker,
+                oi_history_root=oi_history_root,
+                calls_df=calls_df,
+                puts_df=puts_df,
+            )
 
         oi_provenance_status = self._chain_oi_provenance_status(calls_df, puts_df)
         oi_signals_allowed = oi_provenance_status == 'verified_saved_history'
@@ -544,6 +555,81 @@ class UnusualActivityAnalyzer:
             'quote_condition_source': current.get('quote_condition_source'),
             'quote_condition_status': current.get('quote_condition_status'),
             'quote_provenance': current.get('quote_provenance'),
+        }
+
+    @staticmethod
+    def load_saved_oi_history(
+        ticker: str,
+        oi_history_root: str,
+        calls_df: Optional[pd.DataFrame] = None,
+        puts_df: Optional[pd.DataFrame] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Read previous-session verified OI records from local oi_history.jsonl warehouse (W-04)."""
+        try:
+            from pathlib import Path
+            from scripts.run_rth_option_evidence_session import load_previous_oi_map
+        except Exception:
+            return None
+
+        # Determine current observation date if present on frames to pick strictly prior date
+        current_dates = set()
+        for frame in (calls_df, puts_df):
+            if frame is None or frame.empty:
+                continue
+            for col in ('open_interest_as_of', 'openInterestAsOf'):
+                if col in frame.columns:
+                    for val in frame[col].dropna().tolist():
+                        s = str(val).strip()[:10]
+                        if s:
+                            current_dates.add(s)
+        before_date = min(current_dates) if current_dates else None
+        oi_map = load_previous_oi_map(Path(oi_history_root), ticker, before_date=before_date)
+        if not oi_map:
+            return None
+
+        calls_rows: List[Dict[str, Any]] = []
+        puts_rows: List[Dict[str, Any]] = []
+        for key, oi_val in oi_map.items():
+            if isinstance(oi_val, dict):
+                opt_type = str(oi_val.get('option_type') or oi_val.get('right') or '').strip().lower()
+                exp_val = oi_val.get('expiration')
+                strike_val = oi_val.get('strike')
+                oi_num = oi_val.get('open_interest')
+                vol_num = oi_val.get('volume')
+                obs_date = oi_val.get('date')
+            else:
+                exp_val, strike_val, right_char = key
+                opt_type = str(right_char or '').strip().lower()
+                oi_num = int(oi_val)
+                vol_num = None
+                obs_date = None
+            entry = {
+                'ticker': str(ticker).strip().upper(),
+                'expiration': exp_val,
+                'strike': strike_val,
+                'right': 'C' if opt_type in {'c', 'call'} else 'P',
+                'option_type': 'call' if opt_type in {'c', 'call'} else 'put',
+                'openInterest': oi_num,
+                'open_interest': oi_num,
+                'volume': vol_num,
+                'tradingClass': str(ticker).strip().upper(),
+                'currency': 'USD',
+                'multiplier': 100,
+                'is_adjusted': False,
+                'open_interest_as_of': obs_date,
+                'open_interest_as_of_source': SAVED_OPEN_INTEREST_AS_OF_SOURCE,
+            }
+            if entry['right'] == 'C':
+                calls_rows.append(entry)
+            else:
+                puts_rows.append(entry)
+        if not calls_rows and not puts_rows:
+            return None
+        return {
+            'calls': calls_rows,
+            'puts': puts_rows,
+            'open_interest_as_of_source': SAVED_OPEN_INTEREST_AS_OF_SOURCE,
+            'source': 'oi_history_jsonl',
         }
 
     @staticmethod

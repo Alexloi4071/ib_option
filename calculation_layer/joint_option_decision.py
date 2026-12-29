@@ -58,17 +58,17 @@ def _cdf(x):
 def _expected_intrinsic(*, strategy: str, spot: float, strike: float,
                         horizon: float, sigma: float,
                         risk_free_rate: float = 0.0,
-                        dividend_yield: float = 0.0) -> tuple[float, float, float]:
+                        dividend_yield: float = 0.0,
+                        borrow_rate: float = 0.0) -> tuple[float, float, float]:
     """Return discounted expected intrinsic value (PV), ITM probability and log scale.
 
-    Uses BS-Merton carry (r, q) with e^{-rT} discounting so fair market quotes
-    yield zero EV when sigma equals market IV (P0-08). Reduces identically to
-    the zero-drift baseline when r = q = 0.
+    Uses BS-Merton carry (r, q + b) with e^{-rT} discounting so fair market quotes
+    yield zero EV when sigma equals market IV (P0-08 / W-03).
     """
     r_val = float(risk_free_rate or 0.0)
-    q_val = float(dividend_yield or 0.0)
+    q_eff = float(dividend_yield or 0.0) + float(borrow_rate or 0.0)
     scale = sigma * math.sqrt(horizon)
-    mean_log = (r_val - q_val - 0.5 * sigma * sigma) * horizon
+    mean_log = (r_val - q_eff - 0.5 * sigma * sigma) * horizon
 
     def below(barrier: float) -> float:
         return _cdf((math.log(barrier / spot) - mean_log) / scale) if barrier > 0 else 0.0
@@ -76,14 +76,14 @@ def _expected_intrinsic(*, strategy: str, spot: float, strike: float,
     d2 = (math.log(spot / strike) + mean_log) / scale
     d1 = d2 + scale
     df_r = math.exp(-r_val * horizon)
-    df_q = math.exp(-q_val * horizon)
+    df_q = math.exp(-q_eff * horizon)
     call = max(0.0, spot * df_q * _cdf(d1) - strike * df_r * _cdf(d2))
     put = max(0.0, strike * df_r * _cdf(-d2) - spot * df_q * _cdf(-d1))
     is_call = strategy.endswith('call')
     return (call if is_call else put), (1 - below(strike) if is_call else below(strike)), scale
 
 
-def _metrics(candidate, *, spot, sigma, risk_free_rate: float = 0.0, dividend_yield: float = 0.0):
+def _metrics(candidate, *, spot, sigma, risk_free_rate: float = 0.0, dividend_yield: float = 0.0, borrow_rate: float = 0.0):
     t = _number(candidate.get('time_to_expiration_years'))
     k = _number(candidate.get('strike'))
     p = _number(candidate.get('entry_premium_per_share'))
@@ -99,13 +99,15 @@ def _metrics(candidate, *, spot, sigma, risk_free_rate: float = 0.0, dividend_yi
     strategy = candidate['strategy']
     cand_r = _number(candidate.get('risk_free_rate'))
     cand_q = _number(candidate.get('dividend_yield'))
+    cand_b = _number(candidate.get('borrow_rate'))
     r_val = cand_r if cand_r is not None else float(risk_free_rate or 0.0)
     q_val = cand_q if cand_q is not None else float(dividend_yield or 0.0)
+    b_val = cand_b if cand_b is not None else float(borrow_rate or 0.0)
     intrinsic_expectation, itm, scale = _expected_intrinsic(
         strategy=strategy, spot=spot, strike=k, horizon=t, sigma=sigma,
-        risk_free_rate=r_val, dividend_yield=q_val,
+        risk_free_rate=r_val, dividend_yield=q_val, borrow_rate=b_val,
     )
-    mean_log = (r_val - q_val - 0.5 * sigma * sigma) * t
+    mean_log = (r_val - q_val - b_val - 0.5 * sigma * sigma) * t
 
     def below(barrier):
         return _cdf((math.log(barrier / spot) - mean_log) / scale) if barrier > 0 else 0.0
@@ -213,6 +215,7 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                          implied_rnd: dict[str, Any] | None = None,
                          risk_free_rate: float = 0.0,
                          dividend_yield: float = 0.0,
+                         borrow_rate: float = 0.0,
                          user_direction_override: bool = False) -> dict[str, Any]:
     """Attach shared-forecast metrics and return a compact common decision.
 
@@ -303,6 +306,7 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                 _metrics(
                     row, spot=spot, sigma=sigma,
                     risk_free_rate=risk_free_rate, dividend_yield=dividend_yield,
+                    borrow_rate=borrow_rate,
                 )
                 if valid_forecast else {'status': 'unavailable', 'reason': base['reason']}
             )
@@ -331,6 +335,8 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                     option_type='call' if strategy.endswith('call') else 'put',
                     strategy_type=strategy,
                     contract_multiplier=int(_number(row.get('contract_multiplier')) or 0) or None,
+                    risk_free_rate=float(_number(row.get('risk_free_rate')) or risk_free_rate or 0.0),
+                    horizon_years=horizon_val,
                 )
                 m['ev_at_implied_rnd_per_contract'] = rnd_eval.get('expected_value_per_contract')
                 m['implied_rnd_pop'] = rnd_eval.get('probability_of_profit_at_expiry')

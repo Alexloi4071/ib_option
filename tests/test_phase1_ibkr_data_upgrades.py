@@ -196,7 +196,9 @@ EURX|EUR|EURO STOCK|99999|EU0000000001|1.0|0.50|50000|
 def test_cboe_eod_csv_parsing_and_regime_classification(tmp_path):
     csv_vix = "DATE,OPEN,HIGH,LOW,CLOSE\n12/22/2026,15.1,16.0,14.8,15.5\n12/23/2026,15.6,17.2,15.2,24.0\n"
     latest = parse_cboe_latest_close(csv_vix)
-    assert latest == {"date": "12/23/2026", "value": 24.0}
+    assert latest["date"] == "12/23/2026"
+    assert latest["iso_date"] == "2026-12-23"
+    assert latest["value"] == 24.0
 
     contango = classify_volatility_regime({"VIX": 14.0, "VIX9D": 13.0, "VIX3M": 17.0, "VVIX": 88.0, "SKEW": 135.0})
     assert contango["term_structure"] == "contango"

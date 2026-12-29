@@ -18,13 +18,15 @@ import time
 import os
 import re
 import math
-import re
 import socket
+import threading
+from contextlib import contextmanager
 from typing import Dict, Optional, Any, Iterable, List, TypedDict
 from datetime import datetime, date as dt_date, time as dt_time, timezone
 import pytz
 from data_layer.freshness import (
     DEFAULT_MAX_AGE_SECONDS,
+    LIVE_OPTION_MAX_AGE_SECONDS,
     assess_freshness,
     is_usable_realtime,
     parse_timestamp,
@@ -1308,6 +1310,12 @@ class IBKRClient:
     def disconnect(self):
         """斷開連接"""
         self.stop_stock_quote_monitors()
+        mgr = getattr(self, 'subscription_manager', None)
+        if mgr is not None and hasattr(mgr, 'release_all'):
+            try:
+                mgr.release_all()
+            except Exception:
+                pass
         self._smart_component_maps.clear()
         getattr(self, '_option_chain_definitions_cache', {}).clear()
         getattr(self, '_option_contract_structure_cache', {}).clear()
@@ -1487,8 +1495,21 @@ class IBKRClient:
             # 使用經白名單校驗的 what_to_show（支援 TRADES / MIDPOINT / OPTION_IMPLIED_VOLATILITY / HISTORICAL_VOLATILITY）
             what_to_show = normalized_wts
             
-            # 創建股票合約
-            stock = Stock(ticker, 'SMART', 'USD')
+            # 創建股票或指數合約（M-11: 指數如 SPX/XSP/VIX/NDX/RUT 不可寫死為 Stock）
+            sym_upper = str(ticker or '').strip().upper()
+            _index_exchanges = {
+                'SPX': 'CBOE', 'XSP': 'CBOE', 'VIX': 'CBOE', 'OEX': 'CBOE',
+                'VIX9D': 'CBOE', 'VIX3M': 'CBOE', 'VVIX': 'CBOE', 'SKEW': 'CBOE',
+                'DJX': 'CBOE', 'NDX': 'NASDAQ', 'RUT': 'RUSSELL',
+            }
+            if sym_upper in _index_exchanges:
+                try:
+                    from ib_insync import Index
+                    stock = Index(sym_upper, _index_exchanges[sym_upper], 'USD')
+                except Exception:
+                    stock = Stock(ticker, 'SMART', 'USD')
+            else:
+                stock = Stock(ticker, 'SMART', 'USD')
             self.ib.qualifyContracts(stock)
             
             # 請求歷史數據
@@ -1585,6 +1606,7 @@ class IBKRClient:
         cache_file = cache_root / f"{sym}_{wts.lower()}.json"
         cached_map: Dict[str, float] = {}
         last_cached_date: Optional[str] = None
+        cached_updated_at: Optional[datetime] = None
         if cache_file.exists():
             try:
                 raw_payload = _json.loads(cache_file.read_text(encoding='utf-8'))
@@ -1595,18 +1617,51 @@ class IBKRClient:
                             cached_map[str(d_key)[:10]] = float(val)
                     if cached_map:
                         last_cached_date = max(cached_map.keys())
+                    raw_updated = raw_payload.get('updated_at')
+                    if raw_updated:
+                        cached_updated_at = parse_timestamp(raw_updated)
             except Exception as cache_exc:
                 logger.debug("IBKR IV history cache read skipped for %s: %s", sym, cache_exc)
 
-        today_utc = datetime.now(timezone.utc).strftime('%Y-%m-%d')
-        # Only pull full duration on cold cache; if recent cache exists, pull 5d incremental delta
-        if last_cached_date and len(cached_map) >= 180 and last_cached_date >= today_utc:
-            fetch_period = None
-        elif last_cached_date and len(cached_map) >= 180:
-            fetch_period = '5d'
+        from zoneinfo import ZoneInfo as _ZoneInfo
+        _et_tz = _ZoneInfo('America/New_York')
+        now_et = datetime.now(_et_tz)
+        today_et = now_et.strftime('%Y-%m-%d')
+        dur_norm = str(duration or '1 Y').strip().upper()
+        requested_2y = dur_norm.startswith('2')
+        min_points_for_duration = 380 if requested_2y else 180
+
+        # H-10: Check calendar gap, 2Y upgrade requirement, and intraday RTH staleness
+        fetch_period: Optional[str]
+        if last_cached_date and len(cached_map) >= min_points_for_duration:
+            try:
+                gap_days = (now_et.date() - datetime.strptime(last_cached_date, '%Y-%m-%d').date()).days
+            except Exception:
+                gap_days = 999
+
+            # Do not permanently lock a partial RTH bar cached before 16:15 ET
+            cached_intraday_today = False
+            if last_cached_date >= today_et:
+                if cached_updated_at is not None:
+                    upd_et = cached_updated_at.astimezone(_et_tz)
+                    market_closed_now = (now_et.weekday() >= 5) or (now_et.hour > 16 or (now_et.hour == 16 and now_et.minute >= 15))
+                    updated_before_close = (upd_et.date() == now_et.date()) and (upd_et.hour < 16 or (upd_et.hour == 16 and upd_et.minute < 15))
+                    if updated_before_close and (market_closed_now or (now_et - upd_et).total_seconds() >= 900):
+                        cached_intraday_today = True
+                if cached_intraday_today:
+                    fetch_period = '5d'
+                else:
+                    fetch_period = None
+            elif gap_days <= 4:
+                fetch_period = '5d'
+            elif gap_days <= 25:
+                fetch_period = '1mo'
+            elif gap_days <= 85:
+                fetch_period = '3mo'
+            else:
+                fetch_period = '2y' if requested_2y else '1y'
         else:
-            dur_norm = str(duration or '1 Y').strip().upper()
-            fetch_period = '2y' if dur_norm.startswith('2') else '1y'
+            fetch_period = '2y' if requested_2y else '1y'
 
         if fetch_period is not None:
             df = self.get_historical_data(
@@ -1624,7 +1679,7 @@ class IBKRClient:
                         cached_map[day_str] = float(num)
                 try:
                     cache_root.mkdir(parents=True, exist_ok=True)
-                    tmp_file = cache_file.with_suffix('.json.tmp')
+                    tmp_file = cache_root / f"{cache_file.name}.{os.getpid()}.{threading.get_ident()}.tmp"
                     tmp_file.write_text(
                         _json.dumps({
                             'ticker': sym,
@@ -1788,6 +1843,14 @@ class IBKRClient:
                         c for c in matching_chains
                         if str(getattr(c, 'tradingClass', '') or '').strip().upper() in allowed_classes
                     ]
+                    # M-10: Deterministic ordering — prefer standard root class (SPX/NDX/RUT) over weekly class
+                    preferred.sort(
+                        key=lambda c: (
+                            0 if str(getattr(c, 'tradingClass', '') or '').strip().upper() == ticker_upper else 1,
+                            str(getattr(c, 'tradingClass', '') or '').strip().upper(),
+                            str(getattr(c, 'exchange', '') or '').strip().upper(),
+                        )
+                    )
                 else:
                     preferred = [
                         c for c in matching_chains
@@ -1802,11 +1865,19 @@ class IBKRClient:
                                 and str(getattr(c, 'tradingClass', '') or '').strip()[-1:].isdigit()
                             )
                         ]
-                        if non_adjusted:
-                            preferred = non_adjusted
+                        preferred = non_adjusted
                 if preferred:
                     matching_chains = preferred
-                matching_chain = matching_chains[0]
+                    matching_chain = matching_chains[0]
+                else:
+                    # M-10: Never silently fall back to adjusted-only classes (e.g. AAPL1)
+                    logger.warning(
+                        "! %s %s 僅找到非標準/調整型期權合約類 (%s)，已拒絕使用",
+                        ticker,
+                        expiration,
+                        [getattr(c, 'tradingClass', None) for c in matching_chains],
+                    )
+                    matching_chain = None
             
             if not matching_chain:
                 logger.warning(f"! 未找到 {ticker} {expiration} 的期權鏈")
@@ -1823,10 +1894,10 @@ class IBKRClient:
             
             # 使用傳入的股價或默認範圍
             current_price = stock_price if stock_price > 0 else 0
+            # M-10: Collect strikes ONLY from the selected matching_chain (do not merge SPX + SPXW strikes)
             listed_strikes = sorted({
                 float(strike)
-                for listed_chain in matching_chains
-                for strike in (getattr(listed_chain, 'strikes', ()) or ())
+                for strike in (getattr(matching_chain, 'strikes', ()) or ())
             })
             
             # Full candidate scans must use every strike in the IBKR chain.
@@ -2165,9 +2236,10 @@ class IBKRClient:
             
             logger.info(f"  期權合約已驗證: {option.localSymbol}, conId={option.conId}")
             
-            # 請求期權市場數據 - 使用完整 Generic Tick Tags
-            self.ib.reqMktData(option, self._generic_tick_list, False, False)  # snapshot=False
+            # 請求期權市場數據 - 使用完整 Generic Tick Tags（經 SubscriptionManager 租約，C-05）
+            self._acquire_mkt_data_lease(option, 'option_greeks_stream', 'get_option_greeks')
             market_data_requested = True
+            self.ib.reqMktData(option, self._generic_tick_list, False, False)  # snapshot=False
             
             # 初始化結果
             result = {
@@ -2334,7 +2406,7 @@ class IBKRClient:
         finally:
             if market_data_requested and option is not None:
                 try:
-                    self.ib.cancelMktData(option)
+                    self._release_mkt_data_lease(option, 'option_greeks_stream', 'get_option_greeks')
                 except Exception:
                     logger.debug("Unable to cancel option Greeks market data", exc_info=True)
 
@@ -2471,9 +2543,10 @@ class IBKRClient:
                 logger.warning(f"! 匹配的期權合約乘數非標準 100: {getattr(qualified[0], 'multiplier', None)}")
                 return None
             
-            # 請求期權報價 - 使用完整 Generic Tick Tags
-            self.ib.reqMktData(option, self._generic_tick_list, False, False)
+            # 請求期權報價 - 使用完整 Generic Tick Tags（經 SubscriptionManager 租約，C-05）
+            self._acquire_mkt_data_lease(option, 'option_quote_stream', 'get_option_quote')
             market_data_requested = True
+            self.ib.reqMktData(option, self._generic_tick_list, False, False)
             
             # 等待數據（增加等待時間以確保數據完整）
             ticker_data = None
@@ -2634,7 +2707,7 @@ class IBKRClient:
         finally:
             if market_data_requested and option is not None:
                 try:
-                    self.ib.cancelMktData(option)
+                    self._release_mkt_data_lease(option, 'option_quote_stream', 'get_option_quote')
                 except Exception:
                     logger.debug("Unable to cancel option quote market data", exc_info=True)
     
@@ -2676,8 +2749,9 @@ class IBKRClient:
             qualified = self.ib.qualifyContracts(option)
             if not qualified or not getattr(option, 'conId', None):
                 return None
-            self.ib.reqMktData(option, self._generic_tick_list, False, False)
+            self._acquire_mkt_data_lease(option, 'option_spread_stream', 'get_bid_ask_spread')
             market_data_requested = True
+            self.ib.reqMktData(option, self._generic_tick_list, False, False)
             self.ib.sleep(1)
             
             ticker_data = self.ib.ticker(option)
@@ -2696,7 +2770,7 @@ class IBKRClient:
         finally:
             if market_data_requested and option is not None:
                 try:
-                    self.ib.cancelMktData(option)
+                    self._release_mkt_data_lease(option, 'option_spread_stream', 'get_bid_ask_spread')
                 except Exception:
                     logger.debug("Unable to cancel bid/ask market data", exc_info=True)
     
@@ -2704,8 +2778,9 @@ class IBKRClient:
         """獲取單個期權合約的市場數據"""
         market_data_requested = False
         try:
-            self.ib.reqMktData(contract, getattr(self, '_generic_tick_list', ''), False, False)
+            self._acquire_mkt_data_lease(contract, 'option_data_stream', '_get_option_data')
             market_data_requested = True
+            self.ib.reqMktData(contract, getattr(self, '_generic_tick_list', ''), False, False)
             self.ib.sleep(0.5)  # 等待數據
             
             ticker_data = self.ib.ticker(contract)
@@ -2781,7 +2856,7 @@ class IBKRClient:
         finally:
             if market_data_requested:
                 try:
-                    self.ib.cancelMktData(contract)
+                    self._release_mkt_data_lease(contract, 'option_data_stream', '_get_option_data')
                 except Exception:
                     logger.debug("Unable to cancel option data market data", exc_info=True)
     
@@ -2837,7 +2912,11 @@ class IBKRClient:
         # Include dividend tick 456 in the existing stock subscription, so
         # local option calculations need no second stock stream.
         self._acquire_mkt_data_lease(contract, 'stock_mkt_data', 'stock_quote_monitor')
-        ticker_data = self.ib.reqMktData(contract, '456', False, False)
+        try:
+            ticker_data = self.ib.reqMktData(contract, '456', False, False)
+        except Exception:
+            self._release_mkt_data_lease(contract, 'stock_mkt_data', 'stock_quote_monitor')
+            raise
         monitors[symbol] = (contract, ticker_data)
         return {'status': 'subscribed', 'ticker': symbol, 'requests': 1}
 
@@ -2956,10 +3035,10 @@ class IBKRClient:
                 contract = Stock(normalized_ticker, 'SMART', 'USD')
                 snapshot_contract = contract
                 self.ib.qualifyContracts(contract)
-                self._acquire_mkt_data_lease(contract, 'stock_mkt_data', 'stock_price_snapshot')
+                self._acquire_mkt_data_lease(contract, 'stock_snapshot', 'stock_price_snapshot')
+                snapshot_requested = True
                 requested_ticker = self.ib.reqMktData(contract, '', True, False)
                 snapshot_ticker = requested_ticker
-                snapshot_requested = True
             start_time = time.time()
             close_candidate = None
             while time.time() - start_time < 4:
@@ -3090,7 +3169,7 @@ class IBKRClient:
             if snapshot_requested and snapshot_contract is not None:
                 try:
                     self._release_mkt_data_lease(
-                        snapshot_contract, 'stock_mkt_data', 'stock_price_snapshot', ticker=snapshot_ticker
+                        snapshot_contract, 'stock_snapshot', 'stock_price_snapshot', ticker=snapshot_ticker
                     )
                 except Exception:
                     logger.debug("Unable to cancel stock snapshot request", exc_info=True)
@@ -3364,8 +3443,11 @@ class IBKRClient:
         wait_stats: Dict[str, Any] = {}
         snapshots = []
 
+        leased_contracts: List[Contract] = []
         try:
             for contract in contracts:
+                self._acquire_mkt_data_lease(contract, 'option_chain_batch_stream', 'option_chain_batch')
+                leased_contracts.append(contract)
                 self.ib.reqMktData(contract, self._generic_tick_list, False, False)
 
             wait_stats = self._option_snapshot_wait_stats(contracts)
@@ -3376,12 +3458,15 @@ class IBKRClient:
                     # Even if the error callback already switched _current_market_data_type,
                     # in-flight subscriptions must still be cancelled and re-subscribed once.
                     if switched or self._current_market_data_type in (MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_DELAYED_FROZEN):
-                        for contract in contracts:
+                        while leased_contracts:
+                            c_rel = leased_contracts.pop()
                             try:
-                                self.ib.cancelMktData(contract)
+                                self._release_mkt_data_lease(c_rel, 'option_chain_batch_stream', 'option_chain_batch')
                             except Exception:
                                 pass
                         for contract in contracts:
+                            self._acquire_mkt_data_lease(contract, 'option_chain_batch_stream', 'option_chain_batch')
+                            leased_contracts.append(contract)
                             self.ib.reqMktData(contract, self._generic_tick_list, False, False)
                         start_time = time.time()
                         quote_liquidity_ready_at = None
@@ -3425,9 +3510,10 @@ class IBKRClient:
                 'wait_seconds': round(time.time() - start_time, 2),
             }
         finally:
-            for contract in contracts:
+            while leased_contracts:
+                contract = leased_contracts.pop()
                 try:
-                    self.ib.cancelMktData(contract)
+                    self._release_mkt_data_lease(contract, 'option_chain_batch_stream', 'option_chain_batch')
                 except Exception:
                     pass
 
@@ -3562,8 +3648,9 @@ class IBKRClient:
             ticker = None
             request_started = False
             try:
-                ticker = self.ib.reqMktData(contract, '', True, False)
+                self._acquire_mkt_data_lease(contract, 'forex_snapshot', 'fx_rates')
                 request_started = True
+                ticker = self.ib.reqMktData(contract, '', True, False)
                 deadline = time.time() + max(0.1, float(timeout))
                 while time.time() < deadline:
                     self.ib.sleep(0.1)
@@ -3589,7 +3676,7 @@ class IBKRClient:
                 return None
             finally:
                 if request_started:
-                    self._cancel_mkt_data_if_active(contract, ticker)
+                    self._release_mkt_data_lease(contract, 'forex_snapshot', 'fx_rates', ticker=ticker)
 
         result['rates'][normalized_base] = 1.0
         for currency in requested:
@@ -3904,19 +3991,16 @@ class IBKRClient:
             return result
 
         ticker = None
+        lease_acquired = False
         try:
             previous_error_code = getattr(self, '_last_ib_error_code', None)
             previous_error_message = getattr(self, '_last_ib_error_message', '')
             self._last_ib_error_code = None
             self._last_ib_error_message = ''
             self.ib.qualifyContracts(contract)
-            # IBKR rejects generic tick tags when ``snapshot=True`` for an
-            # option quote (error 321: snapshot market data subscription is
-            # not applicable to generic ticks).  The ordinary option-chain
-            # path may request generic ticks, but this low-cost quality probe
-            # must use the plain snapshot request and record any unsupported
-            # fields explicitly.
             generic_ticks = ''
+            self._acquire_mkt_data_lease(contract, 'option_quote_cond_snapshot', 'quote_conditions')
+            lease_acquired = True
             try:
                 ticker = self.ib.reqMktData(
                     contract=contract,
@@ -4015,24 +4099,11 @@ class IBKRClient:
             result['error'] = str(exc)
             result['quote_condition_source'] = 'ibkr_reqMktData_snapshot_error'
         finally:
-            # Snapshot requests normally receive tickSnapshotEnd and are
-            # removed from ib_insync's ticker map automatically.  Calling
-            # cancelMktData after that produces a misleading IBKR Error 300.
-            # Keep the test-double fallback, but cancel only an active real
-            # subscription when the wrapper still has a request id.
             try:
-                wrapper = getattr(self.ib, 'wrapper', None)
-                active = None
-                if wrapper is not None:
-                    ticker_map = getattr(wrapper, 'ticker2ReqId', {}).get('mktData', {})
-                    request_id = ticker_map.get(ticker) if ticker is not None else None
-                    request_contracts = getattr(wrapper, '_reqId2Contract', {})
-                    # tickSnapshotEnd removes the request from _reqId2Contract
-                    # but leaves the ticker map entry until endTicker.  That
-                    # state is already complete and must not be cancelled.
-                    active = request_id if request_id in request_contracts else None
-                if wrapper is None or active:
-                    self.ib.cancelMktData(contract)
+                if lease_acquired:
+                    self._release_mkt_data_lease(
+                        contract, 'option_quote_cond_snapshot', 'quote_conditions', ticker=ticker
+                    )
             except Exception:
                 pass
         return result
@@ -4099,7 +4170,9 @@ class IBKRClient:
             while requested_market_data_contracts:
                 contract = requested_market_data_contracts.pop()
                 try:
-                    self.ib.cancelMktData(contract)
+                    self._release_mkt_data_lease(
+                        contract, 'option_chain_snapshot_stream', 'option_chain_snapshot'
+                    )
                 except Exception:
                     logger.debug(
                         "Unable to cancel option-chain market data",
@@ -4286,6 +4359,9 @@ class IBKRClient:
             
             # 使用流式訂閱 + 短暫等待 + 取消訂閱 (Streaming Burst)
             for contract in all_contracts:
+                self._acquire_mkt_data_lease(
+                    contract, 'option_chain_snapshot_stream', 'option_chain_snapshot'
+                )
                 requested_market_data_contracts.append(contract)
                 self.ib.reqMktData(contract, self._generic_tick_list, False, False) 
             
@@ -4301,6 +4377,9 @@ class IBKRClient:
                     if switched or self._current_market_data_type in (MARKET_DATA_TYPE_DELAYED, MARKET_DATA_TYPE_DELAYED_FROZEN):
                         cancel_requested_market_data()
                         for contract in all_contracts:
+                            self._acquire_mkt_data_lease(
+                                contract, 'option_chain_snapshot_stream', 'option_chain_snapshot'
+                            )
                             requested_market_data_contracts.append(contract)
                             self.ib.reqMktData(contract, self._generic_tick_list, False, False)
                         start_time = time.time()
@@ -4858,9 +4937,9 @@ class IBKRClient:
             # 使用包含 Tick 104/456 的完整 tick list（含 STOCK_ONLY 的新聞 Tick 292）
             stock_tick_list = self._stock_tick_list  # 包含 104, 106, 232, 456
 
-            self._acquire_mkt_data_lease(stock, 'stock_mkt_data', 'stock_full_data')
-            stock_ticker = self.ib.reqMktData(stock, stock_tick_list, False, False)
+            self._acquire_mkt_data_lease(stock, 'stock_full_stream', 'stock_full_data')
             market_data_requested = True
+            stock_ticker = self.ib.reqMktData(stock, stock_tick_list, False, False)
 
             # 等待數據（最多 8 秒，確保 Tick 104/456 到達）
             ticker_data = None
@@ -5081,7 +5160,7 @@ class IBKRClient:
             if market_data_requested and stock_contract is not None:
                 try:
                     self._release_mkt_data_lease(
-                        stock_contract, 'stock_mkt_data', 'stock_full_data', ticker=stock_ticker
+                        stock_contract, 'stock_full_stream', 'stock_full_data', ticker=stock_ticker
                     )
                 except Exception:
                     logger.debug("Unable to cancel full-stock market data", exc_info=True)
@@ -5207,9 +5286,10 @@ class IBKRClient:
                     tags_to_use = DARK_POOL_TICK_TAGS + ',' + DARK_POOL_VWAP_TAG  # '233,258,375'
 
                 logger.info(f"  方法 A：reqMktData with genericTickList='{tags_to_use}'")
+                self._acquire_mkt_data_lease(stock, 'dark_pool_stream', 'dark_pool_ticks')
+                market_data_requested = True
                 mkt_ticker = self.ib.reqMktData(stock, tags_to_use, False, False)
                 market_data_ticker = mkt_ticker
-                market_data_requested = True
 
                 # 等待 Tick 48 / 77 資料填入
                 start_a = time.time()
@@ -5366,7 +5446,9 @@ class IBKRClient:
         finally:
             if market_data_requested and market_data_contract is not None:
                 try:
-                    self._cancel_mkt_data_if_active(market_data_contract, market_data_ticker)
+                    self._release_mkt_data_lease(
+                        market_data_contract, 'dark_pool_stream', 'dark_pool_ticks', ticker=market_data_ticker
+                    )
                 except Exception:
                     logger.debug("Unable to cancel dark-pool market data", exc_info=True)
 
@@ -5448,14 +5530,17 @@ class IBKRClient:
                 request_started = False
                 try:
                     # IBKR dividends are exposed on generic tick 456 and must be requested as streaming data.
-                    ticker_data = self.ib.reqMktData(contract_to_use, '456', False, False)
+                    self._acquire_mkt_data_lease(contract_to_use, 'dividend_stream', 'discrete_dividends')
                     request_started = True
+                    ticker_data = self.ib.reqMktData(contract_to_use, '456', False, False)
                     self.ib.sleep(2)
                     return _extract_discrete_dividends(ticker_data)
                 finally:
                     if request_started:
                         try:
-                            self.ib.cancelMktData(contract_to_use)
+                            self._release_mkt_data_lease(
+                                contract_to_use, 'dividend_stream', 'discrete_dividends', ticker=ticker_data
+                            )
                         except Exception:
                             pass
 

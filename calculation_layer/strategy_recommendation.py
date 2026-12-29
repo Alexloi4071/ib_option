@@ -2157,6 +2157,28 @@ class StrategyRecommender:
                         rec.reasoning.append(f'Risk/reward ratio {rec.risk_reward_ratio:.2f}:1')
 
         recommendations = self._apply_execution_quality_gates(recommendations, execution_quality_context)
+        # C-06: Apply CBOE EOD macro volatility regime guardrail to short-vol strategies
+        macro_vol = (execution_quality_context or {}).get('macro_volatility_regime') if isinstance(execution_quality_context, dict) else None
+        if isinstance(macro_vol, dict):
+            guardrail = str(macro_vol.get('short_vol_guardrail') or '').strip().lower()
+            term_struct = str(macro_vol.get('term_structure') or 'unknown')
+            if guardrail in {'restrict_short_vol', 'block_short_vol', 'caution', 'caution_short_vol'}:
+                short_vol_tokens = ('short', 'iron condor', 'iron butterfly', 'credit', 'bear call spread', 'bull put spread', 'covered call')
+                for rec in recommendations:
+                    name_low = str(rec.strategy_name or '').lower()
+                    if any(tok in name_low for tok in short_vol_tokens):
+                        if guardrail in {'restrict_short_vol', 'block_short_vol'}:
+                            rec.confidence = 'Low'
+                            rec.execution_gate_status = 'blocked'
+                            rec.reasoning.append(
+                                f"Macro volatility guardrail ({guardrail}, VIX term_structure={term_struct}): blocks short-volatility structures"
+                            )
+                        else:
+                            if rec.confidence == 'High':
+                                rec.confidence = 'Medium'
+                            rec.reasoning.append(
+                                f"Macro volatility guardrail ({guardrail}, VIX term_structure={term_struct}): exercise caution on short-volatility structures"
+                            )
         recommendations.sort(
             key=lambda x: (
                 4 if x.execution_gate_status == 'fallback' else confidence_map.get(x.confidence, 0)

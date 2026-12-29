@@ -1,10 +1,12 @@
 """IBKR SLB borrow rate provider (free FTP usa.txt + OPRA Put-Call Parity cross-check).
 
-Phase 1 ($0 data upgrade):
+Phase 1 + Hardening (H-08 / L-06):
 - Primary source: IBKR public FTP short-stock borrow fee table (`ftp2.interactivebrokers.com/usa.txt`)
-  cached locally with configurable TTL (default 60 minutes).
+  cached locally with configurable TTL, stale-cache fallback on FTP failure, and negative-cache cooldown.
 - Cross-check / fallback: Implied forward & borrow rate inferred from same-expiry ATM Call/Put
-  mid prices via F(T) = K + exp(rT) * (C - P) and b_impl = r - q_eff - (1/T) * ln(F(T) / S_adj).
+  mid prices via exact no-arbitrage forward parity:
+    F(T) = K + exp(rT) * (C - P) = S * exp((r - b) * T) - sum(D_i * exp(r * (T - t_i)))
+    b_impl = r - (1/T) * ln((F(T) + sum(D_i * exp(r * (T - t_i)))) / S)
 """
 
 from __future__ import annotations
@@ -14,6 +16,8 @@ import io
 import json
 import logging
 import math
+import os
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,7 +30,27 @@ DEFAULT_FTP_USER = "shortstock"
 DEFAULT_FTP_PASS = ""
 DEFAULT_FTP_FILE = "usa.txt"
 DEFAULT_CACHE_TTL_SECONDS = 3600
+DEFAULT_FTP_FAILURE_COOLDOWN_SECONDS = 300
 DIVERGENCE_WARNING_THRESHOLD_DECIMAL = 0.015  # 1.50 percentage points annualized
+MAX_PLAUSIBLE_IMPLIED_BORROW_DECIMAL = 2.0
+MIN_PLAUSIBLE_IMPLIED_BORROW_DECIMAL = -0.25
+
+
+def _normalize_ibkr_shortstock_keys(sym: str) -> list[str]:
+    """Return candidate IBKR usa.txt lookup keys (handles BRK.B / BRK-B -> BRK B)."""
+    base = str(sym or "").strip().upper()
+    if not base:
+        return []
+    candidates = [base]
+    for alt in (
+        base.replace(".", " "),
+        base.replace("-", " "),
+        base.replace(" ", "."),
+        base.replace("-", "."),
+    ):
+        if alt not in candidates:
+            candidates.append(alt)
+    return candidates
 
 
 def parse_ibkr_shortstock_text(text: str) -> Dict[str, Dict[str, Any]]:
@@ -78,6 +102,11 @@ def parse_ibkr_shortstock_text(text: str) -> Dict[str, Dict[str, Any]]:
             except ValueError:
                 available_shares = None
 
+        # H-08: Never let a later duplicate NA row overwrite an earlier valid fee_rate_percent!
+        existing = records.get(sym)
+        if existing is not None and existing.get("fee_rate_percent") is not None and fee_pct is None:
+            continue
+
         records[sym] = {
             "symbol": sym,
             "currency": cur or "USD",
@@ -100,7 +129,13 @@ def infer_implied_borrow_rate(
     dividend_yield: float = 0.0,
     discrete_dividends: Optional[Iterable[Tuple[float, float]]] = None,
 ) -> Dict[str, Any]:
-    """Infer market-implied forward price F(T) and annualized borrow rate b_impl from ATM C/P parity."""
+    """Infer market-implied forward price F(T) and annualized borrow rate b_impl from ATM C/P parity.
+
+    H-08 exact discrete-dividend forward formula:
+      F(T) = K + exp(rT) * (C - P)
+      F(T) = S * exp((r - b) * T) - sum(D_i * exp(r * (T - t_i)))
+      => b_impl = r - (1/T) * ln((F(T) + sum(D_i * exp(r * (T - t_i)))) / S)
+    """
     inputs = (spot, strike, call_mid, put_mid, risk_free_rate, time_to_expiration, dividend_yield)
     if any(isinstance(v, bool) for v in inputs):
         return {"status": "unavailable", "reason": "boolean_input_not_allowed"}
@@ -114,30 +149,42 @@ def infer_implied_borrow_rate(
         return {"status": "unavailable", "reason": "invalid_domain"}
 
     pv_divs = 0.0
-    has_discrete = False
-    if discrete_dividends:
+    fv_divs = 0.0
+    # H-08: When discrete_dividends schedule is explicitly provided (even if empty or all after T),
+    # do NOT fall back to continuous dividend_yield (avoids phantom dividends in ex-div-free windows).
+    discrete_schedule_supplied = discrete_dividends is not None
+    if discrete_dividends is not None:
         for item in discrete_dividends:
             try:
                 t_div, amt = float(item[0]), float(item[1])
             except (TypeError, ValueError, IndexError):
                 continue
-            if math.isfinite(t_div) and math.isfinite(amt) and 0.0 < t_div < T and amt > 0.0:
+            if math.isfinite(t_div) and math.isfinite(amt) and 0.0 < t_div <= T and amt > 0.0:
                 pv_divs += amt * math.exp(-r * t_div)
-                has_discrete = True
+                fv_divs += amt * math.exp(r * (T - t_div))
 
-    s_adj = (S - pv_divs) if has_discrete else S
-    eff_q = 0.0 if has_discrete else q
-    if s_adj <= 0:
+    eff_q = 0.0 if discrete_schedule_supplied else q
+    if pv_divs >= S:
         return {"status": "unavailable", "reason": "dividends_exceed_spot"}
 
     forward = K + math.exp(r * T) * (C - P)
     if not math.isfinite(forward) or forward <= 0:
         return {"status": "unavailable", "reason": "non_positive_implied_forward"}
 
-    # F(T) = S_adj * exp((r - eff_q - b) * T)  =>  b = r - eff_q - (1/T)*ln(F/S_adj)
-    b_impl = r - eff_q - (math.log(forward / s_adj) / T)
+    if discrete_schedule_supplied:
+        numerator = forward + fv_divs
+        if numerator <= 0:
+            return {"status": "unavailable", "reason": "non_positive_adjusted_forward"}
+        b_impl = r - (math.log(numerator / S) / T)
+    else:
+        b_impl = r - eff_q - (math.log(forward / S) / T)
+
     if not math.isfinite(b_impl):
         return {"status": "unavailable", "reason": "non_finite_implied_borrow"}
+
+    warnings = []
+    if b_impl > MAX_PLAUSIBLE_IMPLIED_BORROW_DECIMAL or b_impl < MIN_PLAUSIBLE_IMPLIED_BORROW_DECIMAL:
+        warnings.append("implied_borrow_rate_noisy_or_american_eep")
 
     return {
         "status": "available",
@@ -146,6 +193,8 @@ def infer_implied_borrow_rate(
         "implied_borrow_rate_percent": round(b_impl * 100.0, 4),
         "effective_dividend_yield": eff_q,
         "pv_discrete_dividends": round(pv_divs, 6),
+        "fv_discrete_dividends": round(fv_divs, 6),
+        "warnings": warnings,
     }
 
 
@@ -159,6 +208,7 @@ class IBKRBorrowRateProvider:
         ftp_host: str = DEFAULT_FTP_HOST,
         ftp_file: str = DEFAULT_FTP_FILE,
         timeout_seconds: float = 15.0,
+        failure_cooldown_seconds: int = DEFAULT_FTP_FAILURE_COOLDOWN_SECONDS,
     ) -> None:
         self.cache_dir = Path(cache_dir)
         self.cache_file = self.cache_dir / "ibkr_usa_shortstock.json"
@@ -166,23 +216,27 @@ class IBKRBorrowRateProvider:
         self.ftp_host = ftp_host
         self.ftp_file = ftp_file
         self.timeout_seconds = float(timeout_seconds)
+        self.failure_cooldown_seconds = max(10, int(failure_cooldown_seconds))
         self._memory_records: Optional[Dict[str, Dict[str, Any]]] = None
         self._memory_loaded_at: float = 0.0
+        self._ftp_failed_at: float = 0.0
+        self._last_table_stale: bool = False
 
-    def _load_disk_cache(self) -> Optional[Dict[str, Dict[str, Any]]]:
+    def _load_disk_cache(self, *, allow_stale: bool = False) -> Tuple[Optional[Dict[str, Dict[str, Any]]], bool]:
         if not self.cache_file.exists():
-            return None
+            return None, False
         try:
             payload = json.loads(self.cache_file.read_text(encoding="utf-8"))
             fetched_ts = float(payload.get("fetched_epoch") or 0.0)
-            if (time.time() - fetched_ts) > self.cache_ttl_seconds:
-                return None
+            is_stale = (time.time() - fetched_ts) > self.cache_ttl_seconds
+            if is_stale and not allow_stale:
+                return None, True
             records = payload.get("records")
             if isinstance(records, dict) and records:
-                return records
+                return records, is_stale
         except Exception as exc:
             logger.debug("Borrow rate disk cache read skipped: %s", exc)
-        return None
+        return None, False
 
     def _save_disk_cache(self, records: Dict[str, Dict[str, Any]]) -> None:
         try:
@@ -194,7 +248,8 @@ class IBKRBorrowRateProvider:
                 "record_count": len(records),
                 "records": records,
             }
-            tmp_path = self.cache_file.with_suffix(".json.tmp")
+            # L-06: Thread/process-safe unique temp filename before atomic replace
+            tmp_path = self.cache_dir / f".{self.cache_file.name}.{os.getpid()}.{threading.get_ident()}.tmp"
             tmp_path.write_text(json.dumps(payload), encoding="utf-8")
             tmp_path.replace(self.cache_file)
         except Exception as exc:
@@ -209,6 +264,7 @@ class IBKRBorrowRateProvider:
 
     def load_table(self, *, force_refresh: bool = False, allow_network: bool = True) -> Dict[str, Dict[str, Any]]:
         now = time.time()
+        self._last_table_stale = False
         if (
             not force_refresh
             and self._memory_records is not None
@@ -217,13 +273,25 @@ class IBKRBorrowRateProvider:
             return self._memory_records
 
         if not force_refresh:
-            disk = self._load_disk_cache()
+            disk, _ = self._load_disk_cache(allow_stale=False)
             if disk is not None:
                 self._memory_records = disk
                 self._memory_loaded_at = now
                 return disk
 
+        # H-08: Negative-cache cooldown prevents repeated 15s FTP stalls when Port 21 is blocked
+        if not force_refresh and self._ftp_failed_at > 0 and (now - self._ftp_failed_at) < self.failure_cooldown_seconds:
+            stale_disk, _ = self._load_disk_cache(allow_stale=True)
+            if stale_disk is not None:
+                self._last_table_stale = True
+                return stale_disk
+            return self._memory_records or {}
+
         if not allow_network:
+            stale_disk, _ = self._load_disk_cache(allow_stale=True)
+            if stale_disk is not None:
+                self._last_table_stale = True
+                return stale_disk
             return {}
 
         try:
@@ -232,12 +300,19 @@ class IBKRBorrowRateProvider:
             if records:
                 self._memory_records = records
                 self._memory_loaded_at = now
+                self._ftp_failed_at = 0.0
                 self._save_disk_cache(records)
                 logger.info("* IBKR FTP 借券費率表已載入: %d 檔美股 (%s)", len(records), self.ftp_file)
             return records
         except Exception as exc:
+            self._ftp_failed_at = now
             logger.warning("! IBKR FTP 借券費率表下載失敗 (%s): %s", self.ftp_host, exc)
-            return {}
+            # H-08: Retain stale disk cache instead of dropping to empty {}
+            stale_disk, _ = self._load_disk_cache(allow_stale=True)
+            if stale_disk is not None:
+                self._last_table_stale = True
+                return stale_disk
+            return self._memory_records or {}
 
     def get_borrow_rate(
         self,
@@ -256,7 +331,11 @@ class IBKRBorrowRateProvider:
         """Resolve annualized borrow fee rate b with FTP primary + OPRA parity cross-check."""
         sym = str(ticker or "").strip().upper()
         table = self.load_table(allow_network=allow_network)
-        ftp_entry = table.get(sym) if sym else None
+        ftp_entry = None
+        for cand_key in _normalize_ibkr_shortstock_keys(sym):
+            if cand_key in table:
+                ftp_entry = table[cand_key]
+                break
         ftp_rate = ftp_entry.get("fee_rate_decimal") if isinstance(ftp_entry, dict) else None
 
         implied_info: Dict[str, Any] = {"status": "unavailable"}
@@ -281,7 +360,9 @@ class IBKRBorrowRateProvider:
             else None
         )
 
-        warnings = []
+        warnings = list(implied_info.get("warnings") or [])
+        if self._last_table_stale:
+            warnings.append("ftp_borrow_rate_cache_stale")
         divergence_pct_pts = None
         if ftp_rate is not None and implied_rate is not None:
             diff = abs(float(ftp_rate) - float(implied_rate))
@@ -305,7 +386,7 @@ class IBKRBorrowRateProvider:
             }
 
         if implied_rate is not None:
-            clamped_impl = max(0.0, float(implied_rate))
+            clamped_impl = max(0.0, min(MAX_PLAUSIBLE_IMPLIED_BORROW_DECIMAL, float(implied_rate)))
             return {
                 "status": "available",
                 "ticker": sym,
@@ -317,7 +398,7 @@ class IBKRBorrowRateProvider:
                 "implied_borrow_rate_decimal": implied_rate,
                 "implied_forward": implied_info.get("implied_forward"),
                 "divergence_percent_points": None,
-                "warnings": ["ftp_borrow_rate_unavailable_using_parity_implied"],
+                "warnings": warnings + ["ftp_borrow_rate_unavailable_using_parity_implied"],
             }
 
         return {
@@ -331,5 +412,5 @@ class IBKRBorrowRateProvider:
             "implied_borrow_rate_decimal": None,
             "implied_forward": None,
             "divergence_percent_points": None,
-            "warnings": ["borrow_rate_unavailable"],
+            "warnings": warnings + ["borrow_rate_unavailable"],
         }

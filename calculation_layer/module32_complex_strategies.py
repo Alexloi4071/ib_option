@@ -171,6 +171,9 @@ class ComplexStrategyAnalyzer:
         underlying_type: str = 'equity',
         ex_dividend_date: Optional[str] = None,
         valuation_date: Optional[str] = None,
+        dividend_amount: Optional[float] = None,
+        corresponding_put_prices: Optional[Dict[float, float]] = None,
+        risk_free_rate: float = 0.045,
     ) -> None:
         short_legs = []
         analyzer = self._get_short_option_analyzer()
@@ -179,6 +182,9 @@ class ComplexStrategyAnalyzer:
             if leg.action != 'sell':
                 continue
 
+            corr_put = None
+            if isinstance(corresponding_put_prices, dict) and leg.option_type == 'call':
+                corr_put = corresponding_put_prices.get(float(leg.strike))
             risk = analyzer.assess_assignment_risk(
                 stock_price=current_price,
                 strike_price=leg.strike,
@@ -189,6 +195,9 @@ class ComplexStrategyAnalyzer:
                 underlying_type=underlying_type,
                 ex_dividend_date=ex_dividend_date,
                 valuation_date=valuation_date,
+                dividend_amount=dividend_amount,
+                corresponding_put_price=corr_put,
+                risk_free_rate=risk_free_rate,
             )
             short_legs.append({
                 'leg_index': leg_index,

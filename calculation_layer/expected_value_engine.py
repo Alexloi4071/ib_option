@@ -345,7 +345,11 @@ class ExpectedValueEngine:
             "payoff_p50_per_contract": round(p50 * contract_multiplier, 2) if contract_multiplier is not None else None,
             "valuation_method": (
                 "black_scholes_with_carry"
-                if (float(risk_free_rate or 0.0) != 0.0 or float(dividend_yield or 0.0) != 0.0)
+                if (
+                    float(risk_free_rate or 0.0) != 0.0
+                    or float(dividend_yield or 0.0) != 0.0
+                    or float(borrow_rate or 0.0) != 0.0
+                )
                 else "black_scholes_zero_carry"
             ),
             "remaining_years": round(remaining_years, 8),
@@ -862,6 +866,12 @@ class ExpectedValueEngine:
         hedge_delta_ref = self._coerce_optional_float(delta)
         if hedge_delta_ref is None:
             hedge_delta_ref = bs_delta_ref
+        else:
+            # H-12: Enforce canonical option Delta sign (Put <= 0, Call >= 0) so abs(delta) cannot pollute Put Delta.
+            if option_kind == "put" and hedge_delta_ref > 0:
+                hedge_delta_ref = -abs(hedge_delta_ref)
+            elif option_kind == "call" and hedge_delta_ref < 0:
+                hedge_delta_ref = abs(hedge_delta_ref)
 
         result = {
             "status": "available",
@@ -998,11 +1008,7 @@ class ExpectedValueEngine:
             },
             "scenario_distribution": [point.to_dict() for point in scenarios],
             "notes": [
-                (
-                    "Touch, finishing-ITM, and profit probabilities use one common zero-drift contractual scenario distribution."
-                    if contractual_only else
-                    "Touch, finishing-ITM, and profit probabilities use one direction-tilted terminal-price scenario distribution."
-                ),
+                "Touch, finishing-ITM, and profit probabilities use one common carry-drift contractual scenario distribution.",
                 "Touch probability uses a Brownian-bridge estimate between the same simulated endpoints.",
                 "Profit probability is contractual P&L at expiration after the stated entry premium and excludes model overlays.",
                 (
@@ -1049,7 +1055,7 @@ class ExpectedValueEngine:
             days_to_event=days_to_event_val,
         )
 
-        # Optional market-implied butterfly RND comparison (dual-engine distribution).
+        # Optional market-implied butterfly RND comparison (M-08: forward risk_free_rate & horizon_years).
         if isinstance(implied_rnd, dict):
             result["implied_rnd_comparison"] = self.evaluate_ev_from_rnd(
                 implied_rnd,
@@ -1058,6 +1064,8 @@ class ExpectedValueEngine:
                 option_type=option_kind,
                 strategy_type=strategy_type,
                 contract_multiplier=resolved_multiplier if has_contract_multiplier else None,
+                risk_free_rate=r_val,
+                horizon_years=horizon_years,
             )
         else:
             result["implied_rnd_comparison"] = {"status": "unavailable", "reason": "no_implied_rnd_supplied"}

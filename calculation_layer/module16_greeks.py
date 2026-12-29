@@ -259,7 +259,8 @@ class GreeksCalculator:
         option_type: str = 'call',
         dividend_yield: float = 0.0,  # 🆕 Fix 6: 股息率支持
         is_american: bool = True,
-        discrete_dividends: list = None
+        discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ) -> float:
         """
         計算 Delta
@@ -296,13 +297,14 @@ class GreeksCalculator:
                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration,
                     volatility=volatility, option_type=option_type,
                     dividend_yield=dividend_yield, discrete_dividends=discrete_dividends,
-                    steps=500
+                    steps=500, borrow_rate=borrow_rate,
                 )
                 delta = am_result.delta
             else:
                 adj_spot, adj_q = self._adjust_european_dividend_inputs(
                     stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
                 )
+                adj_q = adj_q + float(borrow_rate or 0.0)
                 # 計算 d1
                 d1, _ = self.bs_calculator.calculate_d1_d2(
                     adj_spot, strike_price, risk_free_rate,
@@ -341,6 +343,7 @@ class GreeksCalculator:
         is_american: bool = True,
         discrete_dividends: list = None,
         option_type: str = 'call',
+        borrow_rate: float = 0.0,
     ) -> float:
         """
         計算 Gamma
@@ -381,13 +384,14 @@ class GreeksCalculator:
                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration,
                     volatility=volatility, option_type=option_type,
                     dividend_yield=dividend_yield, discrete_dividends=discrete_dividends,
-                    steps=500
+                    steps=500, borrow_rate=borrow_rate,
                 )
                 gamma = am_result.gamma
             else:
                 adj_spot, adj_q = self._adjust_european_dividend_inputs(
                     stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
                 )
+                adj_q = adj_q + float(borrow_rate or 0.0)
                 # 計算 d1
                 d1, _ = self.bs_calculator.calculate_d1_d2(
                     adj_spot, strike_price, risk_free_rate,
@@ -485,7 +489,8 @@ class GreeksCalculator:
         option_type: str = 'call',
         dividend_yield: float = 0.0,  # 🆕 Fix 6: 股息率支持
         is_american: bool = True,
-        discrete_dividends: list = None
+        discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ) -> float:
         """
         計算 Theta（每日時間衰減）
@@ -526,7 +531,7 @@ class GreeksCalculator:
                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration,
                     volatility=volatility, option_type=option_type,
                     dividend_yield=dividend_yield, discrete_dividends=discrete_dividends,
-                    steps=500
+                    steps=500, borrow_rate=borrow_rate,
                 )
                 # AmericanOptionPricer returns Theta already scaled per 365 calendar days.
                 theta_daily = am_result.theta
@@ -535,6 +540,7 @@ class GreeksCalculator:
                 adj_spot, adj_q = self._adjust_european_dividend_inputs(
                     stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
                 )
+                adj_q = adj_q + float(borrow_rate or 0.0)
                 # 計算年化 Theta
                 theta_annual = self._calculate_theta_annual(
                     adj_spot, strike_price, risk_free_rate,
@@ -572,8 +578,9 @@ class GreeksCalculator:
         time_to_expiration: float,
         dividend_yield: float,
         discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ):
-        """Return (effective_q, valid_discrete_divs) matching CRR lattice rules."""
+        """Return (effective_q_plus_borrow, valid_discrete_divs) matching CRR lattice rules (C-04)."""
         valid_divs = []
         if discrete_dividends and time_to_expiration > 0:
             for item in discrete_dividends:
@@ -583,7 +590,7 @@ class GreeksCalculator:
                     continue
                 if math.isfinite(t_div) and math.isfinite(amt) and 0.0 < t_div < time_to_expiration and amt > 0.0:
                     valid_divs.append((t_div, amt))
-        eff_q = 0.0 if valid_divs else float(dividend_yield or 0.0)
+        eff_q = (0.0 if valid_divs else float(dividend_yield or 0.0)) + float(borrow_rate or 0.0)
         return eff_q, valid_divs
 
     def _american_vega_bounds(
@@ -595,10 +602,11 @@ class GreeksCalculator:
         discrete_dividends: list = None,
         steps: int = 500,
         h_v: float = 0.01,
+        borrow_rate: float = 0.0,
     ):
-        """Clamp CRR central-diff volatility bounds using effective q after discrete divs."""
+        """Clamp CRR central-diff volatility bounds using effective q + borrow_rate after discrete divs."""
         eff_q, _ = self._american_effective_dividend_context(
-            time_to_expiration, dividend_yield, discrete_dividends
+            time_to_expiration, dividend_yield, discrete_dividends, borrow_rate=borrow_rate
         )
         dt = time_to_expiration / float(steps) if time_to_expiration > 0 else 0.0
         crr_vol_floor = abs(risk_free_rate - eff_q) * math.sqrt(dt) if dt > 0 else 0.0
@@ -619,10 +627,11 @@ class GreeksCalculator:
         discrete_dividends: list = None,
         steps: int = 500,
         h_r: float = 0.01,
+        borrow_rate: float = 0.0,
     ):
         """Clamp CRR Rho rate bounds to lattice stability and S > PV(D) without inverting r_dn <= r <= r_up."""
         eff_q, valid_divs = self._american_effective_dividend_context(
-            time_to_expiration, dividend_yield, discrete_dividends
+            time_to_expiration, dividend_yield, discrete_dividends, borrow_rate=borrow_rate
         )
         dt = time_to_expiration / float(steps) if time_to_expiration > 0 else 0.0
         if dt > 0 and volatility > 0:
@@ -669,7 +678,8 @@ class GreeksCalculator:
         option_type: str = 'call',  # Added for unified interface, though vega same
         dividend_yield: float = 0.0,  # 🆕 Fix 6: 股息率支持
         is_american: bool = True,
-        discrete_dividends: list = None
+        discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ) -> float:
         """
         計算 Vega
@@ -732,7 +742,8 @@ class GreeksCalculator:
                 logger.debug(f"  使用美式二叉樹模型計算單獨 Vega (Clamped Central Diff)...")
                 v_dn, v_up = self._american_vega_bounds(
                     risk_free_rate, time_to_expiration, volatility,
-                    dividend_yield, discrete_dividends, steps=500, h_v=0.01
+                    dividend_yield, discrete_dividends, steps=500, h_v=0.01,
+                    borrow_rate=borrow_rate,
                 )
                 if (v_up - v_dn) <= 1e-12:
                     vega = 0.0
@@ -746,7 +757,8 @@ class GreeksCalculator:
                         option_type=option_type,
                         dividend_yield=dividend_yield,
                         discrete_dividends=discrete_dividends,
-                        steps=500
+                        steps=500,
+                        borrow_rate=borrow_rate,
                     )
                     vega_dn = self.am_pricer.calculate_american_price(
                         stock_price=stock_price,
@@ -757,17 +769,13 @@ class GreeksCalculator:
                         option_type=option_type,
                         dividend_yield=dividend_yield,
                         discrete_dividends=discrete_dividends,
-                        steps=500
+                        steps=500,
+                        borrow_rate=borrow_rate,
                     )
                     vega = ((vega_up.american_price - vega_dn.american_price) / (v_up - v_dn)) * 0.01
             else:
-                # Keep the European Vega inputs identical to the pricing path.
-                # Discrete dividends are represented by their present value in
-                # the adjusted spot, with continuous yield disabled after the
-                # adjustment.  Using the unadjusted spot here would make Vega
-                # inconsistent with the option price and IV solver.
                 calc_stock_price = stock_price
-                calc_dividend_yield = dividend_yield
+                calc_dividend_yield = dividend_yield + float(borrow_rate or 0.0)
                 if discrete_dividends and time_to_expiration > 0:
                     valid_divs = []
                     for t_div, amount in discrete_dividends:
@@ -787,7 +795,7 @@ class GreeksCalculator:
                         if pv_divs >= stock_price:
                             raise ValueError("離散股息現值不能大於或等於股價")
                         calc_stock_price = stock_price - pv_divs
-                        calc_dividend_yield = 0.0
+                        calc_dividend_yield = float(borrow_rate or 0.0)
 
                 # 計算 d1
                 d1, _ = self.bs_calculator.calculate_d1_d2(
@@ -828,7 +836,8 @@ class GreeksCalculator:
         option_type: str = 'call',
         dividend_yield: float = 0.0,  # 🆕 Fix 6: 股息率支持
         is_american: bool = True,
-        discrete_dividends: list = None
+        discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ) -> float:
         """
         計算 Rho
@@ -860,7 +869,8 @@ class GreeksCalculator:
                 logger.debug(f"  使用美式二叉樹模型計算單獨 Rho (Clamped Central Diff)...")
                 r_dn, r_up = self._american_rho_bounds(
                     stock_price, risk_free_rate, time_to_expiration, volatility,
-                    dividend_yield, discrete_dividends, steps=500, h_r=0.01
+                    dividend_yield, discrete_dividends, steps=500, h_r=0.01,
+                    borrow_rate=borrow_rate,
                 )
                 if (r_up - r_dn) <= 1e-12:
                     rho = 0.0
@@ -874,7 +884,8 @@ class GreeksCalculator:
                         option_type=option_type,
                         dividend_yield=dividend_yield,
                         discrete_dividends=discrete_dividends,
-                        steps=500
+                        steps=500,
+                        borrow_rate=borrow_rate,
                     )
                     rho_dn = self.am_pricer.calculate_american_price(
                         stock_price=stock_price,
@@ -885,13 +896,15 @@ class GreeksCalculator:
                         option_type=option_type,
                         dividend_yield=dividend_yield,
                         discrete_dividends=discrete_dividends,
-                        steps=500
+                        steps=500,
+                        borrow_rate=borrow_rate,
                     )
                     rho = ((rho_up.american_price - rho_dn.american_price) / (r_up - r_dn)) * 0.01
             else:
                 adj_spot, adj_q = self._adjust_european_dividend_inputs(
                     stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
                 )
+                adj_q = adj_q + float(borrow_rate or 0.0)
                 # Track d(S_adj)/dr when discrete dividends are discounted at r.
                 d_spot_dr = 0.0
                 if discrete_dividends and time_to_expiration > 0:
@@ -1035,11 +1048,11 @@ class GreeksCalculator:
                 # AmericanOptionPricer already returns Theta per 365 calendar days (H-12).
                 theta = am_result.theta
                 
-                # 計算 Vega (中央差分，端點嚴格夾限於 CRR/BS 合法區間內，使用離散股息後有效 q + borrow_rate)
-                eff_q_bounds = (0.0 if discrete_dividends else dividend_yield) + borrow_rate
+                # 計算 Vega (中央差分，端點嚴格夾限於 CRR/BS 合法區間內，C-04 保留 borrow_rate)
                 v_dn, v_up = self._american_vega_bounds(
                     risk_free_rate, time_to_expiration, volatility,
-                    eff_q_bounds, discrete_dividends, steps=500, h_v=0.01
+                    dividend_yield, discrete_dividends, steps=500, h_v=0.01,
+                    borrow_rate=borrow_rate,
                 )
                 if (v_up - v_dn) <= 1e-12:
                     vega = 0.0
@@ -1071,10 +1084,11 @@ class GreeksCalculator:
                     denom_v = v_up - v_dn
                     vega = ((vega_up.american_price - vega_dn.american_price) / denom_v) * 0.01
                 
-                # 計算 Rho (中央差分，端點夾限於 CRR 穩定區間與 S > PV(D)，維持 r_dn <= r <= r_up)
+                # 計算 Rho (中央差分，端點夾限於 CRR 穩定區間與 S > PV(D)，維持 r_dn <= r <= r_up，C-04 保留 borrow_rate)
                 r_dn, r_up = self._american_rho_bounds(
                     stock_price, risk_free_rate, time_to_expiration, volatility,
-                    eff_q_bounds, discrete_dividends, steps=500, h_r=0.01
+                    dividend_yield, discrete_dividends, steps=500, h_r=0.01,
+                    borrow_rate=borrow_rate,
                 )
                 if (r_up - r_dn) <= 1e-12:
                     rho = 0.0
@@ -1177,16 +1191,17 @@ class GreeksCalculator:
                 # Vega
                 vega = calc_stock_price * math.exp(-calc_dividend_yield * time_to_expiration) * self.bs_calculator.normal_pdf(d1) * sqrt_t / 100
                 
-                # Rho (including d(S_adj)/dr when discrete dividends are present)
+                # Rho (C-04: include exp(-calc_dividend_yield * T) on d_spot_dr when discrete_dividends + borrow_rate > 0)
+                carry_disc_rho = math.exp(-calc_dividend_yield * time_to_expiration)
                 if option_type_lower == 'call':
                     rho = (
                         strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(d2)
-                        + d_spot_dr * self.bs_calculator.normal_cdf(d1)
+                        + d_spot_dr * carry_disc_rho * self.bs_calculator.normal_cdf(d1)
                     ) / 100
                 else:  # put
                     rho = (
                         -strike_price * time_to_expiration * discount_factor * self.bs_calculator.normal_cdf(-d2)
-                        + d_spot_dr * (self.bs_calculator.normal_cdf(d1) - 1)
+                        + d_spot_dr * carry_disc_rho * (self.bs_calculator.normal_cdf(d1) - 1)
                     ) / 100
             
             logger.info(f"  計算結果:")
@@ -1429,6 +1444,13 @@ class GreeksCalculator:
         elapsed_time_delta = discount * (
             eff_q * delta_cdf - self.bs_calculator.normal_pdf(d1) * d1_time_derivative
         )
+        # M-06: Discrete-dividend chain-rule term: d(S_adj)/dt = -r * PV(D) => d(Delta)/dt adds -r * PV(D) * Gamma
+        pv_divs_charm = stock_price - adj_spot
+        if discrete_dividends and pv_divs_charm > 0.0 and time_to_expiration > 1e-10:
+            gamma_adj = discount * self.bs_calculator.normal_pdf(d1) / (
+                adj_spot * volatility * math.sqrt(time_to_expiration)
+            )
+            elapsed_time_delta += -risk_free_rate * pv_divs_charm * gamma_adj
         return elapsed_time_delta / 365.0
 
     def calculate_all_cross_greeks(

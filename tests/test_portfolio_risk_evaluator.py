@@ -1,7 +1,7 @@
 from calculation_layer.portfolio_risk_evaluator import evaluate_portfolio_risk, normalize_ibkr_positions, apply_ibkr_margin_snapshot, apply_ibkr_margin_delta
 
 def test_portfolio_risk_reports_before_after_and_assignment_capital():
-    result = evaluate_portfolio_risk([{"quantity": 2, "market_value": 1000, "greeks": {"delta": .5, "gamma": .1}}], {"strategy": "short_put", "strike": 90, "quantity": 1, "multiplier": 100, "greeks": {"delta": -.3}})
+    result = evaluate_portfolio_risk([{"quantity": 2, "currency": "USD", "market_value": 1000, "greeks": {"delta": .5, "gamma": .1}}], {"strategy": "short_put", "strike": 90, "quantity": 1, "multiplier": 100, "currency": "USD", "greeks": {"delta": -.3}})
     assert result["before"]["delta"] == 1.0
     assert result["after"]["delta"] == 31.0
     assert result["assignment_capital_required"] == 9000
@@ -86,8 +86,8 @@ def test_short_candidate_without_multiplier_withholds_capital_and_margin_estimat
 
 def test_portfolio_concentration_includes_candidate_notional():
     result = evaluate_portfolio_risk(
-        [{'quantity': 1, 'market_value': 1000, 'greeks': {}}],
-        {'strategy': 'long_call', 'quantity': 1, 'market_value': 3000, 'greeks': {}},
+        [{'quantity': 1, 'currency': 'USD', 'market_value': 1000, 'greeks': {}}],
+        {'strategy': 'long_call', 'quantity': 1, 'currency': 'USD', 'market_value': 3000, 'greeks': {}},
         limits={'max_concentration': 0.7, 'max_abs_delta': 100, 'max_assignment_capital': float('inf')},
     )
     assert result['candidate_notional'] == 3000
@@ -160,8 +160,8 @@ def test_broker_margin_delta_updates_read_only_headroom():
 
 def test_portfolio_reports_option_greek_coverage_and_candidate_warning():
     result = evaluate_portfolio_risk(
-        [{'option_type': 'P', 'strike': 100, 'quantity': 1, 'greeks': {'delta': -0.4}}],
-        {'strategy': 'long_put', 'quantity': 1, 'greeks': {'delta': -0.3}},
+        [{'option_type': 'P', 'strike': 100, 'quantity': 1, 'currency': 'USD', 'greeks': {'delta': -0.4}}],
+        {'strategy': 'long_put', 'quantity': 1, 'currency': 'USD', 'greeks': {'delta': -0.3}},
     )
     assert result['option_position_count'] == 1
     assert result['greek_coverage']['delta']['coverage_pct'] == 100.0
@@ -172,7 +172,7 @@ def test_portfolio_reports_option_greek_coverage_and_candidate_warning():
 
 def test_stock_contracts_are_not_counted_as_option_greek_rows():
     result = evaluate_portfolio_risk([
-        {'security_type': 'STK', 'option_type': '0', 'strike': 0.0, 'quantity': 100, 'greeks': {}},
+        {'security_type': 'STK', 'option_type': '0', 'strike': 0.0, 'quantity': 100, 'currency': 'USD', 'greeks': {}},
     ])
     assert result['option_position_count'] == 0
     assert result['risk_warnings'] == []

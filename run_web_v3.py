@@ -30,6 +30,8 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    if args.allow_local and is_loopback and not web_enabled:
+        os.environ["OPTION_WEB_ENABLE"] = "1"
     uvicorn.run("web_v3.app:app", host=args.host, port=args.port, reload=False)
     return 0
 

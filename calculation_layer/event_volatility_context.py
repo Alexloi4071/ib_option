@@ -5,8 +5,11 @@ from __future__ import annotations
 import math
 from datetime import datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 from calculation_layer.volatility_units import decimal_vol, percent_vol
+
+_ET_TZ = ZoneInfo("America/New_York")
 
 
 def _finite_positive(value: Any) -> Optional[float]:
@@ -55,6 +58,7 @@ def extract_forward_variance_event_jump(
     target_dte: int,
     target_iv_decimal: Optional[float] = None,
     baseline_vol_decimal: Optional[float] = None,
+    earnings_session: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Extract single-event implied jump variance from bracketing expiry total variances.
 
@@ -85,8 +89,14 @@ def extract_forward_variance_event_jump(
     if t_target <= 0 or days_to_event < 0 or days_to_event > target_dte:
         return {"status": "not_applicable", "basis": "not_applicable"}
 
-    pre_pts = [(d, iv) for d, iv in ordered if d < max(days_to_event, 0.5)]
-    post_pts = [(d, iv) for d, iv in ordered if d >= max(days_to_event, 0.5)]
+    session_norm = str(earnings_session or "unknown").strip().lower()
+    # M-03: If earnings is AMC, an expiry on days_to_event expires at 16:00 ET BEFORE the release.
+    if session_norm == "amc":
+        pre_pts = [(d, iv) for d, iv in ordered if d <= days_to_event]
+        post_pts = [(d, iv) for d, iv in ordered if d > days_to_event]
+    else:
+        pre_pts = [(d, iv) for d, iv in ordered if d < max(days_to_event, 0.5)]
+        post_pts = [(d, iv) for d, iv in ordered if d >= max(days_to_event, 0.5)]
 
     base_vol = _finite_positive(baseline_vol_decimal)
     jump_variance: Optional[float] = None
@@ -164,13 +174,26 @@ def extract_forward_variance_event_jump(
 
     post_iv: Optional[float] = None
     expected_crush_bias: Optional[float] = None
+    post_event_remaining_negligible = False
     if sigma_pre is not None and sigma_pre > 0:
         w_pre = sigma_pre * sigma_pre * t_target
-        t_post = max(t_target - t_event, 1.0 / 365.0)
-        diffusive_elapsed = ((base_vol if base_vol is not None else sigma_pre) ** 2) * min(t_event, t_target)
-        w_post = max(1e-8, w_pre - jump_variance - diffusive_elapsed)
-        post_iv = math.sqrt(w_post / t_post)
-        expected_crush_bias = min(0.0, post_iv - sigma_pre)
+        # C-02: When days_to_event == target_dte (same-day expiry after BMO release),
+        # remaining post-event time is negligible; never divide 1e-8 by 1/365 to fabricate 0.19% IV.
+        if days_to_event >= target_dte:
+            post_event_remaining_negligible = True
+            if base_vol is not None and base_vol > 0:
+                post_iv = min(sigma_pre, float(base_vol))
+            else:
+                post_iv = math.sqrt(max(1e-8, w_pre - min(0.80 * w_pre, jump_variance)) / t_target)
+            expected_crush_bias = min(0.0, post_iv - sigma_pre)
+        else:
+            t_post = max(t_target - t_event, 1.0 / 365.0)
+            diffusive_elapsed = ((base_vol if base_vol is not None else sigma_pre) ** 2) * min(t_event, t_target)
+            w_post = max(1e-8, w_pre - jump_variance - diffusive_elapsed)
+            post_iv = math.sqrt(w_post / t_post)
+            if base_vol is not None and base_vol > 0:
+                post_iv = max(post_iv, min(sigma_pre, base_vol * 0.5))
+            expected_crush_bias = min(0.0, post_iv - sigma_pre)
 
     return {
         "status": "available",
@@ -183,6 +206,7 @@ def extract_forward_variance_event_jump(
         "implied_straddle_move_percent": round(implied_straddle_move * 100.0, 2),
         "pre_event_iv_decimal": round(sigma_pre, 6) if sigma_pre is not None else None,
         "post_event_iv_decimal": round(post_iv, 6) if post_iv is not None else None,
+        "post_event_remaining_time_negligible": post_event_remaining_negligible,
         "expected_crush_bias": round(expected_crush_bias, 6) if expected_crush_bias is not None else None,
     }
 
@@ -222,7 +246,7 @@ def build_event_volatility_context(
         return context
 
     earnings_dt = parse_optional_date(earnings_date)
-    valuation_dt = parse_optional_date(valuation_date) or datetime.now()
+    valuation_dt = parse_optional_date(valuation_date) or datetime.now(_ET_TZ).replace(tzinfo=None)
     if not earnings_dt:
         return context
 
@@ -311,21 +335,21 @@ def build_event_volatility_context(
             target_dte=dte,
             target_iv_decimal=iv_decimal,
             baseline_vol_decimal=decimal_vol(baseline_vol) if baseline_vol is not None else None,
+            earnings_session=session_norm,
         )
         if fwd_decomp.get("status") == "available" and fwd_decomp.get("expected_crush_bias") is not None:
             expected_crush_bias = float(fwd_decomp["expected_crush_bias"])
             expected_crush_basis = "forward_variance_term_structure"
         else:
-            # Variance-consistent fallback (true 1/T variance decay, never broken 1/sqrt(T))
-            # Assumed conservative fallback jump variance corresponding to ~4-6% single-day move
+            # C-02: Variance-consistent fallback with MATCHED numerator/denominator horizon t_target:
+            # sigma_post = sqrt(max(eps, w_pre - sigma_jump^2) / t_target) < sigma_pre strictly.
             t_target = float(dte) / 365.0
-            t_post = max(t_target - max(0.0, float(days_to_event)) / 365.0, 1.0 / 365.0)
             fallback_jump_std = 0.055 if iv_anchor and iv_anchor >= 40 else 0.035
             fallback_jump_var = fallback_jump_std ** 2
             sigma_pre = iv_decimal if iv_decimal is not None else 0.30
             w_pre = sigma_pre * sigma_pre * t_target
-            w_post = max(1e-8, w_pre - min(0.65 * w_pre, fallback_jump_var))
-            sigma_post = math.sqrt(w_post / t_post)
+            w_diffusive_only = max(1e-8, w_pre - min(0.65 * w_pre, fallback_jump_var))
+            sigma_post = math.sqrt(w_diffusive_only / t_target)
             expected_crush_bias = min(0.0, sigma_post - sigma_pre)
             expected_crush_basis = (
                 "event_timing_and_iv_heuristic" if iv_anchor is not None

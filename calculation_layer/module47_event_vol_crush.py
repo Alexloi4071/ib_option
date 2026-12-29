@@ -107,11 +107,11 @@ class EventVolCrushAnalyzer:
         fwd_jump_std_pct = _coerce_float(fwd.get("implied_jump_std_percent"))
         fwd_straddle_pct = _coerce_float(fwd.get("implied_straddle_move_percent"))
 
-        # Summarize last up-to-8 quarters realized earnings absolute moves if supplied
+        # Summarize last up-to-8 quarters realized earnings absolute moves (H-11: keep negative moves!)
         cleaned_hist_moves: List[float] = []
         for raw_m in (historical_earnings_moves_percent or ()):
             m_val = _coerce_float(raw_m)
-            if m_val is not None and m_val >= 0:
+            if m_val is not None:
                 cleaned_hist_moves.append(abs(m_val))
         recent_8q = cleaned_hist_moves[-8:] if cleaned_hist_moves else []
         hist_rms_pct = (

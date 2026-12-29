@@ -197,7 +197,7 @@ def test_yfinance_info_and_dividend_payloads_are_reused_across_analysis_helpers(
     def fake_ticker(ticker):
         calls['ticker'] += 1
         return SimpleNamespace(
-            info={'trailingEps': 2.0, 'dividendYield': 0.01, 'dividendRate': 1.0},
+            info={'trailingEps': 2.0, 'dividendYield': 1.0, 'dividendRate': 1.0, 'currentPrice': 100.0},
             dividends=dividends,
         )
 

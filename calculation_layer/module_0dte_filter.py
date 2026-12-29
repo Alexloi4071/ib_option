@@ -136,7 +136,8 @@ class ZeroDTEFilter:
         )
         combined = self._combine_signals(vwap_signal, orb_signal)
 
-        # Pin Risk detection: after 14:00 ET on 0DTE when strike is within 1% of spot
+        # M-05: Pin Risk detection strictly during RTH afternoon (14:00-15:59 ET) when 0DTE is recommended/targeted
+        is_rth_afternoon = 14 <= int(current_hour_et) < 16
         has_0dte = any(a.is_0dte and not a.is_expired for a in assessments)
         near_atm = (
             target_strike is None
@@ -145,7 +146,7 @@ class ZeroDTEFilter:
                 and abs(float(target_strike) - float(current_price)) / float(current_price) <= 0.01
             )
         )
-        pin_risk_active = bool(has_0dte and current_hour_et >= self.MIDDAY_END and near_atm)
+        pin_risk_active = bool(has_0dte and recommended_dte == 0 and is_rth_afternoon and near_atm)
         pin_risk_warning = 'PIN_RISK_CLOSE_BEFORE_1545_ET' if pin_risk_active else None
 
         logger.info(

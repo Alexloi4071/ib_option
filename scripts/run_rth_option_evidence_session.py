@@ -514,38 +514,118 @@ def _compute_file_sha256(path: Path) -> Optional[str]:
     return h.hexdigest()
 
 
+def load_previous_oi_map(
+    archive_root: Path,
+    ticker: str,
+    *,
+    before_date: Optional[str] = None,
+) -> Dict[tuple[str, float, str], int]:
+    """Read independent oi_history.jsonl for M30 genuine daily OI change comparison (W-04)."""
+    oi_path = Path(archive_root) / "oi_history.jsonl"
+    if not oi_path.exists():
+        return {}
+    sym = str(ticker or "").strip().upper()
+    latest_by_contract: Dict[tuple[str, float, str], tuple[str, int]] = {}
+    try:
+        for line in oi_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if str(row.get("ticker") or "").upper() != sym:
+                continue
+            row_date = str(row.get("date") or "")[:10]
+            if before_date and row_date >= str(before_date)[:10]:
+                continue
+            exp = str(row.get("expiration") or "")
+            strike = row.get("strike")
+            right = str(row.get("right") or "").upper()[:1]
+            oi_val = row.get("open_interest")
+            if not exp or strike is None or not right or oi_val is None:
+                continue
+            key = (exp, round(float(strike), 4), right)
+            prev = latest_by_contract.get(key)
+            if prev is None or row_date >= prev[0]:
+                latest_by_contract[key] = (row_date, int(oi_val))
+    except Exception:
+        return {}
+    return {k: v[1] for k, v in latest_by_contract.items()}
+
+
+def verify_provenance_hash_chain(archive_root: Path) -> Dict[str, Any]:
+    """Verify unbroken SHA-256 chain integrity across provenance_hash_chain.jsonl (W-04 / M-12)."""
+    chain_file = Path(archive_root) / "provenance_hash_chain.jsonl"
+    if not chain_file.exists():
+        return {"status": "empty", "valid": True, "entries": 0}
+    expected_prev = "GENESIS"
+    count = 0
+    for idx, raw in enumerate(chain_file.read_text(encoding="utf-8").splitlines(), start=1):
+        if not raw.strip():
+            continue
+        try:
+            entry = json.loads(raw)
+        except Exception as exc:
+            return {"status": "corrupted", "valid": False, "line": idx, "error": str(exc)}
+        if str(entry.get("previous_chain_sha256") or "") != expected_prev:
+            return {"status": "broken_link", "valid": False, "line": idx, "expected_prev": expected_prev}
+        oi_sha = str(entry.get("oi_history_sha256") or "")
+        payload_str = (
+            f"{expected_prev}:{entry.get('session_id')}:{entry.get('artifact_sha256')}:{oi_sha}"
+            if "oi_history_sha256" in entry
+            else f"{expected_prev}:{entry.get('session_id')}:{entry.get('artifact_sha256')}"
+        )
+        recomputed = hashlib.sha256(payload_str.encode("utf-8")).hexdigest()
+        if recomputed != str(entry.get("chain_sha256") or ""):
+            return {"status": "hash_mismatch", "valid": False, "line": idx}
+        expected_prev = recomputed
+        count += 1
+    return {"status": "verified", "valid": True, "entries": count, "head_sha256": expected_prev}
+
+
 def archive_session_evidence_store(
     ranking_payload: Dict[str, Any] | None,
     archive_root: Path,
     session_id: str,
 ) -> Dict[str, Any]:
-    """Persist daily partitioned OPRA chain Parquet/JSONL + independent OI history + SHA-256 chain (Phase 1)."""
+    """Persist daily ET-partitioned OPRA chain Parquet/JSONL + deduplicated OI history + atomic SHA-256 chain (M-12)."""
     if not isinstance(ranking_payload, dict):
         return {"label": "eod_parquet_oi_archive", "status": "skipped_no_payload"}
     rows = ranking_payload.get("ranked") or ranking_payload.get("candidates") or []
     if not isinstance(rows, list) or not rows:
         return {"label": "eod_parquet_oi_archive", "status": "skipped_empty_candidates"}
 
+    from zoneinfo import ZoneInfo
+    from calculation_layer.volatility_units import decimal_vol
+
     archive_root.mkdir(parents=True, exist_ok=True)
-    session_day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    # M-12: Partition by America/New_York trading date instead of UTC
+    session_day = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
     normalized_rows: List[Dict[str, Any]] = []
     oi_rows: List[Dict[str, Any]] = []
+    seen_oi_keys: set[tuple] = set()
     for item in rows:
         if not isinstance(item, dict):
             continue
         identity = item.get("contract_identity") or {}
         assignment = item.get("assignment_context") or {}
         is_adjusted = bool(item.get("is_adjusted") or assignment.get("is_adjusted"))
+        raw_iv = item.get("implied_volatility_decimal")
+        if raw_iv is None:
+            raw_iv = item.get("implied_volatility")
+        iv_dec = decimal_vol(raw_iv) if raw_iv is not None else None
+        right_norm = (
+            str(item.get("right") or identity.get("right") or item.get("option_type") or "").strip().upper()[:1]
+            or None
+        )
         rec = {
             "session_id": session_id,
             "session_date": session_day,
             "ticker": str(item.get("ticker") or identity.get("symbol") or "").upper(),
             "expiration": str(item.get("expiration") or identity.get("expiration") or ""),
             "strike": item.get("strike"),
-            "right": item.get("right") or identity.get("right"),
+            "right": right_norm,
             "bid": item.get("bid"),
             "ask": item.get("ask"),
-            "iv": item.get("implied_volatility_decimal") or item.get("implied_volatility"),
+            "iv": round(float(iv_dec), 6) if iv_dec is not None else None,
             "delta": item.get("delta"),
             "oi": item.get("open_interest"),
             "volume": item.get("volume"),
@@ -554,7 +634,10 @@ def archive_session_evidence_store(
             "corporate_action_flag": is_adjusted,
         }
         normalized_rows.append(rec)
-        if rec["oi"] is not None:
+        # M-12: Deduplicate OI history per (ticker, expiration, strike, right) within a session
+        oi_key = (rec["ticker"], rec["expiration"], rec["strike"], rec["right"])
+        if rec["oi"] is not None and oi_key not in seen_oi_keys:
+            seen_oi_keys.add(oi_key)
             oi_rows.append({
                 "date": session_day,
                 "ticker": rec["ticker"],
@@ -584,21 +667,28 @@ def archive_session_evidence_store(
 
     oi_history_path = archive_root / "oi_history.jsonl"
     if oi_rows:
-        with oi_history_path.open("a", encoding="utf-8") as fh:
-            for oi_rec in oi_rows:
-                fh.write(json.dumps(oi_rec, ensure_ascii=False) + "\n")
+        existing_oi = oi_history_path.read_text(encoding="utf-8") if oi_history_path.exists() else ""
+        appended_oi = "".join(json.dumps(oi_rec, ensure_ascii=False) + "\n" for oi_rec in oi_rows)
+        write_text_atomic(oi_history_path, existing_oi + appended_oi)
 
     chain_file = archive_root / "provenance_hash_chain.jsonl"
     prev_hash = "GENESIS"
+    existing_chain_lines: List[str] = []
     if chain_file.exists():
-        try:
-            lines = [ln for ln in chain_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
-            if lines:
-                prev_hash = str(json.loads(lines[-1]).get("chain_sha256") or "GENESIS")
-        except Exception:
-            prev_hash = "GENESIS"
+        verification = verify_provenance_hash_chain(archive_root)
+        if not verification.get("valid"):
+            raise ValueError(f"provenance_hash_chain_corrupted: {verification}")
+        existing_chain_lines = [
+            ln for ln in chain_file.read_text(encoding="utf-8").splitlines() if ln.strip()
+        ]
+        if existing_chain_lines:
+            prev_hash = str(verification.get("head_sha256") or "GENESIS")
+
     artifact_sha256 = _compute_file_sha256(data_file) or ""
-    chain_sha256 = hashlib.sha256(f"{prev_hash}:{session_id}:{artifact_sha256}".encode("utf-8")).hexdigest()
+    oi_history_sha256 = _compute_file_sha256(oi_history_path) or "" if oi_history_path.exists() else ""
+    chain_sha256 = hashlib.sha256(
+        f"{prev_hash}:{session_id}:{artifact_sha256}:{oi_history_sha256}".encode("utf-8")
+    ).hexdigest()
     chain_entry = {
         "session_id": session_id,
         "session_date": session_day,
@@ -607,15 +697,17 @@ def archive_session_evidence_store(
         "row_count": len(normalized_rows),
         "oi_row_count": len(oi_rows),
         "artifact_sha256": artifact_sha256,
+        "oi_history_sha256": oi_history_sha256,
         "previous_chain_sha256": prev_hash,
         "chain_sha256": chain_sha256,
     }
-    with chain_file.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(chain_entry, ensure_ascii=False) + "\n")
+    existing_chain_lines.append(json.dumps(chain_entry, ensure_ascii=False))
+    write_text_atomic(chain_file, "\n".join(existing_chain_lines) + "\n")
 
     return {
         "label": "eod_parquet_oi_archive",
         "status": "completed",
+        "oi_history_path": str(oi_history_path),
         **chain_entry,
     }
 
