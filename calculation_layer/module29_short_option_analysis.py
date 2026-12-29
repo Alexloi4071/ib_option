@@ -40,12 +40,26 @@ class ShortOptionAnalyzer:
         *,
         iv_rank: Optional[float] = None,
         realized_volatility_pct: Optional[float] = None,
+        option_style: str = 'american',
+        underlying_type: str = 'equity',
+        ex_dividend_date: Optional[str] = None,
+        valuation_date: Optional[str] = None,
+        dividend_amount: Optional[float] = None,
+        corresponding_put_price: Optional[float] = None,
+        risk_free_rate: float = 0.045,
     ) -> Dict[str, Any]:
         """分析 Short Call (看跌/盤整)"""
         return self._analyze_short(
             stock_price, strike_price, premium, days_to_expiration,
             delta, theta, iv, 'call', margin_requirement, contract_multiplier,
             iv_rank, realized_volatility_pct,
+            option_style=option_style,
+            underlying_type=underlying_type,
+            ex_dividend_date=ex_dividend_date,
+            valuation_date=valuation_date,
+            dividend_amount=dividend_amount,
+            corresponding_put_price=corresponding_put_price,
+            risk_free_rate=risk_free_rate,
         )
 
     def analyze_short_put(
@@ -62,12 +76,26 @@ class ShortOptionAnalyzer:
         *,
         iv_rank: Optional[float] = None,
         realized_volatility_pct: Optional[float] = None,
+        option_style: str = 'american',
+        underlying_type: str = 'equity',
+        ex_dividend_date: Optional[str] = None,
+        valuation_date: Optional[str] = None,
+        dividend_amount: Optional[float] = None,
+        corresponding_put_price: Optional[float] = None,
+        risk_free_rate: float = 0.045,
     ) -> Dict[str, Any]:
         """分析 Short Put (看漲/盤整)"""
         return self._analyze_short(
             stock_price, strike_price, premium, days_to_expiration,
             delta, theta, iv, 'put', margin_requirement, contract_multiplier,
             iv_rank, realized_volatility_pct,
+            option_style=option_style,
+            underlying_type=underlying_type,
+            ex_dividend_date=ex_dividend_date,
+            valuation_date=valuation_date,
+            dividend_amount=dividend_amount,
+            corresponding_put_price=corresponding_put_price,
+            risk_free_rate=risk_free_rate,
         )
 
     def assess_assignment_risk(
@@ -81,6 +109,9 @@ class ShortOptionAnalyzer:
         underlying_type: str = 'equity',
         ex_dividend_date: Optional[str] = None,
         valuation_date: Optional[str] = None,
+        dividend_amount: Optional[float] = None,
+        corresponding_put_price: Optional[float] = None,
+        risk_free_rate: float = 0.045,
     ) -> Dict[str, Any]:
         """Public wrapper so downstream report layers can reuse assignment-risk logic."""
         return self._assess_assignment_risk(
@@ -93,6 +124,9 @@ class ShortOptionAnalyzer:
             underlying_type=underlying_type,
             ex_dividend_date=ex_dividend_date,
             valuation_date=valuation_date,
+            dividend_amount=dividend_amount,
+            corresponding_put_price=corresponding_put_price,
+            risk_free_rate=risk_free_rate,
         )
 
     def _analyze_short(
@@ -109,6 +143,14 @@ class ShortOptionAnalyzer:
         contract_multiplier: Optional[int],
         iv_rank: Optional[float],
         realized_volatility_pct: Optional[float],
+        *,
+        option_style: str = 'american',
+        underlying_type: str = 'equity',
+        ex_dividend_date: Optional[str] = None,
+        valuation_date: Optional[str] = None,
+        dividend_amount: Optional[float] = None,
+        corresponding_put_price: Optional[float] = None,
+        risk_free_rate: float = 0.045,
     ) -> Dict[str, Any]:
         
         try:
@@ -169,13 +211,20 @@ class ShortOptionAnalyzer:
                 else None
             )
 
-            # 4.1 American-style early exercise / assignment risk
+            # 4.1 American-style early exercise / assignment risk (H-13: forward style/ex-div/put price)
             assignment_risk = self._assess_assignment_risk(
                 stock_price=stock_price,
                 strike_price=strike_price,
                 premium=premium,
                 days_to_expiration=days_to_expiration,
                 option_type=option_type,
+                option_style=option_style,
+                underlying_type=underlying_type,
+                ex_dividend_date=ex_dividend_date,
+                valuation_date=valuation_date,
+                dividend_amount=dividend_amount,
+                corresponding_put_price=corresponding_put_price,
+                risk_free_rate=risk_free_rate,
             )
 
             # 5. 評分
@@ -290,6 +339,9 @@ class ShortOptionAnalyzer:
         underlying_type: str = 'equity',
         ex_dividend_date: Optional[str] = None,
         valuation_date: Optional[str] = None,
+        dividend_amount: Optional[float] = None,
+        corresponding_put_price: Optional[float] = None,
+        risk_free_rate: float = 0.045,
     ) -> Dict[str, Any]:
         option_kind = str(option_type or 'call').strip().lower() or 'call'
         style = str(option_style or 'american').strip().lower()
@@ -352,6 +404,8 @@ class ShortOptionAnalyzer:
         ex_dividend_days = None
         money_abs_pct = abs(moneyness_pct)
         ex_dividend_score: Optional[float] = 0.0 if option_kind == 'call' else None
+        critical_exdiv_assignment_risk = False
+        exdiv_arbitrage_threshold: Optional[float] = None
 
         if intrinsic_value <= 0:
             level = 'Low'
@@ -418,6 +472,38 @@ class ShortOptionAnalyzer:
                             risk_points += 1
                             ex_dividend_score += 15.0
                             reasons.append('Low remaining time value into ex-dividend raises early exercise risk.')
+                        # Exact Merton/Hull American Call early-exercise test:
+                        # D > P_mkt(K, T) + K * (1 - exp(-r * (T - t_ex)))
+                        div_amt = float(dividend_amount) if (
+                            dividend_amount is not None
+                            and not isinstance(dividend_amount, bool)
+                            and math.isfinite(float(dividend_amount))
+                            and float(dividend_amount) > 0
+                        ) else None
+                        put_mkt = float(corresponding_put_price) if (
+                            corresponding_put_price is not None
+                            and not isinstance(corresponding_put_price, bool)
+                            and math.isfinite(float(corresponding_put_price))
+                            and float(corresponding_put_price) >= 0
+                        ) else None
+                        if div_amt is not None:
+                            rem_years = max(0.0, float(days_to_expiration - ex_dividend_days) / 365.0)
+                            r_val = float(risk_free_rate or 0.0)
+                            carry_interest = strike_price * (1.0 - math.exp(-r_val * rem_years))
+                            if put_mkt is not None:
+                                exdiv_arbitrage_threshold = put_mkt + carry_interest
+                            else:
+                                exdiv_arbitrage_threshold = time_value
+                            if div_amt > exdiv_arbitrage_threshold:
+                                critical_exdiv_assignment_risk = True
+                                risk_points += 3
+                                ex_dividend_score = max(ex_dividend_score, 45.0)
+                                assignment_risk_score = max(assignment_risk_score, 90.0)
+                                warnings.append('CRITICAL_EXDIV_ASSIGNMENT_RISK')
+                                reasons.append(
+                                    f'CRITICAL_EXDIV_ASSIGNMENT_RISK: dividend (${div_amt:.4f}) exceeds '
+                                    f'early-exercise threshold (${exdiv_arbitrage_threshold:.4f}).'
+                                )
                         assignment_risk_score += ex_dividend_score
                     else:
                         ex_dividend_score = 0.0
@@ -429,7 +515,9 @@ class ShortOptionAnalyzer:
                         'Ex-dividend date unavailable; American short call early exercise risk may be understated.'
                     )
                 reasons.append('For American short calls, ex-dividend dates can further increase early exercise risk.')
-                if ex_dividend_score is not None:
+                if critical_exdiv_assignment_risk:
+                    ex_dividend_risk = 'Critical'
+                elif ex_dividend_score is not None:
                     ex_dividend_risk = self._score_to_level(
                         ex_dividend_score,
                         medium_threshold=15.0,
@@ -439,7 +527,7 @@ class ShortOptionAnalyzer:
                 ex_dividend_risk = 'not_applicable'
 
             assignment_risk_score = min(100.0, assignment_risk_score)
-            if risk_points >= 4:
+            if critical_exdiv_assignment_risk or risk_points >= 4:
                 level = 'High'
             elif risk_points >= 2:
                 level = 'Medium'
@@ -463,6 +551,10 @@ class ShortOptionAnalyzer:
             'assignment_risk_score': round(min(100.0, assignment_risk_score), 2),
             'assignment_penalty': round(assignment_penalty, 2),
             'ex_dividend_risk': ex_dividend_risk,
+            'critical_exdiv_assignment_risk': critical_exdiv_assignment_risk,
+            'exdiv_arbitrage_threshold': (
+                round(exdiv_arbitrage_threshold, 4) if exdiv_arbitrage_threshold is not None else None
+            ),
             'deep_itm_early_exercise_risk': deep_itm_early_exercise_risk,
             'carry_vs_exercise_note': carry_vs_exercise_note,
             'intrinsic_value': round(intrinsic_value, 4),

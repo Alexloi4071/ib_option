@@ -145,6 +145,11 @@ class GreeksResult:
     vega_unit: str = "USD per volatility point"
     theta_day_count_basis: str = "365 calendar days"
     vega_basis: str = "1 volatility point"
+    borrow_rate: float = 0.0
+    risk_neutral_itm_probability: float = None
+    vanna: float = None
+    volga: float = None
+    charm: float = None
     
     def to_dict(self) -> Dict:
         """轉換為字典"""
@@ -160,6 +165,22 @@ class GreeksResult:
             'theta': round(self.theta, 6),
             'vega': round(self.vega, 6),
             'rho': round(self.rho, 6),
+            'vanna': round(self.vanna, 6) if self.vanna is not None else None,
+            'volga': round(self.volga, 6) if self.volga is not None else None,
+            'charm': round(self.charm, 6) if self.charm is not None else None,
+            'borrow_rate': round(self.borrow_rate, 6),
+            'risk_neutral_itm_probability': (
+                round(self.risk_neutral_itm_probability, 6)
+                if self.risk_neutral_itm_probability is not None else None
+            ),
+            'probability_semantics': {
+                'hedge_delta': round(self.delta, 6),
+                'risk_neutral_itm_prob_nd2': (
+                    round(self.risk_neutral_itm_probability, 6)
+                    if self.risk_neutral_itm_probability is not None else None
+                ),
+                'note': 'Delta is hedge sensitivity, distinct from risk-neutral N(d2) and real-world POP.',
+            },
             'calculation_date': self.calculation_date,
             'data_source': self.data_source,
             'model': self.model,
@@ -928,7 +949,8 @@ class GreeksCalculator:
         dividend_yield: float = 0.0,  # 🆕 Fix 6: 股息率（對高股息股如 VZ 影響顯著）
         discrete_dividends: list = None,
         calculation_date: str = None,
-        is_american: bool = True  # 預設為美股期權（支援提早履約）
+        is_american: bool = True,  # 預設為美股期權（支援提早履約）
+        borrow_rate: float = 0.0,
     ) -> GreeksResult:
         """
         計算所有 Greeks
@@ -988,6 +1010,12 @@ class GreeksCalculator:
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
             
+            if isinstance(borrow_rate, bool) or not isinstance(borrow_rate, (int, float)) or not math.isfinite(float(borrow_rate)):
+                raise ValueError(f"borrow_rate 必須為有限數值: {borrow_rate}")
+            borrow_rate = float(borrow_rate)
+            if borrow_rate < 0.0 or borrow_rate > 2.0:
+                raise ValueError(f"borrow_rate 超出合理範圍 [0, 2.0]: {borrow_rate}")
+
             if is_american:
                 logger.info("  使用美式二叉樹模型計算 Greeks...")
                 am_result = self.am_pricer.calculate_american_price(
@@ -999,17 +1027,19 @@ class GreeksCalculator:
                     option_type=option_type,
                     dividend_yield=dividend_yield,
                     discrete_dividends=discrete_dividends,
-                    steps=500
+                    steps=500,
+                    borrow_rate=borrow_rate,
                 )
                 delta = am_result.delta
                 gamma = am_result.gamma
                 # AmericanOptionPricer already returns Theta per 365 calendar days (H-12).
                 theta = am_result.theta
                 
-                # 計算 Vega (中央差分，端點嚴格夾限於 CRR/BS 合法區間內，使用離散股息後有效 q)
+                # 計算 Vega (中央差分，端點嚴格夾限於 CRR/BS 合法區間內，使用離散股息後有效 q + borrow_rate)
+                eff_q_bounds = (0.0 if discrete_dividends else dividend_yield) + borrow_rate
                 v_dn, v_up = self._american_vega_bounds(
                     risk_free_rate, time_to_expiration, volatility,
-                    dividend_yield, discrete_dividends, steps=500, h_v=0.01
+                    eff_q_bounds, discrete_dividends, steps=500, h_v=0.01
                 )
                 if (v_up - v_dn) <= 1e-12:
                     vega = 0.0
@@ -1023,7 +1053,8 @@ class GreeksCalculator:
                         option_type=option_type,
                         dividend_yield=dividend_yield,
                         discrete_dividends=discrete_dividends,
-                        steps=500
+                        steps=500,
+                        borrow_rate=borrow_rate,
                     )
                     vega_dn = self.am_pricer.calculate_american_price(
                         stock_price=stock_price,
@@ -1034,7 +1065,8 @@ class GreeksCalculator:
                         option_type=option_type,
                         dividend_yield=dividend_yield,
                         discrete_dividends=discrete_dividends,
-                        steps=500
+                        steps=500,
+                        borrow_rate=borrow_rate,
                     )
                     denom_v = v_up - v_dn
                     vega = ((vega_up.american_price - vega_dn.american_price) / denom_v) * 0.01
@@ -1042,7 +1074,7 @@ class GreeksCalculator:
                 # 計算 Rho (中央差分，端點夾限於 CRR 穩定區間與 S > PV(D)，維持 r_dn <= r <= r_up)
                 r_dn, r_up = self._american_rho_bounds(
                     stock_price, risk_free_rate, time_to_expiration, volatility,
-                    dividend_yield, discrete_dividends, steps=500, h_r=0.01
+                    eff_q_bounds, discrete_dividends, steps=500, h_r=0.01
                 )
                 if (r_up - r_dn) <= 1e-12:
                     rho = 0.0
@@ -1056,7 +1088,8 @@ class GreeksCalculator:
                         option_type=option_type,
                         dividend_yield=dividend_yield,
                         discrete_dividends=discrete_dividends,
-                        steps=500
+                        steps=500,
+                        borrow_rate=borrow_rate,
                     )
                     rho_dn = self.am_pricer.calculate_american_price(
                         stock_price=stock_price,
@@ -1067,16 +1100,17 @@ class GreeksCalculator:
                         option_type=option_type,
                         dividend_yield=dividend_yield,
                         discrete_dividends=discrete_dividends,
-                        steps=500
+                        steps=500,
+                        borrow_rate=borrow_rate,
                     )
                     denom_r = r_up - r_dn
                     rho = ((rho_up.american_price - rho_dn.american_price) / denom_r) * 0.01
                 
             else:
-                # 歐式期權離散股息處理 (John Hull Ch. 15)
-                # S_adj = S - PV(D); q_adj = 0  
+                # 歐式期權離散股息與借券費率處理 (John Hull Ch. 15)
+                # S_adj = S - PV(D); q_adj = borrow_rate (若有離散股息) else q + borrow_rate
                 calc_stock_price = stock_price
-                calc_dividend_yield = dividend_yield
+                calc_dividend_yield = dividend_yield + borrow_rate
                 d_spot_dr = 0.0
                 
                 if discrete_dividends and time_to_expiration > 0:
@@ -1096,7 +1130,7 @@ class GreeksCalculator:
                             raise ValueError("離散股息現值不能大於或等於股價")
                         calc_stock_price = stock_price - pv_divs
                         d_spot_dr = sum(t_div * amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
-                        calc_dividend_yield = 0.0
+                        calc_dividend_yield = borrow_rate
                         
                 # 🔧 REDUP-01 Fix: 只計算一次 d1, d2，避免重複計算
                 d1, d2 = self.bs_calculator.calculate_d1_d2(
@@ -1184,6 +1218,41 @@ class GreeksCalculator:
             except Exception as e:
                 logger.debug(f"  Greeks 驗證失敗: {e}")
             
+            # Compute analytical risk-neutral ITM probability N(d2)/N(-d2) & cross Greeks (ADD-04 / Phase 2)
+            rn_itm_prob = None
+            vanna_val = None
+            volga_val = None
+            charm_val = None
+            try:
+                adj_s_cg, adj_q_cg = self._adjust_european_dividend_inputs(
+                    stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
+                )
+                eff_q_cg = adj_q_cg + borrow_rate
+                _, d2_cg = self.bs_calculator.calculate_d1_d2(
+                    adj_s_cg, strike_price, risk_free_rate, time_to_expiration, volatility, eff_q_cg
+                )
+                opt_norm_cg = 'call' if option_type.lower().strip() in ('call', 'c') else 'put'
+                rn_itm_prob = float(
+                    self.bs_calculator.normal_cdf(d2_cg)
+                    if opt_norm_cg == 'call' else self.bs_calculator.normal_cdf(-d2_cg)
+                )
+                cross_g = self.calculate_all_cross_greeks(
+                    stock_price=stock_price,
+                    strike_price=strike_price,
+                    risk_free_rate=risk_free_rate,
+                    time_to_expiration=time_to_expiration,
+                    volatility=volatility,
+                    option_type=opt_norm_cg,
+                    dividend_yield=dividend_yield,
+                    discrete_dividends=discrete_dividends,
+                    borrow_rate=borrow_rate,
+                )
+                vanna_val = cross_g['vanna']
+                volga_val = cross_g['volga']
+                charm_val = cross_g['charm']
+            except Exception as cg_exc:
+                logger.debug("Cross Greeks / N(d2) calculation skipped: %s", cg_exc)
+
             # 建立結果對象
             result = GreeksResult(
                 stock_price=stock_price,
@@ -1198,7 +1267,12 @@ class GreeksCalculator:
                 vega=vega,
                 rho=rho,
                 calculation_date=calculation_date,
-                model='American Greeks (binomial approximation)' if is_american else 'Black-Scholes Greeks'
+                model='American Greeks (binomial approximation)' if is_american else 'Black-Scholes Greeks',
+                borrow_rate=borrow_rate,
+                risk_neutral_itm_probability=rn_itm_prob,
+                vanna=vanna_val,
+                volga=volga_val,
+                charm=charm_val,
             )
             
             logger.info(f"  Greeks 計算完成")
@@ -1210,8 +1284,47 @@ class GreeksCalculator:
             raise
 
 
-    # ========== 交叉 Greeks (Cross Greeks) ==========
-    
+    # ========== 交叉 Greeks (Cross Greeks) & Shadow Delta ==========
+
+    @staticmethod
+    def calculate_shadow_delta(
+        delta: float,
+        vega: float,
+        d_iv_decimal_per_dollar: float,
+    ) -> float:
+        """Compute skew-adjusted Shadow Delta: Delta + (Vega * 100) * (d(sigma_dec)/dS).
+
+        Note: vega is in USD per 1 vol point (0.01 decimal), so vega * 100 is USD per 1.00 decimal vol.
+        """
+        for val in (delta, vega, d_iv_decimal_per_dollar):
+            if isinstance(val, bool) or not math.isfinite(float(val)):
+                raise ValueError("Shadow Delta inputs must be finite real numbers")
+        return float(delta) + (float(vega) * 100.0) * float(d_iv_decimal_per_dollar)
+
+    def _validate_cross_greek_inputs(
+        self,
+        stock_price: float,
+        strike_price: float,
+        risk_free_rate: float,
+        time_to_expiration: float,
+        volatility: float,
+        dividend_yield: float,
+        borrow_rate: float,
+        option_type: str = 'call',
+    ) -> None:
+        if any(
+            isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v))
+            for v in (stock_price, strike_price, risk_free_rate, time_to_expiration, volatility, dividend_yield, borrow_rate)
+        ):
+            raise ValueError("Cross-Greek numeric inputs must be finite non-bool values")
+        if stock_price <= 0 or strike_price <= 0 or time_to_expiration < 0 or volatility < 0:
+            raise ValueError("Cross-Greek requires S>0, K>0, T>=0, sigma>=0")
+        if dividend_yield < 0 or borrow_rate < 0 or borrow_rate > 2.0:
+            raise ValueError("Cross-Greek requires dividend_yield>=0 and 0<=borrow_rate<=2.0")
+        kind_raw = str(option_type or '').lower().strip()
+        if kind_raw not in {'c', 'call', 'p', 'put'}:
+            raise ValueError("option_type must be 'call' or 'put'")
+
     def calculate_vanna(
         self,
         stock_price: float,
@@ -1220,15 +1333,25 @@ class GreeksCalculator:
         time_to_expiration: float,
         volatility: float,
         dividend_yield: float = 0.0,
+        discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ) -> float:
         """Return the change in per-point Vega per dollar of underlying price."""
+        self._validate_cross_greek_inputs(
+            stock_price, strike_price, risk_free_rate,
+            time_to_expiration, volatility, dividend_yield, borrow_rate,
+        )
         if time_to_expiration < 1e-10 or volatility < 1e-10:
             return 0.0
-        d1, d2 = self.bs_calculator.calculate_d1_d2(
-            stock_price, strike_price, risk_free_rate,
-            time_to_expiration, volatility, dividend_yield,
+        adj_spot, adj_q = self._adjust_european_dividend_inputs(
+            stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
         )
-        discount = math.exp(-dividend_yield * time_to_expiration)
+        eff_q = adj_q + float(borrow_rate)
+        d1, d2 = self.bs_calculator.calculate_d1_d2(
+            adj_spot, strike_price, risk_free_rate,
+            time_to_expiration, volatility, eff_q,
+        )
+        discount = math.exp(-eff_q * time_to_expiration)
         return -discount * self.bs_calculator.normal_pdf(d1) * d2 / (volatility * 100)
 
     def calculate_volga(
@@ -1239,20 +1362,30 @@ class GreeksCalculator:
         time_to_expiration: float,
         volatility: float,
         dividend_yield: float = 0.0,
+        discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ) -> float:
         """Differentiate per-point Vega with respect to decimal volatility.
 
         The sign follows d1 times d2. Near a forward-ATM strike, d1 and d2
         can have opposite signs and Volga is then negative.
         """
+        self._validate_cross_greek_inputs(
+            stock_price, strike_price, risk_free_rate,
+            time_to_expiration, volatility, dividend_yield, borrow_rate,
+        )
         if time_to_expiration < 1e-10 or volatility < 1e-10:
             return 0.0
+        adj_spot, adj_q = self._adjust_european_dividend_inputs(
+            stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
+        )
+        eff_q = adj_q + float(borrow_rate)
         d1, d2 = self.bs_calculator.calculate_d1_d2(
-            stock_price, strike_price, risk_free_rate,
-            time_to_expiration, volatility, dividend_yield,
+            adj_spot, strike_price, risk_free_rate,
+            time_to_expiration, volatility, eff_q,
         )
         vega = (
-            stock_price * math.exp(-dividend_yield * time_to_expiration)
+            adj_spot * math.exp(-eff_q * time_to_expiration)
             * self.bs_calculator.normal_pdf(d1) * math.sqrt(time_to_expiration) / 100
         )
         return vega * d1 * d2 / volatility
@@ -1266,27 +1399,35 @@ class GreeksCalculator:
         volatility: float,
         option_type: str = 'call',
         dividend_yield: float = 0.0,
+        discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ) -> float:
         """Return Delta's change per elapsed calendar day, holding spot fixed."""
+        self._validate_cross_greek_inputs(
+            stock_price, strike_price, risk_free_rate,
+            time_to_expiration, volatility, dividend_yield, borrow_rate, option_type=option_type,
+        )
         kind_raw = option_type.lower().strip()
         kind = {'c': 'call', 'call': 'call', 'p': 'put', 'put': 'put'}.get(kind_raw)
-        if kind not in {'call', 'put'}:
-            raise ValueError("option_type must be 'call' or 'put'")
         if time_to_expiration < 1e-10 or volatility < 1e-10:
             return 0.0
 
+        adj_spot, adj_q = self._adjust_european_dividend_inputs(
+            stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
+        )
+        eff_q = adj_q + float(borrow_rate)
         d1, d2 = self.bs_calculator.calculate_d1_d2(
-            stock_price, strike_price, risk_free_rate,
-            time_to_expiration, volatility, dividend_yield,
+            adj_spot, strike_price, risk_free_rate,
+            time_to_expiration, volatility, eff_q,
         )
         d1_time_derivative = (
-            (risk_free_rate - dividend_yield) / (volatility * math.sqrt(time_to_expiration))
+            (risk_free_rate - eff_q) / (volatility * math.sqrt(time_to_expiration))
             - d2 / (2 * time_to_expiration)
         )
         delta_cdf = self.bs_calculator.normal_cdf(d1) - (kind == 'put')
-        discount = math.exp(-dividend_yield * time_to_expiration)
+        discount = math.exp(-eff_q * time_to_expiration)
         elapsed_time_delta = discount * (
-            dividend_yield * delta_cdf - self.bs_calculator.normal_pdf(d1) * d1_time_derivative
+            eff_q * delta_cdf - self.bs_calculator.normal_pdf(d1) * d1_time_derivative
         )
         return elapsed_time_delta / 365.0
 
@@ -1299,20 +1440,25 @@ class GreeksCalculator:
         volatility: float,
         option_type: str = 'call',
         dividend_yield: float = 0.0,
+        discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ) -> Dict[str, float]:
         """Return Vanna, Volga and Charm in their respective calculation units."""
         return {
             'vanna': self.calculate_vanna(
                 stock_price, strike_price, risk_free_rate,
                 time_to_expiration, volatility, dividend_yield,
+                discrete_dividends=discrete_dividends, borrow_rate=borrow_rate,
             ),
             'volga': self.calculate_volga(
                 stock_price, strike_price, risk_free_rate,
                 time_to_expiration, volatility, dividend_yield,
+                discrete_dividends=discrete_dividends, borrow_rate=borrow_rate,
             ),
             'charm': self.calculate_charm(
                 stock_price, strike_price, risk_free_rate,
                 time_to_expiration, volatility, option_type, dividend_yield,
+                discrete_dividends=discrete_dividends, borrow_rate=borrow_rate,
             ),
         }
 

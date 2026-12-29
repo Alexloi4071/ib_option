@@ -579,37 +579,51 @@ class VolatilitySmileAnalyzer:
             logger.debug(f"創建 Moneyness Buckets 失敗: {e}")
             return []
     
-    def _find_closest_iv(self, iv_data: Dict[float, float], target_strike: float) -> Optional[float]:
+    def _find_closest_iv(
+        self,
+        iv_data: Dict[float, float],
+        target_strike: float,
+        max_distance_pct: float = 0.05,
+    ) -> Optional[float]:
         """
-        找到最接近目標行使價的 IV
+        找到最接近目標行使價的 IV（H-19: 強制最大相對距離上限，避免稀疏鏈把 ATM 錯當 10% OTM）
         """
-        if not iv_data:
+        if not iv_data or target_strike <= 0:
             return None
         
         min_distance = float('inf')
         closest_iv = None
+        max_abs_dist = abs(target_strike) * max(0.0, float(max_distance_pct))
         
         for strike, iv in iv_data.items():
             distance = abs(strike - target_strike)
-            if distance < min_distance:
+            if distance < min_distance and (max_distance_pct <= 0 or distance <= max_abs_dist):
                 min_distance = distance
                 closest_iv = iv
         
         return closest_iv
     
-    def _find_closest_option(self, option_map: Dict, target_strike: float) -> Optional[Dict]:
+    def _find_closest_option(
+        self,
+        option_map: Dict,
+        target_strike: float,
+        max_distance_pct: float = 0.05,
+    ) -> Optional[Dict]:
         """
-        找到最接近目標行使價的期權
+        找到最接近目標行使價的期權（H-19: 強制相對距離上限）
         """
-        if not option_map:
+        if not option_map or target_strike <= 0:
             return None
         
         min_distance = float('inf')
         closest_option = None
+        max_abs_dist = abs(target_strike) * max(0.0, float(max_distance_pct))
         
         for strike, opt in option_map.items():
+            if strike is None:
+                continue
             distance = abs(strike - target_strike)
-            if distance < min_distance:
+            if distance < min_distance and (max_distance_pct <= 0 or distance <= max_abs_dist):
                 min_distance = distance
                 closest_option = opt
         
@@ -681,36 +695,52 @@ class VolatilitySmileAnalyzer:
         put_std: float
     ) -> List[Dict]:
         """
-        檢測定價異常
-        
-        標準: 偏離平均值超過 1.5 倍標準差
+        檢測定價異常（H-19 修復）：
+        先對同側微笑曲線以平滑多項式（線性/二次）擬合正常偏斜，再檢查殘差尖峰，
+        避免把正常的美股 Put Skew 誤報為高嚴重度套利異常。
         """
+        import numpy as np
         anomalies = []
-        threshold = 1.5
-        
+
+        def _scan_side(side_ivs: Dict[float, float], side_name: str) -> None:
+            if len(side_ivs) < 4:
+                return
+            items = sorted((float(k), float(v)) for k, v in side_ivs.items() if k > 0 and v > 0)
+            if len(items) < 4:
+                return
+            strikes = np.array([k for k, _ in items], dtype=float)
+            ivs = np.array([v for _, v in items], dtype=float)
+            deg = 2 if len(items) >= 5 else 1
+            x_log = np.log(strikes / float(np.median(strikes)))
+            # Leave-one-out residual check so a single genuine outlier doesn't pull the fit
+            for i in range(len(items)):
+                mask = np.ones(len(items), dtype=bool)
+                mask[i] = False
+                if np.sum(mask) <= deg:
+                    continue
+                coeffs = np.polyfit(x_log[mask], ivs[mask], deg=min(deg, int(np.sum(mask)) - 1))
+                expected_iv = float(np.polyval(coeffs, x_log[i]))
+                other_fit = np.polyval(coeffs, x_log[mask])
+                other_res = ivs[mask] - other_fit
+                res_std = float(np.std(other_res, ddof=1)) if len(other_res) > 1 else 0.0
+                residual = abs(float(ivs[i]) - expected_iv)
+                # Require both absolute (>3 vol pts) and relative (>2.5 sigma of curve noise) dislocation
+                cutoff = max(0.03, 2.5 * res_std)
+                if residual > cutoff:
+                    z_dev = residual / max(res_std, 0.01)
+                    anomalies.append({
+                        'strike': round(float(strikes[i]), 2),
+                        'type': side_name,
+                        'iv': round(float(ivs[i]) * 100, 2),
+                        'expected_smile_iv': round(expected_iv * 100, 2),
+                        'residual_vol_pts': round(residual * 100, 2),
+                        'deviation_std': round(z_dev, 2),
+                        'severity': 'high' if residual > max(0.06, 4.0 * res_std) else 'medium',
+                    })
+
         try:
-            # 檢查 Call IV 異常
-            for strike, iv in call_ivs.items():
-                if call_std > 0 and abs(iv - atm_iv) > threshold * call_std:
-                    anomalies.append({
-                        'strike': round(strike, 2),
-                        'type': 'call',
-                        'iv': round(iv * 100, 2),
-                        'deviation_std': round(abs(iv - atm_iv) / call_std, 2) if call_std > 0 else 0,
-                        'severity': 'high' if abs(iv - atm_iv) > 2 * call_std else 'medium'
-                    })
-            
-            # 檢查 Put IV 異常
-            for strike, iv in put_ivs.items():
-                if put_std > 0 and abs(iv - atm_iv) > threshold * put_std:
-                    anomalies.append({
-                        'strike': round(strike, 2),
-                        'type': 'put',
-                        'iv': round(iv * 100, 2),
-                        'deviation_std': round(abs(iv - atm_iv) / put_std, 2) if put_std > 0 else 0,
-                        'severity': 'high' if abs(iv - atm_iv) > 2 * put_std else 'medium'
-                    })
-            
+            _scan_side(call_ivs, 'call')
+            _scan_side(put_ivs, 'put')
             return anomalies
         except Exception as e:
             logger.debug(f"檢測定價異常失敗: {e}")

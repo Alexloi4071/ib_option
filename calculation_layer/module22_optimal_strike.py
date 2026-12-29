@@ -93,7 +93,10 @@ def _calculate_greeks_cached(
     time: float,
     vol: float,
     option_type: str,
-    dividend_yield: float = 0.0
+    dividend_yield: float = 0.0,
+    discrete_dividends: tuple = (),
+    borrow_rate: float = 0.0,
+    is_american: bool = True,
 ) -> tuple:
     """
     緩存的 Greeks 計算（模塊級函數，支持 LRU cache）
@@ -129,7 +132,10 @@ def _calculate_greeks_cached(
             risk_free_rate=rate,
             volatility=vol,
             option_type=option_type,
-            dividend_yield=dividend_yield
+            dividend_yield=dividend_yield,
+            discrete_dividends=list(discrete_dividends) if discrete_dividends else None,
+            is_american=bool(is_american),
+            borrow_rate=float(borrow_rate or 0.0),
         )
 
         # 返回 tuple（hashable）
@@ -484,6 +490,7 @@ class OptimalStrikeCalculator:
         contract_multiplier: Optional[int] = None,
         risk_free_rate: float = 0.0,
         dividend_yield: float = 0.0,
+        borrow_rate: float = 0.0,
     ) -> None:
         is_long = strategy_type.startswith('long')
         entry_quote = analysis.ask if is_long else analysis.bid
@@ -521,6 +528,8 @@ class OptimalStrikeCalculator:
             contractual_only=True,
             risk_free_rate=float(risk_free_rate or 0.0),
             dividend_yield=float(dividend_yield or 0.0),
+            borrow_rate=float(borrow_rate or 0.0),
+            delta=analysis.delta,
         )
         if ev_result.get('status') != 'available':
             return
@@ -796,24 +805,13 @@ class OptimalStrikeCalculator:
         time: float,
         vol: float,
         option_type: str,
-        dividend_yield: float = 0.0
+        dividend_yield: float = 0.0,
+        discrete_dividends: Optional[List[tuple]] = None,
+        borrow_rate: float = 0.0,
+        is_american: bool = True,
     ) -> tuple:
         """
-        緩存 Greeks 計算結果（使用 LRU cache）
-
-        此方法是模塊級 LRU 緩存函數的包裝器，同時維護緩存統計。
-
-        參數:
-            ticker: 股票代碼
-            stock_price: 當前股價
-            strike: 行使價
-            rate: 無風險利率
-            time: 到期時間（年）
-            vol: 波動率（小數形式）
-            option_type: 期權類型 ('call' 或 'put')
-
-        返回:
-            tuple: (delta, gamma, theta, vega, rho)
+        緩存 Greeks 計算結果（使用 LRU cache，含離散股息、借券費率與美式/歐式旗標）
         """
         # 四捨五入參數以提高緩存命中率
         stock_price_rounded = round(stock_price, 2)
@@ -822,6 +820,11 @@ class OptimalStrikeCalculator:
         time_rounded = round(max(time, 1e-8), 10) if time > 0 else 0.0
         vol_rounded = round(vol, 4)
         dividend_yield_rounded = round(dividend_yield, 4)
+        borrow_rate_rounded = round(float(borrow_rate or 0.0), 4)
+        divs_key = tuple(
+            (round(float(t_d), 6), round(float(amt), 4))
+            for t_d, amt in (discrete_dividends or ())
+        )
 
         # 檢查緩存（通過 LRU cache 的 cache_info）
         cache_info_before = _calculate_greeks_cached.cache_info()
@@ -835,7 +838,10 @@ class OptimalStrikeCalculator:
             time_rounded,
             vol_rounded,
             option_type,
-            dividend_yield_rounded
+            dividend_yield_rounded,
+            divs_key,
+            borrow_rate_rounded,
+            bool(is_american),
         )
 
         # 更新緩存統計
@@ -1071,6 +1077,7 @@ class OptimalStrikeCalculator:
         time_to_expiration_years: Optional[float] = None,
         probability_direction_bias: str = 'neutral',
         probability_direction_strength: Optional[float] = None,
+        borrow_rate: float = 0.0,
     ) -> Dict[str, Any]:
         """Analyze strikes and compute composite scores."""
         try:
@@ -1254,6 +1261,7 @@ class OptimalStrikeCalculator:
                             time_to_expiration_years=time_to_expiration_years,
                             unavailable_iv=unavailable_iv, iv_by_contract=iv_by_contract,
                             uoa_bonus_allowed=uoa_bonus_allowed,
+                            borrow_rate=borrow_rate,
                         )
 
                         if analysis:
@@ -1314,6 +1322,7 @@ class OptimalStrikeCalculator:
                     contract_multiplier=analysis.contract_multiplier,
                     risk_free_rate=float(risk_free_rate or 0.0),
                     dividend_yield=float(dividend_yield or 0.0),
+                    borrow_rate=float(borrow_rate or 0.0),
                 )
 
             # 計算綜合評分
@@ -1912,6 +1921,7 @@ class OptimalStrikeCalculator:
         unavailable_iv: Optional[List[Dict[str, Any]]] = None,
         iv_by_contract: Optional[dict] = None,
         uoa_bonus_allowed: bool = False,
+        borrow_rate: float = 0.0,
     ) -> Optional[StrikeAnalysis]:
         """Analyze one strike."""
         try:
@@ -2042,7 +2052,7 @@ class OptimalStrikeCalculator:
                     # 使用校正後的 IV（已經是小數形式）計算 Greeks
                     volatility = corrected_iv
 
-                    # 使用緩存的 Greeks 計算
+                    # 使用緩存的 Greeks 計算（含離散股息與借券費率 H-06）
                     delta_cached, gamma_cached, theta_cached, vega_cached, rho_cached = self._cached_greeks(
                         ticker=ticker,
                         stock_price=current_price,
@@ -2051,7 +2061,10 @@ class OptimalStrikeCalculator:
                         time=time_to_expiry,
                         vol=volatility,
                         option_type='call' if option_type == 'call' else 'put',
-                        dividend_yield=dividend_yield
+                        dividend_yield=dividend_yield,
+                        discrete_dividends=discrete_dividends,
+                        borrow_rate=borrow_rate,
+                        is_american=(str(option_style or 'american').strip().lower() == 'american'),
                     )
 
                     delta = abs(delta_cached)

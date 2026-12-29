@@ -1,16 +1,17 @@
-"""Module 47: event-volatility and IV-crush analysis."""
+"""Module 47: event-volatility and forward-variance IV-crush analysis (Phase 2)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Any, Dict, Optional
+from statistics import mean, median
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from calculation_layer.event_volatility_context import build_event_volatility_context
 
 
 def _coerce_float(value: Any) -> Optional[float]:
-    if value in (None, ""):
+    if value in (None, "") or isinstance(value, bool):
         return None
     try:
         number = float(value)
@@ -31,6 +32,7 @@ class EventVolCrushResult:
     notes: list[str]
 
     def to_dict(self) -> Dict[str, Any]:
+        fwd = self.event_context.get("forward_variance_decomposition")
         return {
             "status": self.status,
             "model_name": self.model_name,
@@ -41,6 +43,7 @@ class EventVolCrushResult:
                 if self.expected_crush_percent_points is not None else None
             ),
             "expected_crush_basis": self.event_context.get("expected_crush_basis", "unavailable"),
+            "forward_variance_decomposition": fwd,
             "structure_suitability": self.structure_suitability,
             "expected_move_context": self.expected_move_context,
             "notes": self.notes,
@@ -48,9 +51,9 @@ class EventVolCrushResult:
 
 
 class EventVolCrushAnalyzer:
-    """Analyze earnings/catalyst timing, IV richness, and structure suitability."""
+    """Analyze earnings/catalyst timing, forward-variance jump extraction, and structure suitability."""
 
-    model_name = "event_vol_crush_v1"
+    model_name = "event_vol_crush_forward_variance_v2"
 
     def analyze(
         self,
@@ -64,7 +67,11 @@ class EventVolCrushAnalyzer:
         atm_iv_percent: Optional[float] = None,
         option_implied_move_percent: Optional[float] = None,
         historical_event_move_percent: Optional[float] = None,
+        historical_earnings_moves_percent: Optional[Iterable[float]] = None,
         underlying_type: str = "equity",
+        earnings_session: Optional[str] = None,
+        term_structure_points: Optional[Iterable[Tuple[float, float]]] = None,
+        baseline_vol: Optional[float] = None,
     ) -> Dict[str, Any]:
         event_context = build_event_volatility_context(
             earnings_date=earnings_date,
@@ -73,6 +80,9 @@ class EventVolCrushAnalyzer:
             current_iv=current_iv,
             atm_iv_percent=atm_iv_percent,
             underlying_type=underlying_type,
+            earnings_session=earnings_session,
+            term_structure_points=term_structure_points,
+            baseline_vol=baseline_vol,
         )
 
         if event_context.get("status") != "available":
@@ -93,12 +103,44 @@ class EventVolCrushAnalyzer:
             expected_crush_bias * 100.0 if expected_crush_bias is not None else None
         )
 
+        fwd = event_context.get("forward_variance_decomposition") or {}
+        fwd_jump_std_pct = _coerce_float(fwd.get("implied_jump_std_percent"))
+        fwd_straddle_pct = _coerce_float(fwd.get("implied_straddle_move_percent"))
+
+        # Summarize last up-to-8 quarters realized earnings absolute moves if supplied
+        cleaned_hist_moves: List[float] = []
+        for raw_m in (historical_earnings_moves_percent or ()):
+            m_val = _coerce_float(raw_m)
+            if m_val is not None and m_val >= 0:
+                cleaned_hist_moves.append(abs(m_val))
+        recent_8q = cleaned_hist_moves[-8:] if cleaned_hist_moves else []
+        hist_rms_pct = (
+            math.sqrt(mean(m * m for m in recent_8q))
+            if recent_8q else None
+        )
+        hist_median_pct = median(recent_8q) if recent_8q else None
+
         option_move = _coerce_float(option_implied_move_percent)
+        if option_move is None and fwd_jump_std_pct is not None:
+            option_move = fwd_jump_std_pct
+
         historical_move = _coerce_float(historical_event_move_percent)
+        if historical_move is None and hist_rms_pct is not None:
+            historical_move = hist_rms_pct
+
         expected_move_context: Dict[str, Any] = {
             "current_price": round(float(current_price), 4) if current_price else None,
             "option_implied_move_percent": round(option_move, 2) if option_move is not None else None,
+            "forward_variance_implied_jump_std_percent": (
+                round(fwd_jump_std_pct, 2) if fwd_jump_std_pct is not None else None
+            ),
+            "forward_variance_implied_straddle_percent": (
+                round(fwd_straddle_pct, 2) if fwd_straddle_pct is not None else None
+            ),
             "historical_event_move_percent": round(historical_move, 2) if historical_move is not None else None,
+            "historical_8q_rms_move_percent": round(hist_rms_pct, 2) if hist_rms_pct is not None else None,
+            "historical_8q_median_move_percent": round(hist_median_pct, 2) if hist_median_pct is not None else None,
+            "historical_quarters_count": len(recent_8q),
             "move_richness": "unavailable",
         }
         if option_move is not None and historical_move is not None and historical_move > 0:
@@ -130,10 +172,17 @@ class EventVolCrushAnalyzer:
         notes = []
         if passes_event:
             notes.append("Selected expiry passes through the event window.")
-        if expected_crush_percent_points is not None and expected_crush_percent_points < 0:
+        if event_context.get("expected_crush_basis") == "forward_variance_term_structure":
+            notes.append(
+                f"Forward-variance implied single-event jump std: {fwd_jump_std_pct:.2f}% "
+                f"(post-event crush {expected_crush_percent_points:+.2f} vol pts)."
+                if fwd_jump_std_pct is not None and expected_crush_percent_points is not None
+                else "Event crush derived via forward-variance decomposition."
+            )
+        elif expected_crush_percent_points is not None and expected_crush_percent_points < 0:
             notes.append("Expected post-event IV compression is a headwind for long premium.")
         if event_iv_richness in {"rich", "very_rich"}:
-            notes.append("Event IV appears elevated versus the built-in heuristic thresholds.")
+            notes.append("Event IV appears elevated versus reference thresholds.")
         if ticker:
             notes.append(f"Event-volatility analysis generated for {ticker}.")
 

@@ -333,7 +333,11 @@ class ArbitrageSpreadCalculator:
         option_type: str = 'call',
         bid_price: Optional[float] = None,
         ask_price: Optional[float] = None,
-        calculation_date: Optional[str] = None
+        calculation_date: Optional[str] = None,
+        dividend_yield: float = 0.0,
+        discrete_dividends: Optional[list] = None,
+        borrow_rate: float = 0.0,
+        is_american: bool = True,
     ) -> ArbitrageSpreadResult:
         """
         計算套戥水位，使用 ATM IV 計算理論價格
@@ -398,26 +402,49 @@ class ArbitrageSpreadCalculator:
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
             
-            # 導入 Module 15 Black-Scholes 計算器
+            # 導入定價器（H-20: 支援股息、借券費率與美式/歐式定價）
             from calculation_layer.module15_black_scholes import BlackScholesCalculator
             
             bs_calculator = BlackScholesCalculator()
-            
-            # 使用 ATM IV 計算理論價格（Requirements 4.1）
-            bs_result = bs_calculator.calculate_option_price_with_atm_iv(
-                stock_price=stock_price,
-                strike_price=strike_price,
-                risk_free_rate=risk_free_rate,
-                time_to_expiration=time_to_expiration,
-                market_iv=market_iv,
-                atm_iv=atm_iv,
-                option_type=option_type,
-                calculation_date=calculation_date
-            )
-            
-            fair_value = bs_result.option_price
-            iv_used = bs_result.volatility
-            iv_source = bs_result.iv_source
+            if atm_iv is not None and atm_iv > 0:
+                iv_used = float(atm_iv)
+                iv_source = 'ATM IV (Module 17)'
+            else:
+                iv_used = float(market_iv)
+                iv_source = 'Market IV (fallback)'
+
+            if is_american:
+                from calculation_layer.american_option_pricer import AmericanOptionPricer
+                am_pricer = AmericanOptionPricer()
+                am_res = am_pricer.calculate_american_price(
+                    stock_price=stock_price,
+                    strike_price=strike_price,
+                    risk_free_rate=risk_free_rate,
+                    time_to_expiration=time_to_expiration,
+                    volatility=iv_used,
+                    option_type=option_type,
+                    dividend_yield=dividend_yield,
+                    discrete_dividends=discrete_dividends,
+                    borrow_rate=borrow_rate,
+                )
+                fair_value = am_res.american_price
+            else:
+                bs_result = bs_calculator.calculate_option_price_with_atm_iv(
+                    stock_price=stock_price,
+                    strike_price=strike_price,
+                    risk_free_rate=risk_free_rate,
+                    time_to_expiration=time_to_expiration,
+                    market_iv=market_iv,
+                    atm_iv=atm_iv,
+                    option_type=option_type,
+                    dividend_yield=dividend_yield,
+                    discrete_dividends=discrete_dividends,
+                    borrow_rate=borrow_rate,
+                    calculation_date=calculation_date
+                )
+                fair_value = bs_result.option_price
+                iv_used = bs_result.volatility
+                iv_source = bs_result.iv_source
             
             logger.info(f"  理論價格（公允值）: ${fair_value:.4f}")
             logger.info(f"  使用的 IV: {iv_used*100:.2f}%")
@@ -556,19 +583,20 @@ class ArbitrageSpreadCalculator:
     
     @staticmethod
     def _validate_inputs(market_price: float, fair_value: float) -> bool:
-        """驗證輸入參數"""
+        """驗證輸入參數（H-20: 拒收 bool / NaN / Inf）"""
+        import math
         logger.info("驗證輸入參數...")
         
-        if not isinstance(market_price, (int, float)):
-            logger.error(f"x 市場價格必須是數字")
+        if isinstance(market_price, bool) or not isinstance(market_price, (int, float)) or not math.isfinite(float(market_price)):
+            logger.error(f"x 市場價格必須是有限數字")
             return False
         
         if market_price < 0:
             logger.error(f"x 市場價格不能為負")
             return False
         
-        if not isinstance(fair_value, (int, float)):
-            logger.error(f"x 公允值必須是數字")
+        if isinstance(fair_value, bool) or not isinstance(fair_value, (int, float)) or not math.isfinite(float(fair_value)):
+            logger.error(f"x 公允值必須是有限數字")
             return False
         
         if fair_value <= 0:

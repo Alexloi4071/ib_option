@@ -207,6 +207,7 @@ class ExpectedValueEngine:
         time_to_expiration_years: Optional[float] = None,
         risk_free_rate: float = 0.0,
         dividend_yield: float = 0.0,
+        borrow_rate: float = 0.0,
     ) -> List[ScenarioPoint]:
         horizon_years = self._resolve_horizon_years(
             days_to_expiration, time_basis, time_to_expiration_years
@@ -217,9 +218,13 @@ class ExpectedValueEngine:
             * math.sqrt(horizon_years)
         )
 
-        # Baseline/contractual EV strictly uses carry drift only (FIX-04 / S-02).
+        # Baseline/contractual EV strictly uses carry drift only: r - q - b (FIX-04 / S-02 / Phase 2).
         # Uncalibrated technical bias and target prices must not inflate baseline EV.
-        carry_drift = (float(risk_free_rate or 0.0) - float(dividend_yield or 0.0)) * horizon_years
+        carry_drift = (
+            float(risk_free_rate or 0.0)
+            - float(dividend_yield or 0.0)
+            - float(borrow_rate or 0.0)
+        ) * horizon_years
         drift = carry_drift
 
         raw_weights = [self._normal_pdf(z) for z in self._build_z_points()]
@@ -283,6 +288,7 @@ class ExpectedValueEngine:
         contract_multiplier: Optional[int],
         risk_free_rate: float = 0.0,
         dividend_yield: float = 0.0,
+        borrow_rate: float = 0.0,
         elapsed_years: float = 0.0,
     ) -> Dict[str, Any]:
         pricer = BlackScholesCalculator()
@@ -303,6 +309,7 @@ class ExpectedValueEngine:
                 time_to_expiration=remaining_years,
                 risk_free_rate=r_rate,
                 dividend_yield=float(dividend_yield or 0.0),
+                borrow_rate=float(borrow_rate or 0.0),
                 option_type=option_kind,
                 log_validation_warnings=False,
             )
@@ -586,11 +593,13 @@ class ExpectedValueEngine:
         contractual_only: bool = False,
         risk_free_rate: float = 0.0,
         dividend_yield: float = 0.0,
+        borrow_rate: float = 0.0,
         slippage_per_contract: Optional[float] = None,
         commission_per_contract: Optional[float] = None,
         theta_daily: Optional[float] = None,
         gamma: Optional[float] = None,
         vega: Optional[float] = None,
+        delta: Optional[float] = None,
         iv_rank: Optional[float] = None,
         implied_rnd: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
@@ -676,6 +685,9 @@ class ExpectedValueEngine:
         valuation_volatility_multiplier = 1.0 if contractual_only else volatility_multiplier
         r_val = self._coerce_optional_float(risk_free_rate) or 0.0
         q_val = self._coerce_optional_float(dividend_yield) or 0.0
+        b_val = self._coerce_optional_float(borrow_rate) or 0.0
+        if b_val < 0.0:
+            b_val = 0.0
         scenarios = self._scenario_grid(
             current_price=current_price,
             annualized_volatility=underlying_volatility,
@@ -688,6 +700,7 @@ class ExpectedValueEngine:
             time_to_expiration_years=horizon_years,
             risk_free_rate=r_val,
             dividend_yield=q_val,
+            borrow_rate=b_val,
         )
 
         discount_factor = math.exp(-r_val * horizon_years) if r_val != 0.0 else 1.0
@@ -818,10 +831,59 @@ class ExpectedValueEngine:
         else:
             breakeven_price = strike - premium
 
+        # Natenberg explicit separation (ADD-04):
+        # 1) Hedge Delta (~ e^{-(q+b)T} N(d1))
+        # 2) Risk-neutral ITM probability under Q (N(d2) for call, N(-d2) for put)
+        # 3) Real-world/model POP (uncalibrated until OOS calibration gate passes)
+        bs_calc_nd2 = BlackScholesCalculator()
+        try:
+            d1_q, d2_q = bs_calc_nd2.calculate_d1_d2(
+                float(current_price),
+                float(strike),
+                r_val,
+                horizon_years,
+                underlying_volatility * valuation_volatility_multiplier,
+                dividend_yield=q_val,
+                borrow_rate=b_val,
+            )
+            risk_neutral_itm_prob = float(
+                bs_calc_nd2.normal_cdf(d2_q)
+                if option_kind == "call" else bs_calc_nd2.normal_cdf(-d2_q)
+            )
+            eff_q_carry = q_val + b_val
+            bs_delta_ref = (
+                math.exp(-eff_q_carry * horizon_years) * float(bs_calc_nd2.normal_cdf(d1_q))
+                if option_kind == "call"
+                else math.exp(-eff_q_carry * horizon_years) * (float(bs_calc_nd2.normal_cdf(d1_q)) - 1.0)
+            )
+        except Exception:
+            risk_neutral_itm_prob = None
+            bs_delta_ref = None
+        hedge_delta_ref = self._coerce_optional_float(delta)
+        if hedge_delta_ref is None:
+            hedge_delta_ref = bs_delta_ref
+
         result = {
             "status": "available",
             "model_name": "ensemble_expected_value",
             "model_version": "regime_conditioned_v4_full_tail_grid",
+            "borrow_rate": round(b_val, 6),
+            "carry_rate_effective": round(r_val - q_val - b_val, 6),
+            "risk_neutral_itm_probability": (
+                round(risk_neutral_itm_prob, 4) if risk_neutral_itm_prob is not None else None
+            ),
+            "hedge_delta_reference": (
+                round(hedge_delta_ref, 4) if hedge_delta_ref is not None else None
+            ),
+            "probability_semantics": {
+                "hedge_delta": round(hedge_delta_ref, 4) if hedge_delta_ref is not None else None,
+                "risk_neutral_itm_prob_nd2": (
+                    round(risk_neutral_itm_prob, 4) if risk_neutral_itm_prob is not None else None
+                ),
+                "model_pop_uncalibrated": round(total_profit_probability, 4),
+                "pop_status": "uncalibrated_model_estimate",
+                "note": "Hedge Delta, Q-measure N(d2), and model POP are distinct quantities; never equate Delta with win rate.",
+            },
             "direction_bias": direction_bias,
             "valuation_scope": "contractual" if contractual_only else "diagnostic",
             "valuation_direction_bias": valuation_direction_bias,
@@ -1039,6 +1101,7 @@ class ExpectedValueEngine:
                         time_to_expiration_years=elapsed_years,
                         risk_free_rate=r_val,
                         dividend_yield=q_val,
+                        borrow_rate=b_val,
                     )
                     item = self._value_holding_scenarios(
                         holding_scenarios,
@@ -1053,6 +1116,7 @@ class ExpectedValueEngine:
                         contract_multiplier=resolved_multiplier if has_contract_multiplier else None,
                         risk_free_rate=r_val,
                         dividend_yield=q_val,
+                        borrow_rate=b_val,
                         elapsed_years=elapsed_years,
                     )
                     item["probability_of_touch"] = round(

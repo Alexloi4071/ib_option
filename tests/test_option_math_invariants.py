@@ -376,3 +376,47 @@ def test_m28_non_positive_buying_power_always_fail_closed(bp, prem):
     assert res['position_recommendation']['max_contracts'] == 0
     assert res['reason'] == 'insufficient_buying_power'
 
+
+# ---------------------------------------------------------------------------
+# Phase 2 Hypothesis Invariants (Borrow-Rate Parity & Gatheral SVI g(k) >= 0)
+# ---------------------------------------------------------------------------
+@given(
+    s=st.floats(min_value=20.0, max_value=400.0),
+    k=st.floats(min_value=20.0, max_value=400.0),
+    t=st.floats(min_value=0.05, max_value=2.0),
+    r=st.floats(min_value=-0.03, max_value=0.08),
+    q=st.floats(min_value=0.0, max_value=0.06),
+    b=st.floats(min_value=0.0, max_value=0.40),
+    sig=st.floats(min_value=0.10, max_value=0.90),
+)
+@settings(max_examples=50, deadline=None)
+def test_phase2_european_put_call_parity_with_borrow_rate(s, k, t, r, q, b, sig):
+    c = BS.calculate_option_price(s, k, r, t, sig, 'call', dividend_yield=q, borrow_rate=b, log_validation_warnings=False)
+    p = BS.calculate_option_price(s, k, r, t, sig, 'put', dividend_yield=q, borrow_rate=b, log_validation_warnings=False)
+    res = PutCallParityValidator().validate_parity(
+        call_price=c.option_price, put_price=p.option_price,
+        stock_price=s, strike_price=k, risk_free_rate=r, time_to_expiration=t,
+        dividend_yield=q, borrow_rate=b, is_american=False,
+    )
+    assert abs(res.deviation) <= 1e-3
+
+
+@given(
+    a=st.floats(min_value=0.005, max_value=0.12),
+    b=st.floats(min_value=0.01, max_value=0.25),
+    rho=st.floats(min_value=-0.75, max_value=0.75),
+    sigma=st.floats(min_value=0.10, max_value=0.60),
+)
+@settings(max_examples=50, deadline=None)
+def test_phase2_svi_gatheral_g_non_negative_and_positive_total_variance(a, b, rho, sigma):
+    import numpy as np
+    params = {"a": a, "b": b, "rho": rho, "m": 0.0, "sigma": sigma}
+    ks = np.linspace(-0.35, 0.35, 41)
+    ws = VolatilitySurface.evaluate_svi_total_variance(ks, params)
+    gs = VolatilitySurface.gatheral_g_function(ks, params)
+    assert np.all(ws > 0.0)
+    # Valid moderate SVI slices with Roger Lee slope b*(1+|rho|) < 0.5 satisfy g(k) >= 0
+    if b * (1.0 + abs(rho)) <= 0.5:
+        assert float(np.min(gs)) >= -1e-4
+
+

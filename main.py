@@ -3258,14 +3258,26 @@ class OptionsAnalysisSystem:
             atm_iv_available = False
             iv_source = "Market IV (initial)"
             
+            is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
+            borrow_rate = 0.0
+            borrow_rate_context = {'status': 'not_applicable', 'borrow_rate_decimal': 0.0}
+            if not is_index and hasattr(self.fetcher, 'get_borrow_rate'):
+                try:
+                    borrow_rate_context = self.fetcher.get_borrow_rate(ticker) or borrow_rate_context
+                    br_dec = borrow_rate_context.get('borrow_rate_decimal')
+                    if isinstance(br_dec, (int, float)) and not isinstance(br_dec, bool) and math.isfinite(float(br_dec)) and 0.0 <= float(br_dec) <= 2.0:
+                        borrow_rate = float(br_dec)
+                except Exception as br_exc:
+                    logger.debug("Borrow rate lookup skipped for %s: %s", ticker, br_exc)
+            self.analysis_results['borrow_rate_context'] = borrow_rate_context
+
             vol_display = f"{volatility_estimate:.4f}" if volatility_estimate is not None else "unavailable"
             logger.info(f"共同參數: risk_free_rate={risk_free_rate}, "
                        f"time_to_expiration={time_to_expiration_years:.4f}年, "
-                       f"volatility={vol_display}")
+                       f"volatility={vol_display}, borrow_rate={borrow_rate:.4f}")
             
             # 模塊15: Black-Scholes 期權定價（優先使用 API，失敗時降級到自主計算）
             try:
-                is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX']
                 if strike_price and strike_price > 0 and volatility_estimate is not None:
                     # 嘗試從 API 獲取理論價格
                     api_call_price = None
@@ -3316,6 +3328,7 @@ class OptionsAnalysisSystem:
                                 volatility=volatility_estimate, option_type='call',
                                 dividend_yield=0.0 if discrete_dividends else dividend_yield,
                                 discrete_dividends=discrete_dividends,
+                                borrow_rate=borrow_rate,
                             )
                             bs_put_result = bs_calc.calculate_option_price(
                                 stock_price=current_price, strike_price=strike_price,
@@ -3323,6 +3336,7 @@ class OptionsAnalysisSystem:
                                 volatility=volatility_estimate, option_type='put',
                                 dividend_yield=0.0 if discrete_dividends else dividend_yield,
                                 discrete_dividends=discrete_dividends,
+                                borrow_rate=borrow_rate,
                             )
                             call_dict = bs_call_result.to_dict()
                             put_dict = bs_put_result.to_dict()
@@ -3338,6 +3352,7 @@ class OptionsAnalysisSystem:
                                     volatility=volatility_estimate, option_type='call',
                                     dividend_yield=0.0 if discrete_dividends else dividend_yield,
                                     discrete_dividends=discrete_dividends,
+                                    borrow_rate=borrow_rate,
                                 )
                                 am_put_result = am_calc.calculate_american_price(
                                     stock_price=current_price, strike_price=strike_price,
@@ -3345,6 +3360,7 @@ class OptionsAnalysisSystem:
                                     volatility=volatility_estimate, option_type='put',
                                     dividend_yield=0.0 if discrete_dividends else dividend_yield,
                                     discrete_dividends=discrete_dividends,
+                                    borrow_rate=borrow_rate,
                                 )
                                 call_dict = {
                                     'option_price': round(am_call_result.american_price, 4),
@@ -3490,7 +3506,8 @@ class OptionsAnalysisSystem:
                             option_type='call',
                             dividend_yield=dividend_yield,
                             discrete_dividends=discrete_dividends,
-                            is_american=(not is_index)
+                            is_american=(not is_index),
+                            borrow_rate=borrow_rate,
                         )
                         
                         # 計算 Put Greeks
@@ -3503,7 +3520,8 @@ class OptionsAnalysisSystem:
                             option_type='put',
                             dividend_yield=dividend_yield,
                             discrete_dividends=discrete_dividends,
-                            is_american=(not is_index)
+                            is_american=(not is_index),
+                            borrow_rate=borrow_rate,
                         )
                         
                         self.analysis_results['module16_greeks'] = {
@@ -4257,6 +4275,7 @@ class OptionsAnalysisSystem:
                         valuation_date=analysis_data.get('analysis_date') or analysis_date_str,
                         underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
                         event_volatility=event_vol_crush,
+                        historical_prices=analysis_data.get('historical_data'),
                     )
                     _m42_pct = (self.analysis_results['module42_volatility_forecast'] or {}).get(
                         'forecast_volatility_percent'
@@ -4297,6 +4316,7 @@ class OptionsAnalysisSystem:
                         discrete_dividends=discrete_dividends,
                         is_american=not is_index_for_parity,
                         transaction_cost=0.10,
+                        borrow_rate=borrow_rate,
                     )
                     market_parity_dict = parity_result.to_dict()
                     if parity_result.arbitrage_opportunity:
@@ -4854,6 +4874,7 @@ class OptionsAnalysisSystem:
                                 risk_free_rate=risk_free_rate,
                                 dividend_yield=dividend_yield,
                                 discrete_dividends=discrete_dividends,
+                                borrow_rate=borrow_rate,
                                 option_style=option_style,
                                 underlying_type=option_underlying_type,
                                 ex_dividend_date=ex_dividend_date,
@@ -5025,6 +5046,7 @@ class OptionsAnalysisSystem:
                                 risk_free_rate=risk_free_rate,
                                 dividend_yield=dividend_yield,
                                 discrete_dividends=discrete_dividends,
+                                borrow_rate=borrow_rate,
                                 option_style=option_style,
                                 underlying_type=option_underlying_type,
                                 ex_dividend_date=ex_dividend_date,
@@ -5223,11 +5245,41 @@ class OptionsAnalysisSystem:
                         if surface_rows:
                             surface_df = pd.concat(surface_rows, ignore_index=True)
                             surface_model = VolatilitySurface()
-                            if surface_model.fit_surface(surface_df, current_price):
-                                self.analysis_results['module41_volatility_surface'] = surface_model.describe(
+                            if surface_model.fit_surface(
+                                surface_df,
+                                current_price,
+                                risk_free_rate=risk_free_rate,
+                                dividend_yield=dividend_yield,
+                                borrow_rate=borrow_rate,
+                            ):
+                                m41_desc = surface_model.describe(
                                     current_stock_price=current_price,
                                     dte=int(calendar_days_to_expiration),
                                 )
+                                try:
+                                    m41_desc['implied_rnd'] = surface_model.build_implied_rnd(
+                                        time_to_expiration_days=int(calendar_days_to_expiration),
+                                        current_stock_price=current_price,
+                                    )
+                                except Exception as rnd_exc:
+                                    logger.debug("M41 implied RND skipped: %s", rnd_exc)
+                                self.analysis_results['module41_volatility_surface'] = m41_desc
+                                # Attach skew-adjusted Shadow Delta onto M16 Greeks if local slope is available
+                                slope_per_dollar = m41_desc.get('atm_local_iv_slope_per_dollar')
+                                m16_res = self.analysis_results.get('module16_greeks')
+                                if slope_per_dollar is not None and isinstance(m16_res, dict):
+                                    for side_key in ('call', 'put'):
+                                        side_g = m16_res.get(side_key)
+                                        if isinstance(side_g, dict) and side_g.get('delta') is not None and side_g.get('vega') is not None:
+                                            try:
+                                                side_g['shadow_delta'] = round(
+                                                    GreeksCalculator.calculate_shadow_delta(
+                                                        side_g['delta'], side_g['vega'], slope_per_dollar
+                                                    ),
+                                                    6,
+                                                )
+                                            except Exception:
+                                                pass
                             else:
                                 self.analysis_results['module41_volatility_surface'] = {
                                     'status': 'unavailable',
@@ -5922,7 +5974,14 @@ class OptionsAnalysisSystem:
                                 forecast_engine = VolatilityForecastEnsemble(
                                     forecast_horizon_days=max(1, int(calendar_days_to_expiration))
                                 )
-                                event_vol_crush = self.analysis_results.get('module47_event_vol_crush') or EventVolCrushAnalyzer().analyze(
+                                # Extract multi-expiry ATM IV term structure from M27 for M47 forward-variance jump
+                                m27_ts_points = []
+                                for _exp_item in (expiration_data or []):
+                                    _d_exp = _exp_item.get('days_to_expiration') or _exp_item.get('calendar_days_to_expiration')
+                                    _iv_exp = _exp_item.get('atm_iv') or _exp_item.get('avg_iv')
+                                    if _d_exp and _iv_exp:
+                                        m27_ts_points.append((float(_d_exp), float(_iv_exp)))
+                                event_vol_crush = EventVolCrushAnalyzer().analyze(
                                     ticker=ticker,
                                     current_price=current_price,
                                     earnings_date=analysis_data.get('next_earnings_date'),
@@ -5930,6 +5989,8 @@ class OptionsAnalysisSystem:
                                     days_to_expiration=int(calendar_days_to_expiration),
                                     current_iv=volatility_estimate,
                                     underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
+                                    term_structure_points=m27_ts_points or None,
+                                    baseline_vol=module18_payload.get('historical_volatility'),
                                 )
                                 self.analysis_results['module47_event_vol_crush'] = event_vol_crush
                                 self.analysis_results['module42_volatility_forecast'] = forecast_engine.forecast(
@@ -5943,6 +6004,8 @@ class OptionsAnalysisSystem:
                                     valuation_date=analysis_data.get('analysis_date') or analysis_date_str,
                                     underlying_type='index' if ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] else 'equity',
                                     event_volatility=event_vol_crush,
+                                    historical_prices=analysis_data.get('historical_data'),
+                                    term_structure_points=m27_ts_points or None,
                                 )
                                 _m42_p2_pct = (self.analysis_results['module42_volatility_forecast'] or {}).get(
                                     'forecast_volatility_percent'
@@ -6005,6 +6068,7 @@ class OptionsAnalysisSystem:
                                         risk_free_rate=risk_free_rate,
                                         dividend_yield=dividend_yield,
                                         discrete_dividends=discrete_dividends,
+                                        borrow_rate=borrow_rate,
                                         option_style=option_style,
                                         underlying_type=option_underlying_type,
                                         ex_dividend_date=ex_dividend_date,

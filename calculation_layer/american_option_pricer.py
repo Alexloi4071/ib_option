@@ -72,6 +72,7 @@ class AmericanPricingResult:
     delta: float = 0.0
     gamma: float = 0.0
     theta: float = 0.0
+    borrow_rate: float = 0.0
 
     def to_dict(self) -> Dict:
         return {
@@ -82,6 +83,7 @@ class AmericanPricingResult:
             'volatility': round(self.volatility, 4),
             'option_type': self.option_type,
             'dividend_yield': round(self.dividend_yield, 6),
+            'borrow_rate': round(self.borrow_rate, 6),
             'european_price': round(self.european_price, 4),
             'american_price': round(self.american_price, 4),
             'early_exercise_premium': round(self.early_exercise_premium, 4),
@@ -106,7 +108,7 @@ class AmericanOptionPricer:
                             S: float, K: float, T: float, r: float, 
                             sigma: float, option_type: str = 'call', 
                             q: float = 0.0, discrete_dividends: Optional[list] = None, 
-                            steps: int = 500) -> Tuple[float, float, float, float]:
+                            steps: int = 500, borrow_rate: float = 0.0) -> Tuple[float, float, float, float]:
         """
         使用 Numpy 向量化的 Cox-Ross-Rubinstein (CRR) 二叉樹模型計算美式期權定價與 Greeks
         
@@ -128,14 +130,16 @@ class AmericanOptionPricer:
         option_type = {'c': 'call', 'p': 'put'}.get(option_type, option_type)
         if option_type not in {'call', 'put'}:
             raise ValueError("option_type must be 'call' or 'put'")
-        if any(isinstance(value, bool) for value in (S, K, T, r, sigma, q)):
+        if any(isinstance(value, bool) for value in (S, K, T, r, sigma, q, borrow_rate)):
             raise ValueError("CRR inputs cannot be bool")
-        if not all(math.isfinite(float(value)) for value in (S, K, T, r, sigma, q)):
+        if not all(math.isfinite(float(value)) for value in (S, K, T, r, sigma, q, borrow_rate)):
             raise ValueError("CRR inputs must be finite")
         if S <= 0 or K <= 0 or T < 0 or sigma <= 0:
             raise ValueError("CRR requires S/K > 0, T >= 0, and volatility > 0")
         if not (0.0 <= float(q) <= 0.5):
             raise ValueError(f"CRR requires 0 <= dividend_yield <= 0.5, got {q}")
+        if not (0.0 <= float(borrow_rate) <= 2.0):
+            raise ValueError(f"CRR requires 0 <= borrow_rate <= 2.0, got {borrow_rate}")
         if not (-0.1 <= float(r) <= 0.5):
             raise ValueError(f"CRR requires -0.1 <= risk_free_rate <= 0.5, got {r}")
         if float(sigma) > 5.0:
@@ -174,8 +178,9 @@ class AmericanOptionPricer:
         if not math.isfinite(d) or u <= d:
             raise ValueError("invalid CRR binomial lattice factors (u <= d)")
         
-        # 風險中性機率 p (對 S* 來說 q=0，但如果使用連續股息則 q 存在)
-        a = math.exp((r - q) * dt)
+        # 風險中性機率 p（計入有效持有成本 r_carry = r - q - b）
+        q_eff = float(q) + float(borrow_rate)
+        a = math.exp((r - q_eff) * dt)
         p = (a - d) / (u - d)
         if not 0.0 <= p <= 1.0:
             raise ValueError(
@@ -315,7 +320,8 @@ class AmericanOptionPricer:
         dividend_yield: float = 0.0,
         discrete_dividends: Optional[list] = None,
         model: str = 'binomial',
-        steps: int = 500
+        steps: int = 500,
+        borrow_rate: float = 0.0,
     ) -> AmericanPricingResult:
         """
         計算美式期權價格與 Greeks，並對比歐式價格
@@ -336,6 +342,7 @@ class AmericanOptionPricer:
             option_type=option_type,
             dividend_yield=0.0 if valid_divs else dividend_yield,
             log_validation_warnings=False,
+            borrow_rate=borrow_rate,
         )
         euro_price = bs_result.option_price
 
@@ -343,7 +350,8 @@ class AmericanOptionPricer:
         am_price, delta, gamma, theta = self.price_binomial_tree(
             S=stock_price, K=strike_price, T=time_to_expiration,
             r=risk_free_rate, sigma=volatility, option_type=option_type,
-            q=dividend_yield, discrete_dividends=valid_divs, steps=steps
+            q=dividend_yield, discrete_dividends=valid_divs, steps=steps,
+            borrow_rate=borrow_rate,
         )
             
         # 價格合理性保護 (美式 >= 歐式)
@@ -365,5 +373,6 @@ class AmericanOptionPricer:
             calculation_date=calc_date,
             delta=delta,
             gamma=gamma,
-            theta=theta
+            theta=theta,
+            borrow_rate=float(borrow_rate),
         )

@@ -80,6 +80,7 @@ class ParityResult:
     is_american: bool = False
     lower_bound: Optional[float] = None
     upper_bound: Optional[float] = None
+    borrow_rate: float = 0.0
     
     def to_dict(self) -> Dict:
         """轉換為字典"""
@@ -106,6 +107,7 @@ class ParityResult:
             'calculation_date': self.calculation_date,
             'dividend_yield': round(self.dividend_yield, 6),
             'dividend_adjusted': self.dividend_adjusted,
+            'borrow_rate': round(self.borrow_rate, 6),
             'is_american': self.is_american,
             'lower_bound': round(self.lower_bound, 4) if self.lower_bound is not None else None,
             'upper_bound': round(self.upper_bound, 4) if self.upper_bound is not None else None,
@@ -165,6 +167,7 @@ class PutCallParityValidator:
         calculation_date: Optional[str] = None,
         is_american: bool = False,
         discrete_dividends: Optional[list] = None,
+        borrow_rate: float = 0.0,
     ) -> ParityResult:
         """
         驗證 Put-Call Parity 關係（支持股息調整）
@@ -241,11 +244,14 @@ class PutCallParityValidator:
             ):
                 raise ValueError("輸入參數無效")
             
-            # 驗證股息率
-            if not math.isfinite(dividend_yield) or dividend_yield < 0:
+            # 驗證股息率與借券費率
+            if isinstance(dividend_yield, bool) or not math.isfinite(dividend_yield) or dividend_yield < 0:
                 raise ValueError(f"dividend_yield 必須為有限非負數: {dividend_yield}")
             if dividend_yield > 0.2:
                 logger.warning(f"⚠ 股息率超出常見範圍 [0%, 20%]: {dividend_yield*100:.2f}%")
+            if isinstance(borrow_rate, bool) or not math.isfinite(borrow_rate) or borrow_rate < 0.0 or borrow_rate > 2.0:
+                raise ValueError(f"borrow_rate 必須在 [0, 2.0] 範圍內: {borrow_rate}")
+            borrow_rate = float(borrow_rate)
             
             # 第2步: 獲取計算日期和交易成本
             if calculation_date is None:
@@ -274,14 +280,15 @@ class PutCallParityValidator:
                     pv_discrete_divs = sum(amt * math.exp(-risk_free_rate * t_div) for t_div, amt in valid_divs)
                     has_discrete_divs = True
 
+            borrow_discount = math.exp(-borrow_rate * time_to_expiration) if borrow_rate > 0 and time_to_expiration > 0 else 1.0
             if has_discrete_divs:
                 if pv_discrete_divs >= stock_price:
                     raise ValueError("present value of discrete dividends must be below stock price")
-                adjusted_stock_price = stock_price - pv_discrete_divs
+                adjusted_stock_price = (stock_price - pv_discrete_divs) * borrow_discount
                 dividend_adjusted = True
             else:
-                adjusted_stock_price = stock_price * math.exp(-dividend_yield * time_to_expiration)
-                dividend_adjusted = (dividend_yield > 0)
+                adjusted_stock_price = stock_price * math.exp(-(dividend_yield + borrow_rate) * time_to_expiration)
+                dividend_adjusted = (dividend_yield > 0 or borrow_rate > 0)
 
             theoretical_difference = adjusted_stock_price - strike_price * discount_factor
             lower_bound = None
@@ -374,6 +381,7 @@ class PutCallParityValidator:
                 is_american=bool(is_american),
                 lower_bound=lower_bound,
                 upper_bound=upper_bound,
+                borrow_rate=borrow_rate,
             )
             
             logger.info(f"* Put-Call Parity 驗證完成")

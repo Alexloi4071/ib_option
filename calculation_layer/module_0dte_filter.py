@@ -23,6 +23,7 @@ class ExpiryAssessment:
     liquidity_note: str
     suitability: str
     suitability_reason: str
+    is_expired: bool = False
 
     def to_dict(self) -> Dict:
         return {
@@ -31,6 +32,7 @@ class ExpiryAssessment:
             'calendar_dte': self.calendar_dte,
             'trading_dte': self.trading_dte,
             'day_count_basis': 'calendar_days',
+            'is_expired': self.is_expired,
             'is_0dte': self.is_0dte,
             'is_1dte': self.is_1dte,
             'is_this_week': self.is_this_week,
@@ -60,6 +62,8 @@ class ZeroDTEResult:
     vwap_signal: Optional[str] = None
     orb_signal: Optional[str] = None
     combined_signal: str = 'neutral'
+    pin_risk_active: bool = False
+    pin_risk_warning: Optional[str] = None
 
     def to_dict(self) -> Dict:
         expiration_dicts = [e.to_dict() for e in self.expirations_assessed]
@@ -79,6 +83,8 @@ class ZeroDTEResult:
             'vwap_signal': self.vwap_signal,
             'orb_signal': self.orb_signal,
             'combined_signal': self.combined_signal,
+            'pin_risk_active': self.pin_risk_active,
+            'pin_risk_warning': self.pin_risk_warning,
             'time_analysis': {
                 'current_hour_et': self.current_hour_et,
                 'time_period': self.time_period,
@@ -107,6 +113,7 @@ class ZeroDTEFilter:
         orb_signal: Optional[str] = None,
         current_hour_et: Optional[int] = None,
         trading_days_calculator=None,
+        target_strike: Optional[float] = None,
     ) -> ZeroDTEResult:
         logger.info(f'Analyzing 0DTE/1DTE expirations for {ticker}')
 
@@ -128,6 +135,18 @@ class ZeroDTEFilter:
             self._select_best_expiry(assessments, time_period, vwap_signal, orb_signal)
         )
         combined = self._combine_signals(vwap_signal, orb_signal)
+
+        # Pin Risk detection: after 14:00 ET on 0DTE when strike is within 1% of spot
+        has_0dte = any(a.is_0dte and not a.is_expired for a in assessments)
+        near_atm = (
+            target_strike is None
+            or (
+                current_price > 0
+                and abs(float(target_strike) - float(current_price)) / float(current_price) <= 0.01
+            )
+        )
+        pin_risk_active = bool(has_0dte and current_hour_et >= self.MIDDAY_END and near_atm)
+        pin_risk_warning = 'PIN_RISK_CLOSE_BEFORE_1545_ET' if pin_risk_active else None
 
         logger.info(
             'Recommended expiry %s (calendar=%s, trading=%s)',
@@ -152,9 +171,16 @@ class ZeroDTEFilter:
             vwap_signal=vwap_signal,
             orb_signal=orb_signal,
             combined_signal=combined,
+            pin_risk_active=pin_risk_active,
+            pin_risk_warning=pin_risk_warning,
         )
 
     def _classify_time_period(self, current_hour_et: int) -> Tuple[str, str]:
+        if current_hour_et < 9:
+            return (
+                'pre_market',
+                '盤前時段 (00:00-09:00 ET): 美股尚未開盤，禁止直接開倉 0DTE，優先評估 1DTE 或本週合約。',
+            )
         if current_hour_et < self.MORNING_END:
             return (
                 'morning',
@@ -167,7 +193,7 @@ class ZeroDTEFilter:
             )
         return (
             'afternoon',
-            '尾盤時段 (14:00-16:00): 若接近收盤且信號強，可考慮 0DTE；否則優先選擇 1DTE。',
+            '尾盤時段 (14:00-16:00): 0DTE 具高度 Gamma 與 Pin Risk（建議 15:45 ET 前平倉）；優先選擇 1DTE。',
         )
 
     def _assess_expiration(
@@ -182,7 +208,26 @@ class ZeroDTEFilter:
         except ValueError:
             exp_date = today
 
-        calendar_dte = max(0, (exp_date - today).days)
+        raw_calendar_dte = (exp_date - today).days
+        if raw_calendar_dte < 0:
+            return ExpiryAssessment(
+                expiration=exp_str,
+                dte=raw_calendar_dte,
+                calendar_dte=raw_calendar_dte,
+                trading_dte=0,
+                is_0dte=False,
+                is_1dte=False,
+                is_this_week=False,
+                is_monthly=self._is_third_friday(exp_date),
+                theta_risk='expired',
+                gamma_risk='expired',
+                liquidity_note='合約已過期',
+                suitability='avoid',
+                suitability_reason='已過期合約，不可交易',
+                is_expired=True,
+            )
+
+        calendar_dte = raw_calendar_dte
         trading_dte = calendar_dte
         if trading_days_calculator is not None:
             try:
@@ -215,6 +260,7 @@ class ZeroDTEFilter:
             liquidity_note=liquidity_note,
             suitability=suitability,
             suitability_reason=reason,
+            is_expired=False,
         )
 
     def _select_best_expiry(
@@ -224,23 +270,25 @@ class ZeroDTEFilter:
         vwap_signal: Optional[str],
         orb_signal: Optional[str],
     ) -> Tuple[str, int, int, str]:
-        if not assessments:
+        active = [a for a in assessments if not a.is_expired]
+        if not active:
             import pytz
             today_str = datetime.now(pytz.timezone('America/New_York')).date().strftime('%Y-%m-%d')
-            return today_str, 0, 0, '沒有可評估的到期日，回退到今天'
+            return today_str, 0, 0, '沒有可評估的未過期到期日，回退到今天'
 
         has_strong_signal = (
-            vwap_signal in ('bullish', 'bearish')
-            and orb_signal in ('long_call', 'long_put')
+            (vwap_signal == 'bullish' and orb_signal == 'long_call')
+            or (vwap_signal == 'bearish' and orb_signal == 'long_put')
         )
         priority_map = {
+            'pre_market': ['1dte', 'this_week'],
             'morning': ['0dte', '1dte', 'this_week'],
             'midday': ['1dte', 'this_week', '0dte'],
             'afternoon': ['0dte', '1dte', 'this_week'] if has_strong_signal else ['1dte', 'this_week'],
         }
 
         for pref in priority_map.get(time_period, ['1dte', 'this_week']):
-            for assessment in assessments:
+            for assessment in active:
                 if pref == '0dte' and assessment.is_0dte and assessment.suitability != 'avoid':
                     signal_text = '強信號' if has_strong_signal else '一般信號'
                     reason = f'0DTE ({time_period} + {signal_text}): {assessment.suitability_reason}'
@@ -252,12 +300,12 @@ class ZeroDTEFilter:
                     reason = f'本週到期 ({assessment.calendar_dte} DTE): {assessment.suitability_reason}'
                     return assessment.expiration, assessment.calendar_dte, assessment.trading_dte, reason
 
-        suitable = [a for a in assessments if a.suitability in ('ideal', 'suitable')]
+        suitable = [a for a in active if a.suitability in ('ideal', 'suitable')]
         if suitable:
             best = min(suitable, key=lambda a: a.calendar_dte)
             return best.expiration, best.calendar_dte, best.trading_dte, f'降級推薦 ({best.calendar_dte} DTE): {best.suitability_reason}'
 
-        nearest = min(assessments, key=lambda a: a.calendar_dte)
+        nearest = min(active, key=lambda a: a.calendar_dte)
         return nearest.expiration, nearest.calendar_dte, nearest.trading_dte, f'沒有理想到期日，使用最近到期日 ({nearest.calendar_dte} DTE)'
 
     def _combine_signals(self, vwap_signal: Optional[str], orb_signal: Optional[str]) -> str:
@@ -321,7 +369,12 @@ class ZeroDTEFilter:
         trading_dte: int,
         is_this_week: bool,
     ) -> Tuple[str, str]:
-        if time_period == 'morning':
+        if time_period == 'pre_market':
+            if calendar_dte == 0:
+                return 'avoid', '盤前時段禁止直接開倉 0DTE'
+            if calendar_dte == 1:
+                return 'ideal', '盤前時段優先評估 1DTE 合約'
+        elif time_period == 'morning':
             if calendar_dte == 0:
                 return 'ideal', '開盤時段可利用 0DTE 的方向性與流動性，但必須嚴格控風險'
             if calendar_dte == 1:

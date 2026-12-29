@@ -136,7 +136,9 @@ class FairValueCalculator:
                   calendar_days_to_expiration: int = None,
                   trading_days_to_expiration: int = None,
                   day_count_basis: str = "calendar_days",
-                  dividend_is_present_value: bool = False) -> FairValueResult:
+                  dividend_is_present_value: bool = False,
+                  dividend_yield: float = 0.0,
+                  borrow_rate: float = 0.0) -> FairValueResult:
         """
         計算股票遠期理論價 (Forward Price)
         
@@ -212,15 +214,22 @@ class FairValueCalculator:
                 else None
             )
             
-            # 轉換利率為小數
+            # 驗證股息與借券費率（H-21: 拒收 bool / NaN / Inf / 負值）
+            for _name, _val in (('expected_dividend', expected_dividend), ('dividend_yield', dividend_yield), ('borrow_rate', borrow_rate)):
+                if isinstance(_val, bool) or not isinstance(_val, (int, float)) or not math.isfinite(float(_val)) or float(_val) < 0:
+                    raise ValueError(f"{_name} 必須為有限非負數值: {_val}")
+
+            # 轉換利率為小數，計入有效持有成本 r_carry = r - q - b
             r = risk_free_rate / 100.0
+            q_dec = float(dividend_yield)
+            b_dec = float(borrow_rate)
             
             # 計算公允值 (Forward Price)
-            # 若股息為現值 PV(D): F = (S - PV(D)) × e^(r×t)；否則視為到期支付值 FV(D): F = S × e^(r×t) - FV(D)
+            # 若股息為現值 PV(D): F = (S - PV(D)) × e^((r - b)×t)；否則 F = S × e^((r - q - b)×t) - FV(D)
             if dividend_is_present_value:
-                fair_value = (stock_price - expected_dividend) * math.exp(r * time_factor)
+                fair_value = (stock_price - expected_dividend) * math.exp((r - b_dec) * time_factor)
             else:
-                fair_value = stock_price * math.exp(r * time_factor) - expected_dividend
+                fair_value = stock_price * math.exp((r - q_dec - b_dec) * time_factor) - expected_dividend
             
             # 計算差異
             difference = fair_value - stock_price

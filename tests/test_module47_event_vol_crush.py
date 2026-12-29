@@ -71,7 +71,7 @@ def test_module42_uses_module47_event_context_when_supplied():
 
     components = result["components"]
     assert components["event_volatility_context"]["vol_crush_risk"] == "high"
-    assert components["event_vol_crush_module"]["model_name"] == "event_vol_crush_v1"
+    assert components["event_vol_crush_module"]["model_name"] == "event_vol_crush_forward_variance_v2"
     assert components["event_vol_shift"] < 0
 
 

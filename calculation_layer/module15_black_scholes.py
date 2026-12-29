@@ -63,6 +63,8 @@ class BSPricingResult:
     dividend_yield: float = 0.0  # 股息率（年化，小數形式）
     dividend_adjusted: bool = False  # 是否進行了股息調整
     adjusted_stock_price: float = None  # 調整後的股價（如果使用股息調整）
+    borrow_rate: float = 0.0  # 年化借券費率（小數形式）
+    risk_neutral_itm_probability: Optional[float] = None  # N(d2) for call, N(-d2) for put (Natenberg)
     
     def to_dict(self) -> Dict:
         """轉換為字典"""
@@ -80,7 +82,19 @@ class BSPricingResult:
             'model': 'Black-Scholes',
             'iv_source': self.iv_source,
             'dividend_yield': round(self.dividend_yield, 6),
-            'dividend_adjusted': self.dividend_adjusted
+            'dividend_adjusted': self.dividend_adjusted,
+            'borrow_rate': round(self.borrow_rate, 6),
+            'risk_neutral_itm_probability': (
+                round(self.risk_neutral_itm_probability, 6)
+                if self.risk_neutral_itm_probability is not None else None
+            ),
+            'probability_semantics': {
+                'risk_neutral_itm_prob_nd2': (
+                    round(self.risk_neutral_itm_probability, 6)
+                    if self.risk_neutral_itm_probability is not None else None
+                ),
+                'note': 'N(d2)/N(-d2) is risk-neutral ITM probability under Q, distinct from Delta and real-world POP.',
+            },
         }
         
         # 只在使用股息調整時包含調整後的股價
@@ -172,7 +186,8 @@ class BlackScholesCalculator:
         risk_free_rate: float,
         time_to_expiration: float,
         volatility: float,
-        dividend_yield: float = 0.0
+        dividend_yield: float = 0.0,
+        borrow_rate: float = 0.0,
     ) -> Tuple[float, float]:
         """
         計算 Black-Scholes 模型的 d1 和 d2 參數
@@ -219,11 +234,12 @@ class BlackScholesCalculator:
                 else:
                     return (0.0, 0.0)  # Exact ATM
             
+            effective_carry_yield = float(dividend_yield) + float(borrow_rate)
             # 處理特殊情況: 波動率接近0
             if volatility < 1e-10:
                 logger.warning("⚠ 波動率接近0，使用極限值")
                 # 當 σ → 0 時，期權價值確定
-                adjusted_stock_price = stock_price * math.exp(-dividend_yield * time_to_expiration)
+                adjusted_stock_price = stock_price * math.exp(-effective_carry_yield * time_to_expiration)
                 discounted_strike = strike_price * math.exp(-risk_free_rate * time_to_expiration)
                 if adjusted_stock_price > discounted_strike:
                     return (float('inf'), float('inf'))
@@ -232,11 +248,14 @@ class BlackScholesCalculator:
                 else:
                     return (0.0, 0.0)
             
-            # 股息調整: S_adjusted = S × e^(-q×T)
-            adjusted_stock_price = stock_price * math.exp(-dividend_yield * time_to_expiration)
+            # 股息與借券費率調整: S_adjusted = S × e^(-(q+b)×T)
+            adjusted_stock_price = stock_price * math.exp(-effective_carry_yield * time_to_expiration)
             
-            if dividend_yield > 0:
-                logger.debug(f"  股息調整: S = ${stock_price:.2f} → S_adj = ${adjusted_stock_price:.2f} (q = {dividend_yield*100:.2f}%)")
+            if effective_carry_yield > 0:
+                logger.debug(
+                    f"  股息/借券調整: S = ${stock_price:.2f} → S_adj = ${adjusted_stock_price:.2f} "
+                    f"(q={dividend_yield*100:.2f}%, b={borrow_rate*100:.2f}%)"
+                )
             
             # 標準計算
             sqrt_t = math.sqrt(time_to_expiration)
@@ -268,7 +287,8 @@ class BlackScholesCalculator:
         dividend_yield: float = 0.0,
         discrete_dividends: list = None,
         calculation_date: str = None,
-        log_validation_warnings: bool = True
+        log_validation_warnings: bool = True,
+        borrow_rate: float = 0.0,
     ) -> BSPricingResult:
         """
         計算期權的 Black-Scholes 理論價格（支持股息調整）
@@ -384,18 +404,26 @@ class BlackScholesCalculator:
             if dividend_yield > 0.2:
                 logger.warning(f"⚠ 股息率超出常見範圍 [0%, 20%]: {dividend_yield*100:.2f}%")
             
+            # 驗證借券費率（排除 bool / NaN / Inf；支援 HTB 最高 200% 年化費率）
+            if isinstance(borrow_rate, bool) or not isinstance(borrow_rate, (int, float)) or not math.isfinite(float(borrow_rate)):
+                raise ValueError(f"borrow_rate 必須為有限數值: {borrow_rate}")
+            borrow_rate = float(borrow_rate)
+            if borrow_rate < 0.0 or borrow_rate > 2.0:
+                raise ValueError(f"borrow_rate 超出合理範圍 [0, 2.0]: {borrow_rate}")
+
             # 第2步: 獲取計算日期
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
             
-            # 第3步: 計算調整後的股價（如果有股息）
-            adjusted_stock_price = pricing_spot * math.exp(-dividend_yield * time_to_expiration)
-            dividend_adjusted = (dividend_yield > 0 or pricing_spot != stock_price)
+            # 第3步: 計算調整後的股價（股息與借券費率均降低持有收益 r_carry = r - q - b）
+            effective_carry_yield = dividend_yield + borrow_rate
+            adjusted_stock_price = pricing_spot * math.exp(-effective_carry_yield * time_to_expiration)
+            dividend_adjusted = (dividend_yield > 0 or pricing_spot != stock_price or borrow_rate > 0)
             
-            # 第4步: 計算 d1 和 d2（使用調整後的股價）
+            # 第4步: 計算 d1 和 d2（使用調整後的股價與有效持有收益）
             d1, d2 = self.calculate_d1_d2(
                 pricing_spot, strike_price, risk_free_rate,
-                time_to_expiration, volatility, dividend_yield
+                time_to_expiration, volatility, dividend_yield, borrow_rate=borrow_rate
             )
             
             # 第5步: 計算折現因子
@@ -406,14 +434,16 @@ class BlackScholesCalculator:
             
             if option_type_lower in ('call', 'c'):
                 # Call: C = S_adjusted×N(d1) - K×e^(-r×T)×N(d2)
+                rn_itm_prob = float(self.normal_cdf(d2))
                 option_price = (
                     adjusted_stock_price * self.normal_cdf(d1) - 
-                    strike_price * discount_factor * self.normal_cdf(d2)
+                    strike_price * discount_factor * rn_itm_prob
                 )
             elif option_type_lower in ('put', 'p'):
                 # Put: P = K×e^(-r×T)×N(-d2) - S_adjusted×N(-d1)
+                rn_itm_prob = float(self.normal_cdf(-d2))
                 option_price = (
-                    strike_price * discount_factor * self.normal_cdf(-d2) - 
+                    strike_price * discount_factor * rn_itm_prob - 
                     adjusted_stock_price * self.normal_cdf(-d1)
                 )
             else:
@@ -442,7 +472,9 @@ class BlackScholesCalculator:
                 calculation_date=calculation_date,
                 dividend_yield=dividend_yield,
                 dividend_adjusted=dividend_adjusted,
-                adjusted_stock_price=adjusted_stock_price if dividend_adjusted else None
+                adjusted_stock_price=adjusted_stock_price if dividend_adjusted else None,
+                borrow_rate=borrow_rate,
+                risk_neutral_itm_probability=rn_itm_prob,
             )
             
             logger.debug(f"✓ Black-Scholes 定價計算完成")
@@ -463,7 +495,9 @@ class BlackScholesCalculator:
         atm_iv: float = None,
         option_type: str = 'call',
         dividend_yield: float = 0.0,
-        calculation_date: str = None
+        calculation_date: str = None,
+        discrete_dividends: list = None,
+        borrow_rate: float = 0.0,
     ) -> BSPricingResult:
         """
         計算期權理論價格，優先使用 ATM IV，支持股息調整
@@ -538,7 +572,7 @@ class BlackScholesCalculator:
                 iv_source = 'Market IV (fallback)'
                 logger.info(f"  → 回退使用 Market IV: {volatility*100:.2f}%")
             
-            # 調用標準 calculate_option_price 方法（含股息調整）
+            # 調用標準 calculate_option_price 方法（含股息與借券調整）
             result = self.calculate_option_price(
                 stock_price=stock_price,
                 strike_price=strike_price,
@@ -547,7 +581,9 @@ class BlackScholesCalculator:
                 volatility=volatility,
                 option_type=option_type,
                 dividend_yield=dividend_yield,
-                calculation_date=calculation_date
+                discrete_dividends=discrete_dividends,
+                calculation_date=calculation_date,
+                borrow_rate=borrow_rate,
             )
             
             # 設置 IV 來源標識（Requirements 3.3）
