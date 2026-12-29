@@ -139,7 +139,10 @@ class HistoricalVolatilityCalculator:
         if not self._validate_inputs(price_series, window):
             raise ValueError("Invalid inputs for historical-volatility calculation")
 
-        normalized = self._normalize_price_input(price_series).tail(window + 1)
+        # H-22: Clean invalid/non-positive Close values BEFORE taking tail(window + 1)
+        normalized_all = self._normalize_price_input(price_series)
+        valid_close_mask = np.isfinite(normalized_all['Close']) & (normalized_all['Close'] > 0)
+        normalized = normalized_all.loc[valid_close_mask].tail(window + 1)
         close_series = normalized['Close']
         if len(close_series) < window + 1 or not np.isfinite(close_series).all():
             raise ValueError(f"HV window {window} requires {window + 1} consecutive valid closes")
@@ -153,10 +156,15 @@ class HistoricalVolatilityCalculator:
         estimator_notes: Dict[str, str] = {}
 
         ohlc_frame = self._prepare_ohlc_frame(normalized.iloc[1:])
-        if ohlc_frame is not None and len(ohlc_frame) >= 2:
+        min_ohlc_rows = max(2, int(math.ceil(window * 0.7)))
+        if ohlc_frame is not None and len(ohlc_frame) >= min_ohlc_rows:
             previous_close = close_series.shift(1).reindex(ohlc_frame.index)
             estimator_values, estimator_notes = self._calculate_ohlc_estimators(ohlc_frame, previous_close)
             estimators.update(estimator_values)
+        elif ohlc_frame is not None and len(ohlc_frame) >= 2:
+            estimator_notes["ohlc_estimators"] = (
+                f"Insufficient clean OHLC rows ({len(ohlc_frame)}/{window} < {min_ohlc_rows}); kept close-to-close only."
+            )
         else:
             estimator_notes["ohlc_estimators"] = "Open/High/Low/Close data unavailable; kept close-to-close only."
 
@@ -245,16 +253,22 @@ class HistoricalVolatilityCalculator:
         historical_iv_series: pd.Series,
     ) -> Optional[float]:
         try:
-            historical_iv_series = pd.Series(historical_iv_series).dropna()
-            if len(historical_iv_series) < 2:
+            if current_iv is None or isinstance(current_iv, bool):
+                return None
+            curr = float(current_iv)
+            if not math.isfinite(curr) or curr <= 0:
+                return None
+            raw = pd.to_numeric(pd.Series(historical_iv_series), errors="coerce")
+            clean = raw[np.isfinite(raw) & (raw > 0)]
+            if len(clean) < 2:
                 return None
 
-            iv_min = float(historical_iv_series.min())
-            iv_max = float(historical_iv_series.max())
+            iv_min = float(clean.min())
+            iv_max = float(clean.max())
             if iv_max == iv_min:
                 return None
 
-            iv_rank = (float(current_iv) - iv_min) / (iv_max - iv_min) * 100.0
+            iv_rank = (curr - iv_min) / (iv_max - iv_min) * 100.0
             return round(max(0.0, min(100.0, iv_rank)), 2)
         except Exception as exc:
             logger.error("Failed to calculate IV Rank: %s", exc)
@@ -266,17 +280,97 @@ class HistoricalVolatilityCalculator:
         historical_iv_series: pd.Series,
     ) -> Optional[float]:
         try:
-            historical_iv_series = pd.Series(historical_iv_series).dropna()
-            if len(historical_iv_series) < 2:
+            if current_iv is None or isinstance(current_iv, bool):
+                return None
+            curr = float(current_iv)
+            if not math.isfinite(curr) or curr <= 0:
+                return None
+            raw = pd.to_numeric(pd.Series(historical_iv_series), errors="coerce")
+            clean = raw[np.isfinite(raw) & (raw > 0)]
+            if len(clean) < 2:
                 return None
 
-            days_below = int((historical_iv_series < float(current_iv)).sum())
-            total_days = int(len(historical_iv_series))
+            days_below = int((clean < curr).sum())
+            total_days = int(len(clean))
             iv_percentile = (days_below / total_days) * 100.0
             return round(iv_percentile, 2)
         except Exception as exc:
             logger.error("Failed to calculate IV Percentile: %s", exc)
             return None
+
+    def calculate_intraday_rv_bv(
+        self,
+        intraday_bars: pd.DataFrame,
+        *,
+        min_bars_per_day: int = 10,
+    ) -> Dict[str, Any]:
+        """Compute daily intraday Realized Variance (RV) and Bipower Variation (BV)
+        from 5-min RTH bars to separate continuous volatility C_t from jump variance J_t (Phase 1).
+        """
+        if not isinstance(intraday_bars, pd.DataFrame) or intraday_bars.empty:
+            return {"status": "unavailable", "reason": "empty_intraday_bars"}
+
+        cols = {str(c).lower(): c for c in intraday_bars.columns}
+        close_col = cols.get("close")
+        if close_col is None:
+            return {"status": "unavailable", "reason": "missing_close_column"}
+
+        df = intraday_bars[[close_col]].copy()
+        df["Close"] = pd.to_numeric(df[close_col], errors="coerce")
+        df = df[np.isfinite(df["Close"]) & (df["Close"] > 0)]
+        if len(df) < min_bars_per_day:
+            return {"status": "unavailable", "reason": "insufficient_intraday_bars"}
+
+        idx = pd.to_datetime(df.index, errors="coerce")
+        valid_idx = ~idx.isna()
+        df = df.loc[valid_idx].copy()
+        df["_session_date"] = idx[valid_idx].date
+
+        daily_rv: List[float] = []
+        daily_bv: List[float] = []
+        daily_c: List[float] = []
+        daily_j: List[float] = []
+        session_dates: List[str] = []
+
+        for session_day, grp in df.groupby("_session_date", sort=True):
+            closes = grp["Close"].to_numpy(dtype=float)
+            if len(closes) < min_bars_per_day:
+                continue
+            rets = np.diff(np.log(closes))
+            if len(rets) < 2:
+                continue
+            rv_t = float(np.sum(rets * rets))
+            bv_t = float((math.pi / 2.0) * np.sum(np.abs(rets[1:]) * np.abs(rets[:-1])))
+            c_t = min(rv_t, bv_t)
+            j_t = max(0.0, rv_t - bv_t)
+            daily_rv.append(rv_t)
+            daily_bv.append(bv_t)
+            daily_c.append(c_t)
+            daily_j.append(j_t)
+            session_dates.append(str(session_day))
+
+        if not daily_rv:
+            return {"status": "unavailable", "reason": "no_valid_intraday_sessions"}
+
+        mean_rv = float(np.mean(daily_rv))
+        mean_bv = float(np.mean(daily_bv))
+        mean_c = float(np.mean(daily_c))
+        mean_j = float(np.mean(daily_j))
+        ann = float(self.trading_days_per_year)
+        return {
+            "status": "available",
+            "sessions_used": len(daily_rv),
+            "start_date": session_dates[0],
+            "end_date": session_dates[-1],
+            "daily_realized_variance": round(mean_rv, 8),
+            "daily_bipower_variation": round(mean_bv, 8),
+            "daily_continuous_variance": round(mean_c, 8),
+            "daily_jump_variance": round(mean_j, 8),
+            "rv_annualized": round(math.sqrt(max(mean_rv, 0.0) * ann), 6),
+            "continuous_vol_annualized": round(math.sqrt(max(mean_c, 0.0) * ann), 6),
+            "jump_vol_annualized": round(math.sqrt(max(mean_j, 0.0) * ann), 6),
+            "jump_share": round(mean_j / mean_rv, 4) if mean_rv > 0 else 0.0,
+        }
 
     def get_iv_recommendation(
         self,

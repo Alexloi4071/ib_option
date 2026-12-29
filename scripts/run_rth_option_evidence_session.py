@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -481,6 +482,16 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
     session["events"].append(_refresh_collection_rollups(
         collection_root, merged_path, empirical_path, dry_run=args.dry_run,
     ))
+    if ranking_completed and not args.dry_run:
+        archive_event = archive_session_evidence_store(
+            ranking_payload,
+            collection_root / "parquet_warehouse",
+            stamp,
+        )
+        session["events"].append(archive_event)
+        if archive_event.get("chain_sha256"):
+            session["provenance_chain_sha256"] = archive_event["chain_sha256"]
+            session["artifacts"]["parquet_warehouse"] = archive_event.get("artifact_path")
     session["events"].append(_run_child("document_reconciliation", audit_command, timeout=300, dry_run=args.dry_run))
     failed = [event for event in session["events"] if event.get("status") in {"failed", "timeout", "error"}]
     blocked = [event for event in session["events"] if event.get("status") in {
@@ -491,6 +502,122 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
     session["status"] = "completed" if not failed and not blocked else "partial_or_blocked"
     session["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     return session
+
+
+def _compute_file_sha256(path: Path) -> Optional[str]:
+    if not path.exists():
+        return None
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def archive_session_evidence_store(
+    ranking_payload: Dict[str, Any] | None,
+    archive_root: Path,
+    session_id: str,
+) -> Dict[str, Any]:
+    """Persist daily partitioned OPRA chain Parquet/JSONL + independent OI history + SHA-256 chain (Phase 1)."""
+    if not isinstance(ranking_payload, dict):
+        return {"label": "eod_parquet_oi_archive", "status": "skipped_no_payload"}
+    rows = ranking_payload.get("ranked") or ranking_payload.get("candidates") or []
+    if not isinstance(rows, list) or not rows:
+        return {"label": "eod_parquet_oi_archive", "status": "skipped_empty_candidates"}
+
+    archive_root.mkdir(parents=True, exist_ok=True)
+    session_day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    normalized_rows: List[Dict[str, Any]] = []
+    oi_rows: List[Dict[str, Any]] = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        identity = item.get("contract_identity") or {}
+        assignment = item.get("assignment_context") or {}
+        is_adjusted = bool(item.get("is_adjusted") or assignment.get("is_adjusted"))
+        rec = {
+            "session_id": session_id,
+            "session_date": session_day,
+            "ticker": str(item.get("ticker") or identity.get("symbol") or "").upper(),
+            "expiration": str(item.get("expiration") or identity.get("expiration") or ""),
+            "strike": item.get("strike"),
+            "right": item.get("right") or identity.get("right"),
+            "bid": item.get("bid"),
+            "ask": item.get("ask"),
+            "iv": item.get("implied_volatility_decimal") or item.get("implied_volatility"),
+            "delta": item.get("delta"),
+            "oi": item.get("open_interest"),
+            "volume": item.get("volume"),
+            "und_price": item.get("underlying_price") or item.get("current_price"),
+            "borrow_rate": item.get("borrow_rate_decimal"),
+            "corporate_action_flag": is_adjusted,
+        }
+        normalized_rows.append(rec)
+        if rec["oi"] is not None:
+            oi_rows.append({
+                "date": session_day,
+                "ticker": rec["ticker"],
+                "expiration": rec["expiration"],
+                "strike": rec["strike"],
+                "right": rec["right"],
+                "open_interest": rec["oi"],
+                "volume": rec["volume"],
+                "session_id": session_id,
+            })
+
+    part_dir = archive_root / f"date={session_day}"
+    part_dir.mkdir(parents=True, exist_ok=True)
+    parquet_path = part_dir / f"opra_chain_{session_id}.parquet"
+    storage_format = "parquet"
+    try:
+        import pandas as pd
+        pd.DataFrame(normalized_rows).to_parquet(parquet_path, index=False)
+        data_file = parquet_path
+    except Exception:
+        storage_format = "jsonl_fallback"
+        data_file = part_dir / f"opra_chain_{session_id}.jsonl"
+        write_text_atomic(
+            data_file,
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in normalized_rows) + "\n",
+        )
+
+    oi_history_path = archive_root / "oi_history.jsonl"
+    if oi_rows:
+        with oi_history_path.open("a", encoding="utf-8") as fh:
+            for oi_rec in oi_rows:
+                fh.write(json.dumps(oi_rec, ensure_ascii=False) + "\n")
+
+    chain_file = archive_root / "provenance_hash_chain.jsonl"
+    prev_hash = "GENESIS"
+    if chain_file.exists():
+        try:
+            lines = [ln for ln in chain_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            if lines:
+                prev_hash = str(json.loads(lines[-1]).get("chain_sha256") or "GENESIS")
+        except Exception:
+            prev_hash = "GENESIS"
+    artifact_sha256 = _compute_file_sha256(data_file) or ""
+    chain_sha256 = hashlib.sha256(f"{prev_hash}:{session_id}:{artifact_sha256}".encode("utf-8")).hexdigest()
+    chain_entry = {
+        "session_id": session_id,
+        "session_date": session_day,
+        "artifact_path": str(data_file),
+        "storage_format": storage_format,
+        "row_count": len(normalized_rows),
+        "oi_row_count": len(oi_rows),
+        "artifact_sha256": artifact_sha256,
+        "previous_chain_sha256": prev_hash,
+        "chain_sha256": chain_sha256,
+    }
+    with chain_file.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(chain_entry, ensure_ascii=False) + "\n")
+
+    return {
+        "label": "eod_parquet_oi_archive",
+        "status": "completed",
+        **chain_entry,
+    }
 
 
 def main() -> int:

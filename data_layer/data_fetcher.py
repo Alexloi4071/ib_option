@@ -7107,27 +7107,114 @@ class DataFetcher:
                     self._log_attempt_path('vix')
                     return None
             else:
-                logger.warning("! FRED客户端未初始化，無法獲取VIX")
-                self._log_attempt_path('vix')
-                return None
+                logger.warning("! FRED客户端未初始化，嘗試免費 CBOE EOD VIX 降級")
+
+            # Phase 1 ($0): CBOE free public EOD CSV fallback for VIX
+            try:
+                regime = self.get_macro_volatility_regime()
+                cboe_vix = regime.get('vix') if isinstance(regime, dict) else None
+                if cboe_vix is not None and math.isfinite(float(cboe_vix)) and float(cboe_vix) > 0:
+                    logger.info(f"* VIX指數 (CBOE EOD 免費CSV): {float(cboe_vix):.2f}")
+                    self._set_runtime_cache_entry('_runtime_vix_cache', 'VIX', float(cboe_vix))
+                    self._record_fallback('vix', 'CBOE_EOD')
+                    return float(cboe_vix)
+            except Exception as cboe_exc:
+                logger.debug("CBOE EOD VIX fallback failed: %s", cboe_exc)
+
+            self._log_attempt_path('vix')
+            return None
 
         except Exception as e:
             logger.error(f"x 獲取VIX失敗: {e}")
             self._log_attempt_path('vix')
             return None
 
+    def get_macro_volatility_regime(self, *, force_refresh: bool = False, allow_network: bool = True) -> Dict[str, Any]:
+        """Fetch free CBOE EOD volatility regime (VIX/VIX9D/VIX3M/VVIX/SKEW, Contango vs Backwardation)."""
+        from data_layer.cboe_eod_client import CBOEEODClient
+        client = getattr(self, '_cboe_eod_client', None)
+        if client is None:
+            client = CBOEEODClient(cache_dir=Path(settings.CACHE_DIR) / 'cboe_eod')
+            self._cboe_eod_client = client
+        return client.get_volatility_regime(force_refresh=force_refresh, allow_network=allow_network)
+
+    def get_borrow_rate(
+        self,
+        ticker: str,
+        *,
+        spot: Optional[float] = None,
+        strike: Optional[float] = None,
+        call_mid: Optional[float] = None,
+        put_mid: Optional[float] = None,
+        risk_free_rate: Optional[float] = None,
+        time_to_expiration: Optional[float] = None,
+        dividend_yield: float = 0.0,
+        discrete_dividends: Optional[list] = None,
+        allow_network: bool = True,
+    ) -> Dict[str, Any]:
+        """Resolve annualized SLB borrow fee rate b via IBKR free FTP usa.txt + OPRA parity cross-check."""
+        from data_layer.borrow_rate_provider import IBKRBorrowRateProvider
+        provider = getattr(self, '_borrow_rate_provider', None)
+        if provider is None:
+            provider = IBKRBorrowRateProvider(cache_dir=Path(settings.CACHE_DIR) / 'borrow_rates')
+            self._borrow_rate_provider = provider
+        return provider.get_borrow_rate(
+            ticker,
+            spot=spot,
+            strike=strike,
+            call_mid=call_mid,
+            put_mid=put_mid,
+            risk_free_rate=risk_free_rate,
+            time_to_expiration=time_to_expiration,
+            dividend_yield=dividend_yield,
+            discrete_dividends=discrete_dividends,
+            allow_network=allow_network,
+        )
+
     # ==================== 歷史IV數據 ====================
 
     def get_historical_iv(self, ticker: str, days: int = 252) -> Optional[pd.Series]:
-        """???????????????????? ATM IV????? HV proxy?"""
+        """優先拉取 IBKR OPTION_IMPLIED_VOLATILITY 歷史 IV30，其次本地觀測 IV，最後退回 HV30 proxy。"""
         cache_key = (str(ticker or '').upper(), int(days))
         cached = self._get_runtime_cache_entry('_runtime_historical_iv_cache', cache_key)
         if cached is not None:
             return cached
         try:
-            logger.info(f"???? {ticker} ??? IV ???{days} ??...")
+            logger.info(f"開始獲取 {ticker} 歷史 IV 序列 ({days} 天)...")
             required_points = max(1, min(int(days), 200))
             self.last_historical_iv_details = {}
+
+            # Phase 1 ($0): IBKR OPTION_IMPLIED_VOLATILITY 1-year observed IV30 history
+            if (
+                getattr(self, 'use_ibkr', False)
+                and getattr(self, 'ibkr_client', None) is not None
+                and hasattr(self.ibkr_client, 'get_historical_iv_series')
+                and self.ibkr_client.is_connected()
+            ):
+                try:
+                    duration_str = '2 Y' if int(days) > 260 else '1 Y'
+                    ibkr_iv_series = self.ibkr_client.get_historical_iv_series(
+                        ticker,
+                        duration=duration_str,
+                        what_to_show='OPTION_IMPLIED_VOLATILITY',
+                    )
+                    if ibkr_iv_series is not None and len(ibkr_iv_series) >= 2:
+                        ibkr_iv_series = ibkr_iv_series.iloc[-min(int(days), len(ibkr_iv_series)):]
+                        details = dict(getattr(ibkr_iv_series, 'attrs', {}).get('historical_iv_details') or {})
+                        details.setdefault('mode', 'ibkr_observed_iv')
+                        details.setdefault('source', 'ibkr_historical_option_implied_volatility')
+                        details['data_points'] = len(ibkr_iv_series)
+                        details['data_points_available'] = len(ibkr_iv_series)
+                        details['data_points_required'] = required_points
+                        details['supports_iv_rank'] = len(ibkr_iv_series) >= required_points
+                        ibkr_iv_series.attrs['historical_iv_details'] = details
+                        self.last_historical_iv_details = details
+                        self._record_fallback('historical_iv', 'IBKR_OPTION_IMPLIED_VOLATILITY')
+                        return self._cache_and_return_runtime_payload(
+                            '_runtime_historical_iv_cache', cache_key, ibkr_iv_series
+                        )
+                except Exception as ibkr_iv_exc:
+                    logger.warning(f"! IBKR 歷史 IV30 獲取失敗，將嘗試備援: {ibkr_iv_exc}")
 
             if getattr(self, 'enable_local_observed_iv_history', False):
                 local_series = self._load_local_observed_iv_history(ticker, required_points)

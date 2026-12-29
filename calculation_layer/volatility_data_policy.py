@@ -17,7 +17,7 @@ def historical_iv_metadata(series: Any, explicit: Any = None) -> dict[str, Any]:
 
 
 def is_observed_option_iv_history(details: dict[str, Any]) -> bool:
-    return details.get("mode") == "local_observed_iv"
+    return details.get("mode") in {"local_observed_iv", "ibkr_observed_iv"}
 
 
 def supports_iv_rank(series: Any, details: dict[str, Any]) -> bool:

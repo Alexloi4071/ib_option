@@ -1406,20 +1406,35 @@ class IBKRClient:
             logger.error(f"[ERR] Failed to fetch IBKR option expirations: {e}")
             return None
     
+    ALLOWED_HISTORICAL_WHAT_TO_SHOW = frozenset({
+        'TRADES',
+        'MIDPOINT',
+        'OPTION_IMPLIED_VOLATILITY',
+        'HISTORICAL_VOLATILITY',
+    })
+
     def get_historical_data(self, ticker: str, period: str = '1mo', interval: str = '1d',
-                            request_timeout: float = None) -> Optional['pd.DataFrame']:
+                            request_timeout: float = None,
+                            what_to_show: str = 'TRADES') -> Optional['pd.DataFrame']:
         """
-        獲取歷史 OHLCV 數據 (使用 reqHistoricalData)
+        獲取歷史 OHLCV 或歷史波動率數據 (使用 reqHistoricalData)
         
         參數:
             ticker: 股票代碼
             period: 時間週期 (yfinance 風格: '1d', '5d', '1mo', '3mo', '6mo', '1y', '2y')
             interval: K線間隔 (yfinance 風格: '1m', '5m', '15m', '30m', '1h', '1d', '1wk')
+            what_to_show: 白名單 {'TRADES', 'MIDPOINT', 'OPTION_IMPLIED_VOLATILITY', 'HISTORICAL_VOLATILITY'}
         
         返回:
             pandas DataFrame (Open, High, Low, Close, Volume)，失敗返回 None
         """
         import pandas as pd
+
+        normalized_wts = str(what_to_show or 'TRADES').strip().upper()
+        if normalized_wts not in self.ALLOWED_HISTORICAL_WHAT_TO_SHOW:
+            raise ValueError(
+                f"Unsupported what_to_show={what_to_show!r}; allowed={sorted(self.ALLOWED_HISTORICAL_WHAT_TO_SHOW)}"
+            )
         
         if not self.is_connected():
             if not self.connect():
@@ -1469,8 +1484,8 @@ class IBKRClient:
                 logger.warning(f"! 不支持的 interval 格式: {interval}，使用默認 1 day")
                 bar_size = '1 day'
             
-            # 日線以上使用 TRADES，分鐘線也使用 TRADES
-            what_to_show = 'TRADES'
+            # 使用經白名單校驗的 what_to_show（支援 TRADES / MIDPOINT / OPTION_IMPLIED_VOLATILITY / HISTORICAL_VOLATILITY）
+            what_to_show = normalized_wts
             
             # 創建股票合約
             stock = Stock(ticker, 'SMART', 'USD')
@@ -1520,23 +1535,131 @@ class IBKRClient:
             df.index.name = 'Date'
             df.attrs.update({
                 'data_source': 'IBKR',
+                'what_to_show': what_to_show,
                 'requested_at': requested_at.isoformat(),
                 'observed_at': observed_at.isoformat(),
             })
             
-            # 移除 NaN 行
-            df = df.dropna()
+            # 移除 NaN 行 (IV/HV bars may have Volume=None/0 so only require OHLC finite)
+            if what_to_show in {'OPTION_IMPLIED_VOLATILITY', 'HISTORICAL_VOLATILITY'}:
+                df = df.dropna(subset=['Open', 'High', 'Low', 'Close'])
+            else:
+                df = df.dropna()
             
             if df.empty:
                 logger.warning(f"! IBKR 歷史數據轉換後為空 ({ticker})")
                 return None
             
-            logger.info(f"[OK] Fetched {len(df)} IBKR historical bars for {ticker} ({bar_size})")
+            logger.info(f"[OK] Fetched {len(df)} IBKR historical bars for {ticker} ({bar_size}, {what_to_show})")
             return df
             
         except Exception as e:
             logger.error(f"[ERR] Failed to fetch IBKR historical data: {e}")
             return None
+
+    def get_historical_iv_series(
+        self,
+        ticker: str,
+        *,
+        duration: str = '1 Y',
+        what_to_show: str = 'OPTION_IMPLIED_VOLATILITY',
+        cache_dir: Optional[str] = None,
+        request_timeout: float = None,
+    ) -> Optional['pd.Series']:
+        """Fetch 1Y-2Y daily IBKR OPTION_IMPLIED_VOLATILITY (or HISTORICAL_VOLATILITY) with incremental local cache (Phase 1)."""
+        import json as _json
+        import pandas as pd
+        from pathlib import Path as _Path
+
+        sym = str(ticker or '').strip().upper()
+        wts = str(what_to_show or 'OPTION_IMPLIED_VOLATILITY').strip().upper()
+        if wts not in {'OPTION_IMPLIED_VOLATILITY', 'HISTORICAL_VOLATILITY'}:
+            raise ValueError(f"Unsupported volatility series what_to_show={what_to_show!r}")
+
+        resolved_cache_dir = (
+            cache_dir
+            if cache_dir is not None
+            else getattr(self, '_iv_history_cache_dir', 'cache/ibkr_iv_history')
+        )
+        cache_root = _Path(resolved_cache_dir)
+        cache_file = cache_root / f"{sym}_{wts.lower()}.json"
+        cached_map: Dict[str, float] = {}
+        last_cached_date: Optional[str] = None
+        if cache_file.exists():
+            try:
+                raw_payload = _json.loads(cache_file.read_text(encoding='utf-8'))
+                if isinstance(raw_payload, dict) and isinstance(raw_payload.get('values'), dict):
+                    for d_key, v_raw in raw_payload['values'].items():
+                        val = self._finite_ibkr_number(v_raw)
+                        if val is not None and val > 0:
+                            cached_map[str(d_key)[:10]] = float(val)
+                    if cached_map:
+                        last_cached_date = max(cached_map.keys())
+            except Exception as cache_exc:
+                logger.debug("IBKR IV history cache read skipped for %s: %s", sym, cache_exc)
+
+        today_utc = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+        # Only pull full duration on cold cache; if recent cache exists, pull 5d incremental delta
+        if last_cached_date and len(cached_map) >= 180 and last_cached_date >= today_utc:
+            fetch_period = None
+        elif last_cached_date and len(cached_map) >= 180:
+            fetch_period = '5d'
+        else:
+            dur_norm = str(duration or '1 Y').strip().upper()
+            fetch_period = '2y' if dur_norm.startswith('2') else '1y'
+
+        if fetch_period is not None:
+            df = self.get_historical_data(
+                sym,
+                period=fetch_period,
+                interval='1d',
+                request_timeout=request_timeout,
+                what_to_show=wts,
+            )
+            if df is not None and not df.empty and 'Close' in df.columns:
+                for idx_val, close_val in df['Close'].items():
+                    num = self._finite_ibkr_number(close_val)
+                    if num is not None and num > 0:
+                        day_str = idx_val.strftime('%Y-%m-%d') if hasattr(idx_val, 'strftime') else str(idx_val)[:10]
+                        cached_map[day_str] = float(num)
+                try:
+                    cache_root.mkdir(parents=True, exist_ok=True)
+                    tmp_file = cache_file.with_suffix('.json.tmp')
+                    tmp_file.write_text(
+                        _json.dumps({
+                            'ticker': sym,
+                            'what_to_show': wts,
+                            'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                            'values': dict(sorted(cached_map.items())),
+                        }),
+                        encoding='utf-8',
+                    )
+                    tmp_file.replace(cache_file)
+                except Exception as write_exc:
+                    logger.debug("IBKR IV history cache write failed for %s: %s", sym, write_exc)
+
+        if not cached_map:
+            return None
+
+        ordered = sorted(cached_map.items())
+        series = pd.Series(
+            [v for _, v in ordered],
+            index=pd.to_datetime([k for k, _ in ordered]),
+            name=wts.lower(),
+            dtype=float,
+        )
+        details = {
+            'mode': 'ibkr_observed_iv' if wts == 'OPTION_IMPLIED_VOLATILITY' else 'ibkr_historical_vol',
+            'source': f'ibkr_historical_{wts.lower()}',
+            'what_to_show': wts,
+            'supports_iv_rank': bool(wts == 'OPTION_IMPLIED_VOLATILITY' and len(series) >= 200),
+            'data_points': int(len(series)),
+            'data_points_available': int(len(series)),
+            'start_date': ordered[0][0],
+            'end_date': ordered[-1][0],
+        }
+        series.attrs['historical_iv_details'] = details
+        return series
     
     def get_intraday_bars(self, ticker: str, bar_size: str = '1 min', duration: str = '1 D') -> Optional['pd.DataFrame']:
         """
@@ -2662,6 +2785,43 @@ class IBKRClient:
                 except Exception:
                     logger.debug("Unable to cancel option data market data", exc_info=True)
     
+    def _subscription_contract_key(self, contract: Contract) -> str:
+        con_id = getattr(contract, 'conId', 0)
+        if con_id:
+            return str(con_id)
+        symbol = str(getattr(contract, 'symbol', '') or '').strip().upper()
+        sec_type = str(getattr(contract, 'secType', '') or '').strip().upper()
+        expiry = str(getattr(contract, 'lastTradeDateOrContractMonth', '') or '')
+        strike = str(getattr(contract, 'strike', '') or '')
+        right = str(getattr(contract, 'right', '') or '')
+        return f"{symbol}:{sec_type}:{expiry}:{strike}:{right}"
+
+    def _acquire_mkt_data_lease(self, contract: Contract, tick_type: str, consumer: str) -> Optional[Any]:
+        """Acquire a reference-counted market-data lease via SubscriptionManager (S-01, H-02)."""
+        mgr = getattr(self, 'subscription_manager', None)
+        if mgr is None:
+            return None
+        con_key = self._subscription_contract_key(contract)
+        account = str(getattr(self, 'account_id', '') or '')
+        return mgr.acquire(con_id=con_key, tick_type=tick_type, consumer=consumer, account=account)
+
+    def _release_mkt_data_lease(
+        self,
+        contract: Contract,
+        tick_type: str,
+        consumer: str,
+        ticker=None,
+    ) -> bool:
+        """Release lease and cancel broker market data ONLY when final owner releases (S-01, H-02)."""
+        mgr = getattr(self, 'subscription_manager', None)
+        if mgr is not None:
+            con_key = self._subscription_contract_key(contract)
+            account = str(getattr(self, 'account_id', '') or '')
+            should_cancel, _ = mgr.release(con_id=con_key, tick_type=tick_type, consumer=consumer, account=account)
+            if not should_cancel:
+                return False
+        return self._cancel_mkt_data_if_active(contract, ticker)
+
     def start_stock_quote_monitor(self, ticker: str) -> Dict[str, Any]:
         """Subscribe once per symbol on this client, for in-scan reuse."""
         symbol = str(ticker or '').strip().upper()
@@ -2676,6 +2836,7 @@ class IBKRClient:
         self.ib.qualifyContracts(contract)
         # Include dividend tick 456 in the existing stock subscription, so
         # local option calculations need no second stock stream.
+        self._acquire_mkt_data_lease(contract, 'stock_mkt_data', 'stock_quote_monitor')
         ticker_data = self.ib.reqMktData(contract, '456', False, False)
         monitors[symbol] = (contract, ticker_data)
         return {'status': 'subscribed', 'ticker': symbol, 'requests': 1}
@@ -2683,9 +2844,9 @@ class IBKRClient:
     def stop_stock_quote_monitors(self) -> None:
         """Cancel only subscriptions owned by this monitor."""
         monitors = getattr(self, '_stock_quote_monitors', {})
-        for contract, _ticker_data in list(monitors.values()):
+        for contract, ticker_data in list(monitors.values()):
             try:
-                self.ib.cancelMktData(contract)
+                self._release_mkt_data_lease(contract, 'stock_mkt_data', 'stock_quote_monitor', ticker=ticker_data)
             except Exception:
                 pass
         monitors.clear()
@@ -2795,6 +2956,7 @@ class IBKRClient:
                 contract = Stock(normalized_ticker, 'SMART', 'USD')
                 snapshot_contract = contract
                 self.ib.qualifyContracts(contract)
+                self._acquire_mkt_data_lease(contract, 'stock_mkt_data', 'stock_price_snapshot')
                 requested_ticker = self.ib.reqMktData(contract, '', True, False)
                 snapshot_ticker = requested_ticker
                 snapshot_requested = True
@@ -2927,7 +3089,9 @@ class IBKRClient:
         finally:
             if snapshot_requested and snapshot_contract is not None:
                 try:
-                    self._cancel_mkt_data_if_active(snapshot_contract, snapshot_ticker)
+                    self._release_mkt_data_lease(
+                        snapshot_contract, 'stock_mkt_data', 'stock_price_snapshot', ticker=snapshot_ticker
+                    )
                 except Exception:
                     logger.debug("Unable to cancel stock snapshot request", exc_info=True)
 
@@ -4694,6 +4858,7 @@ class IBKRClient:
             # 使用包含 Tick 104/456 的完整 tick list（含 STOCK_ONLY 的新聞 Tick 292）
             stock_tick_list = self._stock_tick_list  # 包含 104, 106, 232, 456
 
+            self._acquire_mkt_data_lease(stock, 'stock_mkt_data', 'stock_full_data')
             stock_ticker = self.ib.reqMktData(stock, stock_tick_list, False, False)
             market_data_requested = True
 
@@ -4915,7 +5080,9 @@ class IBKRClient:
         finally:
             if market_data_requested and stock_contract is not None:
                 try:
-                    self._cancel_mkt_data_if_active(stock_contract, stock_ticker)
+                    self._release_mkt_data_lease(
+                        stock_contract, 'stock_mkt_data', 'stock_full_data', ticker=stock_ticker
+                    )
                 except Exception:
                     logger.debug("Unable to cancel full-stock market data", exc_info=True)
 

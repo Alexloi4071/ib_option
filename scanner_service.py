@@ -275,9 +275,13 @@ class ScannerService:
         # 1. Try Dynamic Fetch via Finviz
         candidates = []
         try:
-            # Note: Finviz scraper might block or fail, handle gracefully
+            # S-06: Run blocking Finviz scraper (threading.RLock + HTTP) in worker thread so asyncio loop never stalls
             if self.finviz is not None and not MOCK_MODE:
-                results = self.finviz.get_screener_results(profile.criteria.finviz_filters, limit=10)
+                results = await asyncio.to_thread(
+                    self.finviz.get_screener_results,
+                    profile.criteria.finviz_filters,
+                    10,
+                )
                 candidates = [r['ticker'] for r in results]
                 if candidates:
                     logger.info(f"[{profile.name}] 從 Finviz 獲取到 {len(candidates)} 隻股票: {candidates}")
