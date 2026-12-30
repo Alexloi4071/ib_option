@@ -271,8 +271,9 @@ class VolatilitySurface:
                 if fit_svi and len(ks) >= 5:
                     svi_fit = self.fit_svi_slice(ks, ws, t_yr)
                     if svi_fit is not None:
+                        svi_fit['n_points'] = int(len(ks))
                         self._svi_params[float(dte_val)] = svi_fit
-                        if svi_fit['arbitrage_free'] and svi_fit['rmse_iv'] <= 0.03:
+                        if self._has_active_svi(float(dte_val)):
                             svi_active_count += 1
                 self._expiry_smiles[float(dte_val)] = (t_yr, float(ks[0]), float(ks[-1]), pchip_fn)
 
@@ -283,7 +284,9 @@ class VolatilitySurface:
             else:
                 self.fit_mode = 'surface'
 
-            self._interpolation_method = "pchip_total_variance"
+            self._interpolation_method = (
+                "svi_total_variance" if svi_active_count > 0 else "pchip_total_variance"
+            )
             self._svi_fitted_slices = svi_active_count
             self._is_fitted = True
             logger.info(
@@ -301,6 +304,28 @@ class VolatilitySurface:
             self._is_fitted = False
             self.fit_mode = 'unavailable'
             return False
+
+    def _has_active_svi(self, dte_val: float) -> bool:
+        """Use parametric SVI for evaluation when overdetermined (>= 6 strikes, rmse <= 1.5 vol pts)
+        or exact on a 5-point slice (rmse <= 0.01 vol pts); otherwise preserve observed nodes via PCHIP.
+        """
+        params = self._svi_params.get(float(dte_val))
+        if params is None or not params.get("arbitrage_free"):
+            return False
+        rmse = float(params.get("rmse_iv", 1.0))
+        n_pts = int(params.get("n_points") or 0)
+        if n_pts >= 6:
+            return rmse <= 0.015
+        return rmse <= 1e-4
+
+    def _eval_slice_total_variance(self, dte_val: float, log_m: float) -> Tuple[float, str]:
+        """Evaluate total variance w(k) for a single expiry slice, preferring arbitrage-free SVI over PCHIP."""
+        d_key = float(dte_val)
+        if self._has_active_svi(d_key):
+            w_val = float(self.evaluate_svi_total_variance(float(log_m), self._svi_params[d_key]))
+            return max(w_val, 0.0), "svi_total_variance"
+        _, _, _, pchip_fn = self._expiry_smiles[d_key]
+        return max(float(pchip_fn(float(log_m))), 0.0), "pchip_total_variance"
 
     def get_iv_with_quality(self, strike: float, time_to_expiration_days: float,
                             current_stock_price: float) -> Dict[str, object]:
@@ -325,36 +350,52 @@ class VolatilitySurface:
                     warnings.append("smile_extrapolation_clamped")
                     status = "extrapolated"
                 base_t = max(float(self._single_dte) / 365.0, 1e-12)
-                total_var = max(float(self._smile_interp(target_log_m)), 0.0)
-                iv_est = float(np.sqrt(total_var / base_t))
+                total_var, used_method = self._eval_slice_total_variance(float(self._single_dte), target_log_m)
+                iv_est = float(np.sqrt(max(total_var, 0.0) / base_t))
                 return {
                     "iv": iv_est,
                     "status": status,
                     "warnings": warnings,
                     "interpolation_space": "total_variance_log_forward_moneyness",
-                    "interpolation_method": self._interpolation_method,
+                    "interpolation_method": used_method,
                 }
 
             warnings = []
             status = "interpolated"
             dtes = self._unique_dtes
+            # R2-H08: Evaluate total variance across ALL expiries at target_log_m and enforce global
+            # calendar monotonicity w_mono = maximum.accumulate(w_raw) to prevent multi-expiry boundary jumps.
+            w_raw_list: List[float] = []
+            slice_methods: List[str] = []
+            for d_val in dtes:
+                w_d, m_d = self._eval_slice_total_variance(float(d_val), target_log_m)
+                w_raw_list.append(w_d)
+                slice_methods.append(m_d)
+            w_raw = np.asarray(w_raw_list, dtype=float)
+            w_mono = np.maximum.accumulate(w_raw)
+            global_mono_adjusted = bool(np.any(w_mono > w_raw + 1e-9))
+
             if time_to_expiration_days < float(dtes[0]):
-                t_lo, k_min, k_max, fn_lo = self._expiry_smiles[float(dtes[0])]
+                t_lo, k_min, k_max, _ = self._expiry_smiles[float(dtes[0])]
                 if target_log_m < k_min or target_log_m > k_max:
                     warnings.append("smile_extrapolation_clamped")
                 warnings.append("surface_extrapolation_term_clamped")
                 status = "extrapolated"
-                total_var_edge = float(fn_lo(target_log_m))
+                total_var_edge = float(w_mono[0])
+                used_method = slice_methods[0]
                 if total_var_edge <= 0 or t_lo <= 0:
                     return {"iv": None, "status": "unavailable", "warnings": warnings + ["non_positive_total_variance"]}
                 iv_est = float(np.sqrt(total_var_edge / t_lo))
             elif time_to_expiration_days > float(dtes[-1]):
-                t_hi, k_min, k_max, fn_hi = self._expiry_smiles[float(dtes[-1])]
+                t_hi, k_min, k_max, _ = self._expiry_smiles[float(dtes[-1])]
                 if target_log_m < k_min or target_log_m > k_max:
                     warnings.append("smile_extrapolation_clamped")
                 warnings.append("surface_extrapolation_term_clamped")
+                if global_mono_adjusted:
+                    warnings.append("calendar_monotonicity_enforced")
                 status = "extrapolated"
-                total_var_edge = float(fn_hi(target_log_m))
+                total_var_edge = float(w_mono[-1])
+                used_method = slice_methods[-1]
                 if total_var_edge <= 0 or t_hi <= 0:
                     return {"iv": None, "status": "unavailable", "warnings": warnings + ["non_positive_total_variance"]}
                 iv_est = float(np.sqrt(total_var_edge / t_hi))
@@ -363,23 +404,28 @@ class VolatilitySurface:
                 idx = max(0, min(idx, len(dtes) - 2))
                 dte_lo = float(dtes[idx])
                 dte_hi = float(dtes[idx + 1])
-                t_lo, k_min_lo, k_max_lo, fn_lo = self._expiry_smiles[dte_lo]
-                t_hi, k_min_hi, k_max_hi, fn_hi = self._expiry_smiles[dte_hi]
+                t_lo, k_min_lo, k_max_lo, _ = self._expiry_smiles[dte_lo]
+                t_hi, k_min_hi, k_max_hi, _ = self._expiry_smiles[dte_hi]
                 if (
                     target_log_m < min(k_min_lo, k_min_hi)
                     or target_log_m > max(k_max_lo, k_max_hi)
                 ):
                     warnings.append("smile_extrapolation_clamped")
                     status = "extrapolated"
-                w_lo = float(fn_lo(target_log_m))
-                w_hi = float(fn_hi(target_log_m))
-                # M-01: Guard against local calendar total-variance inversion during cross-expiry interpolation
-                if w_hi < w_lo - 1e-6:
+                w_lo = float(w_mono[idx])
+                w_hi = float(w_mono[idx + 1])
+                if w_raw[idx + 1] < w_raw[idx] - 1e-6:
                     warnings.append("calendar_total_variance_inversion_clamped")
-                    w_hi = w_lo
+                if global_mono_adjusted:
+                    warnings.append("calendar_monotonicity_enforced")
                 alpha = (target_t - t_lo) / (t_hi - t_lo) if (t_hi - t_lo) > 1e-12 else 0.0
                 alpha = max(0.0, min(1.0, alpha))
                 total_var = (1.0 - alpha) * w_lo + alpha * w_hi
+                used_method = (
+                    "svi_total_variance"
+                    if "svi_total_variance" in (slice_methods[idx], slice_methods[idx + 1])
+                    else "pchip_total_variance"
+                )
                 if total_var <= 0 or target_t <= 0:
                     return {"iv": None, "status": "unavailable", "warnings": warnings + ["non_positive_total_variance"]}
                 iv_est = float(np.sqrt(total_var / target_t))
@@ -388,7 +434,7 @@ class VolatilitySurface:
                 "status": status,
                 "warnings": warnings,
                 "interpolation_space": "total_variance_log_forward_moneyness",
-                "interpolation_method": self._interpolation_method,
+                "interpolation_method": used_method,
             }
         except Exception as exc:
             logger.error("Error interpolating IV from surface: %s", exc)
@@ -459,15 +505,26 @@ class VolatilitySurface:
         cal_violations = 0
         bfly_violations = 0
         df = self.surface_data
-        # M-01: Calendar check at equal rounded log-forward moneyness k = ln(K/F(T)): w non-decreasing in T.
-        df_cal = df.copy()
-        df_cal['k_bucket'] = df_cal['log_moneyness'].round(3)
-        for _, grp in df_cal.groupby('k_bucket'):
-            if len(grp) < 2:
+        # R2-H08: Calendar no-arbitrage check on a common overlapping 21-point log-forward moneyness grid
+        # across adjacent expiries (robust when r != 0 shifts F(T) across expiries).
+        dtes_sorted = sorted(float(d) for d in self._unique_dtes)
+        for i in range(len(dtes_sorted) - 1):
+            d_lo, d_hi = dtes_sorted[i], dtes_sorted[i + 1]
+            _, k_min_lo, k_max_lo, _ = self._expiry_smiles[d_lo]
+            _, k_min_hi, k_max_hi, _ = self._expiry_smiles[d_hi]
+            k_overlap_lo = max(k_min_lo, k_min_hi)
+            k_overlap_hi = min(k_max_lo, k_max_hi)
+            if k_overlap_hi < k_overlap_lo:
                 continue
-            g = grp.sort_values('t_years')
-            dw = np.diff(g['total_variance'].values)
-            cal_violations += int(np.sum(dw < -1e-6))
+            if (k_overlap_hi - k_overlap_lo) < 1e-8:
+                k_grid = np.array([k_overlap_lo], dtype=float)
+            else:
+                k_grid = np.linspace(k_overlap_lo, k_overlap_hi, 21)
+            for kv in k_grid:
+                w_lo, _ = self._eval_slice_total_variance(d_lo, float(kv))
+                w_hi, _ = self._eval_slice_total_variance(d_hi, float(kv))
+                if w_hi < w_lo - 1e-5:
+                    cal_violations += 1
         # Static butterfly no-arbitrage: normalized BS call price C(K)/F must be
         # convex and non-increasing in K/F = exp(log_moneyness) (Breeden-Litzenberger).
         for _, grp in df.groupby('dte'):
@@ -523,20 +580,23 @@ class VolatilitySurface:
         t_target = float(time_to_expiration_days) / 365.0
         fwd = self._forward_price(current_stock_price, t_target)
         k_val = math.log(float(strike) / fwd)
+        w_raw = np.array(
+            [float(self.evaluate_svi_total_variance(k_val, self._svi_params[d])) for d in valid_dtes],
+            dtype=float,
+        )
+        w_mono = np.maximum.accumulate(w_raw)
         if len(valid_dtes) == 1 or time_to_expiration_days <= valid_dtes[0]:
             d0 = valid_dtes[0]
-            w0 = float(self.evaluate_svi_total_variance(k_val, self._svi_params[d0]))
-            return math.sqrt(max(1e-10, w0) / (d0 / 365.0))
+            return math.sqrt(max(1e-10, float(w_mono[0])) / (d0 / 365.0))
         if time_to_expiration_days >= valid_dtes[-1]:
             d1 = valid_dtes[-1]
-            w1 = float(self.evaluate_svi_total_variance(k_val, self._svi_params[d1]))
-            return math.sqrt(max(1e-10, w1) / (d1 / 365.0))
+            return math.sqrt(max(1e-10, float(w_mono[-1])) / (d1 / 365.0))
         idx = int(np.searchsorted(valid_dtes, time_to_expiration_days, side='right')) - 1
         idx = max(0, min(idx, len(valid_dtes) - 2))
         d_lo, d_hi = valid_dtes[idx], valid_dtes[idx + 1]
         t_lo, t_hi = d_lo / 365.0, d_hi / 365.0
-        w_lo = float(self.evaluate_svi_total_variance(k_val, self._svi_params[d_lo]))
-        w_hi = float(self.evaluate_svi_total_variance(k_val, self._svi_params[d_hi]))
+        w_lo = float(w_mono[idx])
+        w_hi = float(w_mono[idx + 1])
         alpha = max(0.0, min(1.0, (t_target - t_lo) / max(t_hi - t_lo, 1e-12)))
         w_interp = (1.0 - alpha) * w_lo + alpha * w_hi
         return math.sqrt(max(1e-10, w_interp) / t_target)

@@ -11338,11 +11338,36 @@ def _report_generator_guardrail_short_assignment(strategy: str, calculation_resu
 
     analyzer = _ReportShortOptionAnalyzer()
     _div_amt = _report_generator_guardrail_float(
-        market_context.get('dividend_amount') or (raw_data or {}).get('next_dividend_amount')
+        market_context.get('dividend_amount')
+        or (raw_data or {}).get('dividend_event_amount')
+        or (raw_data or {}).get('next_dividend_amount')
     )
     _corr_put = _report_generator_guardrail_float(
         market_context.get('corresponding_put_price') or (raw_data or {}).get('corresponding_put_price')
     )
+    if _corr_put is None and option_type == 'call' and strike_price is not None:
+        _raw_chain = (raw_data or {}).get('option_chain') or {}
+        _puts_src = _raw_chain.get('puts') if isinstance(_raw_chain, dict) else None
+        _puts_rows = (
+            _puts_src.to_dict('records')
+            if hasattr(_puts_src, 'to_dict')
+            else (list(_puts_src) if isinstance(_puts_src, (list, tuple)) else [])
+        )
+        for _prow in _puts_rows:
+            if not isinstance(_prow, dict):
+                continue
+            _pk = _report_generator_guardrail_float(_prow.get('strike'))
+            if _pk is not None and abs(_pk - float(strike_price)) < 1e-4:
+                _pb = _report_generator_guardrail_float(_prow.get('bid'))
+                _pa = _report_generator_guardrail_float(_prow.get('ask'))
+                _pm = _report_generator_guardrail_float(_prow.get('markPrice', _prow.get('mark_price')))
+                if _pb is not None and _pb > 0 and _pa is not None and _pa >= _pb:
+                    _corr_put = (_pb + _pa) / 2.0
+                elif _pb is not None and _pb > 0:
+                    _corr_put = _pb
+                elif _pm is not None and _pm > 0:
+                    _corr_put = _pm
+                break
     _rfr = _report_generator_guardrail_float(
         market_context.get('risk_free_rate') or (raw_data or {}).get('risk_free_rate')
     )
@@ -13646,22 +13671,31 @@ def _final_module42_report(self, results: dict) -> str:
                 str(e.get('vol_crush_risk') or '').lower(), e.get('vol_crush_risk')
             )
             lines.append(f"事件波動率：{event_type}，距事件 {e.get('days_to_event')} 日；波動收縮風險={risk}")
-        if c.get('har_rv_forecast') is not None:
-            lines.append(f"HAR-RV 波動率預測：{_fmt_num(c.get('har_rv_forecast'), '.2f', scale=100.0)}%")
-        if c.get('garch_forecast') is not None:
-            lines.append(f"EWMA/GARCH(1,1) 波動率預測：{_fmt_num(c.get('garch_forecast'), '.2f', scale=100.0)}%")
+        har_rv_vol = (c.get('har_rv') or {}).get('forecast_vol') if isinstance(c.get('har_rv'), dict) else c.get('har_rv_forecast')
+        if har_rv_vol is not None:
+            lines.append(f"HAR-RV 波動率預測：{_fmt_num(har_rv_vol, '.2f', scale=100.0)}%")
+        garch_vol = (c.get('garch_ewma') or {}).get('forecast_vol') if isinstance(c.get('garch_ewma'), dict) else c.get('garch_forecast')
+        if garch_vol is not None:
+            lines.append(f"EWMA/GARCH(1,1) 波動率預測：{_fmt_num(garch_vol, '.2f', scale=100.0)}%")
         exp = c.get('expiration_context') or {}
         if exp.get('best_expiration'):
             lines.append(f"較佳到期日：{exp['best_expiration']}")
-    if results.get('vrp_edge_vol_pts') is not None or results.get('vrp_regime'):
+    vrp_edge = results.get('vrp_edge_vol_pts')
+    if vrp_edge is None:
+        vrp_edge = c.get('vrp_edge_vol_pts')
+    vrp_regime = results.get('vrp_regime') or c.get('vrp_regime')
+    if vrp_edge is not None or vrp_regime:
         vrp_regime_map = {
+            'rich_iv_sell_vol_edge': 'VRP 溢價偏高（有利賣方波動率）',
+            'cheap_iv_buy_vol_edge': 'VRP 折價（有利買方波動率）',
+            'fair_vol': 'VRP 中性（定價合理）',
             'rich_short_vol': 'VRP 溢價偏高（有利賣方波動率）',
             'cheap_long_vol': 'VRP 折價（有利買方波動率）',
-            'neutral': 'VRP 中性',
+            'neutral': 'VRP 中性（定價合理）',
         }
-        vrp_label = vrp_regime_map.get(results.get('vrp_regime'), results.get('vrp_regime') or 'N/A')
+        vrp_label = vrp_regime_map.get(vrp_regime, vrp_regime or '未提供')
         lines.append(
-            f"波動率風險溢價 (VRP)：edge={_fmt_num(results.get('vrp_edge_vol_pts'), '+.2f')} vol pts｜體制={vrp_label}"
+            f"波動率風險溢價 (VRP)：edge={_fmt_num(vrp_edge, '+.2f')} vol pts｜體制={vrp_label}"
         )
     return '\n'.join(lines) + '\n'
 
@@ -13980,7 +14014,12 @@ def _final_strategy_recommendations(self, recommendations: list, summary=None) -
         quality = rec.get('execution_quality_context') or {}
         if quality:
             labels = {'option_liquidity_status':'期權流動性', 'short_term_liquidity_status':'短線流動性', 'option_data_status':'期權資料品質', 'squeeze_risk':'軋空風險'}
-            parts = [f"{labels.get(key, key)}＝{value}" for key, value in quality.items() if value is not None]
+            # R2-M04: Skip nested dict payloads such as 'macro_volatility_regime' (rendered in its own section)
+            parts = [
+                f"{labels.get(key, key)}＝{value}"
+                for key, value in quality.items()
+                if value is not None and key != 'macro_volatility_regime' and not isinstance(value, dict)
+            ]
             if parts:
                 parts = [part.replace('＝poor', '＝偏低').replace('＝healthy', '＝良好').replace('＝blocked', '＝未通過') for part in parts]
                 lines.append('  執行品質摘要：' + '；'.join(parts))
@@ -14070,13 +14109,29 @@ ReportGenerator._write_text_report = _final_write_text_report
 def _format_borrow_rate_context(self, data: dict) -> str:
     data = data if isinstance(data, dict) else {}
     lines = ["\n=== 借券費率與持有成本 (Borrow Rate / Carry) ==="]
-    lines.append(f"借券費率 (Borrow Rate): {_fmt_num(data.get('borrow_rate'), '.2f', scale=100.0)}%")
+    br_val = data.get('borrow_rate_decimal')
+    if br_val is None:
+        br_val = data.get('borrow_rate')
+    lines.append(f"借券費率 (Borrow Rate): {_fmt_num(br_val, '.2f', scale=100.0)}%")
     lines.append(f"數據來源: {data.get('source', 'unavailable')}")
-    if data.get('parity_implied_borrow_rate') is not None:
-        lines.append(f"OPRA Parity 反推借券費率: {_fmt_num(data.get('parity_implied_borrow_rate'), '.2f', scale=100.0)}%")
-    if data.get('parity_divergence_warning'):
-        lines.append(f"⚠️ 借券費率偏離警示: {data.get('parity_divergence_warning')}")
-    if data.get('hard_to_borrow'):
+    implied_br = data.get('implied_borrow_rate_decimal')
+    if implied_br is None:
+        implied_br = data.get('parity_implied_borrow_rate')
+    if implied_br is not None:
+        lines.append(f"OPRA Parity 反推借券費率: {_fmt_num(implied_br, '.2f', scale=100.0)}%")
+    warnings_list = data.get('warnings') or []
+    div_pts = data.get('divergence_percent_points')
+    if 'borrow_rate_divergence_warning' in warnings_list or data.get('parity_divergence_warning'):
+        div_detail = (
+            f"FTP 與 OPRA Parity 反推借券費率偏離 {_fmt_num(div_pts, '.2f')} 個百分點"
+            if div_pts is not None
+            else str(data.get('parity_divergence_warning') or 'FTP 與 OPRA Parity 存在顯著偏離')
+        )
+        lines.append(f"⚠️ 借券費率偏離警示: {div_detail}")
+    is_htb = bool(data.get('hard_to_borrow')) or (
+        br_val is not None and not isinstance(br_val, bool) and float(br_val) >= 0.05
+    )
+    if is_htb:
         lines.append("⚠️ 高借券費率 (HTB) 標的：買 Put / 賣 Call 持有成本與提早行權風險顯著上升。")
     return "\n".join(lines) + "\n"
 
@@ -14105,17 +14160,30 @@ def _format_module41_volatility_surface(self, data: dict) -> str:
         lines.append(f"Raw SVI 切片數: {len(svi_slices)} 個到期日")
         for dte_k, sl in list(svi_slices.items())[:3]:
             if isinstance(sl, dict):
+                rmse_val = sl.get('rmse_iv') if sl.get('rmse_iv') is not None else sl.get('rmse')
                 lines.append(
                     f"  DTE={dte_k}: a={_fmt_num(sl.get('a'), '.4f')}, b={_fmt_num(sl.get('b'), '.4f')}, "
-                    f"rho={_fmt_num(sl.get('rho'), '.3f')}, sigma={_fmt_num(sl.get('sigma'), '.4f')}, RMSE={_fmt_num(sl.get('rmse'), '.5f')}"
+                    f"rho={_fmt_num(sl.get('rho'), '.3f')}, sigma={_fmt_num(sl.get('sigma'), '.4f')}, RMSE={_fmt_num(rmse_val, '.5f')}"
                 )
     rnd = data.get('implied_rnd') or {}
     if isinstance(rnd, dict) and rnd.get('status') == 'available':
+        rnd_mean = rnd.get('mean') if rnd.get('mean') is not None else rnd.get('expected_terminal_price')
         lines.append(
             f"隱含風險中性分佈 (Breeden-Litzenberger RND): "
-            f"均值=${_fmt_num(rnd.get('mean'), '.2f')} | 標準差=${_fmt_num(rnd.get('std'), '.2f')} | "
+            f"均值=${_fmt_num(rnd_mean, '.2f')} | 標準差=${_fmt_num(rnd.get('std'), '.2f')} | "
             f"偏度={_fmt_num(rnd.get('skewness'), '.2f')} | 峰度={_fmt_num(rnd.get('excess_kurtosis'), '.2f')}"
         )
+    arb_checks = data.get('arbitrage_checks') or {}
+    if isinstance(arb_checks, dict) and arb_checks:
+        cal_v = int(arb_checks.get('calendar_violations') or 0)
+        bf_v = int(
+            arb_checks.get('butterfly_arbitrage_violations')
+            or arb_checks.get('butterfly_concave_violations')
+            or 0
+        )
+        lines.append(f"無套利檢核: 日曆違規={cal_v} 次 | 蝶式凹性違規={bf_v} 次")
+        if cal_v > 0 or bf_v > 0:
+            lines.append("⚠️ 波動率曲面存在潛在靜態無套利違規，請謹慎參考插值 IV。")
     arb_warnings = data.get('no_arbitrage_warnings') or []
     if arb_warnings:
         lines.append(f"無套利檢查警示 ({len(arb_warnings)}): {', '.join(str(x) for x in arb_warnings[:4])}")

@@ -519,13 +519,14 @@ def load_previous_oi_map(
     ticker: str,
     *,
     before_date: Optional[str] = None,
-) -> Dict[tuple[str, float, str], int]:
-    """Read independent oi_history.jsonl for M30 genuine daily OI change comparison (W-04)."""
+    include_metadata: bool = False,
+) -> Dict[tuple[str, float, str], Any]:
+    """Read independent oi_history.jsonl for M30 genuine daily OI change comparison (W-04, R2-H01)."""
     oi_path = Path(archive_root) / "oi_history.jsonl"
     if not oi_path.exists():
         return {}
     sym = str(ticker or "").strip().upper()
-    latest_by_contract: Dict[tuple[str, float, str], tuple[str, int]] = {}
+    latest_by_contract: Dict[tuple[str, float, str], tuple[str, Dict[str, Any]]] = {}
     try:
         for line in oi_path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -534,21 +535,37 @@ def load_previous_oi_map(
             if str(row.get("ticker") or "").upper() != sym:
                 continue
             row_date = str(row.get("date") or "")[:10]
+            if not row_date:
+                continue
             if before_date and row_date >= str(before_date)[:10]:
                 continue
             exp = str(row.get("expiration") or "")
             strike = row.get("strike")
-            right = str(row.get("right") or "").upper()[:1]
+            right = str(row.get("right") or row.get("option_type") or "").upper()[:1]
             oi_val = row.get("open_interest")
-            if not exp or strike is None or not right or oi_val is None:
+            if not exp or strike is None or right not in {"C", "P"} or oi_val is None:
                 continue
             key = (exp, round(float(strike), 4), right)
             prev = latest_by_contract.get(key)
             if prev is None or row_date >= prev[0]:
-                latest_by_contract[key] = (row_date, int(oi_val))
+                meta = {
+                    "date": row_date,
+                    "ticker": sym,
+                    "expiration": exp,
+                    "strike": float(strike),
+                    "right": right,
+                    "option_type": "call" if right == "C" else "put",
+                    "open_interest": int(oi_val),
+                    "volume": row.get("volume"),
+                    "conId": row.get("conId") if row.get("conId") is not None else row.get("con_id"),
+                    "localSymbol": row.get("localSymbol") or row.get("local_symbol"),
+                }
+                latest_by_contract[key] = (row_date, meta)
     except Exception:
         return {}
-    return {k: v[1] for k, v in latest_by_contract.items()}
+    if include_metadata:
+        return {k: v[1] for k, v in latest_by_contract.items()}
+    return {k: int(v[1]["open_interest"]) for k, v in latest_by_contract.items()}
 
 
 def verify_provenance_hash_chain(archive_root: Path) -> Dict[str, Any]:
@@ -594,7 +611,22 @@ def archive_session_evidence_store(
         return {"label": "eod_parquet_oi_archive", "status": "skipped_empty_candidates"}
 
     from zoneinfo import ZoneInfo
+    import threading
     from calculation_layer.volatility_units import decimal_vol
+
+    # R2-M02: Verify existing provenance hash chain BEFORE creating directories or writing any artifacts
+    chain_file = archive_root / "provenance_hash_chain.jsonl"
+    prev_hash = "GENESIS"
+    existing_chain_lines: List[str] = []
+    if chain_file.exists():
+        verification = verify_provenance_hash_chain(archive_root)
+        if not verification.get("valid"):
+            raise ValueError(f"provenance_hash_chain_corrupted: {verification}")
+        existing_chain_lines = [
+            ln for ln in chain_file.read_text(encoding="utf-8").splitlines() if ln.strip()
+        ]
+        if existing_chain_lines:
+            prev_hash = str(verification.get("head_sha256") or "GENESIS")
 
     archive_root.mkdir(parents=True, exist_ok=True)
     # M-12: Partition by America/New_York trading date instead of UTC
@@ -608,10 +640,16 @@ def archive_session_evidence_store(
         identity = item.get("contract_identity") or {}
         assignment = item.get("assignment_context") or {}
         is_adjusted = bool(item.get("is_adjusted") or assignment.get("is_adjusted"))
-        raw_iv = item.get("implied_volatility_decimal")
-        if raw_iv is None:
-            raw_iv = item.get("implied_volatility")
-        iv_dec = decimal_vol(raw_iv) if raw_iv is not None else None
+        # R2-M02: Explicit IV unit handling — never guess percent vs decimal on fallback keys
+        raw_iv_dec = item.get("implied_volatility_decimal")
+        if raw_iv_dec is not None:
+            iv_dec = decimal_vol(raw_iv_dec)
+        elif item.get("implied_volatility_percent") is not None:
+            iv_dec = decimal_vol(item.get("implied_volatility_percent"), explicit_percent=True)
+        elif item.get("implied_volatility") is not None:
+            iv_dec = decimal_vol(item.get("implied_volatility"), explicit_percent=True)
+        else:
+            iv_dec = None
         right_norm = (
             str(item.get("right") or identity.get("right") or item.get("option_type") or "").strip().upper()[:1]
             or None
@@ -634,10 +672,14 @@ def archive_session_evidence_store(
             "corporate_action_flag": is_adjusted,
         }
         normalized_rows.append(rec)
-        # M-12: Deduplicate OI history per (ticker, expiration, strike, right) within a session
+        # M-12 & R2-H01: Deduplicate OI history per (ticker, expiration, strike, right) and preserve conId/localSymbol
         oi_key = (rec["ticker"], rec["expiration"], rec["strike"], rec["right"])
         if rec["oi"] is not None and oi_key not in seen_oi_keys:
             seen_oi_keys.add(oi_key)
+            con_id_val = item.get("conId") if item.get("conId") is not None else (
+                item.get("con_id") if item.get("con_id") is not None else identity.get("conId", identity.get("con_id"))
+            )
+            local_sym_val = item.get("localSymbol") or item.get("local_symbol") or identity.get("localSymbol") or identity.get("local_symbol")
             oi_rows.append({
                 "date": session_day,
                 "ticker": rec["ticker"],
@@ -646,6 +688,8 @@ def archive_session_evidence_store(
                 "right": rec["right"],
                 "open_interest": rec["oi"],
                 "volume": rec["volume"],
+                "conId": con_id_val,
+                "localSymbol": local_sym_val,
                 "session_id": session_id,
             })
 
@@ -653,11 +697,18 @@ def archive_session_evidence_store(
     part_dir.mkdir(parents=True, exist_ok=True)
     parquet_path = part_dir / f"opra_chain_{session_id}.parquet"
     storage_format = "parquet"
+    tmp_parquet = part_dir / f".{parquet_path.name}.tmp.{os.getpid()}.{threading.get_ident()}"
     try:
         import pandas as pd
-        pd.DataFrame(normalized_rows).to_parquet(parquet_path, index=False)
+        pd.DataFrame(normalized_rows).to_parquet(tmp_parquet, index=False)
+        os.replace(tmp_parquet, parquet_path)
         data_file = parquet_path
     except Exception:
+        try:
+            if tmp_parquet.exists():
+                tmp_parquet.unlink()
+        except Exception:
+            pass
         storage_format = "jsonl_fallback"
         data_file = part_dir / f"opra_chain_{session_id}.jsonl"
         write_text_atomic(
@@ -670,19 +721,6 @@ def archive_session_evidence_store(
         existing_oi = oi_history_path.read_text(encoding="utf-8") if oi_history_path.exists() else ""
         appended_oi = "".join(json.dumps(oi_rec, ensure_ascii=False) + "\n" for oi_rec in oi_rows)
         write_text_atomic(oi_history_path, existing_oi + appended_oi)
-
-    chain_file = archive_root / "provenance_hash_chain.jsonl"
-    prev_hash = "GENESIS"
-    existing_chain_lines: List[str] = []
-    if chain_file.exists():
-        verification = verify_provenance_hash_chain(archive_root)
-        if not verification.get("valid"):
-            raise ValueError(f"provenance_hash_chain_corrupted: {verification}")
-        existing_chain_lines = [
-            ln for ln in chain_file.read_text(encoding="utf-8").splitlines() if ln.strip()
-        ]
-        if existing_chain_lines:
-            prev_hash = str(verification.get("head_sha256") or "GENESIS")
 
     artifact_sha256 = _compute_file_sha256(data_file) or ""
     oi_history_sha256 = _compute_file_sha256(oi_history_path) or "" if oi_history_path.exists() else ""

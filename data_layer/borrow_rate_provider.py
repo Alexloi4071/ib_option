@@ -156,8 +156,14 @@ def infer_implied_borrow_rate(
     if discrete_dividends is not None:
         for item in discrete_dividends:
             try:
-                t_div, amt = float(item[0]), float(item[1])
-            except (TypeError, ValueError, IndexError):
+                raw_t, raw_amt = item[0], item[1]
+            except (TypeError, IndexError):
+                continue
+            if isinstance(raw_t, bool) or isinstance(raw_amt, bool):
+                return {"status": "unavailable", "reason": "boolean_input_not_allowed"}
+            try:
+                t_div, amt = float(raw_t), float(raw_amt)
+            except (TypeError, ValueError):
                 continue
             if math.isfinite(t_div) and math.isfinite(amt) and 0.0 < t_div <= T and amt > 0.0:
                 pv_divs += amt * math.exp(-r * t_div)
@@ -279,19 +285,25 @@ class IBKRBorrowRateProvider:
                 self._memory_loaded_at = now
                 return disk
 
-        # H-08: Negative-cache cooldown prevents repeated 15s FTP stalls when Port 21 is blocked
+        # H-08 & R2-M09: Negative-cache cooldown prevents repeated 15s FTP stalls when Port 21 is blocked
         if not force_refresh and self._ftp_failed_at > 0 and (now - self._ftp_failed_at) < self.failure_cooldown_seconds:
             stale_disk, _ = self._load_disk_cache(allow_stale=True)
             if stale_disk is not None:
                 self._last_table_stale = True
                 return stale_disk
-            return self._memory_records or {}
+            if self._memory_records:
+                self._last_table_stale = True
+                return self._memory_records
+            return {}
 
         if not allow_network:
             stale_disk, _ = self._load_disk_cache(allow_stale=True)
             if stale_disk is not None:
                 self._last_table_stale = True
                 return stale_disk
+            if self._memory_records:
+                self._last_table_stale = True
+                return self._memory_records
             return {}
 
         try:
@@ -303,16 +315,30 @@ class IBKRBorrowRateProvider:
                 self._ftp_failed_at = 0.0
                 self._save_disk_cache(records)
                 logger.info("* IBKR FTP 借券費率表已載入: %d 檔美股 (%s)", len(records), self.ftp_file)
-            return records
-        except Exception as exc:
+                return records
+            # R2-M09: Empty FTP response triggers failure cooldown and falls back to stale cache
             self._ftp_failed_at = now
-            logger.warning("! IBKR FTP 借券費率表下載失敗 (%s): %s", self.ftp_host, exc)
-            # H-08: Retain stale disk cache instead of dropping to empty {}
+            logger.warning("! IBKR FTP 借券費率表回傳空表 (%s)，啟動冷卻並回退至舊快取", self.ftp_host)
             stale_disk, _ = self._load_disk_cache(allow_stale=True)
             if stale_disk is not None:
                 self._last_table_stale = True
                 return stale_disk
-            return self._memory_records or {}
+            if self._memory_records:
+                self._last_table_stale = True
+                return self._memory_records
+            return {}
+        except Exception as exc:
+            self._ftp_failed_at = now
+            logger.warning("! IBKR FTP 借券費率表下載失敗 (%s): %s", self.ftp_host, exc)
+            # H-08 & R2-M09: Retain stale disk/memory cache and mark stale
+            stale_disk, _ = self._load_disk_cache(allow_stale=True)
+            if stale_disk is not None:
+                self._last_table_stale = True
+                return stale_disk
+            if self._memory_records:
+                self._last_table_stale = True
+                return self._memory_records
+            return {}
 
     def get_borrow_rate(
         self,

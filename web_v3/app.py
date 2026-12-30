@@ -176,10 +176,11 @@ async def api_overview():
             })
     paper_smoke = _read_json_if_exists(followup_dir / "paper_smoke_20261220.json")
     archive_records = _load_archive_records()
+    _, paper_port = _resolve_ibkr_paper_target()
     return {
         "mode": "read_only",
         "order_placement_enabled": False,
-        "ibkr_default_target": "paper_4002",
+        "ibkr_default_target": f"paper_{paper_port}",
         "head_commit": current_git_commit(REPO_ROOT),
         "active_weights_version": weights.get("weights_version"),
         "active_weights_status": weights.get("status"),
@@ -446,10 +447,13 @@ def _execute_analysis_job(job_id: str, ticker: str, expiration: Optional[str], u
     job_dir.mkdir(parents=True, exist_ok=True)
     out_json = job_dir / f"{job_id}.json"
     job_cid = _next_client_id()
+    paper_host, paper_port = _resolve_ibkr_paper_target()
     cmd = [
         sys.executable,
         "scripts/run_web_v3_analysis.py",
         "--ticker", ticker,
+        "--ibkr-host", paper_host,
+        "--ibkr-port", str(paper_port),
         "--ibkr-client-id", str(job_cid),
         "--output-json", str(out_json),
     ]

@@ -436,6 +436,38 @@ class ComplexStrategyAnalyzer:
         multipliers = {multiplier for multiplier, _ in resolved}
         return next(iter(multipliers)) if len(multipliers) == 1 else None
 
+    @staticmethod
+    def _build_put_price_map(puts_df: Optional[pd.DataFrame]) -> Dict[float, float]:
+        """Build strike -> bid/mid put price map for M29 exact D > P ex-div check (R2-H04)."""
+        put_map: Dict[float, float] = {}
+        if puts_df is None or (isinstance(puts_df, pd.DataFrame) and puts_df.empty):
+            return put_map
+        rows = puts_df.to_dict('records') if isinstance(puts_df, pd.DataFrame) else list(puts_df)
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            try:
+                k = float(row.get('strike'))
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(k) or k <= 0:
+                continue
+            px = None
+            try:
+                b = float(row.get('bid')) if row.get('bid') is not None else None
+                a = float(row.get('ask')) if row.get('ask') is not None else None
+                if b is not None and math.isfinite(b) and b > 0:
+                    px = (b + a) / 2.0 if (a is not None and math.isfinite(a) and a >= b) else b
+                else:
+                    m = float(row.get('markPrice', row.get('mark_price'))) if row.get('markPrice', row.get('mark_price')) is not None else None
+                    if m is not None and math.isfinite(m) and m > 0:
+                        px = m
+            except (TypeError, ValueError):
+                px = None
+            if px is not None:
+                put_map[k] = px
+        return put_map
+
     def analyze_vertical_spreads(self,
                                calls_df: pd.DataFrame,
                                puts_df: pd.DataFrame,
@@ -447,7 +479,9 @@ class ComplexStrategyAnalyzer:
                                underlying_type: str = 'equity',
                                ex_dividend_date: Optional[str] = None,
                                valuation_date: Optional[str] = None,
-                               time_to_expiration_years: Optional[float] = None) -> Dict[str, List[StrategyResult]]:
+                               time_to_expiration_years: Optional[float] = None,
+                               dividend_amount: Optional[float] = None,
+                               corresponding_put_prices: Optional[Dict[float, float]] = None) -> Dict[str, List[StrategyResult]]:
         """
         分析垂直價差策略 (Credit Spreads)
 
@@ -459,6 +493,7 @@ class ComplexStrategyAnalyzer:
         if not self._has_positive_horizon(days_to_expiration, time_to_expiration_years):
             return results
 
+        put_prices_map = corresponding_put_prices if corresponding_put_prices is not None else self._build_put_price_map(puts_df)
         # 簡單篩選邏輯 (示例)
         # 尋找 Delta ~0.20 (Short) 和 Delta ~0.10 (Long) 的組合
         try:
@@ -475,6 +510,8 @@ class ComplexStrategyAnalyzer:
                 ex_dividend_date=ex_dividend_date,
                 valuation_date=valuation_date,
                 time_to_expiration_years=time_to_expiration_years,
+                dividend_amount=dividend_amount,
+                corresponding_put_prices=put_prices_map,
             )
 
             # 2. Bear Call Spread Logic
@@ -490,6 +527,8 @@ class ComplexStrategyAnalyzer:
                 ex_dividend_date=ex_dividend_date,
                 valuation_date=valuation_date,
                 time_to_expiration_years=time_to_expiration_years,
+                dividend_amount=dividend_amount,
+                corresponding_put_prices=put_prices_map,
             )
 
             return results
@@ -507,7 +546,9 @@ class ComplexStrategyAnalyzer:
                      underlying_type: str = 'equity',
                      ex_dividend_date: Optional[str] = None,
                      valuation_date: Optional[str] = None,
-                     time_to_expiration_years: Optional[float] = None) -> List[StrategyResult]:
+                     time_to_expiration_years: Optional[float] = None,
+                     dividend_amount: Optional[float] = None,
+                     corresponding_put_prices: Optional[Dict[float, float]] = None) -> List[StrategyResult]:
         """通用價差搜尋邏輯"""
         strategies = []
         if not self._has_positive_horizon(days_to_expiration, time_to_expiration_years):
@@ -643,6 +684,9 @@ class ComplexStrategyAnalyzer:
                     underlying_type=underlying_type,
                     ex_dividend_date=ex_dividend_date,
                     valuation_date=valuation_date,
+                    dividend_amount=dividend_amount,
+                    corresponding_put_prices=corresponding_put_prices,
+                    risk_free_rate=risk_free_rate,
                 )
 
                 strategies.append(strat)
@@ -662,7 +706,9 @@ class ComplexStrategyAnalyzer:
                           underlying_type: str = 'equity',
                           ex_dividend_date: Optional[str] = None,
                           valuation_date: Optional[str] = None,
-                          time_to_expiration_years: Optional[float] = None) -> List[StrategyResult]:
+                          time_to_expiration_years: Optional[float] = None,
+                          dividend_amount: Optional[float] = None,
+                          corresponding_put_prices: Optional[Dict[float, float]] = None) -> List[StrategyResult]:
         """
         分析鐵兀鷹策略 (Iron Condor)
 
@@ -678,6 +724,7 @@ class ComplexStrategyAnalyzer:
         if not self._has_positive_horizon(days_to_expiration, time_to_expiration_years):
             return strategies
 
+        put_prices_map = corresponding_put_prices if corresponding_put_prices is not None else self._build_put_price_map(puts_df)
         # 1. 獲取單邊 Spread 候選
         # 寬一點的 Condor: Short Delta ~0.15 - 0.20
         put_spreads = self._find_spreads(
@@ -691,6 +738,8 @@ class ComplexStrategyAnalyzer:
             ex_dividend_date=ex_dividend_date,
             valuation_date=valuation_date,
             time_to_expiration_years=time_to_expiration_years,
+            dividend_amount=dividend_amount,
+            corresponding_put_prices=put_prices_map,
         )
         call_spreads = self._find_spreads(
             calls_df, 'call', 'bear_call', current_price,
@@ -703,6 +752,8 @@ class ComplexStrategyAnalyzer:
             ex_dividend_date=ex_dividend_date,
             valuation_date=valuation_date,
             time_to_expiration_years=time_to_expiration_years,
+            dividend_amount=dividend_amount,
+            corresponding_put_prices=put_prices_map,
         )
 
         if not put_spreads or not call_spreads:
@@ -766,6 +817,9 @@ class ComplexStrategyAnalyzer:
                 underlying_type=underlying_type,
                 ex_dividend_date=ex_dividend_date,
                 valuation_date=valuation_date,
+                dividend_amount=dividend_amount,
+                corresponding_put_prices=put_prices_map,
+                risk_free_rate=risk_free_rate,
             )
             strategies.append(condor)
 

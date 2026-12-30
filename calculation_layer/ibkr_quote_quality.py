@@ -213,7 +213,8 @@ def assess_ibkr_quote(
     # ``data_source`` label.  The provider timestamp remains unavailable and
     # is reported separately by ``assess_freshness``.
     live_market_data = (
-        not is_degraded_market_data(market_data_type)
+        not isinstance(market_data_type, bool)
+        and not is_degraded_market_data(market_data_type)
         and market_data_type in (1, "1", "Live", "live")
     )
     is_live_ibkr = live_market_data and bool(
@@ -264,7 +265,7 @@ def assess_ibkr_quote(
     oi_age_calendar_days = _finite_number(oi_age)
     try:
         quote_age_number = _finite_number(quote_age)
-        if quote_age_number is not None and quote_age_number > max_age_seconds:
+        if quote_age_number is not None and quote_age_number > effective_max_age:
             warnings.append("stale_quote")
             quote_freshness.update({
                 "freshness": "stale",

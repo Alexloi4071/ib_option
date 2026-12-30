@@ -273,19 +273,43 @@ class VolatilityForecastEnsemble:
         h_trading = max(1, int(round(self.forecast_horizon_days * 252.0 / 365.0)))
         har_result = None
         garch_result = None
+        har_rv_input_source = "unavailable"
         closes = _extract_clean_close_series(historical_prices)
+        daily_rv = np.array([], dtype=float)
+        log_ret = np.array([], dtype=float)
         if closes is not None:
             log_ret = np.diff(np.log(closes))
-            if realized_variance_series is not None:
-                try:
-                    rv_arr = np.asarray(list(realized_variance_series), dtype=float)
-                    rv_arr = rv_arr[np.isfinite(rv_arr) & (rv_arr >= 0.0)]
-                except Exception:
-                    rv_arr = np.array([])
-            else:
-                rv_arr = (log_ret ** 2) * 252.0
-            if len(rv_arr) >= 45:
-                har_result = fit_har_rv_forecast(rv_arr, horizon_trading_days=h_trading)
+            daily_rv = (log_ret ** 2) * 252.0
+
+        intraday_rv = np.array([], dtype=float)
+        if realized_variance_series is not None:
+            try:
+                cand_rv = np.asarray(list(realized_variance_series), dtype=float)
+                intraday_rv = cand_rv[np.isfinite(cand_rv) & (cand_rv >= 0.0)]
+            except Exception:
+                intraday_rv = np.array([], dtype=float)
+
+        # R2-C02: Never let a short (e.g. 21-day) 5m RV series kill HAR-RV (requires >= 45 days).
+        # Splice intraday RV onto the tail of the daily squared-return series when 0 < len < 45.
+        rv_arr = np.array([], dtype=float)
+        if len(intraday_rv) >= 45:
+            rv_arr = intraday_rv
+            har_rv_input_source = "intraday_rv_only"
+        elif len(intraday_rv) > 0 and len(daily_rv) >= 45:
+            rv_arr = daily_rv.copy()
+            n_replace = min(len(intraday_rv), len(rv_arr))
+            rv_arr[-n_replace:] = intraday_rv[-n_replace:]
+            har_rv_input_source = "daily_spliced_with_intraday_rv"
+        elif len(daily_rv) > 0:
+            rv_arr = daily_rv
+            har_rv_input_source = "daily_squared_returns"
+        elif len(intraday_rv) > 0:
+            rv_arr = intraday_rv
+            har_rv_input_source = "intraday_rv_only"
+
+        if len(rv_arr) >= 45:
+            har_result = fit_har_rv_forecast(rv_arr, horizon_trading_days=h_trading)
+        if len(log_ret) > 0:
             garch_result = fit_ewma_garch_forecast(log_ret, horizon_trading_days=h_trading)
 
         iv_decimal = decimal_vol(current_iv)
@@ -390,6 +414,8 @@ class VolatilityForecastEnsemble:
         event_vol_shift = 0.0
         event_jump_variance = 0.0
         event_jump_source = "none"
+        hist_quarters_count: Optional[int] = None
+        hist_8q_rms_pct: Optional[float] = None
         passes_event = bool(event_context.get("passes_through_event"))
         if passes_event:
             event_vol_shift = float(event_context.get("expected_crush_bias") or 0.0)
@@ -403,6 +429,12 @@ class VolatilityForecastEnsemble:
                 recent = cleaned_hist_moves[-8:]
                 event_jump_variance = float(mean(m * m for m in recent))
                 event_jump_source = "historical_earnings_rms_variance"
+                hist_quarters_count = len(recent)
+                hist_8q_rms_pct = round(math.sqrt(event_jump_variance) * 100.0, 2)
+                if isinstance(event_context, dict):
+                    event_context = dict(event_context)
+                    event_context["historical_quarters_count"] = hist_quarters_count
+                    event_context["historical_8q_rms_move_percent"] = hist_8q_rms_pct
             else:
                 fwd_decomp = event_context.get("forward_variance_decomposition") or {}
                 fwd_jvar = _coerce_float(fwd_decomp.get("implied_jump_variance"))
@@ -457,6 +489,8 @@ class VolatilityForecastEnsemble:
             "garch_ewma": garch_result,
             "event_jump_variance": round(event_jump_variance, 8),
             "event_jump_source": event_jump_source,
+            "historical_quarters_count": hist_quarters_count,
+            "historical_8q_rms_move_percent": hist_8q_rms_pct,
             "current_iv": round(iv_decimal, 6) if iv_decimal is not None else None,
             "smile_anchor": round(smile_anchor, 6) if smile_anchor is not None else None,
             "surface_anchor": round(surface_anchor, 6) if surface_anchor is not None else None,
@@ -473,6 +507,7 @@ class VolatilityForecastEnsemble:
             "vrp_edge_vol_pts": round(vrp_edge_vol_pts, 2) if vrp_edge_vol_pts is not None else None,
             "vrp_ratio": round(vrp_ratio, 4) if vrp_ratio is not None else None,
             "vrp_regime": vrp_regime,
+            "har_rv_input_source": har_rv_input_source,
             "expiration_context": expiry_recommendation or None,
             "event_volatility_context": event_context,
             "event_vol_crush_module": event_module if event_module else None,

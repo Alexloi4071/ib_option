@@ -232,9 +232,10 @@ class FairValueCalculator:
             b_dec = float(borrow_rate)
             
             # 計算公允值 (Forward Price)
-            # 若股息為現值 PV(D): F = (S - PV(D)) × e^((r - b)×t)；否則 F = S × e^((r - q - b)×t) - FV(D)
+            # R2-M06: 當 dividend_is_present_value=True 且 expected_dividend == 0.0 時保留連續 q_dec，
+            # 僅當 expected_dividend > 0 時 q_dec 已清零為 0.0，避免雙重扣息也避免丟失連續股息。
             if dividend_is_present_value:
-                fair_value = (stock_price - expected_dividend) * math.exp((r - b_dec) * time_factor)
+                fair_value = (stock_price - expected_dividend) * math.exp((r - q_dec - b_dec) * time_factor)
             else:
                 fair_value = stock_price * math.exp((r - q_dec - b_dec) * time_factor) - expected_dividend
             

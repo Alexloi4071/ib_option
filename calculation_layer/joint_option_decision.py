@@ -132,7 +132,7 @@ def _metrics(candidate, *, spot, sigma, risk_free_rate: float = 0.0, dividend_yi
         position_basis = 'covered_stock_plus_call'
         call_intrinsic, _, _ = _expected_intrinsic(
             strategy='short_call', spot=spot, strike=k, horizon=t, sigma=sigma,
-            risk_free_rate=r_val, dividend_yield=q_val,
+            risk_free_rate=r_val, dividend_yield=q_val, borrow_rate=b_val,
         )
         ev = p - call_intrinsic
         breakeven = spot - p
@@ -167,7 +167,7 @@ def _metrics(candidate, *, spot, sigma, risk_free_rate: float = 0.0, dividend_yi
     if market_iv is not None and 0.0001 <= market_iv <= 5:
         market_intrinsic, _, _ = _expected_intrinsic(
             strategy=strategy, spot=spot, strike=k, horizon=t, sigma=market_iv,
-            risk_free_rate=r_val, dividend_yield=q_val,
+            risk_free_rate=r_val, dividend_yield=q_val, borrow_rate=b_val,
         )
         market_ev = market_intrinsic - p if long else p - market_intrinsic
         if position_basis == 'covered_stock_plus_call':
@@ -177,9 +177,10 @@ def _metrics(candidate, *, spot, sigma, risk_free_rate: float = 0.0, dividend_yi
     return {
         'status': 'available', 'position_basis': position_basis,
         'forecast_volatility_decimal': sigma, 'horizon_years': t,
-        'expected_price_return_annual': r_val - q_val,
+        'expected_price_return_annual': r_val - q_val - b_val,
         'risk_free_rate': r_val,
         'dividend_yield': q_val,
+        'borrow_rate': b_val,
         'expected_value_per_contract': ev * multiplier,
         'ev_forecast_vol': ev * multiplier,
         'ev_at_market_iv': ev_at_market_iv,
@@ -213,6 +214,7 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
                          limit: int = 3,
                          anchor_68_bounds: tuple[float, float] | None = None,
                          implied_rnd: dict[str, Any] | None = None,
+                         implied_rnd_by_expiry: dict[str, dict[str, Any]] | None = None,
                          risk_free_rate: float = 0.0,
                          dividend_yield: float = 0.0,
                          borrow_rate: float = 0.0,
@@ -326,16 +328,24 @@ def build_joint_decision(candidates: list[dict[str, Any]], *, current_price: flo
             else:
                 m['anchor_68_distance_sigma'] = None
                 m['within_68_range'] = None
-            if isinstance(implied_rnd, dict) and implied_rnd.get('status') == 'available':
+            row_exp_key = str(row.get('expiration') or '')[:10]
+            row_implied_rnd = (
+                (implied_rnd_by_expiry or {}).get(row_exp_key)
+                if implied_rnd_by_expiry is not None
+                else implied_rnd
+            )
+            if isinstance(row_implied_rnd, dict) and row_implied_rnd.get('status') == 'available':
                 from calculation_layer.expected_value_engine import ExpectedValueEngine
+                row_rfr = _number(row.get('risk_free_rate'))
+                eff_rfr = float(row_rfr) if row_rfr is not None else float(risk_free_rate or 0.0)
                 rnd_eval = ExpectedValueEngine.evaluate_ev_from_rnd(
-                    implied_rnd,
+                    row_implied_rnd,
                     strike=float(row.get('strike')),
                     premium=float(row.get('entry_premium_per_share')),
                     option_type='call' if strategy.endswith('call') else 'put',
                     strategy_type=strategy,
                     contract_multiplier=int(_number(row.get('contract_multiplier')) or 0) or None,
-                    risk_free_rate=float(_number(row.get('risk_free_rate')) or risk_free_rate or 0.0),
+                    risk_free_rate=eff_rfr,
                     horizon_years=horizon_val,
                 )
                 m['ev_at_implied_rnd_per_contract'] = rnd_eval.get('expected_value_per_contract')

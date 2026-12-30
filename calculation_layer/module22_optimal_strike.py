@@ -935,6 +935,7 @@ class OptimalStrikeCalculator:
         dividend_yield: float = 0.0,
         discrete_dividends: Optional[List[tuple]] = None,
         option_style: str = 'european',
+        borrow_rate: float = 0.0,
     ) -> tuple:
         """
         獲取校正後的 IV
@@ -1026,7 +1027,7 @@ class OptimalStrikeCalculator:
                     dividend_yield=dividend_yield,
                     discrete_dividends=discrete_dividends,
                     option_style=option_style,
-                    borrow_rate=float(borrow_rate or 0.0) if 'borrow_rate' in locals() else 0.0,
+                    borrow_rate=float(borrow_rate or 0.0),
                 )
 
                 corrected_iv = self._normalize_iv_decimal(iv_result.implied_volatility) if iv_result.converged else None
@@ -1164,7 +1165,11 @@ class OptimalStrikeCalculator:
             surface_model, surface_summary = chain_work['surface']
 
             pricing_signature = (
-                risk_free_rate, dividend_yield, tuple(tuple(cash_flow) for cash_flow in (discrete_dividends or ())), option_style,
+                risk_free_rate,
+                dividend_yield,
+                round(float(borrow_rate or 0.0), 6),
+                tuple(tuple(cash_flow) for cash_flow in (discrete_dividends or ())),
+                option_style,
             )
             strike_input_key = (
                 ticker, strategy_type, days_to_expiration, iv_rank, target_price,
@@ -1229,9 +1234,15 @@ class OptimalStrikeCalculator:
 
                 logger.info(f"  開始批處理分析: 總共 {total_options} 個行使價，每批 {batch_size} 個")
 
-                # W-05: Build strike -> corresponding Put price lookup for Short Call ex-div D > P check
+                # W-05 & R2-H04: Build strike -> corresponding Put price lookup safely (supports DataFrame or list)
                 _put_mid_by_strike: Dict[float, float] = {}
-                for _prow in (option_chain.get('puts') or []):
+                _puts_obj = option_chain.get('puts')
+                _puts_rows = (
+                    _puts_obj.to_dict('records')
+                    if isinstance(_puts_obj, pd.DataFrame)
+                    else (list(_puts_obj) if _puts_obj else [])
+                )
+                for _prow in _puts_rows:
                     if not isinstance(_prow, dict):
                         continue
                     _pk = _coerce_optional_float(_prow.get('strike'))
@@ -2011,6 +2022,7 @@ class OptimalStrikeCalculator:
                     dividend_yield=dividend_yield,
                     discrete_dividends=discrete_dividends,
                     option_style=option_style,
+                    borrow_rate=borrow_rate,
                 )
                 if iv_key is not None:
                     iv_by_contract[iv_key] = iv_result

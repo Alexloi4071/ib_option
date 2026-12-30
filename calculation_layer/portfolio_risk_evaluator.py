@@ -150,12 +150,22 @@ def apply_ibkr_margin_delta(risk: Dict[str, Any], delta: Dict[str, Any] | None) 
     if payload.get('status') != 'available':
         return result
     values = payload.get('values') or {}
-    try:
-        margin_change = float(values.get('init_margin_change'))
-    except (TypeError, ValueError):
-        margin_change = None
-    if margin_change is None or not math.isfinite(margin_change):
+    raw_margin_change = values.get('init_margin_change')
+    if raw_margin_change is None:
         result['broker_margin_delta_status'] = 'unavailable'
+        return result
+    try:
+        margin_change = float(raw_margin_change) if not isinstance(raw_margin_change, bool) else float("nan")
+    except (TypeError, ValueError):
+        margin_change = float("nan")
+    # R2-M08: Fail-closed when broker explicitly supplies a non-finite/invalid init_margin_change
+    if not math.isfinite(margin_change):
+        result['broker_margin_delta_status'] = 'unavailable'
+        result['risk_status'] = 'blocked'
+        breaches = list(result.get('risk_breaches') or [])
+        if 'invalid_broker_margin_delta' not in breaches:
+            breaches.append('invalid_broker_margin_delta')
+        result['risk_breaches'] = breaches
         return result
     result['broker_initial_margin_change'] = margin_change
     if result.get('margin_headroom_status') == 'informational_currency_mismatch':

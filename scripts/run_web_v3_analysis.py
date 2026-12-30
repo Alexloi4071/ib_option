@@ -290,11 +290,16 @@ def extract_web_summary(result: Any, *, ticker: str, expiration: str | None, use
 
 
 def main() -> int:
+    from config.settings import settings
+
+    default_ibkr_host = getattr(settings, "IBKR_HOST", "127.0.0.1") or "127.0.0.1"
+    default_ibkr_port = int(getattr(settings, "IBKR_PORT_PAPER", 4002) or 4002)
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ticker", required=True)
     parser.add_argument("--expiration", default=None)
-    parser.add_argument("--ibkr-host", default="127.0.0.1")
-    parser.add_argument("--ibkr-port", type=int, default=4002)
+    parser.add_argument("--ibkr-host", default=default_ibkr_host)
+    parser.add_argument("--ibkr-port", type=int, default=default_ibkr_port)
     parser.add_argument("--ibkr-client-id", type=int, default=2810)
     parser.add_argument("--use-ibkr", action="store_true")
     parser.add_argument("--output-json", type=Path, required=True)
@@ -308,8 +313,6 @@ def main() -> int:
     ibkr_client = None
 
     try:
-        from config.settings import settings
-
         if args.use_ibkr:
             from data_layer.ibkr_client import IBKRClient, validate_ibkr_session_target
             target = validate_ibkr_session_target(
@@ -322,7 +325,9 @@ def main() -> int:
                 mode="paper", host=target["host"], port=target["port"], client_id=args.ibkr_client_id
             )
             if not ibkr_client.connect(timeout=8):
-                raise RuntimeError("IBKR Gateway Paper (4002) 連線失敗，請確認已開啟並登入 Paper 帳戶。")
+                raise RuntimeError(
+                    f"IBKR Paper ({target['port']}) 連線失敗，請確認已開啟並登入 Paper 帳戶。"
+                )
         else:
             settings.IBKR_SESSION_STATED_BY_USER = None
 

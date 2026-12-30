@@ -164,9 +164,9 @@ def test_h11_m47_and_m42_preserve_negative_historical_earnings_moves():
         historical_earnings_moves_percent=moves,
     )
     ev_ctx = (m42.get("components") or {}).get("event_volatility_context") or {}
-    assert ev_ctx.get("historical_quarters_count", ev_ctx.get("historical_earnings_move_samples")) == 4 or (
-        abs((m42.get("components") or {}).get("historical_8q_rms_move_percent", expected_rms) - expected_rms) < 0.05
-    )
+    assert ev_ctx.get("historical_quarters_count") == 4
+    assert ev_ctx.get("historical_8q_rms_move_percent") is not None
+    assert abs(float(ev_ctx["historical_8q_rms_move_percent"]) - expected_rms) < 0.05
 
 
 def test_h12_m22_put_hedge_delta_reference_non_positive():
@@ -346,8 +346,10 @@ def test_h06_good_friday_not_monthly_expiry_and_m05_0dte_pin_risk_window():
     assert is_third_friday(datetime(2025, 4, 18)) is False
 
     # M-05: After market close (17:00 ET) must NOT report pin_risk_active
-    today_str = datetime.now().strftime("%Y-%m-%d")
-    tomorrow_str = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    from zoneinfo import ZoneInfo
+    et_today = datetime.now(ZoneInfo("America/New_York")).date()
+    today_str = et_today.isoformat()
+    tomorrow_str = (et_today + timedelta(days=1)).isoformat()
     f = ZeroDTEFilter()
     res_after_close = f.analyze("SPY", 500.0, [today_str, tomorrow_str], current_hour_et=17, target_strike=500.0)
     assert res_after_close.pin_risk_active is False
@@ -729,20 +731,7 @@ def test_production_e2e_main_wiring_and_final_report_rendering(tmp_path):
         exp3: _make_chain(0.36, exp3),  # Post-earnings (30d)
     }
 
-    borrow_calls = []
-
-    def fake_get_borrow_rate(ticker, **kwargs):
-        borrow_calls.append({"ticker": ticker, **kwargs})
-        return {
-            "status": "available",
-            "borrow_rate": 0.08,
-            "borrow_rate_decimal": 0.08,
-            "source": "ibkr_ftp_usa_txt",
-            "parity_implied_borrow_rate": 0.082,
-            "hard_to_borrow": True,
-        }
-
-    # Verify M41 multi-expiry + M47 forward-variance + report rendering end-to-end
+    # Verify real producers -> real ReportGenerator end-to-end (zero fake dicts, zero source grep)
     from calculation_layer.module41_volatility_surface import VolatilitySurface
     from calculation_layer.module47_event_vol_crush import EventVolCrushAnalyzer
     from calculation_layer.module42_volatility_forecast import VolatilityForecastEnsemble
@@ -750,31 +739,23 @@ def test_production_e2e_main_wiring_and_final_report_rendering(tmp_path):
     from calculation_layer.module16_greeks import GreeksCalculator
     from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer
     from calculation_layer.module_0dte_filter import ZeroDTEFilter
+    from data_layer.borrow_rate_provider import IBKRBorrowRateProvider
+    from data_layer.cboe_eod_client import classify_volatility_regime
+    from calculation_layer.module15_black_scholes import BlackScholesCalculator
 
-    # Simulate exact main.py data structures and extraction logic
     expiration_data = [
         {"expiration": exp1, "days": 5, "calendar_days": 5, "calls": chains_by_exp[exp1]["calls"].to_dict("records"), "puts": chains_by_exp[exp1]["puts"].to_dict("records"), "atm_call": chains_by_exp[exp1]["calls"].iloc[2].to_dict(), "atm_put": chains_by_exp[exp1]["puts"].iloc[2].to_dict()},
         {"expiration": exp2, "days": 12, "calendar_days": 12, "calls": chains_by_exp[exp2]["calls"].to_dict("records"), "puts": chains_by_exp[exp2]["puts"].to_dict("records"), "atm_call": chains_by_exp[exp2]["calls"].iloc[2].to_dict(), "atm_put": chains_by_exp[exp2]["puts"].iloc[2].to_dict()},
         {"expiration": exp3, "days": 30, "calendar_days": 30, "calls": chains_by_exp[exp3]["calls"].to_dict("records"), "puts": chains_by_exp[exp3]["puts"].to_dict("records"), "atm_call": chains_by_exp[exp3]["calls"].iloc[2].to_dict(), "atm_put": chains_by_exp[exp3]["puts"].iloc[2].to_dict()},
     ]
 
-    # Verify main.py source actually contains the C-01 / C-06 / W-02..W-08 wiring
-    main_src = pathlib.Path("main.py").read_text(encoding="utf-8")
-    assert "get_macro_volatility_regime" in main_src
-    assert "calculate_intraday_rv_bv" in main_src
-    assert "call_mid=_parity_c_mid" in main_src
-    assert "is_american=(not is_index)" in main_src
-    assert "target_strike=_dte_target_strike" in main_src
-    assert "implied_rnd=_valid_rnd" in main_src
-    assert "historical_earnings_moves_percent=_historical_earnings_moves_8q" in main_src
-
-    # Build full calculation_results matching main.py output and render complete TXT report
+    # Real M18 producer
     hv_calc = HistoricalVolatilityCalculator()
     hv_multi = hv_calc.calculate_multiple_windows(hist_df, windows=[10, 20, 30])
     intraday_rv_bv = hv_calc.calculate_intraday_rv_bv(df_5m)
     m18 = {"hv_results": {k: v.to_dict() for k, v in hv_multi.items()}, "intraday_rv_bv": intraday_rv_bv}
 
-    # Multi-expiry M41 surface
+    # Real M41 multi-expiry surface producer
     surf_rows = []
     for item in expiration_data:
         for side in ("calls", "puts"):
@@ -786,7 +767,7 @@ def test_production_e2e_main_wiring_and_final_report_rendering(tmp_path):
     m41 = surf.describe(current_stock_price=spot, dte=12)
     m41["implied_rnd"] = surf.build_implied_rnd(time_to_expiration_days=12, current_stock_price=spot)
 
-    # M47 forward variance jump from expiration_data keys (C-01)
+    # Real M47 producer
     ts_pts = [(float(e["calendar_days"]), float(e["atm_call"]["implied_volatility_decimal"])) for e in expiration_data]
     m47 = EventVolCrushAnalyzer().analyze(
         ticker="TEST", current_price=spot, earnings_date=earn_date, valuation_date=now_date.isoformat(),
@@ -797,6 +778,7 @@ def test_production_e2e_main_wiring_and_final_report_rendering(tmp_path):
     )
     assert m47["expected_crush_basis"] == "forward_variance_term_structure"
 
+    # Real M42 producer
     m42 = VolatilityForecastEnsemble(forecast_horizon_days=12).forecast(
         current_iv=0.52, module18=m18, surface_context=m41,
         earnings_date=earn_date, valuation_date=now_date.isoformat(),
@@ -808,16 +790,36 @@ def test_production_e2e_main_wiring_and_final_report_rendering(tmp_path):
     g_call["shadow_delta"] = GreeksCalculator.calculate_shadow_delta(g_call["delta"], g_call["vega"], -0.002)
     g_put = GreeksCalculator().calculate_all_greeks(spot, round(spot, 1), 0.045, 12 / 365.0, 0.52, "put", 0.0, is_american=True, borrow_rate=0.08).to_dict()
 
+    # Real IBKRBorrowRateProvider producer
+    br_provider = IBKRBorrowRateProvider(cache_dir=tmp_path / "br_cache")
+    br_provider._save_disk_cache({"TEST": {"symbol": "TEST", "fee_rate_decimal": 0.08, "available": 50000}})
+    bs = BlackScholesCalculator()
+    k_atm = round(spot, 1)
+    c_mid_real = bs.calculate_option_price(spot, k_atm, 0.045, 12 / 365.0, 0.52, "call", 0.0, borrow_rate=0.082).option_price
+    p_mid_real = bs.calculate_option_price(spot, k_atm, 0.045, 12 / 365.0, 0.52, "put", 0.0, borrow_rate=0.082).option_price
+    real_borrow_ctx = br_provider.get_borrow_rate(
+        "TEST", spot=spot, strike=k_atm, call_mid=c_mid_real, put_mid=p_mid_real,
+        risk_free_rate=0.045, time_to_expiration=12 / 365.0, allow_network=False,
+    )
+
+    # Real CBOE regime producer
+    real_macro_regime = classify_volatility_regime(
+        {"VIX": 22.5, "VIX9D": 25.0, "VIX3M": 20.5, "VVIX": 118.0, "SKEW": 140.0},
+        as_of_dates={"VIX": now_date.isoformat(), "VIX9D": now_date.isoformat(), "VIX3M": now_date.isoformat(), "VVIX": now_date.isoformat(), "SKEW": now_date.isoformat()},
+    )
+
     m29 = ShortOptionAnalyzer().assess_assignment_risk(
         stock_price=100.0, strike_price=80.0, premium=20.6, days_to_expiration=12,
         option_type="call", ex_dividend_date=ex_div_date, valuation_date=now_date.isoformat(),
         dividend_amount=2.0, corresponding_put_price=0.6, risk_free_rate=0.045,
     )
-    dte0 = ZeroDTEFilter().analyze("TEST", spot, [now_date.isoformat()], vwap_signal="bullish", orb_signal="long_call", current_hour_et=15, target_strike=spot).to_dict()
+    from zoneinfo import ZoneInfo
+    et_today_str = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    dte0 = ZeroDTEFilter().analyze("TEST", spot, [et_today_str], vwap_signal="bullish", orb_signal="long_call", current_hour_et=15, target_strike=spot).to_dict()
 
     calc_results = {
-        "borrow_rate_context": fake_get_borrow_rate("TEST", spot=spot, strike=round(spot, 1), call_mid=3.0, put_mid=3.0),
-        "macro_volatility_regime": {"status": "available", "vix": 22.5, "vix9d": 25.0, "vix3m": 20.5, "vvix": 118.0, "skew": 140.0, "term_structure": "backwardation", "short_vol_guardrail": "block_short_vol", "warnings": ["VIX term structure inverted"]},
+        "borrow_rate_context": real_borrow_ctx,
+        "macro_volatility_regime": real_macro_regime,
         "module16_greeks": {"call": g_call, "put": g_put, "data_source": "API"},
         "module18_historical_volatility": m18,
         "module29_short_option_analysis": m29,
@@ -826,7 +828,6 @@ def test_production_e2e_main_wiring_and_final_report_rendering(tmp_path):
         "module47_event_vol_crush": m47,
         "module_0dte": dte0,
     }
-    assert borrow_calls[0]["call_mid"] == 3.0 and borrow_calls[0]["put_mid"] == 3.0
 
     rg = ReportGenerator(output_dir=str(tmp_path))
     txt_path = tmp_path / "e2e_report.txt"
@@ -839,14 +840,16 @@ def test_production_e2e_main_wiring_and_final_report_rendering(tmp_path):
     )
     rendered = txt_path.read_text(encoding="utf-8")
 
-    # Assert ALL Phase 1-2 metrics actually render in the final TXT report!
+    # Assert ALL Phase 1-2 real-producer outputs actually render cleanly in the final TXT report!
     assert "借券費率" in rendered and "8.00%" in rendered
-    assert "宏觀波動率體制" in rendered and "block_short_vol" in rendered
+    assert "OPRA Parity 反推借券費率" in rendered and "8.20%" in rendered
+    assert "宏觀波動率體制" in rendered and "restrict_short_vol" in rendered
     assert "Intraday 5m RV/BV" in rendered
     assert "Vanna" in rendered and "Volga" in rendered and "Charm" in rendered
     assert "Shadow Delta" in rendered and "N(d2)" in rendered
-    assert "Raw SVI" in rendered and "Breeden-Litzenberger RND" in rendered
-    assert "VRP" in rendered
+    assert "Raw SVI" in rendered and "RMSE=N/A" not in rendered
+    assert "Breeden-Litzenberger RND" in rendered and "$N/A" not in rendered
+    assert "VRP" in rendered and "fair_vol" not in rendered
     assert "前向方差期限結構解耦" in rendered and "歷史 8 季財報跳空對比" in rendered
     assert "CRITICAL_EXDIV_ASSIGNMENT_RISK" in rendered
     assert "PIN_RISK_CLOSE_BEFORE_1545_ET" in rendered

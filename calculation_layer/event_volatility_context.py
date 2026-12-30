@@ -90,7 +90,10 @@ def extract_forward_variance_event_jump(
         return {"status": "not_applicable", "basis": "not_applicable"}
 
     session_norm = str(earnings_session or "unknown").strip().lower()
-    # M-03: If earnings is AMC, an expiry on days_to_event expires at 16:00 ET BEFORE the release.
+    # M-03 & R2-M07: If earnings is AMC on expiration day (days_to_event == target_dte),
+    # the option expires at 16:00 ET BEFORE the release, so event crush is not applicable.
+    if session_norm == "amc" and abs(float(days_to_event) - float(target_dte)) <= 1e-9:
+        return {"status": "not_applicable", "basis": "not_applicable"}
     if session_norm == "amc":
         pre_pts = [(d, iv) for d, iv in ordered if d <= days_to_event]
         post_pts = [(d, iv) for d, iv in ordered if d > days_to_event]

@@ -222,6 +222,16 @@ class GreeksCalculator:
         logger.info("* Greeks 計算器已初始化")
     
     @staticmethod
+    def _validate_borrow_rate(borrow_rate: float) -> float:
+        """Validate borrow_rate consistently across all Greeks methods (R2-M03)."""
+        if isinstance(borrow_rate, bool) or not isinstance(borrow_rate, (int, float)) or not math.isfinite(float(borrow_rate)):
+            raise ValueError(f"borrow_rate 必須為有限數值: {borrow_rate}")
+        val = float(borrow_rate)
+        if val < 0.0 or val > 2.0:
+            raise ValueError(f"borrow_rate 超出合理範圍 [0, 2.0]: {borrow_rate}")
+        return val
+
+    @staticmethod
     def _adjust_european_dividend_inputs(
         stock_price: float,
         risk_free_rate: float,
@@ -297,14 +307,15 @@ class GreeksCalculator:
                     risk_free_rate=risk_free_rate, time_to_expiration=time_to_expiration,
                     volatility=volatility, option_type=option_type,
                     dividend_yield=dividend_yield, discrete_dividends=discrete_dividends,
-                    steps=500, borrow_rate=borrow_rate,
+                    steps=500, borrow_rate=self._validate_borrow_rate(borrow_rate),
                 )
                 delta = am_result.delta
             else:
+                borrow_rate = self._validate_borrow_rate(borrow_rate)
                 adj_spot, adj_q = self._adjust_european_dividend_inputs(
                     stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
                 )
-                adj_q = adj_q + float(borrow_rate or 0.0)
+                adj_q = adj_q + borrow_rate
                 # 計算 d1
                 d1, _ = self.bs_calculator.calculate_d1_d2(
                     adj_spot, strike_price, risk_free_rate,
@@ -371,6 +382,7 @@ class GreeksCalculator:
             - 高 Gamma 意味著需要頻繁調整對沖
         """
         try:
+            borrow_rate = self._validate_borrow_rate(borrow_rate)
             # 🔧 BUG-16-02 Fix: T=0 時避免 ZeroDivisionError
             if time_to_expiration < 1e-10:
                 logger.debug("  Gamma: 0.0 (T≈0, 到期時 Gamma 趨向 0)")
@@ -391,7 +403,7 @@ class GreeksCalculator:
                 adj_spot, adj_q = self._adjust_european_dividend_inputs(
                     stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
                 )
-                adj_q = adj_q + float(borrow_rate or 0.0)
+                adj_q = adj_q + borrow_rate
                 # 計算 d1
                 d1, _ = self.bs_calculator.calculate_d1_d2(
                     adj_spot, strike_price, risk_free_rate,
@@ -521,6 +533,7 @@ class GreeksCalculator:
             - 返回值為每日衰減金額，例如 -0.05 表示每天損失 $0.05
         """
         try:
+            borrow_rate = self._validate_borrow_rate(borrow_rate)
             if is_american:
                 logger.debug(f"  使用美式二叉樹模型計算單獨 Theta ({option_type})...")
                 if time_to_expiration < 1e-10:
@@ -540,13 +553,14 @@ class GreeksCalculator:
                 adj_spot, adj_q = self._adjust_european_dividend_inputs(
                     stock_price, risk_free_rate, time_to_expiration, dividend_yield, discrete_dividends
                 )
-                adj_q = adj_q + float(borrow_rate or 0.0)
+                adj_q = adj_q + borrow_rate
                 # 計算年化 Theta
                 theta_annual = self._calculate_theta_annual(
                     adj_spot, strike_price, risk_free_rate,
                     time_to_expiration, volatility, option_type, adj_q
                 )
                 # Discrete-dividend chain-rule correction: d(S_adj)/dt = -r * PV(D)
+                # R2-M03: Include exp(-adj_q * T) discount on delta_adj so single calculate_theta matches calculate_all_greeks
                 pv_divs = stock_price - adj_spot
                 if discrete_dividends and pv_divs > 0.0 and time_to_expiration > 1e-10:
                     d1_th, _ = self.bs_calculator.calculate_d1_d2(
@@ -555,10 +569,11 @@ class GreeksCalculator:
                     )
                     ot_raw = option_type.lower().strip()
                     ot_norm = 'call' if ot_raw in ('call', 'c') else 'put'
+                    q_disc_th = math.exp(-adj_q * time_to_expiration)
                     delta_adj = (
-                        self.bs_calculator.normal_cdf(d1_th)
+                        q_disc_th * self.bs_calculator.normal_cdf(d1_th)
                         if ot_norm == 'call'
-                        else self.bs_calculator.normal_cdf(d1_th) - 1.0
+                        else q_disc_th * (self.bs_calculator.normal_cdf(d1_th) - 1.0)
                     )
                     theta_annual += -risk_free_rate * pv_divs * delta_adj
 
@@ -738,6 +753,7 @@ class GreeksCalculator:
             - Call 和 Put 的 Vega 相同（相同行使價和到期日）
         """
         try:
+            borrow_rate = self._validate_borrow_rate(borrow_rate)
             if is_american:
                 logger.debug(f"  使用美式二叉樹模型計算單獨 Vega (Clamped Central Diff)...")
                 v_dn, v_up = self._american_vega_bounds(
@@ -865,6 +881,7 @@ class GreeksCalculator:
             - 在低利率環境下，Rho 的影響較小
         """
         try:
+            borrow_rate = self._validate_borrow_rate(borrow_rate)
             if is_american:
                 logger.debug(f"  使用美式二叉樹模型計算單獨 Rho (Clamped Central Diff)...")
                 r_dn, r_up = self._american_rho_bounds(
@@ -1023,11 +1040,7 @@ class GreeksCalculator:
             if calculation_date is None:
                 calculation_date = datetime.now().strftime('%Y-%m-%d')
             
-            if isinstance(borrow_rate, bool) or not isinstance(borrow_rate, (int, float)) or not math.isfinite(float(borrow_rate)):
-                raise ValueError(f"borrow_rate 必須為有限數值: {borrow_rate}")
-            borrow_rate = float(borrow_rate)
-            if borrow_rate < 0.0 or borrow_rate > 2.0:
-                raise ValueError(f"borrow_rate 超出合理範圍 [0, 2.0]: {borrow_rate}")
+            borrow_rate = self._validate_borrow_rate(borrow_rate)
 
             if is_american:
                 logger.info("  使用美式二叉樹模型計算 Greeks...")

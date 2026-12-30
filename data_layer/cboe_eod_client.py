@@ -111,6 +111,7 @@ def classify_volatility_regime(
     vix_date = dates_map.get("VIX")
     vix3m_date = dates_map.get("VIX3M")
     vix9d_date = dates_map.get("VIX9D")
+    vvix_date = dates_map.get("VVIX")
     skew_date = dates_map.get("SKEW")
 
     vix_vix3m_aligned = (not vix_date or not vix3m_date or vix_date == vix3m_date)
@@ -119,6 +120,8 @@ def classify_volatility_regime(
         warnings.append("cboe_vix_vix3m_date_mismatch")
     if not vix9d_vix_aligned:
         warnings.append("cboe_vix9d_vix_date_mismatch")
+    if vix_date and vvix_date and vix_date != vvix_date:
+        warnings.append("cboe_vix_vvix_date_mismatch")
     if vix_date and skew_date and vix_date != skew_date:
         warnings.append("cboe_vix_skew_date_mismatch")
 

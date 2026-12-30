@@ -512,6 +512,17 @@ class ExpectedValueEngine:
         for pt in points:
             pt["probability"] = pt["probability"] / norm
         expected_spot = sum(pt["strike"] * pt["probability"] for pt in points)
+        # R2-H03: Compute real central moments (mean, std, skewness, excess_kurtosis) for reporting & diagnostics
+        variance = sum(((pt["strike"] - expected_spot) ** 2) * pt["probability"] for pt in points)
+        std_val = math.sqrt(max(0.0, variance))
+        if std_val > 1e-9:
+            m3 = sum(((pt["strike"] - expected_spot) ** 3) * pt["probability"] for pt in points)
+            m4 = sum(((pt["strike"] - expected_spot) ** 4) * pt["probability"] for pt in points)
+            skewness_val = m3 / (std_val ** 3)
+            excess_kurtosis_val = (m4 / (std_val ** 4)) - 3.0
+        else:
+            skewness_val = 0.0
+            excess_kurtosis_val = 0.0
         return {
             "status": "available",
             "method": "breeden_litzenberger_butterfly",
@@ -521,6 +532,10 @@ class ExpectedValueEngine:
             "negative_butterfly_count": negative_butterfly_count,
             "negative_butterfly_ratio": round(negative_ratio, 4),
             "expected_terminal_price": round(expected_spot, 4),
+            "mean": round(expected_spot, 4),
+            "std": round(std_val, 4),
+            "skewness": round(skewness_val, 4),
+            "excess_kurtosis": round(excess_kurtosis_val, 4),
             "risk_free_rate": float(risk_free_rate or 0.0),
             "horizon_years": float(horizon_years) if (horizon_years is not None and math.isfinite(horizon_years) and horizon_years > 0) else 0.0,
             "points": points,

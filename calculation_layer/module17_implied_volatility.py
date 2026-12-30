@@ -586,7 +586,9 @@ class ImpliedVolatilityCalculator:
         option_type: str = 'call',
         dividend_yield: float = 0.0,
         discrete_dividends: Optional[List[tuple]] = None,
-        calculation_date: Optional[str] = None
+        calculation_date: Optional[str] = None,
+        borrow_rate: float = 0.0,
+        option_style: str = 'european',
     ) -> Dict:
         """
         魯棒的隱含波動率計算（多初值回退策略）
@@ -659,7 +661,7 @@ class ImpliedVolatilityCalculator:
                 logger.info(f"  嘗試初值: {guess*100:.2f}%")
                 
                 try:
-                    # 使用當前初值計算 IV
+                    # 使用當前初值計算 IV（R2-M07: 透傳 borrow_rate 與 option_style）
                     result = self.calculate_implied_volatility(
                         market_price=market_price,
                         stock_price=stock_price,
@@ -670,7 +672,9 @@ class ImpliedVolatilityCalculator:
                         dividend_yield=dividend_yield,
                         discrete_dividends=discrete_dividends,
                         initial_guess=guess,
-                        calculation_date=calculation_date
+                        calculation_date=calculation_date,
+                        option_style=option_style,
+                        borrow_rate=borrow_rate,
                     )
                     
                     # 驗證結果（使用 self.min_volatility，不誤殺 <1% 低波動率有效收斂結果）

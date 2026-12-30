@@ -209,6 +209,7 @@ class OptionCandidateComparator:
         dividend_yield: float = 0.0,
         borrow_rate: float = 0.0,
         implied_rnd: Optional[Dict[str, Any]] = None,
+        implied_rnd_by_expiry: Optional[Dict[str, Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """Return all contract evaluations plus compact per-strategy leaders."""
         # Older callers used the Module 24 labels ``Call``/``Put``.  Normalize
@@ -267,6 +268,12 @@ class OptionCandidateComparator:
                 if _pk is not None and _ppx is not None and _ppx > 0:
                     put_price_by_strike[round(_pk, 4)] = float(_ppx)
 
+            # R2-H03: Use per-expiry RND strictly matched to this contract's expiration (never broadcast cross-expiry)
+            expiry_rnd = (
+                (implied_rnd_by_expiry or {}).get(expiration)
+                if implied_rnd_by_expiry is not None
+                else implied_rnd
+            )
             for strategy in STRATEGIES:
                 option_type, chain_key = OPTION_SIDE_BY_STRATEGY[strategy]
                 rows = self._records(expiry_payload.get(chain_key))
@@ -300,7 +307,7 @@ class OptionCandidateComparator:
                         risk_free_rate=risk_free_rate,
                         dividend_yield=dividend_yield,
                         borrow_rate=borrow_rate,
-                        implied_rnd=implied_rnd,
+                        implied_rnd=expiry_rnd,
                         put_price_by_strike=put_price_by_strike,
                     )
                     if candidate is None:
@@ -440,6 +447,7 @@ class OptionCandidateComparator:
             dividend_yield=float(dividend_yield or 0.0),
             borrow_rate=float(borrow_rate or 0.0),
             implied_rnd=implied_rnd,
+            implied_rnd_by_expiry=implied_rnd_by_expiry,
         )
 
         def full_candidate(summary):
@@ -981,6 +989,9 @@ class OptionCandidateComparator:
             ),
             "expected_value_overlay_per_contract": (
                 probability.get("expected_value_overlay_per_contract") if probability else None
+            ),
+            "implied_rnd_comparison": (
+                probability.get("implied_rnd_comparison") if probability else None
             ),
             "expected_return_on_max_loss": risk_adjusted_ev,
             "risk_adjusted_expected_value": risk_adjusted_ev,

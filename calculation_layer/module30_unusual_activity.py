@@ -115,9 +115,9 @@ class UnusualActivityAnalyzer:
             oi_change_source = 'inferred_previous_trading_day_close'
             oi_change_reason = 'no_oi_history'
         elif historical_data and self._has_saved_oi_comparison_history(
-            calls_df, puts_df, historical_data
+            calls_df, puts_df, historical_data, default_ticker=ticker
         ):
-            oi_signals = self._analyze_oi_change(calls_df, puts_df, historical_data)
+            oi_signals = self._analyze_oi_change(calls_df, puts_df, historical_data, default_ticker=ticker)
             call_signals.extend(oi_signals.get('call', []))
             put_signals.extend(oi_signals.get('put', []))
             oi_change_status = 'available'
@@ -180,22 +180,30 @@ class UnusualActivityAnalyzer:
         calls: pd.DataFrame,
         puts: pd.DataFrame,
         history: Dict[str, Any],
+        *,
+        default_ticker: Optional[str] = None,
     ) -> bool:
         current_rows = []
-        for frame in (calls, puts):
+        for side_right, frame in (('C', calls), ('P', puts)):
             if frame is None or frame.empty:
                 continue
             for row in frame.to_dict('records'):
                 oi = row.get('openInterest', row.get('open_interest'))
+                has_key = (
+                    UnusualActivityAnalyzer._contract_identity_key(row) is not None
+                    or UnusualActivityAnalyzer._standard_terms_key(
+                        row, default_ticker=default_ticker, default_right=side_right
+                    ) is not None
+                )
                 if (
                     UnusualActivityAnalyzer._safe_float(oi) is not None
                     and is_verified_saved_open_interest(row)
-                    and UnusualActivityAnalyzer._contract_identity_key(row) is not None
+                    and has_key
                 ):
-                    current_rows.append(row)
+                    current_rows.append((side_right, row))
 
         previous_rows = [
-            row
+            ('C' if side == 'calls' else 'P', row)
             for side in ('calls', 'puts')
             for row in history.get(side) or []
             if isinstance(row, dict)
@@ -203,30 +211,64 @@ class UnusualActivityAnalyzer:
                 row.get('openInterest', row.get('open_interest'))
             ) is not None
             and is_verified_saved_open_interest(row)
-            and UnusualActivityAnalyzer._contract_identity_key(row) is not None
+            and (
+                UnusualActivityAnalyzer._contract_identity_key(row) is not None
+                or UnusualActivityAnalyzer._standard_terms_key(
+                    row, default_ticker=default_ticker, default_right=('C' if side == 'calls' else 'P')
+                ) is not None
+            )
         ]
         if not current_rows or not previous_rows:
             return False
 
-        current_keys = {UnusualActivityAnalyzer._contract_identity_key(row) for row in current_rows}
-        previous_keys = {UnusualActivityAnalyzer._contract_identity_key(row) for row in previous_rows}
-        if not current_keys.intersection(previous_keys):
+        current_keys = {
+            UnusualActivityAnalyzer._contract_identity_key(row) for _, row in current_rows
+        } - {None}
+        previous_keys = {
+            UnusualActivityAnalyzer._contract_identity_key(row) for _, row in previous_rows
+        } - {None}
+        matched = bool(current_keys.intersection(previous_keys))
+        if not matched:
+            # R2-H01: Safe fallback on verified standard contract terms ONLY when at least one side lacks
+            # explicit broker identity (conId / localSymbol). Never merge two distinct conIds at same strike!
+            current_std_pairs = []
+            for sr, row in current_rows:
+                sk = UnusualActivityAnalyzer._standard_terms_key(
+                    row, default_ticker=default_ticker, default_right=sr
+                )
+                if sk is not None:
+                    current_std_pairs.append((sk, UnusualActivityAnalyzer._has_explicit_broker_id(row)))
+            previous_std_pairs = []
+            for sr, row in previous_rows:
+                sk = UnusualActivityAnalyzer._standard_terms_key(
+                    row, default_ticker=default_ticker, default_right=sr
+                )
+                if sk is not None:
+                    previous_std_pairs.append((sk, UnusualActivityAnalyzer._has_explicit_broker_id(row)))
+            for cur_sk, cur_has_id in current_std_pairs:
+                for prev_sk, prev_has_id in previous_std_pairs:
+                    if cur_sk == prev_sk and not (cur_has_id and prev_has_id):
+                        matched = True
+                        break
+                if matched:
+                    break
+        if not matched:
             return False
 
         source = 'saved_local_oi_history'
         current_dates = {
             str(row.get('open_interest_as_of') or row.get('openInterestAsOf') or '')[:10]
-            for row in current_rows
+            for _, row in current_rows
             if row.get('open_interest_as_of') or row.get('openInterestAsOf')
         }
         previous_dates = {
             str(row.get('open_interest_as_of') or row.get('openInterestAsOf') or '')[:10]
-            for row in previous_rows
+            for _, row in previous_rows
             if row.get('open_interest_as_of') or row.get('openInterestAsOf')
         }
         return (
-            all(row.get('open_interest_as_of_source') == source for row in current_rows)
-            and all(row.get('open_interest_as_of_source') == source for row in previous_rows)
+            all(row.get('open_interest_as_of_source') == source for _, row in current_rows)
+            and all(row.get('open_interest_as_of_source') == source for _, row in previous_rows)
             and len(current_dates) == 1
             and len(previous_dates) == 1
             and next(iter(current_dates)) > next(iter(previous_dates))
@@ -362,12 +404,22 @@ class UnusualActivityAnalyzer:
         current_calls: pd.DataFrame,
         current_puts: pd.DataFrame,
         history: Dict[str, Any],
+        *,
+        default_ticker: Optional[str] = None,
     ) -> Dict[str, List[UnusualActivitySignal]]:
-        previous_calls = self._build_history_lookup(history.get('calls'))
-        previous_puts = self._build_history_lookup(history.get('puts'))
+        previous_calls = self._build_history_lookup(
+            history.get('calls'), default_ticker=default_ticker, default_right='C'
+        )
+        previous_puts = self._build_history_lookup(
+            history.get('puts'), default_ticker=default_ticker, default_right='P'
+        )
         return {
-            'call': self._analyze_oi_change_side(current_calls, 'call', previous_calls),
-            'put': self._analyze_oi_change_side(current_puts, 'put', previous_puts),
+            'call': self._analyze_oi_change_side(
+                current_calls, 'call', previous_calls, default_ticker=default_ticker
+            ),
+            'put': self._analyze_oi_change_side(
+                current_puts, 'put', previous_puts, default_ticker=default_ticker
+            ),
         }
 
     def _analyze_oi_change_side(
@@ -375,10 +427,13 @@ class UnusualActivityAnalyzer:
         current_df: pd.DataFrame,
         option_type: str,
         previous_lookup: Dict[str, Dict[str, Any]],
+        *,
+        default_ticker: Optional[str] = None,
     ) -> List[UnusualActivitySignal]:
         signals: List[UnusualActivitySignal] = []
         if current_df is None or current_df.empty or not previous_lookup:
             return signals
+        default_right = 'C' if option_type == 'call' else 'P'
 
         for _, row in current_df.iterrows():
             strike = self._safe_float(row.get('strike'))
@@ -386,8 +441,18 @@ class UnusualActivityAnalyzer:
             current_vol = self._safe_float(row.get('volume'))
             if strike is None or current_oi is None:
                 continue
-            contract_identity_key = self._contract_identity_key(row.to_dict())
+            row_dict = row.to_dict()
+            contract_identity_key = self._contract_identity_key(row_dict)
             previous = previous_lookup.get(contract_identity_key) if contract_identity_key else None
+            if not previous:
+                std_key = self._standard_terms_key(
+                    row_dict, default_ticker=default_ticker, default_right=default_right
+                )
+                cand_prev = previous_lookup.get(std_key) if std_key else None
+                if cand_prev and not (
+                    self._has_explicit_broker_id(row_dict) and cand_prev.get('has_broker_id')
+                ):
+                    previous = cand_prev
             if not previous:
                 continue
 
@@ -464,19 +529,77 @@ class UnusualActivityAnalyzer:
         return signals
 
     @staticmethod
-    def _build_history_lookup(rows: Optional[List[Dict[str, Any]]]) -> Dict[str, Dict[str, Any]]:
+    def _has_explicit_broker_id(row: Dict[str, Any]) -> bool:
+        """Return True when row carries an explicit broker contract identifier (conId or localSymbol)."""
+        identity = row.get('contract_identity')
+        identity = identity if isinstance(identity, dict) else {}
+        for source in (row, identity):
+            for name in ('conId', 'con_id', 'localSymbol', 'local_symbol'):
+                val = source.get(name)
+                if val is not None and str(val).strip():
+                    return True
+        return False
+
+    @staticmethod
+    def _standard_terms_key(
+        row: Dict[str, Any],
+        *,
+        default_ticker: Optional[str] = None,
+        default_right: Optional[str] = None,
+    ) -> Optional[str]:
+        """Fallback contract-terms key for standard (non-adjusted) contracts when conId/localSymbol is absent."""
+        identity = row.get('contract_identity')
+        identity = identity if isinstance(identity, dict) else {}
+
+        def first(*names: str) -> Any:
+            for source in (row, identity):
+                for name in names:
+                    value = source.get(name)
+                    if value is not None and str(value).strip():
+                        return value
+            return None
+
+        ticker = str(first('ticker', 'symbol') or default_ticker or '').strip().upper()
+        expiration = str(first('expiration', 'expiry') or '').strip()[:10]
+        raw_right = str(first('right', 'option_type') or default_right or '').strip().upper()
+        right = 'C' if raw_right in {'C', 'CALL'} else ('P' if raw_right in {'P', 'PUT'} else '')
+        strike = UnusualActivityAnalyzer._safe_float(first('strike'))
+        multiplier, multiplier_status = resolve_contract_multiplier(row, identity)
+        is_adjusted = first('is_adjusted', 'adjusted')
+        if (
+            not ticker or not expiration or not right or strike is None
+            or multiplier_status != 'valid' or is_adjusted is not False
+        ):
+            return None
+        return f'std::{ticker}::{expiration}::{right}::{strike:.4f}::{multiplier}'
+
+    @staticmethod
+    def _build_history_lookup(
+        rows: Optional[List[Dict[str, Any]]],
+        *,
+        default_ticker: Optional[str] = None,
+        default_right: Optional[str] = None,
+    ) -> Dict[str, Dict[str, Any]]:
         lookup: Dict[str, Dict[str, Any]] = {}
         for row in rows or []:
             identity_key = UnusualActivityAnalyzer._contract_identity_key(row)
-            if identity_key is None:
+            std_key = UnusualActivityAnalyzer._standard_terms_key(
+                row, default_ticker=default_ticker, default_right=default_right
+            )
+            if identity_key is None and std_key is None:
                 continue
             oi = row.get('openInterest', row.get('open_interest'))
             volume = row.get('volume')
-            lookup[identity_key] = {
+            record = {
                 'open_interest': UnusualActivityAnalyzer._safe_float(oi),
                 'volume': UnusualActivityAnalyzer._safe_float(volume),
+                'has_broker_id': UnusualActivityAnalyzer._has_explicit_broker_id(row),
                 **UnusualActivityAnalyzer._oi_provenance_metrics(row, {}),
             }
+            if identity_key is not None:
+                lookup[identity_key] = record
+            if std_key is not None and std_key not in lookup:
+                lookup[std_key] = record
         return lookup
 
     @staticmethod
@@ -583,7 +706,9 @@ class UnusualActivityAnalyzer:
                         if s:
                             current_dates.add(s)
         before_date = min(current_dates) if current_dates else None
-        oi_map = load_previous_oi_map(Path(oi_history_root), ticker, before_date=before_date)
+        oi_map = load_previous_oi_map(
+            Path(oi_history_root), ticker, before_date=before_date, include_metadata=True
+        )
         if not oi_map:
             return None
 
@@ -597,12 +722,18 @@ class UnusualActivityAnalyzer:
                 oi_num = oi_val.get('open_interest')
                 vol_num = oi_val.get('volume')
                 obs_date = oi_val.get('date')
+                con_id_val = oi_val.get('conId') if oi_val.get('conId') is not None else oi_val.get('con_id')
+                local_sym_val = oi_val.get('localSymbol') or oi_val.get('local_symbol')
             else:
                 exp_val, strike_val, right_char = key
                 opt_type = str(right_char or '').strip().lower()
                 oi_num = int(oi_val)
                 vol_num = None
                 obs_date = None
+                con_id_val = None
+                local_sym_val = None
+            if not obs_date:
+                continue
             entry = {
                 'ticker': str(ticker).strip().upper(),
                 'expiration': exp_val,
@@ -619,6 +750,10 @@ class UnusualActivityAnalyzer:
                 'open_interest_as_of': obs_date,
                 'open_interest_as_of_source': SAVED_OPEN_INTEREST_AS_OF_SOURCE,
             }
+            if con_id_val is not None:
+                entry['conId'] = con_id_val
+            if local_sym_val:
+                entry['localSymbol'] = local_sym_val
             if entry['right'] == 'C':
                 calls_rows.append(entry)
             else:

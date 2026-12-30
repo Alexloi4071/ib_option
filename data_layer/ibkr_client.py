@@ -26,7 +26,6 @@ from datetime import datetime, date as dt_date, time as dt_time, timezone
 import pytz
 from data_layer.freshness import (
     DEFAULT_MAX_AGE_SECONDS,
-    LIVE_OPTION_MAX_AGE_SECONDS,
     assess_freshness,
     is_usable_realtime,
     parse_timestamp,
@@ -650,17 +649,22 @@ class IBKRClient:
     OPTION_SNAPSHOT_BATCH_WAIT_SECONDS = 12
     OPTION_SNAPSHOT_UNDERLYING_RESERVE = 5
 
-    def effective_option_snapshot_batch_size(self) -> int:
-        """Account-aware snapshot batch size with headroom for underlying ticks (H-10)."""
+    def effective_total_market_data_lines(self) -> int:
+        """Total market-data line budget (option batch + underlying reserve, R2-C01)."""
         raw_limit = os.getenv('IBKR_MAX_MKT_DATA_LINES', '').strip()
         if raw_limit:
             try:
                 parsed = int(raw_limit)
                 if parsed > 0:
-                    return max(1, min(self.OPTION_SNAPSHOT_BATCH_SIZE, parsed - self.OPTION_SNAPSHOT_UNDERLYING_RESERVE))
+                    return max(2, parsed)
             except ValueError:
                 pass
-        return self.OPTION_SNAPSHOT_BATCH_SIZE
+        return self.OPTION_SNAPSHOT_BATCH_SIZE + self.OPTION_SNAPSHOT_UNDERLYING_RESERVE
+
+    def effective_option_snapshot_batch_size(self) -> int:
+        """Account-aware snapshot batch size with headroom for underlying ticks (H-10, R2-C01)."""
+        total = self.effective_total_market_data_lines()
+        return max(1, min(self.OPTION_SNAPSHOT_BATCH_SIZE, total - self.OPTION_SNAPSHOT_UNDERLYING_RESERVE))
     OPTION_CHAIN_STRUCTURE_CACHE_TTL_SECONDS = 300
     SMART_COMPONENT_MAPPING_LIMIT = 8
     SMART_COMPONENT_MAPPING_RETRY_SECONDS = 60
@@ -703,7 +707,7 @@ class IBKRClient:
         
         from data_layer.stream_manager import SubscriptionManager
         self.subscription_manager = SubscriptionManager(
-            max_concurrent=self.effective_option_snapshot_batch_size()
+            max_concurrent=self.effective_total_market_data_lines()
         )
         # 驗證 Client ID 範圍
         if client_id < 0 or client_id > 9999:
@@ -1343,6 +1347,23 @@ class IBKRClient:
         except:
             return False
 
+    @staticmethod
+    def _build_underlying_contract(ticker: str):
+        """Build an Index contract for known US index symbols (SPX/XSP/VIX/NDX/RUT/DJX) or Stock otherwise (R2-M01)."""
+        sym_upper = str(ticker or '').strip().upper()
+        _index_exchanges = {
+            'SPX': 'CBOE', 'XSP': 'CBOE', 'VIX': 'CBOE', 'OEX': 'CBOE',
+            'VIX9D': 'CBOE', 'VIX3M': 'CBOE', 'VVIX': 'CBOE', 'SKEW': 'CBOE',
+            'DJX': 'CBOE', 'NDX': 'NASDAQ', 'RUT': 'RUSSELL',
+        }
+        if sym_upper in _index_exchanges:
+            try:
+                from ib_insync import Index
+                return Index(sym_upper, _index_exchanges[sym_upper], 'USD')
+            except Exception:
+                return Stock(sym_upper, 'SMART', 'USD')
+        return Stock(sym_upper, 'SMART', 'USD')
+
     def _get_option_chain_definitions(self, ticker: str) -> list:
         """Reuse the IBKR security definitions within this connection."""
         symbol = ticker.strip().upper()
@@ -1355,11 +1376,11 @@ class IBKRClient:
             if time.monotonic() - captured_at <= self.OPTION_CHAIN_STRUCTURE_CACHE_TTL_SECONDS:
                 return chains
 
-        stock = Stock(symbol, 'SMART', 'USD')
-        self.ib.qualifyContracts(stock)
-        if not stock.conId:
+        underlying = self._build_underlying_contract(symbol)
+        self.ib.qualifyContracts(underlying)
+        if not underlying.conId:
             return []
-        chains = self.ib.reqSecDefOptParams(stock.symbol, '', stock.secType, stock.conId) or []
+        chains = self.ib.reqSecDefOptParams(underlying.symbol, '', underlying.secType, underlying.conId) or []
         if chains:
             cache[symbol] = (time.monotonic(), chains)
         return chains
@@ -1495,21 +1516,8 @@ class IBKRClient:
             # 使用經白名單校驗的 what_to_show（支援 TRADES / MIDPOINT / OPTION_IMPLIED_VOLATILITY / HISTORICAL_VOLATILITY）
             what_to_show = normalized_wts
             
-            # 創建股票或指數合約（M-11: 指數如 SPX/XSP/VIX/NDX/RUT 不可寫死為 Stock）
-            sym_upper = str(ticker or '').strip().upper()
-            _index_exchanges = {
-                'SPX': 'CBOE', 'XSP': 'CBOE', 'VIX': 'CBOE', 'OEX': 'CBOE',
-                'VIX9D': 'CBOE', 'VIX3M': 'CBOE', 'VVIX': 'CBOE', 'SKEW': 'CBOE',
-                'DJX': 'CBOE', 'NDX': 'NASDAQ', 'RUT': 'RUSSELL',
-            }
-            if sym_upper in _index_exchanges:
-                try:
-                    from ib_insync import Index
-                    stock = Index(sym_upper, _index_exchanges[sym_upper], 'USD')
-                except Exception:
-                    stock = Stock(ticker, 'SMART', 'USD')
-            else:
-                stock = Stock(ticker, 'SMART', 'USD')
+            # 創建股票或指數合約（M-11 & R2-M01: 統一經由 _build_underlying_contract）
+            stock = self._build_underlying_contract(ticker)
             self.ib.qualifyContracts(stock)
             
             # 請求歷史數據
@@ -2871,14 +2879,27 @@ class IBKRClient:
         right = str(getattr(contract, 'right', '') or '')
         return f"{symbol}:{sec_type}:{expiry}:{strike}:{right}"
 
-    def _acquire_mkt_data_lease(self, contract: Contract, tick_type: str, consumer: str) -> Optional[Any]:
-        """Acquire a reference-counted market-data lease via SubscriptionManager (S-01, H-02)."""
+    def _acquire_mkt_data_lease(
+        self,
+        contract: Contract,
+        tick_type: str,
+        consumer: str,
+        *,
+        is_snapshot: bool = False,
+    ) -> Optional[Any]:
+        """Acquire a reference-counted market-data lease via SubscriptionManager (S-01, H-02, R2-C01)."""
         mgr = getattr(self, 'subscription_manager', None)
         if mgr is None:
             return None
         con_key = self._subscription_contract_key(contract)
         account = str(getattr(self, 'account_id', '') or '')
-        return mgr.acquire(con_id=con_key, tick_type=tick_type, consumer=consumer, account=account)
+        return mgr.acquire(
+            con_id=con_key,
+            tick_type=tick_type,
+            consumer=consumer,
+            account=account,
+            is_snapshot=is_snapshot,
+        )
 
     def _release_mkt_data_lease(
         self,
@@ -2886,13 +2907,23 @@ class IBKRClient:
         tick_type: str,
         consumer: str,
         ticker=None,
+        *,
+        is_snapshot: bool = False,
     ) -> bool:
-        """Release lease and cancel broker market data ONLY when final owner releases (S-01, H-02)."""
+        """Release lease and cancel broker market data ONLY when final streaming owner releases (R2-C01)."""
         mgr = getattr(self, 'subscription_manager', None)
         if mgr is not None:
             con_key = self._subscription_contract_key(contract)
             account = str(getattr(self, 'account_id', '') or '')
             should_cancel, _ = mgr.release(con_id=con_key, tick_type=tick_type, consumer=consumer, account=account)
+            if is_snapshot:
+                # Never cancel a snapshot if a live streaming lease owns this contract,
+                # or if wrapper is absent / already completed via tickSnapshotEnd.
+                if hasattr(mgr, 'has_active_streaming_lease') and mgr.has_active_streaming_lease(con_key, account=account):
+                    return False
+                if getattr(self.ib, 'wrapper', None) is None:
+                    return False
+                return self._cancel_mkt_data_if_active(contract, ticker)
             if not should_cancel:
                 return False
         return self._cancel_mkt_data_if_active(contract, ticker)
@@ -3035,7 +3066,7 @@ class IBKRClient:
                 contract = Stock(normalized_ticker, 'SMART', 'USD')
                 snapshot_contract = contract
                 self.ib.qualifyContracts(contract)
-                self._acquire_mkt_data_lease(contract, 'stock_snapshot', 'stock_price_snapshot')
+                self._acquire_mkt_data_lease(contract, 'stock_snapshot', 'stock_price_snapshot', is_snapshot=True)
                 snapshot_requested = True
                 requested_ticker = self.ib.reqMktData(contract, '', True, False)
                 snapshot_ticker = requested_ticker
@@ -3169,7 +3200,7 @@ class IBKRClient:
             if snapshot_requested and snapshot_contract is not None:
                 try:
                     self._release_mkt_data_lease(
-                        snapshot_contract, 'stock_snapshot', 'stock_price_snapshot', ticker=snapshot_ticker
+                        snapshot_contract, 'stock_snapshot', 'stock_price_snapshot', ticker=snapshot_ticker, is_snapshot=True
                     )
                 except Exception:
                     logger.debug("Unable to cancel stock snapshot request", exc_info=True)
@@ -3648,7 +3679,7 @@ class IBKRClient:
             ticker = None
             request_started = False
             try:
-                self._acquire_mkt_data_lease(contract, 'forex_snapshot', 'fx_rates')
+                self._acquire_mkt_data_lease(contract, 'forex_snapshot', 'fx_rates', is_snapshot=True)
                 request_started = True
                 ticker = self.ib.reqMktData(contract, '', True, False)
                 deadline = time.time() + max(0.1, float(timeout))
@@ -3676,7 +3707,7 @@ class IBKRClient:
                 return None
             finally:
                 if request_started:
-                    self._release_mkt_data_lease(contract, 'forex_snapshot', 'fx_rates', ticker=ticker)
+                    self._release_mkt_data_lease(contract, 'forex_snapshot', 'fx_rates', ticker=ticker, is_snapshot=True)
 
         result['rates'][normalized_base] = 1.0
         for currency in requested:
@@ -3999,7 +4030,7 @@ class IBKRClient:
             self._last_ib_error_message = ''
             self.ib.qualifyContracts(contract)
             generic_ticks = ''
-            self._acquire_mkt_data_lease(contract, 'option_quote_cond_snapshot', 'quote_conditions')
+            self._acquire_mkt_data_lease(contract, 'option_quote_cond_snapshot', 'quote_conditions', is_snapshot=True)
             lease_acquired = True
             try:
                 ticker = self.ib.reqMktData(
@@ -4102,7 +4133,7 @@ class IBKRClient:
             try:
                 if lease_acquired:
                     self._release_mkt_data_lease(
-                        contract, 'option_quote_cond_snapshot', 'quote_conditions', ticker=ticker
+                        contract, 'option_quote_cond_snapshot', 'quote_conditions', ticker=ticker, is_snapshot=True
                     )
             except Exception:
                 pass
@@ -4263,6 +4294,10 @@ class IBKRClient:
                 return {'calls': [], 'puts': []}
 
             batch_size = self.effective_option_snapshot_batch_size()
+            _sub_mgr = getattr(self, 'subscription_manager', None)
+            if _sub_mgr is not None:
+                available_slots = max(1, int(_sub_mgr.max_concurrent) - int(_sub_mgr.active_count()))
+                batch_size = min(batch_size, available_slots)
             if len(all_contracts) > batch_size:
                 logger.info(
                     "Fetching %s option contracts in batches of at most %s",

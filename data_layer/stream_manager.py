@@ -356,13 +356,16 @@ class SubscriptionLease:
     consumer: str
     request_token: str
     references: int = 1
+    is_snapshot: bool = False
 
 
 class SubscriptionManager:
     """Own market-data requests by contract, tick type, account and consumer.
 
     Shared consumers receive the same request token. A broker cancellation is
-    returned only when the final owner releases the lease.
+    returned only when NO remaining non-snapshot streaming lease holds the same
+    (con_id, account) — preventing cross-tick_type cancellation from killing
+    long-lived stock quote monitors (R2-C01).
     """
 
     def __init__(self, max_concurrent: int = MAX_CONCURRENT_STREAMS):
@@ -370,23 +373,65 @@ class SubscriptionManager:
         self._leases: Dict[Tuple[SubscriptionKey, str], SubscriptionLease] = {}
         self._lock = Lock()
 
-    def acquire(self, con_id: str, tick_type: str, consumer: str, *, account: str = "", request_token: str | None = None) -> SubscriptionLease:
+    def _active_contract_keys(self) -> set[tuple[str, str]]:
+        """Unique broker subscriptions counted per (con_id, account) across non-snapshot streams."""
+        return {(lease.key.con_id, lease.key.account) for lease in self._leases.values() if not lease.is_snapshot}
+
+    def acquire(
+        self,
+        con_id: str,
+        tick_type: str,
+        consumer: str,
+        *,
+        account: str = "",
+        request_token: str | None = None,
+        is_snapshot: bool = False,
+    ) -> SubscriptionLease:
         key = SubscriptionKey(str(con_id), str(tick_type), str(account))
         owner = str(consumer)
         with self._lock:
             existing = self._leases.get((key, owner))
             if existing:
                 existing.references += 1
-                return SubscriptionLease(existing.key, existing.consumer, existing.request_token, existing.references)
-            # C-05: Sharing an already-active contract key consumes 0 additional broker lines.
-            active_keys = {lease.key for lease in self._leases.values()}
-            if key not in active_keys and len(active_keys) >= self.max_concurrent:
+                if not is_snapshot:
+                    existing.is_snapshot = False
+                return SubscriptionLease(
+                    existing.key, existing.consumer, existing.request_token, existing.references, existing.is_snapshot
+                )
+            # C-05 & R2-C01: Sharing an already-active (con_id, account) or one-shot snapshot
+            # does not consume an extra streaming line; enforce capacity on distinct active contracts.
+            active_contracts = {(lease.key.con_id, lease.key.account) for lease in self._leases.values()}
+            contract_pair = (key.con_id, key.account)
+            if contract_pair not in active_contracts and len(active_contracts) >= self.max_concurrent:
                 raise RuntimeError("market_data_subscription_capacity_reached")
-            lease = SubscriptionLease(key, owner, request_token or f"{key.con_id}:{key.tick_type}:{key.account}")
+            lease = SubscriptionLease(
+                key,
+                owner,
+                request_token or f"{key.con_id}:{key.tick_type}:{key.account}",
+                references=1,
+                is_snapshot=bool(is_snapshot),
+            )
             self._leases[(key, owner)] = lease
-            return SubscriptionLease(lease.key, lease.consumer, lease.request_token, lease.references)
+            return SubscriptionLease(
+                lease.key, lease.consumer, lease.request_token, lease.references, lease.is_snapshot
+            )
 
-    def release(self, con_id: str, tick_type: str, consumer: str, *, account: str = "") -> tuple[bool, str | None]:
+    def has_active_streaming_lease(self, con_id: str, *, account: str = "") -> bool:
+        target = (str(con_id), str(account))
+        with self._lock:
+            return any(
+                (not lease.is_snapshot) and (lease.key.con_id, lease.key.account) == target
+                for lease in self._leases.values()
+            )
+
+    def release(
+        self,
+        con_id: str,
+        tick_type: str,
+        consumer: str,
+        *,
+        account: str = "",
+    ) -> tuple[bool, str | None]:
         key = SubscriptionKey(str(con_id), str(tick_type), str(account))
         owner = str(consumer)
         with self._lock:
@@ -397,22 +442,39 @@ class SubscriptionManager:
             if lease.references > 0:
                 return False, lease.request_token
             token = lease.request_token
+            was_snapshot = lease.is_snapshot
             del self._leases[(key, owner)]
-            # Only signal broker cancellation when NO remaining owner holds this key (H-10).
-            still_owned = any(existing.key == key for existing in self._leases.values())
+            # R2-C01: Snapshot requests end via tickSnapshotEnd and must NEVER trigger
+            # cancelMktData on a shared streaming contract. Streaming leases cancel ONLY
+            # when NO other non-snapshot lease remains for the same (con_id, account).
+            if was_snapshot:
+                return False, token
+            still_owned = any(
+                (not existing.is_snapshot)
+                and existing.key.con_id == key.con_id
+                and existing.key.account == key.account
+                for existing in self._leases.values()
+            )
             return (not still_owned), token
 
     def release_consumer(self, consumer: str) -> list[str]:
         owner = str(consumer)
-        removed_keys: list[tuple[SubscriptionKey, str]] = []
+        removed: list[tuple[SubscriptionKey, str, bool]] = []
         with self._lock:
             for identity, lease in list(self._leases.items()):
                 if lease.consumer == owner:
-                    removed_keys.append((lease.key, lease.request_token))
+                    removed.append((lease.key, lease.request_token, lease.is_snapshot))
                     del self._leases[identity]
             cancelled: list[str] = []
-            for key, token in removed_keys:
-                if not any(existing.key == key for existing in self._leases.values()):
+            for key, token, was_snapshot in removed:
+                if was_snapshot:
+                    continue
+                if not any(
+                    (not existing.is_snapshot)
+                    and existing.key.con_id == key.con_id
+                    and existing.key.account == key.account
+                    for existing in self._leases.values()
+                ):
                     cancelled.append(token)
         return cancelled
 
@@ -425,8 +487,11 @@ class SubscriptionManager:
 
     def active_count(self) -> int:
         with self._lock:
-            return len({lease.key for lease in self._leases.values()})
+            return len({(lease.key.con_id, lease.key.account) for lease in self._leases.values()})
 
     def active_leases(self) -> list[SubscriptionLease]:
         with self._lock:
-            return [SubscriptionLease(item.key, item.consumer, item.request_token, item.references) for item in self._leases.values()]
+            return [
+                SubscriptionLease(item.key, item.consumer, item.request_token, item.references, item.is_snapshot)
+                for item in self._leases.values()
+            ]

@@ -138,8 +138,8 @@ class HistoricalVolatilityCalculator:
         if calculation_date is None:
             calculation_date = datetime.now().strftime("%Y-%m-%d")
 
-        # H-22 & M-11: Clean invalid/non-positive Close values BEFORE _validate_inputs and tail(window + 1)
-        if price_series is None or (hasattr(price_series, 'empty') and price_series.empty):
+        # H-22 & M-11 & R2-H07: Reject non-Series/DataFrame inputs and clean invalid Close values BEFORE tail(window + 1)
+        if not isinstance(price_series, (pd.Series, pd.DataFrame)) or price_series.empty:
             raise ValueError("Invalid inputs for historical-volatility calculation")
         if not isinstance(window, int) or isinstance(window, bool) or window < 2:
             raise ValueError("Invalid inputs for historical-volatility calculation")
@@ -331,15 +331,38 @@ class HistoricalVolatilityCalculator:
         if len(df) < min_bars_per_day:
             return {"status": "unavailable", "reason": "insufficient_intraday_bars"}
 
-        # H-07: Convert timestamps to America/New_York, sort chronologically, and deduplicate
-        idx = pd.to_datetime(df.index, errors="coerce")
-        valid_idx = ~idx.isna()
-        df = df.loc[valid_idx].copy()
-        idx_clean = idx[valid_idx]
-        if getattr(idx_clean, "tz", None) is not None:
-            idx_et = idx_clean.tz_convert(_ET_TZ)
+        # H-07 & R2-H07: Convert timestamps to America/New_York (safely across mixed DST offsets), sort, and deduplicate
+        if isinstance(df.index, pd.DatetimeIndex):
+            valid_idx = ~df.index.isna()
+            df = df.loc[valid_idx].copy()
+            idx_clean = df.index
+            idx_et = idx_clean.tz_convert(_ET_TZ) if idx_clean.tz is not None else idx_clean
         else:
-            idx_et = idx_clean
+            # Check for explicit timezone offsets in string timestamps (e.g. mixed US DST -05:00 / -04:00)
+            sample_vals = [str(v) for v in df.index[: min(len(df.index), 50)]]
+            has_tz_strings = any(
+                (len(s) > 10 and ("+" in s[10:] or "-" in s[10:] or s.endswith("Z")))
+                for s in sample_vals
+            )
+            if has_tz_strings:
+                idx_utc = pd.to_datetime(df.index, errors="coerce", utc=True)
+                valid_idx = ~idx_utc.isna()
+                df = df.loc[valid_idx].copy()
+                idx_et = idx_utc[valid_idx].tz_convert(_ET_TZ)
+            else:
+                idx_raw = pd.to_datetime(df.index, errors="coerce")
+                if not isinstance(idx_raw, pd.DatetimeIndex):
+                    idx_utc = pd.to_datetime(df.index, errors="coerce", utc=True)
+                    valid_idx = ~idx_utc.isna()
+                    df = df.loc[valid_idx].copy()
+                    idx_et = idx_utc[valid_idx].tz_convert(_ET_TZ)
+                else:
+                    valid_idx = ~idx_raw.isna()
+                    df = df.loc[valid_idx].copy()
+                    idx_clean = idx_raw[valid_idx]
+                    idx_et = idx_clean.tz_convert(_ET_TZ) if idx_clean.tz is not None else idx_clean
+        if len(df) < min_bars_per_day:
+            return {"status": "unavailable", "reason": "insufficient_intraday_bars"}
         df.index = idx_et
         df = df.sort_index()
         df = df[~df.index.duplicated(keep="last")]
@@ -369,7 +392,18 @@ class HistoricalVolatilityCalculator:
 
         for session_day, grp in session_groups:
             closes = grp["Close"].to_numpy(dtype=float)
-            rets = np.diff(np.log(closes))
+            close_rets = np.diff(np.log(closes))
+            first_open = (
+                float(grp["Open"].iloc[0])
+                if ("Open" in grp.columns and np.isfinite(grp["Open"].iloc[0]) and grp["Open"].iloc[0] > 0)
+                else None
+            )
+            # R2-H07: Include the opening bar return log(Close_0 / Open_0) so 09:30-09:35 variance is never dropped
+            if first_open is not None and closes[0] > 0:
+                open_bar_ret = math.log(float(closes[0]) / first_open)
+                rets = np.concatenate(([open_bar_ret], close_rets))
+            else:
+                rets = close_rets
             m = len(rets)
             if m < 2:
                 continue
@@ -379,24 +413,19 @@ class HistoricalVolatilityCalculator:
             c_t = min(rv_t, bv_t)
             j_t = max(0.0, rv_t - bv_t)
 
-            first_px = (
-                float(grp["Open"].iloc[0])
-                if ("Open" in grp.columns and np.isfinite(grp["Open"].iloc[0]) and grp["Open"].iloc[0] > 0)
-                else float(closes[0])
-            )
+            first_px = first_open if first_open is not None else float(closes[0])
+            # R2-H07: Do NOT pollute Day-0 with a fake 0.0 overnight variance; only record when prev_session_close exists
             if prev_session_close is not None and prev_session_close > 0 and first_px > 0:
                 overnight_ret = math.log(first_px / prev_session_close)
                 ovn_var = overnight_ret * overnight_ret
-            else:
-                ovn_var = 0.0
+                daily_overnight_var.append(ovn_var)
+                daily_total_var.append(rv_t + ovn_var)
             prev_session_close = float(closes[-1])
 
             daily_rv.append(rv_t)
             daily_bv.append(bv_t)
             daily_c.append(c_t)
             daily_j.append(j_t)
-            daily_overnight_var.append(ovn_var)
-            daily_total_var.append(rv_t + ovn_var)
             session_dates.append(str(session_day))
 
         if not daily_rv:
@@ -406,22 +435,25 @@ class HistoricalVolatilityCalculator:
         mean_bv = float(np.mean(daily_bv))
         mean_c = float(np.mean(daily_c))
         mean_j = float(np.mean(daily_j))
-        mean_ovn = float(np.mean(daily_overnight_var))
-        mean_total = float(np.mean(daily_total_var))
+        mean_ovn = float(np.mean(daily_overnight_var)) if daily_overnight_var else None
+        mean_total = float(np.mean(daily_total_var)) if daily_total_var else None
         ann = float(self.trading_days_per_year)
         return {
             "status": "available",
             "sessions_used": len(daily_rv),
+            "overnight_sessions_used": len(daily_overnight_var),
             "start_date": session_dates[0],
             "end_date": session_dates[-1],
             "daily_realized_variance": round(mean_rv, 8),
-            "daily_overnight_variance": round(mean_ovn, 8),
-            "daily_total_variance": round(mean_total, 8),
+            "daily_overnight_variance": round(mean_ovn, 8) if mean_ovn is not None else None,
+            "daily_total_variance": round(mean_total, 8) if mean_total is not None else None,
             "daily_bipower_variation": round(mean_bv, 8),
             "daily_continuous_variance": round(mean_c, 8),
             "daily_jump_variance": round(mean_j, 8),
             "rv_annualized": round(math.sqrt(max(mean_rv, 0.0) * ann), 6),
-            "rv_total_with_overnight_annualized": round(math.sqrt(max(mean_total, 0.0) * ann), 6),
+            "rv_total_with_overnight_annualized": (
+                round(math.sqrt(max(mean_total, 0.0) * ann), 6) if mean_total is not None else None
+            ),
             "continuous_vol_annualized": round(math.sqrt(max(mean_c, 0.0) * ann), 6),
             "jump_vol_annualized": round(math.sqrt(max(mean_j, 0.0) * ann), 6),
             "jump_share": round(mean_j / mean_rv, 4) if mean_rv > 0 else 0.0,

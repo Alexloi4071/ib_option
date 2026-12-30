@@ -270,15 +270,37 @@ class ScannerService:
             f"{str(getattr(contract, 'right', '') or '')}"
         )
 
-    def _acquire_scanner_lease(self, contract, tick_type: str, consumer: str):
+    def _acquire_scanner_lease(self, contract, tick_type: str, consumer: str, *, is_snapshot: bool = False):
         mgr = self._scanner_sub_mgr()
-        return mgr.acquire(con_id=self._scanner_contract_key(contract), tick_type=tick_type, consumer=consumer)
-
-    def _release_scanner_lease(self, contract, tick_type: str, consumer: str):
-        mgr = self._scanner_sub_mgr()
-        should_cancel, _ = mgr.release(
-            con_id=self._scanner_contract_key(contract), tick_type=tick_type, consumer=consumer
+        return mgr.acquire(
+            con_id=self._scanner_contract_key(contract),
+            tick_type=tick_type,
+            consumer=consumer,
+            is_snapshot=is_snapshot,
         )
+
+    def _release_scanner_lease(self, contract, tick_type: str, consumer: str, *, is_snapshot: bool = False):
+        mgr = self._scanner_sub_mgr()
+        con_key = self._scanner_contract_key(contract)
+        should_cancel, _ = mgr.release(
+            con_id=con_key, tick_type=tick_type, consumer=consumer
+        )
+        # R2-C01: Never cancelMktData on a snapshot unless wrapper still tracks it AND no active streaming lease exists
+        if is_snapshot:
+            if hasattr(mgr, 'has_active_streaming_lease') and mgr.has_active_streaming_lease(con_key):
+                return
+            wrapper = getattr(self.ib, 'wrapper', None)
+            if wrapper is None:
+                return
+            active_contracts = getattr(wrapper, '_reqId2Contract', {})
+            target_conid = getattr(contract, 'conId', 0)
+            still_active = any(
+                c is contract or (target_conid and getattr(c, 'conId', 0) == target_conid)
+                for c in active_contracts.values()
+            )
+            if not still_active:
+                return
+            should_cancel = True
         if should_cancel and hasattr(self.ib, 'cancelMktData'):
             try:
                 if not hasattr(self.ib, 'isConnected') or self.ib.isConnected():
@@ -477,8 +499,8 @@ class ScannerService:
         # ticker type is checked below as well.
         self.ib.reqMarketDataType(1)
         
-        # Request Snapshot (leased via SubscriptionManager, C-05)
-        self._acquire_scanner_lease(contract, 'scanner_stock_snapshot', 'analyze_ticker')
+        # Request Snapshot (leased via SubscriptionManager, C-05 / R2-C01)
+        self._acquire_scanner_lease(contract, 'scanner_stock_snapshot', 'analyze_ticker', is_snapshot=True)
         try:
             ticker_data = self.ib.reqMktData(contract, '', True, False)
             # Wait for data (IBKR snapshot is async but usually fast, looping a bit safely)
@@ -490,7 +512,7 @@ class ScannerService:
                 if has_last or has_close:
                     break
         finally:
-            self._release_scanner_lease(contract, 'scanner_stock_snapshot', 'analyze_ticker')
+            self._release_scanner_lease(contract, 'scanner_stock_snapshot', 'analyze_ticker', is_snapshot=True)
                 
         market_data_type = getattr(ticker_data, 'marketDataType', None)
         if market_data_type != 1:
@@ -539,7 +561,8 @@ class ScannerService:
         if prev_close > 0:
             gap_pct = ((current_price - prev_close) / prev_close) * 100
             
-        volume = ticker_data.volume if ticker_data.volume is not None and not math.isnan(ticker_data.volume) else 0
+        vol_num = self._finite_number(getattr(ticker_data, 'volume', None))
+        volume = vol_num if (vol_num is not None and vol_num >= 0) else 0
         
         logger.info(f"{ticker}: Price={current_price}, Gap={gap_pct:.2f}%, Vol={volume}")
         
@@ -670,8 +693,9 @@ class ScannerService:
 
     @staticmethod
     def _is_live_quote_type(ticker_data) -> bool:
-        # M-09: Reject None consistently with _get_scanner_option_quote (must be live type == 1)
-        return getattr(ticker_data, 'marketDataType', None) == 1
+        # M-09 & R2-M08: Reject None and bool (True == 1 in Python) consistently
+        mdt = getattr(ticker_data, 'marketDataType', None)
+        return not isinstance(mdt, bool) and mdt == 1
 
     async def _get_scanner_option_quote(self, contract):
         if not await self.ib.qualifyContractsAsync(contract):
@@ -904,7 +928,7 @@ class ScannerService:
             contract = Stock(ticker, 'SMART', 'USD')
             await self.ib.qualifyContractsAsync(contract)
             self.ib.reqMarketDataType(1)
-            self._acquire_scanner_lease(contract, 'scanner_uoa_stock_snapshot', 'scan_uoa_stock')
+            self._acquire_scanner_lease(contract, 'scanner_uoa_stock_snapshot', 'scan_uoa_stock', is_snapshot=True)
             try:
                 stk_data = self.ib.reqMktData(contract, '', True, False)
                 await asyncio.sleep(1)
@@ -916,7 +940,7 @@ class ScannerService:
                     or 0.0
                 )
             finally:
-                self._release_scanner_lease(contract, 'scanner_uoa_stock_snapshot', 'scan_uoa_stock')
+                self._release_scanner_lease(contract, 'scanner_uoa_stock_snapshot', 'scan_uoa_stock', is_snapshot=True)
             if current_price <= 0:
                 return []
             
@@ -1054,7 +1078,7 @@ class ScannerService:
                     await self.ib.qualifyContractsAsync(contract)
                     
                     self.ib.reqMarketDataType(1)
-                    self._acquire_scanner_lease(contract, 'scanner_loop_stock_snapshot', 'run_loop')
+                    self._acquire_scanner_lease(contract, 'scanner_loop_stock_snapshot', 'run_loop', is_snapshot=True)
                     try:
                         stk_data = self.ib.reqMktData(contract, '', True, False)
                         await asyncio.sleep(1)
@@ -1065,7 +1089,7 @@ class ScannerService:
                             or self._finite_positive_price(getattr(stk_data, 'close', None))
                         )
                     finally:
-                        self._release_scanner_lease(contract, 'scanner_loop_stock_snapshot', 'run_loop')
+                        self._release_scanner_lease(contract, 'scanner_loop_stock_snapshot', 'run_loop', is_snapshot=True)
                     if not current_price: continue
 
                     bars = await self.ib.reqHistoricalDataAsync(
@@ -1212,6 +1236,9 @@ class ScannerService:
         finally:
             self.running = False
             async with self._analysis_lock:
+                mgr = self._scanner_sub_mgr()
+                if hasattr(mgr, 'release_all'):
+                    mgr.release_all()
                 self.ib.disconnect()
                 self.is_connected = False
 
@@ -1255,7 +1282,7 @@ class ScannerService:
                         await self.ib.qualifyContractsAsync(contract)
                         
                         self.ib.reqMarketDataType(1)
-                        self._acquire_scanner_lease(contract, 'scanner_tech_stock_snapshot', 'run_loop_technical')
+                        self._acquire_scanner_lease(contract, 'scanner_tech_stock_snapshot', 'run_loop_technical', is_snapshot=True)
                         try:
                             stk_data = self.ib.reqMktData(contract, '', True, False)
                             await asyncio.sleep(1)
@@ -1266,7 +1293,7 @@ class ScannerService:
                                 or self._finite_positive_price(getattr(stk_data, 'close', None))
                             )
                         finally:
-                            self._release_scanner_lease(contract, 'scanner_tech_stock_snapshot', 'run_loop_technical')
+                            self._release_scanner_lease(contract, 'scanner_tech_stock_snapshot', 'run_loop_technical', is_snapshot=True)
                         if not current_price: continue
                         
                         bars = await self.ib.reqHistoricalDataAsync(
@@ -1397,6 +1424,9 @@ class ScannerService:
         finally:
             self.running = False
             async with self._analysis_lock:
+                mgr = self._scanner_sub_mgr()
+                if hasattr(mgr, 'release_all'):
+                    mgr.release_all()
                 self.ib.disconnect()
                 self.is_connected = False
 

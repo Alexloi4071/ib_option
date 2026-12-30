@@ -4583,8 +4583,9 @@ class DataFetcher:
             has_profile = bool(payload.get('sector') or payload.get('company_name'))
             return bool(has_valuation and has_profile)
 
-        # H-04: Avoid redundant API storms when we already have a fresh usable quote AND core fundamentals
+        # H-04 & R2-M05: Overlay cached/preferred fundamentals BEFORE checking whether AV/Finviz are needed
         if stock_data:
+            stock_data = apply_preferred_fundamentals(stock_data)
             stock_data = self._enforce_stock_quote_freshness(stock_data)
 
         # 方案2: Alpha Vantage（僅在缺少可用即時報價或核心基本面時才調用，H-04）
@@ -4641,7 +4642,13 @@ class DataFetcher:
                         'previous_close': quote_data.get('previous_close'),
                         'change': quote_data.get('change'),
                         'change_percent': quote_data.get('change_percent'),
-                        'data_source': 'Alpha Vantage'
+                        'source_timestamp': av_freshness.get('source_timestamp'),
+                        'observed_at': av_freshness.get('observed_at'),
+                        'freshness': av_freshness.get('freshness'),
+                        'data_age_seconds': av_freshness.get('data_age_seconds'),
+                        'realtime_eligible': av_quote_is_usable,
+                        'quote_usable_for_execution': av_quote_is_usable,
+                        'data_source': 'Alpha Vantage',
                     }
 
                     # 補充公司概況數據
@@ -4679,12 +4686,81 @@ class DataFetcher:
                 self._record_api_failure('Alpha Vantage', f"get_stock_info: {e}")
                 self._record_fallback_failure('stock_info', 'Alpha Vantage', str(e))
 
-        # 方案3: 使用 Finviz（僅在尚未滿足報價或核心估值基本面時才抓取，H-04）
+        # Track any IBKR stock snapshot already fetched in this call to avoid duplicate subscriptions.
+        ibkr_cached_full_data = None
+
+        # R2-M05: If IBKR is already connected and external quote is still unusable, fetch IBKR live quote
+        # BEFORE Finviz so IBKR live quote + cached preferred_fundamentals can skip redundant Finviz scraping.
+        if (
+            (not stock_data or not stock_data.get('quote_usable_for_execution'))
+            and self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected()
+        ):
+            try:
+                logger.info("  使用 IBKR 獲取股價與進階Tick (R2-M05 優先檢查)...")
+                ibkr_data = self.ibkr_client.get_stock_full_data(ticker)
+                ibkr_cached_full_data = ibkr_data
+                if ibkr_data and ibkr_data.get('price') and ibkr_data['price'] > 0:
+                    price = ibkr_data['price']
+                    ibkr_stock_data = {
+                        'ticker': ticker,
+                        'current_price': price,
+                        'last_price': ibkr_data.get('last_price'),
+                        'previous_close': ibkr_data.get('previous_close'),
+                        'bid': ibkr_data.get('bid'),
+                        'ask': ibkr_data.get('ask'),
+                        'volume': ibkr_data.get('volume'),
+                        'open': ibkr_data.get('open'),
+                        'high': ibkr_data.get('high'),
+                        'low': ibkr_data.get('low'),
+                        'dividend_rate': ibkr_data.get('dividend_yield'),
+                        'dividend_rate_unit': 'decimal_ratio' if ibkr_data.get('dividend_yield') is not None else None,
+                        'historical_volatility': ibkr_data.get('historical_volatility'),
+                        'historical_volatility_30d': ibkr_data.get('historical_volatility_30d'),
+                        'implied_volatility': ibkr_data.get('implied_volatility'),
+                        'implied_volatility_30d': ibkr_data.get('implied_volatility_30d'),
+                        'mark_price': ibkr_data.get('mark_price'),
+                        'source_timestamp': ibkr_data.get('source_timestamp'),
+                        'observed_at': ibkr_data.get('observed_at'),
+                        'market_data_type': ibkr_data.get('market_data_type'),
+                        'price_is_previous_close': ibkr_data.get('price_is_previous_close'),
+                        'price_data_source': 'ibkr_tick',
+                        'current_price_source': 'ibkr_live_tick',
+                        'data_source': 'IBKR',
+                    }
+                    ibkr_stock_data = self._enforce_stock_quote_freshness(ibkr_stock_data)
+                    self._record_quote_source_observation(
+                        ticker,
+                        'IBKR',
+                        price,
+                        source_timestamp=ibkr_stock_data.get('source_timestamp'),
+                        observed_at=ibkr_stock_data.get('observed_at'),
+                        freshness=ibkr_stock_data.get('freshness'),
+                        realtime_eligible=ibkr_stock_data.get('realtime_eligible'),
+                        quote_usable_for_execution=ibkr_stock_data.get('quote_usable_for_execution'),
+                        market_data_type=ibkr_stock_data.get('market_data_type'),
+                        rejection_reason=ibkr_stock_data.get('quote_freshness_warning'),
+                    )
+                    if ibkr_stock_data.get('quote_usable_for_execution'):
+                        stock_data = self._merge_with_priority(ibkr_stock_data, stock_data or {})
+                        logger.info(f"* 成功獲取 {ticker} 基本信息 (IBKR)")
+                        logger.info(f"  當前股價: ${price:.2f}")
+                        self._record_fallback('stock_info', 'IBKR')
+                    elif not stock_data:
+                        stock_data = ibkr_stock_data
+            except Exception as e:
+                logger.warning(f"! IBKR 優先獲取股價失敗: {e}")
+
+        # R2-M05: Refresh fundamentals overlay & freshness before deciding whether Finviz is needed
+        if stock_data:
+            stock_data = apply_preferred_fundamentals(stock_data)
+            stock_data = self._enforce_stock_quote_freshness(stock_data)
+
+        # 方案3: 使用 Finviz（僅在尚未滿足報價或核心估值基本面時才抓取，H-04 & R2-M05）
         need_finviz = (
             not stock_data
             or not stock_data.get('quote_usable_for_execution')
-            or stock_data.get('pe_ratio') is None
-            or stock_data.get('eps') is None
+            or not _has_core_fundamentals(stock_data)
+            or (stock_data.get('pe_ratio') is None and stock_data.get('eps') is None)
         )
         if need_finviz and self._finviz_enabled() and hasattr(self, 'finviz_scraper') and self.finviz_scraper:
             try:
@@ -4769,15 +4845,14 @@ class DataFetcher:
                 self._record_api_failure('Finviz', f"get_stock_info: {e}")
                 self._record_fallback_failure('stock_info', 'Finviz', str(e))
 
-        # Track any IBKR stock snapshot already fetched in this call to avoid duplicate subscriptions.
-        ibkr_cached_full_data = None
         if stock_data:
             stock_data = self._enforce_stock_quote_freshness(stock_data)
 
         # Refresh with IBKR if the external quote cannot be verified inside
-        # the configured age limit.  Keep the original fundamentals as fallback.
+        # the configured age limit and IBKR was not already queried above.
         if (
-            (not stock_data or not stock_data.get('quote_usable_for_execution'))
+            ibkr_cached_full_data is None
+            and (not stock_data or not stock_data.get('quote_usable_for_execution'))
             and self.use_ibkr and self.ibkr_client and self.ibkr_client.is_connected()
         ):
             try:
@@ -7861,6 +7936,80 @@ class DataFetcher:
 
     # ==================== 完整數據包 ====================
 
+    @staticmethod
+    def _normalize_earnings_session(raw_session: Any) -> str:
+        """Normalize earnings release session label into 'bmo' | 'amc' | 'unknown' (R2-C03)."""
+        text = str(raw_session or '').strip().lower()
+        if text in {'bmo', 'before market open', 'pre-market', 'premarket', 'before_open', 'morning'}:
+            return 'bmo'
+        if text in {'amc', 'after market close', 'post-market', 'postmarket', 'after_close', 'afterhours', 'evening'}:
+            return 'amc'
+        return 'unknown'
+
+    def get_historical_earnings_dates(self, ticker: str, limit: int = 8) -> List[Dict[str, Any]]:
+        """Return strictly past historical earnings dates with BMO/AMC session tags (R2-C03)."""
+        sym = str(ticker or '').strip().upper()
+        max_items = max(1, int(limit or 8))
+        today_et = datetime.now(EASTERN).date()
+        records_by_date: Dict[str, str] = {}
+
+        # 1. Try Finnhub company_earnings / earnings_calendar (past 2.5 years)
+        if getattr(self, 'finnhub_client', None) is not None:
+            try:
+                from_dt = (today_et - timedelta(days=920)).strftime('%Y-%m-%d')
+                to_dt = (today_et - timedelta(days=1)).strftime('%Y-%m-%d')
+                cal = self.finnhub_client.earnings_calendar(_from=from_dt, to=to_dt, symbol=sym)
+                for row in (cal.get('earningsCalendar') or []) if isinstance(cal, dict) else []:
+                    raw_d = str(row.get('date') or '')[:10]
+                    if not raw_d:
+                        continue
+                    try:
+                        d_obj = datetime.strptime(raw_d, '%Y-%m-%d').date()
+                    except ValueError:
+                        continue
+                    if d_obj >= today_et:
+                        continue
+                    sess = self._normalize_earnings_session(row.get('hour'))
+                    prev = records_by_date.get(raw_d)
+                    if prev is None or (prev == 'unknown' and sess != 'unknown'):
+                        records_by_date[raw_d] = sess
+            except Exception as fh_exc:
+                logger.debug("Finnhub historical earnings dates skipped for %s: %s", sym, fh_exc)
+
+        # 2. Fallback / supplement with yfinance get_earnings_dates
+        if len(records_by_date) < max_items:
+            try:
+                tk = yf.Ticker(sym)
+                ed_df = tk.get_earnings_dates(limit=max(16, max_items * 2))
+                if ed_df is not None and not ed_df.empty:
+                    for idx_ts in ed_df.index:
+                        try:
+                            ts_obj = pd.Timestamp(idx_ts)
+                            if ts_obj.tzinfo is not None:
+                                ts_et = ts_obj.tz_convert(EASTERN)
+                                d_obj = ts_et.date()
+                                if ts_et.hour < 12:
+                                    sess = 'bmo'
+                                elif ts_et.hour >= 16:
+                                    sess = 'amc'
+                                else:
+                                    sess = 'unknown'
+                            else:
+                                d_obj = ts_obj.date()
+                                sess = 'unknown'
+                        except Exception:
+                            continue
+                        if d_obj >= today_et:
+                            continue
+                        raw_d = d_obj.isoformat()
+                        if raw_d not in records_by_date or (records_by_date[raw_d] == 'unknown' and sess != 'unknown'):
+                            records_by_date[raw_d] = sess
+            except Exception as yf_exc:
+                logger.debug("yfinance historical earnings dates skipped for %s: %s", sym, yf_exc)
+
+        ordered = sorted(records_by_date.items(), key=lambda item: item[0], reverse=True)
+        return [{'date': d_str, 'session': sess} for d_str, sess in ordered[:max_items]]
+
     def get_complete_analysis_data(
         self,
         ticker,
@@ -8130,11 +8279,10 @@ class DataFetcher:
             eps = self.get_eps(ticker)
             dividends = self.get_dividends(ticker)
 
-            # 5.1 歷史數據 (用於 Module 18 HV計算 + IV Rank/Percentile)
-            logger.info("\n[步驟5.1/6] 獲取歷史數據 (用於HV計算和IV Rank)...")
-            # 獲取足夠的歷史數據以計算 IV Rank/Percentile (需要 252+ 天數據)
-            # 使用 1y (1年) 以確保有足夠的數據
-            historical_data = self.get_historical_data(ticker, period='1y', interval='1d')
+            # 5.1 歷史數據 (用於 Module 18 HV計算 + IV Rank/Percentile + 8季財報跳空，R2-C03)
+            logger.info("\n[步驟5.1/6] 獲取歷史數據 (用於HV計算、IV Rank 與 8 季歷史財報跳空)...")
+            # 使用 2y (2年 ~504 交易日) 以完整覆蓋 8 個季度財報與 252 日 IV Rank
+            historical_data = self.get_historical_data(ticker, period='2y', interval='1d')
             if historical_data is not None and not historical_data.empty:
                 logger.info(f"  * 獲取了 {len(historical_data)} 條歷史記錄")
                 if len(historical_data) >= 252:
@@ -8161,6 +8309,7 @@ class DataFetcher:
             # 7. 業績和派息數據
             logger.info("\n[步驟7/7] 獲取業績和派息日期...")
             earnings_calendar = self.get_earnings_calendar(ticker)
+            historical_earnings_dates = self.get_historical_earnings_dates(ticker, limit=8)
             dividend_calendar = self.get_dividend_calendar(ticker)
 
             # 計算天數至到期
@@ -8189,7 +8338,7 @@ class DataFetcher:
             if historical_data is not None and hasattr(historical_data, 'index'):
                 historical_data_lineage.setdefault('ticker', str(ticker or '').upper())
                 historical_data_lineage.setdefault('source', history_attrs.get('data_source', 'unknown'))
-                historical_data_lineage.setdefault('requested_period', '1y')
+                historical_data_lineage.setdefault('requested_period', '2y')
                 historical_data_lineage.setdefault('requested_interval', '1d')
                 historical_data_lineage.setdefault('bar_interval', historical_data_lineage.get('requested_interval', 'unknown'))
                 historical_data_lineage.setdefault('returned_rows', int(len(historical_data)))
@@ -8284,6 +8433,10 @@ class DataFetcher:
                 # 業績和派息數據
                 'next_earnings_date': earnings_calendar.get('next_earnings_date', '') if earnings_calendar else '',
                 'earnings_call_time': earnings_calendar.get('earnings_call_time', '') if earnings_calendar else '',
+                'earnings_session': self._normalize_earnings_session(
+                    earnings_calendar.get('earnings_call_time', '') if earnings_calendar else ''
+                ),
+                'historical_earnings_dates': historical_earnings_dates,
                 'eps_estimate': earnings_calendar.get('eps_estimate') if earnings_calendar else None,
                 'ex_dividend_date': dividend_calendar.get('ex_dividend_date', '') if dividend_calendar else '',
                 'dividend_payment_date': dividend_calendar.get('payment_date', '') if dividend_calendar else '',

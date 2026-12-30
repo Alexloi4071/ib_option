@@ -289,24 +289,52 @@ class AmericanOptionPricer:
             gamma = (delta_up - delta_down) / gamma_h if gamma_h != 0 else 0
             
             # 3. Theta: 取 t=2 推至 t=0
-            # H-01 / P0-07: Whenever any discrete ex-dividend falls inside (0, 2*dt],
-            # node (step=2, j=1) sits AFTER the ex-dividend jump while t=0 sits BEFORE it
-            # (even when early exercise occurs at step=1 rather than step=0!).
-            # Use a sub-step forward difference strictly BEFORE the earliest ex-dividend date
-            # so neither endpoint crosses the discrete dividend discontinuity.
+            # H-01 / P0-07 / R2-H06: Whenever any discrete ex-dividend falls inside (0, 2*dt],
+            # node (step=2, j=1) sits AFTER the ex-dividend jump while t=0 sits BEFORE it.
+            # Choose a sub-step finite-difference bump strictly inside the same binomial step bucket
+            # (m_step * dt, (m_step + 1) * dt] matching the exact `t_div > step * dt` predicate so
+            # neither tree crosses a discrete dividend step boundary.
             divs_in_2dt = [t_div for t_div, _ in valid_divs if 0.0 < t_div <= 2.0 * dt]
             if divs_in_2dt and not _skip_exdiv_theta_fd:
-                eps_t = min(0.25 * min(divs_in_2dt), 0.25 / 365.0)
-                if eps_t > 1e-8 and (T - eps_t) > 1e-8:
-                    shifted_divs = [(t_div - eps_t, amt) for t_div, amt in valid_divs if (t_div - eps_t) > 0.0]
-                    f_eps, _, _, _ = self.price_binomial_tree(
-                        S=S, K=K, T=T - eps_t, r=r, sigma=sigma,
-                        option_type=option_type, q=q,
-                        discrete_dividends=shifted_divs,
-                        steps=steps, borrow_rate=borrow_rate,
-                        _skip_exdiv_theta_fd=True,
-                    )
-                    theta_annual = (f_eps - f0) / eps_t
+                t_min = min(divs_in_2dt)
+                m_step = int(math.floor(t_min / dt)) if dt > 0 else 0
+                while m_step > 0 and not (t_min > m_step * dt):
+                    m_step -= 1
+                while dt > 0 and t_min > (m_step + 1) * dt:
+                    m_step += 1
+                margin_down = t_min - m_step * dt
+                margin_up = (m_step + 1) * dt - t_min
+                eps_cap = 0.25 / 365.0
+                if margin_down >= margin_up and margin_down > 1e-6 * dt:
+                    eps_t = min(0.25 * margin_down, eps_cap)
+                    if eps_t > 1e-9 and (T - eps_t) > 1e-8:
+                        shifted_divs = [
+                            (t_div - eps_t, amt) for t_div, amt in valid_divs if (t_div - eps_t) > 0.0
+                        ]
+                        f_eps, _, _, _ = self.price_binomial_tree(
+                            S=S, K=K, T=T - eps_t, r=r, sigma=sigma,
+                            option_type=option_type, q=q,
+                            discrete_dividends=shifted_divs,
+                            steps=steps, borrow_rate=borrow_rate,
+                            _skip_exdiv_theta_fd=True,
+                        )
+                        theta_annual = (f_eps - f0) / eps_t
+                    else:
+                        theta_annual = (f2_1 - f0) / (2 * dt) if dt != 0 else 0.0
+                elif margin_up > 1e-6 * dt:
+                    eps_t = min(0.25 * margin_up, eps_cap)
+                    if eps_t > 1e-9:
+                        shifted_divs = [(t_div + eps_t, amt) for t_div, amt in valid_divs]
+                        f_plus, _, _, _ = self.price_binomial_tree(
+                            S=S, K=K, T=T + eps_t, r=r, sigma=sigma,
+                            option_type=option_type, q=q,
+                            discrete_dividends=shifted_divs,
+                            steps=steps, borrow_rate=borrow_rate,
+                            _skip_exdiv_theta_fd=True,
+                        )
+                        theta_annual = (f0 - f_plus) / eps_t
+                    else:
+                        theta_annual = (f2_1 - f0) / (2 * dt) if dt != 0 else 0.0
                 elif hold_val_step0 is not None and f0 > hold_val_step0 + 1e-12:
                     theta_annual = (f2_1 - hold_val_step0) / (2 * dt) if dt != 0 else 0.0
                 else:

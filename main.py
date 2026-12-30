@@ -1032,6 +1032,109 @@ class OptionsAnalysisSystem:
 
         return contexts
 
+    @staticmethod
+    def _extract_8q_earnings_moves(
+        hist_df,
+        earnings_dates_list,
+        *,
+        default_session: str | None = None,
+        today_et=None,
+    ) -> list[float]:
+        """Extract up to 8 strictly-past quarterly earnings reaction returns (%) aligned to BMO/AMC (R2-C03)."""
+        moves: list[float] = []
+        if hist_df is None or len(hist_df) < 5 or not earnings_dates_list:
+            return moves
+        try:
+            import pandas as pd
+            from utils.options_calendar import EASTERN
+            close_col = 'Close' if 'Close' in hist_df.columns else ('close' if 'close' in hist_df.columns else None)
+            if close_col is None:
+                return moves
+            df_sorted = hist_df.sort_index()
+            dates_idx = []
+            for x in df_sorted.index:
+                ts = pd.Timestamp(x)
+                if ts.tzinfo is not None:
+                    ts = ts.tz_convert(EASTERN).tz_localize(None)
+                dates_idx.append(ts.normalize())
+            closes = [float(x) for x in df_sorted[close_col].tolist()]
+            ref_today = (
+                pd.Timestamp(today_et).normalize()
+                if today_et is not None
+                else pd.Timestamp(datetime.now(EASTERN).date()).normalize()
+            )
+
+            def _norm_sess(raw) -> str:
+                txt = str(raw or '').strip().lower()
+                if txt in {'bmo', 'before market open', 'pre-market', 'premarket', 'before_open'}:
+                    return 'bmo'
+                if txt in {'amc', 'after market close', 'post-market', 'postmarket', 'after_close'}:
+                    return 'amc'
+                return 'unknown'
+
+            fallback_sess = _norm_sess(default_session)
+            parsed_records: list[tuple[pd.Timestamp, str]] = []
+            seen_dates: set[pd.Timestamp] = set()
+            for item in list(earnings_dates_list):
+                if isinstance(item, dict):
+                    raw_d = item.get('date') or item.get('earnings_date')
+                    sess = _norm_sess(item.get('session') or item.get('hour') or fallback_sess)
+                else:
+                    raw_d = item
+                    sess = fallback_sess
+                if not raw_d:
+                    continue
+                try:
+                    ed_ts = pd.Timestamp(str(raw_d)[:10]).normalize()
+                except Exception:
+                    continue
+                # Strictly past dates only (exclude upcoming/today earnings)
+                if ed_ts >= ref_today or ed_ts in seen_dates:
+                    continue
+                seen_dates.add(ed_ts)
+                parsed_records.append((ed_ts, sess))
+
+            # Sort descending (most recent quarters first)
+            parsed_records.sort(key=lambda pair: pair[0], reverse=True)
+
+            for ed_ts, sess in parsed_records:
+                pos = next((i for i, d in enumerate(dates_idx) if d >= ed_ts), None)
+                if pos is None:
+                    continue
+                pct: float | None = None
+                if sess == 'bmo':
+                    # BMO: released before open on pos -> reaction is close[pos] / close[pos - 1] - 1
+                    if pos >= 1 and closes[pos - 1] > 0:
+                        pct = (closes[pos] - closes[pos - 1]) / closes[pos - 1] * 100.0
+                elif sess == 'amc':
+                    # AMC: released after close on pos -> reaction is close[pos + 1] / close[pos] - 1
+                    if pos + 1 < len(closes) and closes[pos] > 0:
+                        pct = (closes[pos + 1] - closes[pos]) / closes[pos] * 100.0
+                else:
+                    # Unknown session: compare same-day vs next-day reaction magnitude, preserving sign
+                    r_same = (
+                        (closes[pos] - closes[pos - 1]) / closes[pos - 1] * 100.0
+                        if (pos >= 1 and closes[pos - 1] > 0)
+                        else None
+                    )
+                    r_next = (
+                        (closes[pos + 1] - closes[pos]) / closes[pos] * 100.0
+                        if (pos + 1 < len(closes) and closes[pos] > 0)
+                        else None
+                    )
+                    if r_same is not None and r_next is not None:
+                        pct = r_same if abs(r_same) >= abs(r_next) else r_next
+                    else:
+                        pct = r_same if r_same is not None else r_next
+
+                if pct is not None and math.isfinite(pct):
+                    moves.append(round(float(pct), 3))
+                if len(moves) >= 8:
+                    break
+        except Exception:
+            return moves
+        return moves
+
     def _find_user_position_contract(
         self,
         option_chain: dict | None,
@@ -2444,6 +2547,12 @@ class OptionsAnalysisSystem:
                                 return mk if mk is not None and mk > 0 else None
                             _parity_c_mid = _mid_or_mark(_atm_c_ref)
                             _parity_p_mid = _mid_or_mark(_atm_p_ref)
+                    # R2-H02: Only pass discrete_dividends to parity borrow estimator when schedule is confirmed or non-empty
+                    _parity_discrete_divs = (
+                        discrete_dividends
+                        if (dividend_input_context.get('complete_schedule_confirmed') or bool(discrete_dividends))
+                        else None
+                    )
                     borrow_rate_context = self.fetcher.get_borrow_rate(
                         ticker,
                         spot=_spot_px,
@@ -2453,7 +2562,7 @@ class OptionsAnalysisSystem:
                         risk_free_rate=float(pricing_rate_decimal or 0.0),
                         time_to_expiration=float(time_to_expiration_years or 0.0),
                         dividend_yield=float(dividend_yield or 0.0),
-                        discrete_dividends=discrete_dividends,
+                        discrete_dividends=_parity_discrete_divs,
                     ) or borrow_rate_context
                     br_dec = borrow_rate_context.get('borrow_rate_decimal', borrow_rate_context.get('borrow_rate'))
                     if isinstance(br_dec, (int, float)) and not isinstance(br_dec, bool) and math.isfinite(float(br_dec)) and 0.0 <= float(br_dec) <= 2.0:
@@ -3848,6 +3957,7 @@ class OptionsAnalysisSystem:
                                     volatility=atm_iv, option_type='call',
                                     dividend_yield=_atm_div_yield,
                                     discrete_dividends=discrete_dividends,
+                                    borrow_rate=borrow_rate,
                                 )
                                 am_put_atm = am_calc.calculate_american_price(
                                     stock_price=current_price, strike_price=strike_price,
@@ -3855,6 +3965,7 @@ class OptionsAnalysisSystem:
                                     volatility=atm_iv, option_type='put',
                                     dividend_yield=_atm_div_yield,
                                     discrete_dividends=discrete_dividends,
+                                    borrow_rate=borrow_rate,
                                 )
                                 call_atm_dict = {
                                     'option_price': round(am_call_atm.american_price, 4),
@@ -3904,7 +4015,7 @@ class OptionsAnalysisSystem:
                             
                             greeks_calc_atm = GreeksCalculator()
                             
-                            # 使用 ATM IV 重新計算 Call Greeks
+                            # 使用 ATM IV 重新計算 Call Greeks (R2-H02: 透傳 borrow_rate)
                             call_greeks_atm = greeks_calc_atm.calculate_all_greeks(
                                 stock_price=current_price,
                                 strike_price=strike_price,
@@ -3914,10 +4025,11 @@ class OptionsAnalysisSystem:
                                 option_type='call',
                                 dividend_yield=dividend_yield,
                                 discrete_dividends=discrete_dividends,
-                                is_american=(not is_index)
+                                is_american=(not is_index),
+                                borrow_rate=borrow_rate,
                             )
                             
-                            # 使用 ATM IV 重新計算 Put Greeks
+                            # 使用 ATM IV 重新計算 Put Greeks (R2-H02: 透傳 borrow_rate)
                             put_greeks_atm = greeks_calc_atm.calculate_all_greeks(
                                 stock_price=current_price,
                                 strike_price=strike_price,
@@ -3927,7 +4039,8 @@ class OptionsAnalysisSystem:
                                 option_type='put',
                                 dividend_yield=dividend_yield,
                                 discrete_dividends=discrete_dividends,
-                                is_american=(not is_index)
+                                is_american=(not is_index),
+                                borrow_rate=borrow_rate,
                             )
                             
                             # 更新 Module 16 結果，添加 IV 來源標記
@@ -4366,50 +4479,26 @@ class OptionsAnalysisSystem:
             except Exception as exc:
                 logger.warning("! 模塊18執行失敗: %s", exc)
 
-            # W-07: Compute 8-quarter historical earnings jump percentages from 2Y OHLC + past earnings dates
-            def _extract_8q_earnings_moves(hist_df, earnings_dates_list):
-                moves = []
-                if hist_df is None or len(hist_df) < 5 or not earnings_dates_list:
-                    return moves
-                try:
-                    close_col = 'Close' if 'Close' in hist_df.columns else ('close' if 'close' in hist_df.columns else None)
-                    if close_col is None:
-                        return moves
-                    df_sorted = hist_df.sort_index()
-                    dates_idx = [pd.Timestamp(x).tz_localize(None).normalize() for x in df_sorted.index]
-                    closes = [float(x) for x in df_sorted[close_col].tolist()]
-                    for raw_ed in list(earnings_dates_list)[:12]:
-                        try:
-                            ed_ts = pd.Timestamp(str(raw_ed)[:10]).normalize()
-                        except Exception:
-                            continue
-                        # Find first trading day on or after earnings date and the preceding close
-                        pos = next((i for i, d in enumerate(dates_idx) if d >= ed_ts), None)
-                        if pos is not None and pos >= 1:
-                            c_prev = closes[pos - 1]
-                            c_post = closes[pos]
-                            if math.isfinite(c_prev) and math.isfinite(c_post) and c_prev > 0:
-                                pct = (c_post - c_prev) / c_prev * 100.0
-                                if math.isfinite(pct):
-                                    moves.append(round(pct, 3))
-                        if len(moves) >= 8:
-                            break
-                except Exception:
-                    return moves
-                return moves
-
+            # W-07 & R2-C03: Compute 8-quarter historical earnings jump percentages with BMO/AMC reaction-day alignment
             _hist_earnings_dates = analysis_data.get('historical_earnings_dates')
             if not _hist_earnings_dates and hasattr(self.fetcher, 'get_historical_earnings_dates'):
                 try:
-                    _hist_earnings_dates = self.fetcher.get_historical_earnings_dates(ticker)
+                    _hist_earnings_dates = self.fetcher.get_historical_earnings_dates(ticker, limit=8)
                 except Exception:
                     _hist_earnings_dates = None
+            _earnings_session = (
+                analysis_data.get('earnings_session')
+                or analysis_data.get('earnings_call_time')
+            )
             _historical_earnings_moves_8q = (
                 list(analysis_data.get('historical_earnings_moves_percent'))
                 if isinstance(analysis_data.get('historical_earnings_moves_percent'), (list, tuple))
-                else _extract_8q_earnings_moves(analysis_data.get('historical_data'), _hist_earnings_dates)
+                else self._extract_8q_earnings_moves(
+                    analysis_data.get('historical_data'),
+                    _hist_earnings_dates,
+                    default_session=_earnings_session,
+                )
             )
-            _earnings_session = analysis_data.get('earnings_session')
 
             def _extract_m18_baseline_vol(m18_dict):
                 if not isinstance(m18_dict, dict):
@@ -5304,6 +5393,48 @@ class OptionsAnalysisSystem:
                     option_style = 'european' if is_index_underlying else 'american'
                     valuation_date = analysis_data.get('analysis_date') or analysis_date_str
                     ex_dividend_date = analysis_data.get('ex_dividend_date')
+
+                    # R2-H04: Extract upcoming dividend amount & same-strike put map for M29 & M32
+                    _upcoming_div_amount = self._safe_float(analysis_data.get('dividend_event_amount'))
+                    if _upcoming_div_amount is None and discrete_dividends:
+                        _valid_divs_m29 = sorted(
+                            [(float(td), float(amt)) for td, amt in discrete_dividends if 0 < float(td) <= float(time_to_expiration_years) and float(amt) > 0],
+                            key=lambda x: x[0],
+                        )
+                        if _valid_divs_m29:
+                            _upcoming_div_amount = _valid_divs_m29[0][1]
+                    _put_prices_m29 = complex_analyzer._build_put_price_map(puts_df_complex)
+
+                    # R2-H04: Wire M29 exact D > P early-assignment assessment into analysis_results
+                    try:
+                        from calculation_layer.module29_short_option_analysis import ShortOptionAnalyzer as _M29Analyzer
+                        _m29_strike = strike_price if (strike_price and strike_price > 0) else (
+                            self._safe_float((option_chain_converted.get('calls') or [{}])[0].get('strike'))
+                        )
+                        _m29_call_prem = call_short_entry_premium or call_last_price or 0.0
+                        if _m29_strike and _m29_strike > 0:
+                            _m29_corr_put = _put_prices_m29.get(float(_m29_strike))
+                            if _m29_corr_put is None:
+                                _m29_corr_put = next(
+                                    (px for k_p, px in _put_prices_m29.items() if abs(k_p - float(_m29_strike)) < 1e-4),
+                                    None,
+                                )
+                            self.analysis_results['module29_short_option_analysis'] = _M29Analyzer().assess_assignment_risk(
+                                stock_price=current_price,
+                                strike_price=float(_m29_strike),
+                                premium=float(_m29_call_prem),
+                                days_to_expiration=max(0, int(calendar_days_to_expiration)),
+                                option_type='call',
+                                option_style=option_style,
+                                underlying_type=option_underlying_type,
+                                ex_dividend_date=ex_dividend_date,
+                                valuation_date=valuation_date,
+                                dividend_amount=_upcoming_div_amount,
+                                corresponding_put_price=_m29_corr_put,
+                                risk_free_rate=float(risk_free_rate if risk_free_rate is not None else 0.045),
+                            )
+                    except Exception as _m29_exc:
+                        logger.debug("M29 assignment risk assessment skipped: %s", _m29_exc)
                     
                     # 1. 垂直價差
                     vertical_results = complex_analyzer.analyze_vertical_spreads(
@@ -5316,6 +5447,8 @@ class OptionsAnalysisSystem:
                         underlying_type=option_underlying_type,
                         ex_dividend_date=ex_dividend_date,
                         valuation_date=valuation_date,
+                        dividend_amount=_upcoming_div_amount,
+                        corresponding_put_prices=_put_prices_m29,
                     )
                     
                     # 2. 鐵兀鷹
@@ -5329,6 +5462,8 @@ class OptionsAnalysisSystem:
                         underlying_type=option_underlying_type,
                         ex_dividend_date=ex_dividend_date,
                         valuation_date=valuation_date,
+                        dividend_amount=_upcoming_div_amount,
+                        corresponding_put_prices=_put_prices_m29,
                     )
                     
                     # 3. 跨式/寬跨式
@@ -5479,10 +5614,12 @@ class OptionsAnalysisSystem:
                                         if isinstance(side_g, dict) and side_g.get('delta') is not None and side_g.get('vega') is not None:
                                             try:
                                                 _v_raw = float(side_g['vega'])
-                                                # IBKR & local Greeks report vega per 1% vol move (e.g. 0.05..2.0);
-                                                # guard against per-1.0-vol raw vega (> 5 * 0.01 * S * sqrt(T))
-                                                _v_max_per_1pct = max(2.0, 0.01 * float(current_price) * math.sqrt(max(float(time_to_expiration_years), 1e-4)) * 2.5)
-                                                _v_per_1pct = (_v_raw / 100.0) if abs(_v_raw) > _v_max_per_1pct * 5.0 else _v_raw
+                                                # R2-M06: Tighten Vega unit heuristic against theoretical ATM max per-1%-vol Vega (0.004 * S * sqrt(T))
+                                                _v_unit_cap = max(
+                                                    0.5,
+                                                    0.02 * float(current_price) * math.sqrt(max(float(time_to_expiration_years), 1e-4)),
+                                                )
+                                                _v_per_1pct = (_v_raw / 100.0) if abs(_v_raw) > _v_unit_cap else _v_raw
                                                 side_g['shadow_delta'] = round(
                                                     GreeksCalculator.calculate_shadow_delta(
                                                         side_g['delta'], _v_per_1pct, slope_per_dollar
@@ -6081,8 +6218,9 @@ class OptionsAnalysisSystem:
                                 volatility_context.get('historical_volatility')
                                 or (hv30_percent / 100.0 if hv30_percent is not None else None)
                             )
-                            # W-06: Refit multi-expiry M41 Volatility Surface across M27 expiration_data & build implied_rnd
+                            # W-06 & R2-H03: Refit multi-expiry M41 Volatility Surface & build per-expiry RND map (no cross-expiry broadcast!)
                             _m41_multi_rnd = (self.analysis_results.get('module41_volatility_surface') or {}).get('implied_rnd')
+                            _implied_rnd_by_expiry = {}
                             try:
                                 _multi_surface_frames = []
                                 for _exp_item in (expiration_data or []):
@@ -6122,14 +6260,50 @@ class OptionsAnalysisSystem:
                                         )
                                         _m41_multi_desc['implied_rnd'] = _m41_multi_rnd
                                         self.analysis_results['module41_volatility_surface'] = _m41_multi_desc
+                                        # Build distinct RND per expiry in expiration_data (R2-H03)
+                                        for _exp_item in (expiration_data or []):
+                                            _exp_key = str(_exp_item.get('expiration') or '')[:10]
+                                            _exp_dte = _exp_item.get('calendar_days') or _exp_item.get('days')
+                                            if _exp_key and _exp_dte and float(_exp_dte) > 0:
+                                                _exp_rnd = _multi_surf_model.build_implied_rnd(
+                                                    time_to_expiration_days=int(round(float(_exp_dte))),
+                                                    current_stock_price=current_price,
+                                                )
+                                                if isinstance(_exp_rnd, dict) and _exp_rnd.get('status') == 'available':
+                                                    _implied_rnd_by_expiry[_exp_key] = _exp_rnd
+                                        # R2-M06: Refresh M16 shadow_delta using multi-expiry refitted surface
+                                        _k_ref = float(strike_price) if (strike_price and strike_price > 0) else float(current_price)
+                                        _slope_multi = _multi_surf_model.estimate_local_iv_slope_per_dollar(
+                                            strike=_k_ref,
+                                            time_to_expiration_days=int(calendar_days_to_expiration),
+                                            current_stock_price=current_price,
+                                        )
+                                        _m16_post = self.analysis_results.get('module16_greeks')
+                                        if _slope_multi is not None and isinstance(_m16_post, dict):
+                                            _v_unit_cap = max(0.5, float(current_price) * math.sqrt(max(float(time_to_expiration_years), 1e-4)) * 0.4 * 0.05)
+                                            for _sk in ('call', 'put'):
+                                                _sg = _m16_post.get(_sk)
+                                                if isinstance(_sg, dict) and _sg.get('delta') is not None and _sg.get('vega') is not None:
+                                                    try:
+                                                        _vr = float(_sg['vega'])
+                                                        _vp = (_vr / 100.0) if abs(_vr) > _v_unit_cap else _vr
+                                                        _sg['shadow_delta'] = round(
+                                                            GreeksCalculator.calculate_shadow_delta(_sg['delta'], _vp, _slope_multi),
+                                                            6,
+                                                        )
+                                                    except Exception:
+                                                        pass
                             except Exception as _m41_refit_exc:
                                 logger.debug("Multi-expiry M41 surface refit skipped: %s", _m41_refit_exc)
 
-                            _valid_rnd = (
-                                _m41_multi_rnd
-                                if isinstance(_m41_multi_rnd, dict) and _m41_multi_rnd.get('status') == 'available'
-                                else None
-                            )
+                            _comp_div_amt = self._safe_float(analysis_data.get('dividend_event_amount'))
+                            if _comp_div_amt is None and discrete_dividends:
+                                _c_divs = sorted(
+                                    [(float(td), float(amt)) for td, amt in discrete_dividends if float(td) > 0 and float(amt) > 0],
+                                    key=lambda x: x[0],
+                                )
+                                if _c_divs:
+                                    _comp_div_amt = _c_divs[0][1]
                             candidate_comparison = OptionCandidateComparator().compare(
                                 expiration_data=expiration_data,
                                 current_price=current_price,
@@ -6141,10 +6315,12 @@ class OptionsAnalysisSystem:
                                 risk_free_rate=float(pricing_rate_decimal or 0.0),
                                 dividend_yield=float(dividend_yield or 0.0),
                                 borrow_rate=float(borrow_rate or 0.0),
-                                implied_rnd=_valid_rnd,
+                                implied_rnd_by_expiry=_implied_rnd_by_expiry if _implied_rnd_by_expiry else None,
                                 account_context={
                                     **(analysis_data.get('account_context') or {}),
                                     **({'shares_available': int(shares_owned)} if shares_owned and int(shares_owned) > 0 else {}),
+                                    **({'next_dividend_amount': _comp_div_amt} if _comp_div_amt is not None else {}),
+                                    **({'ex_dividend_date': analysis_data.get('ex_dividend_date')} if analysis_data.get('ex_dividend_date') else {}),
                                 },
                             )
                             requested_expiration_dates = [exp for exp, _ in valid_expirations]
@@ -6245,16 +6421,23 @@ class OptionsAnalysisSystem:
                                         or _exp_item.get('days_to_expiration')
                                         or _exp_item.get('calendar_days_to_expiration')
                                     )
-                                    _iv_exp = _exp_item.get('atm_iv') or _exp_item.get('avg_iv')
-                                    if _iv_exp is None:
+                                    _raw_exp_iv = (
+                                        _exp_item.get('atm_iv')
+                                        if _exp_item.get('atm_iv') is not None
+                                        else _exp_item.get('avg_iv')
+                                    )
+                                    _iv_dec = None
+                                    if _raw_exp_iv is not None:
+                                        from calculation_layer.volatility_units import decimal_vol as _m27_decimal_vol
+                                        _iv_dec = _m27_decimal_vol(_raw_exp_iv)
+                                    else:
                                         _c_iv = self._option_iv_decimal(_exp_item.get('atm_call') or {}, allow_unitless_legacy=True)
                                         _p_iv = self._option_iv_decimal(_exp_item.get('atm_put') or {}, allow_unitless_legacy=True)
                                         _valid_ivs = [v for v in (_c_iv, _p_iv) if v is not None and v > 0]
                                         if _valid_ivs:
-                                            _iv_exp = sum(_valid_ivs) / len(_valid_ivs)
-                                    if _d_exp and _iv_exp and float(_d_exp) > 0 and float(_iv_exp) > 0:
-                                        _iv_dec = float(_iv_exp) / 100.0 if float(_iv_exp) > 3.0 else float(_iv_exp)
-                                        m27_ts_points.append((float(_d_exp), _iv_dec))
+                                            _iv_dec = sum(_valid_ivs) / len(_valid_ivs)
+                                    if _d_exp and _iv_dec and float(_d_exp) > 0 and float(_iv_dec) > 0:
+                                        m27_ts_points.append((float(_d_exp), float(_iv_dec)))
                                 event_vol_crush = EventVolCrushAnalyzer().analyze(
                                     ticker=ticker,
                                     current_price=current_price,
@@ -7551,7 +7734,9 @@ class OptionsAnalysisSystem:
             logger.info(f"  股價: ${stock_price:.2f}")
             logger.info(f"  行使價: ${strike:.2f}")
             logger.info(f"  到期日: {expiration} ({days_to_expiration} 天)")
-            logger.info(f"  期權類型: {'Call' if option_type == 'C' else 'Put'}")
+            _manual_is_call = str(option_type or '').strip().upper() in {'C', 'CALL'}
+            manual_borrow_rate = float(manual_data.get('borrow_rate', 0.0) or 0.0)
+            logger.info(f"  期權類型: {'Call' if _manual_is_call else 'Put'}")
             logger.info(f"  期權價格: ${premium:.2f}")
             logger.info(f"  IV: {iv:.1f}%")
             
@@ -7593,7 +7778,7 @@ class OptionsAnalysisSystem:
                 round(stock_price * 1.1, 2)
             ]
             
-            if option_type == 'C':
+            if _manual_is_call:
                 # Long Call
                 long_call_calc = LongCallCalculator()
                 long_call_results = [
@@ -7653,8 +7838,8 @@ class OptionsAnalysisSystem:
             # 模塊15: 理論價計算 (Black-Scholes 或 American BAW)
             manual_r_pct = float(manual_data.get('risk_free_rate', 4.5) if manual_data.get('risk_free_rate') is not None else 4.5)
             manual_r_dec = manual_r_pct / 100.0
-            is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
-            pricing_option_type = 'call' if str(option_type or '').strip().upper() in {'C', 'CALL'} else 'put'
+            is_index = str(ticker or '').strip().upper() in {'SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'}
+            pricing_option_type = 'call' if _manual_is_call else 'put'
             if is_index:
                 bs_calc = BlackScholesCalculator()
                 bs_result = bs_calc.calculate_option_price(
@@ -7663,7 +7848,8 @@ class OptionsAnalysisSystem:
                     time_to_expiration=time_to_expiry,
                     risk_free_rate=manual_r_dec,
                     volatility=iv / 100.0,
-                    option_type=pricing_option_type
+                    option_type=pricing_option_type,
+                    borrow_rate=manual_borrow_rate,
                 )
                 self.analysis_results['module15_black_scholes'] = bs_result.to_dict()
                 logger.info("* 模塊15完成: Black-Scholes 理論價")
@@ -7677,7 +7863,8 @@ class OptionsAnalysisSystem:
                         risk_free_rate=manual_r_dec,
                         time_to_expiration=time_to_expiry,
                         volatility=iv / 100.0,
-                        option_type=pricing_option_type
+                        option_type=pricing_option_type,
+                        borrow_rate=manual_borrow_rate,
                     )
                     intrinsic_val = max(0.0, stock_price - strike if pricing_option_type == 'call' else strike - stock_price)
                     self.analysis_results['module15_black_scholes'] = {
@@ -7698,7 +7885,8 @@ class OptionsAnalysisSystem:
                         time_to_expiration=time_to_expiry,
                         risk_free_rate=manual_r_dec,
                         volatility=iv / 100.0,
-                        option_type=pricing_option_type
+                        option_type=pricing_option_type,
+                        borrow_rate=manual_borrow_rate,
                     )
                     self.analysis_results['module15_black_scholes'] = bs_result.to_dict()
                     logger.info("* 模塊15完成: Black-Scholes 理論價 (Fallback)")
@@ -7712,7 +7900,8 @@ class OptionsAnalysisSystem:
                 risk_free_rate=manual_r_dec,
                 volatility=iv / 100.0,
                 option_type=pricing_option_type,
-                is_american=(not is_index)
+                is_american=(not is_index),
+                borrow_rate=manual_borrow_rate,
             )
             
             # 如果用戶提供了 Greeks，使用用戶的值
@@ -7783,7 +7972,7 @@ class OptionsAnalysisSystem:
                 'analysis_date': analysis_date_str,
                 'atm_option': {
                     'strike': strike,
-                    'call' if option_type == 'C' else 'put': {
+                    'call' if _manual_is_call else 'put': {
                         'bid': bid,
                         'ask': ask,
                         'lastPrice': premium,
@@ -7927,11 +8116,13 @@ class OptionsAnalysisSystem:
             days_to_expiration = expiration_context['days_to_expiration']
             time_to_expiry = expiration_context['time_to_expiration_years']
             
+            _hybrid_is_call = str(option_type or '').strip().upper() in {'C', 'CALL'}
+            hybrid_borrow_rate = float(user_overrides.get('borrow_rate', 0.0) or 0.0)
             logger.info(f"\n=== 數據來源摘要 ===")
             logger.info(f"  股價: ${stock_price:.2f} {'(API)' if not user_overrides.get('stock_price') else '(手動)'}")
             logger.info(f"  行使價: ${strike:.2f} (手動)")
             logger.info(f"  到期日: {expiration} ({days_to_expiration} 天)")
-            logger.info(f"  期權類型: {'Call' if option_type == 'C' else 'Put'}")
+            logger.info(f"  期權類型: {'Call' if _hybrid_is_call else 'Put'}")
             logger.info(f"  期權價格: ${premium:.2f} (手動)")
             logger.info(f"  IV: {iv:.1f}% (手動)")
             logger.info(f"  無風險利率: {risk_free_rate:.2f}%")
@@ -7959,7 +8150,7 @@ class OptionsAnalysisSystem:
                 'annual_dividend': dividend,
                 'atm_option': {
                     'strike': strike,
-                    'call' if option_type == 'C' else 'put': {
+                    'call' if _hybrid_is_call else 'put': {
                         'bid': bid,
                         'ask': ask,
                         'lastPrice': premium,
@@ -8001,7 +8192,7 @@ class OptionsAnalysisSystem:
                 trading_days_to_expiration=expiration_context['trading_days_to_expiration'],
                 time_to_expiration_years=time_to_expiry,
                 day_count_basis=expiration_context['day_count_basis'],
-                borrow_rate=float(manual_data.get('borrow_rate', 0.0) or 0.0) if 'manual_data' in locals() and isinstance(manual_data, dict) else 0.0,
+                borrow_rate=hybrid_borrow_rate,
             )
             self.analysis_results['module2_fair_value'] = fv_result.to_dict()
             logger.info("* 模塊2完成: 公允值")
@@ -8025,7 +8216,7 @@ class OptionsAnalysisSystem:
                 round(stock_price * 1.1, 2)
             ]
             
-            if option_type == 'C':
+            if _hybrid_is_call:
                 long_call_calc = LongCallCalculator()
                 long_call_results = [
                     long_call_calc.calculate(
@@ -8079,7 +8270,7 @@ class OptionsAnalysisSystem:
                 logger.info("* 模塊10完成: Short Put 損益")
             
             # 模塊15: 理論價計算 (Black-Scholes 或 American CRR)
-            is_index = ticker.upper() in ['SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'] if 'ticker' in locals() else False
+            is_index = str(ticker or '').strip().upper() in {'SPX', 'XSP', 'VIX', 'NDX', 'RUT', 'DJX'}
             if is_index:
                 bs_calc = BlackScholesCalculator()
                 bs_result = bs_calc.calculate_option_price(
@@ -8088,7 +8279,8 @@ class OptionsAnalysisSystem:
                     time_to_expiration=time_to_expiry,
                     risk_free_rate=risk_free_rate / 100.0,
                     volatility=iv / 100.0,
-                    option_type=pricing_option_type
+                    option_type=pricing_option_type,
+                    borrow_rate=hybrid_borrow_rate,
                 )
                 self.analysis_results['module15_black_scholes'] = bs_result.to_dict()
                 logger.info("* 模塊15完成: Black-Scholes 理論價")
@@ -8102,7 +8294,8 @@ class OptionsAnalysisSystem:
                         risk_free_rate=risk_free_rate / 100.0,
                         time_to_expiration=time_to_expiry,
                         volatility=iv / 100.0,
-                        option_type=pricing_option_type
+                        option_type=pricing_option_type,
+                        borrow_rate=hybrid_borrow_rate,
                     )
                     intrinsic_val = max(0.0, stock_price - strike if pricing_option_type == 'call' else strike - stock_price)
                     self.analysis_results['module15_black_scholes'] = {
@@ -8123,7 +8316,8 @@ class OptionsAnalysisSystem:
                         time_to_expiration=time_to_expiry,
                         risk_free_rate=risk_free_rate / 100.0,
                         volatility=iv / 100.0,
-                        option_type=pricing_option_type
+                        option_type=pricing_option_type,
+                        borrow_rate=hybrid_borrow_rate,
                     )
                     self.analysis_results['module15_black_scholes'] = bs_result.to_dict()
                     logger.info("* 模塊15完成: Black-Scholes 理論價 (Fallback)")
@@ -8137,7 +8331,8 @@ class OptionsAnalysisSystem:
                 risk_free_rate=risk_free_rate / 100.0,
                 volatility=iv / 100.0,
                 option_type=pricing_option_type,
-                is_american=(not is_index)
+                is_american=(not is_index),
+                borrow_rate=hybrid_borrow_rate,
             )
             
             greeks_dict = greeks_result.to_dict()
